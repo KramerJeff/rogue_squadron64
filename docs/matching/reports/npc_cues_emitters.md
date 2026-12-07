@@ -3,33 +3,33 @@
 Compiler: Makefile default (gcc 2.8.1 -O2). Final: `OBJECT MATCH`.
 
 ## Matched (10 new)
-- findNpcInScaledBoxRegionExcludingPair (66), findNpcInScaledBoxRegion (73), findNpcAlongDirectionRay (84)
-- loadTieBomberSprite (12): the earlier `#if 0` draft said it was blocked because the string is shared with
-  loadWeaponsHobObjects. Fixed by keeping `INCLUDE_RODATA(D_main_8003B168)` and using
-  `extern char D_main_8003B168[];` in both functions.
+- findNpcHitAlongVelocityExcluding (66), findNpcHitAlongVelocity (73), findNpcAlongDirectionRay (84)
+- loadTieBombSprite (12): the earlier `#if 0` draft said it was blocked because the string is shared with
+  loadWeaponsHobObjects. Fixed by keeping `INCLUDE_RODATA(tieBombSpriteName)` and using
+  `extern char tieBombSpriteName[];` in both functions.
 - loadWeaponsHobObjects (101): the countdown fill loop only matched as `i = 3; p = &arr[i]; do { *p-- = i--; } while (i >= 0);`,
-  and `i = 4; D_main_bss_80139730 = i;` (reusing the loop variable).
-- collectNearbyNpcsForEffect (101): bare `sqrt.s`, so it uses the `sqrtfAsm` inline from the brief.
-- checkTrackedNpcProximityForCue (153): needed `if (idx != 0xFFFF) { ...body... } else { active = 0; }`
+  and `i = 4; gCueAudioFreeCount = i;` (reusing the loop variable).
+- damageNpcsInRadius (101): bare `sqrt.s`, so it uses the `sqrtfAsm` inline from the brief.
+- steerHomingCueToTarget (153): needed `if (idx != 0xFFFF) { ...body... } else { active = 0; }`
   (else block placed after the body, so reorg makes the beql). Writing the early return first gives j+nop instead.
 - dispatchCueByCategory (307, two switches): the second switch needs a `ret = spawnNpcOfType(...)` call in each case
   (cross-jumped by gcc), with `handler`/`cat` locals only in default. `tmpl.unk10 = arg5;` must be the first store.
   arg4 is an `s32` on the stack (lw), stored to a u16 field. Floats are set with chains like `s[0] = s[1] = s[2] = x`
   (the rightmost store is emitted first).
 - sprayEffectEmitterNpcHandler (592, two switches): matched. Notes:
-  - case 3 contains an inlined copy of findNpcInScaledBoxRegion. It is a `static inline s32 findNpcInScaledBoxRegionInl`
+  - case 3 contains an inlined copy of findNpcHitAlongVelocity. It is a `static inline s32 findNpcInScaledBoxRegionInl`
     copy, because the real function is defined later in the file. The return type must be s32 (u16 adds an extra andi or copy).
     `excl` must be `s16` (li -1).
   - State struct layout: `seg0` plus `tail[2]` (not `seg[3]`). This was needed for the loop's address givs
     (a0 = s + 48*i with offset 0x38, separate from the (i+1)*48 value giv).
   - The list insert must be a plain `{ }` block, not `do { } while (0)`, or the scheduling differs.
-  - Alias trick: `D_main_bss_80139738` and `D_main_bss_80139568` are read through array aliases
-    (`extern u16 D_80139738_arr[] __asm__("D_main_bss_80139738");`). This sets MEM_IN_STRUCT, so the loads do not
+  - Alias trick: `gTieBombSprite` and `D_main_bss_80139568` are read through array aliases
+    (`extern u16 D_80139738_arr[] __asm__("gTieBombSprite");`). This sets MEM_IN_STRUCT, so the loads do not
     move above the stores to the state struct. It fixed the case-1 scheduling, a reusable trick for gcc 2.8 too.
   - The case-1 tail store order matters: strength, owner, unkCC, kind, radius, done.
 
 ## Not attempted
-- audioCueDispatcherNpcHandler (1126 insns, float plus jump table): over the 600 limit.
+- weaponCueNpcHandler (1126 insns, float plus jump table): over the 600 limit.
 
 ## Local declarations added (file-local only)
 Structs: Vec3s, Blk30, CueTracker, EffectSource, NpcEffectMsg, SprayLink/SpraySeg/SprayState/SpraySrc/SprayInitMsg/
@@ -37,9 +37,9 @@ SprayListOwner/SprayDrawMsg/SprayParamMsg/SprayHitMsg/SprayProbe/SprayHit, CueSp
 MissionStatsLocal (a local view of `missionStats` with only the first 3 u32 fields; the header's `struct mission_stats` has
 the same first fields).
 Prototypes declared locally: revalidateNpcSlotIterator, findSegmentObjectSphereHit, transformMeshPartIntoWorld,
-the vec3/quat helpers, rs_memset, spawnScaledOrientedEffectTriple, play3DSoundEvent, wrapAngleToCyclicRange,
-isTerrainCellBlockedAtWorldXz, spawnWaterSprayDebrisAndBurst, transformVec3ToNpcLocalWithScale, rs_malloc,
-getPlayerField2, func_mission_overlay_800EFD6C(s32) (it takes 0xFA here, but song_slots_cues.c defines it as `void(void)`),
+the vec3/quat helpers, rs_memset, spawnScaledOrientedEffectTriple, sndAddEmitter, sampleTerrainHeightAtWorldXz,
+isTerrainCellBlockedAtWorldXz, spawnWaterSprayDebrisAndBurst, isSphereInViewFrustum, rs_malloc,
+getPlayerNpcSlot, func_mission_overlay_800EFD6C(s32) (it takes 0xFA here, but song_slots_cues.c defines it as `void(void)`),
 the three effect handlers, and the asset loaders used by loadWeaponsHobObjects.
 Added `#include "PR/os.h"` for OSId.
 
@@ -53,9 +53,9 @@ Declarations of the shared functions called here now agree with their definition
 
 Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.
 
-## Depth pass (2026-11-30): giant audioCueDispatcherNpcHandler
+## Depth pass (2026-11-30): giant weaponCueNpcHandler
 
-**audioCueDispatcherNpcHandler (1078 insns, two jump tables) MATCHED.** The file is now fully C (only the
+**weaponCueNpcHandler (1078 insns, two jump tables) MATCHED.** The file is now fully C (only the
 `fake_func_8005EE64` padding stays `INCLUDE_ASM`) and `check_func.py` ends in `OBJECT MATCH`. The jump tables and
 all 36 float literals come from the compiler; nothing else in rodata changed. No permuter run.
 
@@ -67,23 +67,23 @@ Score history: first compiling draft 146 (1080 insns) -> 92 (1078) -> 59 -> 18 -
 
 ### Structs (local to the file)
 - `struct CueTracker` (the context, `self->unk04`, rs_malloc(0x120) for kinds 1/4/5) is now the full layout:
-  `struct D_main_bss_801394E8_type mesh` 0x00 (its `meshdef0[0].mtx` at 0x28 is the draw matrix),
+  `struct MeshInstance mesh` 0x00 (its `meshdef0[0].mtx` at 0x28 is the draw matrix),
   `union CueFrame frame` 0xB4 (`Mat4x3 m` / `struct CueRows r` = pos, fwd, up, vel as `struct Vec3s`), scale 0xE4,
   age 0xF0, lifetime 0xF4, owner 0xF8, trail NPC slot 0xFA, strength 0xFC, kind 0xFE (category, 0x40 "explode at
   end of life", 0x80 "ignore ground"), audio node index 0xFF (0xFF = none), homing data 0x100-0x11C (`unk100`
   saved forward as `struct Vec3s`, speed, cos of the cone angle, turn rate, slot, target, active).
-  checkTrackedNpcProximityForCue was rewritten onto it (`frame.r.pos` / `frame.m[1]`), still matches.
+  steerHomingCueToTarget was rewritten onto it (`frame.r.pos` / `frame.m[1]`), still matches.
 - `struct CueSpawnTmpl` moved above the giant; `frame` is now `union CueFrame *` (the 0x30 struct copy needs a
   struct type; dispatchCueByCategory assigns `(union CueFrame *)arg2` because the header declares that parameter
   `f32 *`), `unk1A` is `s16` (read with `lh`). `kind = t->type` gives the `lbu 0x17` narrowing load by itself.
 - `CueTypeQuery` (message 0xB: `u16`, `s16 type`), `CueDrawMsg`, `CueSetMsg` (message 10: id, target, turn rate
   0x0C, angle 0x10, value 0x18, flag 0x1C), `CueAudioNode` (`factor5_list_node` + one word, 0x44 bytes:
-  `D_main_bss_80139620[]`).
+  `gCueAudioNodes[]`).
 - Moved above the giant (unchanged): `sqrtfAsm`, `SprayHit`, `SprayHitMsg`, `UnkByteDebrisTemplate`,
   `MissionStatsLocal`, and the `findNpcInScaledBoxRegionInl` static inline, which the giant expands three times (the
   three hit-search blocks are exactly that inline). Added includes `factor5_list.h`, `levels.h`
-  (`LEVEL_TALORAAN`); local prototypes for cosf, mat34CrossRowsAndCopyPosPtr (main/matrix_frame_math.h would clash with this
-  file's `orthonormalizeFrame(void *)`) and spawnByteAnimDebrisWithParam (defined later in the file).
+  (`LEVEL_TALORAAN`); local prototypes for cosf, buildMat34FromFrameScaled3 (main/matrix_frame_math.h would clash with this
+  file's `orthonormalizeFrame(void *)`) and spawnTerrainPointLightColored (defined later in the file).
 
 ### What decided it
 - **Explode-at-end-of-life branch**: the target's `bnezl v0,<explode test> / li s8,1` comes from reorg stealing
@@ -105,7 +105,7 @@ Score history: first compiling draft 146 (1080 insns) -> 92 (1078) -> 59 -> 18 -
   * d; ...`. With `dx/dy/dz` (or the expression written out, or an inline) local-alloc ties the position load to
   the difference and square (`sub.s $f6,$f6,$f0`); the target has the load in f2 and the difference in f0. Found
   with a 60-line test file compiled by cc1n64 under wibo (three variants side by side, seconds).
-- Everything else (the two-call `play3DSoundEvent` with float immediates in a3, the shared
+- Everything else (the two-call `sndAddEmitter` with float immediates in a3, the shared
   `destroyNpcSlotByIndex(self->unk16); return 1;` cross-jumped into the expire block, the `goto sound` into the
   explosion block for the "hit absorbed" case, stack layout incl. the `big` byte spilled to sp+0xA0, the 0x30
   frame copy loop) came out right from the first draft.
@@ -123,11 +123,11 @@ the distance-block register tie: 15 min (RTL dump, then the test file). About 1 
 
 `check_func.py`: 13 matched in C, 1 still asm, 0 not matching, OBJECT MATCH.
 
-- The two `u16[]` aliases in `sprayEffectEmitterNpcHandler` are gone. Plain scalar reads of `D_main_bss_80139738` /
+- The two `u16[]` aliases in `sprayEffectEmitterNpcHandler` are gone. Plain scalar reads of `gTieBombSprite` /
   `D_main_bss_80139568` score 15: the target keeps both loads below the stores to the new state block, which gcc 2.8.1
   only does when the load is an aggregate member (MEM_IN_STRUCT). They are now read as
-  `((struct { u16 v; } *)&sym)->v`. `D_main_bss_80139568` is element [4] of the slot pool `D_main_bss_80139560`;
-  `D_main_bss_80139560[4]` gives the same code, only the relocation name differs. A `((u16 *)&sym)[0]` cast does not
+  `((struct { u16 v; } *)&sym)->v`. `D_main_bss_80139568` is element [4] of the slot pool `gNpcCategoryHeads`;
+  `gNpcCategoryHeads[4]` gives the same code, only the relocation name differs. A `((u16 *)&sym)[0]` cast does not
   help (gcc folds `*(T *)&x` back to `x`).
-- `dispatchCueByCategory`: the repeated `if (D_main_bss_80130B39 == 0) func_mission_overlay_800EFD6C(0xFA)` in cases
+- `dispatchCueByCategory`: the repeated `if (gCinematicActive == 0) func_mission_overlay_800EFD6C(0xFA)` in cases
   9, 6, 11 and 2-5 is real (four separate calls in the target); comment added.

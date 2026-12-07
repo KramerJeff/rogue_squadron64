@@ -3,32 +3,51 @@
 This document is loose assortment of controller related information.
 There's not going to be much structure to this document, which I apologize for.
 
-[func_8007A068.c](/docs/controller_stuff/func_8007A068.c) and [func_8007A0A8.c](/docs/controller_stuff/func_8007A0A8.c) appear to convert a controller's stick position into a percent-of-max value.
-That is, they read `stick_x` and `stick_y` (respectively) and divide it by 128.
+The code is now in `src/main/controller_input.c` (the per-frame input layer) and `src/main/controller_si_polling.c`
+(the SI thread that polls the pads and drives the Rumble Paks); the `func_*.c` files here are early drafts, named by
+address.
 
-[func_80079D54.c](/docs/controller_stuff/func_80079D54.c) returns a set of bit flags representing the controllers button and stick states. It references `func_8007A068` and `func_8007A0A8`, the return values decide what the stick bit flags should be.
+How a pad reaches the game: `siServiceThread` reads all four ports into `gControllerPads` whenever the SI callback
+wakes it, then `copyPolledControllerPads` copies the valid ones into the buffer bound with `bindControllerPadBuffer`
+(`gPolledControllerPads`), with `errno` 1 for a connected standard controller and 0 otherwise.
+
+`getControllerStickXPercentage` ([func_8007A068.c](/docs/controller_stuff/func_8007A068.c)) and
+`getControllerStickYPercentage` ([func_8007A0A8.c](/docs/controller_stuff/func_8007A0A8.c)) convert a controller's
+stick position into a fraction of the maximum: they read `stick_x` and `stick_y` (respectively) and divide by 128.
+
+`getControllerButtonAndStick` ([func_80079D54.c](/docs/controller_stuff/func_80079D54.c)) returns a set of bit flags
+representing the controller's button and stick states. The stick values decide the stick bit flags.
 In both the `x` and `y` directions, `-0.53` to `0.53` is considered the deadzone.
 
-| Stick Position                  | Flag     |
-| ------------------------------- | -------- |
-| Left  (`func_8007A068` < -0.53) | 0x800000 |
-| Right (`func_8007A068` >  0.53) | 0x400000 |
-| Down  (`func_8007A0A8` < -0.53) | 0x100000 |
-| Up    (`func_8007A0A8` >  0.53) | 0x200000 |
+| Stick Position                                   | Flag     |
+| ------------------------------------------------ | -------- |
+| Left  (`getControllerStickXPercentage` < -0.53)  | 0x800000 |
+| Right (`getControllerStickXPercentage` >  0.53)  | 0x400000 |
+| Down  (`getControllerStickYPercentage` < -0.53)  | 0x100000 |
+| Up    (`getControllerStickYPercentage` >  0.53)  | 0x200000 |
 
 Button flags are the same as those used by `OSContPad.button`.
 
-[func_80079CE0.c](/docs/controller_stuff/func_80079CE0.c) sets the values of `D_8013A950` and `D_8013A960` calling [func_80079F20.c](/docs/controller_stuff/func_80079F20.c) which in turn calls `func_80079D54`.
-`D_8013A950` and `D_8013A960` are arrays, one word per controller (so, something like `u32 D_8013A950[4]`).
-I don't know what to call each of those arrays, but based on how they're set in `func_80079CE0` I have some speculations.
-`D_8013A960` looks to me to be like "new stick/button state", while `D_8013A950` would be "previous stick/button state".
+`setNewAndPreviousButtonsPressed` ([func_80079CE0.c](/docs/controller_stuff/func_80079CE0.c)), called once a frame,
+sets `gPreviousButtonsPressed` and `gNewButtonsPressed` (`u32[4]`, one word per controller) through
+`readControllerInputs` ([func_80079F20.c](/docs/controller_stuff/func_80079F20.c)), which calls
+`getControllerButtonAndStick`. `gPreviousButtonsPressed` holds the buttons held last frame, and `gNewButtonsPressed`
+the ones pressed this frame that were not held last frame.
 
-[func_80079EB0.c](/docs/controller_stuff/func_80079EB0.c) zero-initializes `D_8013A950` and `D_8013A960`.
+All of these return 0 while `gGameSettings.noControllerAtBoot` is set: it is set at boot when no controller answers in port 1.
 
-[func_80079F50.c](/docs/controller_stuff/func_80079F50.c) is a function to get values out of `D_8013A960`.
-Don't know why they made an entire function for that, but whatever.
+`initNewAndPreviousButtonsPressed` ([func_80079EB0.c](/docs/controller_stuff/func_80079EB0.c)) zeroes both arrays.
 
-[func_80079FD8.c](/docs/controller_stuff/func_80079FD8.c) is a function that unsets flags in `D_8013A960`.
+`getControllerNewButtonsPressed` ([func_80079F50.c](/docs/controller_stuff/func_80079F50.c)) reads `gNewButtonsPressed`,
+and `unsetControllerNewButtonsPressed` ([func_80079FD8.c](/docs/controller_stuff/func_80079FD8.c)) clears flags in it.
+
+## Rumble
+
+Each port has a `struct RumblePakSlot` in `gRumblePakSlots[4]`. `startRumbleEffect(port, pattern)` starts an effect
+and returns its id; `stopRumbleEffect(id)` stops it. Once per poll, `updateRumbleMotors` steps every active effect:
+it interpolates the on and off phase lengths from the pattern (`u16 len, n; u16 *on, *off`) and starts or stops the
+motor at each phase change. `setRumbleSuspended` and `gRumbleSuspended` turn all of it off (the pause menu, the
+reset handler). The player crafts' patterns are `gRumblePatterns` in `mission_overlay/player_craft_physics.c`.
 
 ## Controller Settings
 

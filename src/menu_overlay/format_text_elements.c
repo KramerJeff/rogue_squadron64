@@ -1,3 +1,9 @@
+// Menu texture contexts (struct TextureContext: an image cut into tiles, one HMT texture per tile).
+// Backdrop JPEGs ("backdrop/<name>", plus an optional "<name>alpha" mask) are decoded tile by tile with
+// jfif_handling.c, either on the calling thread (loadBackdropTextureContext) or on a service worker
+// (requestBackdropDecode / pollBackdropDecodeReply, runBackdropDecodeWorker).
+// Also: the full-screen fade sprite (startScreenFade, stepScreenFade, isScreenFadeActive, endScreenFade) and
+// drop shadows made of the GRAD1/GRAD2 gradient textures (attachDropShadow, updateDropShadow).
 #include "common.h"
 
 #include "compiler/gcc/string.h"
@@ -17,24 +23,24 @@
 
 /*
 BSS, for when matching it is possible
-char D_menu_overlay_800CE6B0[0x40];
-nonmatching D_menu_overlay_800CE6F0, 0x2
-nonmatching D_menu_overlay_800CE6F2, 0x2
-nonmatching D_menu_overlay_800CE6F4, 0xC
+char gAlphaAssetNameBuf[0x40];
+nonmatching gGrad1TextureId, 0x2
+nonmatching gGrad2TextureId, 0x2
+nonmatching gScreenFadeRate, 0xC
 */
 
 // Interim BSS externs
-extern char D_menu_overlay_800CE6B0[0x40];
-extern u16 D_menu_overlay_800CE6F0;
-extern u16 D_menu_overlay_800CE6F2;
-extern f32 D_menu_overlay_800CE6F4;
+extern char gAlphaAssetNameBuf[0x40];
+extern u16 gGrad1TextureId;
+extern u16 gGrad2TextureId;
+extern f32 gScreenFadeRate;
 
-u8  D_menu_overlay_800CC850 = 0;
-u32 D_menu_overlay_800CC854 = 0x00000001;
-OSId D_menu_overlay_800CC858 = 0xFFFFFFFF;
-struct some_texture_context *D_menu_overlay_800CC85C = NULL;
-u8  D_menu_overlay_800CC860 = 0;
-struct some_texture_context *D_menu_overlay_800CC864 = NULL;
+u8  gTextureContextCount = 0;
+u32 gBackdropRequestNextToken = 0x00000001;
+OSId gBackdropWorkerId = 0xFFFFFFFF;
+struct TextureContext *gScreenFadeActive = NULL;
+u8  gScreenFadeHoldFrames = 0;
+struct TextureContext *gScreenFadeSprite = NULL;
 u32 data_junk_1197D0[] = {
     0x8FC200B4,
     0x27C30080,
@@ -42,47 +48,47 @@ u32 data_junk_1197D0[] = {
 
 struct UnkFormatMessage {
     u8 pad0[0x8];
-    u16 unk8;
-    u16 unkA;
-    struct ui_element *unkC;
+    u16 tileCountHi;
+    u16 tileCount;
+    struct ui_element *uiElement;
     u8 pad10[0x4];
-    u16 *unk14;
+    u16 *tileTextureIds;
     u8 pad18[0x4];
-    u32 unk1C;
+    u32 flags;
 };
 
 struct FormatGlyphImage {
     u8 pad00[0x3C];
-    u16 unk3C;
-    u16 unk3E;
+    u16 width;
+    u16 height;
 };
 
 struct UnkFormatGlyphs {
-    char unk0[8];
-    char unk8[8];
-    s32 unk10;
+    char materialName[8];
+    char textureName[8];
+    s32 nextTile;
     struct material_entry mat;   /* 0x14 */
     struct texture_entry tex;    /* 0x38 */
-    struct FormatGlyphImage *unk6C;
-    void *unk70;
+    struct FormatGlyphImage *image;
+    void *alphaImage;
     u8 pad74[4];
 };
 
 struct FormatMsgReq {
     u8 pad00[0x14];
-    struct some_texture_context *unk14;
-    char unk18[0x40];
-    OSId unk58;
-    u32 unk5C;
+    struct TextureContext *ctx;
+    char name[0x40];
+    OSId replyTo;
+    u32 token;
 }; // size 0x60
 
 struct FormatMsgReply {
     u8 pad00[0x14];
-    u32 unk14;
+    u32 token;
 }; // size 0x18
 
 int sprintf(char *, const char *, ...);
-extern char D_menu_overlay_800A5C40[];
+extern char strTileIndexFmt[];
 
 struct JfifLoadParams {
     u16 width;      /* 0x00 */
@@ -90,233 +96,233 @@ struct JfifLoadParams {
     u16 flags;      /* 0x04 */
     u16 pad06;
     s32 format;     /* 0x08 */
-    s32 unkC;       /* 0x0C */
+    s32 allocFlags;       /* 0x0C */
     u8 pad10[0x18];
-    u16 unk28;      /* 0x28 */
-    u16 unk2A;      /* 0x2A */
+    u16 scaleDivW;      /* 0x28 */
+    u16 scaleDivH;      /* 0x2A */
     u8 pad2C[4];
 }; // size 0x30
 
 
-void buildFormatMessageGlyphBuffer(struct some_texture_context *arg0, struct UnkFormatGlyphs *arg1, char *arg2, OSId arg3) {
+void openBackdropDecode(struct TextureContext *ctx, struct UnkFormatGlyphs *dec, char *name, OSId dmaWorker) {
     char path[0x30];
     struct JfifLoadParams params;
     u8 err[8];
     struct ui_element *elem;
-    s32 size;
-    s32 size2;
-    s32 pix;
-    u16 h;
+    s32 tilePixels;
+    s32 alphaSize;
+    s32 colorSize;
+    u16 tileRows;
     u32 i;
 
-    params.width = arg0->width;
-    params.height = arg0->height;
-    params.unk28 = arg0->unk34;
-    params.unk2A = arg0->unk36;
-    params.format = arg0->unk10->flags_type.as_u16;
-    params.unkC = 0;
+    params.width = ctx->width;
+    params.height = ctx->height;
+    params.scaleDivW = ctx->scaleDivW;
+    params.scaleDivH = ctx->scaleDivH;
+    params.format = ctx->image->flags_type.as_u16;
+    params.allocFlags = 0;
     params.flags = 0x50;
-    if ((u16)arg0->unk34 != 0 && (u16)arg0->unk36 != 0) {
+    if ((u16)ctx->scaleDivW != 0 && (u16)ctx->scaleDivH != 0) {
         params.flags = 0xD0;
     }
-    sprintf(path, "backdrop/%s", arg2);
-    arg1->unk6C = (struct FormatGlyphImage *)loadJfifAsset(path, &params, err, arg3);
-    if (arg0->unk10->image_pixel_width == 0) {
-        arg0->unk10->image_pixel_width = arg1->unk6C->unk3C;
-        arg0->unk10->image_pixel_height = arg1->unk6C->unk3E;
-        switch (arg0->unk10->flags_type.as_u16) {
+    sprintf(path, "backdrop/%s", name);
+    dec->image = (struct FormatGlyphImage *)loadJfifAsset(path, &params, err, dmaWorker);
+    if (ctx->image->image_pixel_width == 0) {
+        ctx->image->image_pixel_width = dec->image->width;
+        ctx->image->image_pixel_height = dec->image->height;
+        switch (ctx->image->flags_type.as_u16) {
             case 2:
-                arg0->unk04 = 4;
+                ctx->nibblesPerPixel = 4;
                 break;
             case 3:
-                arg0->unk04 = 8;
+                ctx->nibblesPerPixel = 8;
                 break;
             case 4:
-                arg0->unk04 = 1;
+                ctx->nibblesPerPixel = 1;
                 break;
             case 5:
-                arg0->unk04 = 2;
+                ctx->nibblesPerPixel = 2;
                 break;
         }
-        arg0->unk08 = (((arg0->unk10->image_pixel_width + arg0->width) - 1) / arg0->width) * (((arg0->unk10->image_pixel_height + arg0->height) - 1) / arg0->height);
-        arg0->unk14 = rs_malloc(arg0->unk08 * 2, 0U);
-        for (i = 0; i < arg0->unk08; i++) {
-            arg0->unk14[i] = 0xFFFF;
+        ctx->tileCount = (((ctx->image->image_pixel_width + ctx->width) - 1) / ctx->width) * (((ctx->image->image_pixel_height + ctx->height) - 1) / ctx->height);
+        ctx->tileTextureIds = rs_malloc(ctx->tileCount * 2, 0U);
+        for (i = 0; i < ctx->tileCount; i++) {
+            ctx->tileTextureIds[i] = 0xFFFF;
         }
-        if (arg0->unk0C == NULL) {
-            arg0->unk0C = rs_malloc(sizeof(struct ui_element), 0U);
-            rs_memset(arg0->unk0C, 0U, sizeof(struct ui_element));
+        if (ctx->uiElement == NULL) {
+            ctx->uiElement = rs_malloc(sizeof(struct ui_element), 0U);
+            rs_memset(ctx->uiElement, 0U, sizeof(struct ui_element));
         }
-        elem = arg0->unk0C;
-        elem->texture_id_pointer = rs_malloc(arg0->unk08 * 2, 0U);
-        elem->texture_count = arg1->unk6C->unk3C / arg0->width;
-        h = arg1->unk6C->unk3E / arg0->height;
+        elem = ctx->uiElement;
+        elem->texture_id_pointer = rs_malloc(ctx->tileCount * 2, 0U);
+        elem->texture_count = dec->image->width / ctx->width;
+        tileRows = dec->image->height / ctx->height;
         elem->width_scale = 1.0f;
         elem->height_scale = 1.0f;
         elem->rgba.r = 0xFF;
         elem->rgba.g = 0xFF;
         elem->rgba.b = 0xFF;
         elem->rgba.a = 0xFF;
-        elem->unknown0A = h;
+        elem->tileRows = tileRows;
     }
-    strcpy(arg1->unk0, "P____");
-    strcpy(arg1->unk8, "Q_____");
-    arg1->unk0[1] = arg0->unk18 + 'A';
-    arg1->unk8[1] = arg0->unk18 + 'A';
-    rs_memset(&arg1->mat, 0U, sizeof(struct material_entry));
-    rs_memset(&arg1->tex, 0U, sizeof(struct texture_entry));
-    rs_strcpy(arg1->mat.material_name, arg1->unk0);
-    arg1->tex.texture_name_offset = arg1->unk8;
-    arg1->tex.width = arg0->width;
-    arg1->tex.height = arg0->height;
-    arg1->tex.one = 1;
-    arg1->tex.flags_type = arg0->unk10->flags_type.as_u16;
-    if (arg0->unk1C & 6) {
-        if (arg0->unk1C & 2) {
-            arg1->tex.flags_type |= 0x800;
+    strcpy(dec->materialName, "P____");
+    strcpy(dec->textureName, "Q_____");
+    dec->materialName[1] = ctx->nameIndex + 'A';
+    dec->textureName[1] = ctx->nameIndex + 'A';
+    rs_memset(&dec->mat, 0U, sizeof(struct material_entry));
+    rs_memset(&dec->tex, 0U, sizeof(struct texture_entry));
+    rs_strcpy(dec->mat.material_name, dec->materialName);
+    dec->tex.texture_name_offset = dec->textureName;
+    dec->tex.width = ctx->width;
+    dec->tex.height = ctx->height;
+    dec->tex.one = 1;
+    dec->tex.flags_type = ctx->image->flags_type.as_u16;
+    if (ctx->flags & 6) {
+        if (ctx->flags & 2) {
+            dec->tex.flags_type |= 0x800;
             params.format = 4;
         }
-        if (arg0->unk1C & 4) {
-            arg1->tex.flags_type |= 0x400;
+        if (ctx->flags & 4) {
+            dec->tex.flags_type |= 0x400;
             params.format = 5;
         }
-        params.width = arg0->width >> 1;
-        params.height = arg0->height >> 1;
-        arg1->tex.bit_depth = 1;
-        arg1->unk70 = (void *)loadJfifAsset(buildPrefixedAssetName(path), &params, err, arg3);
+        params.width = ctx->width >> 1;
+        params.height = ctx->height >> 1;
+        dec->tex.bit_depth = 1;
+        dec->alphaImage = (void *)loadJfifAsset(buildAlphaAssetName(path), &params, err, dmaWorker);
     }
-    size = arg0->width * arg0->height;
-    pix = (size * arg0->unk04) / 2;
-    if (arg0->unk1C & 6) {
-        size2 = size / 4;
+    tilePixels = ctx->width * ctx->height;
+    colorSize = (tilePixels * ctx->nibblesPerPixel) / 2;
+    if (ctx->flags & 6) {
+        alphaSize = tilePixels / 4;
     } else {
-        size2 = 0;
+        alphaSize = 0;
     }
-    arg1->tex.pixel_offsets[0] = rs_malloc(pix, 0U);
-    if (arg0->unk1C & 6) {
-        arg1->tex.pixel_offsets[1] = rs_malloc(size2, 0U);
+    dec->tex.pixel_offsets[0] = rs_malloc(colorSize, 0U);
+    if (ctx->flags & 6) {
+        dec->tex.pixel_offsets[1] = rs_malloc(alphaSize, 0U);
     }
-    arg1->unk10 = 0;
+    dec->nextTile = 0;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/format_text_elements", D_menu_overlay_800A5C40);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/format_text_elements", strTileIndexFmt);
 
-struct some_texture_context *allocFormatTextElement(struct some_texture_context *arg0, u16 arg1, u16 arg2, s32 arg3, s16 arg4, s16 arg5) {
-    u16 temp_s2;
-    u16 temp_s3;
-    u16 temp_s4;
-    struct ui_element *temp_s0;
-    struct some_texture_context *why;
-    struct some_texture_context *temp_v0;
-    struct partial_image_header *temp_a0_2;
+struct TextureContext *cloneTextureContextLayout(struct TextureContext *parent, u16 imageWidth, u16 imageHeight, s32 flags, s16 scaleDivW, s16 scaleDivH) {
+    u16 format;
+    u16 tileWidth;
+    u16 tileHeight;
+    struct ui_element *elem;
+    struct TextureContext *ctx;
+    struct TextureContext *newCtx;
+    struct partial_image_header *header;
 
-    temp_s2 = arg0->unk10->flags_type.as_u16;
-    temp_s3 = arg0->width;
-    temp_s4 = arg0->height;
-    temp_v0 = rs_malloc(sizeof(struct some_texture_context), 0U);
-    rs_memset(temp_v0, 0U, sizeof(struct some_texture_context));
-    temp_v0->unk10 = rs_malloc(0x10U, 0U);
-    rs_memset(temp_v0->unk10, 0U, 0x10U);
-    temp_v0->unk10->flags_type.as_u16 = temp_s2;
-    temp_v0->unk18 = D_menu_overlay_800CC850++;
-    temp_v0->unk1C = arg3;
-    temp_v0->width = temp_s3;
-    temp_v0->height = temp_s4;
-    D_menu_overlay_800CC850--;
-    why = temp_v0;
-    why->unk18 = arg0->unk18;
-    why->unk10->image_pixel_width = arg1;
-    why->unk10->image_pixel_height = arg2;
-    why->unk34 = arg4;
-    why->unk36 = arg5;
-    switch (why->unk10->flags_type.as_u16) {
+    format = parent->image->flags_type.as_u16;
+    tileWidth = parent->width;
+    tileHeight = parent->height;
+    newCtx = rs_malloc(sizeof(struct TextureContext), 0U);
+    rs_memset(newCtx, 0U, sizeof(struct TextureContext));
+    newCtx->image = rs_malloc(0x10U, 0U);
+    rs_memset(newCtx->image, 0U, 0x10U);
+    newCtx->image->flags_type.as_u16 = format;
+    newCtx->nameIndex = gTextureContextCount++;
+    newCtx->flags = flags;
+    newCtx->width = tileWidth;
+    newCtx->height = tileHeight;
+    gTextureContextCount--;
+    ctx = newCtx;
+    ctx->nameIndex = parent->nameIndex;
+    ctx->image->image_pixel_width = imageWidth;
+    ctx->image->image_pixel_height = imageHeight;
+    ctx->scaleDivW = scaleDivW;
+    ctx->scaleDivH = scaleDivH;
+    switch (ctx->image->flags_type.as_u16) {
         case 2:
-            why->unk04 = 4;
+            ctx->nibblesPerPixel = 4;
             break;
         case 3:
-            why->unk04 = 8;
+            ctx->nibblesPerPixel = 8;
             break;
         case 4:
-            why->unk04 = 1;
+            ctx->nibblesPerPixel = 1;
             break;
         case 5:
-            why->unk04 = 2;
+            ctx->nibblesPerPixel = 2;
             break;
         
     }
-    temp_a0_2 = why->unk10;
-    why->unk08 = (((temp_a0_2->image_pixel_width + why->width) - 1) / why->width) * (((temp_a0_2->image_pixel_height + why->height) - 1) / why->height);
-    why->unk14 = rs_malloc(why->unk08 * 2, 0U);
-    why->unk0C = rs_malloc(sizeof(struct ui_element), 0U);
-    rs_memset(why->unk0C, 0U, sizeof(struct ui_element));
-    temp_s0 = why->unk0C;
-    temp_s0->texture_id_pointer = rs_malloc(why->unk08 * 2, 0U);
-    temp_s0->texture_count = arg1 / why->width;
-    temp_s0->unknown0A = arg2 / why->height;
-    temp_s0->width_scale = 1.0f;
-    temp_s0->height_scale = 1.0f;
-    temp_s0->rgba.r = 0xFF;
-    temp_s0->rgba.g = 0xFF;
-    temp_s0->rgba.b = 0xFF;
-    temp_s0->rgba.a = 0xFF;
-    return why;
+    header = ctx->image;
+    ctx->tileCount = (((header->image_pixel_width + ctx->width) - 1) / ctx->width) * (((header->image_pixel_height + ctx->height) - 1) / ctx->height);
+    ctx->tileTextureIds = rs_malloc(ctx->tileCount * 2, 0U);
+    ctx->uiElement = rs_malloc(sizeof(struct ui_element), 0U);
+    rs_memset(ctx->uiElement, 0U, sizeof(struct ui_element));
+    elem = ctx->uiElement;
+    elem->texture_id_pointer = rs_malloc(ctx->tileCount * 2, 0U);
+    elem->texture_count = imageWidth / ctx->width;
+    elem->tileRows = imageHeight / ctx->height;
+    elem->width_scale = 1.0f;
+    elem->height_scale = 1.0f;
+    elem->rgba.r = 0xFF;
+    elem->rgba.g = 0xFF;
+    elem->rgba.b = 0xFF;
+    elem->rgba.a = 0xFF;
+    return ctx;
 }
 
 void zmemcpy(u8 *, u8 *, u32);
 
-struct some_texture_context *loadNamedTextureDescriptor(char *arg0, u16 arg1, u16 arg2, u8 arg3) {
+struct TextureContext *loadNamedTextureDescriptor(char *name, u16 tileWidth, u16 tileHeight, u8 setFlag2000) {
     char name1[8];
     char name2[8];
     char path[0x40];
     struct texture_entry tex;
     struct material_entry mat;
-    struct some_texture_context *ctx;
+    struct TextureContext *ctx;
     struct ui_element *elem;
     u8 *src;
     u16 flags;
-    s32 fmt;
-    u16 id;
-    u16 h;
-    u32 offs;
+    s32 format;
+    u16 texId;
+    u16 tileRows;
+    u32 srcOffset;
     u32 i;
-    s32 palette;
+    s32 paletteSize;
     u32 row;
-    u32 per_row;
+    u32 tilesPerRow;
 
-    ctx = rs_malloc(sizeof(struct some_texture_context), 0U);
-    rs_memset(ctx, 0U, sizeof(struct some_texture_context));
-    sprintf(path, "backdrop/%s", arg0);
-    ctx->unk10 = load_asset(path);
-    ctx->unk1C = 0;
-    ctx->width = arg1;
-    ctx->height = arg2;
-    ctx->unk04 = 2;
-    ctx->unk18 = D_menu_overlay_800CC850++;
-    palette = 0x100;
-    if (!(ctx->unk10->flags_type.as_u16 & 0xF)) {
-        ctx->unk04 = 1;
-        palette = 0x10;
+    ctx = rs_malloc(sizeof(struct TextureContext), 0U);
+    rs_memset(ctx, 0U, sizeof(struct TextureContext));
+    sprintf(path, "backdrop/%s", name);
+    ctx->image = load_asset(path);
+    ctx->flags = 0;
+    ctx->width = tileWidth;
+    ctx->height = tileHeight;
+    ctx->nibblesPerPixel = 2;
+    ctx->nameIndex = gTextureContextCount++;
+    paletteSize = 0x100;
+    if (!(ctx->image->flags_type.as_u16 & 0xF)) {
+        ctx->nibblesPerPixel = 1;
+        paletteSize = 0x10;
     }
-    if ((ctx->unk10->flags_type.as_u16 & 0xF) == 2) {
-        ctx->unk04 = 4;
+    if ((ctx->image->flags_type.as_u16 & 0xF) == 2) {
+        ctx->nibblesPerPixel = 4;
     }
-    if ((ctx->unk10->flags_type.as_u16 & 0xF) == 3) {
-        ctx->unk04 = 8;
+    if ((ctx->image->flags_type.as_u16 & 0xF) == 3) {
+        ctx->nibblesPerPixel = 8;
     }
-    ctx->unk08 = ((ctx->unk10->image_pixel_width + ctx->width) - 1) / ctx->width;
-    ctx->unk08 *= ((ctx->unk10->image_pixel_height + ctx->height) - 1) / ctx->height;
-    ctx->unk14 = rs_malloc(ctx->unk08 * 2, 0U);
-    for (i = 0; i < ctx->unk08; i++) {
-        ctx->unk14[i] = 0xFFFF;
+    ctx->tileCount = ((ctx->image->image_pixel_width + ctx->width) - 1) / ctx->width;
+    ctx->tileCount *= ((ctx->image->image_pixel_height + ctx->height) - 1) / ctx->height;
+    ctx->tileTextureIds = rs_malloc(ctx->tileCount * 2, 0U);
+    for (i = 0; i < ctx->tileCount; i++) {
+        ctx->tileTextureIds[i] = 0xFFFF;
     }
     elem = rs_malloc(sizeof(struct ui_element), 0U);
-    ctx->unk0C = elem;
+    ctx->uiElement = elem;
     rs_memset(elem, 0U, sizeof(struct ui_element));
-    ctx->unk0C->texture_id_pointer = rs_malloc(ctx->unk08 * 2, 0U);
+    ctx->uiElement->texture_id_pointer = rs_malloc(ctx->tileCount * 2, 0U);
     strcpy(name1, "P____");
     strcpy(name2, "Q_____");
-    name1[1] = ctx->unk18 + 'A';
-    name2[1] = ctx->unk18 + 'A';
+    name1[1] = ctx->nameIndex + 'A';
+    name2[1] = ctx->nameIndex + 'A';
     rs_memset(&mat, 0U, sizeof(struct material_entry));
     rs_memset(&tex, 0U, sizeof(struct texture_entry));
     rs_strcpy(mat.material_name, name1);
@@ -324,46 +330,46 @@ struct some_texture_context *loadNamedTextureDescriptor(char *arg0, u16 arg1, u1
     tex.width = ctx->width;
     tex.height = ctx->height;
     tex.one = 1;
-    flags = ctx->unk10->flags_type.as_u16;
-    if (arg3) {
+    flags = ctx->image->flags_type.as_u16;
+    if (setFlag2000) {
         flags |= 0x2000;
     }
     tex.flags_type = flags;
-    tex.plte_offset = (u8 *)ctx->unk10 + 0xC;
-    tex.pixel_offsets[0] = rs_malloc((ctx->width * ctx->height * ctx->unk04) / 2, 0U);
-    src = (u8 *)ctx->unk10 + 0xC + ((ctx->unk10->flags_type.as_u16 & 0x8000) ? palette * 4 : palette * 3);
-    fmt = ctx->unk10->flags_type.as_u16 & 0xF;
-    if ((fmt == 4 || fmt == 5) || (u16)fmt == 2 || (u16)fmt == 3) {
-        src = (u8 *)ctx->unk10 + 0xC;
+    tex.plte_offset = (u8 *)ctx->image + 0xC;
+    tex.pixel_offsets[0] = rs_malloc((ctx->width * ctx->height * ctx->nibblesPerPixel) / 2, 0U);
+    src = (u8 *)ctx->image + 0xC + ((ctx->image->flags_type.as_u16 & 0x8000) ? paletteSize * 4 : paletteSize * 3);
+    format = ctx->image->flags_type.as_u16 & 0xF;
+    if ((format == 4 || format == 5) || (u16)format == 2 || (u16)format == 3) {
+        src = (u8 *)ctx->image + 0xC;
     }
-    for (i = 0; i < ctx->unk08; i++) {
-        sprintf(mat.material_name + 2, D_menu_overlay_800A5C40, i);
-        sprintf(tex.texture_name_offset + 2, D_menu_overlay_800A5C40, i);
-        per_row = ctx->unk10->image_pixel_width / ctx->width;
-        offs = (i % per_row) * ctx->width;
-        offs += (i / per_row) * ctx->height * ctx->unk10->image_pixel_width;
-        offs *= ctx->unk04;
-        offs >>= 1;
+    for (i = 0; i < ctx->tileCount; i++) {
+        sprintf(mat.material_name + 2, strTileIndexFmt, i);
+        sprintf(tex.texture_name_offset + 2, strTileIndexFmt, i);
+        tilesPerRow = ctx->image->image_pixel_width / ctx->width;
+        srcOffset = (i % tilesPerRow) * ctx->width;
+        srcOffset += (i / tilesPerRow) * ctx->height * ctx->image->image_pixel_width;
+        srcOffset *= ctx->nibblesPerPixel;
+        srcOffset >>= 1;
         for (row = 0; row < ctx->height; row++) {
-            zmemcpy((u8 *)tex.pixel_offsets[0] + ((row * ctx->width * ctx->unk04) >> 1),
-                    src + (offs + ((row * ctx->unk10->image_pixel_width * ctx->unk04) >> 1)),
-                    (ctx->width * ctx->unk04) / 2);
+            zmemcpy((u8 *)tex.pixel_offsets[0] + ((row * ctx->width * ctx->nibblesPerPixel) >> 1),
+                    src + (srcOffset + ((row * ctx->image->image_pixel_width * ctx->nibblesPerPixel) >> 1)),
+                    (ctx->width * ctx->nibblesPerPixel) / 2);
         }
-        id = registerHmtTextureInTable(&mat, &tex, 1U);
-        ctx->unk14[i] = elem->texture_id_pointer[i] = id;
+        texId = registerHmtTextureInTable(&mat, &tex, 1U);
+        ctx->tileTextureIds[i] = elem->texture_id_pointer[i] = texId;
     }
     rs_free(tex.pixel_offsets[0]);
-    elem->texture_count = ctx->unk10->image_pixel_width / ctx->width;
-    h = ctx->unk10->image_pixel_height / ctx->height;
+    elem->texture_count = ctx->image->image_pixel_width / ctx->width;
+    tileRows = ctx->image->image_pixel_height / ctx->height;
     elem->width_scale = 1.0f;
     elem->height_scale = 1.0f;
     elem->rgba.r = 0xFF;
     elem->rgba.g = 0xFF;
     elem->rgba.b = 0xFF;
     elem->rgba.a = 0xFF;
-    elem->unknown0A = h;
-    rs_free(ctx->unk10);
-    ctx->unk10 = NULL;
+    elem->tileRows = tileRows;
+    rs_free(ctx->image);
+    ctx->image = NULL;
     return ctx;
 }
 
@@ -371,8 +377,8 @@ INCLUDE_RODATA("asm/nonmatchings/menu_overlay/format_text_elements", strMenuAlph
 
 
 
-struct some_texture_context *allocTextRenderTarget(s16 arg0, s16 arg1) {
-    struct material_entry sp10 = {
+struct TextureContext *allocBlankTextureContext(s16 width, s16 height) {
+    struct material_entry mat = {
         .material_type = 1,
         .texture_index = 0,
         .misc_float    = 1.0f,
@@ -382,7 +388,7 @@ struct some_texture_context *allocTextRenderTarget(s16 arg0, s16 arg1) {
         .pad           = {0},
         .material_name = "P____",
     };
-    struct texture_entry sp38 = {
+    struct texture_entry tex = {
         .pixel_offsets       = {NULL},
         .plte_offset         = NULL,
         .texture_name_offset = "P____",
@@ -393,99 +399,99 @@ struct some_texture_context *allocTextRenderTarget(s16 arg0, s16 arg1) {
         .flags_type          = 4,
         .transparency_color  = {0, 0, 0, 0},
     };
-    s32 temp_lo;
-    s32 temp_lo_2;
-    s32 temp_s0;
-    u16 temp_v0_4;
-    u32 var_a1;
-    struct ui_element_mk2 *why;
-    struct some_texture_context *temp_v0;
+    s32 tilesPerRow;
+    s32 tileCount;
+    s32 pixelBytes;
+    u16 unused;
+    u32 i;
+    struct ui_element_mk2 *elem;
+    struct TextureContext *ctx;
 
-    temp_v0 = rs_malloc(sizeof(struct some_texture_context), 0U);
-    rs_memset(temp_v0, 0U, sizeof(struct some_texture_context));
-    temp_v0->width = 0x40U;
-    temp_v0->height = 0x10U;
-    temp_lo = arg0 / temp_v0->width;
-    temp_v0->unk08 = temp_lo;
-    temp_lo_2 = temp_lo * (arg1 / temp_v0->height);
-    temp_v0->unk08 = temp_lo_2;
-    temp_v0->unk04 = 1U;
-    temp_v0->unk14 = rs_malloc(temp_lo_2 * sizeof(u16), 0U);
-    why = rs_malloc(sizeof(struct ui_element), 0U);
-    temp_v0->unk0C = why;
-    rs_memset(why, 0U, sizeof(struct ui_element));
-    why->texture_id_pointer = rs_malloc(temp_v0->unk08 * sizeof(u16), 0U);
-    temp_s0 = (temp_v0->width * temp_v0->height * temp_v0->unk04) / 2;
-    sp38.width = temp_v0->width;
-    sp38.height = temp_v0->height;
-    sp38.one = 1;
-    sp38.bit_depth = 0;
-    sp38.pixel_offsets[0] = rs_malloc(temp_s0, 0U);
-    rs_memset(sp38.pixel_offsets[0], 0xFF, temp_s0);
-    sp38.texture_name_offset[1] = D_menu_overlay_800CC850 + 'A';
-    sp10.material_name[1] = D_menu_overlay_800CC850 + 'A';
-    why->texture_id_pointer[0] = temp_v0->unk14[0] = registerHmtTextureInTable(&sp10, &sp38, 1U);
-    rs_free(sp38.pixel_offsets[0]);
-    why->texture_count = arg0 / temp_v0->width;
-    why->unknown0A = arg1 / temp_v0->height;
-    why->height_scale = 1.0f;
-    why->width_scale = 1.0f;
-    for (var_a1 = 1; var_a1 < temp_v0->unk08; var_a1++) {
-        why->texture_id_pointer[var_a1] = why->texture_id_pointer[0];
-        temp_v0->unk14[var_a1] = 0xFFFF;
+    ctx = rs_malloc(sizeof(struct TextureContext), 0U);
+    rs_memset(ctx, 0U, sizeof(struct TextureContext));
+    ctx->width = 0x40U;
+    ctx->height = 0x10U;
+    tilesPerRow = width / ctx->width;
+    ctx->tileCount = tilesPerRow;
+    tileCount = tilesPerRow * (height / ctx->height);
+    ctx->tileCount = tileCount;
+    ctx->nibblesPerPixel = 1U;
+    ctx->tileTextureIds = rs_malloc(tileCount * sizeof(u16), 0U);
+    elem = rs_malloc(sizeof(struct ui_element), 0U);
+    ctx->uiElement = elem;
+    rs_memset(elem, 0U, sizeof(struct ui_element));
+    elem->texture_id_pointer = rs_malloc(ctx->tileCount * sizeof(u16), 0U);
+    pixelBytes = (ctx->width * ctx->height * ctx->nibblesPerPixel) / 2;
+    tex.width = ctx->width;
+    tex.height = ctx->height;
+    tex.one = 1;
+    tex.bit_depth = 0;
+    tex.pixel_offsets[0] = rs_malloc(pixelBytes, 0U);
+    rs_memset(tex.pixel_offsets[0], 0xFF, pixelBytes);
+    tex.texture_name_offset[1] = gTextureContextCount + 'A';
+    mat.material_name[1] = gTextureContextCount + 'A';
+    elem->texture_id_pointer[0] = ctx->tileTextureIds[0] = registerHmtTextureInTable(&mat, &tex, 1U);
+    rs_free(tex.pixel_offsets[0]);
+    elem->texture_count = width / ctx->width;
+    elem->tileRows = height / ctx->height;
+    elem->height_scale = 1.0f;
+    elem->width_scale = 1.0f;
+    for (i = 1; i < ctx->tileCount; i++) {
+        elem->texture_id_pointer[i] = elem->texture_id_pointer[0];
+        ctx->tileTextureIds[i] = 0xFFFF;
     }
-    temp_v0->unk18 = D_menu_overlay_800CC850++;
-    return temp_v0;
+    ctx->nameIndex = gTextureContextCount++;
+    return ctx;
 }
 
-void tickFormatMessageWorker(OSId *arg0) {
+void runBackdropDecodeWorker(OSId *workerId) {
     struct FormatMsgReply reply;
-    struct UnkFormatGlyphs glyphs;
+    struct UnkFormatGlyphs dec;
     struct FormatMsgReq *msg;
-    struct some_texture_context *ctx;
+    struct TextureContext *ctx;
     u16 *entry;
     u32 i;
     u32 j;
 
     while (1) {
         i = 0;
-        msg = recvServiceMessage(*arg0);
-        buildFormatMessageGlyphBuffer(msg->unk14, &glyphs, msg->unk18, *arg0);
-        for (; i < msg->unk14->unk08; i++) {
-            ctx = msg->unk14;
+        msg = recvServiceMessage(*workerId);
+        openBackdropDecode(msg->ctx, &dec, msg->name, *workerId);
+        for (; i < msg->ctx->tileCount; i++) {
+            ctx = msg->ctx;
             for (j = 0; j < 1; j++) {
-                sprintf(glyphs.mat.material_name + 2, D_menu_overlay_800A5C40, glyphs.unk10);
-                sprintf(glyphs.tex.texture_name_offset + 2, D_menu_overlay_800A5C40, glyphs.unk10);
-                buildDebrisMeshFromCells((struct JfifState *)glyphs.unk6C, (u8 *)glyphs.tex.pixel_offsets[0]);
-                if (ctx->unk1C & 6) {
-                    buildDebrisMeshFromCells((struct JfifState *)glyphs.unk70, (u8 *)glyphs.tex.pixel_offsets[1]);
+                sprintf(dec.mat.material_name + 2, strTileIndexFmt, dec.nextTile);
+                sprintf(dec.tex.texture_name_offset + 2, strTileIndexFmt, dec.nextTile);
+                jfifReadTile((struct JfifState *)dec.image, (u8 *)dec.tex.pixel_offsets[0]);
+                if (ctx->flags & 6) {
+                    jfifReadTile((struct JfifState *)dec.alphaImage, (u8 *)dec.tex.pixel_offsets[1]);
                 }
-                entry = (u16 *)(glyphs.unk10 * 2 + (s32)ctx->unk14);
-                *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&glyphs.mat, &glyphs.tex, 0U)
-                                            : findMatchingTextureRecursive(*entry, &glyphs.mat, &glyphs.tex, 0);
-                ctx->unk0C->texture_id_pointer[glyphs.unk10] = ctx->unk14[glyphs.unk10];
-                glyphs.unk10++;
+                entry = (u16 *)(dec.nextTile * 2 + (s32)ctx->tileTextureIds);
+                *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&dec.mat, &dec.tex, 0U)
+                                            : reloadMaterialSlot(*entry, &dec.mat, &dec.tex, 0);
+                ctx->uiElement->texture_id_pointer[dec.nextTile] = ctx->tileTextureIds[dec.nextTile];
+                dec.nextTile++;
             }
-            yieldThreadRet1(*arg0);
+            yieldThreadRet1(*workerId);
         }
-        if (msg->unk14->unk1C & 6) {
-            rs_free(glyphs.tex.pixel_offsets[1]);
-            freeJfifDecodeState((struct JfifState *)glyphs.unk70);
+        if (msg->ctx->flags & 6) {
+            rs_free(dec.tex.pixel_offsets[1]);
+            freeJfifDecodeState((struct JfifState *)dec.alphaImage);
         }
-        rs_free(glyphs.tex.pixel_offsets[0]);
-        freeJfifDecodeState((struct JfifState *)glyphs.unk6C);
-        reply.unk14 = msg->unk5C;
-        sendServiceMessage(*arg0, msg->unk58, (struct D_80111100_type *)&reply, 0);
+        rs_free(dec.tex.pixel_offsets[0]);
+        freeJfifDecodeState((struct JfifState *)dec.image);
+        reply.token = msg->token;
+        sendServiceMessage(*workerId, msg->replyTo, (struct ServiceMessage *)&reply, 0);
         rs_free(msg);
     }
 }
 
-void buildLevelSelectTextTextures(f32 arg0) {
-    // u8 sp10[0x40][8];
-    u8 sp10[0x200];
-    u8 sp210[0x40][8];
-    u8 sp410[8][0x40];
-    struct material_entry sp610 = {
+void buildGradientTextures(f32 maxAlpha) {
+    // u8 intensity[0x40][8];
+    u8 intensity[0x200];
+    u8 alphaV[0x40][8];
+    u8 alphaH[8][0x40];
+    struct material_entry grad1Mat = {
         .material_type = 1,
         .texture_index = 0,
         .misc_float    = 1.0f,
@@ -495,7 +501,7 @@ void buildLevelSelectTextTextures(f32 arg0) {
         .pad           = {0},
         .material_name = "GRAD1",
     };
-    struct material_entry sp638 = {
+    struct material_entry grad2Mat = {
         .material_type = 1,
         .texture_index = 0,
         .misc_float    = 1.0f,
@@ -505,7 +511,7 @@ void buildLevelSelectTextTextures(f32 arg0) {
         .pad           = {0},
         .material_name = "GRAD2",
     };
-    struct texture_entry sp660 = {
+    struct texture_entry grad1Tex = {
         .pixel_offsets       = {NULL},
         .plte_offset         = NULL,
         .texture_name_offset = "GRAD1A",
@@ -516,7 +522,7 @@ void buildLevelSelectTextTextures(f32 arg0) {
         .flags_type          = 0x0405,
         .transparency_color  = {0, 0, 0, 0},
     };
-    struct texture_entry sp698 = {
+    struct texture_entry grad2Tex = {
         .pixel_offsets       = {NULL},
         .plte_offset         = NULL,
         .texture_name_offset = "GRAD2A",
@@ -527,372 +533,371 @@ void buildLevelSelectTextTextures(f32 arg0) {
         .flags_type          = 0x0405,
         .transparency_color  = {0, 0, 0, 0},
     };
-    f32 var_fv1;
-    u32 var_s1;
-    u32 var_s2;
+    f32 alpha;
+    u32 ramp;
+    u32 across;
 
-    for (var_s1 = 0; var_s1 < 0x40; var_s1++) {
-        for (var_s2 = 0; var_s2 < 8; var_s2++) {
-            // sp10[var_s1][var_s2] = 0xFF;
-            sp10[(var_s1*8) + var_s2] = 0xFF; // But why???
-            var_fv1 = quadraticEaseInOut(var_s1 / 64.0f) * 1746.0f;
-            if (arg0 < var_fv1) {
-                var_fv1 = arg0;
+    for (ramp = 0; ramp < 0x40; ramp++) {
+        for (across = 0; across < 8; across++) {
+            // intensity[ramp][across] = 0xFF;
+            intensity[(ramp*8) + across] = 0xFF; // But why???
+            alpha = quadraticEaseInOut(ramp / 64.0f) * 1746.0f;
+            if (maxAlpha < alpha) {
+                alpha = maxAlpha;
             }
-            sp210[var_s1][var_s2] = var_fv1;
-            sp410[var_s2][var_s1] = var_fv1;
+            alphaV[ramp][across] = alpha;
+            alphaH[across][ramp] = alpha;
         }
     }
-    sp698.pixel_offsets[0] = sp10;
-    sp698.pixel_offsets[1] = sp210;
-    sp660.pixel_offsets[0] = sp10;
-    sp660.pixel_offsets[1] = sp410;
-    D_menu_overlay_800CE6F0 = registerHmtTextureInTable(&sp610, &sp660, 1U);
-    D_menu_overlay_800CE6F2 = registerHmtTextureInTable(&sp638, &sp698, 1U);
+    grad2Tex.pixel_offsets[0] = intensity;
+    grad2Tex.pixel_offsets[1] = alphaV;
+    grad1Tex.pixel_offsets[0] = intensity;
+    grad1Tex.pixel_offsets[1] = alphaH;
+    gGrad1TextureId = registerHmtTextureInTable(&grad1Mat, &grad1Tex, 1U);
+    gGrad2TextureId = registerHmtTextureInTable(&grad2Mat, &grad2Tex, 1U);
 }
 
-struct some_texture_context *buildScaledFormatTextElement(char *arg0, s32 arg1, s16 arg2, s16 arg3, u32 arg4, s32 arg5) {
-    struct UnkFormatGlyphs glyphs;
-    struct some_texture_context *ctx;
+struct TextureContext *loadBackdropTextureContext(char *name, s32 format, s16 tileWidth, s16 tileHeight, u32 flags, s32 dmaWorker) {
+    struct UnkFormatGlyphs dec;
+    struct TextureContext *ctx;
     struct ui_element *elem;
-    u16 h;
+    u16 tileRows;
     u32 i;
 
-    ctx = ((struct some_texture_context *(*)(s32, s32, s32, u32))spawnProjectileObject)(arg1, arg2, arg3, arg4);
-    buildFormatMessageGlyphBuffer(ctx, &glyphs, arg0, arg5);
-    rasterizeFormatMessageGlyphs((struct UnkFormatMessage *)ctx, &glyphs, ((struct UnkFormatMessage *)ctx)->unkA);
-    elem = ctx->unk0C;
-    elem->texture_count = glyphs.unk6C->unk3C / arg2;
-    h = glyphs.unk6C->unk3E / arg3;
+    ctx = ((struct TextureContext *(*)(s32, s32, s32, u32))allocTextureContext)(format, tileWidth, tileHeight, flags);
+    openBackdropDecode(ctx, &dec, name, dmaWorker);
+    decodeBackdropTiles((struct UnkFormatMessage *)ctx, &dec, ((struct UnkFormatMessage *)ctx)->tileCount);
+    elem = ctx->uiElement;
+    elem->texture_count = dec.image->width / tileWidth;
+    tileRows = dec.image->height / tileHeight;
     elem->width_scale = 1.0f;
     elem->height_scale = 1.0f;
     elem->rgba.r = 0xFF;
     elem->rgba.g = 0xFF;
     elem->rgba.b = 0xFF;
     elem->rgba.a = 0xFF;
-    elem->unknown0A = h;
-    for (i = 0; i < ctx->unk08; i++) {
-        elem->texture_id_pointer[i] = ctx->unk14[i];
+    elem->tileRows = tileRows;
+    for (i = 0; i < ctx->tileCount; i++) {
+        elem->texture_id_pointer[i] = ctx->tileTextureIds[i];
     }
-    disposeFormatMsgQueueMember((struct UnkFormatMessage *)ctx, &glyphs);
+    closeBackdropDecode((struct UnkFormatMessage *)ctx, &dec);
     return ctx;
 }
 
-void processAndDisposeFormatMessage(struct UnkFormatMessage *arg0, s32 arg1, s32 arg2) {
-    struct UnkFormatGlyphs glyphs;
+void decodeBackdrop(struct UnkFormatMessage *ctx, s32 name, s32 dmaWorker) {
+    struct UnkFormatGlyphs dec;
 
-    buildFormatMessageGlyphBuffer((struct some_texture_context *)arg0, &glyphs, (char *)arg1, arg2);
-    rasterizeFormatMessageGlyphs(arg0, &glyphs, arg0->unkA);
-    disposeFormatMsgQueueMember(arg0, &glyphs);
+    openBackdropDecode((struct TextureContext *)ctx, &dec, (char *)name, dmaWorker);
+    decodeBackdropTiles(ctx, &dec, ctx->tileCount);
+    closeBackdropDecode(ctx, &dec);
 }
 
-void decrementTextTextureRefcount(struct some_texture_context *arg0) {
-    D_menu_overlay_800CC850--;
+void releaseTextureContextIndex(struct TextureContext *ctx) {
+    gTextureContextCount--;
 }
 
-void setChildPosFromI16Pair(struct some_texture_context *arg0, s16 arg1, s16 arg2) {
-    arg0->unk0C->xpos = arg1;
-    arg0->unk0C->ypos = arg2;
+void setTextureContextPos(struct TextureContext *ctx, s16 x, s16 y) {
+    ctx->uiElement->xpos = x;
+    ctx->uiElement->ypos = y;
 }
 
-struct ui_element *getStructField0xC(struct some_texture_context *arg0) {
-    return arg0->unk0C;
+struct ui_element *getTextureContextUiElement(struct TextureContext *ctx) {
+    return ctx->uiElement;
 }
 
 
-void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *arg0, struct UnkFormatGlyphs *arg1, u16 arg2) {
+void decodeBackdropTiles(struct UnkFormatMessage *ctx, struct UnkFormatGlyphs *dec, u16 count) {
     u16 *entry;
     u32 i;
 
-    for (i = 0; i < arg2; i++) {
-        sprintf(arg1->mat.material_name + 2, D_menu_overlay_800A5C40, arg1->unk10);
-        sprintf(arg1->tex.texture_name_offset + 2, D_menu_overlay_800A5C40, arg1->unk10);
-        buildDebrisMeshFromCells((struct JfifState *)arg1->unk6C, (u8 *)arg1->tex.pixel_offsets[0]);
-        if (arg0->unk1C & 6) {
-            buildDebrisMeshFromCells((struct JfifState *)arg1->unk70, (u8 *)arg1->tex.pixel_offsets[1]);
+    for (i = 0; i < count; i++) {
+        sprintf(dec->mat.material_name + 2, strTileIndexFmt, dec->nextTile);
+        sprintf(dec->tex.texture_name_offset + 2, strTileIndexFmt, dec->nextTile);
+        jfifReadTile((struct JfifState *)dec->image, (u8 *)dec->tex.pixel_offsets[0]);
+        if (ctx->flags & 6) {
+            jfifReadTile((struct JfifState *)dec->alphaImage, (u8 *)dec->tex.pixel_offsets[1]);
         }
-        entry = (u16 *)(arg1->unk10 * 2 + (s32)arg0->unk14);
-        *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&arg1->mat, &arg1->tex, 0U)
-                                    : findMatchingTextureRecursive(*entry, &arg1->mat, &arg1->tex, 0);
-        arg0->unkC->texture_id_pointer[arg1->unk10] = arg0->unk14[arg1->unk10];
-        arg1->unk10++;
+        entry = (u16 *)(dec->nextTile * 2 + (s32)ctx->tileTextureIds);
+        *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&dec->mat, &dec->tex, 0U)
+                                    : reloadMaterialSlot(*entry, &dec->mat, &dec->tex, 0);
+        ctx->uiElement->texture_id_pointer[dec->nextTile] = ctx->tileTextureIds[dec->nextTile];
+        dec->nextTile++;
     }
 }
 
 
-void disposeFormatMsgQueueMember(struct UnkFormatMessage *arg0, struct UnkFormatGlyphs *arg1) {
-    if (arg0->unk1C & 6) {
-        rs_free(arg1->tex.pixel_offsets[1]);
-        freeJfifDecodeState((struct JfifState *)arg1->unk70);
+void closeBackdropDecode(struct UnkFormatMessage *ctx, struct UnkFormatGlyphs *dec) {
+    if (ctx->flags & 6) {
+        rs_free(dec->tex.pixel_offsets[1]);
+        freeJfifDecodeState((struct JfifState *)dec->alphaImage);
     }
-    rs_free(arg1->tex.pixel_offsets[0]);
-    freeJfifDecodeState((struct JfifState *)arg1->unk6C);
+    rs_free(dec->tex.pixel_offsets[0]);
+    freeJfifDecodeState((struct JfifState *)dec->image);
 }
 
-void initFormatMessageWorker(u8 arg0) {
-    u32 temp_v0;
+void initBackdropDecodeWorker(u8 priority) {
+    u32 unused;
 
-    D_menu_overlay_800CC854 = 1;
-    D_menu_overlay_800CC858 = registerServiceWorker(8, 0x800, arg0, tickFormatMessageWorker);
-    startServiceWorker(D_menu_overlay_800CC858);
+    gBackdropRequestNextToken = 1;
+    gBackdropWorkerId = registerServiceWorker(8, 0x800, priority, runBackdropDecodeWorker);
+    startServiceWorker(gBackdropWorkerId);
 }
 
-void shutdownFormatMessageWorker(void) {
-    unregisterServiceWorker(D_menu_overlay_800CC858);
+void shutdownBackdropDecodeWorker(void) {
+    unregisterServiceWorker(gBackdropWorkerId);
 }
 
-u8 enqueueFormatMessage(struct some_texture_context *arg0, char *arg1) {
+u8 requestBackdropDecode(struct TextureContext *ctx, char *name) {
     struct FormatMsgReq *msg;
 
     msg = rs_malloc(sizeof(struct FormatMsgReq), 0U);
     rs_memset(msg, 0U, sizeof(struct FormatMsgReq));
-    msg->unk14 = arg0;
-    msg->unk58 = D_main_bss_80138920;
-    msg->unk5C = D_menu_overlay_800CC854;
-    rs_strcpy(msg->unk18, arg1);
-    sendServiceMessage(D_main_bss_80138920, D_menu_overlay_800CC858, (struct D_80111100_type *)msg, 0);
-    D_menu_overlay_800CC854++;
-    return msg->unk5C;
+    msg->ctx = ctx;
+    msg->replyTo = gMainLoopWorkerId;
+    msg->token = gBackdropRequestNextToken;
+    rs_strcpy(msg->name, name);
+    sendServiceMessage(gMainLoopWorkerId, gBackdropWorkerId, (struct ServiceMessage *)msg, 0);
+    gBackdropRequestNextToken++;
+    return msg->token;
 }
 
 struct UnkServiceByteMsg {
     u8 pad00[0x17];
-    u8 unk17;
+    u8 tokenLow;
 };
 
-s32 pollServiceMessageByte(u8 *arg0) {
-    struct UnkServiceByteMsg *msg = tryRecvServiceMessage(D_main_bss_80138920);
+s32 pollBackdropDecodeReply(u8 *token) {
+    struct UnkServiceByteMsg *msg = tryRecvServiceMessage(gMainLoopWorkerId);
 
     if (msg != NULL) {
-        *arg0 = msg->unk17;
+        *token = msg->tokenLow;
     }
     return msg != NULL;
 }
 
-void initTextTextureTarget(void) {
-    D_menu_overlay_800CC864 = allocTextRenderTarget(0x40, 0x10);
+void initScreenFadeSprite(void) {
+    gScreenFadeSprite = allocBlankTextureContext(0x40, 0x10);
 }
 
 struct TextOverlayDims {
     u8 pad00[0x10];
-    s32 unk10;
-    s32 unk14;
+    s32 screenWidth;
+    s32 screenHeight;
 };
 
-void updateTextOverlayLookupEntry(struct some_ui_list_root *arg0, struct TextOverlayDims *arg1, f32 arg2) {
-    struct ui_element *temp_s0;
+void startScreenFade(struct UiLookupTable *uiTable, struct TextOverlayDims *dims, f32 rate) {
+    struct ui_element *sprite;
     f32 halfY;
     f32 scaleX;
 
-    if (D_menu_overlay_800CC85C == NULL) {
-        temp_s0 = D_menu_overlay_800CC864->unk0C;
+    if (gScreenFadeActive == NULL) {
+        sprite = gScreenFadeSprite->uiElement;
         scaleX = 0.015625f; /* needed to match: literal through a local */
-        temp_s0->width_scale = (f32) arg1->unk10 * scaleX;
-        D_menu_overlay_800CC860 = 0;
-        D_menu_overlay_800CC85C = D_menu_overlay_800CC864;
-        temp_s0->height_scale = (f32) arg1->unk14 * 0.0625f;
-        temp_s0->xpos = -((f32) arg1->unk10 * 0.5f);
-        D_menu_overlay_800CE6F4 = arg2 * 30.0f;
-        halfY = (f32) arg1->unk14 * 0.5f; /* needed to match: computed before the -100 store */
-        temp_s0->zero = -100.0f;
-        temp_s0->flags |= 0x02400003;
-        temp_s0->ypos = -halfY;
-        insertLookupEntry(arg0, (struct ui_element_mk2 *) temp_s0, 0U);
-        setLookupEntryField5ByKey(arg0, (struct ui_element_mk2 *) temp_s0, 1U);
+        sprite->width_scale = (f32) dims->screenWidth * scaleX;
+        gScreenFadeHoldFrames = 0;
+        gScreenFadeActive = gScreenFadeSprite;
+        sprite->height_scale = (f32) dims->screenHeight * 0.0625f;
+        sprite->xpos = -((f32) dims->screenWidth * 0.5f);
+        gScreenFadeRate = rate * 30.0f;
+        halfY = (f32) dims->screenHeight * 0.5f; /* needed to match: computed before the -100 store */
+        sprite->zero = -100.0f;
+        sprite->flags |= 0x02400003;
+        sprite->ypos = -halfY;
+        insertLookupEntry(uiTable, (struct ui_element_mk2 *) sprite, 0U);
+        setLookupEntryActive(uiTable, (struct ui_element_mk2 *) sprite, 1U);
     }
-    if (!(gBootConfig.unk2C.unk18 & 0x80)) {
-        beginSceneRenderFrame(8);
+    if (!(gBootConfig.memoryConfig.flags & 0x80)) {
+        requestViFlagsClear(8);
     }
 }
 
-// arg1 is unused, so its exact type is honestly immaterial
-// Based on the usage of this fuction arg1 a `???`
-u8 accumulateShipThrottleCharge(struct some_ui_list_root *arg0, UNIDENTIFIED_TYPE *arg1, f32 arg2) {
-    f32 temp_fv1;
-    struct ui_element *why;
-    struct ui_element *temp_v1;
+// camera is unused (callers pass their camera setup), so its exact type is immaterial
+u8 stepScreenFade(struct UiLookupTable *uiTable, UNIDENTIFIED_TYPE *camera, f32 dt) {
+    f32 alpha;
+    struct ui_element *elem;
+    struct ui_element *sprite;
 
-    if (D_menu_overlay_800CC85C != NULL) {
-        temp_v1 = D_menu_overlay_800CC85C->unk0C;
-        temp_fv1 = (D_menu_overlay_800CE6F4 * arg2) + temp_v1->rgba.a;
-        if (temp_fv1 > 255.0f) {
-            temp_v1->rgba.a = 0xFF;
-            D_menu_overlay_800CC860++;
-            if (D_menu_overlay_800CC860 >= 7) {
+    if (gScreenFadeActive != NULL) {
+        sprite = gScreenFadeActive->uiElement;
+        alpha = (gScreenFadeRate * dt) + sprite->rgba.a;
+        if (alpha > 255.0f) {
+            sprite->rgba.a = 0xFF;
+            gScreenFadeHoldFrames++;
+            if (gScreenFadeHoldFrames >= 7) {
                 return 1;
             }
         } else {
-            why = temp_v1;
-            why->rgba.a = temp_fv1;
+            elem = sprite;
+            elem->rgba.a = alpha;
         }
     }
     return 0;
 }
 
-f32 computeThrottleChargeFraction(void) {
-    f32 var_ft0;
+f32 getScreenFadeBrightness(void) {
+    f32 brightness;
 
-    var_ft0 = 1.0f;
-    if (D_menu_overlay_800CC85C != NULL) {
-        var_ft0 = 1.0f - (D_menu_overlay_800CC85C->unk0C->rgba.a / 255.0f);
+    brightness = 1.0f;
+    if (gScreenFadeActive != NULL) {
+        brightness = 1.0f - (gScreenFadeActive->uiElement->rgba.a / 255.0f);
     }
-    return var_ft0;
+    return brightness;
 }
 
-u8 isPlayerShipActive(void) {
-    return D_menu_overlay_800CC85C != NULL;
+u8 isScreenFadeActive(void) {
+    return gScreenFadeActive != NULL;
 }
 
-void destroyPlayerShipRecord(struct some_ui_list_root *arg0, UNIDENTIFIED_TYPE *arg1) {
-    if (D_menu_overlay_800CC85C != NULL) {
-        removeLookupTableEntry(arg0, D_menu_overlay_800CC85C->unk0C);
-        D_menu_overlay_800CC85C = NULL;
-        D_menu_overlay_800CC850 -= 1;
-        if (!(gBootConfig.unk2C.unk18 & 0x80)) {
-            requestViFeatureChange(8);
+void endScreenFade(struct UiLookupTable *uiTable, UNIDENTIFIED_TYPE *camera) {
+    if (gScreenFadeActive != NULL) {
+        removeLookupTableEntry(uiTable, gScreenFadeActive->uiElement);
+        gScreenFadeActive = NULL;
+        gTextureContextCount -= 1;
+        if (!(gBootConfig.memoryConfig.flags & 0x80)) {
+            requestViFlagsSet(8);
         }
     }
 }
 
-struct some_texture_context *spawnProjectileObject(u16 arg0, u16 arg1, u16 arg2, u32 arg3) {
-    struct some_texture_context *temp_v0;
+struct TextureContext *allocTextureContext(u16 format, u16 tileWidth, u16 tileHeight, u32 flags) {
+    struct TextureContext *ctx;
 
-    temp_v0 = rs_malloc(sizeof(struct some_texture_context), 0U);
-    rs_memset(temp_v0, 0U, sizeof(struct some_texture_context));
-    temp_v0->unk10 = rs_malloc(0x10U, 0U);
-    rs_memset(temp_v0->unk10, 0U, 0x10U);
-    temp_v0->unk10->flags_type.as_u16 = arg0;
-    temp_v0->unk1C = arg3;
-    temp_v0->width = arg1;
-    temp_v0->height = arg2;
-    temp_v0->unk18 = D_menu_overlay_800CC850++;
-    return temp_v0;
+    ctx = rs_malloc(sizeof(struct TextureContext), 0U);
+    rs_memset(ctx, 0U, sizeof(struct TextureContext));
+    ctx->image = rs_malloc(0x10U, 0U);
+    rs_memset(ctx->image, 0U, 0x10U);
+    ctx->image->flags_type.as_u16 = format;
+    ctx->flags = flags;
+    ctx->width = tileWidth;
+    ctx->height = tileHeight;
+    ctx->nameIndex = gTextureContextCount++;
+    return ctx;
 }
 
-void copyMorphTargetVertices(struct some_texture_context *arg0, struct some_texture_context *arg1, u16 arg2) {
-    u32 var_a3;
+void copyTextureContextTiles(struct TextureContext *dst, struct TextureContext *src, u16 first) {
+    u32 i;
 
-    for (var_a3 = 0; var_a3 < arg0->unk08; var_a3++) {
-        arg0->unk0C->texture_id_pointer[var_a3] = \
-        arg0->unk14[var_a3] = arg1->unk14[var_a3 + arg2];
+    for (i = 0; i < dst->tileCount; i++) {
+        dst->uiElement->texture_id_pointer[i] = \
+        dst->tileTextureIds[i] = src->tileTextureIds[i + first];
     }
 }
 
 extern char strMenuAlpha[];
 
-char *buildPrefixedAssetName(char *arg0) {
-    s32 temp_s3;
-    char *temp_v0;
-    u32 var_s1;
+char *buildAlphaAssetName(char *name) {
+    s32 len;
+    char *suffix;
+    u32 i;
 
-    temp_v0 = strMenuAlpha;
-    rs_strcpy(D_menu_overlay_800CE6B0, arg0);
-    temp_s3 = strlen(D_menu_overlay_800CE6B0);
-    for (var_s1 = 0; var_s1 < strlen(temp_v0) + 1; var_s1++) {
-        D_menu_overlay_800CE6B0[temp_s3 + var_s1] = temp_v0[var_s1];
+    suffix = strMenuAlpha;
+    rs_strcpy(gAlphaAssetNameBuf, name);
+    len = strlen(gAlphaAssetNameBuf);
+    for (i = 0; i < strlen(suffix) + 1; i++) {
+        gAlphaAssetNameBuf[len + i] = suffix[i];
     }
-    return D_menu_overlay_800CE6B0;
+    return gAlphaAssetNameBuf;
 }
 
 struct UnkReticleBounds {
     u8 pad0[4];
-    u16 unk4;
-    u16 unk6;
+    u16 width;
+    u16 height;
 };
 
 struct UnkReticleMesh {
     u8 pad00[0xC];
-    struct ui_element *unkC;
-    struct UnkReticleBounds *unk10;
+    struct ui_element *uiElement;
+    struct UnkReticleBounds *image;
     u8 pad14[0xC];
-    u8 unk20[1];
+    u8 shadow[1];
 };
 
-struct HudSpritePair;
+struct DropShadow;
 
-void spawnHudReticleAtMeshBounds(void *arg0, struct UnkReticleMesh *arg1, f32 arg2, u8 arg3) {
-    struct UnkReticleBounds *bounds = arg1->unk10;
-    struct ui_element *c = arg1->unkC;
+void attachDropShadow(void *uiTable, struct UnkReticleMesh *ctx, f32 size, u8 layer) {
+    struct UnkReticleBounds *bounds = ctx->image;
+    struct ui_element *elem = ctx->uiElement;
 
-    createHudSpritePair(arg0, (struct HudSpritePair *)arg1->unk20, c, bounds->unk4, bounds->unk6, arg2, arg3);
+    createDropShadowSprites(uiTable, (struct DropShadow *)ctx->shadow, elem, bounds->width, bounds->height, size, layer);
 }
 
 
-void positionHudSpriteOffset(struct some_ui_list_root *arg0, struct some_ui_list_root *arg1, u8 *arg2, f32 arg3) {
-    layoutHudSpriteScreenRect(arg0, arg1, (struct HudSpritePair *)(arg2 + 0x20), arg3);
+void updateDropShadow(struct UiLookupTable *ownerTable, struct UiLookupTable *shadowTable, u8 *ctx, f32 offset) {
+    layoutDropShadowSprites(ownerTable, shadowTable, (struct DropShadow *)(ctx + 0x20), offset);
 }
 
-struct HudSpritePair {
-    struct ui_element *unk0;
-    struct ui_element *unk4;
-    struct ui_element *unk8;
-    f32 unkC;
-    u16 unk10;
-    u16 unk12;
+struct DropShadow {
+    struct ui_element *bottom;
+    struct ui_element *right;
+    struct ui_element *owner;
+    f32 size;
+    u16 ownerWidth;
+    u16 ownerHeight;
 };
 
-void createHudSpritePair(void *arg0, struct HudSpritePair *arg1, struct ui_element *arg2, s32 arg3, s32 arg4, f32 arg5, u8 arg6) {
-    struct ui_element *a;
-    struct ui_element *b;
+void createDropShadowSprites(void *uiTable, struct DropShadow *pair, struct ui_element *owner, s32 ownerWidth, s32 ownerHeight, f32 size, u8 layer) {
+    struct ui_element *bottom;
+    struct ui_element *right;
 
-    a = rs_malloc(sizeof(struct ui_element), 0U);
-    arg1->unk0 = a;
-    b = rs_malloc(sizeof(struct ui_element), 0U);
-    arg1->unk4 = b;
-    rs_memset(a, 0U, sizeof(struct ui_element));
-    rs_memset(b, 0U, sizeof(struct ui_element));
-    arg1->unk8 = arg2;
-    arg1->unk10 = arg3;
-    arg1->unkC = arg5;
-    arg1->unk12 = arg4;
-    a->texture_id_pointer = &D_menu_overlay_800CE6F0;
-    b->texture_id_pointer = &D_menu_overlay_800CE6F2;
-    b->unknown0A = 1;
-    b->texture_count = 1;
-    a->unknown0A = 1;
-    a->texture_count = 1;
-    b->flags = 0x23;
-    a->flags = 0x23;
-    insertLookupEntry((struct some_ui_list_root *)arg0, (struct ui_element_mk2 *)a, arg6);
-    insertLookupEntry((struct some_ui_list_root *)arg0, (struct ui_element_mk2 *)b, arg6);
+    bottom = rs_malloc(sizeof(struct ui_element), 0U);
+    pair->bottom = bottom;
+    right = rs_malloc(sizeof(struct ui_element), 0U);
+    pair->right = right;
+    rs_memset(bottom, 0U, sizeof(struct ui_element));
+    rs_memset(right, 0U, sizeof(struct ui_element));
+    pair->owner = owner;
+    pair->ownerWidth = ownerWidth;
+    pair->size = size;
+    pair->ownerHeight = ownerHeight;
+    bottom->texture_id_pointer = &gGrad1TextureId;
+    right->texture_id_pointer = &gGrad2TextureId;
+    right->tileRows = 1;
+    right->texture_count = 1;
+    bottom->tileRows = 1;
+    bottom->texture_count = 1;
+    right->flags = 0x23;
+    bottom->flags = 0x23;
+    insertLookupEntry((struct UiLookupTable *)uiTable, (struct ui_element_mk2 *)bottom, layer);
+    insertLookupEntry((struct UiLookupTable *)uiTable, (struct ui_element_mk2 *)right, layer);
 }
 
 
 
-void layoutHudSpriteScreenRect(struct some_ui_list_root *arg0, struct some_ui_list_root *arg1, struct HudSpritePair *arg2, f32 arg3) {
-    struct ui_element *a;
-    struct ui_element *b;
-    struct ui_element *ref;
+void layoutDropShadowSprites(struct UiLookupTable *ownerTable, struct UiLookupTable *shadowTable, struct DropShadow *pair, f32 offset) {
+    struct ui_element *bottom;
+    struct ui_element *right;
+    struct ui_element *owner;
     u8 alpha;
-    u8 field;
-    u32 var_v0;
+    u8 visible;
+    u32 active;
 
-    a = arg2->unk0;
-    b = arg2->unk4;
-    ref = arg2->unk8;
-    a->width_scale = ((f32) arg2->unk10 + arg2->unkC) * 0.015625f;
-    a->height_scale = arg2->unkC * 0.125f * 1.25f;
-    b->width_scale = arg2->unkC * 0.125f;
-    b->height_scale = ((f32) arg2->unk12 + (arg2->unkC * 0.0f * 0.5f)) * 0.015625f;
-    a->width_scale *= ref->width_scale;
-    b->width_scale *= ref->width_scale;
-    a->height_scale *= ref->height_scale;
-    b->height_scale *= ref->height_scale;
-    a->xpos = ref->xpos + arg3;
-    a->ypos = ref->ypos + arg3 + ((f32) arg2->unk12 * ref->height_scale);
-    b->xpos = ref->xpos + arg3 + ((f32) arg2->unk10 * ref->width_scale);
-    b->ypos = ref->ypos + arg3;
-    alpha = ref->rgba.a;
-    b->rgba.a = alpha;
-    a->rgba.a = alpha;
+    bottom = pair->bottom;
+    right = pair->right;
+    owner = pair->owner;
+    bottom->width_scale = ((f32) pair->ownerWidth + pair->size) * 0.015625f;
+    bottom->height_scale = pair->size * 0.125f * 1.25f;
+    right->width_scale = pair->size * 0.125f;
+    right->height_scale = ((f32) pair->ownerHeight + (pair->size * 0.0f * 0.5f)) * 0.015625f;
+    bottom->width_scale *= owner->width_scale;
+    right->width_scale *= owner->width_scale;
+    bottom->height_scale *= owner->height_scale;
+    right->height_scale *= owner->height_scale;
+    bottom->xpos = owner->xpos + offset;
+    bottom->ypos = owner->ypos + offset + ((f32) pair->ownerHeight * owner->height_scale);
+    right->xpos = owner->xpos + offset + ((f32) pair->ownerWidth * owner->width_scale);
+    right->ypos = owner->ypos + offset;
+    alpha = owner->rgba.a;
+    right->rgba.a = alpha;
+    bottom->rgba.a = alpha;
     if (alpha) {
-        var_v0 = getLookupEntryField5(arg0, (struct ui_element_mk2 *)ref);
+        active = getLookupEntryActive(ownerTable, (struct ui_element_mk2 *)owner);
     } else {
-        var_v0 = 0;
+        active = 0;
     }
-    field = var_v0;
-    setLookupEntryField5ByKey(arg1, (struct ui_element_mk2 *)a, field);
-    setLookupEntryField5ByKey(arg1, (struct ui_element_mk2 *)b, field);
+    visible = active;
+    setLookupEntryActive(shadowTable, (struct ui_element_mk2 *)bottom, visible);
+    setLookupEntryActive(shadowTable, (struct ui_element_mk2 *)right, visible);
 }
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/format_text_elements", fake_func_800B47C4);

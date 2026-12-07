@@ -1,3 +1,8 @@
+// Guided weapon effects (missiles, torpedoes): the NPC handler guidedEffectNpcHandler spawns the projectile mesh and
+// its smoke trail, steers it toward a target slot chain (steerOrientationTowardTarget), plays the lock-on tone and
+// the flight sound, detects hits and terrain impact, and on expiry can burst into 7 trail puffs (emitTrailPuffAndCue).
+// Main struct: GuidedEffect, the per-NPC context. The 4 flight-sound nodes are a small pool (gGuidedSoundNodes with
+// the free stack gGuidedSoundFreeList), reset by initGuidedSoundFreeList.
 #include "common.h"
 
 #include "main/guided_effect_npcs.h"
@@ -41,13 +46,13 @@ typedef union {
 
 /* A 3D audio node (0x44 bytes). */
 typedef struct {
-    struct factor5_list_node node; /* 0x00 */
+    struct SndEmitterNode node; /* 0x00 */
     u32 unk40;                     /* 0x40 */
 } GuidedAudioNode;
 
 /* The state of a guided weapon effect (missile, torpedo), the context of guidedEffectNpcHandler. */
 typedef struct {
-    struct D_main_bss_801394E8_type *mesh; /* 0x00 */
+    struct MeshInstance *mesh; /* 0x00 */
     GuidedFrame frame;                     /* 0x04 */
     GuidedVec3 scale;                      /* 0x34 */
     f32 age;                               /* 0x40 */
@@ -70,7 +75,7 @@ typedef struct {
     f32 maxSpeed;                          /* 0x6C */
     f32 homingDelay;                       /* 0x70 */
     f32 beepTimer;                         /* 0x74 */
-    u16 event;                             /* 0x78: spawnMultiEventNpcWrapper NPC, sent action 12 on expiry */
+    u16 event;                             /* 0x78: spawnTrailNpc NPC, sent action 12 on expiry */
     u8 lockWarning;                        /* 0x7A: the target is the player */
     u8 lockToneOn;                         /* 0x7B */
     GuidedAudioNode lockTone;              /* 0x7C */
@@ -81,24 +86,24 @@ typedef struct {
 } GuidedEffect; // size 0xC4
 
 /* The pool of flight sound nodes and the stack of free node indices. */
-GuidedAudioNode D_main_bss_80139750[4];
-u8 D_main_bss_80139860;
+GuidedAudioNode gGuidedSoundNodes[4];
+u8 gGuidedSoundFreeCount;
 s8 bss_pad_5FA70[3];
-u8 D_main_bss_80139864[4];
+u8 gGuidedSoundFreeList[4];
 
 extern u8 D_main_bss_80138058[];
 
-void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
-    f32 d[3];
-    GuidedVec3 n;
-    f32 c[3];
-    f32 q[4];
-    f32 pr[3];
-    f32 q2[4];
-    f32 v[3];
-    f32 up[3];
-    f32 c2[3];
-    f32 len;
+void steerOrientationTowardTarget(GuidedEffect *s, f32 *target, f32 dt) {
+    f32 toTarget[3];
+    GuidedVec3 newDir;
+    f32 turnAxis[3];
+    f32 turnQuat[4];
+    f32 probe[3];
+    f32 pitchQuat[4];
+    f32 flatDir[3];
+    f32 worldUp[3];
+    f32 pitchAxis[3];
+    f32 targetDist;
     f32 lim;
     f32 ang;
 
@@ -106,83 +111,83 @@ void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
     s->steerTimer = s->steerTimer - dt;
     if (s->steerTimer <= lim) {
         s->steerTimer = s->steerPeriod;
-        d[0] = tgt[0] - s->frame.r.pos.v[0];
-        d[1] = tgt[1] - s->frame.r.pos.v[1];
-        d[2] = tgt[2] - s->frame.r.pos.v[2];
+        toTarget[0] = target[0] - s->frame.r.pos.v[0];
+        toTarget[1] = target[1] - s->frame.r.pos.v[1];
+        toTarget[2] = target[2] - s->frame.r.pos.v[2];
         if (s->lockWarning != 0) {
-            f32 l = vec3Length(d); /* needed to match: the compare uses the call result, len is a copy */
+            f32 dist = vec3Length(toTarget); /* needed to match: the compare uses the call result, targetDist is a copy */
 
-            len = l;
+            targetDist = dist;
             s->beepTimer = s->beepTimer - dt;
-            if (l > 6.0f) {
+            if (dist > 6.0f) {
                 if (s->beepTimer <= lim) {
                     if (s->lockToneOn == 1) {
                         s->lockToneOn = 0;
-                        factor5RemoveListNode(&s->lockTone.node);
+                        sndRemoveEmitter(&s->lockTone.node);
                     }
-                    s->beepTimer = len / 25.0f;
-                    play3DSoundEvent(NULL, (struct Unk3DVecCopy *)s->frame.m[0],
-                                     (struct Unk3DVecCopy *)s->frame.m[3], 24.0f, 0.1f, 0, 0x40, 0x7F, 0x28);
+                    s->beepTimer = targetDist / 25.0f;
+                    sndAddEmitter(NULL, (struct SndFVector *)s->frame.m[0],
+                                     (struct SndFVector *)s->frame.m[3], 24.0f, 0.1f, 0, 0x40, 0x7F, 0x28);
                 }
             } else {
                 s->beepTimer = lim;
                 if (s->lockToneOn == 0) {
                     s->lockToneOn = 1;
-                    play3DSoundEventVariant((struct Unk3DAudioNode *)&s->lockTone, (struct Unk3DVecCopy *)s->frame.m[0],
-                                            (struct Unk3DVecCopy *)s->frame.m[3], 24.0f, 0.1f, 7, 0x41, 1, 0x7F, 0x28);
+                    sndAddEmitterEx((struct SndEmitter *)&s->lockTone, (struct SndFVector *)s->frame.m[0],
+                                            (struct SndFVector *)s->frame.m[3], 24.0f, 0.1f, 7, 0x41, 1, 0x7F, 0x28);
                 }
             }
         }
-        if (vec3Length(d) < 4.0f) {
+        if (vec3Length(toTarget) < 4.0f) {
             s->avoidTerrain = 0;
         }
-        vec3NormalizeInto(n.v, d);
-        vec3Cross(c, s->frame.m[1], n.v);
-        if (vec3Length(c) > 0.00001f) {
+        vec3NormalizeInto(newDir.v, toTarget);
+        vec3Cross(turnAxis, s->frame.m[1], newDir.v);
+        if (vec3Length(turnAxis) > 0.00001f) {
             lim = s->turnRate * 30.0f * dt;
-            ang = constMinusSinfApprox(vec3Dot(n.v, s->frame.m[1])) * 57.29578f;
+            ang = acosfApprox(vec3Dot(newDir.v, s->frame.m[1])) * 57.29578f;
             if (ang > lim) {
                 ang = lim;
             } else if (ang < -lim) {
                 ang = -lim;
             }
-            quatFromAxisAngleSafe(q, c, ang);
-            rotateVec3ByQuat(q, s->frame.m[1], n.v);
-            s->frame.r.dir = n;
-            rotateVec3ByQuat(q, s->frame.m[2], n.v);
-            s->frame.r.up = n;
+            quatFromAxisAngleSafe(turnQuat, turnAxis, ang);
+            rotateVec3ByQuat(turnQuat, s->frame.m[1], newDir.v);
+            s->frame.r.dir = newDir;
+            rotateVec3ByQuat(turnQuat, s->frame.m[2], newDir.v);
+            s->frame.r.up = newDir;
             orthonormalizeFrame(s->frame.m);
         }
         if (s->avoidTerrain == 1) {
-            pr[0] = s->frame.r.pos.v[0] + ((s->frame.r.vel.v[0] == 0.0f) ? 0.0f : 1.0f / s->frame.r.vel.v[0] * 4.0f) * (dt * 30.0f);
-            pr[1] = s->frame.r.pos.v[1] + ((s->frame.r.vel.v[1] == 0.0f) ? 0.0f : 1.0f / s->frame.r.vel.v[1] * 4.0f) * (dt * 30.0f);
-            pr[2] = s->frame.r.pos.v[2] + ((s->frame.r.vel.v[2] == 0.0f) ? 0.0f : 1.0f / s->frame.r.vel.v[2] * 4.0f) * (dt * 30.0f);
-            if (wrapAngleToCyclicRange(pr[0], pr[2], D_main_bss_80138058, 0) - s->frame.r.pos.v[1] < 0.1f) {
+            probe[0] = s->frame.r.pos.v[0] + ((s->frame.r.vel.v[0] == 0.0f) ? 0.0f : 1.0f / s->frame.r.vel.v[0] * 4.0f) * (dt * 30.0f);
+            probe[1] = s->frame.r.pos.v[1] + ((s->frame.r.vel.v[1] == 0.0f) ? 0.0f : 1.0f / s->frame.r.vel.v[1] * 4.0f) * (dt * 30.0f);
+            probe[2] = s->frame.r.pos.v[2] + ((s->frame.r.vel.v[2] == 0.0f) ? 0.0f : 1.0f / s->frame.r.vel.v[2] * 4.0f) * (dt * 30.0f);
+            if (sampleTerrainHeightAtWorldXz(probe[0], probe[2], D_main_bss_80138058, 0) - s->frame.r.pos.v[1] < 0.1f) {
                 lim = (s->turnRate + 2.0f) * s->speed * (dt * 30.0f);
-                v[0] = s->frame.r.dir.v[0];
-                v[1] = 0.0f;
-                v[2] = s->frame.r.dir.v[2];
-                up[0] = 0.0f;
-                up[1] = 1.0f;
-                up[2] = 0.0f;
-                normalize_vector(v);
-                vec3Cross(c2, up, v);
-                if (vec3Length(c2) > 0.000001f) {
+                flatDir[0] = s->frame.r.dir.v[0];
+                flatDir[1] = 0.0f;
+                flatDir[2] = s->frame.r.dir.v[2];
+                worldUp[0] = 0.0f;
+                worldUp[1] = 1.0f;
+                worldUp[2] = 0.0f;
+                normalize_vector(flatDir);
+                vec3Cross(pitchAxis, worldUp, flatDir);
+                if (vec3Length(pitchAxis) > 0.000001f) {
                     if (lim < 0.0f) {
                         ang = -15.0f;
-                        quatFromAxisAngleSafe(q2, c2, (lim < ang) ? ang : lim);
-                        rotateVec3ByQuat(q2, s->frame.m[1], n.v);
-                        s->frame.r.dir = n;
-                        rotateVec3ByQuat(q2, s->frame.m[2], n.v);
-                        s->frame.r.up = n;
+                        quatFromAxisAngleSafe(pitchQuat, pitchAxis, (lim < ang) ? ang : lim);
+                        rotateVec3ByQuat(pitchQuat, s->frame.m[1], newDir.v);
+                        s->frame.r.dir = newDir;
+                        rotateVec3ByQuat(pitchQuat, s->frame.m[2], newDir.v);
+                        s->frame.r.up = newDir;
                         orthonormalizeFrame(s->frame.m);
                     } else if (lim > 0.0f) {
                         ang = 15.0f;
-                        quatFromAxisAngleSafe(q2, c2, (lim > ang) ? ang : lim);
-                        rotateVec3ByQuat(q2, s->frame.m[1], n.v);
-                        s->frame.r.dir = n;
-                        rotateVec3ByQuat(q2, s->frame.m[2], n.v);
-                        s->frame.r.up = n;
+                        quatFromAxisAngleSafe(pitchQuat, pitchAxis, (lim > ang) ? ang : lim);
+                        rotateVec3ByQuat(pitchQuat, s->frame.m[1], newDir.v);
+                        s->frame.r.dir = newDir;
+                        rotateVec3ByQuat(pitchQuat, s->frame.m[2], newDir.v);
+                        s->frame.r.up = newDir;
                         orthonormalizeFrame(s->frame.m);
                     }
                 }
@@ -204,16 +209,16 @@ void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
 
 /* Turns the expired effect back toward level flight and lets it fall. */
 void levelOrientationToReferenceAxis(GuidedEffect *s, f32 dt) {
-    GuidedVec3 ref = { { 0.0f, 1.0f, 0.0f } };
+    GuidedVec3 worldUp = { { 0.0f, 1.0f, 0.0f } };
     f32 q[4];
     GuidedVec3 cr;
     f32 ang;
     f32 x;
     f32 y;
 
-    ang = constMinusSinfApprox(vec3Dot(ref.v, s->frame.m[1])) * 57.29578f;
+    ang = acosfApprox(vec3Dot(worldUp.v, s->frame.m[1])) * 57.29578f;
     if (1.0f < fabsfAsm(ang)) {
-        vec3Cross(cr.v, s->frame.m[1], ref.v);
+        vec3Cross(cr.v, s->frame.m[1], worldUp.v);
         if (vec3Length(cr.v) > 0.00001f) {
             if (ang < 0.0f) {
                 quatFromAxisAngle(q, cr.v, (ang < -15.0f) ? -15.0f : ang);
@@ -267,7 +272,7 @@ typedef struct {
     struct UnkAimCone aim;
 } TrailTargetQuery;
 
-extern f32 D_main_8009ED60[4];
+extern f32 gGuidedEffectLodDistances[4];
 
 static const TrailTargetTypes kTrailTargetTypes = { { 0x1F, 5, 6, 7, 0xFF } };
 
@@ -302,7 +307,7 @@ static inline s32 findTrailPuffTargets(GuidedEffect *obj, u16 *hits, TrailTarget
     return n;
 }
 
-s32 emitTrailPuffAndCue(GuidedEffect *arg0, f32 dt) {
+s32 emitTrailPuffAndCue(GuidedEffect *obj, f32 dt) {
     u16 hits[7];
     s32 i;
     s32 slot;
@@ -320,31 +325,31 @@ s32 emitTrailPuffAndCue(GuidedEffect *arg0, f32 dt) {
     } u;
     TrailCue cue;
 
-    if (arg0->burst == 0 || findTrailPuffTargets(arg0, hits, &u.query) == 0) {
-        arg0->burst = 0;
+    if (obj->burst == 0 || findTrailPuffTargets(obj, hits, &u.query) == 0) {
+        obj->burst = 0;
     }
     u.emit.cmd.zero = 0;
     u.emit.cmd.flag = 1;
     u.emit.cmd.a = 15.0f;
     u.emit.cmd.b = 10.0f;
     u.emit.cmd.c = 7.5f;
-    cue.pos = arg0->frame.r.pos;
+    cue.pos = obj->frame.r.pos;
     for (i = 0; i < 7; i++) {
         if (i == 0) {
-            cue.dir = arg0->frame.r.dir;
-            cue.up = arg0->frame.r.up;
+            cue.dir = obj->frame.r.dir;
+            cue.up = obj->frame.r.up;
             cue.fwd = cue.dir;
-            vec3Cross(u.emit.cr, arg0->frame.r.up.v, arg0->frame.r.dir.v);
+            vec3Cross(u.emit.cr, obj->frame.r.up.v, obj->frame.r.dir.v);
             quatFromAxisAngle(u.emit.q0, u.emit.cr, 6.25f);
         } else {
-            quatFromAxisAngle(u.emit.q1, arg0->frame.r.dir.v, i * 60.0f);
+            quatFromAxisAngle(u.emit.q1, obj->frame.r.dir.v, i * 60.0f);
             quatMultiply(u.emit.q1, u.emit.q0, u.emit.q2);
-            rotateVec3ByQuat(u.emit.q2, arg0->frame.r.dir.v, cue.dir.v);
-            rotateVec3ByQuat(u.emit.q2, arg0->frame.r.up.v, cue.up.v);
+            rotateVec3ByQuat(u.emit.q2, obj->frame.r.dir.v, cue.dir.v);
+            rotateVec3ByQuat(u.emit.q2, obj->frame.r.up.v, cue.up.v);
             cue.fwd = cue.dir;
         }
-        slot = dispatchCueByCategory(0xA, arg0->owner, cue.pos.v, &D_main_8009ED60[1], 0, arg0->speed, 1.0f);
-        if (arg0->burst != 0) {
+        slot = dispatchCueByCategory(0xA, obj->owner, cue.pos.v, &gGuidedEffectLodDistances[1], 0, obj->speed, 1.0f);
+        if (obj->burst != 0) {
             u.emit.cmd.cmd = 0;
             u.emit.cmd.arg = hits[i];
             slotDispatcherIter(slot, 0xA, &u.emit.cmd);
@@ -367,11 +372,11 @@ typedef struct {
     u16 amount;          /* 0x1C */
 } GuidedSpawnTmpl;
 
-/* The template of byteAnimatedDebrisNpcHandler (the smoke trail); also its message 0x1000. */
+/* The template of terrainPointLightNpcHandler (the smoke trail); also its message 0x1000. */
 typedef struct {
-    f32 unk00;
-    f32 unk04;
-    f32 unk08;
+    f32 posX;
+    f32 posY;
+    f32 posZ;
     f32 unk0C;
     s16 unk10;
     u8 pad12[2];
@@ -388,10 +393,10 @@ typedef struct {
 
 /* Message 5 sent to the NPC that was hit. */
 typedef struct {
-    u16 unk0;
-    u16 unk2;
-    u16 unk4;
-    u16 unk6;
+    u16 projectile;  /* the projectile NPC slot; set to 0xFFFF by the target to make it explode */
+    u16 owner;
+    u16 weaponType;
+    u16 strength;
     GuidedHit *hit;
 } GuidedHitMsg;
 
@@ -425,30 +430,30 @@ typedef struct {
     s16 type;
 } GuidedTypeQuery;
 
-extern s32 D_main_bss_80139740;
+extern s32 gLightsPalette;
 extern u16 D_main_bss_80139566;
 extern u16 D_main_bss_80139568;
-extern u16 D_main_bss_8013957C;
-extern f32 D_main_bss_80139B58[3];
+extern u16 gNpcCategoryHeadCollidables;
+extern f32 gAudioListenerPos[3];
 
-s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
+s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     GuidedTrailTmpl tmpl;
     f32 vec[3];
     GuidedHit hit;
     GuidedHitMsg hmsg;
     GuidedEffect *s;
 
-    s = self->unk04;
+    s = self->ctx;
     switch (msg) {
     case 1: {
-        GuidedSpawnTmpl *t = arg2;
+        GuidedSpawnTmpl *t = arg;
         GuidedFrame *src;
         u8 *pal;
 
-        s->mesh = walkMeshdef0List((u8 *)D_main_8009ED00[t->type]);
-        s->mesh->unk04 = D_main_8009ED60;
-        self->unk08 = &s->frame;
-        self->unk0C = (u32)s->mesh;
+        s->mesh = instantiateHobObjectByName((u8 *)weaponHobObjectNames[t->type]);
+        s->mesh->lodDistances = gGuidedEffectLodDistances;
+        self->frame = &s->frame;
+        self->mesh = (u32)s->mesh;
         src = t->frame;
         s->scale = t->scale;
         s->frame.r.dir = src->r.dir;
@@ -484,7 +489,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             s->lifetime = 3.0f;
             s->puffOnExpire = 0;
         }
-        if (D_main_bss_80130B39 != 0) {
+        if (gCinematicActive != 0) {
             s->lifetime = 0.8f;
         }
         s->audio = 0xFF;
@@ -494,35 +499,35 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         s->lockToneOn = 0;
         s->beepTimer = 0.0f;
         s->maxSpeed = s->turnRate = 5.0f;
-        tmpl.unk00 = s->frame.r.pos.v[0];
-        tmpl.unk04 = s->frame.r.pos.v[1];
-        tmpl.unk08 = s->frame.r.pos.v[2];
+        tmpl.posX = s->frame.r.pos.v[0];
+        tmpl.posY = s->frame.r.pos.v[1];
+        tmpl.posZ = s->frame.r.pos.v[2];
         tmpl.unk0C = 1.3f;
-        tmpl.unk14 = D_main_bss_80139740;
-        tmpl.unk18 = D_main_8009ECF0[s->type];
-        tmpl.unk19 = D_main_8009ECF0[s->type] + 0x10;
+        tmpl.unk14 = gLightsPalette;
+        tmpl.unk18 = weaponLightFrameStarts[s->type];
+        tmpl.unk19 = weaponLightFrameStarts[s->type] + 0x10;
         tmpl.unk1C = 60.0f;
         tmpl.unk10 = 0x100;
-        s->trail = spawnNpcOfType((npc_update)byteAnimatedDebrisNpcHandler, &tmpl, 2, self->unk19 + 10);
+        s->trail = spawnNpcOfType((npc_update)terrainPointLightNpcHandler, &tmpl, 2, self->priority + 10);
         switch (s->type) {
         case 0xA:
         case 0xE:
-            pal = D_main_bss_80130C04 + 0x140;
-            popNpcSlotFromTail(D_main_bss_80139566, self);
+            pal = gParticlePalette + 0x140;
+            linkNpcIntoChain(D_main_bss_80139566, self);
             break;
         case 0xD:
-            pal = D_main_bss_80130C04 + 0x180;
-            popNpcSlotFromTail(D_main_bss_80139566, self);
+            pal = gParticlePalette + 0x180;
+            linkNpcIntoChain(D_main_bss_80139566, self);
             break;
         default:
-            pal = D_main_bss_80130C04 + 0x160;
-            popNpcSlotFromTail(D_main_bss_80139568, self);
+            pal = gParticlePalette + 0x160;
+            linkNpcIntoChain(D_main_bss_80139568, self);
             break;
         }
-        popNpcSlotFromTail(D_main_bss_8013957C, self);
+        linkNpcIntoChain(gNpcCategoryHeadCollidables, self);
         vec[0] = vec[1] = 0.0f;
         vec[2] = -0.1f;
-        s->event = spawnMultiEventNpcWrapper(self->unk16, 0.03f, 0xC, (s32)vec, (s32)pal, 0, 1);
+        s->event = spawnTrailNpc(self->slot, 0.03f, 0xC, (s32)vec, (s32)pal, 0, 1);
         break;
     }
     case 2:
@@ -531,19 +536,19 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         if (s->lockToneOn == 1) {
             s->lockToneOn = 0;
-            factor5RemoveListNode(&s->lockTone.node);
+            sndRemoveEmitter(&s->lockTone.node);
         }
         if (s->audio != 0xFF) {
-            factor5RemoveListNode(&D_main_bss_80139750[s->audio].node);
-            D_main_bss_80139864[D_main_bss_80139860++] = s->audio;
+            sndRemoveEmitter(&gGuidedSoundNodes[s->audio].node);
+            gGuidedSoundFreeList[gGuidedSoundFreeCount++] = s->audio;
         }
         if (s->homing == 1 && s->targetChain != 0xFFFF && findActiveNpcInSlotChain(s->targetChain, NULL) != 0xFFFF) {
             unregisterAndFreeNpcSlot(s->targetLink, getNpcContextByIndex(s->targetLink));
         }
-        releaseMeshAsset(s->mesh);
+        releaseMeshInstance(s->mesh);
         return 1;
     case 3: {
-        f32 dt = *(f32 *)arg2;
+        f32 dt = *(f32 *)arg;
         u16 found;
         u16 idx;
 
@@ -557,14 +562,14 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 s->accel = 0.0f;
                 if (s->lockToneOn == 1) {
                     s->lockToneOn = 0;
-                    factor5RemoveListNode(&s->lockTone.node);
+                    sndRemoveEmitter(&s->lockTone.node);
                 }
                 if (s->event != 0xFFFF) {
                     sendSlotActionTwelve(s->event);
                 }
                 if (s->puffOnExpire != 0) {
                     emitTrailPuffAndCue(s, dt);
-                    destroyNpcSlotByIndex(self->unk16);
+                    destroyNpcSlotByIndex(self->slot);
                     return 1;
                 }
             }
@@ -574,15 +579,15 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 s->frame.r.pos.v[1] += s->frame.r.vel.v[1] * dt;
                 s->frame.r.pos.v[2] += s->frame.r.vel.v[2] * dt;
             } else if ((idx = findActiveNpcInSlotChain(s->targetChain, NULL)) != 0xFFFF) {
-                struct D_80130BB8_type *npc = getNpcContextByIndex(idx);
+                struct NpcContext *npc = getNpcContextByIndex(idx);
 
-                if (npc->unk0C != 0) {
-                    GuidedFrame blk = *(GuidedFrame *)npc->unk08;
+                if (npc->mesh != 0) {
+                    GuidedFrame blk = *(GuidedFrame *)npc->frame;
 
-                    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)npc->unk0C, blk.m[0]);
+                    transformMeshPartIntoWorld((struct MeshInstance *)npc->mesh, blk.m[0]);
                     steerOrientationTowardTarget(s, blk.m[0], dt);
                 } else {
-                    steerOrientationTowardTarget(s, npc->unk08, dt);
+                    steerOrientationTowardTarget(s, npc->frame, dt);
                 }
             } else {
                 /* The target is gone: fly straight on. This block between the steering calls and the join keeps
@@ -590,19 +595,19 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 s->homing = 0;
                 goto integrate;
             }
-            found = findNpcInScaledBoxRegionExcludingPair(s->frame.m[0], self->unk16, dt,
-                                                          s->age < 1.0f ? s->owner : -1, D_main_bss_8013957C, &hit);
+            found = findNpcHitAlongVelocityExcluding(s->frame.m[0], self->slot, dt,
+                                                          s->age < 1.0f ? s->owner : -1, gNpcCategoryHeadCollidables, &hit);
             if (found != 0xFFFF) {
-                if (s->owner == getPlayerField2(0)) {
+                if (s->owner == getPlayerNpcSlot(0)) {
                     missionStats.shots_landed++;
                 }
-                hmsg.unk0 = self->unk16;
-                hmsg.unk2 = s->owner;
-                hmsg.unk4 = s->type;
-                hmsg.unk6 = s->strength;
+                hmsg.projectile = self->slot;
+                hmsg.owner = s->owner;
+                hmsg.weaponType = s->type;
+                hmsg.strength = s->strength;
                 hmsg.hit = &hit;
                 slotDispatcherIter(found, 5, &hmsg);
-                if (hmsg.unk0 == 0xFFFF) {
+                if (hmsg.projectile == 0xFFFF) {
                     goto explode;
                 }
             }
@@ -610,7 +615,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             levelOrientationToReferenceAxis(s, dt);
         }
         {
-            f32 h = wrapAngleToCyclicRange(s->frame.r.pos.v[0], s->frame.r.pos.v[2], D_main_bss_80138058, 0);
+            f32 h = sampleTerrainHeightAtWorldXz(s->frame.r.pos.v[0], s->frame.r.pos.v[2], D_main_bss_80138058, 0);
 
             if (h <= s->frame.r.pos.v[1]) {
                 f32 v[3];
@@ -621,17 +626,17 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 v[1] = 0.0f;
                 v[2] = 0.0f;
                 spawnRandomScaleEffectDefault(s->frame.m[0]);
-                play3DSoundEvent(NULL, (struct Unk3DVecCopy *)s->frame.m[0], (struct Unk3DVecCopy *)v, 24.0f, 0.5f, 0,
+                sndAddEmitter(NULL, (struct SndFVector *)s->frame.m[0], (struct SndFVector *)v, 24.0f, 0.5f, 0,
                                  0x21, 0x7D, 0x50);
-                spawnByteAnimDebrisDefault(s->frame.m[0]);
-                destroyNpcSlotByIndex(self->unk16);
+                spawnTerrainPointLight(s->frame.m[0]);
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
         }
         if (s->trail != 0xFFFF) {
-            tmpl.unk00 = s->frame.r.pos.v[0];
-            tmpl.unk04 = s->frame.r.pos.v[1];
-            tmpl.unk08 = s->frame.r.pos.v[2];
+            tmpl.posX = s->frame.r.pos.v[0];
+            tmpl.posY = s->frame.r.pos.v[1];
+            tmpl.posZ = s->frame.r.pos.v[2];
             tmpl.unk0C = 1.3f;
             tmpl.unk10 = 1;
             slotDispatcherIter(s->trail, 0x1000, &tmpl);
@@ -640,27 +645,27 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             f32 d;
             f32 d2;
 
-            d = s->frame.r.pos.v[0] - D_main_bss_80139B58[0];
+            d = s->frame.r.pos.v[0] - gAudioListenerPos[0];
             d2 = d * d;
-            d = s->frame.r.pos.v[1] - D_main_bss_80139B58[1];
+            d = s->frame.r.pos.v[1] - gAudioListenerPos[1];
             d2 += d * d;
-            d = s->frame.r.pos.v[2] - D_main_bss_80139B58[2];
+            d = s->frame.r.pos.v[2] - gAudioListenerPos[2];
             d2 += d * d;
 
             if (s->audio != 0xFF) {
                 if (d2 > 2.25f) {
-                    factor5RemoveListNode(&D_main_bss_80139750[s->audio].node);
-                    D_main_bss_80139864[D_main_bss_80139860++] = s->audio;
+                    sndRemoveEmitter(&gGuidedSoundNodes[s->audio].node);
+                    gGuidedSoundFreeList[gGuidedSoundFreeCount++] = s->audio;
                     s->audio = 0xFF;
                 } else {
-                    updateActive3DAudioSource((struct Unk3DAudioSource *)&D_main_bss_80139750[s->audio],
+                    sndUpdateEmitter((struct SndEmitterUpdateView *)&gGuidedSoundNodes[s->audio],
                                               (struct Unk3DVec *)s->frame.m[0], (struct Unk3DVec *)s->frame.m[3], 0x50);
                     return 1;
                 }
-            } else if (D_main_bss_80139860 != 0 && d2 < 2.25f) {
-                s->audio = D_main_bss_80139864[--D_main_bss_80139860];
-                play3DSoundEventVariant((struct Unk3DAudioNode *)&D_main_bss_80139750[s->audio],
-                                        (struct Unk3DVecCopy *)s->frame.m[0], (struct Unk3DVecCopy *)s->frame.m[3],
+            } else if (gGuidedSoundFreeCount != 0 && d2 < 2.25f) {
+                s->audio = gGuidedSoundFreeList[--gGuidedSoundFreeCount];
+                sndAddEmitterEx((struct SndEmitter *)&gGuidedSoundNodes[s->audio],
+                                        (struct SndFVector *)s->frame.m[0], (struct SndFVector *)s->frame.m[3],
                                         1.5f, 0.5f, 0xF, 0x33, 0xA, 0x50, 0x14);
                 return 1;
             }
@@ -668,16 +673,16 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         break;
     }
     case 4:
-        mat34CrossRowsAndCopyPosPtr(s->mesh->meshdef0[0].mtx, s->frame.m, s->scale.v);
-        addNpcToVisibilityBucket(((GuidedDrawMsg *)arg2)->ctx, s->mesh, s->frame.m[0], 1.0f);
+        buildMat34FromFrameScaled3(s->mesh->meshdef0[0].mtx, s->frame.m, s->scale.v);
+        submitMeshInstanceIfVisible(((GuidedDrawMsg *)arg)->ctx, s->mesh, s->frame.m[0], 1.0f);
         if (s->lockToneOn != 0) {
-            updateActive3DAudioSource((struct Unk3DAudioSource *)&s->lockTone, (struct Unk3DVec *)s->frame.m[0],
+            sndUpdateEmitter((struct SndEmitterUpdateView *)&s->lockTone, (struct Unk3DVec *)s->frame.m[0],
                                       (struct Unk3DVec *)s->frame.m[3], 0x28);
             return 1;
         }
         break;
     case 10: {
-        GuidedSetMsg *m = arg2;
+        GuidedSetMsg *m = arg;
 
         switch (m->id) {
         case 0:
@@ -690,7 +695,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     s->targetChain = allocateNpcSlot(self);
                 }
                 if (s->targetChain != 0xFFFF) {
-                    s->targetLink = popNpcSlotFromTail(s->targetChain, getNpcContextByIndex(m->target));
+                    s->targetLink = linkNpcIntoChain(s->targetChain, getNpcContextByIndex(m->target));
                     if (s->targetLink == 0xFFFF) {
                         break;
                     }
@@ -712,7 +717,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     if (m->turnRate >= 0.0f) {
                         s->turnRate = m->turnRate;
                     }
-                    if (m->target == getPlayerField2(0)) {
+                    if (m->target == getPlayerNpcSlot(0)) {
                         s->lockWarning = 1;
                         break;
                     }
@@ -741,19 +746,19 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     }
     case 5:
         if (s->type == 0xB) {
-            GuidedHurtMsg *m = arg2;
+            GuidedHurtMsg *m = arg;
 
             if (m->hit != NULL) {
-                spawnNpcType0xAFromTemplate(m->hit, 0.4f);
+                spawnExplosionSprite(m->hit, 0.4f);
             }
-            play3DSoundEvent(NULL, (struct Unk3DVecCopy *)s->frame.m[0], (struct Unk3DVecCopy *)s->frame.m[0], 20.0f,
+            sndAddEmitter(NULL, (struct SndFVector *)s->frame.m[0], (struct SndFVector *)s->frame.m[0], 20.0f,
                              0.4f, 0, 0x22, 0x78, 0x50);
             if (m->projectile != 0xFFFF) {
                 destroyNpcSlotByIndex(m->projectile);
             }
             /* needed to match: break here, return 1 at the two other destroy sites in message 3. With all three
              * the same, jump2 merges this copy into the first one; this way the other two merge into this one. */
-            destroyNpcSlotByIndex(self->unk16);
+            destroyNpcSlotByIndex(self->slot);
             break;
         }
         return 1;
@@ -761,13 +766,13 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         switch (s->type) {
         case 0xA:
         case 0xB:
-            ((GuidedTypeQuery *)arg2)->type = 0x1002;
+            ((GuidedTypeQuery *)arg)->type = 0x1002;
             break;
         case 0xD:
-            ((GuidedTypeQuery *)arg2)->type = 0x1003;
+            ((GuidedTypeQuery *)arg)->type = 0x1003;
             break;
         case 0xE:
-            ((GuidedTypeQuery *)arg2)->type = 0x1004;
+            ((GuidedTypeQuery *)arg)->type = 0x1004;
             break;
         default:
             return 1;
@@ -777,16 +782,16 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     return 1;
 }
 
-void initWeaponSlotIndexTable(void) {
-    s32 var_v1;
-    u8 *why;
+void initGuidedSoundFreeList(void) {
+    s32 i;
+    u8 *entry;
 
-    var_v1 = 3;
-    why = &D_main_bss_80139864[var_v1];
-    for (; var_v1 >= 0; var_v1--) {
-        *why-- = var_v1;
+    i = 3;
+    entry = &gGuidedSoundFreeList[i];
+    for (; i >= 0; i--) {
+        *entry-- = i;
     }
-    D_main_bss_80139860 = 4;
+    gGuidedSoundFreeCount = 4;
 }
 
 /* garbage words in the alignment padding after the last literal */

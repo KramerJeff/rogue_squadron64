@@ -3,7 +3,7 @@
 Final state: 15 matched in C, 5 still asm (4 of them with drafts, plus fake_func_8009C2C8 padding), `OBJECT MATCH` (gcc 2.7.2 -O2, as pinned).
 
 ## Matched this pass (6)
-stopVoiceSlotSynced (53), initMusyXVoiceTable (58), setVoiceMixByKey (81), loadSpeechFile (90),
+stopVoiceSlotSynced (53), initSpeechStreams (58), setVoiceMixByKey (81), loadSpeechFile (90),
 allocAndConfigureNewVoice (136), serviceStreamingVoice (203).
 
 ## Drafts (#if 0 under INCLUDE_ASM; all compile when enabled)
@@ -11,7 +11,7 @@ allocAndConfigureNewVoice (136), serviceStreamingVoice (203).
   must come from D_main_8003DF10 / D_main_8003DF18 (compiler emits its own .rodata $LC).
 - serviceVoicePoolFrame: score 4. Rodata-blocked, .text identical. Needs D_main_8003DF08 (u32->f32 constant;
   D_main_8003DF00 already works as `extern const f32`). Second reloc diff: the strength-reduced loop base is
-  `D_main_80153420+0x1218` in mine vs `D_main_bss_80154638` in the target (same address). The original clearly
+  `gSpeechStreams+0x1218` in mine vs `gSpeechSlotStopCountdown` in the target (same address). The original clearly
   used one struct array (givs s5/s4/s3 derived from s2 by -0xC/-0x3B/-0x10), so it needs the stream array as one
   struct; if the reloc comparison resolved symbol+addend to an address this would be .text-identical already.
 - consumeVoiceSamples: score 3. Only diff: target computes `unk11D8 - unk11D4` into v0 and then `move v1,v0`;
@@ -22,17 +22,17 @@ allocAndConfigureNewVoice (136), serviceStreamingVoice (203).
   forms, separate slot var, u32 param, u8 return (callers declare `u8 isVoiceHandleActive(s32)`), volatile read.
 
 ## Key findings / reusable tricks (this file)
-- The slot table D_main_bss_80154620 (stride 0x1228) is really D_main_80153420 + 0x1200: each element of
-  D_main_80153420 is a 0x1228-byte voice stream whose bytes 0x1200.. are the "slot" fields
+- The slot table gSpeechSlots (stride 0x1228) is really gSpeechStreams + 0x1200: each element of
+  gSpeechStreams is a 0x1228-byte voice stream whose bytes 0x1200.. are the "slot" fields
   (0x00 state, 0x01-0x03 mix, 0x04, 0x08 rate, 0x0C voice id, 0x10, 0x14, 0x18 sub-state, 0x19, 0x1C, 0x20 f32 progress,
   0x24 handle). Because relocs are by symbol name, each field the asm reaches through its own symbol
-  (D_main_bss_80154621/22/23/24/28/2C/30/34/38/39/3C/40/44, D_main_bss_801545C0) has a "view" extern with a
+  (gSpeechSlotVol/22/23/24/28/2C/30/34/38/39/3C/40/44, gSpeechStreamFramesLeft) has a "view" extern with a
   0x1228-stride struct.
 - Slot state byte is effectively volatile: `switch` on it gives `lbu; andi 0xFF`, and volatile stores block the
   delay-slot fill before osSendMesg. Declared `extern volatile struct UnkSpeechVoiceSlot D_speechSlotsVol[]
-  __asm__("D_main_bss_80154620")` (alias keeps the reloc name and the `lui/addu at` addressing; casting the pointer
+  __asm__("gSpeechSlots")` (alias keeps the reloc name and the `lui/addu at` addressing; casting the pointer
   to volatile does NOT, it materialises the base in a register). `volatile u8 unk1200` in the alloc struct likewise.
-- Queue lock/unlock (osRecvMesg / osSendMesg / osCreateMesgQueue on D_main_bss_80154650) were static inline helpers
+- Queue lock/unlock (osRecvMesg / osSendMesg / osCreateMesgQueue on gSpeechMutexQueue) were static inline helpers
   in the original: written inline, gcc CSEs the queue address into an s-register; via inline helpers it is
   rematerialised per call as in the target.
 - loadSpeechFile: two `return 1` paths with the target's register choice matched with `goto ok; ... return 0; ok: return 1;`.
@@ -46,9 +46,9 @@ allocAndConfigureNewVoice (136), serviceStreamingVoice (203).
 View structs UnkSpeechVoiceSlotView/ByteView/U32View/F32View/U16View; struct UnkVoiceStreamAlloc,
 UnkVoicePoolStream, UnkVoicePoolStreamFull, UnkVoiceStreamSvc; asm-aliases D_main_80153420_alloc/_pool/_full,
 speechSampleOffsetsU32, numSpeechSamplesU32, speechFileU32, D_speechSlotsVol, D_speechSlot18Vol;
-prototypes for setVoiceVolumePanLocked, setupAssetDma, getAssetRamAddress, startStreamedSampleVoice,
-stopStreamedVoice, decodeAndFillVoiceBlock, serviceStreamingVoice(u8 *), advanceVoiceStateToPlaying,
-accumulateVoiceSampleOffset. Externs speechFile (void *), numSpeechSamples (s32), D_main_bss_8015466C/78/80 (u32),
+prototypes for sndStreamMixParameter, setupAssetDma, getAssetRomAddress, sndStreamAlloc,
+sndStreamFree, decodeAndFillVoiceBlock, serviceStreamingVoice(u8 *), advanceVoiceStateToPlaying,
+updateSpeechStreamCallback. Externs speechFile (void *), numSpeechSamples (s32), gSpeechServiceStartTime/78/80 (u32),
 D_main_8003DF00 (const f32).
 
 ## Header notes
@@ -57,8 +57,8 @@ D_main_8003DF00 (const f32).
 
 ## Unblocking
 - Migrating main rodata so D_main_8003DF08/DF10/DF18 come from this file would let getVoicePlaybackProgressByKey
-  match as drafted, and serviceVoicePoolFrame too once the D_main_bss_80154638 vs D_main_80153420+0x1218 naming is
-  resolved (e.g. drop the bss sub-symbols inside D_main_80153420's range, or have the comparison resolve addresses).
+  match as drafted, and serviceVoicePoolFrame too once the gSpeechSlotStopCountdown vs gSpeechStreams+0x1218 naming is
+  resolved (e.g. drop the bss sub-symbols inside gSpeechStreams's range, or have the comparison resolve addresses).
 
 ## Depth pass
 
@@ -95,14 +95,14 @@ clamps and adds through `avail`. Without the final `queued = avail; return queue
 
 - `speechSampleOffsets`, `numSpeechSamples`, `speechFile`: one declaration each (`void *`, `s32`, `void *`) at the top
   and casts at the use (`(u32)numSpeechSamples`, `((u32 *)speechSampleOffsets)[sample]`, `(u32)speechFile`).
-- `D_main_80153420` (declared four ways: alloc / pool / full views and `data[0x1228]`): one `struct
+- `gSpeechStreams` (declared four ways: alloc / pool / full views and `data[0x1228]`): one `struct
   UnkSpeechVoiceStream` covering 0x11DD..0x1228, which is the type the header already forward-declares. The bytes from
-  0x1200 are the same as `D_main_bss_80154620..80154644` (and `D_main_bss_801545C0` = +0x11A0); splat named them
+  0x1200 are the same as `gSpeechSlots..80154644` (and `gSpeechStreamFramesLeft` = +0x11A0); splat named them
   separately and the code uses whichever name the target's relocations use.
-- `D_speechSlotsVol` / `D_speechSlot18Vol` (volatile aliases of `D_main_bss_80154620` / `D_main_bss_80154638`):
+- `D_speechSlotsVol` / `D_speechSlot18Vol` (volatile aliases of `gSpeechSlots` / `gSpeechSlotStopCountdown`):
   `struct UnkSpeechVoiceSlot.unk0` (the slot state) is now declared `volatile` in the one declaration, and
-  `D_main_bss_80154638` (the stop countdown) is declared `volatile`. Both are really shared with
-  `serviceVoicePoolFrame`, which runs from the SI callback, and `findFreeSpeechVoiceSlot` busy-waits on the state. The
-  functions that used the non-volatile view (`findVoiceSlotByAge`, `findFreeSpeechVoiceSlot`...) still match with a
+  `gSpeechSlotStopCountdown` (the stop countdown) is declared `volatile`. Both are really shared with
+  `serviceVoicePoolFrame`, which runs from the SI callback, and `waitForSpeechSlotsIdle` busy-waits on the state. The
+  functions that used the non-volatile view (`assignSpeechSlotHandle`, `waitForSpeechSlotsIdle`...) still match with a
   volatile field (gcc 2.7.2).
 - `isVoiceHandleActive`'s identical-arm `if` now carries `TODO(revisit)`.

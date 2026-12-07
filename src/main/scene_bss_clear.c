@@ -1,3 +1,5 @@
+// Lends the vram between the loaded overlay's end and main BSS to the heap as gOverlayGapHeap (main_heap.c).
+// addOverlayGapToHeap(1) is called by the menu overlay, (2) by the cinematic overlay; releaseOverlayGapHeap drops it.
 #include "common.h"
 
 #include "main/main_heap.h"
@@ -8,22 +10,22 @@ extern u8 D_800B1EF0[];
 extern u8 D_800D03E0[];
 
 
-void clearSceneBssRegion(u8 arg0) {
+void addOverlayGapToHeap(u8 overlay) {
     u8 *start = NULL;
     s32 size = 0;
 
-    if (arg0 == 2) {
+    if (overlay == 2) {
         start = D_800B1EF0;
-        size = (u8 *)D_main_bss_8010D200 - start;
-    } else if (arg0 == 1) {
+        size = (u8 *)gBootHeapFixedRegion - start;
+    } else if (overlay == 1) {
         start = D_800D03E0;
-        size = (u8 *)D_main_bss_8010D200 - start;
+        size = (u8 *)gBootHeapFixedRegion - start;
     }
-    queueDeferredClearRequest((struct heapBlockHeader *)start, size);
+    setOverlayGapHeap((struct heapBlockHeader *)start, size);
 }
 
-void clearDeferredClearRequest(void) {
-    queueDeferredClearRequest(NULL, 0);
+void releaseOverlayGapHeap(void) {
+    setOverlayGapHeap(NULL, 0);
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/scene_bss_clear", fake_func_8003DF98);

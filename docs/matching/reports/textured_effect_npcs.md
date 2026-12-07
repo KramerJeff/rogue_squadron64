@@ -3,27 +3,27 @@
 Compiler: Makefile default (gcc 2.8.1 SN, -O2). No overrides needed. Final: OBJECT MATCH.
 
 ## Matched (14 functions in C now, 12 new)
-initNpcTexturedEffectFromTemplate (160, jump table emitted by compiler OK), npcTexturedEffectUpdate (115),
-npcTexturedEffectUpdateVariant (115), npcTexturedEffectUpdateConditional (79), npcTexturedEffectUpdateConditionalAlt (79),
-aimOrientNpcTowardTarget (272), spawnNamedTexturedEmitterNpc (241), emitPresetSparkBurst (128),
-updateWalkerLegStrideAndDust (128), npcWalkerUpdate (134), submitOrientedEffectMesh (110),
-twoPointPositionedNpcHandler (202).
+initWdTurretActor (160, jump table emitted by compiler OK), fireWdTurretTwinShot (115),
+fireWdTurretTwinShotType2 (115), fireWdTurretTripleMuzzleShot (79), fireWdTurretAlternatingShot (79),
+aimOrientNpcTowardTarget (272), spawnWorldDevastatorVortices (241), emitGroundDustBurst (128),
+updateWalkerLegStrideAndDust (128), updateWorldDevastatorFall (134), settleWorldDevastatorWreck (110),
+vacuumDebrisParticleHandler (202).
 
 ## Drafts (#if 0 // NON_MATCHING)
-- npcSpawnInitTimedEffect score 3: only the copy direction of ctx->unk34 differs (target `lw a2; move s1,a2`,
+- initWorldDevastatorActor score 3: only the copy direction of ctx->unk34 differs (target `lw a2; move s1,a2`,
   mine `lw s1; move a2,s1`). Needed a `do { ... } while (0)` around the whole body to get the float-constant
-  order/scheduling right (loop opt hoists the 1.0/0.0174 constants). Index-first `(D_main_bss_80137CE4 + (f32 *)data)[N]`.
-- npcTexturedEffectUpdateWithSlotChain score 1: first early `return` gets `move v0,s3` (cse of done=0) where target has
+  order/scheduling right (loop opt hoists the 1.0/0.0174 constants). Index-first `(gMissionDifficulty + (f32 *)data)[N]`.
+- fireWdTurretGuidedShot score 1: first early `return` gets `move v0,s3` (cse of done=0) where target has
   `move v0,zero`. Everything else matches. Tried goto/nesting/moving done=0.
-- spawnDatDrivenAudioVisualEmitters score 26: loop optimizer in target hoists `&av` (sp+0x28) and the
-  `%hi(attachedAudioVisualEmitterNpcHandler)` into s2/s3 (frame 0xE8); mine doesn't hoist (frame 0xE0). Tag dispatch
+- spawnWorldDevastatorTurrets score 26: loop optimizer in target hoists `&av` (sp+0x28) and the
+  `%hi(worldDevastatorTurretNpcHandler)` into s2/s3 (frame 0xE8); mine doesn't hoist (frame 0xE0). Tag dispatch
   is an if-chain (not switch). Tried for/do-while/pointer var.
-- npcQuatOrientedMultiPhaseUpdate score 26: both jump tables come out right (needs explicit `case 0:`); remaining is
+- tiltWorldDevastatorForDeadParts score 26: both jump tables come out right (needs explicit `case 0:`); remaining is
   regalloc: quat ptr p and &tmp swap s0/s1; target reuses s0 for &unk80 then q.
 
 ## Not attempted
 npcVortexUpdate (415), spawnWorldDevastatorVacuumDebris (493), npcShieldGeneratorUpdate (501) - out of time;
-npcWordDevastatorUpdate (1129), attachedAudioVisualEmitterNpcHandler (1218) - over 600.
+npcWorldDevastatorUpdate (1129), worldDevastatorTurretNpcHandler (1218) - over 600.
 
 ## File-level changes
 - `struct D_main_800A0D9C_type` rewritten with named members (Vec3f unk0C, Vec3f unk18, f32 unk24..unk38) instead of
@@ -32,15 +32,15 @@ npcWordDevastatorUpdate (1129), attachedAudioVisualEmitterNpcHandler (1218) - ov
 - `Vec3s_7CEA0` (struct {f32 x,y,z}) typedef at top for 12-byte struct copies.
 - Local structs per function (`*_7CEA0` suffix) and local prototypes; `setNpcHealth` local prototype changed to
   `s32 setNpcHealth(struct UnkSpawnNpcObject *, u8 *, void *)` (returns value, third arg is the template pointer).
-- `extern char D_main_8003D69C[]` ("a_b") used from C; its INCLUDE_RODATA stays (still referenced by asm/draft
-  npcTexturedEffectUpdateWithSlotChain).
+- `extern char gTurretMuzzleAttachPoint[]` ("a_b") used from C; its INCLUDE_RODATA stays (still referenced by asm/draft
+  fireWdTurretGuidedShot).
 
 ## Reusable tricks found
-- Two identical calls passing the same float constant in a GPR arg (play3DSoundEvent 25.0f twice): CSE keeps the
+- Two identical calls passing the same float constant in a GPR arg (sndAddEmitter 25.0f twice): CSE keeps the
   constant in a callee-saved FPR and emits mfc1. Wrapping the call in a `static inline` helper restores `lui a3`
-  per call (npcWalkerUpdate).
+  per call (updateWorldDevastatorFall).
 - `do { } while (0)` around a statement range moves float-constant loads (loop invariant hoisting) and changes
-  scheduling/rodata order (npcSpawnInitTimedEffect).
+  scheduling/rodata order (initWorldDevastatorActor).
 - `x = vec3Dot(..)/ (vec3Length(..) * vec3Length(..))` as a single expression gave the target's delay-slot/reg
   pattern where split statements did not (aimOrientNpcTowardTarget).
 - Store order `a = b = c = 0` assigns rightmost first; use it to match store order.
@@ -54,14 +54,14 @@ Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 16 functions in C.
 
 ### File-level changes
 - `struct HmtTex_7CEA0`: the two padding blocks are now `f32 unk0C[3]` / `f32 unk24[3]` (same layout;
-  spawnNamedTexturedEmitterNpc still matches).
+  spawnWorldDevastatorVortices still matches).
 - `struct NpcCtx19_7CEA0` (local `getNpcContextByIndex` return type) gained `void *unk0C` at 0xC.
 - Forward declarations of `npcVortexUpdate` / `npcShieldGeneratorUpdate` are now full prototypes
   `s32 f(struct VortexSelf_7CEA0 *, u16, void *)` (a u16 parameter conflicts with a K&R `()` declaration);
-  `npcSpawnInitMarkActive` forward declaration is `void` to agree with its definition.
+  `initShieldGeneratorActor` forward declaration is `void` to agree with its definition.
 - New local types for the NPC handlers: `Vortex{Node,MeshDef,Mesh,State,Self,Event,Kill,FieldCtx}_7CEA0`,
   `ShieldState_7CEA0`, `ShieldDamageMsg_7CEA0`, `VacuumSeg_7CEA0`, `VacuumCtx_7CEA0`, local prototypes for their
-  callees (dealDamageToNpc declared returning s32: its result is tested), `extern u16 D_main_bss_80139560[]`
+  callees (dealDamageToNpc declared returning s32: its result is tested), `extern u16 gNpcCategoryHeads[]`
   (gActiveSlots, indexed [14] and [6]).
 
 ### npcVortexUpdate (394) - MATCHED
@@ -72,7 +72,7 @@ stored right after unk9C, event stores in the order unk18, unk00, unk02, and `if
 ### npcShieldGeneratorUpdate (475) - new draft, score 13
 - Destruction test is `switch (s->unk7C) { case 0: break; case 1: ... return 1; }` (target beqz + bne).
 - Cases 1, 2, the explosion and the destroyObjectOwnedNpcSlot path `return 1` (target puts `li v0,1` in the jump
-  delay slot); separate pointers for getNpcContextField8 in case 1 (q) and case 3 (p) fix a case-1 s0/s1 swap.
+  delay slot); separate pointers for getNpcFrame in case 1 (q) and case 3 (p) fix a case-1 s0/s1 swap.
 - Debris rand terms in the explosion_effects/npc_at_st shape: `t = ...; do { a = fabsf(t) + 12.0f; t = ...; b = ...; t = ...;
   do { c = fabsf(t) + 0.2f; spawnDebris1Npc(...); i++; } while (0); } while (0);` puts the pre-abs temps in $f0, and
   `i++` inside the inner block (for header without increment) gives i=s0, pos=s3, vel=s1 like the target.
@@ -87,25 +87,25 @@ stored right after unk9C, event stores in the order unk18, unk00, unk02, and `if
 ### spawnWorldDevastatorVacuumDebris (493 in queue, 451 compiled) - new draft, score 137
 Complete: timer at +0x2B8, `"vacu"` + `(s16)rand() % 7 + '0'` (3 and 6 map to 0), four 0x24-byte segments at
 +0x228, two BurstTemplate_7CEA0 bursts with `(u32)` float conversions (unk74 converts tmpl.unk40 read back),
-attachChildNpcByIndex twice per burst. Left: sched1 sinks the second rand() chain (andi..abs) below the template
+addEmitterForceField twice per burst. Left: sched1 sinks the second rand() chain (andi..abs) below the template
 constant loads in both bursts, where the target keeps it right after the call; this also swaps 64.0/42.67 between
 f22/f20 and reorders literals. Tried: `t` temp (144), splitting `*0.3f` (same), handler store moved last (158),
 do-while(0) around the template stores (139-157). The same fabsfAsm helper may pin the chain (volatile asm)
 and is the next thing to try.
 
-### spawnDatDrivenAudioVisualEmitters - improved, score 26 -> 15
+### spawnWorldDevastatorTurrets - improved, score 26 -> 15
 - `pav = &av;` at the loop top, passed to spawnNpcOfType: loop.c then hoists sp+0x28 into s2 (26 -> 21).
 - `rate = ...; do { av.unk34 = ...; } while (0);` keeps the rate store first and lets its lwc1 rise above the
   prologue (21 -> 15). `f32 rate[1]` and `volatile` did not.
-- Left: target also hoists only `lui %hi(attachedAudioVisualEmitterNpcHandler)` into s3. A function-pointer local
+- Left: target also hoists only `lui %hi(worldDevastatorTurretNpcHandler)` into s3. A function-pointer local
   hoists the whole address; an inline spawn wrapper, a do-while around the spawn and a smaller loop do not hoist it.
 
-### npcSpawnInitTimedEffect - unchanged, score 3
+### initWorldDevastatorActor - unchanged, score 3
 Target needs the ctx->unk34 load to die at the a2 argument with a separate long-lived copy made before the call;
 cse always keeps the load canonical. Tried copy before the call, declaration swaps, loads moved before the
 do-while (11), a second do-while after the call (3). Permuter 900 s, base 20: nothing.
 
-### npcQuatOrientedMultiPhaseUpdate - unchanged, score 26
+### tiltWorldDevastatorForDeadParts - unchanged, score 26
 The &tmp address temp is local to each join block, so local-alloc gives it s0 before global alloc places p; the
 target has it in s1. Tried p = q inside/after the slerp call (wrong semantics / 35), separate p per case (26 or
 worse), long-lived `t = &tmp` (45), a `qp = q` pointer at top or per case, an inline rotate+copy helper (its
@@ -121,14 +121,14 @@ After the repo owner approved the `fabsfAsm` helper, it was applied in this file
 - **npcShieldGeneratorUpdate** MATCHES with `fabsfAsm` for its three fabsf calls (the do/while(0) shape from the
   depth pass kept as is). The volatile asm stops reorg from moving `i++` into the first rand() delay slot.
 - **spawnWorldDevastatorVacuumDebris** draft now uses `fabsfAsm`: score 137 -> 107. Nothing differs before +0x2DC;
-  the second burst still loads D_main_bss_80130C04/C08 and the handler address in a different order, and its 0.3f
+  the second burst still loads gParticlePalette/C08 and the handler address in a different order, and its 0.3f
   literal lands after the u32-to-f32 0x4F000000 in .rodata.
 
 ## Port from build-check
 
 Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 18 functions in C.
 
-- attachedAudioVisualEmitterNpcHandler (1188): MATCH. The only code change needed after translation was
+- worldDevastatorTurretNpcHandler (1188): MATCH. The only code change needed after translation was
   `(s16)((s16)rand() % 3)` (rand is declared u16 in this file). Their FABSF_VAL became `fabsfAsm`; no sqrt is used,
   so the volatile on the helpers caused no difference.
 - Their `f32 sp[76]` scratch array was replaced by named locals (parentMat, invMat, rel, localMat, frameMat,
@@ -138,20 +138,20 @@ Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 18 functions in C.
 - The three joint updates in case 4 use two macros (AV_JOINT_HEAD_7CEA0 / AV_JOINT_TAIL_7CEA0). The spin-up block
   is written out in both state cases, as in their version.
 - Local types added: AvFrame_7CEA0, AvObj_7CEA0, AvMsg_7CEA0, inline avRotateSaved, local prototypes. The forward
-  declaration is now `s32 attachedAudioVisualEmitterNpcHandler(u8 *, u16, u8 *);`.
+  declaration is now `s32 worldDevastatorTurretNpcHandler(u8 *, u16, u8 *);`.
 - Drafts in this file were not changed; tier B functions were not attempted.
 
 ## Legitimacy fixes
 
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
-`play3DSoundEvent` is declared as defined in `main/streamed_voices_3d_audio.c` (header, or a matching local prototype where `main/streamed_voices_3d_audio.h` clashes with this file's `factor5RemoveListNode`); arguments are cast. `zmemcpy` has a matching prototype. Object match.
+`sndAddEmitter` is declared as defined in `main/streamed_voices_3d_audio.c` (header, or a matching local prototype where `main/streamed_voices_3d_audio.h` clashes with this file's `sndRemoveEmitter`); arguments are cast. `zmemcpy` has a matching prototype. Object match.
 
 ## Audit fixes, 2026-11-29
 
-U2 (`spawnNamedTexturedEmitterNpc` sets `v.src` only when `D_main_bss_80130B39 != 0`, `npcVortexUpdate` message 1
+U2 (`spawnWorldDevastatorVortices` sets `v.src` only when `gCinematicActive != 0`, `npcVortexUpdate` message 1
 always copies it to `s->unk9C`): not a bug in effect. `unk9C` is read only in message 3, under the same
-`D_main_bss_80130B39 != 0` test. That flag is the cinematic-mode flag: `cinematicLoopBody` sets it at 0x800A5EA0
+`gCinematicActive != 0` test. That flag is the cinematic-mode flag: `cinematicLoopBody` sets it at 0x800A5EA0
 and clears it at 0x800A6568 after `freeCutsceneResources`; `runIdleFramesAndLoadSaveData` also clears it. It does
 not change while a vortex exists. No code change; a comment above the function records this. Object match.
 
@@ -159,15 +159,15 @@ not change while a vortex exists. No code change; a comment above the function r
 
 Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 20 functions in C.
 
-### spawnDatDrivenAudioVisualEmitters - MATCHED (score 15 -> 0)
-Each tag branch has its own `slot = spawnNpcOfType(attachedAudioVisualEmitterNpcHandler, &av, 2, ...)` call (five
+### spawnWorldDevastatorTurrets - MATCHED (score 15 -> 0)
+Each tag branch has its own `slot = spawnNpcOfType(worldDevastatorTurretNpcHandler, &av, 2, ...)` call (five
 copies), followed by one shared `if (slot != 0xFFFF)` block. Cross-jumping merges the five calls afterwards (that is
 why the "tpt" branch stores separately and jumps past the shared stores). The five copies of the handler address in
 the loop are what make loop.c hoist its `%hi` into s3, and `&av` into s2, so the `pav` pointer trick is no longer
 needed. Putting the `slot != 0xFFFF` test inside each branch too hoists `0xFFFF` as well (one register too many).
 The `do { } while (0)` around the `av.unk34` store is still required (without it: score 6).
 
-### npcQuatOrientedMultiPhaseUpdate - MATCHED (score 26 -> 0)
+### tiltWorldDevastatorForDeadParts - MATCHED (score 26 -> 0)
 The same idea: every branch writes its quaternion rotate / struct copy tail out in full (`rotateVec3ByQuat(q, ...)`
 in the slerp branch, `rotateVec3ByQuat(arg0->unk70, ...)` in the other branch and in case 1, and in case 3/4 the
 final copy plus `orthonormalizeFrame(arg0)` inside both branches). Cross-jumping merges the tails later. With one
@@ -182,9 +182,9 @@ tmp the frame grows by 16; with a `&tmp` argument the address becomes a constant
 Store-order fixes, all in the template block (between the volatile abs.s and the spawn call):
 - `b = (fabsfAsm(...) + 0.5f) * 0.3f;` as one expression (107 -> ~83). With `b *= 0.3f`, b is one pseudo set
   twice, which put 64.0 and 0.5 in f24/f22 swapped and the 0.3 multiply late.
-- Burst 1 stores `tmpl.unk60 = twoPointPositionedNpcHandler` last, after unk7C (-> 77). The target loads the handler
+- Burst 1 stores `tmpl.unk60 = vacuumDebrisParticleHandler` last, after unk7C (-> 77). The target loads the handler
   address in the spawn call's delay slot.
-- Burst 1: `tmpl.unk6C = 1;` before `tmpl.unk68 = D_main_bss_80130C04;` (-> 33 together with the next point).
+- Burst 1: `tmpl.unk6C = 1;` before `tmpl.unk68 = gParticlePalette;` (-> 33 together with the next point).
 - Burst 2: `tmpl.unk64 = ...` between unk58 and unk5C (this came from permuter run 2; the same move in burst 1 is
   worse) -> 4.
 - Left (score 4, burst 2 only): the target loads the constant 1 for unk6C into v1 above the abs.s and stores it
@@ -196,7 +196,7 @@ Store-order fixes, all in the template block (between the volatile abs.s and the
   Permuter candidates that reuse the C08/C04 value across the calls, or copy unk6C between the bursts, are not
   legitimate and were not used.
 
-### npcSpawnInitTimedEffect - unchanged, score 3
+### initWorldDevastatorActor - unchanged, score 3
 Same a2/s1 copy-direction difference. Reasoning, from the cse/lreg dumps: the target needs a short-lived pseudo for
 ctx->unk34 that dies at the a2 argument (local-alloc ties it to a2) plus a separate long-lived copy. Any copy written in
 C goes into cse's equivalence class and is merged, because the whole function is one cse block. Tried as well: a
@@ -210,10 +210,10 @@ the register choice.
 
 ## Depth pass (2026-11-30)
 
-Assigned: npcSpawnInitTimedEffect, spawnWorldDevastatorVacuumDebris. Neither matched; both drafts unchanged
+Assigned: initWorldDevastatorActor, spawnWorldDevastatorVacuumDebris. Neither matched; both drafts unchanged
 (comments extended). File ends `OBJECT MATCH`. Nothing needed outside the file.
 
-### npcSpawnInitTimedEffect - unchanged, score 3
+### initWorldDevastatorActor - unchanged, score 3
 Cause, from the cse/cse2/lreg dumps: the target needs the loaded ctx->unk34 pseudo (dies at the a2 argument,
 so local-alloc ties it to a2) and a separate long-lived copy made before the call (`move s1,a2` in the jal delay
 slot). cse's `make_regs_eqv` keeps the older register canonical unless the copy lives beyond the current cse
@@ -234,10 +234,10 @@ a `void *c04` local set in both bursts (non-birthing; moves the C04 load to the 
 constant 1 cannot be shared with burst 1 (there the 1 is the seg-store constant in s0, and s0 is `slot` in
 burst 2). No permuter run (three already, structure not changed).
 
-## Depth pass 2 (2026-11-30): npcWordDevastatorUpdate giant
+## Depth pass 2 (2026-11-30): npcWorldDevastatorUpdate giant
 
-**npcWordDevastatorUpdate (1129 insns, two jump tables) MATCHED.** File ends `OBJECT MATCH`, 21 functions in C
-(only spawnWorldDevastatorVacuumDebris and npcSpawnInitTimedEffect stay as drafts, unchanged). All 36
+**npcWorldDevastatorUpdate (1129 insns, two jump tables) MATCHED.** File ends `OBJECT MATCH`, 21 functions in C
+(only spawnWorldDevastatorVacuumDebris and initWorldDevastatorActor stay as drafts, unchanged). All 36
 `INCLUDE_RODATA` lines of the giant are gone, and so is `D_main_8003D708` ("vacu0", see below); strings, the
 `{0xFF,0xFF,0xFF,0xFF}` colour initializer, both jump tables and all floats now come from the compiler.
 
@@ -247,12 +247,12 @@ Score history: first compiling draft 304 (1170 insns: callees without prototypes
 ### Structs (local to the file)
 - `WdCtx_7CEA0` (0x2F4, rs_malloc in message 1): `union WdFrame_7CEA0 frame` (Mat4x3 / 4 row vectors), mesh 0x30,
   `WdTemplate_7CEA0 *tmpl` 0x34, obj 0x38, radius 0x3C, scale 0x40, 0x44, slot ids 0x4C-0x52, sway phase/speed
-  0x54/0x58, 0xD9 (set by npcQuatOrientedMultiPhaseUpdate: all parts down), vacuum dot/range/pull 0xDC-0xE4, part
+  0x54/0x58, 0xD9 (set by tiltWorldDevastatorForDeadParts: all parts down), vacuum dot/range/pull 0xDC-0xE4, part
   health `s32[4]` 0xE8, shield-up flag 0xF8, dead-part bits 0xF9 / count 0xFA, slot arrays `u16[4]` at 0xFC (vortex),
   0x104 (dead vortex), 0x10C (shield parts), 0x114, 0x11C (heavy-mech effect per part), out-of-range counter 0x124,
   two 0x44 audio nodes 0x128/0x16C with flags 0x1B0/0x1B1, state `s16` 0x1B2 (0 start, 1 active, 2 walking, 3
   falling, 4 explode), emitter count `s16` 0x1B4 + `u16[0x20]` 0x1B6, shield generator slot 0x1F6, saved frame
-  0x1F8, `VacuumSeg_7CEA0 seg[4]` 0x228, vacuum timer 0x2B8, `struct DatNode` 0x2BC. The other functions of the
+  0x1F8, `VacuumSeg_7CEA0 seg[4]` 0x228, vacuum timer 0x2B8, `struct GlowNode` 0x2BC. The other functions of the
   file still view this object through their own partial structs; calls pass `(void *)ctx`.
 - `WdTemplate_7CEA0` (dat item): pos/rot/scale 0x10/0x1C/0x28, `u16 unk34[]`, objective 0x70 (death), 0x88
   out-of-range flag, name offset 0x8C, actor floats 0x90-0xA0, sway amplitude 0xA4, detail 0xB4, 0xB8, objective2
@@ -261,12 +261,12 @@ Score history: first compiling draft 304 (1170 insns: callees without prototypes
   src+0x24, "f_?<n>"), `WdSetMsg_7CEA0` (9; union of the float for kind 1 and sender/sub-kind for kind 15),
   `WdPartDoneMsg_7CEA0` (15), `WdEvent_7CEA0` (sent with message 9), `WdHeavyTmpl_7CEA0` (same layout as
   AtStHeavyMechTmpl in npc_at_st), `WdObj_7CEA0` (only the byte at 0x112).
-- `UnkObjectiveArgs` and `DatNode` copied from npc_actor_helpers / debris_npcs as the siblings do. `VacuumSeg_7CEA0` moved above
+- `UnkObjectiveArgs` and `GlowNode` copied from npc_actor_helpers / debris_npcs as the siblings do. `VacuumSeg_7CEA0` moved above
   them (unchanged).
 - Added includes `mission_overlay/scripted_actor_effects.h`, `mission_overlay/dat_event_triggers.h`, `main/craft_npc_spawning.h`; local prototypes for
-  composeEulerRotationXYZ (matrix_frame_math.h clashes with this file's local mat34 prototypes), setPlayerSlotPositionVec3,
-  transformMeshPartIntoWorld, spawnNpcWithRandomRotation, concatChildTransformAlongChain, spawnHeavyMechSubEffect,
-  spawnByteAnimDebrisDefault, registerTextureAnimSlot (see below).
+  setFrameFromEulerAngles (matrix_frame_math.h clashes with this file's local mat34 prototypes), setPlayerCraftPushVelocity,
+  transformMeshPartIntoWorld, setRandomPartLaunch, concatChildTransformAlongChain, spawnHeavyMechSubEffect,
+  spawnTerrainPointLight, registerTextureAnimSlot (see below).
 
 ### What decided the match
 - **Stack layout: block locals are permanent, inline frames are reusable.** Tested with small files compiled by
@@ -284,7 +284,7 @@ Score history: first compiling draft 304 (1170 insns: callees without prototypes
   frame base is const-substituted and every call gets its own `addiu aN,sp,88`, as in the target. (Offset-0 objects
   are always direct; inline *parameters* holding an offset-0 address do get a saved register as soon as they are
   loaded through, which is why the "vacu0" lookup in message 4 is a direct call, not the inline.)
-- **"vacu0" lives at 0x3D708, between spawnNamedTexturedEmitterNpc's and npcQuatOrientedMultiPhaseUpdate's
+- **"vacu0" lives at 0x3D708, between spawnWorldDevastatorVortices's and tiltWorldDevastatorForDeadParts's
   literals**: `static inline wdLookupVacuumNode(ctx, out)` defined there (used by wdSwayAndVacuum). Same trick as the
   npc_ground_troops string order.
 - The loop count and radius of the msg 15 debris burst are variables (`slt s0,s5`, run-time `4.0 * 0.5`): `spread =
@@ -303,7 +303,7 @@ Score history: first compiling draft 304 (1170 insns: callees without prototypes
 ### Shared with the sibling giants (npc_debris_field, npc_ground_troops)
 Same NPC handler skeleton (1 init, here from the template only, 2 teardown, 3 tick with an inner
 state switch and the shared out-of-range tail, 4 draw, 5 hit, 9 set, 7 dispatchSlotAction5IfActive), the
-`popNpcSlotFromTail(D_main_bss_80139560[cond == 1 ? a : b])` selection, `createAndInitObject`, the integer-add
+`linkNpcIntoChain(gNpcCategoryHeads[cond == 1 ? a : b])` selection, `createAndInitObject`, the integer-add
 name pointer, the objective-args calls, and an inline whose strings set the rodata order. New here: inline
 functions also decide the stack layout and address-register sharing.
 
@@ -321,12 +321,12 @@ settled the slot-reuse and address-cse rules in a few minutes; 2 -> match: 10 mi
 
 ## Depth pass (2026-12-03)
 
-Assigned: npcSpawnInitTimedEffect (draft, score 3), spawnWorldDevastatorVacuumDebris (draft, score 4). **Both
+Assigned: initWorldDevastatorActor (draft, score 3), spawnWorldDevastatorVacuumDebris (draft, score 4). **Both
 MATCHED.** File ends `OBJECT MATCH`, 23 functions in C (only the `fake_func_80082268` padding stays as asm). Nothing
 needed outside the file. Both were worked from the RTL dumps (`cc1n64 -dsLtjflgcSR` on the cpp output), not by
 trial edits.
 
-### npcSpawnInitTimedEffect (75) - MATCHED (score 3 -> 0)
+### initWorldDevastatorActor (75) - MATCHED (score 3 -> 0)
 The earlier passes had the cause right: in one cse block, `make_regs_eqv` keeps the loaded ctx->unk34 pseudo
 canonical, so a C copy is always merged and the load ends up in the long-lived s-register. gcc 2.8.1 makes the new
 register of a copy canonical only when it lives past the cse block, and then it also rewrites the call argument.
@@ -336,7 +336,7 @@ cross-jumping (jump2, after reload) deletes.
   cse no longer knows `data == p`: p dies at the a2 argument, and `data` gets its own saved register. The copy is
   the last insn before the jal, so reorg puts `move s1,a2` in the delay slot. With `q` (the a1 argument) computed
   in the arms ahead of the copy, the copy ends up last. Without `q`, the `addiu a1` takes the delay slot (35).
-- With that split, ctx and data became global pseudos and the `%hi(D_main_bss_80137CE4)` pseudo, local to the last
+- With that split, ctx and data became global pseudos and the `%hi(gMissionDifficulty)` pseudo, local to the last
   block, got s0 from local-alloc ahead of them (ctx s1 / data s2 / hi s0, score 4). A second identical-arms branch
   after the cosf call, `if ((s32)ctx > 0) { tail } else { tail }`, with both arms holding the remaining D_main
   reads, makes the hi pseudo span blocks (cse path-follows into both arms, so it stays one pseudo). It becomes
@@ -373,7 +373,7 @@ cross-jumping (jump2, after reload) deletes.
 
 - `npcShieldGeneratorUpdate`: the 2-deep `do { } while (0)` nest in the case-1 debris loop is **gone**; a plain
   `for (i = 0; i < n; i++)` matches. The nest dated from before the `fabsfAsm` fix and was no longer needed.
-- `npcSpawnInitTimedEffect`: `if ((s32)ctx > 0)` with identical arms is now `if (ctx != NULL)` (same code: jump2
+- `initWorldDevastatorActor`: `if ((s32)ctx > 0)` with identical arms is now `if (ctx != NULL)` (same code: jump2
   deletes the branch and its compare). Both identical-arm ifs carry `TODO(revisit)`. Without the split it scores
   35, with the stores in a do/while(0) 36, with only the stores under the NULL check (a real branch) 4.
 - Final: `23 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.

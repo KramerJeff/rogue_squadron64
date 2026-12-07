@@ -3,19 +3,19 @@
 
 #include "PR/ultratypes.h"
 
-void spawnRandomScaleColoredEffectFromCaller(void *, f32, f32, u8 *);
+void spawnRandomScaleColoredEffectFromCaller(void *pos, f32 scale, f32 finalScale, u8 *color);
 
 /* Texture ids filled by loadExplosionTextures from "ionexp_IMGS" and "ionex2_IMGS". */
-extern u16 D_main_bss_80139900[6];
-extern u16 D_main_bss_80139910[8];
+extern u16 gIonExplosionTextures[6];
+extern u16 gIonExplosion2Textures[8];
 
 /* Definitions in main/random_effect_npcs.c. */
-struct D_80130BB8_type;
-s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg);
+struct NpcContext;
+s32 ionExplosionNpcHandler(struct NpcContext *npc, u16 cmd, void *arg);
 void loadExplosionTextures(void);
 void spawnRandomScaleEffectDefault(void *pos);
-void spawnNpcType0xAFromTemplate(void *pos, f32 scale);
-void spawnRandomScaleColoredEffectAltVariant(s32 arg0, f32 arg1);
-void spawnMinimalRandomNpc(f32 *arg0, f32 arg1, void *arg2);
+void spawnExplosionSprite(void *pos, f32 scale);
+void spawnRandomScaleColoredEffectAltVariant(s32 pos, f32 scale);
+void spawnSmokePuff(f32 *pos, f32 scale, void *color);
 
 #endif

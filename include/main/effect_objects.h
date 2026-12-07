@@ -5,38 +5,38 @@
 #include "common_types.h"
 #include "rs_math.h"
 
-void initPlayerVehicleStateTables(void);
-void activateSceneNodeAndAudioListener(s32);
+void initSceneViewSlots(void);
+void transitionFromDropCamera(s32);
 void computeAimAnglesFromObjectPositions(Mat4x3, Mat4x3, Vec3f, f32);
 void resetSceneNodeShakeStateArray(void);
 void computeAimAnglesFromPoints(Vec3f, Vec3f, Vec3f, f32);
 
 /* Definitions in main/effect_objects.c. */
-struct UnkEffectObject;
+struct CameraObject;
 struct inner_player_struct;
 struct UnkSceneRegistrant;
 struct UnkTransformNode;
 struct UnkSceneVec3Words;
-void applyPlayerVehicleStateUpdate(struct UnkEffectObject *obj);
-void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *obj, f32 dt);
-void releaseEffectObjectNpcSlots(s32 idx, s32 view, u8 copy);
-void releaseEffectObjectNpcSlotsVariant(s32 idx, s32 view, u8 copy);
-void spawnRandomizedEffectBurst(struct inner_player_struct *arg0);
-void submitActiveEffectObjectRender(s32 idx, f32 unused);
-void initEffectObjectDefaults(s32 arg0, u16 arg1);
-void deactivateEffectObject(s32 idx);
-void destroyEffectObjectTypeNpcSlots(f32 dt);
-void refreshEffectObjectCamerasAndState(void);
-void dispatchEffectObjectBehavior(s32 arg0, s32 arg1, void *arg2);
-void registerSceneNodeAndInvertRotation(u8 *arg0, struct UnkSceneRegistrant *arg1);
-void initTransformNodeFromVectors(struct UnkTransformNode *arg0, struct UnkSceneVec3Words *arg1, struct UnkSceneVec3Words *arg2);
-void setupSceneNodeTransitionBetweenNodes(s32 idx, struct UnkEffectObject *a, struct UnkEffectObject *b, void *arg3, f32 arg4, f32 arg5);
-void requestCinematicNodeEvent(s32 arg0);
-void clearSceneNodeMotionFields(void);
-void refreshAllSceneNodeInverseTransforms(f32); /* argument unused */
+void keepCameraAboveTerrain(struct CameraObject *obj);
+void orbitCameraAroundTarget(struct CameraObject *obj, f32 dt);
+void switchToPlayerViewCamera(s32 idx, s32 view, u8 copy);
+void switchToPlayerAuxCamera(s32 idx, s32 view, u8 copy);
+void startCrashOrbitCamera(struct inner_player_struct *player);
+void updateNpcTrackCameraEye(s32 idx, f32 unused);
+void startNpcTrackCamera(s32 player, u16 npcIndex);
+void resetPlayerViewCamerasForCraft(s32 idx);
+void updateSceneViewCameras(f32 dt);
+void renderSceneViewSlots(void);
+void setupPlayerViewCamerasByCraft(s32 player, s32 craftType, void *frame);
+void setViewCameraAndInvertRotation(u8 *camBlock, struct UnkSceneRegistrant *camera);
+void initTransformNodeFromVectors(struct UnkTransformNode *node, struct UnkSceneVec3Words *pos, struct UnkSceneVec3Words *angles);
+void startCameraTransition(s32 idx, struct CameraObject *from, struct CameraObject *to, void *lookTarget, f32 duration, f32 delay);
+void requestCableCam(s32 player);
+void clearSceneViewLists(void);
+void updateCamerasAndViewMatrices(f32 dt);
 
-void initEffectObjectFromLevelData(s32, char *);
+void startLevelDatCamera(s32, char *);
 
-extern char *D_main_8009EC10; /* name of the effect object the objective waits for */
+extern char *gCutsceneCameraItemName; /* name of the effect object the objective waits for */
 
 #endif

@@ -3,8 +3,8 @@
 Source: fork `MikeSemicolonD/rogue_squadron64`, branch `build-check`, commit b470215. File ends in `OBJECT MATCH`; no
 functions are left in assembly.
 
-- Matched: `npcTickEffectChannelShared` (134), `npcTankDroidComputeAimMotion` (403), `npcTankDroidUpdate` (928), and the
-  tier B `npcInitSimpleModel` (85; its two aliases were only renames, so plain prototypes work).
+- Matched: `fireTankDroidWeapon` (134), `npcTankDroidComputeAimMotion` (403), `npcTankDroidUpdate` (928), and the
+  tier B `initTankDroidObject` (85; its two aliases were only renames, so plain prototypes work).
 - Their `FABSF_VAL` macro became `fabsfAsm`; no change in the match.
 - Cleaned up and still matching: removed the `goto other` into the else block in `npcTankDroidComputeAimMotion`, the
   `goto destroy` in `npcTankDroidUpdate` (the two lines are now written twice), and an unused inline helper.

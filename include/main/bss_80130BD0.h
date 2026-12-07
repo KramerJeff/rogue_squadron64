@@ -5,16 +5,16 @@
 #include "common_types.h"
 #include "hmp.h"
 
-extern s32  D_main_bss_80137CFC;
-extern OSId D_main_bss_80138920;
+extern s32  gDataManifestSlot;
+extern OSId gMainLoopWorkerId;
 
-extern struct hmp_context D_main_bss_80136DC0; /* the level's HMP terrain header */
-extern struct rgba D_main_bss_80136E18;
+extern struct hmp_context gLevelTerrain; /* the level's HMP terrain header */
+extern struct rgba gLevelClearColor;
 
 struct GridCellNode;
-extern void *D_main_bss_80136E08;
-extern void *D_main_bss_80137A54;
-extern struct GridCellNode *D_main_bss_80137A5C;
-extern void *D_main_bss_80137A68[2];
+extern void *gLevelTerrainLight0;
+extern void *gGridCellNormals;
+extern struct GridCellNode *gGridCells;
+extern void *gGridLitColorBufs[2];
 
 #endif

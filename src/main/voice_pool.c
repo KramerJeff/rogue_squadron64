@@ -1,3 +1,9 @@
+// Speech playback: one GSM-compressed speech stream (gSpeechStreams) fed from the speech file by DMA, decoded
+// by voice_decode.c into a PCM ring and played through a MusyX stream (sndStreamAlloc). Each stream is a GSM
+// decoder state plus DMA/decode bookkeeping (struct SpeechStreamDecoder) and a slot control block at +0x1200
+// (struct SpeechSlot: state, handle, samples played). serviceVoicePoolFrame runs from the SI callback.
+// Entry points (speech_playback.c): initSpeechStreams, loadSpeechFile, allocAndConfigureNewVoice,
+// isVoiceHandleActive, setVoiceMixByKey, getVoicePlaybackProgressByKey, stopVoiceByHandle, shutdownSpeechStreams.
 #include "common.h"
 #include "PR/os.h"
 
@@ -8,24 +14,24 @@
 #include "main/asset_dma_manifest.h"
 
 /*
- * The per-voice control block at offset 0x1200 of the voice stream (see struct UnkSpeechVoiceStream). unk0 is the
+ * The per-voice control block at offset 0x1200 of the voice stream (see struct SpeechStream). state is the
  * slot state (0 free, 1 starting, 2 playing, 3 stopping). serviceVoicePoolFrame runs from the SI callback and
- * changes it while game-thread code polls it (findFreeSpeechVoiceSlot waits for it to clear), so it is volatile.
+ * changes it while game-thread code polls it (waitForSpeechSlotsIdle waits for it to clear), so it is volatile.
  */
-struct UnkSpeechVoiceSlot {
-    volatile u8 unk0;
+struct SpeechSlot {
+    volatile u8 state;
     u8 pad01[0x17];
-    u8 unk18;
+    u8 stopCountdown;
     u8 pad19[3];
-    s32 unk1C;
+    s32 samplesPlayed;
     u8 pad20[4];
-    s32 unk24;
+    s32 handle;
     u8 pad28[0x1200];
 };
 
-extern struct UnkSpeechVoiceSlot D_main_bss_80154620[];
-extern u8 speechFileLoaded;
-extern s32 D_main_bss_80154648;
+extern struct SpeechSlot gSpeechSlots[];
+extern u8 gSpeechActive;
+extern s32 gSpeechNextHandle;
 
 struct UnkSpeechVoiceSlotView {
     s32 v;
@@ -35,18 +41,18 @@ struct UnkSpeechVoiceSlotByteView {
     u8 v;
     u8 pad[0x1227];
 };
-extern struct UnkSpeechVoiceSlotView D_main_bss_80154644[];
+extern struct UnkSpeechVoiceSlotView gSpeechSlotHandle[];
 /* +0x1218 of the stream: the stop countdown that serviceVoicePoolFrame (SI callback) decrements; shared, so volatile */
-extern volatile struct UnkSpeechVoiceSlotByteView D_main_bss_80154638[];
+extern volatile struct UnkSpeechVoiceSlotByteView gSpeechSlotStopCountdown[];
 
-s32 findVoiceSlotByAge(u32 arg0) {
+s32 assignSpeechSlotHandle(u32 slot) {
     u32 i;
 
     for (;;) {
         for (i = 0; i < 1; i++) {
-            if (D_main_bss_80154620[i].unk0 != 0) {
-                if (i != arg0) {
-                    if (D_main_bss_80154620[i].unk24 == D_main_bss_80154648) {
+            if (gSpeechSlots[i].state != 0) {
+                if (i != slot) {
+                    if (gSpeechSlots[i].handle == gSpeechNextHandle) {
                         break;
                     }
                 }
@@ -55,126 +61,126 @@ s32 findVoiceSlotByAge(u32 arg0) {
         if (i == 1) {
             break;
         }
-        D_main_bss_80154648++;
-        if (D_main_bss_80154648 == -1) {
-            D_main_bss_80154648 = 0;
+        gSpeechNextHandle++;
+        if (gSpeechNextHandle == -1) {
+            gSpeechNextHandle = 0;
         }
     }
-    D_main_bss_80154620[arg0].unk24 = D_main_bss_80154648;
-    D_main_bss_80154648++;
-    if (D_main_bss_80154648 == -1) {
-        D_main_bss_80154648 = 0;
+    gSpeechSlots[slot].handle = gSpeechNextHandle;
+    gSpeechNextHandle++;
+    if (gSpeechNextHandle == -1) {
+        gSpeechNextHandle = 0;
     }
-    return D_main_bss_80154620[arg0].unk24;
+    return gSpeechSlots[slot].handle;
 }
 
 /*
- * One speech voice stream (D_main_80153420, one entry). The first 0x11E0 bytes are the decoder state
- * (struct UnkVoiceStreamFields / UnkVoiceStreamSvc below). The fields from 0x1200 on are the same bytes as the
- * slot table above: splat named them separately (D_main_bss_80154620 = +0x1200, D_main_bss_80154621.. =
- * +0x1201.., D_main_bss_801545C0 = +0x11A0), and the code uses whichever name the target's relocations use.
+ * One speech voice stream (gSpeechStreams, one entry). The first 0x11E0 bytes are the decoder state
+ * (struct SpeechStreamDecoder / SpeechStreamDecoderSvc below). The fields from 0x1200 on are the same bytes as the
+ * slot table above: splat named them separately (gSpeechSlots = +0x1200, gSpeechSlotVol.. =
+ * +0x1201.., gSpeechStreamFramesLeft = +0x11A0), and the code uses whichever name the target's relocations use.
  */
-struct UnkSpeechVoiceStream {
+struct SpeechStream {
     u8 pad0000[0x11DD];
-    u8 unk11DD;
+    u8 decodeState;
     u8 pad11DE[2];
-    OSMesgQueue unk11E0;
-    OSMesg unk11F8[2];
-    volatile u8 unk1200; /* slot state, polled by serviceVoicePoolFrame from the SI callback: really shared */
-    u8 unk1201;
-    u8 unk1202;
-    u8 unk1203;
-    u8 unk1204;
+    OSMesgQueue mesgQueue;
+    OSMesg mesgBuf[2];
+    volatile u8 slotState; /* slot state, polled by serviceVoicePoolFrame from the SI callback: really shared */
+    u8 vol;
+    u8 pan;
+    u8 span;
+    u8 prio;
     u8 pad1205[3];
-    u32 unk1208;
-    s32 unk120C;
-    void *unk1210;
-    s32 unk1214;
-    u8 unk1218;
-    u8 unk1219;
+    u32 sampleRate;
+    s32 streamId;
+    void *pcmBuffer;
+    s32 pcmBufferSamples;
+    u8 stopCountdown;
+    u8 fxVol;
     u8 pad121A[0xE];
 };
 
-extern struct UnkSpeechVoiceStream D_main_80153420[];
+extern struct SpeechStream gSpeechStreams[];
 extern void *speechSampleOffsets;
 extern s32 numSpeechSamples;
 extern void *speechFile;
-struct UnkVoiceStreamFields;
-extern void *D_main_bss_80154674;
-extern OSMesgQueue D_main_bss_80154650;
+struct SpeechStreamDecoder;
+extern void *gSpeechPcmBuffer;
+extern OSMesgQueue gSpeechMutexQueue;
 
 static inline void lockSpeechQueue(void) {
-    osRecvMesg(&D_main_bss_80154650, NULL, 1);
+    osRecvMesg(&gSpeechMutexQueue, NULL, 1);
 }
 
 static inline void unlockSpeechQueue(void) {
-    osSendMesg(&D_main_bss_80154650, NULL, 0);
+    osSendMesg(&gSpeechMutexQueue, NULL, 0);
 }
 
 
-s32 allocAndConfigureNewVoice(u32 sample, u32 rate, u8 arg2, u8 arg3, u8 arg4, u8 arg5, u8 arg6) {
+s32 allocAndConfigureNewVoice(u32 sample, u32 rate, u8 prio, u8 vol, u8 pan, u8 span, u8 fxVol) {
     s32 i;
-    struct UnkSpeechVoiceStream *v;
+    struct SpeechStream *v;
 
-    if (speechFileLoaded && sample < (u32)numSpeechSamples) {
+    if (gSpeechActive && sample < (u32)numSpeechSamples) {
         for (i = 0; i < 1; i++) {
-            if (D_main_bss_80154620[i].unk0 == 0) {
+            if (gSpeechSlots[i].state == 0) {
                 break;
             }
         }
         if (i != 1) {
-            v = &D_main_80153420[i];
-            osCreateMesgQueue(&v->unk11E0, v->unk11F8, 2);
+            v = &gSpeechStreams[i];
+            osCreateMesgQueue(&v->mesgQueue, v->mesgBuf, 2);
             if (rate == 0) {
                 rate = 0x3E80;
                 if (!*(u8 *)&((u32 *)speechSampleOffsets)[sample]) {
                     rate = 0x1F40;
                 }
             }
-            v->unk1204 = arg2;
-            v->unk1201 = arg3;
-            v->unk1202 = arg4;
-            v->unk1203 = arg5;
-            v->unk1219 = arg6;
-            v->unk1208 = rate;
-            v->unk1210 = D_main_bss_80154674;
-            v->unk1214 = ((rate * 8 / 30 + 0x9F) / 160) * 160;
+            v->prio = prio;
+            v->vol = vol;
+            v->pan = pan;
+            v->span = span;
+            v->fxVol = fxVol;
+            v->sampleRate = rate;
+            v->pcmBuffer = gSpeechPcmBuffer;
+            v->pcmBufferSamples = ((rate * 8 / 30 + 0x9F) / 160) * 160;
             lockSpeechQueue();
-            initMusyXVoiceSlot((struct UnkVoiceStreamFields *)v,
+            initSpeechStream((struct SpeechStreamDecoder *)v,
                                (((u32 *)speechSampleOffsets)[sample] & 0xFFFFFF) + (u32)speechFile,
-                               (s32)v->unk1210, v->unk1214, (s32)dmaVoiceSampleAndSignal);
-            v->unk120C = -1;
-            v->unk1200 = 1;
+                               (s32)v->pcmBuffer, v->pcmBufferSamples, (s32)dmaVoiceSampleAndSignal);
+            v->streamId = -1;
+            v->slotState = 1;
             unlockSpeechQueue();
-            return findVoiceSlotByAge(i);
+            return assignSpeechSlotHandle(i);
         }
     }
     return -1;
 }
 
-extern OSMesgQueue D_main_bss_80154650;
-extern OSMesg D_main_bss_80154668[];
-extern void *D_main_bss_80154674;
-extern u8 speechSampleOffsetsLoaded;
-struct UnkVoiceStreamFields;
-s32 streamSampleCountToByteSize(s32);
+extern OSMesgQueue gSpeechMutexQueue;
+extern OSMesg gSpeechMutexMsg[];
+extern void *gSpeechPcmBuffer;
+extern u8 speechSampleOffsetsAllocated;
+struct SpeechStreamDecoder;
+s32 sndStreamAllocLength(s32);
 void *rs_malloc(u32, u16);
 void rs_free(void *);
 
 static inline u8 getSpeechSlotState(s32 slot) {
-    return D_main_bss_80154620[slot].unk0;
+    return gSpeechSlots[slot].state;
 }
 
 void stopVoiceSlotSynced(s32 slot) {
     switch (getSpeechSlotState(slot)) {
         case 1:
-            D_main_bss_80154620[slot].unk0 = 0;
+            gSpeechSlots[slot].state = 0;
             break;
         case 2:
             lockSpeechQueue();
-            stopVoice((u8 *)&D_main_80153420[slot]);
-            D_main_bss_80154620[slot].unk0 = 3;
-            D_main_bss_80154638[slot].v = 4;
+            stopSpeechStreamDecode((u8 *)&gSpeechStreams[slot]);
+            gSpeechSlots[slot].state = 3;
+            gSpeechSlotStopCountdown[slot].v = 4;
             unlockSpeechQueue();
             break;
     }
@@ -185,20 +191,20 @@ static inline s32 findSpeechVoiceSlotByHandle(s32 handle) {
     u32 i;
 
     for (i = 0; i < 1; i++) {
-        if (D_main_bss_80154620[i].unk0 != 0 && D_main_bss_80154620[i].unk24 == handle) {
+        if (gSpeechSlots[i].state != 0 && gSpeechSlots[i].handle == handle) {
             return i;
         }
     }
     return -1;
 }
 
-s32 stopVoiceByHandle(s32 arg0) {
+s32 stopVoiceByHandle(s32 handle) {
     s32 slot;
 
-    if (arg0 == -1 || !speechFileLoaded) {
+    if (handle == -1 || !gSpeechActive) {
         return 0;
     }
-    slot = findSpeechVoiceSlotByHandle(arg0);
+    slot = findSpeechVoiceSlotByHandle(handle);
     if (slot == -1) {
         return 0;
     }
@@ -210,7 +216,7 @@ static inline s32 findSpeechVoiceSlotByHandleView(s32 handle) {
     u32 i;
 
     for (i = 0; i < 1; i++) {
-        if (D_main_bss_80154620[i].unk0 != 0 && D_main_bss_80154644[i].v == handle) {
+        if (gSpeechSlots[i].state != 0 && gSpeechSlotHandle[i].v == handle) {
             return i;
         }
     }
@@ -218,42 +224,42 @@ static inline s32 findSpeechVoiceSlotByHandleView(s32 handle) {
 }
 
 u8 isVoiceHandleActive(s32 handle) {
-    if (speechFileLoaded) {
+    if (gSpeechActive) {
         /* TODO(revisit): compound branch with identical arms; needed to match: both arms make the same call, which
            moves handle out of a0 (the inner test is always true here) */
-        if (speechFileLoaded) {
+        if (gSpeechActive) {
             handle = findSpeechVoiceSlotByHandleView(handle);
         } else {
             handle = findSpeechVoiceSlotByHandleView(handle);
         }
         if (handle != -1) {
-            return D_main_bss_80154620[handle].unk0 != 0;
+            return gSpeechSlots[handle].state != 0;
         }
     }
     return 0;
 }
 
-extern struct UnkSpeechVoiceSlotByteView D_main_bss_80154621[];
-extern struct UnkSpeechVoiceSlotByteView D_main_bss_80154622[];
-extern struct UnkSpeechVoiceSlotByteView D_main_bss_80154623[];
-extern struct UnkSpeechVoiceSlotView D_main_bss_8015462C[];
-void setVoiceVolumePanLocked(s32, u8, u8, u8, u8);
+extern struct UnkSpeechVoiceSlotByteView gSpeechSlotVol[];
+extern struct UnkSpeechVoiceSlotByteView gSpeechSlotPan[];
+extern struct UnkSpeechVoiceSlotByteView gSpeechSlotSpan[];
+extern struct UnkSpeechVoiceSlotView gSpeechSlotStreamId[];
+void sndStreamMixParameter(s32, u8, u8, u8, u8);
 
-s32 setVoiceMixByKey(s32 key, u8 vol, u8 pan, u8 arg3, u8 arg4) {
+s32 setVoiceMixByKey(s32 key, u8 vol, u8 pan, u8 span, u8 fxVol) {
     s32 slot;
-    s32 voice;
+    s32 streamId;
 
-    if (speechFileLoaded) {
+    if (gSpeechActive) {
         slot = findSpeechVoiceSlotByHandleView(key);
         if (slot != -1) {
             lockSpeechQueue();
-            voice = D_main_bss_8015462C[slot].v;
-            if (voice != -1) {
-                setVoiceVolumePanLocked(voice, vol, pan, arg3, arg4);
+            streamId = gSpeechSlotStreamId[slot].v;
+            if (streamId != -1) {
+                sndStreamMixParameter(streamId, vol, pan, span, fxVol);
             }
-            D_main_bss_80154622[slot].v = pan;
-            D_main_bss_80154623[slot].v = arg3;
-            D_main_bss_80154621[slot].v = vol;
+            gSpeechSlotPan[slot].v = pan;
+            gSpeechSlotSpan[slot].v = span;
+            gSpeechSlotVol[slot].v = vol;
             unlockSpeechQueue();
             return 1;
         }
@@ -269,98 +275,98 @@ struct UnkSpeechVoiceSlotF32View {
     f32 v;
     u8 pad[0x1224];
 };
-extern struct UnkSpeechVoiceSlotU32View D_main_bss_80154628[];
-extern struct UnkSpeechVoiceSlotU32View D_main_bss_8015463C[];
-extern struct UnkSpeechVoiceSlotF32View D_main_bss_80154640[];
+extern struct UnkSpeechVoiceSlotU32View gSpeechSlotSampleRate[];
+extern struct UnkSpeechVoiceSlotU32View gSpeechSlotSamplesPlayed[];
+extern struct UnkSpeechVoiceSlotF32View gSpeechSlotDuration[];
 
 struct UnkSpeechVoiceSlotU16View {
     u16 v;
     u8 pad[0x1226];
 };
-extern struct UnkSpeechVoiceSlotU16View D_main_bss_801545C0[];
-extern struct UnkSpeechVoiceSlotByteView D_main_bss_80154624[];
-extern struct UnkSpeechVoiceSlotView D_main_bss_80154630[];
-extern struct UnkSpeechVoiceSlotView D_main_bss_80154634[];
-extern struct UnkSpeechVoiceSlotByteView D_main_bss_80154639[];
-extern u32 D_main_bss_8015466C;
-extern u32 D_main_bss_80154678;
-extern u32 D_main_bss_80154680;
-void stopStreamedVoice(s32);
+extern struct UnkSpeechVoiceSlotU16View gSpeechStreamFramesLeft[];
+extern struct UnkSpeechVoiceSlotByteView gSpeechSlotPrio[];
+extern struct UnkSpeechVoiceSlotView gSpeechSlotPcmBuffer[];
+extern struct UnkSpeechVoiceSlotView gSpeechSlotPcmBufferSamples[];
+extern struct UnkSpeechVoiceSlotByteView gSpeechSlotFxVol[];
+extern u32 gSpeechServiceStartTime;
+extern u32 gSpeechServiceTime;
+extern u32 gSpeechServiceEndTime;
+void sndStreamFree(s32);
 
 void serviceVoicePoolFrame(void) {
     s32 i;
-    struct UnkSpeechVoiceStream *v;
+    struct SpeechStream *v;
     OSTime now;
-    f32 progress;
+    f32 duration;
 
-    if (!speechFileLoaded) {
+    if (!gSpeechActive) {
         return;
     }
     lockSpeechQueue();
-    D_main_bss_8015466C = osGetTime();
+    gSpeechServiceStartTime = osGetTime();
     for (i = 0; i < 1; i++) {
-        if (D_main_bss_80154620[i].unk0 == 0) {
+        if (gSpeechSlots[i].state == 0) {
             continue;
         }
-        v = &D_main_80153420[i];
+        v = &gSpeechStreams[i];
         serviceStreamingVoice((u8 *)v);
-        switch (D_main_bss_80154620[i].unk0) {
+        switch (gSpeechSlots[i].state) {
             case 1:
-                if (D_main_80153420[i].unk11DD == 2) {
-                    progress = ((f32)D_main_bss_801545C0[i].v * 160.0f) / (f32)D_main_80153420[i].unk1208;
-                    D_main_bss_8015463C[i].v = 0;
-                    D_main_bss_80154620[i].unk0 = 2;
-                    D_main_bss_80154640[i].v = progress;
+                if (gSpeechStreams[i].decodeState == 2) {
+                    duration = ((f32)gSpeechStreamFramesLeft[i].v * 160.0f) / (f32)gSpeechStreams[i].sampleRate;
+                    gSpeechSlotSamplesPlayed[i].v = 0;
+                    gSpeechSlots[i].state = 2;
+                    gSpeechSlotDuration[i].v = duration;
                     advanceVoiceStateToPlaying((u8 *)v);
-                    v->unk120C = startStreamedSampleVoice(D_main_bss_80154624[i].v, (u16 *)D_main_bss_80154630[i].v,
-                                                          D_main_bss_80154634[i].v, D_main_80153420[i].unk1208,
-                                                          D_main_bss_80154621[i].v, D_main_bss_80154622[i].v,
-                                                          D_main_bss_80154623[i].v, D_main_bss_80154639[i].v,
-                                                          (u8 (*)(u16 *, u32, u16 *, u32, s32))accumulateVoiceSampleOffset, i);
-                    if (v->unk120C == -1) {
-                        stopVoice((u8 *)v);
-                        D_main_bss_80154620[i].unk0 = 0;
+                    v->streamId = sndStreamAlloc(gSpeechSlotPrio[i].v, (u16 *)gSpeechSlotPcmBuffer[i].v,
+                                                          gSpeechSlotPcmBufferSamples[i].v, gSpeechStreams[i].sampleRate,
+                                                          gSpeechSlotVol[i].v, gSpeechSlotPan[i].v,
+                                                          gSpeechSlotSpan[i].v, gSpeechSlotFxVol[i].v,
+                                                          (u8 (*)(u16 *, u32, u16 *, u32, s32))updateSpeechStreamCallback, i);
+                    if (v->streamId == -1) {
+                        stopSpeechStreamDecode((u8 *)v);
+                        gSpeechSlots[i].state = 0;
                     }
                 }
                 break;
             case 2:
-                if (D_main_80153420[i].unk11DD == 4) {
-                    D_main_bss_80154620[i].unk0 = 3;
-                    D_main_80153420[i].unk1218 = 4;
+                if (gSpeechStreams[i].decodeState == 4) {
+                    gSpeechSlots[i].state = 3;
+                    gSpeechStreams[i].stopCountdown = 4;
                 }
                 break;
             case 3:
-                if (D_main_80153420[i].unk1218 == 0) {
-                    D_main_bss_80154620[i].unk0 = 0;
+                if (gSpeechStreams[i].stopCountdown == 0) {
+                    gSpeechSlots[i].state = 0;
                 } else {
-                    if (D_main_80153420[i].unk1218 == 2) {
-                        stopStreamedVoice(D_main_80153420[i].unk120C);
-                        D_main_80153420[i].unk120C = -1;
+                    if (gSpeechStreams[i].stopCountdown == 2) {
+                        sndStreamFree(gSpeechStreams[i].streamId);
+                        gSpeechStreams[i].streamId = -1;
                     }
-                    v->unk1218 = D_main_80153420[i].unk1218 - 1;
+                    v->stopCountdown = gSpeechStreams[i].stopCountdown - 1;
                 }
                 break;
         }
     }
     now = osGetTime();
-    D_main_bss_80154680 = now;
-    D_main_bss_80154678 = now - D_main_bss_8015466C;
+    gSpeechServiceEndTime = now;
+    gSpeechServiceTime = now - gSpeechServiceStartTime;
     unlockSpeechQueue();
 }
 
-f32 getVoicePlaybackProgressByKey(s32 key, f32 *out) {
+f32 getVoicePlaybackProgressByKey(s32 key, f32 *outDuration) {
     f32 progress;
 
-    if (key != -1 && speechFileLoaded) {
+    if (key != -1 && gSpeechActive) {
         key = findSpeechVoiceSlotByHandleView(key);
         if (key != -1) {
             lockSpeechQueue();
-            if (D_main_bss_80154620[key].unk0 == 2) {
-                progress = (f32)D_main_bss_8015463C[key].v / (f32)D_main_bss_80154628[key].v;
+            if (gSpeechSlots[key].state == 2) {
+                progress = (f32)gSpeechSlotSamplesPlayed[key].v / (f32)gSpeechSlotSampleRate[key].v;
             } else {
                 progress = 0.0f;
             }
-            *out = D_main_bss_80154640[key].v;
+            *outDuration = gSpeechSlotDuration[key].v;
             unlockSpeechQueue();
             return progress;
         }
@@ -368,17 +374,17 @@ f32 getVoicePlaybackProgressByKey(s32 key, f32 *out) {
     return 0.0f;
 }
 
-u8 *getAssetRamAddress(s32);
+u8 *getAssetRomAddress(s32);
 
 s32 loadSpeechFile(s32 file, OSId id) {
     s32 *header;
 
-    if (speechFileLoaded) {
-        if (speechSampleOffsets != NULL && speechSampleOffsetsLoaded) {
+    if (gSpeechActive) {
+        if (speechSampleOffsets != NULL && speechSampleOffsetsAllocated) {
             rs_free(speechSampleOffsets);
         }
         if ((file & 0xF0000000) != 0x80000000) {
-            speechFile = getAssetRamAddress(file);
+            speechFile = getAssetRomAddress(file);
             header = rs_malloc(4, 8);
             if (header != NULL) {
                 setupAssetDma(id, NULL, (void *)file, 0, 4, header);
@@ -387,7 +393,7 @@ s32 loadSpeechFile(s32 file, OSId id) {
                 speechSampleOffsets = rs_malloc(numSpeechSamples * 4, 0);
                 if (speechSampleOffsets != NULL) {
                     setupAssetDma(id, NULL, (void *)file, 4, numSpeechSamples * 4, speechSampleOffsets);
-                    speechSampleOffsetsLoaded = 1;
+                    speechSampleOffsetsAllocated = 1;
                     goto ok;
                 }
             }
@@ -395,7 +401,7 @@ s32 loadSpeechFile(s32 file, OSId id) {
             speechFile = (void *)file;
             speechSampleOffsets = (void *)(file + 4);
             numSpeechSamples = *(s32 *)file;
-            speechSampleOffsetsLoaded = 0;
+            speechSampleOffsetsAllocated = 0;
             goto ok;
         }
     }
@@ -405,38 +411,38 @@ ok:
 }
 
 static inline void createSpeechQueue(void) {
-    osCreateMesgQueue(&D_main_bss_80154650, D_main_bss_80154668, 1);
+    osCreateMesgQueue(&gSpeechMutexQueue, gSpeechMutexMsg, 1);
 }
 
-void initMusyXVoiceTable(void) {
+void initSpeechStreams(void) {
     s32 i;
 
     speechSampleOffsets = NULL;
     for (i = 0; i < 1; i++) {
-        initMusyXVoiceSlot((struct UnkVoiceStreamFields *)&D_main_80153420[i], 0, 0, 0, 0);
-        D_main_bss_80154620[i].unk0 = 0;
+        initSpeechStream((struct SpeechStreamDecoder *)&gSpeechStreams[i], 0, 0, 0, 0);
+        gSpeechSlots[i].state = 0;
     }
     createSpeechQueue();
     unlockSpeechQueue();
-    D_main_bss_80154674 = rs_malloc(streamSampleCountToByteSize(0x10E0), 0);
+    gSpeechPcmBuffer = rs_malloc(sndStreamAllocLength(0x10E0), 0);
     registerSiCallback(serviceVoicePoolFrame);
-    speechFileLoaded = 1;
-    D_main_bss_80154648 = 0;
+    gSpeechActive = 1;
+    gSpeechNextHandle = 0;
 }
 
-void findFreeSpeechVoiceSlot(void) {
+void waitForSpeechSlotsIdle(void) {
     s32 i;
 
     do {
         for (i = 0; i < 1; i++) {
-            if (D_main_bss_80154620[i].unk0 != 0) {
+            if (gSpeechSlots[i].state != 0) {
                 break;
             }
         }
     } while (i != 1);
 }
 
-void shutdownMusyXVoices(void) {
+void shutdownSpeechStreams(void) {
     s32 i;
     s32 j;
 
@@ -445,224 +451,230 @@ void shutdownMusyXVoices(void) {
     }
     do {
         for (j = 0; j < 1; j++) {
-            if (D_main_bss_80154620[j].unk0 != 0) {
+            if (gSpeechSlots[j].state != 0) {
                 break;
             }
         }
     } while (j != 1);
-    speechFileLoaded = 0;
-    findAndZeroTableSlotMatching(serviceVoicePoolFrame);
-    if (speechSampleOffsets != NULL && speechSampleOffsetsLoaded) {
+    gSpeechActive = 0;
+    unregisterSiCallback(serviceVoicePoolFrame);
+    if (speechSampleOffsets != NULL && speechSampleOffsetsAllocated) {
         rs_free(speechSampleOffsets);
     }
-    rs_free(D_main_bss_80154674);
+    rs_free(gSpeechPcmBuffer);
 }
 
 
-s32 accumulateVoiceSampleOffset(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s32 arg4) {
+s32 updateSpeechStreamCallback(s32 buffer1, s32 samples1, s32 buffer2, s32 samples2, s32 slot) {
     s32 total;
-    struct UnkSpeechVoiceStream *stream;
+    struct SpeechStream *stream;
 
-    if (speechFileLoaded) {
-        stream = &D_main_80153420[arg4];
-        total = arg1 + arg3;
+    if (gSpeechActive) {
+        stream = &gSpeechStreams[slot];
+        total = samples1 + samples2;
         consumeVoiceSamples(stream, total);
-        D_main_bss_80154620[arg4].unk1C += total;
+        gSpeechSlots[slot].samplesPlayed += total;
     }
     return 0;
 }
 
 void synchronousDmaTransfer(u8 *, u8 *, s32);
 
-void dmaVoiceSampleAndSignal(u8 *arg0, u8 *arg1, s32 arg2, OSMesgQueue *arg3) {
-    synchronousDmaTransfer(arg0, arg1, arg2);
-    osSendMesg(arg3, NULL, 1);
+void dmaVoiceSampleAndSignal(u8 *src, u8 *dst, s32 size, OSMesgQueue *queue) {
+    synchronousDmaTransfer(src, dst, size);
+    osSendMesg(queue, NULL, 1);
 }
 
-struct UnkVoiceStreamFields {
+/*
+ * The decoder half of a speech stream. 0x000-0x190 is the GSM decoder state (voice_decode.c; gsmNrp is libgsm's
+ * nrp, reset to 40). bitRing (+0x1A0, 4 KB) receives the clip by DMA, 0x400 bytes at a time; the clip header
+ * gives framesLeft and dmaWordsLeft. Offsets in bitRing are in bytes, the PCM ring counters in samples.
+ * decodeState: 0 idle, 1 priming the PCM ring, 2 primed, 3 playing, 4 finished.
+ */
+struct SpeechStreamDecoder {
     u8 pad0000[0x166];
-    u16 unk166;
+    u16 gsmNrp;
     u8 pad0168[0x28];
-    s32 unk190;
-    s32 unk194;
-    s32 unk198;
-    s32 unk19C;
+    s32 dmaRead;
+    s32 srcAddr;
+    s32 pcmRing;
+    s32 pcmRingSamples;
     u8 pad01A0[0x1000];
-    u16 unk11A0;
+    u16 framesLeft;
     u16 unk11A2;
-    s32 unk11A4;
-    s32 unk11A8;
-    OSMesgQueue unk11AC;
-    OSMesg unk11C4[1];
-    s32 unk11C8;
-    s32 unk11CC;
-    s32 unk11D0;
-    s32 unk11D4;
-    s32 unk11D8;
-    u8 unk11DC;
-    u8 unk11DD;
-    u8 unk11DE;
+    s32 dmaWordsLeft;
+    s32 tailSamplesLeft;
+    OSMesgQueue dmaQueue;
+    OSMesg dmaMsg[1];
+    s32 bitPos;
+    s32 decodeByteOffset;
+    s32 fetchByteOffset;
+    s32 samplesConsumed;
+    s32 samplesDecoded;
+    u8 dmaPending;
+    u8 decodeState;
+    u8 decodeBudget;
 };
 
-void initMusyXVoiceSlot(struct UnkVoiceStreamFields *v, s32 arg1, s32 arg2, s32 arg3, s32 arg4) {
+void initSpeechStream(struct SpeechStreamDecoder *v, s32 srcAddr, s32 pcmRing, s32 pcmRingSamples, s32 dmaRead) {
     bzero(v, 0x190);
-    v->unk190 = arg4;
-    v->unk166 = 0x28;
-    v->unk194 = arg1;
-    v->unk198 = arg2;
-    v->unk19C = arg3;
-    v->unk11A8 = 0;
-    osCreateMesgQueue(&v->unk11AC, v->unk11C4, 1);
-    if (arg1 == 0 || arg4 == 0) {
-        v->unk11DD = 0;
+    v->dmaRead = dmaRead;
+    v->gsmNrp = 0x28;
+    v->srcAddr = srcAddr;
+    v->pcmRing = pcmRing;
+    v->pcmRingSamples = pcmRingSamples;
+    v->tailSamplesLeft = 0;
+    osCreateMesgQueue(&v->dmaQueue, v->dmaMsg, 1);
+    if (srcAddr == 0 || dmaRead == 0) {
+        v->decodeState = 0;
     } else {
-        v->unk11DD = 1;
+        v->decodeState = 1;
     }
-    v->unk11DC = 0;
+    v->dmaPending = 0;
     v->unk11A2 = 0;
-    v->unk11A4 = 0;
-    v->unk11A0 = 0;
-    v->unk11C8 = 0;
-    v->unk11D0 = 0;
-    v->unk11CC = 0;
-    v->unk11D8 = 0;
-    v->unk11D4 = 0;
-    v->unk11DE = 2;
+    v->dmaWordsLeft = 0;
+    v->framesLeft = 0;
+    v->bitPos = 0;
+    v->fetchByteOffset = 0;
+    v->decodeByteOffset = 0;
+    v->samplesDecoded = 0;
+    v->samplesConsumed = 0;
+    v->decodeBudget = 2;
 }
 
-struct UnkVoiceStreamSvc {
+struct SpeechStreamDecoderSvc {
     u8 pad0000[0x190];
-    void (*unk190)(u8 *, u8 *, s32, OSMesgQueue *);
-    u8 *unk194;
-    u8 *unk198;
-    u32 unk19C;
-    u8 unk1A0[0x1000];
-    u16 unk11A0;
+    void (*dmaRead)(u8 *, u8 *, s32, OSMesgQueue *);
+    u8 *srcAddr;
+    u8 *pcmRing;
+    u32 pcmRingSamples;
+    u8 bitRing[0x1000];
+    u16 framesLeft;
     u16 unk11A2;
-    u32 unk11A4;
-    u32 unk11A8;
-    OSMesgQueue unk11AC;
-    OSMesg unk11C4[1];
-    u32 unk11C8;
-    u32 unk11CC;
-    u32 unk11D0;
-    u32 unk11D4;
-    u32 unk11D8;
-    u8 unk11DC;
-    u8 unk11DD;
-    u8 unk11DE;
+    u32 dmaWordsLeft;
+    u32 tailSamplesLeft;
+    OSMesgQueue dmaQueue;
+    OSMesg dmaMsg[1];
+    u32 bitPos;
+    u32 decodeByteOffset;
+    u32 fetchByteOffset;
+    u32 samplesConsumed;
+    u32 samplesDecoded;
+    u8 dmaPending;
+    u8 decodeState;
+    u8 decodeBudget;
 };
 
 
-void serviceStreamingVoice(u8 *arg0) {
-    struct UnkVoiceStreamSvc *v = (struct UnkVoiceStreamSvc *)arg0;
-    s32 budget = v->unk11DE;
+void serviceStreamingVoice(u8 *streamBytes) {
+    struct SpeechStreamDecoderSvc *v = (struct SpeechStreamDecoderSvc *)streamBytes;
+    s32 budget = v->decodeBudget;
     s32 size;
     u16 count;
 
-    if (v->unk11DC != 0) {
-        if (osRecvMesg(&v->unk11AC, NULL, OS_MESG_NOBLOCK) >= 0) {
-            if (v->unk11D0 == 0) {
-                v->unk11C8 = 0x60;
-                v->unk11A0 = *(u16 *)&v->unk1A0[4];
-                v->unk11A2 = *(u32 *)&v->unk1A0[4];
-                v->unk11A4 = *(u32 *)&v->unk1A0[8] & 0xFFFFFF;
+    if (v->dmaPending != 0) {
+        if (osRecvMesg(&v->dmaQueue, NULL, OS_MESG_NOBLOCK) >= 0) {
+            if (v->fetchByteOffset == 0) {
+                v->bitPos = 0x60;
+                v->framesLeft = *(u16 *)&v->bitRing[4];
+                v->unk11A2 = *(u32 *)&v->bitRing[4];
+                v->dmaWordsLeft = *(u32 *)&v->bitRing[8] & 0xFFFFFF;
             }
-            v->unk11D0 += 0x400;
-            if (v->unk11A4 > 0x100) {
-                v->unk11A4 -= 0x100;
+            v->fetchByteOffset += 0x400;
+            if (v->dmaWordsLeft > 0x100) {
+                v->dmaWordsLeft -= 0x100;
             } else {
-                v->unk11A4 = 0;
+                v->dmaWordsLeft = 0;
             }
-            v->unk11DC = 0;
+            v->dmaPending = 0;
         }
-        if (v->unk11DC != 0) {
+        if (v->dmaPending != 0) {
             goto fill;
         }
     }
-    if (v->unk11DD == 1 || v->unk11DD == 2 || v->unk11DD == 3) {
-        if (v->unk11D0 - v->unk11CC <= 0xC00) {
-            if (v->unk11D0 == 0) {
+    if (v->decodeState == 1 || v->decodeState == 2 || v->decodeState == 3) {
+        if (v->fetchByteOffset - v->decodeByteOffset <= 0xC00) {
+            if (v->fetchByteOffset == 0) {
                 size = 0x400;
             } else {
                 size = 0x400;
-                if (v->unk11A4 <= 0x100) {
-                    size = v->unk11A4 * 4;
+                if (v->dmaWordsLeft <= 0x100) {
+                    size = v->dmaWordsLeft * 4;
                 }
             }
             if (size > 0) {
-                v->unk11DC = 1;
-                v->unk190(v->unk194 + v->unk11D0, &v->unk1A0[v->unk11D0 & 0xFF8], size, &v->unk11AC);
+                v->dmaPending = 1;
+                v->dmaRead(v->srcAddr + v->fetchByteOffset, &v->bitRing[v->fetchByteOffset & 0xFF8], size, &v->dmaQueue);
             }
         }
     }
 fill:
-    while (v->unk11D8 - v->unk11D4 < v->unk19C - 0xA0) {
-        if (v->unk11DD != 1 && v->unk11A0 == 0) {
+    while (v->samplesDecoded - v->samplesConsumed < v->pcmRingSamples - 0xA0) {
+        if (v->decodeState != 1 && v->framesLeft == 0) {
             break;
         }
-        if (!(v->unk11D0 != 0 && v->unk11A4 == 0) && v->unk11D0 - v->unk11CC <= 0x24) {
+        if (!(v->fetchByteOffset != 0 && v->dmaWordsLeft == 0) && v->fetchByteOffset - v->decodeByteOffset <= 0x24) {
             break;
         }
         if (budget <= 0) {
             break;
         }
-        decodeAndFillVoiceBlock((struct VoiceDecodeState *)v, v->unk198 + ((v->unk11D8 % v->unk19C) >> 2) * 8);
-        count = v->unk11A0 - 1;
-        v->unk11A0 = count;
-        v->unk11CC = (v->unk11C8 >> 3) & ~3;
-        v->unk11D8 += 0xA0;
+        decodeAndFillVoiceBlock((struct VoiceDecodeState *)v, v->pcmRing + ((v->samplesDecoded % v->pcmRingSamples) >> 2) * 8);
+        count = v->framesLeft - 1;
+        v->framesLeft = count;
+        v->decodeByteOffset = (v->bitPos >> 3) & ~3;
+        v->samplesDecoded += 0xA0;
         if (count == 0) {
-            v->unk11A8 = v->unk19C;
+            v->tailSamplesLeft = v->pcmRingSamples;
         }
         budget--;
     }
-    if ((v->unk11DD == 3 || v->unk11DD == 4) && v->unk11A0 == 0) {
-        while (v->unk11D8 - v->unk11D4 < v->unk19C - 0xA0 && budget > 0) {
-            bzero(v->unk198 + ((v->unk11D8 % v->unk19C) >> 2) * 8, 0x140);
+    if ((v->decodeState == 3 || v->decodeState == 4) && v->framesLeft == 0) {
+        while (v->samplesDecoded - v->samplesConsumed < v->pcmRingSamples - 0xA0 && budget > 0) {
+            bzero(v->pcmRing + ((v->samplesDecoded % v->pcmRingSamples) >> 2) * 8, 0x140);
             budget--;
-            v->unk11D8 += 0xA0;
+            v->samplesDecoded += 0xA0;
         }
     }
-    if (v->unk11DD == 1 && v->unk11D8 - v->unk11D4 >= v->unk19C - 0x140) {
-        v->unk11DD = 2;
+    if (v->decodeState == 1 && v->samplesDecoded - v->samplesConsumed >= v->pcmRingSamples - 0x140) {
+        v->decodeState = 2;
     }
 }
 
 // The two copies through `queued` are needed for the match: they give the target's extra `move` instructions.
-u32 consumeVoiceSamples(struct UnkSpeechVoiceStream *stream, u32 count) {
-    struct UnkVoiceStreamFields *v = (struct UnkVoiceStreamFields *)stream;
+u32 consumeVoiceSamples(struct SpeechStream *stream, u32 count) {
+    struct SpeechStreamDecoder *v = (struct SpeechStreamDecoder *)stream;
     u32 avail;
     u32 queued;
 
-    if (v->unk11DD != 3) {
+    if (v->decodeState != 3) {
         return 0;
     }
-    if (v->unk11A8 > 0) {
-        v->unk11A8 -= count;
-        if (v->unk11A8 <= 0) {
-            v->unk11DD = 4;
-            v->unk11A8 = 0;
+    if (v->tailSamplesLeft > 0) {
+        v->tailSamplesLeft -= count;
+        if (v->tailSamplesLeft <= 0) {
+            v->decodeState = 4;
+            v->tailSamplesLeft = 0;
         }
     }
-    avail = v->unk11D8 - v->unk11D4;
+    avail = v->samplesDecoded - v->samplesConsumed;
     queued = avail;
     if (count < queued) {
         avail = count;
     }
-    v->unk11D4 += avail;
+    v->samplesConsumed += avail;
     queued = avail;
     return queued;
 }
 
-void advanceVoiceStateToPlaying(u8 *arg0) {
-    if (arg0[0x11DD] == 2) {
-        arg0[0x11DD] = 3;
+void advanceVoiceStateToPlaying(u8 *stream) {
+    if (stream[0x11DD] == 2) {
+        stream[0x11DD] = 3;
     }
 }
 
-void stopVoice(u8 *arg0) {
-    arg0[0x11DD] = 4;
+void stopSpeechStreamDecode(u8 *stream) {
+    stream[0x11DD] = 4;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/voice_pool", fake_func_8009C2C8);

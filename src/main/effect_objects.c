@@ -1,3 +1,9 @@
+// Player cameras. struct CameraObject (scene_slots.h) is one camera; each scene view slot (gSceneViewSlots) points
+// at the camera it follows. Tables: gPlayerViewCameras[player][6] (cockpit, close, standard ... drop camera, set up
+// per craft from craftCameraDefTables) and gPlayerAuxCameras[player][4] (transition, crash, level.dat, NPC-track).
+// Entry points: initSceneViewSlots (mission start), updateSceneViewCameras (per-frame update via
+// updateCamerasAndViewMatrices), handleCameraViewButtons (view buttons),
+// renderSceneViewSlots (renders each view slot), plus the special cameras' spawn functions.
 #include "common.h"
 #include "player.h"
 #include "levels.h"
@@ -21,9 +27,9 @@
 #include "main/object_collision.h"
 #include "main/scene_slots.h"
 
-void resetEffectObjectVecQuads(s32);
-void buildEffectObjectWorldTransform(struct UnkEffectObject *, f32);
-void updateEffectObjectMotionOnTerrain(struct UnkEffectObject *, f32);
+void resetPlayerCameras(s32);
+void applyCameraLookAround(struct CameraObject *, f32);
+void updateCameraLineOfSight(struct CameraObject *, f32);
 extern s32 D_8010CA20;
 // The analog stick of each player: an x/y float pair.
 struct UnkStickXY {
@@ -33,89 +39,89 @@ struct UnkStickXY {
 extern struct UnkStickXY D_8010BDD8[];
 extern u16 D_8010BE1E;
 extern u16 D_8010BE38;
-extern u16 D_main_bss_8013957C;
-extern s32 D_main_8009DEE0[][4];
+extern u16 gNpcCategoryHeadCollidables;
+extern s32 gDefaultViewport[][4];
 extern u32 D_8010C9E0;
 
-extern s32 D_main_bss_80138260;
-extern struct UnkEffectObject D_main_bss_80138930[][4];
-extern void *D_main_8009EB98[];
-extern u8 D_main_8009EBBC;
+extern s32 gUseActiveViewSlot;
+extern struct CameraObject gPlayerAuxCameras[][4];
+extern void *craftCameraDefTables[];
+extern u8 gCableCamActive;
 
-void updatePlayerVehicleByControlMode(struct UnkEffectObject *, f32);
-void updateEffectObjectOrientationQuat(struct SceneViewSlot *, struct UnkEffectObject *, f32);
+void updateCameraPosition(struct CameraObject *, f32);
+void updateCameraOrientation(struct SceneViewSlot *, struct CameraObject *, f32);
 struct UnkEffectPieceDef;
-void updateEffectObjectTransformPieces(struct UnkEffectPieceDef *, s32, void *, f32, s32);
-void getConfigFloatPair(f32 *, f32 *);
+void setupPlayerViewCameras(struct UnkEffectPieceDef *, s32, void *, f32, s32);
+void getCockpitClipPlanes(f32 *, f32 *);
 f32 sinf(f32);
 f32 cosf(f32);
 extern u8 D_main_bss_80138058[];
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-extern struct SceneEffectSlot D_main_bss_80138C18[];
+extern struct SceneEffectSlot gNpcTrackCameras[];
 extern struct {
     u8 pad00[0x24];
-    struct UnkEffVec3 pos;
-} D_main_bss_80137A80;
-extern u8 D_main_8009EC14[];
-extern u16 D_main_8009EBC4;
+    struct Vec3fCopy pos;
+} gNpcTrackCameraEyeMtx;
+extern u8 gIdentityMat4x3[];
+extern u16 gNpcTrackCameraTarget;
 
 
-// Body of setupSceneNodeTransitionBetweenNodes. initEffectObjectDefaults contains an inline copy of it.
-static inline void startSceneNodeTransitionInline(s32 idx, struct UnkEffectObject *a, struct UnkEffectObject *b,
-                                                  void *arg3, f32 arg4, f32 arg5) {
-    struct UnkEffectObject *t;
+// Body of startCameraTransition. startNpcTrackCamera contains an inline copy of it.
+static inline void startSceneNodeTransitionInline(s32 idx, struct CameraObject *from, struct CameraObject *to,
+                                                  void *lookTarget, f32 duration, f32 delay) {
+    struct CameraObject *trans;
 
-    if (a != b) {
-        t = &D_main_bss_80138930[idx][0];
-        t->unk02 = 4;
-        t->unkBC = a;
-        t->unkC0 = b;
-        t->unkC4 = 0;
-        t->unkC8 = arg4;
-        t->unk00 |= 1;
-        t->unkCC = arg5;
-        t->unk74 = arg3;
-        if (D_main_bss_80138260 == 1) {
-            D_main_bss_80138894->camera = t;
-            D_main_bss_80138D18[idx].camera = t;
+    if (from != to) {
+        trans = &gPlayerAuxCameras[idx][0];
+        trans->motionMode = 4;
+        trans->transitionFrom = from;
+        trans->transitionTo = to;
+        trans->transitionTime = 0;
+        trans->transitionDuration = duration;
+        trans->flags |= 1;
+        trans->transitionDelay = delay;
+        trans->targetMtx = lookTarget;
+        if (gUseActiveViewSlot == 1) {
+            gActiveViewSlot->camera = trans;
+            gSceneViewSlots[idx].camera = trans;
         } else {
-            D_main_bss_80138D18[idx].camera = t;
+            gSceneViewSlots[idx].camera = trans;
         }
-        t->unk28 = a->unk28;
-        t->unk10 = a->unk10;
-        t->unk1C = a->unk1C;
-        a->unk00 |= 1;
-        b->unk00 |= 1;
-        b->unk28 = a->unk28;
-        b->unk10.f[0] = b->unk28.m[3][0];
-        b->unk10.f[1] = b->unk28.m[3][1];
-        b->unk10.f[2] = b->unk28.m[3][2];
-        b->unk98 = b->unkA0;
-        b->unk9C = b->unkA0;
-        D_main_bss_80138D18[idx].camera = t;
-        updateAudioListenerPosFromPlayer();
+        trans->mtx = from->mtx;
+        trans->pos = from->pos;
+        trans->angles = from->angles;
+        from->flags |= 1;
+        to->flags |= 1;
+        to->mtx = from->mtx;
+        to->pos.f[0] = to->mtx.m[3][0];
+        to->pos.f[1] = to->mtx.m[3][1];
+        to->pos.f[2] = to->mtx.m[3][2];
+        to->speed = to->baseSpeed;
+        to->maxSpeed = to->baseSpeed;
+        gSceneViewSlots[idx].camera = trans;
+        resetAudioListenerPosition();
     }
 }
 
 // buf is one scratch block (the match depends on this stack layout and on q being based on it):
 // [0] terrain hit, [10] probe vector, [14] four 3-float corners, [26] ground sample, [36] delta.
-void applyPlayerVehicleStateUpdate(struct UnkEffectObject *obj) {
+void keepCameraAboveTerrain(struct CameraObject *obj) {
     f32 buf[40];
     struct SceneViewSlot *node;
-    struct UnkEffectObject *cur;
+    struct CameraObject *cur;
     f32 f;
     f32 *q;
     s32 i;
 
-    node = &D_main_bss_80138D18[obj->unk0C];
+    node = &gSceneViewSlots[obj->playerIndex];
     cur = node->camera;
-    if (cur->unk04 == 3) {
+    if (cur->viewMode == 3) {
         return;
     }
-    if (obj->unk00 & 0x20) {
-        if (obj->unk04 == 3) {
+    if (obj->flags & 0x20) {
+        if (obj->viewMode == 3) {
             return;
         }
     } else {
@@ -130,51 +136,51 @@ void applyPlayerVehicleStateUpdate(struct UnkEffectObject *obj) {
             buf[10] = buf[10] * f;
             buf[11] = buf[11] * f;
             buf[12] = buf[12] * f;
-            transformVec3ByMat34(obj->unk28.m, &buf[10], &buf[14]);
+            transformVec3ByMat34(obj->mtx.m, &buf[10], &buf[14]);
             buf[10] = -buf[10];
-            transformVec3ByMat34(obj->unk28.m, &buf[10], &buf[17]);
+            transformVec3ByMat34(obj->mtx.m, &buf[10], &buf[17]);
             buf[11] = -buf[11];
-            transformVec3ByMat34(obj->unk28.m, &buf[10], &buf[20]);
+            transformVec3ByMat34(obj->mtx.m, &buf[10], &buf[20]);
             buf[10] = -buf[10];
-            transformVec3ByMat34(obj->unk28.m, &buf[10], &buf[23]);
+            transformVec3ByMat34(obj->mtx.m, &buf[10], &buf[23]);
             for (i = 0; i < 3; i++) {
                 q = &buf[i * 3] + 14;
-                buf[10] = q[0] - obj->unk10.f[0];
-                buf[11] = q[1] - obj->unk10.f[1];
-                buf[12] = q[2] - obj->unk10.f[2];
-                if (sampleTerrainAtNpcPosition(obj->unk10.f, &buf[10], D_main_bss_80138058, buf)) {
-                    clampVec3ToUnitIfLongerThan(&buf[10]);
+                buf[10] = q[0] - obj->pos.f[0];
+                buf[11] = q[1] - obj->pos.f[1];
+                buf[12] = q[2] - obj->pos.f[2];
+                if (raycastTerrain(obj->pos.f, &buf[10], D_main_bss_80138058, buf)) {
+                    normalizeVec3IfNonZero(&buf[10]);
                     buf[10] = -buf[10];
                     buf[11] = -buf[11];
                     buf[12] = -buf[12];
-                    addScaledVec3ToVec3(obj->unk10.f, buf, f, &buf[10]);
-                    obj->unk28.m[3][0] = obj->unk10.f[0];
-                    obj->unk28.m[3][1] = obj->unk10.f[1];
-                    obj->unk28.m[3][2] = obj->unk10.f[2];
+                    addScaledVec3ToVec3(obj->pos.f, buf, f, &buf[10]);
+                    obj->mtx.m[3][0] = obj->pos.f[0];
+                    obj->mtx.m[3][1] = obj->pos.f[1];
+                    obj->mtx.m[3][2] = obj->pos.f[2];
                 }
             }
         }
-        if (obj->unk04 == 3) {
+        if (obj->viewMode == 3) {
             return;
         }
     }
-    f = wrapAngleToCyclicRange(obj->unk28.m[3][0], obj->unk28.m[3][2], D_main_bss_80138058, &buf[26]) -
-        obj->unk28.m[3][1];
-    buf[36] = obj->unk10.f[0] - buf[26];
-    buf[37] = obj->unk10.f[1] - buf[27];
+    f = sampleTerrainHeightAtWorldXz(obj->mtx.m[3][0], obj->mtx.m[3][2], D_main_bss_80138058, &buf[26]) -
+        obj->mtx.m[3][1];
+    buf[36] = obj->pos.f[0] - buf[26];
+    buf[37] = obj->pos.f[1] - buf[27];
     {
         // buf[28] must be loaded before obj->unk10.f[2] for the match.
         f32 groundZ = buf[28];
 
-        buf[38] = obj->unk10.f[2] - groundZ;
+        buf[38] = obj->pos.f[2] - groundZ;
     }
     vec3Length(&buf[36]);
-    if (f < obj->unkB8) {
-        obj->unk10.f[1] = obj->unk28.m[3][1] = buf[27] - obj->unkB8;
+    if (f < obj->minGroundClearance) {
+        obj->pos.f[1] = obj->mtx.m[3][1] = buf[27] - obj->minGroundClearance;
     }
 }
 
-void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *obj, f32 dt) {
+void orbitCameraAroundTarget(struct CameraObject *obj, f32 dt) {
     struct PlayerMtx m;
     f32 w[4];
     f32 v[4];
@@ -183,8 +189,8 @@ void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *obj, f32 dt) {
     f32 q3[4];
     f32 q1[4];
 
-    m = *(struct PlayerMtx *)obj->unk74;
-    *(struct UnkEffVec3 *)v = obj->unk58.v;
+    m = *(struct PlayerMtx *)obj->targetMtx;
+    *(struct Vec3fCopy *)v = obj->anchorOffset.v;
     if (v[0] != 0.0f || v[1] != 0.0f || v[2] != 0.0f) {
         transformVec3ByMat34(m.m, v, w);
         m.m[3][0] = w[0];
@@ -195,45 +201,45 @@ void rotateObjectMatrixAboutStoredAxis(struct UnkEffectObject *obj, f32 dt) {
         w[1] = m.m[3][1];
         w[2] = m.m[3][2];
     }
-    quatFromCardinalAxis(q2, 1, obj->unkD0);
-    quatFromCardinalAxis(q3, 0, obj->unkE0);
+    quatFromCardinalAxis(q2, 1, obj->lookYaw);
+    quatFromCardinalAxis(q3, 0, obj->lookPitch);
     quatMultiply(q2, q3, q1);
     quatToRotationMatrix(q1, m.m);
-    obj->unk94 = obj->unk94 + obj->unkDC * dt;
-    if (obj->unk94 < 1.5f) {
-        obj->unk94 = 1.5f;
-        obj->unkDC = 0.0f;
+    obj->followDistance = obj->followDistance + obj->followDistanceRate * dt;
+    if (obj->followDistance < 1.5f) {
+        obj->followDistance = 1.5f;
+        obj->followDistanceRate = 0.0f;
     }
     v[0] = 0.0f;
     v[1] = 0.0f;
-    v[2] = obj->unk94;
+    v[2] = obj->followDistance;
     rotateVec3ByMat3x3(m.m, v, v);
-    pos[0] = ((struct PlayerMtx *)obj->unk74)->m[3][0];
-    pos[1] = ((struct PlayerMtx *)obj->unk74)->m[3][1];
-    pos[2] = ((struct PlayerMtx *)obj->unk74)->m[3][2];
+    pos[0] = ((struct PlayerMtx *)obj->targetMtx)->m[3][0];
+    pos[1] = ((struct PlayerMtx *)obj->targetMtx)->m[3][1];
+    pos[2] = ((struct PlayerMtx *)obj->targetMtx)->m[3][2];
     v[0] += pos[0];
     v[1] += pos[1];
     v[2] += pos[2];
-    obj->unk28.m[3][0] = v[0];
-    obj->unk28.m[3][1] = v[1];
-    obj->unk28.m[3][2] = v[2];
-    obj->unk10 = *(struct UnkEffVec3 *)v;
-    obj->unkD0 = obj->unkD0 + obj->unkD8 * dt;
-    floatModulo(obj->unkD0, 180.0f);
+    obj->mtx.m[3][0] = v[0];
+    obj->mtx.m[3][1] = v[1];
+    obj->mtx.m[3][2] = v[2];
+    obj->pos = *(struct Vec3fCopy *)v;
+    obj->lookYaw = obj->lookYaw + obj->orbitYawSpeed * dt;
+    floatModulo(obj->lookYaw, 180.0f);
 }
 
-extern u8 D_main_bss_80138838;
-extern u8 D_main_bss_80137CF4;
+extern u8 gDebugFreeCameraActive;
+extern u8 gMissionPaused;
 
-void updatePlayerVehicleByControlMode(struct UnkEffectObject *obj, f32 dt) {
-    struct UnkEffVec3 v;
+void updateCameraPosition(struct CameraObject *obj, f32 dt) {
+    struct Vec3fCopy v;
     f32 w[3];
     f32 u[3];
     struct PlayerMtx m;
     f32 d[3];
     f32 a[3];
     f32 b[3];
-    struct UnkEffVec3 saved;
+    struct Vec3fCopy saved;
     f32 speed = 0.0f;
     f32 f;
     f32 cur;
@@ -241,57 +247,57 @@ void updatePlayerVehicleByControlMode(struct UnkEffectObject *obj, f32 dt) {
     f32 step;
     f32 t;
     f32 len;
-    struct UnkEffectObject *node;
+    struct CameraObject *node;
 
-    if (D_main_bss_80137CF4 != 0) {
+    if (gMissionPaused != 0) {
         return;
     }
-    if (D_main_bss_80138838 != 0 && obj->unk02 != 4) {
+    if (gDebugFreeCameraActive != 0 && obj->motionMode != 4) {
         return;
     }
-    saved = obj->unk10;
-    switch (obj->unk02) {
+    saved = obj->pos;
+    switch (obj->motionMode) {
     case 0:
-        buildOrientationFromPosAndAngles(obj->unk28.m, obj->unk10.f, obj->unk1C.f);
+        buildOrientationFromPosAndAngles(obj->mtx.m, obj->pos.f, obj->angles.f);
         break;
     case 2:
-        v = obj->unk58.v;
-        buildOrientationFromPosAndAngles(obj->unk28.m, obj->unk10.f, obj->unk1C.f);
+        v = obj->anchorOffset.v;
+        buildOrientationFromPosAndAngles(obj->mtx.m, obj->pos.f, obj->angles.f);
         if (v.f[0] != 0.0f || v.f[1] != 0.0f || v.f[2] != 0.0f) {
-            transformVec3ByMat34(obj->unk28.m, v.f, w);
-            obj->unk28.m[3][0] = w[0];
-            obj->unk28.m[3][1] = w[1];
-            obj->unk28.m[3][2] = w[2];
+            transformVec3ByMat34(obj->mtx.m, v.f, w);
+            obj->mtx.m[3][0] = w[0];
+            obj->mtx.m[3][1] = w[1];
+            obj->mtx.m[3][2] = w[2];
         }
         break;
     case 1:
-        if (obj->unk00 & 0x200) {
-            computeAngleToTargetFromTransform(obj->unk70, obj->unk10.f, obj->unk1C.f);
-            obj->unk1C.f[1] = 0.0f;
-            obj->unk1C.f[2] = 0.0f;
-            buildOrientationFromPosAndAngles(obj->unk28.m, obj->unk10.f, obj->unk1C.f);
+        if (obj->flags & 0x200) {
+            extractPosAndAnglesFromTransform(obj->anchorMtx, obj->pos.f, obj->angles.f);
+            obj->angles.f[1] = 0.0f;
+            obj->angles.f[2] = 0.0f;
+            buildOrientationFromPosAndAngles(obj->mtx.m, obj->pos.f, obj->angles.f);
         } else {
-            obj->unk28 = *(struct PlayerMtx *)obj->unk70;
+            obj->mtx = *(struct PlayerMtx *)obj->anchorMtx;
         }
-        if (obj->unk90 != NULL) {
-            obj->unk1C = *obj->unk90;
-            obj->unk10.f[0] = ((struct PlayerMtx *)obj->unk70)->m[3][0];
-            obj->unk10.f[1] = ((struct PlayerMtx *)obj->unk70)->m[3][1];
-            obj->unk10.f[2] = ((struct PlayerMtx *)obj->unk70)->m[3][2];
+        if (obj->anglesSource != NULL) {
+            obj->angles = *obj->anglesSource;
+            obj->pos.f[0] = ((struct PlayerMtx *)obj->anchorMtx)->m[3][0];
+            obj->pos.f[1] = ((struct PlayerMtx *)obj->anchorMtx)->m[3][1];
+            obj->pos.f[2] = ((struct PlayerMtx *)obj->anchorMtx)->m[3][2];
         } else {
-            computeAngleToTargetFromTransform(obj->unk28.m, obj->unk10.f, obj->unk1C.f);
+            extractPosAndAnglesFromTransform(obj->mtx.m, obj->pos.f, obj->angles.f);
         }
-        v = obj->unk58.v;
+        v = obj->anchorOffset.v;
         if (v.f[0] != 0.0f || v.f[1] != 0.0f || v.f[2] != 0.0f) {
-            transformVec3ByMat34(obj->unk28.m, v.f, w);
-            obj->unk28.m[3][0] = w[0];
-            obj->unk28.m[3][1] = w[1];
-            obj->unk28.m[3][2] = w[2];
+            transformVec3ByMat34(obj->mtx.m, v.f, w);
+            obj->mtx.m[3][0] = w[0];
+            obj->mtx.m[3][1] = w[1];
+            obj->mtx.m[3][2] = w[2];
         }
         break;
     case 3:
-        m = *(struct PlayerMtx *)obj->unk70;
-        v = obj->unk58.v;
+        m = *(struct PlayerMtx *)obj->anchorMtx;
+        v = obj->anchorOffset.v;
         if (v.f[0] != 0.0f || v.f[1] != 0.0f || v.f[2] != 0.0f) {
             transformVec3ByMat34(m.m, v.f, w);
             m.m[3][0] = w[0];
@@ -302,34 +308,34 @@ void updatePlayerVehicleByControlMode(struct UnkEffectObject *obj, f32 dt) {
             w[1] = m.m[3][1];
             w[2] = m.m[3][2];
         }
-        if (obj->unkA4 < dt && obj->unkA4 != 0.0f) {
-            v.f[0] = w[0] - obj->unk10.f[0];
-            v.f[1] = w[1] - obj->unk10.f[1];
-            v.f[2] = w[2] - obj->unk10.f[2];
-            clampVec3ToUnitIfLongerThan(v.f);
-            obj->unk10.f[0] = obj->unk10.f[0] + obj->unk98 * (dt - obj->unkA4) * v.f[0];
-            obj->unk10.f[1] = obj->unk10.f[1] + obj->unk98 * (dt - obj->unkA4) * v.f[1];
-            obj->unk10.f[2] = obj->unk10.f[2] + obj->unk98 * (dt - obj->unkA4) * v.f[2];
-            dt = obj->unkA4;
-            obj->unk28.m[3][1] = obj->unk10.f[1];
-            obj->unk28.m[3][0] = obj->unk10.f[0];
-            obj->unk28.m[3][2] = obj->unk10.f[2];
+        if (obj->lastDt < dt && obj->lastDt != 0.0f) {
+            v.f[0] = w[0] - obj->pos.f[0];
+            v.f[1] = w[1] - obj->pos.f[1];
+            v.f[2] = w[2] - obj->pos.f[2];
+            normalizeVec3IfNonZero(v.f);
+            obj->pos.f[0] = obj->pos.f[0] + obj->speed * (dt - obj->lastDt) * v.f[0];
+            obj->pos.f[1] = obj->pos.f[1] + obj->speed * (dt - obj->lastDt) * v.f[1];
+            obj->pos.f[2] = obj->pos.f[2] + obj->speed * (dt - obj->lastDt) * v.f[2];
+            dt = obj->lastDt;
+            obj->mtx.m[3][1] = obj->pos.f[1];
+            obj->mtx.m[3][0] = obj->pos.f[0];
+            obj->mtx.m[3][2] = obj->pos.f[2];
         }
-        obj->unkA4 = dt;
-        d[0] = w[0] - obj->unk10.f[0];
-        d[1] = w[1] - obj->unk10.f[1];
-        d[2] = w[2] - obj->unk10.f[2];
+        obj->lastDt = dt;
+        d[0] = w[0] - obj->pos.f[0];
+        d[1] = w[1] - obj->pos.f[1];
+        d[2] = w[2] - obj->pos.f[2];
         len = vec3Length(d);
         if (len > 0.01f) {
-            f = fabsfAsm(len - obj->unk94);
+            f = fabsfAsm(len - obj->followDistance);
             if (f > 1.0f) {
                 f = 1.0f;
             }
             // step and f are each assigned more than once: that keeps sched1 and the register choices
             // (unk9C reused for step, |diff| in f's register) as in the target.
-            step = obj->unk9C;
+            step = obj->maxSpeed;
             speed = f * step;
-            cur = obj->unk98;
+            cur = obj->speed;
             diff = speed - cur;
             f = fabsfAsm(diff);
             step = step * dt;
@@ -341,107 +347,107 @@ void updatePlayerVehicleByControlMode(struct UnkEffectObject *obj, f32 dt) {
                 step = 0.0f;
             }
             if (diff > 0.0f) {
-                obj->unk98 = cur + step;
+                obj->speed = cur + step;
             } else {
-                obj->unk98 = cur - step;
+                obj->speed = cur - step;
             }
-            if (speed < obj->unk98) {
-                obj->unk98 = speed;
+            if (speed < obj->speed) {
+                obj->speed = speed;
             }
-            clampVec3ToUnitIfLongerThan(d);
-            obj->unk10.f[0] = obj->unk10.f[0] + obj->unk98 * dt * d[0];
-            obj->unk10.f[1] = obj->unk10.f[1] + obj->unk98 * dt * d[1];
-            obj->unk10.f[2] = obj->unk10.f[2] + obj->unk98 * dt * d[2];
-            obj->unk28.m[3][1] = obj->unk10.f[1];
-            obj->unk28.m[3][0] = obj->unk10.f[0];
-            obj->unk28.m[3][2] = obj->unk10.f[2];
+            normalizeVec3IfNonZero(d);
+            obj->pos.f[0] = obj->pos.f[0] + obj->speed * dt * d[0];
+            obj->pos.f[1] = obj->pos.f[1] + obj->speed * dt * d[1];
+            obj->pos.f[2] = obj->pos.f[2] + obj->speed * dt * d[2];
+            obj->mtx.m[3][1] = obj->pos.f[1];
+            obj->mtx.m[3][0] = obj->pos.f[0];
+            obj->mtx.m[3][2] = obj->pos.f[2];
         } else {
-            obj->unk28.m[3][0] = m.m[3][0];
-            obj->unk28.m[3][1] = m.m[3][1];
-            obj->unk28.m[3][2] = m.m[3][2];
-            obj->unk10.f[1] = obj->unk28.m[3][1];
-            obj->unk10.f[0] = obj->unk28.m[3][0];
-            obj->unk10.f[2] = obj->unk28.m[3][2];
+            obj->mtx.m[3][0] = m.m[3][0];
+            obj->mtx.m[3][1] = m.m[3][1];
+            obj->mtx.m[3][2] = m.m[3][2];
+            obj->pos.f[1] = obj->mtx.m[3][1];
+            obj->pos.f[0] = obj->mtx.m[3][0];
+            obj->pos.f[2] = obj->mtx.m[3][2];
         }
-        node = D_main_bss_80138D18[obj->unk0C].camera;
-        if (node->unk02 == 4 && node->unkC0 == obj) {
-            obj->unk98 = speed;
+        node = gSceneViewSlots[obj->playerIndex].camera;
+        if (node->motionMode == 4 && node->transitionTo == obj) {
+            obj->speed = speed;
         }
         break;
     case 4:
-        if (obj->unkCC > 0.0f) {
+        if (obj->transitionDelay > 0.0f) {
             break;
         }
-        t = obj->unkC4 / obj->unkC8;
+        t = obj->transitionTime / obj->transitionDuration;
         if (t > 1.0) {
             t = 1.0f;
         }
-        a[0] = obj->unkBC->unk28.m[3][0];
-        a[1] = obj->unkBC->unk28.m[3][1];
-        a[2] = obj->unkBC->unk28.m[3][2];
-        b[0] = obj->unkC0->unk28.m[3][0];
-        b[1] = obj->unkC0->unk28.m[3][1];
-        b[2] = obj->unkC0->unk28.m[3][2];
-        obj->unk10.f[0] = b[0] - a[0];
-        obj->unk10.f[1] = b[1] - a[1];
-        obj->unk10.f[2] = b[2] - a[2];
-        addScaledVec3ToVec3(obj->unk10.f, a, t, obj->unk10.f);
-        obj->unk28.m[3][0] = obj->unk10.f[0];
-        obj->unk28.m[3][1] = obj->unk10.f[1];
-        obj->unk28.m[3][2] = obj->unk10.f[2];
-        if (obj == D_main_bss_80138D18[obj->unk0C].camera) {
-            updateAudioListenerPosFromPlayer();
+        a[0] = obj->transitionFrom->mtx.m[3][0];
+        a[1] = obj->transitionFrom->mtx.m[3][1];
+        a[2] = obj->transitionFrom->mtx.m[3][2];
+        b[0] = obj->transitionTo->mtx.m[3][0];
+        b[1] = obj->transitionTo->mtx.m[3][1];
+        b[2] = obj->transitionTo->mtx.m[3][2];
+        obj->pos.f[0] = b[0] - a[0];
+        obj->pos.f[1] = b[1] - a[1];
+        obj->pos.f[2] = b[2] - a[2];
+        addScaledVec3ToVec3(obj->pos.f, a, t, obj->pos.f);
+        obj->mtx.m[3][0] = obj->pos.f[0];
+        obj->mtx.m[3][1] = obj->pos.f[1];
+        obj->mtx.m[3][2] = obj->pos.f[2];
+        if (obj == gSceneViewSlots[obj->playerIndex].camera) {
+            resetAudioListenerPosition();
         }
         break;
     }
-    if (obj->unk04 == 4) {
-        rotateObjectMatrixAboutStoredAxis(obj, dt);
+    if (obj->viewMode == 4) {
+        orbitCameraAroundTarget(obj, dt);
     }
-    if (obj->unk00 & 8) {
-        v.f[0] = ((struct PlayerMtx *)obj->unk74)->m[0][2];
-        v.f[1] = ((struct PlayerMtx *)obj->unk74)->m[1][2];
-        v.f[2] = ((struct PlayerMtx *)obj->unk74)->m[2][2];
+    if (obj->flags & 8) {
+        v.f[0] = ((struct PlayerMtx *)obj->targetMtx)->m[0][2];
+        v.f[1] = ((struct PlayerMtx *)obj->targetMtx)->m[1][2];
+        v.f[2] = ((struct PlayerMtx *)obj->targetMtx)->m[2][2];
         v.f[1] = 0.0f;
-        clampVec3ToUnitIfLongerThan(v.f);
-        u[0] = obj->unk28.m[0][2];
-        u[1] = obj->unk28.m[1][2];
-        u[2] = obj->unk28.m[2][2];
+        normalizeVec3IfNonZero(v.f);
+        u[0] = obj->mtx.m[0][2];
+        u[1] = obj->mtx.m[1][2];
+        u[2] = obj->mtx.m[2][2];
         u[1] = 0.0f;
-        clampVec3ToUnitIfLongerThan(u);
+        normalizeVec3IfNonZero(u);
         if (vec3Dot(v.f, u) < 0.0f) {
-            obj->unk10 = saved;
+            obj->pos = saved;
         } else {
-            transformVec3ByMat34(obj->unk74, obj->unk78.v.f, w);
-            d[0] = obj->unk10.f[0] - w[0];
-            d[1] = obj->unk10.f[1] - w[1];
-            d[2] = obj->unk10.f[2] - w[2];
+            transformVec3ByMat34(obj->targetMtx, obj->targetOffset.v.f, w);
+            d[0] = obj->pos.f[0] - w[0];
+            d[1] = obj->pos.f[1] - w[1];
+            d[2] = obj->pos.f[2] - w[2];
             // The target's block order needs the shared position update below (goto, not a nested if).
             if (!(vec3Length(d) >= 2.5f)) {
                 goto skip;
             }
-            clampVec3ToUnitIfLongerThan(d);
-            addScaledVec3ToVec3(obj->unk10.f, w, 2.5f, d);
+            normalizeVec3IfNonZero(d);
+            addScaledVec3ToVec3(obj->pos.f, w, 2.5f, d);
         }
-        obj->unk28.m[3][0] = obj->unk10.f[0];
-        obj->unk28.m[3][1] = obj->unk10.f[1];
-        obj->unk28.m[3][2] = obj->unk10.f[2];
+        obj->mtx.m[3][0] = obj->pos.f[0];
+        obj->mtx.m[3][1] = obj->pos.f[1];
+        obj->mtx.m[3][2] = obj->pos.f[2];
     }
 skip:
     // fold merges the two tests into one word test (lw; and 0x04100000), as in the target.
-    if (obj->unk04 == 0 && !(obj->unk00 & 0x400) && !(obj->unk00 & 0x10)) {
-        transformVec3ByMat34(obj->unk74, obj->unk78.v.f, w);
-        d[0] = obj->unk10.f[0] - w[0];
-        d[1] = obj->unk10.f[1] - w[1];
-        d[2] = obj->unk10.f[2] - w[2];
+    if (obj->viewMode == 0 && !(obj->flags & 0x400) && !(obj->flags & 0x10)) {
+        transformVec3ByMat34(obj->targetMtx, obj->targetOffset.v.f, w);
+        d[0] = obj->pos.f[0] - w[0];
+        d[1] = obj->pos.f[1] - w[1];
+        d[2] = obj->pos.f[2] - w[2];
         if (vec3Length(d) >= 8.75f) {
-            obj->unk28 = *(struct PlayerMtx *)obj->unk74;
-            obj->unk10.f[0] = obj->unk28.m[3][0];
-            obj->unk10.f[1] = obj->unk28.m[3][1];
-            obj->unk10.f[2] = obj->unk28.m[3][2];
-            updateAudioListenerPosFromPlayer();
+            obj->mtx = *(struct PlayerMtx *)obj->targetMtx;
+            obj->pos.f[0] = obj->mtx.m[3][0];
+            obj->pos.f[1] = obj->mtx.m[3][1];
+            obj->pos.f[2] = obj->mtx.m[3][2];
+            resetAudioListenerPosition();
         }
     }
-    applyPlayerVehicleStateUpdate(obj);
+    keepCameraAboveTerrain(obj);
 }
 
 // Returns the first NPC (other than the player's own craft) whose segment object the probe p->q hits.
@@ -455,17 +461,17 @@ static inline u16 findNpcSegmentHitInline(s32 player, u16 chain, f32 *p, f32 *q,
     if (D_8010CA20 == 5) {
         return 0xFFFF;
     }
-    self = gPlayers[player].unk002;
+    self = gPlayers[player].npcSlot;
     for (idx = findActiveNpcInSlotChain(chain, &it); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&it)) {
-        ctx = getNpcContextByIndex(idx)->unk0C;
-        if (ctx != 0 && idx != self && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)ctx, (struct Struct3f *)p, q, (struct SegmentSphereHit *)hit)) {
+        ctx = getNpcContextByIndex(idx)->mesh;
+        if (ctx != 0 && idx != self && findSegmentObjectSphereHit((struct MeshInstance *)ctx, (struct Struct3f *)p, q, (struct SegmentSphereHit *)hit)) {
             return idx;
         }
     }
     return 0xFFFF;
 }
 
-void updateEffectObjectMotionOnTerrain(struct UnkEffectObject *obj, f32 dt) {
+void updateCameraLineOfSight(struct CameraObject *obj, f32 dt) {
     f32 p[4];
     f32 q[4];
     f32 r[4];
@@ -473,45 +479,45 @@ void updateEffectObjectMotionOnTerrain(struct UnkEffectObject *obj, f32 dt) {
     u16 found;
     f32 *pos;
 
-    if (D_8010CA20 != 5 && obj->unk74 != NULL) {
-        *(struct UnkEffVec3 *)q = obj->unk78.v;
-        transformVec3ByMat34(obj->unk74, q, p);
-        q[0] = obj->unk10.f[0] - p[0];
-        q[1] = obj->unk10.f[1] - p[1];
-        q[2] = obj->unk10.f[2] - p[2];
-        if (sampleTerrainAtNpcPosition(p, q, D_main_bss_80138058, hit)) {
-            obj->unkB4 = obj->unkB4 + dt;
-            if (obj->unkB4 > 0.5f) {
-                obj->unk10 = *(struct UnkEffVec3 *)hit;
-                obj->unk28.m[3][0] = obj->unk10.f[0];
-                obj->unk28.m[3][1] = obj->unk10.f[1];
-                obj->unk28.m[3][2] = obj->unk10.f[2];
-                applyPlayerVehicleStateUpdate(obj);
-                updateAudioListenerPosFromPlayer();
-                obj->unkB4 = 0.0f;
+    if (D_8010CA20 != 5 && obj->targetMtx != NULL) {
+        *(struct Vec3fCopy *)q = obj->targetOffset.v;
+        transformVec3ByMat34(obj->targetMtx, q, p);
+        q[0] = obj->pos.f[0] - p[0];
+        q[1] = obj->pos.f[1] - p[1];
+        q[2] = obj->pos.f[2] - p[2];
+        if (raycastTerrain(p, q, D_main_bss_80138058, hit)) {
+            obj->occludedTime = obj->occludedTime + dt;
+            if (obj->occludedTime > 0.5f) {
+                obj->pos = *(struct Vec3fCopy *)hit;
+                obj->mtx.m[3][0] = obj->pos.f[0];
+                obj->mtx.m[3][1] = obj->pos.f[1];
+                obj->mtx.m[3][2] = obj->pos.f[2];
+                keepCameraAboveTerrain(obj);
+                resetAudioListenerPosition();
+                obj->occludedTime = 0.0f;
             }
         } else {
-            found = findNpcSegmentHitInline(obj->unk0C, D_main_bss_8013957C, p, q, hit);
+            found = findNpcSegmentHitInline(obj->playerIndex, gNpcCategoryHeadCollidables, p, q, hit);
             if (found != 0xFFFF) {
-                obj->unkB4 = obj->unkB4 + dt;
-                if (obj->unkB4 > 0.5f) {
-                    pos = getNpcContextField8(found);
+                obj->occludedTime = obj->occludedTime + dt;
+                if (obj->occludedTime > 0.5f) {
+                    pos = getNpcFrame(found);
                     r[0] = p[0] - pos[0];
                     r[1] = p[1] - pos[1];
                     r[2] = p[2] - pos[2];
-                    obj->unk10.f[1] = obj->unk10.f[1] - dt;
-                    obj->unk28.m[3][1] = obj->unk10.f[1];
-                    applyPlayerVehicleStateUpdate(obj);
-                    updateAudioListenerPosFromPlayer();
+                    obj->pos.f[1] = obj->pos.f[1] - dt;
+                    obj->mtx.m[3][1] = obj->pos.f[1];
+                    keepCameraAboveTerrain(obj);
+                    resetAudioListenerPosition();
                 }
             } else {
-                obj->unkB4 = 0.0f;
+                obj->occludedTime = 0.0f;
             }
         }
     }
 }
 
-void applyObjectLocalToWorldTransform(struct UnkEffectObject *obj, f32 dt) {
+void updateFreeFlyCamera(struct CameraObject *obj, f32 dt) {
     Mat4x3 m;
     f32 saved[3];
     f32 yaw;
@@ -521,12 +527,12 @@ void applyObjectLocalToWorldTransform(struct UnkEffectObject *obj, f32 dt) {
     f32 f;
     f32 (*mtx)[3];
 
-    if (obj->unk04 == 0) {
+    if (obj->viewMode == 0) {
         fwd = 0.0f;
         roll = 0.0f;
         pitch = 0.0f;
         yaw = 0.0f;
-        if (D_main_bss_80130B88[0].button & D_8010BE1E) {
+        if (gPolledControllerPads[0].button & D_8010BE1E) {
             if (fabsfAsm(D_8010BDD8[0].x) > 0.1f || fabsfAsm(D_8010BDD8[0].y) > 0.1f) {
                 if (fabsfAsm(D_8010BDD8[0].x) > 0.1f) {
                     yaw = D_8010BDD8[0].x * -90.0f * dt;
@@ -537,7 +543,7 @@ void applyObjectLocalToWorldTransform(struct UnkEffectObject *obj, f32 dt) {
                 goto after;
             }
         }
-        if (D_main_bss_80130B88[0].button & D_8010BE38) {
+        if (gPolledControllerPads[0].button & D_8010BE38) {
             if (fabsfAsm(D_8010BDD8[0].x) > 0.1f) {
                 roll = D_8010BDD8[0].x * -90.0f * dt;
             }
@@ -550,41 +556,41 @@ void applyObjectLocalToWorldTransform(struct UnkEffectObject *obj, f32 dt) {
             }
         }
     after:
-        if (D_main_bss_80130B88[0].button & 0x2000) {
+        if (gPolledControllerPads[0].button & 0x2000) {
             fwd = fwd * 10.0f;
         }
-        if (D_main_bss_80130B88[0].button & 2) {
+        if (gPolledControllerPads[0].button & 2) {
             fwd = fwd / 10.0f;
         }
         buildTransformMatrixFromEulerAngles(m, yaw, pitch, roll);
-        mtx = obj->unk28.m;
-        saved[0] = obj->unk28.m[3][0];
-        saved[1] = obj->unk28.m[3][1];
-        saved[2] = obj->unk28.m[3][2];
+        mtx = obj->mtx.m;
+        saved[0] = obj->mtx.m[3][0];
+        saved[1] = obj->mtx.m[3][1];
+        saved[2] = obj->mtx.m[3][2];
         mat3x4Multiply(mtx, m, mtx);
-        obj->unk28.m[3][0] = saved[0];
-        obj->unk28.m[3][1] = saved[1];
-        obj->unk28.m[3][2] = saved[2];
-        computeAngleToTargetFromTransform(mtx, obj->unk10.f, obj->unk1C.f);
+        obj->mtx.m[3][0] = saved[0];
+        obj->mtx.m[3][1] = saved[1];
+        obj->mtx.m[3][2] = saved[2];
+        extractPosAndAnglesFromTransform(mtx, obj->pos.f, obj->angles.f);
         if (fwd != 0.0f) {
             f = fwd * dt;
-            saved[0] = obj->unk28.m[0][2];
-            saved[1] = obj->unk28.m[1][2];
-            saved[2] = obj->unk28.m[2][2];
-            obj->unk10.f[0] = obj->unk10.f[0] + f * saved[0];
-            obj->unk10.f[1] = obj->unk10.f[1] + f * saved[1];
-            obj->unk10.f[2] = obj->unk10.f[2] + f * saved[2];
-            obj->unk28.m[3][1] = obj->unk10.f[1];
-            obj->unk28.m[3][0] = obj->unk10.f[0];
-            obj->unk28.m[3][2] = obj->unk10.f[2];
+            saved[0] = obj->mtx.m[0][2];
+            saved[1] = obj->mtx.m[1][2];
+            saved[2] = obj->mtx.m[2][2];
+            obj->pos.f[0] = obj->pos.f[0] + f * saved[0];
+            obj->pos.f[1] = obj->pos.f[1] + f * saved[1];
+            obj->pos.f[2] = obj->pos.f[2] + f * saved[2];
+            obj->mtx.m[3][1] = obj->pos.f[1];
+            obj->mtx.m[3][0] = obj->pos.f[0];
+            obj->mtx.m[3][2] = obj->pos.f[2];
         }
-        applyPlayerVehicleStateUpdate(obj);
+        keepCameraAboveTerrain(obj);
     }
 }
 
-extern u8 D_main_bss_80138925;
+extern u8 gPauseRequested;
 extern u8 D_main_bss_80138926;
-void destroyEffectObjectAndAssets(s32, char *);
+void finishLevelDatCamera(s32, char *);
 
 // Sets angles to the pitch and yaw of the translation from dst to src, and the roll to roll. The callers then
 // rebuild the matrix themselves (the roll-0 caller passes the constant).
@@ -603,17 +609,17 @@ static inline void orientTowardMatrixInline(struct PlayerMtx *dst, struct Player
         d[0] = inv * d[0];
         d[1] = inv * d[1];
         d[2] = inv * d[2];
-        angles[1] = sinfApprox(d[1]) * 57.29578f;
+        angles[1] = asinfApprox(d[1]) * 57.29578f;
         angles[0] = atan2Approx(-d[0], d[2]) * 57.29578f;
     }
 }
 
-void updateEffectObjectOrientationQuat(struct SceneViewSlot *node, struct UnkEffectObject *obj, f32 dt) {
+void updateCameraOrientation(struct SceneViewSlot *node, struct CameraObject *obj, f32 dt) {
     struct PlayerMtx m;
     struct PlayerMtx r;
-    struct UnkEffVec3 a;
-    struct UnkEffVec3 b;
-    struct UnkEffVec3 axis;
+    struct Vec3fCopy a;
+    struct Vec3fCopy b;
+    struct Vec3fCopy axis;
     f32 pos[4];
     f32 ang[4];
     f32 angA[4];
@@ -621,515 +627,515 @@ void updateEffectObjectOrientationQuat(struct SceneViewSlot *node, struct UnkEff
     f32 q[4];
     f32 t;
     f32 f;
-    struct UnkEffectObject *o;
+    struct CameraObject *o;
 
-    if (D_main_bss_80137CF4 != 0) {
+    if (gMissionPaused != 0) {
         return;
     }
-    t = obj->unkC4 / obj->unkC8;
+    t = obj->transitionTime / obj->transitionDuration;
     if (t > 1.0) {
         t = 1.0f;
     }
-    if (obj->unk00 & 0x20) {
-        obj->unkEC = obj->unkEC - dt;
-        if (obj->unkEC <= 0.0f) {
-            if (D_main_8009EBBC != 0 && obj->unk08 == 3) {
-                D_main_8009EBBC = 0;
-                destroyEffectObjectAndAssets(obj->unk0C, NULL);
+    if (obj->flags & 0x20) {
+        obj->timer = obj->timer - dt;
+        if (obj->timer <= 0.0f) {
+            if (gCableCamActive != 0 && obj->slotIndex == 3) {
+                gCableCamActive = 0;
+                finishLevelDatCamera(obj->playerIndex, NULL);
             } else {
-                destroyEffectObjectAndAssets(obj->unk0C, obj->unkF0.name);
+                finishLevelDatCamera(obj->playerIndex, obj->itemName.name);
             }
-            obj->unkEC = 1000.0f;
+            obj->timer = 1000.0f;
         }
     }
-    if ((D_main_bss_80138925 != 0 || D_main_bss_80138926 != 0) && D_main_bss_80138838 != 0 && (obj->unk00 & 0x80)) {
-        applyObjectLocalToWorldTransform(obj, dt);
+    if ((gPauseRequested != 0 || D_main_bss_80138926 != 0) && gDebugFreeCameraActive != 0 && (obj->flags & 0x80)) {
+        updateFreeFlyCamera(obj, dt);
         return;
     }
-    switch (obj->unk02) {
+    switch (obj->motionMode) {
     case 2:
     case 3:
-        m = *(struct PlayerMtx *)obj->unk74;
-        a = obj->unk78.v;
+        m = *(struct PlayerMtx *)obj->targetMtx;
+        a = obj->targetOffset.v;
         transformVec3ByMat34(m.m, a.f, b.f);
         m.m[3][0] = b.f[0];
         m.m[3][1] = b.f[1];
         m.m[3][2] = b.f[2];
-        if (obj->unk04 == 1) {
-            a.f[0] = obj->unk28.m[0][2];
-            a.f[1] = obj->unk28.m[1][2];
-            a.f[2] = obj->unk28.m[2][2];
-            clampVec3ToUnitIfLongerThan(a.f);
-            b.f[0] = obj->unk28.m[3][0];
-            b.f[1] = obj->unk28.m[3][1];
-            b.f[2] = obj->unk28.m[3][2];
+        if (obj->viewMode == 1) {
+            a.f[0] = obj->mtx.m[0][2];
+            a.f[1] = obj->mtx.m[1][2];
+            a.f[2] = obj->mtx.m[2][2];
+            normalizeVec3IfNonZero(a.f);
+            b.f[0] = obj->mtx.m[3][0];
+            b.f[1] = obj->mtx.m[3][1];
+            b.f[2] = obj->mtx.m[3][2];
             axis.f[0] = m.m[3][0];
             axis.f[1] = m.m[3][1];
             axis.f[2] = m.m[3][2];
             b.f[0] = axis.f[0] - b.f[0];
             b.f[1] = axis.f[1] - b.f[1];
             b.f[2] = axis.f[2] - b.f[2];
-            clampVec3ToUnitIfLongerThan(b.f);
+            normalizeVec3IfNonZero(b.f);
             vec3Cross(axis.f, a.f, b.f);
-            clampVec3ToUnitIfLongerThan(axis.f);
-            f = 90.0f - sinfApprox(vec3Dot(a.f, b.f)) * 57.29578f;
+            normalizeVec3IfNonZero(axis.f);
+            f = 90.0f - asinfApprox(vec3Dot(a.f, b.f)) * 57.29578f;
             if (fabsfAsm(f) > 0.01f) {
                 quatFromAxisAngleSafe(q, axis.f, f);
                 quatToRotationMatrix(q, r.m);
                 r.m[3][0] = 0.0f;
                 r.m[3][1] = 0.0f;
                 r.m[3][2] = 0.0f;
-                a.f[0] = obj->unk28.m[3][0];
-                a.f[1] = obj->unk28.m[3][1];
-                a.f[2] = obj->unk28.m[3][2];
-                mat3x4Multiply(r.m, obj->unk28.m, obj->unk28.m);
-                obj->unk28.m[3][0] = a.f[0];
-                obj->unk28.m[3][1] = a.f[1];
-                obj->unk28.m[3][2] = a.f[2];
+                a.f[0] = obj->mtx.m[3][0];
+                a.f[1] = obj->mtx.m[3][1];
+                a.f[2] = obj->mtx.m[3][2];
+                mat3x4Multiply(r.m, obj->mtx.m, obj->mtx.m);
+                obj->mtx.m[3][0] = a.f[0];
+                obj->mtx.m[3][1] = a.f[1];
+                obj->mtx.m[3][2] = a.f[2];
             }
-            a.f[0] = obj->unk28.m[0][2];
-            a.f[1] = obj->unk28.m[1][2];
-            a.f[2] = obj->unk28.m[2][2];
-            clampVec3ToUnitIfLongerThan(a.f);
+            a.f[0] = obj->mtx.m[0][2];
+            a.f[1] = obj->mtx.m[1][2];
+            a.f[2] = obj->mtx.m[2][2];
+            normalizeVec3IfNonZero(a.f);
             b.f[0] = m.m[0][2];
             b.f[1] = m.m[1][2];
             b.f[2] = m.m[2][2];
-            clampVec3ToUnitIfLongerThan(b.f);
+            normalizeVec3IfNonZero(b.f);
             vec3Cross(axis.f, b.f, a.f);
-            clampVec3ToUnitIfLongerThan(axis.f);
-            f = 90.0f - sinfApprox(vec3Dot(a.f, b.f)) * 57.29578f;
+            normalizeVec3IfNonZero(axis.f);
+            f = 90.0f - asinfApprox(vec3Dot(a.f, b.f)) * 57.29578f;
             quatFromAxisAngleSafe(q, axis.f, -f);
-            b.f[0] = obj->unk28.m[0][1];
-            b.f[1] = obj->unk28.m[1][1];
-            b.f[2] = obj->unk28.m[2][1];
-            clampVec3ToUnitIfLongerThan(b.f);
+            b.f[0] = obj->mtx.m[0][1];
+            b.f[1] = obj->mtx.m[1][1];
+            b.f[2] = obj->mtx.m[2][1];
+            normalizeVec3IfNonZero(b.f);
             rotateVec3ByQuat(q, b.f, a.f);
-            clampVec3ToUnitIfLongerThan(a.f);
+            normalizeVec3IfNonZero(a.f);
             b.f[0] = m.m[0][1];
             b.f[1] = m.m[1][1];
             b.f[2] = m.m[2][1];
-            clampVec3ToUnitIfLongerThan(b.f);
-            f = 90.0f - sinfApprox(vec3Dot(a.f, b.f)) * 57.29578f;
+            normalizeVec3IfNonZero(b.f);
+            f = 90.0f - asinfApprox(vec3Dot(a.f, b.f)) * 57.29578f;
             vec3Cross(a.f, a.f, b.f);
             b.f[0] = m.m[0][2];
             b.f[1] = m.m[1][2];
             b.f[2] = m.m[2][2];
-            clampVec3ToUnitIfLongerThan(b.f);
+            normalizeVec3IfNonZero(b.f);
             if (vec3Dot(a.f, b.f) < 0.0f) {
                 f = -f;
             }
-            if (!(gGameSettings.unlockAndSettingsFlags[obj->unk0C] & 0x1000000) ||
-                (!(D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.roll) &&
-                 obj->unkA8 == 0.0f)) {
-                f = f * obj->unkAC;
+            if (!(gGameSettings.unlockAndSettingsFlags[obj->playerIndex] & 0x1000000) ||
+                (!(gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.roll) &&
+                 obj->rollBlend == 0.0f)) {
+                f = f * obj->rollFollowScale;
             }
-            if ((gGameSettings.unlockAndSettingsFlags[obj->unk0C] & 0x1000000) &&
-                (D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.roll) &&
-                obj->unkA8 != 0.0f && !(gPlayers[obj->unk0C].inner.unk180.flags & 2)) {
-                f = f * obj->unkA8;
+            if ((gGameSettings.unlockAndSettingsFlags[obj->playerIndex] & 0x1000000) &&
+                (gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.roll) &&
+                obj->rollBlend != 0.0f && !(gPlayers[obj->playerIndex].inner.stateFlags.flags & 2)) {
+                f = f * obj->rollBlend;
             }
             if (fabsfAsm(f) > 0.01f) {
-                axis.f[0] = obj->unk28.m[0][2];
-                axis.f[1] = obj->unk28.m[1][2];
-                axis.f[2] = obj->unk28.m[2][2];
-                clampVec3ToUnitIfLongerThan(axis.f);
+                axis.f[0] = obj->mtx.m[0][2];
+                axis.f[1] = obj->mtx.m[1][2];
+                axis.f[2] = obj->mtx.m[2][2];
+                normalizeVec3IfNonZero(axis.f);
                 quatFromAxisAngleSafe(q, axis.f, f);
                 quatToRotationMatrix(q, m.m);
                 m.m[3][0] = 0.0f;
                 m.m[3][1] = 0.0f;
                 m.m[3][2] = 0.0f;
-                a.f[0] = obj->unk28.m[3][0];
-                a.f[1] = obj->unk28.m[3][1];
-                a.f[2] = obj->unk28.m[3][2];
-                mat3x4Multiply(m.m, obj->unk28.m, obj->unk28.m);
-                obj->unk28.m[3][0] = a.f[0];
-                obj->unk28.m[3][1] = a.f[1];
-                obj->unk28.m[3][2] = a.f[2];
+                a.f[0] = obj->mtx.m[3][0];
+                a.f[1] = obj->mtx.m[3][1];
+                a.f[2] = obj->mtx.m[3][2];
+                mat3x4Multiply(m.m, obj->mtx.m, obj->mtx.m);
+                obj->mtx.m[3][0] = a.f[0];
+                obj->mtx.m[3][1] = a.f[1];
+                obj->mtx.m[3][2] = a.f[2];
             }
         } else {
-            orientTowardMatrixInline(&obj->unk28, &m, obj->unk1C.f, 0.0f);
-            buildRotationMatrixFromEulerAngles(obj->unk28.m, obj->unk1C.f[0], obj->unk1C.f[1], 0.0f);
+            orientTowardMatrixInline(&obj->mtx, &m, obj->angles.f, 0.0f);
+            buildRotationMatrixFromEulerAngles(obj->mtx.m, obj->angles.f[0], obj->angles.f[1], 0.0f);
         }
-        if (obj->unk90 != NULL && obj->unk04 == 2) {
-            obj->unk28.m[0][0] = m.m[0][0];
-            obj->unk28.m[0][1] = m.m[0][1];
-            obj->unk28.m[0][2] = m.m[0][2];
-            obj->unk28.m[1][0] = m.m[1][0];
-            obj->unk28.m[1][1] = m.m[1][1];
-            obj->unk28.m[1][2] = m.m[1][2];
-            obj->unk28.m[2][0] = m.m[2][0];
-            obj->unk28.m[2][1] = m.m[2][1];
-            obj->unk28.m[2][2] = m.m[2][2];
-            computeAngleToTargetFromTransform(obj->unk28.m, obj->unk10.f, obj->unk1C.f);
+        if (obj->anglesSource != NULL && obj->viewMode == 2) {
+            obj->mtx.m[0][0] = m.m[0][0];
+            obj->mtx.m[0][1] = m.m[0][1];
+            obj->mtx.m[0][2] = m.m[0][2];
+            obj->mtx.m[1][0] = m.m[1][0];
+            obj->mtx.m[1][1] = m.m[1][1];
+            obj->mtx.m[1][2] = m.m[1][2];
+            obj->mtx.m[2][0] = m.m[2][0];
+            obj->mtx.m[2][1] = m.m[2][1];
+            obj->mtx.m[2][2] = m.m[2][2];
+            extractPosAndAnglesFromTransform(obj->mtx.m, obj->pos.f, obj->angles.f);
         }
         break;
     case 1:
-        if (obj->unk74 == NULL) {
+        if (obj->targetMtx == NULL) {
             break;
         }
-        m = *(struct PlayerMtx *)obj->unk74;
-        a = obj->unk78.v;
+        m = *(struct PlayerMtx *)obj->targetMtx;
+        a = obj->targetOffset.v;
         if (a.f[0] != 0.0f || a.f[1] != 0.0f || a.f[2] != 0.0f) {
             transformVec3ByMat34(m.m, a.f, b.f);
             m.m[3][0] = b.f[0];
             m.m[3][1] = b.f[1];
             m.m[3][2] = b.f[2];
         }
-        computeAngleToTargetFromTransform(m.m, pos, ang);
-        orientTowardMatrixInline(&obj->unk28, &m, obj->unk1C.f, ang[2]);
-        buildRotationMatrixFromEulerAngles(obj->unk28.m, obj->unk1C.f[0], obj->unk1C.f[1], obj->unk1C.f[2]);
+        extractPosAndAnglesFromTransform(m.m, pos, ang);
+        orientTowardMatrixInline(&obj->mtx, &m, obj->angles.f, ang[2]);
+        buildRotationMatrixFromEulerAngles(obj->mtx.m, obj->angles.f[0], obj->angles.f[1], obj->angles.f[2]);
         break;
     case 4:
-        if (obj->unkCC > 0.0f) {
-            obj->unk28 = obj->unkBC->unk28;
+        if (obj->transitionDelay > 0.0f) {
+            obj->mtx = obj->transitionFrom->mtx;
         } else if (t >= 1.0f) {
-            obj->unk00 &= ~1;
-            if (obj->unkF4 != 0xFFFF) {
-                destroyNpcSlotChain(obj->unkF4);
-                obj->unkF4 = 0xFFFF;
+            obj->flags &= ~1;
+            if (obj->npcSlot != 0xFFFF) {
+                destroyNpcSlotChain(obj->npcSlot);
+                obj->npcSlot = 0xFFFF;
             }
-            node->camera = obj->unkC0;
-            obj->unkBC->unk00 &= ~1;
-            o = obj->unkBC;
-            if (o->unkF4 != 0xFFFF) {
-                destroyNpcSlotChain(o->unkF4);
-                o->unkF4 = 0xFFFF;
+            node->camera = obj->transitionTo;
+            obj->transitionFrom->flags &= ~1;
+            o = obj->transitionFrom;
+            if (o->npcSlot != 0xFFFF) {
+                destroyNpcSlotChain(o->npcSlot);
+                o->npcSlot = 0xFFFF;
             }
-        } else if (obj->unkBC->unk02 == 2 && obj->unkC0->unk02 == obj->unkBC->unk02 &&
-                   obj->unkBC->unk74 == obj->unkC0->unk74) {
-            m = *(struct PlayerMtx *)obj->unkBC->unk74;
-            a = obj->unkBC->unk78.v;
+        } else if (obj->transitionFrom->motionMode == 2 && obj->transitionTo->motionMode == obj->transitionFrom->motionMode &&
+                   obj->transitionFrom->targetMtx == obj->transitionTo->targetMtx) {
+            m = *(struct PlayerMtx *)obj->transitionFrom->targetMtx;
+            a = obj->transitionFrom->targetOffset.v;
             if (a.f[0] != 0.0f || a.f[1] != 0.0f || a.f[2] != 0.0f) {
                 transformVec3ByMat34(m.m, a.f, b.f);
                 m.m[3][0] = b.f[0];
                 m.m[3][1] = b.f[1];
                 m.m[3][2] = b.f[2];
             }
-            orientTowardMatrixInline(&obj->unk28, &m, obj->unk1C.f, obj->unk1C.f[2]);
-            buildRotationMatrixFromEulerAngles(obj->unk28.m, obj->unk1C.f[0], obj->unk1C.f[1], obj->unk1C.f[2]);
+            orientTowardMatrixInline(&obj->mtx, &m, obj->angles.f, obj->angles.f[2]);
+            buildRotationMatrixFromEulerAngles(obj->mtx.m, obj->angles.f[0], obj->angles.f[1], obj->angles.f[2]);
         } else {
-            computeAngleToTargetFromTransform(obj->unkBC->unk28.m, a.f, angA);
-            computeAngleToTargetFromTransform(obj->unkC0->unk28.m, a.f, angB);
-            stepAngleTowardTarget(angA, angB, t, obj->unk1C.f);
-            buildRotationMatrixFromEulerAngles(obj->unk28.m, obj->unk1C.f[0], obj->unk1C.f[1], obj->unk1C.f[2]);
+            extractPosAndAnglesFromTransform(obj->transitionFrom->mtx.m, a.f, angA);
+            extractPosAndAnglesFromTransform(obj->transitionTo->mtx.m, a.f, angB);
+            stepAngleTowardTarget(angA, angB, t, obj->angles.f);
+            buildRotationMatrixFromEulerAngles(obj->mtx.m, obj->angles.f[0], obj->angles.f[1], obj->angles.f[2]);
         }
         break;
     default:
-        buildOrientationFromPosAndAngles(obj->unk28.m, obj->unk10.f, obj->unk1C.f);
+        buildOrientationFromPosAndAngles(obj->mtx.m, obj->pos.f, obj->angles.f);
         break;
     }
-    computeAngleToTargetFromTransform(obj->unk28.m, obj->unk10.f, obj->unk1C.f);
-    if ((obj->unk00 & 2) || ((gGameSettings.unlockAndSettingsFlags[obj->unk0C] & 0x20) && obj->unk04 != 3)) {
-        obj->unk1C.f[2] = 0.0f;
-        buildRotationMatrixFromEulerAngles(obj->unk28.m, obj->unk1C.f[0], obj->unk1C.f[1], obj->unk1C.f[2]);
+    extractPosAndAnglesFromTransform(obj->mtx.m, obj->pos.f, obj->angles.f);
+    if ((obj->flags & 2) || ((gGameSettings.unlockAndSettingsFlags[obj->playerIndex] & 0x20) && obj->viewMode != 3)) {
+        obj->angles.f[2] = 0.0f;
+        buildRotationMatrixFromEulerAngles(obj->mtx.m, obj->angles.f[0], obj->angles.f[1], obj->angles.f[2]);
     }
 }
 
-void releaseEffectObjectNpcSlots(s32 idx, s32 view, u8 copy) {
-    struct UnkEffectObject *cur;
-    struct UnkEffectObject *nw;
-    struct UnkEffectObject *t;
+void switchToPlayerViewCamera(s32 idx, s32 view, u8 copy) {
+    struct CameraObject *cur;
+    struct CameraObject *nw;
+    struct CameraObject *t;
     f32 dt;
 
-    cur = D_main_bss_80138D18[idx].camera;
-    nw = &D_main_bss_80138268[idx][view];
+    cur = gSceneViewSlots[idx].camera;
+    nw = &gPlayerViewCameras[idx][view];
     if (cur != nw) {
-        cur->unk00 &= ~1;
-        if (cur->unk02 == 4) {
-            t = cur->unkBC;
-            if (t->unkF4 != 0xFFFF) {
-                destroyNpcSlotChain(t->unkF4);
-                t->unkF4 = 0xFFFF;
+        cur->flags &= ~1;
+        if (cur->motionMode == 4) {
+            t = cur->transitionFrom;
+            if (t->npcSlot != 0xFFFF) {
+                destroyNpcSlotChain(t->npcSlot);
+                t->npcSlot = 0xFFFF;
             }
-            cur->unkBC->unk00 &= ~1;
-            t = cur->unkC0;
-            if (t->unkF4 != 0xFFFF) {
-                destroyNpcSlotChain(t->unkF4);
-                t->unkF4 = 0xFFFF;
+            cur->transitionFrom->flags &= ~1;
+            t = cur->transitionTo;
+            if (t->npcSlot != 0xFFFF) {
+                destroyNpcSlotChain(t->npcSlot);
+                t->npcSlot = 0xFFFF;
             }
-            cur->unkC0->unk00 &= ~1;
+            cur->transitionTo->flags &= ~1;
         }
-        if (cur->unkF4 != 0xFFFF) {
-            destroyNpcSlotChain(cur->unkF4);
-            cur->unkF4 = 0xFFFF;
+        if (cur->npcSlot != 0xFFFF) {
+            destroyNpcSlotChain(cur->npcSlot);
+            cur->npcSlot = 0xFFFF;
         }
-        D_main_bss_80138D18[idx].camera = nw;
-        nw->unk00 |= 1;
+        gSceneViewSlots[idx].camera = nw;
+        nw->flags |= 1;
         if (copy) {
-            nw->unk28 = cur->unk28;
-            nw->unk10.f[0] = nw->unk28.m[3][0];
-            nw->unk10.f[1] = nw->unk28.m[3][1];
-            nw->unk10.f[2] = nw->unk28.m[3][2];
+            nw->mtx = cur->mtx;
+            nw->pos.f[0] = nw->mtx.m[3][0];
+            nw->pos.f[1] = nw->mtx.m[3][1];
+            nw->pos.f[2] = nw->mtx.m[3][2];
         }
-        nw->unk98 = nw->unkA0;
-        nw->unk9C = nw->unkA0;
+        nw->speed = nw->baseSpeed;
+        nw->maxSpeed = nw->baseSpeed;
         dt = 0.033333335f;
-        updatePlayerVehicleByControlMode(nw, dt);
-        updateEffectObjectOrientationQuat(&D_main_bss_80138D18[nw->unk0C], nw, dt);
-        updateAudioListenerPosFromPlayer();
+        updateCameraPosition(nw, dt);
+        updateCameraOrientation(&gSceneViewSlots[nw->playerIndex], nw, dt);
+        resetAudioListenerPosition();
     }
 }
 
-void releaseEffectObjectNpcSlotsVariant(s32 idx, s32 view, u8 copy) {
-    struct UnkEffectObject *cur;
-    struct UnkEffectObject *nw;
-    struct UnkEffectObject *t;
+void switchToPlayerAuxCamera(s32 idx, s32 view, u8 copy) {
+    struct CameraObject *cur;
+    struct CameraObject *nw;
+    struct CameraObject *t;
     f32 dt;
 
-    cur = D_main_bss_80138D18[idx].camera;
-    nw = &D_main_bss_80138930[idx][view];
+    cur = gSceneViewSlots[idx].camera;
+    nw = &gPlayerAuxCameras[idx][view];
     if (cur != nw) {
-        cur->unk00 &= ~1;
-        if (cur->unk02 == 4) {
-            t = cur->unkBC;
-            if (t->unkF4 != 0xFFFF) {
-                destroyNpcSlotChain(t->unkF4);
-                t->unkF4 = 0xFFFF;
+        cur->flags &= ~1;
+        if (cur->motionMode == 4) {
+            t = cur->transitionFrom;
+            if (t->npcSlot != 0xFFFF) {
+                destroyNpcSlotChain(t->npcSlot);
+                t->npcSlot = 0xFFFF;
             }
-            cur->unkBC->unk00 &= ~1;
-            t = cur->unkC0;
-            if (t->unkF4 != 0xFFFF) {
-                destroyNpcSlotChain(t->unkF4);
-                t->unkF4 = 0xFFFF;
+            cur->transitionFrom->flags &= ~1;
+            t = cur->transitionTo;
+            if (t->npcSlot != 0xFFFF) {
+                destroyNpcSlotChain(t->npcSlot);
+                t->npcSlot = 0xFFFF;
             }
-            cur->unkC0->unk00 &= ~1;
+            cur->transitionTo->flags &= ~1;
         }
-        if (cur->unkF4 != 0xFFFF) {
-            destroyNpcSlotChain(cur->unkF4);
-            cur->unkF4 = 0xFFFF;
+        if (cur->npcSlot != 0xFFFF) {
+            destroyNpcSlotChain(cur->npcSlot);
+            cur->npcSlot = 0xFFFF;
         }
-        D_main_bss_80138D18[idx].camera = nw;
-        nw->unk00 |= 1;
-        if (!(nw->unk00 & 0x20) && copy) {
-            nw->unk28 = cur->unk28;
-            nw->unk10.f[0] = nw->unk28.m[3][0];
-            nw->unk10.f[1] = nw->unk28.m[3][1];
-            nw->unk10.f[2] = nw->unk28.m[3][2];
-            nw->unk98 = nw->unkA0;
-            nw->unk9C = nw->unkA0;
+        gSceneViewSlots[idx].camera = nw;
+        nw->flags |= 1;
+        if (!(nw->flags & 0x20) && copy) {
+            nw->mtx = cur->mtx;
+            nw->pos.f[0] = nw->mtx.m[3][0];
+            nw->pos.f[1] = nw->mtx.m[3][1];
+            nw->pos.f[2] = nw->mtx.m[3][2];
+            nw->speed = nw->baseSpeed;
+            nw->maxSpeed = nw->baseSpeed;
         }
         dt = 0.033333335f;
-        updatePlayerVehicleByControlMode(nw, dt);
-        updateEffectObjectOrientationQuat(&D_main_bss_80138D18[nw->unk0C], nw, dt);
-        updateAudioListenerPosFromPlayer();
+        updateCameraPosition(nw, dt);
+        updateCameraOrientation(&gSceneViewSlots[nw->playerIndex], nw, dt);
+        resetAudioListenerPosition();
     }
 }
 
-// Per-craft view limits (see buildEffectObjectWorldTransform): a = yaw limit, b = minimum pitch, c = maximum pitch.
+// Per-craft cockpit look limits, indexed by craft type (inner.craftType); see applyCameraLookAround.
 extern struct {
-    f32 a;
-    f32 b;
-    f32 c;
-} D_mission_overlay_8010A144[];
-u8 getHudSecondaryWeponCount(void);
-u8 isHudSecondaryWeaponActive(void);
-f32 getConfigFloatValue(void);
+    f32 yawLimit;
+    f32 pitchMin;
+    f32 pitchMax;
+} craftCockpitLookLimits[];
+u8 getHudSecondaryWeaponCount(void);
+u8 isBombSightActive(void);
+f32 getCockpitDisplayTimer(void);
 
 
-void buildEffectObjectWorldTransform(struct UnkEffectObject *obj, f32 dt) {
+void applyCameraLookAround(struct CameraObject *obj, f32 dt) {
     struct PlayerMtx m;
     f32 pos[3];
     s32 type;
     f32 z;
 
-    if (obj->unk04 == 3) {
-        obj->unkD4 = D_mission_overlay_8010A144[gPlayers[obj->unk0C].inner.unk0B4].a;
-        obj->unkE4 = D_mission_overlay_8010A144[gPlayers[obj->unk0C].inner.unk0B4].b;
-        obj->unkE8 = D_mission_overlay_8010A144[gPlayers[obj->unk0C].inner.unk0B4].c;
+    if (obj->viewMode == 3) {
+        obj->lookYawLimit = craftCockpitLookLimits[gPlayers[obj->playerIndex].inner.craftType].yawLimit;
+        obj->lookPitchMin = craftCockpitLookLimits[gPlayers[obj->playerIndex].inner.craftType].pitchMin;
+        obj->lookPitchMax = craftCockpitLookLimits[gPlayers[obj->playerIndex].inner.craftType].pitchMax;
     } else {
-        obj->unkD4 = 80.0f;
-        obj->unkE4 = -45.0f;
-        obj->unkE8 = 45.0f;
+        obj->lookYawLimit = 80.0f;
+        obj->lookPitchMin = -45.0f;
+        obj->lookPitchMax = 45.0f;
     }
-    if (obj->unk00 & 0x10) {
+    if (obj->flags & 0x10) {
         return;
     }
-    if (D_main_bss_80138838 != 0) {
+    if (gDebugFreeCameraActive != 0) {
         return;
     }
-    if (!(gPlayers[obj->unk0C].inner.unk180.flags & 1)) {
+    if (!(gPlayers[obj->playerIndex].inner.stateFlags.flags & 1)) {
         return;
     }
     // An s32 copy of the u16 type: the target compares it signed (slti); a direct u16 compare gives sltiu.
-    if (D_8010CA20 == 0 && (type = obj->unk04) < 4 && type != 0) {
-        if (D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) {
-            if (D_8010BDD8[obj->unk0C].x != 0.0f || D_8010BDD8[obj->unk0C].y != 0.0f) {
-                if (D_8010BDD8[obj->unk0C].x != 0.0f) {
-                    obj->unkD0 += -D_8010BDD8[obj->unk0C].x * 90.0f * dt;
+    if (D_8010CA20 == 0 && (type = obj->viewMode) < 4 && type != 0) {
+        if (gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.look_around) {
+            if (D_8010BDD8[obj->playerIndex].x != 0.0f || D_8010BDD8[obj->playerIndex].y != 0.0f) {
+                if (D_8010BDD8[obj->playerIndex].x != 0.0f) {
+                    obj->lookYaw += -D_8010BDD8[obj->playerIndex].x * 90.0f * dt;
                 }
-                if (D_8010BDD8[obj->unk0C].y != 0.0f) {
-                    obj->unkE0 += D_8010BDD8[obj->unk0C].y * 90.0f * dt;
+                if (D_8010BDD8[obj->playerIndex].y != 0.0f) {
+                    obj->lookPitch += D_8010BDD8[obj->playerIndex].y * 90.0f * dt;
                 }
             }
-            if ((D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) &&
-                (D_8010BDD8[obj->unk0C].x != 0.0f || D_8010BDD8[obj->unk0C].y != 0.0f)) {
-                if (D_main_bss_80138D18[obj->unk0C].camera->unk04 == 3) {
-                    if (obj->unkE0 < obj->unkE4) {
-                        obj->unkE0 = obj->unkE4;
+            if ((gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.look_around) &&
+                (D_8010BDD8[obj->playerIndex].x != 0.0f || D_8010BDD8[obj->playerIndex].y != 0.0f)) {
+                if (gSceneViewSlots[obj->playerIndex].camera->viewMode == 3) {
+                    if (obj->lookPitch < obj->lookPitchMin) {
+                        obj->lookPitch = obj->lookPitchMin;
                     }
-                } else if (fabsfAsm(obj->unkE0) > fabsfAsm(obj->unkE4)) {
-                    if (obj->unkE0 < 0.0f) {
-                        obj->unkE0 = obj->unkE4;
+                } else if (fabsfAsm(obj->lookPitch) > fabsfAsm(obj->lookPitchMin)) {
+                    if (obj->lookPitch < 0.0f) {
+                        obj->lookPitch = obj->lookPitchMin;
                     } else {
-                        obj->unkE0 = -obj->unkE4;
+                        obj->lookPitch = -obj->lookPitchMin;
                     }
                 }
-                if (fabsfAsm(obj->unkD0) > obj->unkD4) {
-                    if (obj->unkD0 > 0.0f) {
-                        obj->unkD0 = obj->unkD4;
+                if (fabsfAsm(obj->lookYaw) > obj->lookYawLimit) {
+                    if (obj->lookYaw > 0.0f) {
+                        obj->lookYaw = obj->lookYawLimit;
                     } else {
-                        obj->unkD0 = -obj->unkD4;
+                        obj->lookYaw = -obj->lookYawLimit;
                     }
                 }
             }
         }
-        if (obj->unkE0 > obj->unkE8) {
-            obj->unkE0 = obj->unkE8;
+        if (obj->lookPitch > obj->lookPitchMax) {
+            obj->lookPitch = obj->lookPitchMax;
         }
-        if ((gGameSettings.unlockAndSettingsFlags[obj->unk0C] & 0x100) ||
-            D_main_bss_80138D18[obj->unk0C].camera->unk04 != 3) {
-            if (!(D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) ||
-                D_8010BDD8[obj->unk0C].x == 0.0f) {
-                if (obj->unkD0 > 0.0f) {
-                    obj->unkD0 = obj->unkD0 - dt * 90.0f;
-                    if (obj->unkD0 < 0.0f) {
-                        obj->unkD0 = 0.0f;
+        if ((gGameSettings.unlockAndSettingsFlags[obj->playerIndex] & 0x100) ||
+            gSceneViewSlots[obj->playerIndex].camera->viewMode != 3) {
+            if (!(gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.look_around) ||
+                D_8010BDD8[obj->playerIndex].x == 0.0f) {
+                if (obj->lookYaw > 0.0f) {
+                    obj->lookYaw = obj->lookYaw - dt * 90.0f;
+                    if (obj->lookYaw < 0.0f) {
+                        obj->lookYaw = 0.0f;
                     }
                 } else {
-                    obj->unkD0 = obj->unkD0 + dt * 90.0f;
-                    if (obj->unkD0 > 0.0f) {
-                        obj->unkD0 = 0.0f;
+                    obj->lookYaw = obj->lookYaw + dt * 90.0f;
+                    if (obj->lookYaw > 0.0f) {
+                        obj->lookYaw = 0.0f;
                     }
                 }
             }
-            if (!(D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.look_around) ||
-                D_8010BDD8[obj->unk0C].y == 0.0f) {
-                if (obj->unkE0 > 0.0f) {
-                    obj->unkE0 = obj->unkE0 - dt * 90.0f;
-                    if (obj->unkE0 < 0.0f) {
-                        obj->unkE0 = 0.0f;
+            if (!(gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.look_around) ||
+                D_8010BDD8[obj->playerIndex].y == 0.0f) {
+                if (obj->lookPitch > 0.0f) {
+                    obj->lookPitch = obj->lookPitch - dt * 90.0f;
+                    if (obj->lookPitch < 0.0f) {
+                        obj->lookPitch = 0.0f;
                     }
                 } else {
-                    obj->unkE0 = obj->unkE0 + dt * 90.0f;
-                    if (obj->unkE0 > 0.0f) {
-                        obj->unkE0 = 0.0f;
+                    obj->lookPitch = obj->lookPitch + dt * 90.0f;
+                    if (obj->lookPitch > 0.0f) {
+                        obj->lookPitch = 0.0f;
                     }
                 }
             }
         }
-        if (gPlayers[obj->unk0C].inner.unk0B4 == 1 && getHudSecondaryWeponCount() &&
-            D_main_bss_80138D18[obj->unk0C].camera->unk04 == 3 &&
-            (getConfigFloatValue() > 0.0f || isHudSecondaryWeaponActive())) {
-            obj->unkE0 = 45.0f;
+        if (gPlayers[obj->playerIndex].inner.craftType == 1 && getHudSecondaryWeaponCount() &&
+            gSceneViewSlots[obj->playerIndex].camera->viewMode == 3 &&
+            (getCockpitDisplayTimer() > 0.0f || isBombSightActive())) {
+            obj->lookPitch = 45.0f;
         }
     }
-    pos[0] = obj->unk28.m[3][0];
-    pos[1] = obj->unk28.m[3][1];
-    pos[2] = obj->unk28.m[3][2];
-    obj->unk28.m[3][0] = 0.0f;
-    obj->unk28.m[3][1] = 0.0f;
-    obj->unk28.m[3][2] = 0.0f;
-    if (D_main_bss_80138D18[obj->unk0C].camera->unk04 == 3) {
-        buildTransformMatrixFromEulerAngles(m.m, obj->unkD0, obj->unkE0, obj->unk28.m[3][2]);
-        mat3x4Multiply(((struct PlayerMtx *)obj->unk70)->m, m.m, obj->unk28.m);
-    } else if (D_main_bss_80137CF4 == 0) {
+    pos[0] = obj->mtx.m[3][0];
+    pos[1] = obj->mtx.m[3][1];
+    pos[2] = obj->mtx.m[3][2];
+    obj->mtx.m[3][0] = 0.0f;
+    obj->mtx.m[3][1] = 0.0f;
+    obj->mtx.m[3][2] = 0.0f;
+    if (gSceneViewSlots[obj->playerIndex].camera->viewMode == 3) {
+        buildTransformMatrixFromEulerAngles(m.m, obj->lookYaw, obj->lookPitch, obj->mtx.m[3][2]);
+        mat3x4Multiply(((struct PlayerMtx *)obj->anchorMtx)->m, m.m, obj->mtx.m);
+    } else if (gMissionPaused == 0) {
         // The target reads the just-cleared m[3][2] back (once, into an FPR) for both angles.
-        z = obj->unk28.m[3][2];
-        buildTransformMatrixFromEulerAngles(m.m, obj->unkD0, z, z);
-        mat3x4Multiply(obj->unk28.m, m.m, obj->unk28.m);
+        z = obj->mtx.m[3][2];
+        buildTransformMatrixFromEulerAngles(m.m, obj->lookYaw, z, z);
+        mat3x4Multiply(obj->mtx.m, m.m, obj->mtx.m);
     }
-    obj->unk28.m[3][0] = pos[0];
-    obj->unk28.m[3][1] = pos[1];
-    obj->unk28.m[3][2] = pos[2];
+    obj->mtx.m[3][0] = pos[0];
+    obj->mtx.m[3][1] = pos[1];
+    obj->mtx.m[3][2] = pos[2];
 }
 
-void destroyEffectObjectTypeNpcSlots(f32 dt) {
+void updateSceneViewCameras(f32 dt) {
     struct SceneViewSlot *node;
-    struct UnkEffectObject *obj;
-    struct UnkEffectObject *cur;
+    struct CameraObject *obj;
+    struct CameraObject *cur;
     s32 i;
     s32 j;
     f32 t;
-    struct UnkEffectObject *st;
+    struct CameraObject *st;
     u16 old;
 
 
     for (i = 0; i < 1; i++) {
-        node = &D_main_bss_80138D18[i];
-        if (D_main_bss_80138D18[i].active != 0) {
+        node = &gSceneViewSlots[i];
+        if (gSceneViewSlots[i].active != 0) {
             if (D_8010CA20 == 5) {
                 cur = node->camera;
-                if (cur->unkF4 != 0xFFFF && getNextSlotNpcTypeId(cur->unkF4) == 0xFFFF) {
-                    cur->unk02 = 0;
-                    cur->unk04 = 0;
-                    if (cur->unkF4 != 0xFFFF) {
-                        destroyNpcSlotChain(cur->unkF4);
-                        cur->unkF4 = 0xFFFF;
+                if (cur->npcSlot != 0xFFFF && getNextNpcIndexInChain(cur->npcSlot) == 0xFFFF) {
+                    cur->motionMode = 0;
+                    cur->viewMode = 0;
+                    if (cur->npcSlot != 0xFFFF) {
+                        destroyNpcSlotChain(cur->npcSlot);
+                        cur->npcSlot = 0xFFFF;
                     }
                 }
-                updatePlayerVehicleByControlMode(node->camera, dt);
-                updateEffectObjectOrientationQuat(node, node->camera, dt);
+                updateCameraPosition(node->camera, dt);
+                updateCameraOrientation(node, node->camera, dt);
             } else {
                 for (j = 0; j < 6; j++) {
-                    obj = &D_main_bss_80138268[i][j];
-                    if (obj->unk00 & 1) {
-                        if (obj->unkCC > 0.0f) {
-                            t = obj->unkCC - dt;
-                            obj->unkCC = t;
+                    obj = &gPlayerViewCameras[i][j];
+                    if (obj->flags & 1) {
+                        if (obj->transitionDelay > 0.0f) {
+                            t = obj->transitionDelay - dt;
+                            obj->transitionDelay = t;
                             if (t < 0.0f) {
-                                obj->unkC4 = -t;
-                                obj->unkCC = 0.0f;
+                                obj->transitionTime = -t;
+                                obj->transitionDelay = 0.0f;
                             }
                         } else {
-                            obj->unkC4 += dt;
+                            obj->transitionTime += dt;
                         }
-                        if (obj->unkF4 != 0xFFFF && getNextSlotNpcTypeId(obj->unkF4) == 0xFFFF) {
-                            obj->unk02 = 0;
-                            obj->unk04 = 0;
-                            if (obj->unkF4 != 0xFFFF) {
-                                destroyNpcSlotChain(obj->unkF4);
-                                obj->unkF4 = 0xFFFF;
+                        if (obj->npcSlot != 0xFFFF && getNextNpcIndexInChain(obj->npcSlot) == 0xFFFF) {
+                            obj->motionMode = 0;
+                            obj->viewMode = 0;
+                            if (obj->npcSlot != 0xFFFF) {
+                                destroyNpcSlotChain(obj->npcSlot);
+                                obj->npcSlot = 0xFFFF;
                             }
                         }
-                        updatePlayerVehicleByControlMode(obj, dt);
-                        updateEffectObjectOrientationQuat(node, obj, dt);
+                        updateCameraPosition(obj, dt);
+                        updateCameraOrientation(node, obj, dt);
                     }
                 }
                 for (j = 0; j < 4; j++) {
-                    obj = &D_main_bss_80138930[i][j];
-                    if (obj->unk00 & 1) {
-                        if (obj->unkCC > 0.0f) {
-                            t = obj->unkCC - dt;
-                            obj->unkCC = t;
+                    obj = &gPlayerAuxCameras[i][j];
+                    if (obj->flags & 1) {
+                        if (obj->transitionDelay > 0.0f) {
+                            t = obj->transitionDelay - dt;
+                            obj->transitionDelay = t;
                             if (t < 0.0f) {
-                                obj->unkC4 = -t;
-                                obj->unkCC = 0.0f;
+                                obj->transitionTime = -t;
+                                obj->transitionDelay = 0.0f;
                             }
                         } else {
-                            obj->unkC4 += dt;
+                            obj->transitionTime += dt;
                         }
-                        if (obj->unkF4 != 0xFFFF) {
-                            s32 id = getNextSlotNpcTypeId(obj->unkF4) & 0xFFFF;
+                        if (obj->npcSlot != 0xFFFF) {
+                            s32 id = getNextNpcIndexInChain(obj->npcSlot) & 0xFFFF;
 
                             if (id == 0xFFFF) {
-                                obj->unk02 = 0;
-                                obj->unk04 = 0;
-                                if (obj->unkF4 != 0xFFFF) {
-                                    destroyNpcSlotChain(obj->unkF4);
-                                    obj->unkF4 = 0xFFFF;
+                                obj->motionMode = 0;
+                                obj->viewMode = 0;
+                                if (obj->npcSlot != 0xFFFF) {
+                                    destroyNpcSlotChain(obj->npcSlot);
+                                    obj->npcSlot = 0xFFFF;
                                 }
                             }
                         }
-                        updatePlayerVehicleByControlMode(obj, dt);
-                        updateEffectObjectOrientationQuat(node, obj, dt);
+                        updateCameraPosition(obj, dt);
+                        updateCameraOrientation(node, obj, dt);
                     }
                 }
             }
         }
-        buildEffectObjectWorldTransform(D_main_bss_80138D18[i].camera, dt);
+        applyCameraLookAround(gSceneViewSlots[i].camera, dt);
         st = node->camera;
-        if (st->unk00 & 0x40) {
-            updateEffectObjectMotionOnTerrain(st, dt);
+        if (st->flags & 0x40) {
+            updateCameraLineOfSight(st, dt);
         }
     }
 }
@@ -1144,98 +1150,98 @@ static inline void approachVec3Inline(f32 *target, f32 f, f32 *vel, f32 *pos) {
     addScaledVec3ToVec3(pos, vel, f, d);
 }
 
-void computeBootConfigScaledVec4(s32 idx, f32 a, f32 b, void *mtx, f32 scale, f32 dt) {
+void setCameraFollowDistances(s32 idx, f32 a, f32 b, void *mtx, f32 scale, f32 dt) {
     f32 t1[4];
     f32 t2[4];
-    struct UnkEffectObject *obj;
+    struct CameraObject *obj;
     s32 i;
     s32 j;
 
-    if (D_main_bss_80138925 != 0 || D_main_bss_80138926 != 0) {
+    if (gPauseRequested != 0 || D_main_bss_80138926 != 0) {
         return;
     }
-    if (D_main_bss_80137CF4 != 0) {
+    if (gMissionPaused != 0) {
         return;
     }
     for (i = 0; i < 6; i++) {
-        obj = &D_main_bss_80138268[idx][i];
-        if (!(obj->unk00 & 1)) {
+        obj = &gPlayerViewCameras[idx][i];
+        if (!(obj->flags & 1)) {
             continue;
         }
-        if (obj->unk02 != 3) {
+        if (obj->motionMode != 3) {
             continue;
         }
-        if (obj->unk74 != mtx) {
+        if (obj->targetMtx != mtx) {
             continue;
         }
-        switch (obj->unk04) {
+        switch (obj->viewMode) {
         case 2:
-            obj->unk94 = b / 5.0f;
+            obj->followDistance = b / 5.0f;
             break;
         case 3:
-            obj->unk94 = b;
+            obj->followDistance = b;
             break;
         default:
-            obj->unk94 = a;
-            obj->unk9C = scale * obj->unkA0;
+            obj->followDistance = a;
+            obj->maxSpeed = scale * obj->baseSpeed;
             break;
         }
         if (gGameSettings.unlockAndSettingsFlags[idx] & 0x1000000 &&
-            (D_main_bss_80130B88[idx].button & D_8010BE18[idx].asStruct.roll) &&
-            !(gPlayers[idx].inner.unk180.flags & 2) && !(D_main_bss_80138D18[idx].camera->unk00 & 0x10)) {
-            obj->unkA8 = obj->unkA8 + dt;
-            if (obj->unkA8 > 1.0f) {
-                obj->unkA8 = 1.0f;
+            (gPolledControllerPads[idx].button & D_8010BE18[idx].asStruct.roll) &&
+            !(gPlayers[idx].inner.stateFlags.flags & 2) && !(gSceneViewSlots[idx].camera->flags & 0x10)) {
+            obj->rollBlend = obj->rollBlend + dt;
+            if (obj->rollBlend > 1.0f) {
+                obj->rollBlend = 1.0f;
             }
         } else {
-            obj->unkA8 = obj->unkA8 - dt;
-            if (obj->unkA8 < 0.0f) {
-                obj->unkA8 = 0.0f;
+            obj->rollBlend = obj->rollBlend - dt;
+            if (obj->rollBlend < 0.0f) {
+                obj->rollBlend = 0.0f;
             }
         }
-        j = obj->unk0C;
-        if (gPlayers[j].inner.unk0B4 == 8 && obj->unk08 < 2 &&
-            (D_main_bss_80130B88[j].button & D_8010BE18[j].asStruct.roll)) {
-            obj->unk94 = b * 0.5f;
+        j = obj->playerIndex;
+        if (gPlayers[j].inner.craftType == 8 && obj->slotIndex < 2 &&
+            (gPolledControllerPads[j].button & D_8010BE18[j].asStruct.roll)) {
+            obj->followDistance = b * 0.5f;
             // needed to match: obj->unk0C read again here (j gives one shared address, the target recomputes it),
             // and two ifs (one || test swaps the f24/f26 registers of a and scale).
-            if (D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.brakes2) {
-                obj->unk94 = b;
-            } else if (D_main_bss_80130B88[obj->unk0C].button & D_8010BE18[obj->unk0C].asStruct.brakes3) {
-                obj->unk94 = b;
+            if (gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.brakes2) {
+                obj->followDistance = b;
+            } else if (gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.brakes3) {
+                obj->followDistance = b;
             }
         }
         t1[0] = 0.0f;
         t1[1] = 0.0f;
-        t1[2] = obj->unk64.f[2];
+        t1[2] = obj->anchorOffsetBase.f[2];
         // needed to match: the do/while(0) is a sched1/sched2 block boundary that keeps the t1[0] reload below
         // these two stores, as in the target (a permuter find; no plain-statement order gives that schedule).
         do {
             t2[0] = 0.0f;
             t2[1] = 0.0f;
         } while (0);
-        t2[2] = obj->unk84.f[2];
-        approachVec3Inline(t1, obj->unkA8, obj->unk64.f, obj->unk58.v.f);
-        approachVec3Inline(t2, obj->unkA8, obj->unk84.f, obj->unk78.v.f);
+        t2[2] = obj->targetOffsetBase.f[2];
+        approachVec3Inline(t1, obj->rollBlend, obj->anchorOffsetBase.f, obj->anchorOffset.v.f);
+        approachVec3Inline(t2, obj->rollBlend, obj->targetOffsetBase.f, obj->targetOffset.v.f);
     }
 }
 
-void initPlayerVehicleStateTables(void) {
+void initSceneViewSlots(void) {
     struct SceneViewSlot *node;
     s32 *src;
     s32 i;
     struct SceneViewCamera *cam;
     s32 mode;
 
-    D_main_bss_80138260 = 1;
+    gUseActiveViewSlot = 1;
 
     for (i = 0; i < 1; i++) {
-        resetEffectObjectVecQuads(i);
-        node = &D_main_bss_80138D18[i];
-        src = D_main_8009DEE0[i];
+        resetPlayerCameras(i);
+        node = &gSceneViewSlots[i];
+        src = gDefaultViewport[i];
         cam = &node->cam;
         node->active = 0;
-        node->camera = D_main_bss_80138268[i];
+        node->camera = gPlayerViewCameras[i];
         cam->scene = 0;
         cam->lights = 0;
         cam->earlyList = 0;
@@ -1247,36 +1253,36 @@ void initPlayerVehicleStateTables(void) {
         cam->fov = 65.0f;
         cam->nearPlane = 0.1171875f;
         cam->farPlane = 93.75f;
-        clearVec4QuadStruct(node->cam.mtx.m);
+        setMat34Identity(node->cam.mtx.m);
     }
-    D_main_bss_80138894 = D_main_bss_80138D18;
-    mode = D_main_bss_80138260;
+    gActiveViewSlot = gSceneViewSlots;
+    mode = gUseActiveViewSlot;
     if (mode == 1) {
-        cam = &D_main_bss_80138D18[0].cam;
-        D_main_bss_80138D18[0].active = mode;
-        cam->width = getBootConfigField12();
-        cam->height = getBootConfigField14();
+        cam = &gSceneViewSlots[0].cam;
+        gSceneViewSlots[0].active = mode;
+        cam->width = getScreenWidth();
+        cam->height = getScreenHeight();
         cam->centerY = (u32)cam->height >> 1;
         cam->centerX = cam->width / 2;
     } else {
         for (i = 0; i < 1; i++) {
-            D_main_bss_80138D18[i].active = 1;
+            gSceneViewSlots[i].active = 1;
         }
     }
 }
 
 extern s32 D_8010CA1C;
 extern s32 D_8010BEA8[][16];
-// Slot 1 of D_main_bss_80138268 under its own symbol.
-extern struct UnkEffectObject D_main_bss_80138360[][6];
+// Slot 1 of gPlayerViewCameras under its own symbol.
+extern struct CameraObject gPlayerCloseViewCameras[][6];
 s32 countTrailingZeros16(u16);
-// &gPlayers[i].inner.unk250 as an integer address (matching trick for updateMultiNodeAudioListeners): loop.c then
+// &gPlayers[i].inner.craftMatrix as an integer address (matching trick for handleCameraViewButtons): loop.c then
 // makes it a giv from a hoisted gPlayers+4+592, as in the target.
-#define MTX(i) ((struct PlayerMtx *)((u8 *)&gPlayers[0].inner.unk250 + (i) * sizeof(struct player_struct)))
+#define MTX(i) ((struct PlayerMtx *)((u8 *)&gPlayers[0].inner.craftMatrix + (i) * sizeof(struct player_struct)))
 
-void updateMultiNodeAudioListeners(void) {
-    struct UnkEffectObject *cur;
-    struct UnkEffectObject *obj;
+void handleCameraViewButtons(void) {
+    struct CameraObject *cur;
+    struct CameraObject *obj;
     u16 buttons;
     s32 i;
     struct inner_player_struct *pl;
@@ -1285,12 +1291,12 @@ void updateMultiNodeAudioListeners(void) {
 
     for (i = 0; i < 1; i++) {
         pl = &gPlayers[i].inner;
-        cur = D_main_bss_80138D18[i].camera;
-        if (cur->unk00 & 0x10) {
-            if (cur->unk08 != 3) {
+        cur = gSceneViewSlots[i].camera;
+        if (cur->flags & 0x10) {
+            if (cur->slotIndex != 3) {
                 continue;
             }
-            if (cur->unk00 & 0x20) {
+            if (cur->flags & 0x20) {
                 continue;
             }
         }
@@ -1298,248 +1304,248 @@ void updateMultiNodeAudioListeners(void) {
         // set after p: the gPlayers+4+592 add is then the last use of gPlayers+4, so loop.c does not force the
         // gPlayers+4-4 of p out of the loop (p is rebuilt from the spilled i*672 as in the target)
         mtx = MTX(i);
-        if (p->unk000 == 0) {
+        if (p->isPresent == 0) {
             continue;
         }
-        if (p->inner.unk180.flags & 2) {
+        if (p->inner.stateFlags.flags & 2) {
             continue;
         }
-        if (D_main_bss_80137CF4 != 0) {
+        if (gMissionPaused != 0) {
             continue;
         }
-        if (D_main_bss_80138838 != 0) {
+        if (gDebugFreeCameraActive != 0) {
             continue;
         }
-        if (!(p->inner.unk180.flags & 1)) {
+        if (!(p->inner.stateFlags.flags & 1)) {
             continue;
         }
-        buttons = D_main_bss_80130B88[i].button;
+        buttons = gPolledControllerPads[i].button;
         if (buttons & D_8010BE18[i].asStruct.drop_camera) {
-            obj = &D_main_bss_80138268[i][5];
-            obj->unk00 &= ~0x400;
-            obj->unk10.f[0] = p->inner.unk250.m[3][0];
-            obj->unk10.f[1] = p->inner.unk250.m[3][1];
-            obj->unk10.f[2] = p->inner.unk250.m[3][2];
-            obj->unk28 = *mtx;
+            obj = &gPlayerViewCameras[i][5];
+            obj->flags &= ~0x400;
+            obj->pos.f[0] = p->inner.craftMatrix.m[3][0];
+            obj->pos.f[1] = p->inner.craftMatrix.m[3][1];
+            obj->pos.f[2] = p->inner.craftMatrix.m[3][2];
+            obj->mtx = *mtx;
             if (cur != obj) {
-                releaseEffectObjectNpcSlots(i, obj->unk08, 0);
+                switchToPlayerViewCamera(i, obj->slotIndex, 0);
                 D_8010CA1C |= 0x100;
             }
-            updateAudioListenerPosFromPlayer();
+            resetAudioListenerPosition();
             D_8010BEA8[i][countTrailingZeros16(D_8010BE18[i].asStruct.drop_camera)] = 0;
         } else if (buttons & D_8010BE18[i].asStruct.switch_view) {
-            if (cur->unk04 == 0) {
+            if (cur->viewMode == 0) {
                 D_8010CA1C &= ~0x100;
             }
-            if (cur->unk00 & 0x10) {
-                if (cur->unk08 != 3) {
+            if (cur->flags & 0x10) {
+                if (cur->slotIndex != 3) {
                     continue;
                 }
-                obj = &D_main_bss_80138268[i][pl->unk1C8];
-                releaseEffectObjectNpcSlots(i, obj->unk08, 1);
+                obj = &gPlayerViewCameras[i][pl->viewIndex];
+                switchToPlayerViewCamera(i, obj->slotIndex, 1);
                 continue;
             }
             if (gCurrentLevel == LEVEL_ATST) {
-                if (cur->unk08 >= 4) {
-                    obj = &D_main_bss_80138268[i][2];
+                if (cur->slotIndex >= 4) {
+                    obj = &gPlayerViewCameras[i][2];
                     startSceneNodeTransitionInline(i, cur, obj, mtx, 0.75f, 0.0f);
-                    pl->unk1C8 = obj->unk08;
+                    pl->viewIndex = obj->slotIndex;
                     return;
                 }
-            } else if (cur->unk08 >= 4) {
-                obj = &D_main_bss_80138268[i][0];
-                obj->unk10.f[0] = p->inner.unk250.m[3][0];
-                obj->unk10.f[1] = p->inner.unk250.m[3][1];
-                obj->unk10.f[2] = p->inner.unk250.m[3][2];
-                obj->unk28 = *mtx;
-                releaseEffectObjectNpcSlots(i, obj->unk08, 0);
+            } else if (cur->slotIndex >= 4) {
+                obj = &gPlayerViewCameras[i][0];
+                obj->pos.f[0] = p->inner.craftMatrix.m[3][0];
+                obj->pos.f[1] = p->inner.craftMatrix.m[3][1];
+                obj->pos.f[2] = p->inner.craftMatrix.m[3][2];
+                obj->mtx = *mtx;
+                switchToPlayerViewCamera(i, obj->slotIndex, 0);
                 // shared store (jump2 merges the two copies anyway): one fewer pl reference puts pl below i in
                 // global-alloc priority, so i/pl get s6/s7 as in the target
                 goto setView;
             }
-            obj = &D_main_bss_80138268[i][(cur->unk08 + 1) % 5];
+            obj = &gPlayerViewCameras[i][(cur->slotIndex + 1) % 5];
             // MTX(i) again, not mtx: CSE cannot reuse mtx after this join, so the address is a fresh i*672 giv
             // here, which makes loop.c reduce the i*672 giv before the i*3 one (their spill slots as in the target)
             startSceneNodeTransitionInline(i, cur, obj, MTX(i), 0.75f, 0.0f);
         setView:
-            pl->unk1C8 = obj->unk08;
+            pl->viewIndex = obj->slotIndex;
         } else if (buttons & D_8010BE18[i].asStruct.cockpit_view) {
-            obj = &D_main_bss_80138268[i][0];
-            obj->unk10.f[0] = p->inner.unk250.m[3][0];
-            obj->unk10.f[1] = p->inner.unk250.m[3][1];
-            obj->unk10.f[2] = p->inner.unk250.m[3][2];
-            obj->unk28 = *mtx;
-            releaseEffectObjectNpcSlots(i, 0, 0);
-            pl->unk1C8 = 0;
+            obj = &gPlayerViewCameras[i][0];
+            obj->pos.f[0] = p->inner.craftMatrix.m[3][0];
+            obj->pos.f[1] = p->inner.craftMatrix.m[3][1];
+            obj->pos.f[2] = p->inner.craftMatrix.m[3][2];
+            obj->mtx = *mtx;
+            switchToPlayerViewCamera(i, 0, 0);
+            pl->viewIndex = 0;
             D_8010CA1C &= ~0x100;
         } else if (buttons & D_8010BE18[i].asStruct.close_view) {
-            obj = &D_main_bss_80138360[i][0];
+            obj = &gPlayerCloseViewCameras[i][0];
             startSceneNodeTransitionInline(i, cur, obj, mtx, 0.75f, 0.0f);
-            pl->unk1C8 = 1;
+            pl->viewIndex = 1;
             D_8010CA1C &= ~0x100;
         } else if (buttons & D_8010BE18[i].asStruct.standard_view) {
-            obj = &D_main_bss_80138268[i][2];
+            obj = &gPlayerViewCameras[i][2];
             // TODO(revisit): integer address arithmetic with a negated offset (same address as mtx). Needed to
-            // match: CSE does not recognise it as mtx, so this is the last occurrence of the &unk250 giv and
-            // loop.c reduces it right after the D_main_bss_80138930 one (s3 between s1 and s4 as in the target).
+            // match: CSE does not recognise it as mtx, so this is the last occurrence of the &craftMatrix giv and
+            // loop.c reduces it right after the gPlayerAuxCameras one (s3 between s1 and s4 as in the target).
             // Spelled MTX(i) or mtx it is CSE'd into mtx (score 303); (i << 5) * 21 also matches.
             startSceneNodeTransitionInline(i, cur, obj,
-                                           (struct PlayerMtx *)((u8 *)&gPlayers[0].inner.unk250 -
+                                           (struct PlayerMtx *)((u8 *)&gPlayers[0].inner.craftMatrix -
                                                                 -i * sizeof(struct player_struct)),
                                            0.75f, 0.0f);
-            pl->unk1C8 = 2;
+            pl->viewIndex = 2;
             D_8010CA1C &= ~0x100;
         }
     }
 }
 
-void resetEffectObjectVecQuads(s32 arg0) {
-    struct UnkEffectObject *obj;
+void resetPlayerCameras(s32 player) {
+    struct CameraObject *obj;
     s32 i;
 
-    D_main_bss_80138D18[arg0].camera = &D_main_bss_80138268[arg0][2];
+    gSceneViewSlots[player].camera = &gPlayerViewCameras[player][2];
     for (i = 0; i < 6; i++) {
-        obj = &D_main_bss_80138268[arg0][i];
-        obj->unk08 = i;
-        obj->unk0C = arg0;
-        obj->unk02 = 0;
-        obj->unk04 = 0;
-        obj->unk00 = 0;
-        clearVec4QuadStruct(obj->unk28.m);
-        obj->unkC8 = 1.0f;
-        obj->unk58.v.f[0] = 0.0f;
-        obj->unk58.v.f[1] = 0.0f;
-        obj->unk58.v.f[2] = 0.0f;
-        obj->unk64.f[0] = 0.0f;
-        obj->unk64.f[1] = 0.0f;
-        obj->unk64.f[2] = 0.0f;
-        obj->unk78.v.f[0] = 0.0f;
-        obj->unk78.v.f[1] = 0.0f;
-        obj->unk78.v.f[2] = 0.0f;
-        obj->unk84.f[0] = 0.0f;
-        obj->unk84.f[1] = 0.0f;
-        obj->unk84.f[2] = 0.0f;
-        obj->unk10.f[0] = 0.0f;
-        obj->unk10.f[1] = 0.0f;
-        obj->unk10.f[2] = 0.0f;
-        obj->unk1C.f[0] = 0.0f;
-        obj->unk1C.f[1] = 0.0f;
-        obj->unk1C.f[2] = 0.0f;
-        obj->unk70 = D_main_8009EC14;
-        obj->unk74 = D_main_8009EC14;
-        obj->unk90 = 0;
-        obj->unk94 = 0.0f;
-        obj->unk98 = 0.0f;
-        obj->unk9C = 0.0f;
-        obj->unkA0 = 0.0f;
-        obj->unkBC = D_main_bss_80138268[0];
-        obj->unkC0 = D_main_bss_80138268[0];
-        obj->unkC4 = 0.0f;
-        obj->unkCC = 0.0f;
-        obj->unkD0 = 0.0f;
-        obj->unkD8 = 0.0f;
-        obj->unkE0 = 0.0f;
-        obj->unkDC = 0.0f;
-        obj->unkD4 = 80.0f;
-        obj->unkE4 = -45.0f;
-        obj->unkE8 = 45.0f;
-        obj->unkA4 = 0.033333335f;
-        obj->unkA8 = 0.0f;
-        obj->unkAC = 0.075f;
+        obj = &gPlayerViewCameras[player][i];
+        obj->slotIndex = i;
+        obj->playerIndex = player;
+        obj->motionMode = 0;
+        obj->viewMode = 0;
+        obj->flags = 0;
+        setMat34Identity(obj->mtx.m);
+        obj->transitionDuration = 1.0f;
+        obj->anchorOffset.v.f[0] = 0.0f;
+        obj->anchorOffset.v.f[1] = 0.0f;
+        obj->anchorOffset.v.f[2] = 0.0f;
+        obj->anchorOffsetBase.f[0] = 0.0f;
+        obj->anchorOffsetBase.f[1] = 0.0f;
+        obj->anchorOffsetBase.f[2] = 0.0f;
+        obj->targetOffset.v.f[0] = 0.0f;
+        obj->targetOffset.v.f[1] = 0.0f;
+        obj->targetOffset.v.f[2] = 0.0f;
+        obj->targetOffsetBase.f[0] = 0.0f;
+        obj->targetOffsetBase.f[1] = 0.0f;
+        obj->targetOffsetBase.f[2] = 0.0f;
+        obj->pos.f[0] = 0.0f;
+        obj->pos.f[1] = 0.0f;
+        obj->pos.f[2] = 0.0f;
+        obj->angles.f[0] = 0.0f;
+        obj->angles.f[1] = 0.0f;
+        obj->angles.f[2] = 0.0f;
+        obj->anchorMtx = gIdentityMat4x3;
+        obj->targetMtx = gIdentityMat4x3;
+        obj->anglesSource = 0;
+        obj->followDistance = 0.0f;
+        obj->speed = 0.0f;
+        obj->maxSpeed = 0.0f;
+        obj->baseSpeed = 0.0f;
+        obj->transitionFrom = gPlayerViewCameras[0];
+        obj->transitionTo = gPlayerViewCameras[0];
+        obj->transitionTime = 0.0f;
+        obj->transitionDelay = 0.0f;
+        obj->lookYaw = 0.0f;
+        obj->orbitYawSpeed = 0.0f;
+        obj->lookPitch = 0.0f;
+        obj->followDistanceRate = 0.0f;
+        obj->lookYawLimit = 80.0f;
+        obj->lookPitchMin = -45.0f;
+        obj->lookPitchMax = 45.0f;
+        obj->lastDt = 0.033333335f;
+        obj->rollBlend = 0.0f;
+        obj->rollFollowScale = 0.075f;
         obj->unkB0 = 10.0f;
-        obj->unkEC = 0.0f;
-        obj->unkF4 = 0xFFFF;
-        obj->unkF0.f = 0.0f;
-        obj->unkB4 = 0.0f;
-        obj->unkB8 = 0.3515625f;
+        obj->timer = 0.0f;
+        obj->npcSlot = 0xFFFF;
+        obj->itemName.f = 0.0f;
+        obj->occludedTime = 0.0f;
+        obj->minGroundClearance = 0.3515625f;
     }
     for (i = 0; i < 4; i++) {
-        obj = &D_main_bss_80138930[arg0][i];
-        obj->unk08 = i;
-        obj->unk0C = arg0;
-        obj->unk02 = 0;
-        obj->unk04 = 0;
-        obj->unk00 = 0;
-        clearVec4QuadStruct(obj->unk28.m);
-        obj->unkC8 = 1.0f;
-        obj->unk58.v.f[0] = 0.0f;
-        obj->unk58.v.f[1] = 0.0f;
-        obj->unk58.v.f[2] = 0.0f;
-        obj->unk64.f[0] = 0.0f;
-        obj->unk64.f[1] = 0.0f;
-        obj->unk64.f[2] = 0.0f;
-        obj->unk78.v.f[0] = 0.0f;
-        obj->unk78.v.f[1] = 0.0f;
-        obj->unk78.v.f[2] = 0.0f;
-        obj->unk84.f[0] = 0.0f;
-        obj->unk84.f[1] = 0.0f;
-        obj->unk84.f[2] = 0.0f;
-        obj->unk10.f[0] = 0.0f;
-        obj->unk10.f[1] = 0.0f;
-        obj->unk10.f[2] = 0.0f;
-        obj->unk1C.f[0] = 0.0f;
-        obj->unk1C.f[1] = 0.0f;
-        obj->unk1C.f[2] = 0.0f;
-        obj->unk70 = D_main_8009EC14;
-        obj->unk74 = D_main_8009EC14;
-        obj->unk90 = 0;
-        obj->unk94 = 0.0f;
-        obj->unk98 = 0.0f;
-        obj->unk9C = 0.0f;
-        obj->unkA0 = 0.0f;
-        obj->unkBC = D_main_bss_80138268[0];
-        obj->unkC0 = D_main_bss_80138268[0];
-        obj->unkC4 = 0.0f;
-        obj->unkCC = 0.0f;
-        obj->unkD0 = 0.0f;
-        obj->unkD8 = 0.0f;
-        obj->unkE0 = 0.0f;
-        obj->unkDC = 0.0f;
-        obj->unkD4 = 80.0f;
-        obj->unkE4 = -45.0f;
-        obj->unkE8 = 45.0f;
-        obj->unkA4 = 0.033333335f;
-        obj->unkA8 = 0.0f;
-        obj->unkAC = 0.075f;
+        obj = &gPlayerAuxCameras[player][i];
+        obj->slotIndex = i;
+        obj->playerIndex = player;
+        obj->motionMode = 0;
+        obj->viewMode = 0;
+        obj->flags = 0;
+        setMat34Identity(obj->mtx.m);
+        obj->transitionDuration = 1.0f;
+        obj->anchorOffset.v.f[0] = 0.0f;
+        obj->anchorOffset.v.f[1] = 0.0f;
+        obj->anchorOffset.v.f[2] = 0.0f;
+        obj->anchorOffsetBase.f[0] = 0.0f;
+        obj->anchorOffsetBase.f[1] = 0.0f;
+        obj->anchorOffsetBase.f[2] = 0.0f;
+        obj->targetOffset.v.f[0] = 0.0f;
+        obj->targetOffset.v.f[1] = 0.0f;
+        obj->targetOffset.v.f[2] = 0.0f;
+        obj->targetOffsetBase.f[0] = 0.0f;
+        obj->targetOffsetBase.f[1] = 0.0f;
+        obj->targetOffsetBase.f[2] = 0.0f;
+        obj->pos.f[0] = 0.0f;
+        obj->pos.f[1] = 0.0f;
+        obj->pos.f[2] = 0.0f;
+        obj->angles.f[0] = 0.0f;
+        obj->angles.f[1] = 0.0f;
+        obj->angles.f[2] = 0.0f;
+        obj->anchorMtx = gIdentityMat4x3;
+        obj->targetMtx = gIdentityMat4x3;
+        obj->anglesSource = 0;
+        obj->followDistance = 0.0f;
+        obj->speed = 0.0f;
+        obj->maxSpeed = 0.0f;
+        obj->baseSpeed = 0.0f;
+        obj->transitionFrom = gPlayerViewCameras[0];
+        obj->transitionTo = gPlayerViewCameras[0];
+        obj->transitionTime = 0.0f;
+        obj->transitionDelay = 0.0f;
+        obj->lookYaw = 0.0f;
+        obj->orbitYawSpeed = 0.0f;
+        obj->lookPitch = 0.0f;
+        obj->followDistanceRate = 0.0f;
+        obj->lookYawLimit = 80.0f;
+        obj->lookPitchMin = -45.0f;
+        obj->lookPitchMax = 45.0f;
+        obj->lastDt = 0.033333335f;
+        obj->rollBlend = 0.0f;
+        obj->rollFollowScale = 0.075f;
         obj->unkB0 = 10.0f;
-        obj->unkEC = 0.0f;
-        obj->unkF4 = 0xFFFF;
-        obj->unk00 = 0x10;
-        obj->unkF0.f = 0.0f;
-        obj->unkB4 = 0.0f;
-        obj->unkB8 = 0.3515625f;
+        obj->timer = 0.0f;
+        obj->npcSlot = 0xFFFF;
+        obj->flags = 0x10;
+        obj->itemName.f = 0.0f;
+        obj->occludedTime = 0.0f;
+        obj->minGroundClearance = 0.3515625f;
     }
-    updateAudioListenerPosFromPlayer();
-    D_main_8009EBBC = 0;
-    D_main_8009EBC4 = 0xFFFF;
-    clearVec4QuadStruct((void *)&D_main_bss_80137A80);
+    resetAudioListenerPosition();
+    gCableCamActive = 0;
+    gNpcTrackCameraTarget = 0xFFFF;
+    setMat34Identity((void *)&gNpcTrackCameraEyeMtx);
 }
 
-void activateSceneNodeAndAudioListener(s32 arg0) {
+void transitionFromDropCamera(s32 player) {
     struct SceneViewSlot *node;
-    struct UnkEffectObject *a;
+    struct CameraObject *cam;
     struct SceneViewSlot *nodes;
 
-    a = &D_main_bss_80138268[arg0][5];
-    nodes = D_main_bss_80138D18;
-    a->unk00 |= 0x400;
-    node = &nodes[arg0];
-    node->camera = a;
-    updateEffectObjectOrientationQuat(node, a, 0.0f);
+    cam = &gPlayerViewCameras[player][5];
+    nodes = gSceneViewSlots;
+    cam->flags |= 0x400;
+    node = &nodes[player];
+    node->camera = cam;
+    updateCameraOrientation(node, cam, 0.0f);
     // needed to match: the same variable holds both objects (a second pointer variable ends up in s2)
-    a = &D_main_bss_80138268[arg0][gPlayers[arg0].inner.unk1C8];
-    startSceneNodeTransitionInline(arg0, node->camera,
-                                   a,
-                                   &gPlayers[arg0].inner.unk250, 1.0f, 1.0f);
+    cam = &gPlayerViewCameras[player][gPlayers[player].inner.viewIndex];
+    startSceneNodeTransitionInline(player, node->camera,
+                                   cam,
+                                   &gPlayers[player].inner.craftMatrix, 1.0f, 1.0f);
 }
 
-// One entry of a D_main_8009EB98 table: the starting state of one effect object.
+// One entry of a craftCameraDefTables table: the starting state of one effect object.
 struct UnkEffectPieceDef {
-    u16 unk00;
-    u16 unk02;
-    u16 unk04;
+    u16 viewMode;   /* -> obj->unk04 */
+    u16 motionMode; /* -> obj->unk02 */
+    u16 flags;      /* -> obj->unk00 */
     u16 pad06;
-    f32 unk08;
+    f32 speed;      /* -> obj->unk98, unk9C, unkA0 */
     f32 pos[3];
     f32 ang[3];
     f32 vel[3];
@@ -1547,278 +1553,278 @@ struct UnkEffectPieceDef {
 }; // size 0x3C
 
 
-// D_main_bss_8013800C[i] is gPlayers[i].inner.unk250 (0x254 bytes into gPlayers[i]). The draft below takes the
-// matrix, the player and unk250[12] all from gPlayers: CSE then derives the player from the matrix address and
-// unk250[12] from the player, as the target does. Its only difference is the name of the first %hi/%lo pair
-// (gPlayers+0x254 here, D_main_bss_8013800C in the target), which needs a reloc_addrs.txt entry.
+// gPlayerCraftMatrices[i] is gPlayers[i].inner.craftMatrix (0x254 bytes into gPlayers[i]). The draft below takes the
+// matrix, the player and craftMatrix[12] all from gPlayers: CSE then derives the player from the matrix address and
+// craftMatrix[12] from the player, as the target does. Its only difference is the name of the first %hi/%lo pair
+// (gPlayers+0x254 here, gPlayerCraftMatrices in the target), which needs a reloc_addrs.txt entry.
 
-void updateEffectObjectTransformPieces(struct UnkEffectPieceDef *def, s32 idx, void *unused, f32 scale, s32 unused2) {
+void setupPlayerViewCameras(struct UnkEffectPieceDef *def, s32 idx, void *unused, f32 scale, s32 unused2) {
     s32 row;
     f32 v[4];
     f32 w[4];
-    struct UnkEffectObject *obj;
+    struct CameraObject *obj;
     struct PlayerMtx *mtx;
     struct player_struct *pl;
     s32 i;
 
-    resetEffectObjectVecQuads(idx);
+    resetPlayerCameras(idx);
     for (i = 0, row = idx * 3; i < 6; def++, i++) {
-        // matching trick: the matrix and unk280 addresses in bytes (gPlayers + idx * size + 0x254 / 0x284), so gcc
-        // takes gPlayers+0x254 as the first base and derives the player and unk280 from it, as the target does
+        // matching trick: the matrix and craftAngles addresses in bytes (gPlayers + idx * size + 0x254 / 0x284), so gcc
+        // takes gPlayers+0x254 as the first base and derives the player and craftAngles from it, as the target does
         mtx = (struct PlayerMtx *)((u8 *)&gPlayers[idx] + 0x254);
         pl = &gPlayers[idx];
-        obj = &((struct UnkEffectObject (*)[2])D_main_bss_80138268)[row][i];
-        obj->unk04 = def->unk00;
-        obj->unk02 = def->unk02;
-        obj->unk00 = def->unk04;
-        obj->unk9C = def->unk08;
-        obj->unkA0 = def->unk08;
-        obj->unk98 = def->unk08;
-        scaleVec3ByScalar(obj->unk10.f, scale, def->pos);
-        obj->unk28.m[3][0] = obj->unk10.f[0];
-        obj->unk28.m[3][1] = obj->unk10.f[1];
-        obj->unk28.m[3][2] = obj->unk10.f[2];
-        scaleVec3ByScalar(obj->unk1C.f, scale, def->ang);
-        scaleVec3ByScalar(obj->unk58.v.f, scale, def->vel);
-        scaleVec3ByScalar(obj->unk64.f, scale, def->vel);
-        scaleVec3ByScalar(obj->unk78.v.f, scale, def->acc);
-        scaleVec3ByScalar(obj->unk84.f, scale, def->acc);
-        switch (obj->unk02) {
+        obj = &((struct CameraObject (*)[2])gPlayerViewCameras)[row][i];
+        obj->viewMode = def->viewMode;
+        obj->motionMode = def->motionMode;
+        obj->flags = def->flags;
+        obj->maxSpeed = def->speed;
+        obj->baseSpeed = def->speed;
+        obj->speed = def->speed;
+        scaleVec3ByScalar(obj->pos.f, scale, def->pos);
+        obj->mtx.m[3][0] = obj->pos.f[0];
+        obj->mtx.m[3][1] = obj->pos.f[1];
+        obj->mtx.m[3][2] = obj->pos.f[2];
+        scaleVec3ByScalar(obj->angles.f, scale, def->ang);
+        scaleVec3ByScalar(obj->anchorOffset.v.f, scale, def->vel);
+        scaleVec3ByScalar(obj->anchorOffsetBase.f, scale, def->vel);
+        scaleVec3ByScalar(obj->targetOffset.v.f, scale, def->acc);
+        scaleVec3ByScalar(obj->targetOffsetBase.f, scale, def->acc);
+        switch (obj->motionMode) {
             case 1:
-                obj->unk70 = mtx;
-                if (obj->unk04 != 3) {
-                    obj->unk74 = mtx;
+                obj->anchorMtx = mtx;
+                if (obj->viewMode != 3) {
+                    obj->targetMtx = mtx;
                 } else {
-                    obj->unk74 = NULL;
-                    obj->unkD4 = D_mission_overlay_8010A144[pl->inner.unk0B4].a;
-                    obj->unkE4 = D_mission_overlay_8010A144[pl->inner.unk0B4].b;
-                    obj->unkE8 = 5.0f;
+                    obj->targetMtx = NULL;
+                    obj->lookYawLimit = craftCockpitLookLimits[pl->inner.craftType].yawLimit;
+                    obj->lookPitchMin = craftCockpitLookLimits[pl->inner.craftType].pitchMin;
+                    obj->lookPitchMax = 5.0f;
                 }
-                obj->unk90 = (struct UnkEffVec3 *)((u8 *)&gPlayers[idx] + 0x284);
-                obj->unk28 = *(struct PlayerMtx *)obj->unk70;
-                *(struct UnkEffVec3 *)v = obj->unk58.v;
-                transformVec3ByMat34(obj->unk28.m, v, w);
-                obj->unk28.m[3][0] = w[0];
-                obj->unk28.m[3][1] = w[1];
-                obj->unk28.m[3][2] = w[2];
-                obj->unk10 = *(struct UnkEffVec3 *)w;
+                obj->anglesSource = (struct Vec3fCopy *)((u8 *)&gPlayers[idx] + 0x284);
+                obj->mtx = *(struct PlayerMtx *)obj->anchorMtx;
+                *(struct Vec3fCopy *)v = obj->anchorOffset.v;
+                transformVec3ByMat34(obj->mtx.m, v, w);
+                obj->mtx.m[3][0] = w[0];
+                obj->mtx.m[3][1] = w[1];
+                obj->mtx.m[3][2] = w[2];
+                obj->pos = *(struct Vec3fCopy *)w;
                 break;
             case 2:
             case 3:
-                if (obj->unk04 == 2) {
-                    obj->unk90 = (struct UnkEffVec3 *)((u8 *)&gPlayers[idx] + 0x284);
+                if (obj->viewMode == 2) {
+                    obj->anglesSource = (struct Vec3fCopy *)((u8 *)&gPlayers[idx] + 0x284);
                 }
-                obj->unk70 = mtx;
-                obj->unk74 = mtx;
-                obj->unk98 = obj->unk9C;
-                obj->unk28 = *mtx;
+                obj->anchorMtx = mtx;
+                obj->targetMtx = mtx;
+                obj->speed = obj->maxSpeed;
+                obj->mtx = *mtx;
                 scaleVec3ByScalar(v, 0.25f, def->pos);
-                transformVec3ByMat34(obj->unk28.m, v, w);
-                obj->unk28.m[3][0] = w[0];
-                obj->unk28.m[3][1] = w[1];
-                obj->unk28.m[3][2] = w[2];
-                obj->unk10 = *(struct UnkEffVec3 *)w;
+                transformVec3ByMat34(obj->mtx.m, v, w);
+                obj->mtx.m[3][0] = w[0];
+                obj->mtx.m[3][1] = w[1];
+                obj->mtx.m[3][2] = w[2];
+                obj->pos = *(struct Vec3fCopy *)w;
                 break;
             default:
-                obj->unk74 = D_main_8009EC14;
+                obj->targetMtx = gIdentityMat4x3;
                 break;
         }
-        switch (pl->inner.unk0B4) {
+        switch (pl->inner.craftType) {
             case 4:
-                obj->unkAC = 0.065f;
+                obj->rollFollowScale = 0.065f;
                 break;
             case 3:
-                obj->unkAC = 0.05f;
+                obj->rollFollowScale = 0.05f;
                 break;
             default:
-                obj->unkAC = 0.075f;
+                obj->rollFollowScale = 0.075f;
                 break;
         }
-        applyPlayerVehicleStateUpdate(obj);
+        keepCameraAboveTerrain(obj);
     }
-    activateSceneNodeAndAudioListener(idx);
-    updateAudioListenerPosFromPlayer();
-    D_main_8009EBBC = 0;
-    D_main_8009EBC4 = 0xFFFF;
-    clearVec4QuadStruct((void *)&D_main_bss_80137A80);
+    transitionFromDropCamera(idx);
+    resetAudioListenerPosition();
+    gCableCamActive = 0;
+    gNpcTrackCameraTarget = 0xFFFF;
+    setMat34Identity((void *)&gNpcTrackCameraEyeMtx);
 }
 
-void spawnRandomizedEffectBurst(struct inner_player_struct *arg0) {
-    struct UnkEffectObject *obj = &D_main_bss_80138A28[arg0->unk0B8].obj;
-    struct PlayerMtx *mtx = &D_main_bss_8013800C[arg0->unk0B8].mtx;
+void startCrashOrbitCamera(struct inner_player_struct *player) {
+    struct CameraObject *obj = &gCrashCameras[player->playerIndex].obj;
+    struct PlayerMtx *mtx = &gPlayerCraftMatrices[player->playerIndex].mtx;
     f32 v[3];
     f32 f;
     f32 g;
     f32 x;
-    struct UnkEffectObject *src;
+    struct CameraObject *src;
 
-    obj->unk02 = 0;
-    obj->unk04 = 0;
-    obj->unk00 = 0;
-    clearVec4QuadStruct(obj->unk28.m);
-    obj->unk70 = D_main_8009EC14;
-    obj->unk74 = D_main_8009EC14;
-    obj->unk58.v.f[0] = 0.0f;
-    obj->unk58.v.f[1] = 0.0f;
-    obj->unk58.v.f[2] = 0.0f;
-    obj->unk64.f[0] = 0.0f;
-    obj->unk64.f[1] = 0.0f;
-    obj->unk64.f[2] = 0.0f;
-    obj->unk78.v.f[0] = 0.0f;
-    obj->unk78.v.f[1] = 0.0f;
-    obj->unk78.v.f[2] = 0.0f;
-    obj->unk84.f[0] = 0.0f;
-    obj->unk84.f[1] = 0.0f;
-    obj->unk84.f[2] = 0.0f;
-    obj->unk10.f[0] = 0.0f;
-    obj->unk10.f[1] = 0.0f;
-    obj->unk10.f[2] = 0.0f;
-    obj->unk1C.f[0] = 0.0f;
-    obj->unk1C.f[1] = 0.0f;
-    obj->unk1C.f[2] = 0.0f;
-    obj->unk90 = 0;
-    obj->unk94 = 0.0f;
-    obj->unk98 = 0.0f;
-    obj->unk9C = 0.0f;
-    obj->unkA0 = 0.0f;
-    obj->unkBC = D_main_bss_80138268[0];
-    obj->unkC0 = D_main_bss_80138268[0];
-    obj->unkC4 = 0.0f;
-    obj->unkCC = 0.0f;
-    obj->unkD0 = 0.0f;
-    obj->unkD8 = 0.0f;
-    obj->unkE0 = 0.0f;
-    obj->unkC8 = 1.0f;
-    obj->unkDC = 0.0f;
-    obj->unkD4 = 80.0f;
-    obj->unkF4 = 0xFFFF;
-    obj->unkB8 = 0.3515625f;
-    obj->unkE4 = -45.0f;
-    obj->unkE8 = 45.0f;
-    obj->unkA4 = 0.033333335f;
-    obj->unkA8 = 0.0f;
-    obj->unkAC = 0.075f;
+    obj->motionMode = 0;
+    obj->viewMode = 0;
+    obj->flags = 0;
+    setMat34Identity(obj->mtx.m);
+    obj->anchorMtx = gIdentityMat4x3;
+    obj->targetMtx = gIdentityMat4x3;
+    obj->anchorOffset.v.f[0] = 0.0f;
+    obj->anchorOffset.v.f[1] = 0.0f;
+    obj->anchorOffset.v.f[2] = 0.0f;
+    obj->anchorOffsetBase.f[0] = 0.0f;
+    obj->anchorOffsetBase.f[1] = 0.0f;
+    obj->anchorOffsetBase.f[2] = 0.0f;
+    obj->targetOffset.v.f[0] = 0.0f;
+    obj->targetOffset.v.f[1] = 0.0f;
+    obj->targetOffset.v.f[2] = 0.0f;
+    obj->targetOffsetBase.f[0] = 0.0f;
+    obj->targetOffsetBase.f[1] = 0.0f;
+    obj->targetOffsetBase.f[2] = 0.0f;
+    obj->pos.f[0] = 0.0f;
+    obj->pos.f[1] = 0.0f;
+    obj->pos.f[2] = 0.0f;
+    obj->angles.f[0] = 0.0f;
+    obj->angles.f[1] = 0.0f;
+    obj->angles.f[2] = 0.0f;
+    obj->anglesSource = 0;
+    obj->followDistance = 0.0f;
+    obj->speed = 0.0f;
+    obj->maxSpeed = 0.0f;
+    obj->baseSpeed = 0.0f;
+    obj->transitionFrom = gPlayerViewCameras[0];
+    obj->transitionTo = gPlayerViewCameras[0];
+    obj->transitionTime = 0.0f;
+    obj->transitionDelay = 0.0f;
+    obj->lookYaw = 0.0f;
+    obj->orbitYawSpeed = 0.0f;
+    obj->lookPitch = 0.0f;
+    obj->transitionDuration = 1.0f;
+    obj->followDistanceRate = 0.0f;
+    obj->lookYawLimit = 80.0f;
+    obj->npcSlot = 0xFFFF;
+    obj->minGroundClearance = 0.3515625f;
+    obj->lookPitchMin = -45.0f;
+    obj->lookPitchMax = 45.0f;
+    obj->lastDt = 0.033333335f;
+    obj->rollBlend = 0.0f;
+    obj->rollFollowScale = 0.075f;
     obj->unkB0 = 10.0f;
-    obj->unkEC = 0.0f;
-    obj->unkF0.f = 0.0f;
-    obj->unkB4 = 0.0f;
-    obj->unk00 = 0x53;
-    obj->unk94 = 1.0f;
-    obj->unkB8 = 1.5f;
+    obj->timer = 0.0f;
+    obj->itemName.f = 0.0f;
+    obj->occludedTime = 0.0f;
+    obj->flags = 0x53;
+    obj->followDistance = 1.0f;
+    obj->minGroundClearance = 1.5f;
     // v is written but never read; the target does these stores.
     v[0] = mtx->m[0][2];
     v[1] = mtx->m[1][2];
     v[2] = mtx->m[2][2];
-    obj->unk02 = 2;
-    obj->unk04 = 0;
-    obj->unk9C = 0.0f;
-    obj->unk98 = 0.0f;
+    obj->motionMode = 2;
+    obj->viewMode = 0;
+    obj->maxSpeed = 0.0f;
+    obj->speed = 0.0f;
     x = ((f32)(rand() & 0x7F) - 64.0f) / 6.4f;
     f = fabsfAsm(x);
     f = f + 10.0f;
-    obj->unkDC = 0.0f;
-    obj->unkAC = 0.075f;
-    obj->unk94 = f * 0.25f;
+    obj->followDistanceRate = 0.0f;
+    obj->rollFollowScale = 0.075f;
+    obj->followDistance = f * 0.25f;
     x = ((f32)(rand() & 0x7F) - 64.0f) / 0.17777778f;
     g = fabsfAsm(x);
-    obj->unkD0 = g;
-    obj->unkD8 = 0.0f;
+    obj->lookYaw = g;
+    obj->orbitYawSpeed = 0.0f;
     x = ((f32)(rand() & 0x7F) - 64.0f) / 1.0666667f;
     g = fabsfAsm(x);
-    obj->unkE0 = g;
-    obj->unk58.v.f[0] = 0.0f;
-    obj->unk58.v.f[1] = 0.0f;
-    obj->unk58.v.f[2] = 0.0f;
-    obj->unk64 = obj->unk58.v;
-    src = D_main_bss_80138D18[arg0->unk0B8].camera;
-    obj->unk28 = src->unk28;
-    obj->unk10.f[0] = obj->unk28.m[3][0];
-    obj->unk10.f[1] = obj->unk28.m[3][1];
-    obj->unk10.f[2] = obj->unk28.m[3][2];
-    applyPlayerVehicleStateUpdate(obj);
-    obj->unk70 = mtx;
-    obj->unk74 = mtx;
-    obj->unk78.v.f[0] = 0.0f;
-    obj->unk78.v.f[1] = 0.0f;
-    obj->unk78.v.f[2] = 0.0f;
-    obj->unk84.f[0] = 0.0f;
-    obj->unk84.f[1] = 0.0f;
-    obj->unk84.f[2] = 0.0f;
-    rotateObjectMatrixAboutStoredAxis(obj, 0.033333335f);
-    releaseEffectObjectNpcSlotsVariant(arg0->unk0B8, 1, 0);
+    obj->lookPitch = g;
+    obj->anchorOffset.v.f[0] = 0.0f;
+    obj->anchorOffset.v.f[1] = 0.0f;
+    obj->anchorOffset.v.f[2] = 0.0f;
+    obj->anchorOffsetBase = obj->anchorOffset.v;
+    src = gSceneViewSlots[player->playerIndex].camera;
+    obj->mtx = src->mtx;
+    obj->pos.f[0] = obj->mtx.m[3][0];
+    obj->pos.f[1] = obj->mtx.m[3][1];
+    obj->pos.f[2] = obj->mtx.m[3][2];
+    keepCameraAboveTerrain(obj);
+    obj->anchorMtx = mtx;
+    obj->targetMtx = mtx;
+    obj->targetOffset.v.f[0] = 0.0f;
+    obj->targetOffset.v.f[1] = 0.0f;
+    obj->targetOffset.v.f[2] = 0.0f;
+    obj->targetOffsetBase.f[0] = 0.0f;
+    obj->targetOffsetBase.f[1] = 0.0f;
+    obj->targetOffsetBase.f[2] = 0.0f;
+    orbitCameraAroundTarget(obj, 0.033333335f);
+    switchToPlayerAuxCamera(player->playerIndex, 1, 0);
 }
 
-void spawnScatteredDebrisParticles(struct inner_player_struct *arg0) {
+void startCrashCameraRandomView(struct inner_player_struct *player) {
     f32 v[3];
     f32 pos[3];
     f32 tmp[3];
     f32 q[4];
-    struct UnkEffectObject *obj;
+    struct CameraObject *obj;
     struct PlayerMtx *mtx;
-    struct UnkEffectObject *cur;
+    struct CameraObject *cur;
     u16 type;
     f32 x;
 
-    if (D_main_bss_80138D18[arg0->unk0B8].camera->unk04 == 3 && (rand() & 3)) {
+    if (gSceneViewSlots[player->playerIndex].camera->viewMode == 3 && (rand() & 3)) {
         return;
     }
-    obj = &D_main_bss_80138A28[arg0->unk0B8].obj;
-    mtx = &D_main_bss_8013800C[arg0->unk0B8].mtx;
-    obj->unk02 = 0;
-    obj->unk04 = 0;
-    obj->unk00 = 0;
-    clearVec4QuadStruct(obj->unk28.m);
-    obj->unk70 = D_main_8009EC14;
-    obj->unk74 = D_main_8009EC14;
-    obj->unk58.v.f[0] = 0.0f;
-    obj->unk58.v.f[1] = 0.0f;
-    obj->unk58.v.f[2] = 0.0f;
-    obj->unk64.f[0] = 0.0f;
-    obj->unk64.f[1] = 0.0f;
-    obj->unk64.f[2] = 0.0f;
-    obj->unk78.v.f[0] = 0.0f;
-    obj->unk78.v.f[1] = 0.0f;
-    obj->unk78.v.f[2] = 0.0f;
-    obj->unk84.f[0] = 0.0f;
-    obj->unk84.f[1] = 0.0f;
-    obj->unk84.f[2] = 0.0f;
-    obj->unk10.f[0] = 0.0f;
-    obj->unk10.f[1] = 0.0f;
-    obj->unk10.f[2] = 0.0f;
-    obj->unk1C.f[0] = 0.0f;
-    obj->unk1C.f[1] = 0.0f;
-    obj->unk1C.f[2] = 0.0f;
-    obj->unk90 = 0;
-    obj->unk94 = 0.0f;
-    obj->unk98 = 0.0f;
-    obj->unk9C = 0.0f;
-    obj->unkA0 = 0.0f;
-    obj->unkBC = D_main_bss_80138268[0];
-    obj->unkC0 = D_main_bss_80138268[0];
-    obj->unkC4 = 0.0f;
-    obj->unkCC = 0.0f;
-    obj->unkD0 = 0.0f;
-    obj->unkD8 = 0.0f;
-    obj->unkE0 = 0.0f;
-    obj->unkC8 = 1.0f;
-    obj->unkDC = 0.0f;
-    obj->unkD4 = 80.0f;
-    obj->unkE4 = -45.0f;
-    obj->unkE8 = 45.0f;
-    obj->unkA4 = 0.033333335f;
-    obj->unkA8 = 0.0f;
-    obj->unkAC = 0.075f;
+    obj = &gCrashCameras[player->playerIndex].obj;
+    mtx = &gPlayerCraftMatrices[player->playerIndex].mtx;
+    obj->motionMode = 0;
+    obj->viewMode = 0;
+    obj->flags = 0;
+    setMat34Identity(obj->mtx.m);
+    obj->anchorMtx = gIdentityMat4x3;
+    obj->targetMtx = gIdentityMat4x3;
+    obj->anchorOffset.v.f[0] = 0.0f;
+    obj->anchorOffset.v.f[1] = 0.0f;
+    obj->anchorOffset.v.f[2] = 0.0f;
+    obj->anchorOffsetBase.f[0] = 0.0f;
+    obj->anchorOffsetBase.f[1] = 0.0f;
+    obj->anchorOffsetBase.f[2] = 0.0f;
+    obj->targetOffset.v.f[0] = 0.0f;
+    obj->targetOffset.v.f[1] = 0.0f;
+    obj->targetOffset.v.f[2] = 0.0f;
+    obj->targetOffsetBase.f[0] = 0.0f;
+    obj->targetOffsetBase.f[1] = 0.0f;
+    obj->targetOffsetBase.f[2] = 0.0f;
+    obj->pos.f[0] = 0.0f;
+    obj->pos.f[1] = 0.0f;
+    obj->pos.f[2] = 0.0f;
+    obj->angles.f[0] = 0.0f;
+    obj->angles.f[1] = 0.0f;
+    obj->angles.f[2] = 0.0f;
+    obj->anglesSource = 0;
+    obj->followDistance = 0.0f;
+    obj->speed = 0.0f;
+    obj->maxSpeed = 0.0f;
+    obj->baseSpeed = 0.0f;
+    obj->transitionFrom = gPlayerViewCameras[0];
+    obj->transitionTo = gPlayerViewCameras[0];
+    obj->transitionTime = 0.0f;
+    obj->transitionDelay = 0.0f;
+    obj->lookYaw = 0.0f;
+    obj->orbitYawSpeed = 0.0f;
+    obj->lookPitch = 0.0f;
+    obj->transitionDuration = 1.0f;
+    obj->followDistanceRate = 0.0f;
+    obj->lookYawLimit = 80.0f;
+    obj->lookPitchMin = -45.0f;
+    obj->lookPitchMax = 45.0f;
+    obj->lastDt = 0.033333335f;
+    obj->rollBlend = 0.0f;
+    obj->rollFollowScale = 0.075f;
     obj->unkB0 = 10.0f;
-    obj->unkEC = 0.0f;
-    obj->unkF4 = 0xFFFF;
-    obj->unkF0.f = 0.0f;
-    obj->unkB4 = 0.0f;
-    obj->unkB8 = 0.3515625f;
-    obj->unk00 |= 0x53;
-    obj->unk94 = 1.0f;
-    obj->unkB8 = 1.5f;
+    obj->timer = 0.0f;
+    obj->npcSlot = 0xFFFF;
+    obj->itemName.f = 0.0f;
+    obj->occludedTime = 0.0f;
+    obj->minGroundClearance = 0.3515625f;
+    obj->flags |= 0x53;
+    obj->followDistance = 1.0f;
+    obj->minGroundClearance = 1.5f;
     type = rand() & 3;
-    if (D_main_bss_80138D18[arg0->unk0B8].camera->unk04 == 2) {
+    if (gSceneViewSlots[player->playerIndex].camera->viewMode == 2) {
         type = 3;
     }
     v[0] = mtx->m[0][2];
@@ -1827,16 +1833,16 @@ void spawnScatteredDebrisParticles(struct inner_player_struct *arg0) {
     switch (type) {
     case 0:
     default:
-        obj->unk02 = 2;
-        obj->unk04 = 0;
-        obj->unk00 |= 0x48;
-        obj->unk28 = *mtx;
-        obj->unk78.v.f[0] = 0.0f;
-        obj->unk78.v.f[1] = 0.0f;
-        obj->unk78.v.f[2] = 0.0f;
+        obj->motionMode = 2;
+        obj->viewMode = 0;
+        obj->flags |= 0x48;
+        obj->mtx = *mtx;
+        obj->targetOffset.v.f[0] = 0.0f;
+        obj->targetOffset.v.f[1] = 0.0f;
+        obj->targetOffset.v.f[2] = 0.0f;
         v[1] = 0.0f;
-        clampVec3ToUnitIfLongerThan(v);
-        scaleVec3ByScalar(tmp, arg0->unk0CC[7] + arg0->unk0CC[7], v);
+        normalizeVec3IfNonZero(v);
+        scaleVec3ByScalar(tmp, player->flightParams[7] + player->flightParams[7], v);
         pos[0] = mtx->m[3][0];
         pos[1] = mtx->m[3][1];
         pos[2] = mtx->m[3][2];
@@ -1845,132 +1851,132 @@ void spawnScatteredDebrisParticles(struct inner_player_struct *arg0) {
         pos[2] = tmp[2] + pos[2];
         quatFromCardinalAxis(q, 1, ((f32)(rand() & 0x7F) - 64.0f) / 0.7111111f);
         v[1] = 0.0f;
-        clampVec3ToUnitIfLongerThan(v);
+        normalizeVec3IfNonZero(v);
         scaleVec3ByScalar(v, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) + 1.0f, v);
         rotateVec3ByQuat(q, v, tmp);
         pos[0] = tmp[0] + pos[0];
         pos[1] = tmp[1] + pos[1];
         pos[2] = tmp[2] + pos[2];
-        obj->unk28.m[3][0] = pos[0];
-        obj->unk28.m[3][1] = pos[1];
-        obj->unk28.m[3][2] = pos[2];
-        applyPlayerVehicleStateUpdate(obj);
+        obj->mtx.m[3][0] = pos[0];
+        obj->mtx.m[3][1] = pos[1];
+        obj->mtx.m[3][2] = pos[2];
+        keepCameraAboveTerrain(obj);
         break;
     case 1:
-        obj->unk02 = 2;
-        obj->unk04 = 4;
-        obj->unk94 = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 6.4f) + 10.0f) * 0.25f;
-        obj->unkDC = -0.125f;
-        obj->unkD0 = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 0.17777778f);
+        obj->motionMode = 2;
+        obj->viewMode = 4;
+        obj->followDistance = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 6.4f) + 10.0f) * 0.25f;
+        obj->followDistanceRate = -0.125f;
+        obj->lookYaw = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 0.17777778f);
         if (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) < 0.5f) {
-            obj->unkD8 = 45.0f;
+            obj->orbitYawSpeed = 45.0f;
         } else {
-            obj->unkD8 = -45.0f;
+            obj->orbitYawSpeed = -45.0f;
         }
-        obj->unk58.v.f[0] = 0.0f;
-        obj->unk58.v.f[1] = 0.0f;
-        obj->unk58.v.f[2] = 0.0f;
-        obj->unkE0 = 45.0f;
-        cur = D_main_bss_80138D18[arg0->unk0B8].camera;
-        obj->unk28 = cur->unk28;
+        obj->anchorOffset.v.f[0] = 0.0f;
+        obj->anchorOffset.v.f[1] = 0.0f;
+        obj->anchorOffset.v.f[2] = 0.0f;
+        obj->lookPitch = 45.0f;
+        cur = gSceneViewSlots[player->playerIndex].camera;
+        obj->mtx = cur->mtx;
         break;
     case 2:
-        obj->unk02 = 2;
-        obj->unk04 = 4;
-        obj->unk9C = 5.0f;
-        obj->unk98 = 5.0f;
-        obj->unk94 = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 6.4f) + 10.0f) * 0.25f;
-        obj->unkDC = 0.0f;
-        obj->unkAC = 0.075f;
-        obj->unk00 |= 0x40;
-        obj->unkD0 = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 0.17777778f);
-        obj->unkD8 = 0.0f;
+        obj->motionMode = 2;
+        obj->viewMode = 4;
+        obj->maxSpeed = 5.0f;
+        obj->speed = 5.0f;
+        obj->followDistance = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 6.4f) + 10.0f) * 0.25f;
+        obj->followDistanceRate = 0.0f;
+        obj->rollFollowScale = 0.075f;
+        obj->flags |= 0x40;
+        obj->lookYaw = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 0.17777778f);
+        obj->orbitYawSpeed = 0.0f;
         if (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) < 0.5f) {
-            obj->unkD0 = -obj->unkD0;
+            obj->lookYaw = -obj->lookYaw;
         }
-        obj->unkE0 = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 1.0666667f);
-        obj->unk58.v.f[0] = 0.0f;
-        obj->unk58.v.f[1] = 0.0f;
-        obj->unk58.v.f[2] = 0.0f;
-        cur = D_main_bss_80138D18[arg0->unk0B8].camera;
-        obj->unk28 = cur->unk28;
+        obj->lookPitch = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 1.0666667f);
+        obj->anchorOffset.v.f[0] = 0.0f;
+        obj->anchorOffset.v.f[1] = 0.0f;
+        obj->anchorOffset.v.f[2] = 0.0f;
+        cur = gSceneViewSlots[player->playerIndex].camera;
+        obj->mtx = cur->mtx;
         break;
     case 3:
-        obj->unk02 = 3;
-        obj->unk04 = 1;
-        obj->unkDC = 0.0f;
-        obj->unk9C = 6.0f;
-        obj->unk98 = 6.0f;
-        obj->unk94 = 0.625f;
+        obj->motionMode = 3;
+        obj->viewMode = 1;
+        obj->followDistanceRate = 0.0f;
+        obj->maxSpeed = 6.0f;
+        obj->speed = 6.0f;
+        obj->followDistance = 0.625f;
         x = ((f32)(rand() & 0x7F) - 64.0f) / 21.333334f * 0.25f;
-        obj->unk58.v.f[1] = -0.375f;
-        obj->unk58.v.f[2] = -0.75f;
-        obj->unkAC = 0.05f;
-        obj->unk58.v.f[0] = x;
-        cur = D_main_bss_80138D18[arg0->unk0B8].camera;
-        obj->unk28 = cur->unk28;
+        obj->anchorOffset.v.f[1] = -0.375f;
+        obj->anchorOffset.v.f[2] = -0.75f;
+        obj->rollFollowScale = 0.05f;
+        obj->anchorOffset.v.f[0] = x;
+        cur = gSceneViewSlots[player->playerIndex].camera;
+        obj->mtx = cur->mtx;
         break;
     }
     // TODO(revisit): identical-arms trick, needed to match.
     // Three identical arms: after reload jump2 cross-jumps them and deletes both branches, but the load of the
     // node's type stays (the target has it, unused, before the unk10 copy).
-    switch (D_main_bss_80138D18[arg0->unk0B8].camera->unk04) {
+    switch (gSceneViewSlots[player->playerIndex].camera->viewMode) {
     case 3:
-        obj->unk10.f[0] = obj->unk28.m[3][0];
-        obj->unk10.f[1] = obj->unk28.m[3][1];
-        obj->unk10.f[2] = obj->unk28.m[3][2];
+        obj->pos.f[0] = obj->mtx.m[3][0];
+        obj->pos.f[1] = obj->mtx.m[3][1];
+        obj->pos.f[2] = obj->mtx.m[3][2];
         break;
     case 2:
-        obj->unk10.f[0] = obj->unk28.m[3][0];
-        obj->unk10.f[1] = obj->unk28.m[3][1];
-        obj->unk10.f[2] = obj->unk28.m[3][2];
+        obj->pos.f[0] = obj->mtx.m[3][0];
+        obj->pos.f[1] = obj->mtx.m[3][1];
+        obj->pos.f[2] = obj->mtx.m[3][2];
         break;
     default:
-        obj->unk10.f[0] = obj->unk28.m[3][0];
-        obj->unk10.f[1] = obj->unk28.m[3][1];
-        obj->unk10.f[2] = obj->unk28.m[3][2];
+        obj->pos.f[0] = obj->mtx.m[3][0];
+        obj->pos.f[1] = obj->mtx.m[3][1];
+        obj->pos.f[2] = obj->mtx.m[3][2];
     }
-    obj->unk64 = obj->unk58.v;
-    applyPlayerVehicleStateUpdate(obj);
-    obj->unk70 = mtx;
-    obj->unk74 = mtx;
-    obj->unk78.v.f[0] = 0.0f;
-    obj->unk78.v.f[1] = 0.0f;
-    obj->unk78.v.f[2] = 0.0f;
-    obj->unk84.f[0] = 0.0f;
-    obj->unk84.f[1] = 0.0f;
-    obj->unk84.f[2] = 0.0f;
-    obj->unk90 = 0;
-    obj->unkA4 = 0.0f;
-    obj->unkB8 = 0.3515625f;
-    obj->unkA0 = obj->unk9C;
-    releaseEffectObjectNpcSlotsVariant(arg0->unk0B8, 1, 0);
+    obj->anchorOffsetBase = obj->anchorOffset.v;
+    keepCameraAboveTerrain(obj);
+    obj->anchorMtx = mtx;
+    obj->targetMtx = mtx;
+    obj->targetOffset.v.f[0] = 0.0f;
+    obj->targetOffset.v.f[1] = 0.0f;
+    obj->targetOffset.v.f[2] = 0.0f;
+    obj->targetOffsetBase.f[0] = 0.0f;
+    obj->targetOffsetBase.f[1] = 0.0f;
+    obj->targetOffsetBase.f[2] = 0.0f;
+    obj->anglesSource = 0;
+    obj->lastDt = 0.0f;
+    obj->minGroundClearance = 0.3515625f;
+    obj->baseSpeed = obj->maxSpeed;
+    switchToPlayerAuxCamera(player->playerIndex, 1, 0);
 }
 
-// The second argument is never read, but initEffectObjectDefaults passes one in a1.
-void submitActiveEffectObjectRender(s32 idx, f32 unused) {
+// The second argument is never read, but startNpcTrackCamera passes one in a1.
+void updateNpcTrackCameraEye(s32 idx, f32 unused) {
     f32 p[3];
     f32 q[3];
     f32 r[3];
-    struct UnkEffectObject *obj;
+    struct CameraObject *obj;
 
-    if (D_main_8009EBBC == 0) {
-        obj = &D_main_bss_80138C18[idx].obj;
-        if (obj->unk00 & 1) {
-            *(struct PlayerMtx *)obj->unk70 = D_main_bss_8013800C[idx].mtx;
+    if (gCableCamActive == 0) {
+        obj = &gNpcTrackCameras[idx].obj;
+        if (obj->flags & 1) {
+            *(struct PlayerMtx *)obj->anchorMtx = gPlayerCraftMatrices[idx].mtx;
             p[0] = 0;
             p[1] = -1.0f;
             p[2] = 0.75f;
-            transformVec3ByMat34(obj->unk70, p, p);
-            q[0] = ((struct PlayerMtx *)obj->unk74)->m[3][0];
-            q[1] = ((struct PlayerMtx *)obj->unk74)->m[3][1];
-            q[2] = ((struct PlayerMtx *)obj->unk74)->m[3][2];
+            transformVec3ByMat34(obj->anchorMtx, p, p);
+            q[0] = ((struct PlayerMtx *)obj->targetMtx)->m[3][0];
+            q[1] = ((struct PlayerMtx *)obj->targetMtx)->m[3][1];
+            q[2] = ((struct PlayerMtx *)obj->targetMtx)->m[3][2];
             p[0] = p[0] - q[0];
             p[1] = p[1] - q[1];
             p[2] = p[2] - q[2];
-            *(struct UnkEffVec3 *)r = *(struct UnkEffVec3 *)p;
+            *(struct Vec3fCopy *)r = *(struct Vec3fCopy *)p;
             r[1] = 0;
-            clampVec3ToUnitIfLongerThan(r);
+            normalizeVec3IfNonZero(r);
             scaleVec3ByScalar(r, 2.0f, r);
             r[0] = p[0] + r[0];
             r[1] = p[1] + r[1];
@@ -1978,137 +1984,137 @@ void submitActiveEffectObjectRender(s32 idx, f32 unused) {
             p[0] = q[0] + r[0];
             p[1] = q[1] + r[1];
             p[2] = q[2] + r[2];
-            D_main_bss_80137A80.pos.f[0] = p[0];
-            D_main_bss_80137A80.pos.f[2] = p[2];
+            gNpcTrackCameraEyeMtx.pos.f[0] = p[0];
+            gNpcTrackCameraEyeMtx.pos.f[2] = p[2];
             p[1] = p[1] - 0.25f;
-            D_main_bss_80137A80.pos.f[1] = p[1];
+            gNpcTrackCameraEyeMtx.pos.f[1] = p[1];
         }
     }
 }
 
-void initEffectObjectDefaults(s32 arg0, u16 arg1) {
-    struct UnkEffectObject *obj;
+void startNpcTrackCamera(s32 player, u16 npcIndex) {
+    struct CameraObject *obj;
     struct PlayerMtx *mtx;
     u8 *ctx;
-    struct UnkEffectObject *cur;
+    struct CameraObject *cur;
 
-    obj = &D_main_bss_80138C18[arg0].obj;
-    mtx = &obj->unk28;
-    obj->unk02 = 0;
-    obj->unk04 = 0;
-    obj->unk00 = 0;
-    clearVec4QuadStruct(mtx->m);
-    obj->unk70 = D_main_8009EC14;
-    obj->unk74 = D_main_8009EC14;
-    obj->unkBC = D_main_bss_80138268[0];
-    obj->unkC0 = D_main_bss_80138268[0];
-    obj->unk58.v.f[0] = 0.0f;
-    obj->unk58.v.f[1] = 0.0f;
-    obj->unk58.v.f[2] = 0.0f;
-    obj->unk64.f[0] = 0.0f;
-    obj->unk64.f[1] = 0.0f;
-    obj->unk64.f[2] = 0.0f;
-    obj->unk78.v.f[0] = 0.0f;
-    obj->unk78.v.f[1] = 0.0f;
-    obj->unk78.v.f[2] = 0.0f;
-    obj->unk84.f[0] = 0.0f;
-    obj->unk84.f[1] = 0.0f;
-    obj->unk84.f[2] = 0.0f;
-    obj->unk10.f[0] = 0.0f;
-    obj->unk10.f[1] = 0.0f;
-    obj->unk10.f[2] = 0.0f;
-    obj->unk1C.f[0] = 0.0f;
-    obj->unk1C.f[1] = 0.0f;
-    obj->unk1C.f[2] = 0.0f;
-    obj->unk90 = 0;
-    obj->unk94 = 0.0f;
-    obj->unk98 = 0.0f;
-    obj->unk9C = 0.0f;
-    obj->unkA0 = 0.0f;
-    obj->unkC4 = 0.0f;
-    obj->unkCC = 0.0f;
-    obj->unkD0 = 0.0f;
-    obj->unkD8 = 0.0f;
-    obj->unkE0 = 0.0f;
-    obj->unkC8 = 1.0f;
-    obj->unkDC = 0.0f;
-    obj->unkD4 = 80.0f;
-    obj->unkE4 = -45.0f;
-    obj->unkE8 = 45.0f;
-    obj->unkA4 = 0.033333335f;
-    obj->unkA8 = 0.0f;
-    obj->unkAC = 0.075f;
+    obj = &gNpcTrackCameras[player].obj;
+    mtx = &obj->mtx;
+    obj->motionMode = 0;
+    obj->viewMode = 0;
+    obj->flags = 0;
+    setMat34Identity(mtx->m);
+    obj->anchorMtx = gIdentityMat4x3;
+    obj->targetMtx = gIdentityMat4x3;
+    obj->transitionFrom = gPlayerViewCameras[0];
+    obj->transitionTo = gPlayerViewCameras[0];
+    obj->anchorOffset.v.f[0] = 0.0f;
+    obj->anchorOffset.v.f[1] = 0.0f;
+    obj->anchorOffset.v.f[2] = 0.0f;
+    obj->anchorOffsetBase.f[0] = 0.0f;
+    obj->anchorOffsetBase.f[1] = 0.0f;
+    obj->anchorOffsetBase.f[2] = 0.0f;
+    obj->targetOffset.v.f[0] = 0.0f;
+    obj->targetOffset.v.f[1] = 0.0f;
+    obj->targetOffset.v.f[2] = 0.0f;
+    obj->targetOffsetBase.f[0] = 0.0f;
+    obj->targetOffsetBase.f[1] = 0.0f;
+    obj->targetOffsetBase.f[2] = 0.0f;
+    obj->pos.f[0] = 0.0f;
+    obj->pos.f[1] = 0.0f;
+    obj->pos.f[2] = 0.0f;
+    obj->angles.f[0] = 0.0f;
+    obj->angles.f[1] = 0.0f;
+    obj->angles.f[2] = 0.0f;
+    obj->anglesSource = 0;
+    obj->followDistance = 0.0f;
+    obj->speed = 0.0f;
+    obj->maxSpeed = 0.0f;
+    obj->baseSpeed = 0.0f;
+    obj->transitionTime = 0.0f;
+    obj->transitionDelay = 0.0f;
+    obj->lookYaw = 0.0f;
+    obj->orbitYawSpeed = 0.0f;
+    obj->lookPitch = 0.0f;
+    obj->transitionDuration = 1.0f;
+    obj->followDistanceRate = 0.0f;
+    obj->lookYawLimit = 80.0f;
+    obj->lookPitchMin = -45.0f;
+    obj->lookPitchMax = 45.0f;
+    obj->lastDt = 0.033333335f;
+    obj->rollBlend = 0.0f;
+    obj->rollFollowScale = 0.075f;
     obj->unkB0 = 10.0f;
-    obj->unkEC = 0.0f;
-    obj->unkF4 = 0xFFFF;
-    obj->unkF0.f = 0.0f;
-    obj->unkB4 = 0.0f;
-    obj->unkB8 = 0.3515625f;
-    ctx = (u8 *)getNpcContextByIndex(arg1)->unk0C;
+    obj->timer = 0.0f;
+    obj->npcSlot = 0xFFFF;
+    obj->itemName.f = 0.0f;
+    obj->occludedTime = 0.0f;
+    obj->minGroundClearance = 0.3515625f;
+    ctx = (u8 *)getNpcContextByIndex(npcIndex)->mesh;
     if (ctx != NULL) {
         f32 z = 0.0f;
 
-        obj->unkF4 = findFreeNpcSlotByKey(0xFFFF, arg1);
-        obj->unk00 = 0x13;
-        obj->unk74 = ctx + 0x28;
-        obj->unk70 = &D_main_bss_80137A80;
-        D_main_8009EBBC = 0;
+        obj->npcSlot = createNpcReference(0xFFFF, npcIndex);
+        obj->flags = 0x13;
+        obj->targetMtx = ctx + 0x28;
+        obj->anchorMtx = &gNpcTrackCameraEyeMtx;
+        gCableCamActive = 0;
         // +0.0f is stored through the union's integer view: with float stores gcc reuses the register that holds
         // z, which the target does not.
-        obj->unk58.bits[0] = 0;
-        obj->unk58.bits[1] = 0;
-        obj->unk58.bits[2] = 0;
-        obj->unk64 = obj->unk58.v;
-        obj->unk78.bits[0] = 0;
-        obj->unk78.bits[2] = 0;
-        D_main_8009EBC4 = arg1;
-        obj->unk78.v.f[1] = -7.5f;
-        obj->unk84 = obj->unk78.v;
-        obj->unk90 = 0;
-        obj->unkA8 = z;
-        obj->unkA4 = z;
-        obj->unkEC = z;
-        submitActiveEffectObjectRender(arg0, z);
-        obj->unk02 = 3;
-        obj->unk04 = 1;
-        obj->unkDC = z;
-        obj->unk98 = z;
-        obj->unkB8 = 0.3515625f;
-        obj->unk94 = 0.5f;
-        obj->unk9C = 3.5f;
-        obj->unkA0 = 3.5f;
-        *mtx = D_main_bss_80138D18[arg0].camera->unk28;
-        computeAngleToTargetFromTransform(obj->unk28.m, (f32 *)&obj->unk10, (f32 *)&obj->unk1C);
-        cur = D_main_bss_80138D18[arg0].camera;
-        if (cur->unk02 == 4) {
-            releaseEffectObjectNpcSlotsVariant(arg0, 3, 1);
+        obj->anchorOffset.bits[0] = 0;
+        obj->anchorOffset.bits[1] = 0;
+        obj->anchorOffset.bits[2] = 0;
+        obj->anchorOffsetBase = obj->anchorOffset.v;
+        obj->targetOffset.bits[0] = 0;
+        obj->targetOffset.bits[2] = 0;
+        gNpcTrackCameraTarget = npcIndex;
+        obj->targetOffset.v.f[1] = -7.5f;
+        obj->targetOffsetBase = obj->targetOffset.v;
+        obj->anglesSource = 0;
+        obj->rollBlend = z;
+        obj->lastDt = z;
+        obj->timer = z;
+        updateNpcTrackCameraEye(player, z);
+        obj->motionMode = 3;
+        obj->viewMode = 1;
+        obj->followDistanceRate = z;
+        obj->speed = z;
+        obj->minGroundClearance = 0.3515625f;
+        obj->followDistance = 0.5f;
+        obj->maxSpeed = 3.5f;
+        obj->baseSpeed = 3.5f;
+        *mtx = gSceneViewSlots[player].camera->mtx;
+        extractPosAndAnglesFromTransform(obj->mtx.m, (f32 *)&obj->pos, (f32 *)&obj->angles);
+        cur = gSceneViewSlots[player].camera;
+        if (cur->motionMode == 4) {
+            switchToPlayerAuxCamera(player, 3, 1);
             return;
         }
         // Re-reading unk04 here (rather than passing cur) gives the target's register copy.
-        startSceneNodeTransitionInline(arg0, D_main_bss_80138D18[arg0].camera, obj, NULL,
+        startSceneNodeTransitionInline(player, gSceneViewSlots[player].camera, obj, NULL,
                                        1.0f, 0.0f);
     }
 }
 
-void spawnEffectObjectAtNpc(s32 arg0, struct UnkEffectObject *arg1) {
+void placeCameraNearTrackedNpc(s32 player, struct CameraObject *cam) {
     f32 v[3];
     f32 x;
     u8 *ctx;
-    struct UnkEffectObject *cur;
+    struct CameraObject *cur;
 
-    cur = D_main_bss_80138D18[arg0].camera;
-    if ((cur->unk00 & 0x10) && cur->unk08 != 3) {
-        D_main_8009EBBC = 0;
+    cur = gSceneViewSlots[player].camera;
+    if ((cur->flags & 0x10) && cur->slotIndex != 3) {
+        gCableCamActive = 0;
         return;
     }
-    *arg1 = *D_main_bss_80138D18[arg0].camera;
-    D_main_bss_80138D18[arg0].camera->unkF4 = 0xFFFF;
-    arg1->unk08 = 2;
-    arg1->unk02 = 2;
-    arg1->unk04 = 0;
-    arg1->unkEC = 7.0f;
-    arg1->unk98 = 0.0f;
-    arg1->unk9C = 0.0f;
+    *cam = *gSceneViewSlots[player].camera;
+    gSceneViewSlots[player].camera->npcSlot = 0xFFFF;
+    cam->slotIndex = 2;
+    cam->motionMode = 2;
+    cam->viewMode = 0;
+    cam->timer = 7.0f;
+    cam->speed = 0.0f;
+    cam->maxSpeed = 0.0f;
     if (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) > 0.5f) {
         x = 37.5f;
         if (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) > 0.5f) {
@@ -2117,9 +2123,9 @@ void spawnEffectObjectAtNpc(s32 arg0, struct UnkEffectObject *arg1) {
         v[0] = x;
         v[1] = -100.0f;
         v[2] = 150.0f;
-        arg1->unk78.v.f[0] = 0.0f;
-        arg1->unk78.v.f[1] = 0.0f;
-        arg1->unk78.v.f[2] = 0.0f;
+        cam->targetOffset.v.f[0] = 0.0f;
+        cam->targetOffset.v.f[1] = 0.0f;
+        cam->targetOffset.v.f[2] = 0.0f;
     } else {
         x = 50.0f;
         if (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.015625f) > 0.5f) {
@@ -2128,23 +2134,23 @@ void spawnEffectObjectAtNpc(s32 arg0, struct UnkEffectObject *arg1) {
         v[0] = x;
         v[1] = 0.0f;
         v[2] = 112.5f;
-        arg1->unk78.v.f[0] = 0.0f;
-        arg1->unk78.v.f[1] = -12.5f;
-        arg1->unk78.v.f[2] = 50.0f;
+        cam->targetOffset.v.f[0] = 0.0f;
+        cam->targetOffset.v.f[1] = -12.5f;
+        cam->targetOffset.v.f[2] = 50.0f;
     }
-    if ((u16)D_main_8009EBC4 != 0xFFFF) {
-        ctx = (u8 *)getNpcContextByIndex(D_main_8009EBC4)->unk0C;
+    if ((u16)gNpcTrackCameraTarget != 0xFFFF) {
+        ctx = (u8 *)getNpcContextByIndex(gNpcTrackCameraTarget)->mesh;
         if (ctx != NULL) {
-            arg1->unk00 = 0x33;
-            arg1->unk74 = ctx + 0x28;
-            transformVec3ByMat34((void *)(ctx + 0x28), v, arg1->unk10.f);
-            arg1->unk84 = arg1->unk78.v;
-            arg1->unk70 = NULL;
-            arg1->unk90 = 0;
-            arg1->unk28.m[3][0] = arg1->unk10.f[0];
-            arg1->unk28.m[3][1] = arg1->unk10.f[1];
-            arg1->unk28.m[3][2] = arg1->unk10.f[2];
-            applyPlayerVehicleStateUpdate(arg1);
+            cam->flags = 0x33;
+            cam->targetMtx = ctx + 0x28;
+            transformVec3ByMat34((void *)(ctx + 0x28), v, cam->pos.f);
+            cam->targetOffsetBase = cam->targetOffset.v;
+            cam->anchorMtx = NULL;
+            cam->anglesSource = 0;
+            cam->mtx.m[3][0] = cam->pos.f[0];
+            cam->mtx.m[3][1] = cam->pos.f[1];
+            cam->mtx.m[3][2] = cam->pos.f[2];
+            keepCameraAboveTerrain(cam);
         }
     }
 }
@@ -2156,25 +2162,25 @@ struct UnkLevelDatItem {
     u8 pad02[4];
     u16 npc;
     u8 pad08[8];
-    struct UnkEffVec3 pos;
+    struct Vec3fCopy pos;
     f32 rot[3];
     u8 pad28[0x38];
-    f32 unk60;
+    f32 timer; /* camera countdown (obj->unkEC) */
     s32 targetOffset;
     s32 nameOffset;
 };
 
 extern struct {
-    struct UnkEffectObject obj;
+    struct CameraObject obj;
     u8 padF8[0x3E0 - 0xF8];
-} D_main_bss_80138B20[];
+} gLevelDatCameras[];
 void resetHudInstancesAndUnbindNpcs(void);
 
-void initEffectObjectFromLevelData(s32 arg0, char *arg1) {
+void startLevelDatCamera(s32 player, char *itemName) {
     f32 angles[3];
     struct UnkLevelDatItem *item;
     struct UnkLevelDatItem *item2;
-    struct UnkEffectObject *obj;
+    struct CameraObject *obj;
     struct PlayerMtx *mtx;
     char *name;
     u16 npc;
@@ -2182,126 +2188,126 @@ void initEffectObjectFromLevelData(s32 arg0, char *arg1) {
 
     resetHudInstancesAndUnbindNpcs();
     if (D_8010CA20 == 0 || D_8010CA20 == 7) {
-        obj = &D_main_bss_80138B20[arg0].obj;
-        if (D_main_bss_80138D18[arg0].camera->unk00 & 0x20) {
-            D_main_8009EBBC = 0;
+        obj = &gLevelDatCameras[player].obj;
+        if (gSceneViewSlots[player].camera->flags & 0x20) {
+            gCableCamActive = 0;
         }
-        mtx = &obj->unk28;
-        obj->unk02 = 0;
-        obj->unk04 = 0;
-        obj->unk00 = 0;
-        clearVec4QuadStruct(mtx->m);
-        obj->unk70 = D_main_8009EC14;
-        obj->unk74 = D_main_8009EC14;
-        obj->unkBC = D_main_bss_80138268[0];
-        obj->unkC0 = D_main_bss_80138268[0];
-        obj->unk58.v.f[0] = 0.0f;
-        obj->unk58.v.f[1] = 0.0f;
-        obj->unk58.v.f[2] = 0.0f;
-        obj->unk64.f[0] = 0.0f;
-        obj->unk64.f[1] = 0.0f;
-        obj->unk64.f[2] = 0.0f;
-        obj->unk78.v.f[0] = 0.0f;
-        obj->unk78.v.f[1] = 0.0f;
-        obj->unk78.v.f[2] = 0.0f;
-        obj->unk84.f[0] = 0.0f;
-        obj->unk84.f[1] = 0.0f;
-        obj->unk84.f[2] = 0.0f;
-        obj->unk10.f[0] = 0.0f;
-        obj->unk10.f[1] = 0.0f;
-        obj->unk10.f[2] = 0.0f;
-        obj->unk1C.f[0] = 0.0f;
-        obj->unk1C.f[1] = 0.0f;
-        obj->unk1C.f[2] = 0.0f;
-        obj->unk90 = 0;
-        obj->unk94 = 0.0f;
-        obj->unk98 = 0.0f;
-        obj->unk9C = 0.0f;
-        obj->unkA0 = 0.0f;
-        obj->unkC4 = 0.0f;
-        obj->unkCC = 0.0f;
-        obj->unkD0 = 0.0f;
-        obj->unkD8 = 0.0f;
-        obj->unkE0 = 0.0f;
-        obj->unkC8 = 1.0f;
-        obj->unkDC = 0.0f;
-        obj->unkD4 = 80.0f;
-        obj->unkE4 = -45.0f;
-        obj->unkE8 = 45.0f;
-        obj->unkA4 = 0.033333335f;
-        obj->unkA8 = 0.0f;
-        obj->unkAC = 0.075f;
+        mtx = &obj->mtx;
+        obj->motionMode = 0;
+        obj->viewMode = 0;
+        obj->flags = 0;
+        setMat34Identity(mtx->m);
+        obj->anchorMtx = gIdentityMat4x3;
+        obj->targetMtx = gIdentityMat4x3;
+        obj->transitionFrom = gPlayerViewCameras[0];
+        obj->transitionTo = gPlayerViewCameras[0];
+        obj->anchorOffset.v.f[0] = 0.0f;
+        obj->anchorOffset.v.f[1] = 0.0f;
+        obj->anchorOffset.v.f[2] = 0.0f;
+        obj->anchorOffsetBase.f[0] = 0.0f;
+        obj->anchorOffsetBase.f[1] = 0.0f;
+        obj->anchorOffsetBase.f[2] = 0.0f;
+        obj->targetOffset.v.f[0] = 0.0f;
+        obj->targetOffset.v.f[1] = 0.0f;
+        obj->targetOffset.v.f[2] = 0.0f;
+        obj->targetOffsetBase.f[0] = 0.0f;
+        obj->targetOffsetBase.f[1] = 0.0f;
+        obj->targetOffsetBase.f[2] = 0.0f;
+        obj->pos.f[0] = 0.0f;
+        obj->pos.f[1] = 0.0f;
+        obj->pos.f[2] = 0.0f;
+        obj->angles.f[0] = 0.0f;
+        obj->angles.f[1] = 0.0f;
+        obj->angles.f[2] = 0.0f;
+        obj->anglesSource = 0;
+        obj->followDistance = 0.0f;
+        obj->speed = 0.0f;
+        obj->maxSpeed = 0.0f;
+        obj->baseSpeed = 0.0f;
+        obj->transitionTime = 0.0f;
+        obj->transitionDelay = 0.0f;
+        obj->lookYaw = 0.0f;
+        obj->orbitYawSpeed = 0.0f;
+        obj->lookPitch = 0.0f;
+        obj->transitionDuration = 1.0f;
+        obj->followDistanceRate = 0.0f;
+        obj->lookYawLimit = 80.0f;
+        obj->lookPitchMin = -45.0f;
+        obj->lookPitchMax = 45.0f;
+        obj->lastDt = 0.033333335f;
+        obj->rollBlend = 0.0f;
+        obj->rollFollowScale = 0.075f;
         obj->unkB0 = 10.0f;
-        obj->unkEC = 0.0f;
-        obj->unkF4 = 0xFFFF;
-        obj->unkF0.f = 0.0f;
-        obj->unkB4 = 0.0f;
-        obj->unk00 = 0x33;
-        obj->unkB8 = 0.3515625f;
-        if (D_main_8009EBBC == 0) {
-            item = getLevelDatItemByName(arg1);
-            obj->unk10 = item->pos;
+        obj->timer = 0.0f;
+        obj->npcSlot = 0xFFFF;
+        obj->itemName.f = 0.0f;
+        obj->occludedTime = 0.0f;
+        obj->flags = 0x33;
+        obj->minGroundClearance = 0.3515625f;
+        if (gCableCamActive == 0) {
+            item = getLevelDatItemByName(itemName);
+            obj->pos = item->pos;
             buildTransformMatrixFromEulerAngles(mtx->m, 0.0f, 0.0f, 0.0f);
-            composeRotationMatrixSlot0(mtx->m, item->rot[0]);
-            composeRotationMatrixSlot1(mtx->m, item->rot[1]);
-            composeRotationMatrixSlot2(mtx->m, item->rot[2]);
-            obj->unk28.m[3][0] = obj->unk10.f[0];
-            obj->unk28.m[3][1] = obj->unk10.f[1];
-            obj->unk28.m[3][2] = obj->unk10.f[2];
-            computeAngleToTargetFromTransform(mtx->m, angles, obj->unk1C.f);
-            applyPlayerVehicleStateUpdate(obj);
-            obj->unkEC = item->unk60;
+            rotateMat34X(mtx->m, item->rot[0]);
+            rotateMat34Y(mtx->m, item->rot[1]);
+            rotateMat34Z(mtx->m, item->rot[2]);
+            obj->mtx.m[3][0] = obj->pos.f[0];
+            obj->mtx.m[3][1] = obj->pos.f[1];
+            obj->mtx.m[3][2] = obj->pos.f[2];
+            extractPosAndAnglesFromTransform(mtx->m, angles, obj->angles.f);
+            keepCameraAboveTerrain(obj);
+            obj->timer = item->timer;
             name = (char *)(item->targetOffset + (s32)item);
             if (name[0] != '-') {
                 item2 = getLevelDatItemByName(name);
                 if (item2 != NULL) {
                     npc = item2->npc;
                     if (npc != 0xFFFF) {
-                        ctx = (u8 *)getNpcContextByIndex(npc)->unk0C;
+                        ctx = (u8 *)getNpcContextByIndex(npc)->mesh;
                         if (ctx != NULL) {
-                            obj->unk74 = ctx + 0x28;
-                            obj->unk58.v.f[0] = 0.0f;
-                            obj->unk58.v.f[1] = 0.0f;
-                            obj->unk58.v.f[2] = 0.0f;
-                            obj->unk78.v.f[0] = 0.0f;
-                            obj->unk78.v.f[1] = 0.0f;
-                            obj->unk78.v.f[2] = 0.0f;
-                            obj->unk84.f[0] = 0.0f;
-                            obj->unk84.f[1] = 0.0f;
-                            obj->unk84.f[2] = 0.0f;
-                            obj->unk02 = 2;
-                            obj->unk04 = 0;
-                            obj->unkF4 = findFreeNpcSlotByKey(0xFFFF, npc);
+                            obj->targetMtx = ctx + 0x28;
+                            obj->anchorOffset.v.f[0] = 0.0f;
+                            obj->anchorOffset.v.f[1] = 0.0f;
+                            obj->anchorOffset.v.f[2] = 0.0f;
+                            obj->targetOffset.v.f[0] = 0.0f;
+                            obj->targetOffset.v.f[1] = 0.0f;
+                            obj->targetOffset.v.f[2] = 0.0f;
+                            obj->targetOffsetBase.f[0] = 0.0f;
+                            obj->targetOffsetBase.f[1] = 0.0f;
+                            obj->targetOffsetBase.f[2] = 0.0f;
+                            obj->motionMode = 2;
+                            obj->viewMode = 0;
+                            obj->npcSlot = createNpcReference(0xFFFF, npc);
                         }
                     }
                 }
             }
         } else {
-            spawnEffectObjectAtNpc(arg0, obj);
+            placeCameraNearTrackedNpc(player, obj);
         }
-        releaseEffectObjectNpcSlotsVariant(arg0, 2, 0);
-        obj->unkF0.name = arg1;
+        switchToPlayerAuxCamera(player, 2, 0);
+        obj->itemName.name = itemName;
     }
 }
 
 
-void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
+void finishLevelDatCamera(s32 player, char *itemName) {
     struct UnkLevelDatItem *item2;
-    struct UnkEffectObject *cur;
+    struct CameraObject *cur;
     struct inner_player_struct *p;
     struct UnkLevelDatItem *item;
     char *name;
     s32 flags;
     f32 z;
 
-    p = (struct inner_player_struct *)((u8 *)&gPlayers[0].inner + arg0 * sizeof(struct player_struct));
-    cur = D_main_bss_80138D18[arg0].camera;
-    if (cur->unkF4 != 0xFFFF) {
-        destroyNpcSlotChain(cur->unkF4);
-        cur->unkF4 = 0xFFFF;
+    p = (struct inner_player_struct *)((u8 *)&gPlayers[0].inner + player * sizeof(struct player_struct));
+    cur = gSceneViewSlots[player].camera;
+    if (cur->npcSlot != 0xFFFF) {
+        destroyNpcSlotChain(cur->npcSlot);
+        cur->npcSlot = 0xFFFF;
     }
-    if (arg1 != NULL) {
-        item = getLevelDatItemByName(arg1);
+    if (itemName != NULL) {
+        item = getLevelDatItemByName(itemName);
         name = (char *)(item->nameOffset + (s32)item);
         if (name[0] != '-' && name[0] != 0) {
             item2 = getLevelDatItemByName(name);
@@ -2331,7 +2337,7 @@ void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
                 loadPlayerStartPosition(p, 0);
                 break;
             case 0x26:
-                D_main_8009EC10 = name;
+                gCutsceneCameraItemName = name;
                 D_8010C9E0 |= 0x40;
                 return;
             }
@@ -2340,20 +2346,20 @@ void destroyEffectObjectAndAssets(s32 arg0, char *arg1) {
     D_8010C9E0 |= 0x80;
 }
 
-void deactivateEffectObject(s32 idx) {
-    struct UnkEffectObject *obj;
+void resetPlayerViewCamerasForCraft(s32 idx) {
+    struct CameraObject *obj;
 
-    D_main_bss_80138D18[idx].camera->unk00 &= ~1;
-    obj = D_main_bss_80138D18[idx].camera;
-    if (obj->unkF4 != 0xFFFF) {
-        destroyNpcSlotChain(obj->unkF4);
-        obj->unkF4 = 0xFFFF;
+    gSceneViewSlots[idx].camera->flags &= ~1;
+    obj = gSceneViewSlots[idx].camera;
+    if (obj->npcSlot != 0xFFFF) {
+        destroyNpcSlotChain(obj->npcSlot);
+        obj->npcSlot = 0xFFFF;
     }
-    updateEffectObjectTransformPieces(D_main_8009EB98[gPlayers[idx].inner.unk0B4], idx, (u8 *)&gPlayers[0].inner.frame + idx * sizeof(struct player_struct),
-                                      0.046875f, gPlayers[idx].inner.unk1C8);
+    setupPlayerViewCameras(craftCameraDefTables[gPlayers[idx].inner.craftType], idx, (u8 *)&gPlayers[0].inner.frame + idx * sizeof(struct player_struct),
+                                      0.046875f, gPlayers[idx].inner.viewIndex);
 }
 
-void refreshEffectObjectCamerasAndState(void) {
+void renderSceneViewSlots(void) {
     struct PlayerMtx save;
     struct SceneViewSlot *node;
     s32 i;
@@ -2366,7 +2372,7 @@ void refreshEffectObjectCamerasAndState(void) {
     f32 b;
 
     for (i = 0; i < 1; i++) {
-        node = &D_main_bss_80138D18[i];
+        node = &gSceneViewSlots[i];
         if (node->active == 0) {
             continue;
         }
@@ -2381,10 +2387,10 @@ void refreshEffectObjectCamerasAndState(void) {
         } else {
             p = &node->layers[4];
         }
-        setActiveRenderListPtr(p);
+        setClearRectList(p);
         p = (void *)1;
     done:
-        setRenderStateFlagByteOne((s32)p);
+        setClearEnabled((s32)p);
         camp = &node->cam.scene;
         cam = node->cam.scene;
         node->cam.scene = node->layers[0];
@@ -2393,12 +2399,12 @@ void refreshEffectObjectCamerasAndState(void) {
         node->cam.lateList = node->cam.earlyList = 0;
         setupCameraMatrices((struct CameraSetup *)camp);
         initRenderStateArrays();
-        setRenderStateFlagByteOne(0);
+        setClearEnabled(0);
         node->cam.scene = node->layers[1];
         node->cam.lateList = node->cam.earlyList = 0;
         setupCameraMatrices((struct CameraSetup *)camp);
         initRenderStateArrays();
-        setRenderStateFlagByteOne(0);
+        setClearEnabled(0);
         node->cam.scene = cam;
         setupCameraMatrices((struct CameraSetup *)camp);
         node->cam.scene = node->layers[2];
@@ -2406,14 +2412,14 @@ void refreshEffectObjectCamerasAndState(void) {
             initRenderStateArrays();
             a = node->cam.nearPlane;
             b = node->cam.farPlane;
-            getConfigFloatPair(&node->cam.nearPlane, &node->cam.farPlane);
-            setRenderStateFlagByteOne(1);
-            setRenderStateFlagByteThree(0);
-            setRenderStateFlagByteTwo(1);
-            setActiveRenderListPtr(NULL);
+            getCockpitClipPlanes(&node->cam.nearPlane, &node->cam.farPlane);
+            setClearEnabled(1);
+            setClearColorEnabled(0);
+            setClearDepth(1);
+            setClearRectList(NULL);
             setupCameraMatrices((struct CameraSetup *)camp);
-            setRenderStateFlagByteThree(1);
-            setRenderStateFlagByteOne(0);
+            setClearColorEnabled(1);
+            setClearEnabled(0);
             node->cam.nearPlane = a;
             node->cam.farPlane = b;
         }
@@ -2422,14 +2428,14 @@ void refreshEffectObjectCamerasAndState(void) {
         node->cam.earlyList = s14;
         node->cam.scene = node->layers[3];
         save = node->cam.mtx;
-        clearVec4QuadStruct((void *)&node->cam.mtx);
+        setMat34Identity((void *)&node->cam.mtx);
         setupCameraMatrices((struct CameraSetup *)&node->cam.scene);
         node->cam.mtx = save;
     }
 }
 
-void dispatchEffectObjectBehavior(s32 arg0, s32 arg1, void *arg2) {
-    updateEffectObjectTransformPieces(D_main_8009EB98[arg1], arg0, arg2, 0.046875f, gPlayers[arg0].inner.unk1C8);
+void setupPlayerViewCamerasByCraft(s32 player, s32 craftType, void *frame) {
+    setupPlayerViewCameras(craftCameraDefTables[craftType], player, frame, 0.046875f, gPlayers[player].inner.viewIndex);
 }
 
 struct UnkSceneShakeState {
@@ -2455,8 +2461,8 @@ extern s32 D_8010CA20;
 extern struct UnkStickXY D_8010BDD8[];
 extern u16 D_8010BE1E;
 extern u16 D_8010BE38;
-extern u16 D_main_bss_8013957C;
-extern s32 D_main_8009EBC0;
+extern u16 gNpcCategoryHeadCollidables;
+extern s32 gCableCamItemName;
 extern struct UnkSceneShakeState D_main_bss_80137D08[][2];
 
 struct UnkSceneVec3Words {
@@ -2465,77 +2471,77 @@ struct UnkSceneVec3Words {
 
 struct UnkSceneRegistrant {
     u8 pad00[0xC];
-    s32 unkC;
+    s32 playerIndex;
     u8 pad10[0x18];
-    u8 unk28[0x30];
+    u8 mtx[0x30];
 };
 
 struct UnkTransformNode {
     u8 pad00[0x10];
-    struct UnkSceneVec3Words unk10;
-    struct UnkSceneVec3Words unk1C;
-    u8 unk28[0x30];
+    struct UnkSceneVec3Words pos;
+    struct UnkSceneVec3Words angles;
+    u8 mtx[0x30];
 };
 
-static inline void registerSceneNodeInline(u8 *arg0, struct UnkSceneRegistrant *arg1) {
-    if (D_main_bss_80138260 == 1) {
-        D_main_bss_80138894->camera = (struct UnkEffectObject *)arg1;
+static inline void registerSceneNodeInline(u8 *camBlock, struct UnkSceneRegistrant *camera) {
+    if (gUseActiveViewSlot == 1) {
+        gActiveViewSlot->camera = (struct CameraObject *)camera;
     } else {
-        D_main_bss_80138D18[arg1->unkC].camera = (struct UnkEffectObject *)arg1;
+        gSceneViewSlots[camera->playerIndex].camera = (struct CameraObject *)camera;
     }
-    mat3x3InverseInto((void *)(arg0 + 0x2C), (void *)arg1->unk28);
+    mat3x3InverseInto((void *)(camBlock + 0x2C), (void *)camera->mtx);
 }
 
-void registerSceneNodeAndInvertRotation(u8 *arg0, struct UnkSceneRegistrant *arg1) {
-    if (D_main_bss_80138260 == 1) {
-        D_main_bss_80138894->camera = (struct UnkEffectObject *)arg1;
+void setViewCameraAndInvertRotation(u8 *camBlock, struct UnkSceneRegistrant *camera) {
+    if (gUseActiveViewSlot == 1) {
+        gActiveViewSlot->camera = (struct CameraObject *)camera;
     } else {
-        D_main_bss_80138D18[arg1->unkC].camera = (struct UnkEffectObject *)arg1;
+        gSceneViewSlots[camera->playerIndex].camera = (struct CameraObject *)camera;
     }
-    mat3x3InverseInto((void *)(arg0 + 0x2C), (void *)arg1->unk28);
+    mat3x3InverseInto((void *)(camBlock + 0x2C), (void *)camera->mtx);
 }
 
-void initTransformNodeFromVectors(struct UnkTransformNode *arg0, struct UnkSceneVec3Words *arg1, struct UnkSceneVec3Words *arg2) {
-    buildOrientationFromPosAndAngles((void *)arg0->unk28, (f32 *)arg1, (f32 *)arg2);
-    arg0->unk10 = *arg1;
-    arg0->unk1C = *arg2;
+void initTransformNodeFromVectors(struct UnkTransformNode *node, struct UnkSceneVec3Words *pos, struct UnkSceneVec3Words *angles) {
+    buildOrientationFromPosAndAngles((void *)node->mtx, (f32 *)pos, (f32 *)angles);
+    node->pos = *pos;
+    node->angles = *angles;
 }
 
-// The argument types for `arg0` and `arg1` are almost certainly wrong, but function isn't called anywhere so who cares
-void computeAimAnglesFromObjectPositions(Mat4x3 arg0, Mat4x3 arg1, Vec3f arg2, f32 arg3) {
-    Vec3f sp10;
-    f32 temp_fa0;
-    f32 temp_ft1;
-    f32 temp_fv0;
+// The argument types for `from` and `to` are almost certainly wrong, but function isn't called anywhere so who cares
+void computeAimAnglesFromObjectPositions(Mat4x3 from, Mat4x3 to, Vec3f angles, f32 roll) {
+    Vec3f dir;
+    f32 unused;
+    f32 len;
+    f32 inv;
 
-    sp10[0] = arg1[3][0] - arg0[3][0];
-    sp10[1] = arg1[3][1] - arg0[3][1];
-    sp10[2] = arg1[3][2] - arg0[3][2];
-    temp_ft1 = vec3Length(sp10);
-    arg2[2] = arg3;
-    if (temp_ft1 > 0.0001f) {
-        temp_fv0 = 1.0f / temp_ft1;
-        sp10[0] = temp_fv0 * sp10[0];
-        sp10[1] = temp_fv0 * sp10[1];
-        sp10[2] = temp_fv0 * sp10[2];
-        arg2[1] = RADIAN_TO_DEGREE_F(sinfApprox(sp10[1]));
-        arg2[0] = RADIAN_TO_DEGREE_F(atan2Approx(-sp10[0], sp10[2]));
+    dir[0] = to[3][0] - from[3][0];
+    dir[1] = to[3][1] - from[3][1];
+    dir[2] = to[3][2] - from[3][2];
+    len = vec3Length(dir);
+    angles[2] = roll;
+    if (len > 0.0001f) {
+        inv = 1.0f / len;
+        dir[0] = inv * dir[0];
+        dir[1] = inv * dir[1];
+        dir[2] = inv * dir[2];
+        angles[1] = RADIAN_TO_DEGREE_F(asinfApprox(dir[1]));
+        angles[0] = RADIAN_TO_DEGREE_F(atan2Approx(-dir[0], dir[2]));
     }
 }
 
-void setupSceneNodeTransitionBetweenNodes(s32 idx, struct UnkEffectObject *a, struct UnkEffectObject *b, void *arg3,
-                                          f32 arg4, f32 arg5) {
-    startSceneNodeTransitionInline(idx, a, b, arg3, arg4, arg5);
+void startCameraTransition(s32 idx, struct CameraObject *from, struct CameraObject *to, void *lookTarget,
+                                          f32 duration, f32 delay) {
+    startSceneNodeTransitionInline(idx, from, to, lookTarget, duration, delay);
 }
 
-void requestCinematicNodeEvent(s32 arg0) {
-    struct UnkEffectObject *state;
+void requestCableCam(s32 player) {
+    struct CameraObject *cur;
 
     if (D_8010CA20 == 0) {
-        state = D_main_bss_80138D18[arg0].camera;
-        if (!(state->unk00 & 0x10) || state->unk08 == 3) {
-            D_main_8009EBBC = 1;
-            D_main_8009EC10 = (char *)D_main_8009EBC0;
+        cur = gSceneViewSlots[player].camera;
+        if (!(cur->flags & 0x10) || cur->slotIndex == 3) {
+            gCableCamActive = 1;
+            gCutsceneCameraItemName = (char *)gCableCamItemName;
             D_8010C9E0 |= 0x40;
         }
     }
@@ -2565,12 +2571,12 @@ void resetSceneNodeShakeStateArray(void) {
     }
 }
 
-void clearSceneNodeMotionFields(void) {
+void clearSceneViewLists(void) {
     struct SceneViewSlot *node;
     s32 i;
 
-    if (D_main_bss_80138260 == 1) {
-        node = D_main_bss_80138894;
+    if (gUseActiveViewSlot == 1) {
+        node = gActiveViewSlot;
         node->cam.scene = 0;
         node->cam.earlyList = 0;
         node->cam.lateList = 0;
@@ -2580,7 +2586,7 @@ void clearSceneNodeMotionFields(void) {
         node->layers[0] = 0;
     } else {
         for (i = 0; i < 1; i++) {
-            node = &D_main_bss_80138D18[i];
+            node = &gSceneViewSlots[i];
             node->cam.scene = 0;
             node->cam.earlyList = 0;
             node->cam.lateList = 0;
@@ -2592,39 +2598,39 @@ void clearSceneNodeMotionFields(void) {
     }
 }
 
-void refreshAllSceneNodeInverseTransforms(f32 dt) {
+void updateCamerasAndViewMatrices(f32 dt) {
     struct SceneViewSlot *node;
     s32 i;
 
-    destroyEffectObjectTypeNpcSlots(dt);
+    updateSceneViewCameras(dt);
     for (i = 0; i < 1; i++) {
-        node = &D_main_bss_80138D18[i];
+        node = &gSceneViewSlots[i];
         if (node->active != 0) {
             registerSceneNodeInline((u8 *)&node->cam.scene, (struct UnkSceneRegistrant *)node->camera);
         }
     }
 }
 
-// The argument types for `arg0` and `arg1` are probably wrong, but this function is unused so who cares
-void computeAimAnglesFromPoints(Vec3f arg0, Vec3f arg1, Vec3f arg2, f32 arg3) {
-    Vec3f sp10;
-    f32 temp_fv0;
-    f32 temp_fv0_2;
-    f32 temp_fv0_3;
+// The argument types for `from` and `to` are probably wrong, but this function is unused so who cares
+void computeAimAnglesFromPoints(Vec3f from, Vec3f to, Vec3f angles, f32 roll) {
+    Vec3f dir;
+    f32 len;
+    f32 inv;
+    f32 pitch;
 
-    sp10[0] = arg1[0] - arg0[0];
-    sp10[1] = arg1[1] - arg0[1];
-    sp10[2] = arg1[2] - arg0[2];
-    temp_fv0 = vec3Length(sp10);
-    if (temp_fv0 > 0.0001f) {
-        temp_fv0_2 = 1.0f / temp_fv0;
-        sp10[0] = temp_fv0_2 * sp10[0];
-        sp10[1] = temp_fv0_2 * sp10[1];
-        sp10[2] = temp_fv0_2 * sp10[2];
-        temp_fv0_3 = RADIAN_TO_DEGREE_F(sinfApprox(sp10[1]));
-        arg2[2] = arg3;
-        arg2[1] = temp_fv0_3;
-        arg2[0] = RADIAN_TO_DEGREE_F(atan2Approx(-sp10[0], sp10[2]));
+    dir[0] = to[0] - from[0];
+    dir[1] = to[1] - from[1];
+    dir[2] = to[2] - from[2];
+    len = vec3Length(dir);
+    if (len > 0.0001f) {
+        inv = 1.0f / len;
+        dir[0] = inv * dir[0];
+        dir[1] = inv * dir[1];
+        dir[2] = inv * dir[2];
+        pitch = RADIAN_TO_DEGREE_F(asinfApprox(dir[1]));
+        angles[2] = roll;
+        angles[1] = pitch;
+        angles[0] = RADIAN_TO_DEGREE_F(atan2Approx(-dir[0], dir[2]));
     }
 }
 

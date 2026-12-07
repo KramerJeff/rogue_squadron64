@@ -5,11 +5,11 @@
 
 s32  lv6_checkComplexObjectives(f32 dt);
 s32  lv6_initializeObjectTracking(void);
-s32  lv6_8010443C(void);
+s32  lv6_handlePlayerRespawn(void);
 s32  lv6_calculateFriendliesSaved(void);
-void func_mission_overlay_8010444C(void);
-void func_mission_overlay_8010447C(void);
-void func_mission_overlay_80104498(void);
-void func_mission_overlay_801044B4(void);
+void lv6_playScannersFirstVoice(void);
+void lv6_playNearScannersVoice(void);
+void lv6_playBombUpgradeVoice(void);
+void lv6_playLevelSettingsMusic(void);
 
 #endif

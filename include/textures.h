@@ -50,21 +50,21 @@ struct partial_image_header {
     struct rgba transparency_color; /* 0x8 */
 }; // size 0xC
 
-struct some_texture_context {
+struct TextureContext {
     u16 width;                          /* 0x00 */
     u16 height;                         /* 0x02 */
-    u16 unk04;                          /* 0x04 */
+    u16 nibblesPerPixel;                /* 0x04 */
     u16 unk06;                          /* 0x06 */
-    u32 unk08;                          /* 0x08 */
-    struct ui_element *unk0C;           /* 0x0C */
-    struct partial_image_header *unk10; /* 0x10 Some functions indicate that this should point to something 0x10 bytes big, but a partial header is only 0xC bytes big */
-    u16 *unk14;                         /* 0x14 */
-    u8 unk18;                           /* 0x18 */
+    u32 tileCount;                      /* 0x08 */
+    struct ui_element *uiElement;       /* 0x0C */
+    struct partial_image_header *image; /* 0x10 Some functions indicate that this should point to something 0x10 bytes big, but a partial header is only 0xC bytes big */
+    u16 *tileTextureIds;                /* 0x14 */
+    u8 nameIndex;                       /* 0x18 */
     u8 pad19[0x1C - 0x19];              /* 0x19 I don't trust the compiler to put this here */
-    u32 unk1C;                          /* 0x1C */
+    u32 flags;                          /* 0x1C */
     u8 pad20[0x34 - 0x20];              /* 0x20 */
-    s16 unk34;                          /* 0x34 */
-    s16 unk36;                          /* 0x36 */
+    s16 scaleDivW;                      /* 0x34 */
+    s16 scaleDivH;                      /* 0x36 */
 }; // size 0x38
 
 #endif

@@ -5,21 +5,21 @@
 #include "hud.h"
 #include "common_types.h"
 
-void updateHudHealthIndicator(struct func_800C0084_type*, f32);
-void setHudSecondaryWeaponInfo(struct func_800C0084_type*);
-s32  handleHUD(struct D_80130BB8_type*, u16, UNIDENTIFIED_TYPE*);
-void broadcastSceneShutdownAndCleanup(void);
+void updateHudHealthIndicator(struct HudContext*, f32);
+void setHudSecondaryWeaponInfo(struct HudContext*);
+s32  handleHUD(struct NpcContext*, u16, UNIDENTIFIED_TYPE*);
+void resetHudLivesAndRadar(void);
 s32  evalPauseMenuInputMode(s32, s32);
 void spawnHudNpc(void);
-void broadcastSceneShutdownAndCleanup(void);
+void resetHudLivesAndRadar(void);
 f32  getPlayerHealthPercentage(s32);
 
 /* Definitions in mission_overlay/hud_and_pause_menu.c. */
 struct rgba;
-struct UnkRenderTargetObject;
-void findHudElementExtremes(u8 *out, u8 **objp, s32 flag);
-void broadcastSceneEventWithPayload(struct rgba *arg0, f32 arg1);
-void setRenderObjectTargetOrClear(struct UnkRenderTargetObject *arg0, u16 arg1, struct rgba *arg2);
-s32 probeNumberedAssetFilename(char *arg0, char *arg1, s32 arg2);
+struct CockpitPartView;
+void initCockpitPartFace(u8 *part, u8 **nodePtr, s32 flag);
+void startHudScreenFade(struct rgba *color, f32 rate);
+void setCockpitPartTexture(struct CockpitPartView *part, u16 texId, struct rgba *color);
+s32 probeNumberedAssetFilename(char *path, char *basePath, s32 variant);
 
 #endif

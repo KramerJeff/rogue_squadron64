@@ -7,7 +7,7 @@ One function plus the `fake_func_800EC10C` padding. Compiler: default (gcc 2.8.1
 ### npcPowerUpUpdate (479 insns): MATCHED
 
 The NPC handler for bonus power-ups (`r_pow` mesh). Message 1 sets it up, 2 removes it (restores the dat item
-with `parseDatItemCommon` if it was not taken), 3 rises/bobs it and checks the player craft's distance against
+with `insertDatItemIntoGrid` if it was not taken), 3 rises/bobs it and checks the player craft's distance against
 `radius` (on pickup: `missionStats.bonus_collected++`, a 3D sound, an unlock bit in
 `gGameSettings.unlockAndSettingsFlags[0]` chosen by `tmpl->kind`, and the objective count), then shrinks it away. 4
 poses the `rot_a` node and submits the mesh.
@@ -20,7 +20,7 @@ Local structs (in the `.c`):
 
 Written from the types up, with the `build-check` fork only as a map. The fork's version used byte offsets and
 two `volatile` reads to order the scale loads; neither is needed. Case 4 is the same pose code as
-`radarDishPoseTop` in `npc_radar_dish`, plus one `addVec3At0x24(m, 0, sinf(2 * spin * PI) * 0.5f, 0)` bob.
+`radarDishPoseTop` in `npc_radar_dish`, plus one `translateMat34(m, 0, sinf(2 * spin * PI) * 0.5f, 0)` bob.
 
 The first compile scored 2: in the largest-scale check of case 1 the target loads `scale[1]` before `scale[0]`.
 A `big`/`mid` local (any operand order) did not move it. Writing the compare with no local, scale[1] first

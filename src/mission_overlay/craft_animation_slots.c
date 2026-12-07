@@ -1,3 +1,9 @@
+// Engine effects of the player craft. gCraftAnimationSlots holds, per player, the craft's list of attach points
+// and the NPC ids of the trail effects spawned at them: thrust/special trails (mode set by the player*Update code
+// through setCraftAnimationSlotParams) and high-speed trails. gPlayerEngineGlow keeps the engine glow quads of the
+// model, which scaleEngineGlowQuads grows and shrinks with the craft's speed (gCraftEngineGlowParams).
+// Entry points: allocateCraftAnimationStateForSlot, tickCraftAnimationSlot, resetCraftAnimationStateForSlot,
+// freeCraftAnimationSlot and the slot mode setter and getters.
 #include "common.h"
 
 #include "mission_overlay/craft_animation_slots.h"
@@ -12,8 +18,8 @@
 
 /* One attachment point of a craft model (list pointed to by the slot). */
 typedef struct {
-    /* 0x00 */ s32 unk00;
-    /* 0x04 */ u8 unk04;
+    /* 0x00 */ s32 attachName; /* char * of the attach point, passed as s32 */
+    /* 0x04 */ u8 attachIndex;
     /* 0x05 */ u8 flags;
     /* 0x06 */ u8 pad06[2];
     /* 0x08 */ f32 unk08;
@@ -26,18 +32,18 @@ typedef struct CraftAnimList {
     /* 0x04 */ CraftAnimEntry *entries;
 } CraftAnimList;
 
-struct UnkCraftAnimationSlot {
-    /* 0x00 */ u8 *unk00;
-    /* 0x04 */ CraftAnimList *unk04;
+struct CraftAnimSlot {
+    /* 0x00 */ u8 *craft;
+    /* 0x04 */ CraftAnimList *attachList;
     /* 0x08 */ u16 *npcs[2];
-    /* 0x10 */ u8 unk10;
-    /* 0x11 */ u8 unk11;
-    /* 0x12 */ u8 unk12;
-    /* 0x13 */ u8 unk13;
-    /* 0x14 */ f32 unk14;
+    /* 0x10 */ u8 state;          /* 0 idle, 1 mode trails out, 2 stopped */
+    /* 0x11 */ u8 speedEffectsOn; /* flag-2 trails out */
+    /* 0x12 */ u8 requestedMode;  /* 1 thrust, 2 special; set by setCraftAnimationSlotParams */
+    /* 0x13 */ u8 activeMode;
+    /* 0x14 */ f32 modeTimer;     /* counts down, then clears requestedMode */
 };
 
-extern struct UnkCraftAnimationSlot D_mission_overlay_8010CF20[];
+extern struct CraftAnimSlot gCraftAnimationSlots[];
 
 /* One model vertex as the glow quads use it. */
 typedef struct {
@@ -59,7 +65,7 @@ typedef struct {
     /* 0x24 */ CraftGlowVtx *verts;
 } CraftGlowNode;
 
-/* Engine glow quads of the player craft (D_mission_overlay_8010CF38). */
+/* Engine glow quads of the player craft (gPlayerEngineGlow). */
 typedef struct {
     /* 0x00 */ CraftGlowNode **nodes[2];
     /* 0x08 */ u8 pad08[8];
@@ -69,14 +75,14 @@ typedef struct {
     /* 0x14 */ CraftGlowVtx *quadVerts[4][4];
     /* 0x54 */ CraftGlowVtx restVerts[4][4];
     /* 0xD4 */ s16 centers[4][4];
-    /* 0xF4 */ f32 unkF4;
-    /* 0xF8 */ f32 unkF8;
-} CraftAnimCamera;
-extern CraftAnimCamera D_mission_overlay_8010CF38;
+    /* 0xF4 */ f32 prevSpeed; /* craft speed (craft+0xE8) last frame */
+    /* 0xF8 */ f32 glowScale;
+} CraftEngineGlow;
+extern CraftEngineGlow gPlayerEngineGlow;
 
 
 void resolveCraftAnimationNodeHandles(u8 *);
-void applyCraftAnimationKeyframePose(u8 *, f32);
+void scaleEngineGlowQuads(u8 *, f32);
 
 void resolveCraftAnimationNodeHandles(u8 *craft) {
     u8 i;
@@ -87,57 +93,57 @@ void resolveCraftAnimationNodeHandles(u8 *craft) {
 
     switch (*(u16 *)(craft + 0xB4)) {
     case 0:
-        D_mission_overlay_8010CF38.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
-        D_mission_overlay_8010CF38.nodes[1] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_b");
-        D_mission_overlay_8010CF38.nodeCount = 2;
+        gPlayerEngineGlow.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
+        gPlayerEngineGlow.nodes[1] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_b");
+        gPlayerEngineGlow.nodeCount = 2;
         break;
     case 1:
     case 2:
     case 3:
     case 7:
-        D_mission_overlay_8010CF38.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
-        D_mission_overlay_8010CF38.nodeCount = 1;
+        gPlayerEngineGlow.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
+        gPlayerEngineGlow.nodeCount = 1;
         break;
     default:
-        D_mission_overlay_8010CF38.nodeCount = 0;
+        gPlayerEngineGlow.nodeCount = 0;
         break;
     }
-    D_mission_overlay_8010CF38.quadCount = 0;
-    for (i = 0; i < D_mission_overlay_8010CF38.nodeCount; i++) {
-        node = *D_mission_overlay_8010CF38.nodes[i];
+    gPlayerEngineGlow.quadCount = 0;
+    for (i = 0; i < gPlayerEngineGlow.nodeCount; i++) {
+        node = *gPlayerEngineGlow.nodes[i];
         node->flags &= ~8;
         face = node->mesh->faces;
         for (j = 0; j < node->mesh->faceCount; j++) {
             idx = (u16 *)(face + (*(u16 *)(face + 4) & 0xFC));
-            D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][0] = &node->verts[idx[0]];
-            D_mission_overlay_8010CF38.restVerts[D_mission_overlay_8010CF38.quadCount][0] = node->verts[idx[0]];
-            D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][1] = &node->verts[idx[1]];
-            D_mission_overlay_8010CF38.restVerts[D_mission_overlay_8010CF38.quadCount][1] = node->verts[idx[1]];
-            D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][2] = &node->verts[idx[2]];
-            D_mission_overlay_8010CF38.restVerts[D_mission_overlay_8010CF38.quadCount][2] = node->verts[idx[2]];
-            D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][3] = &node->verts[idx[3]];
-            D_mission_overlay_8010CF38.restVerts[D_mission_overlay_8010CF38.quadCount][3] = node->verts[idx[3]];
-            D_mission_overlay_8010CF38.centers[D_mission_overlay_8010CF38.quadCount][0] =
-                (u32)(D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][0]->x +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][1]->x +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][2]->x +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][3]->x) >> 2;
-            D_mission_overlay_8010CF38.centers[D_mission_overlay_8010CF38.quadCount][1] =
-                (u32)(D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][0]->y +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][1]->y +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][2]->y +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][3]->y) >> 2;
-            D_mission_overlay_8010CF38.centers[D_mission_overlay_8010CF38.quadCount][2] =
-                (u32)(D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][0]->z +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][1]->z +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][2]->z +
-                      D_mission_overlay_8010CF38.quadVerts[D_mission_overlay_8010CF38.quadCount][3]->z) >> 2;
+            gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][0] = &node->verts[idx[0]];
+            gPlayerEngineGlow.restVerts[gPlayerEngineGlow.quadCount][0] = node->verts[idx[0]];
+            gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][1] = &node->verts[idx[1]];
+            gPlayerEngineGlow.restVerts[gPlayerEngineGlow.quadCount][1] = node->verts[idx[1]];
+            gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][2] = &node->verts[idx[2]];
+            gPlayerEngineGlow.restVerts[gPlayerEngineGlow.quadCount][2] = node->verts[idx[2]];
+            gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][3] = &node->verts[idx[3]];
+            gPlayerEngineGlow.restVerts[gPlayerEngineGlow.quadCount][3] = node->verts[idx[3]];
+            gPlayerEngineGlow.centers[gPlayerEngineGlow.quadCount][0] =
+                (u32)(gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][0]->x +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][1]->x +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][2]->x +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][3]->x) >> 2;
+            gPlayerEngineGlow.centers[gPlayerEngineGlow.quadCount][1] =
+                (u32)(gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][0]->y +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][1]->y +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][2]->y +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][3]->y) >> 2;
+            gPlayerEngineGlow.centers[gPlayerEngineGlow.quadCount][2] =
+                (u32)(gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][0]->z +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][1]->z +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][2]->z +
+                      gPlayerEngineGlow.quadVerts[gPlayerEngineGlow.quadCount][3]->z) >> 2;
             face += (face[4] & 0x3F) * 4;
-            D_mission_overlay_8010CF38.quadCount++;
+            gPlayerEngineGlow.quadCount++;
         }
     }
-    D_mission_overlay_8010CF38.unkF4 = *(f32 *)(craft + 0xE8);
-    D_mission_overlay_8010CF38.unkF8 = 1.0f;
+    gPlayerEngineGlow.prevSpeed = *(f32 *)(craft + 0xE8);
+    gPlayerEngineGlow.glowScale = 1.0f;
 }
 
 /* Per-craft glow tuning, indexed by the craft type at craft+0xB4. */
@@ -153,90 +159,90 @@ typedef struct {
     /* 0x20 */ f32 maxAccel;
 } CraftGlowParams;
 
-extern CraftGlowParams D_mission_overlay_8010B534[];
-extern Vec3f D_mission_overlay_8010B678;
+extern CraftGlowParams gCraftEngineGlowParams[];
+extern Vec3f gCraftGlowUpAxis;
 
-void applyCraftAnimationKeyframePose(u8 *craft, f32 dt) {
-    Vec4f q;
-    Vec3f v[4];
+void scaleEngineGlowQuads(u8 *craft, f32 dt) {
+    Vec4f quat;
+    Vec3f offsets[4];
     Vec3f out;
-    CraftGlowParams *k;
-    f32 cur;
+    CraftGlowParams *params;
+    f32 speed;
     f32 target;
-    f32 prev;
+    f32 prevSpeed;
     f32 rate;
-    f32 w;
-    f32 base;
+    f32 scale;
+    f32 baseScale;
     f32 angle;
     s16 *center;
     u32 i;
     u32 j;
 
-    if (D_mission_overlay_8010CF38.quadCount == 0) {
+    if (gPlayerEngineGlow.quadCount == 0) {
         return;
     }
-    cur = *(f32 *)(craft + 0xE8);
-    k = &D_mission_overlay_8010B534[*(u16 *)(craft + 0xB4)];
-    base = k->scaleBase + k->scaleRange * (cur - k->speedMin) / (k->speedMax - k->speedMin);
-    prev = D_mission_overlay_8010CF38.unkF4;
-    if (prev < cur) {
-        rate = (cur - prev) / dt;
-        if (k->maxAccel < rate) {
-            rate = k->maxAccel;
+    speed = *(f32 *)(craft + 0xE8);
+    params = &gCraftEngineGlowParams[*(u16 *)(craft + 0xB4)];
+    baseScale = params->scaleBase + params->scaleRange * (speed - params->speedMin) / (params->speedMax - params->speedMin);
+    prevSpeed = gPlayerEngineGlow.prevSpeed;
+    if (prevSpeed < speed) {
+        rate = (speed - prevSpeed) / dt;
+        if (params->maxAccel < rate) {
+            rate = params->maxAccel;
         }
-        target = base + rate * (k->accelBoost / k->maxAccel);
-    } else if (cur < prev) {
-        rate = (prev - cur) / dt;
-        if (k->maxAccel < rate) {
-            rate = k->maxAccel;
+        target = baseScale + rate * (params->accelBoost / params->maxAccel);
+    } else if (speed < prevSpeed) {
+        rate = (prevSpeed - speed) / dt;
+        if (params->maxAccel < rate) {
+            rate = params->maxAccel;
         }
-        target = base - rate * (k->decelDrop / k->maxAccel);
+        target = baseScale - rate * (params->decelDrop / params->maxAccel);
     } else {
-        target = base;
+        target = baseScale;
     }
-    w = D_mission_overlay_8010CF38.unkF8;
-    if (w < target) {
-        D_mission_overlay_8010CF38.unkF8 = w + k->growRate * dt;
-        if (target < D_mission_overlay_8010CF38.unkF8) {
-            D_mission_overlay_8010CF38.unkF8 = target;
+    scale = gPlayerEngineGlow.glowScale;
+    if (scale < target) {
+        gPlayerEngineGlow.glowScale = scale + params->growRate * dt;
+        if (target < gPlayerEngineGlow.glowScale) {
+            gPlayerEngineGlow.glowScale = target;
         }
     } else {
-        D_mission_overlay_8010CF38.unkF8 = w - k->shrinkRate * dt;
-        if (D_mission_overlay_8010CF38.unkF8 < target) {
-            D_mission_overlay_8010CF38.unkF8 = target;
+        gPlayerEngineGlow.glowScale = scale - params->shrinkRate * dt;
+        if (gPlayerEngineGlow.glowScale < target) {
+            gPlayerEngineGlow.glowScale = target;
         }
     }
-    target = (D_mission_overlay_8010CF38.unkF8 < 2.2f) ? D_mission_overlay_8010CF38.unkF8 : 2.2f;
-    for (i = 0; i < D_mission_overlay_8010CF38.quadCount; i++) {
-        center = D_mission_overlay_8010CF38.centers[i];
+    target = (gPlayerEngineGlow.glowScale < 2.2f) ? gPlayerEngineGlow.glowScale : 2.2f;
+    for (i = 0; i < gPlayerEngineGlow.quadCount; i++) {
+        center = gPlayerEngineGlow.centers[i];
         for (j = 0; j < 4; j++) {
-            v[j][0] = (D_mission_overlay_8010CF38.restVerts[i][j].x - center[0]) * target;
-            v[j][1] = (D_mission_overlay_8010CF38.restVerts[i][j].y - center[1]) * target;
-            v[j][2] = (D_mission_overlay_8010CF38.restVerts[i][j].z - center[2]) * target;
+            offsets[j][0] = (gPlayerEngineGlow.restVerts[i][j].x - center[0]) * target;
+            offsets[j][1] = (gPlayerEngineGlow.restVerts[i][j].y - center[1]) * target;
+            offsets[j][2] = (gPlayerEngineGlow.restVerts[i][j].z - center[2]) * target;
         }
-        angle = vec3Dot(D_mission_overlay_8010B678, (f32 *)(craft + 0x1C)) * 90.0f;
-        vec3Cross(out, v[0], v[1]);
-        quatFromAxisAngleSafe(q, out, angle);
+        angle = vec3Dot(gCraftGlowUpAxis, (f32 *)(craft + 0x1C)) * 90.0f;
+        vec3Cross(out, offsets[0], offsets[1]);
+        quatFromAxisAngleSafe(quat, out, angle);
         for (j = 0; j < 4; j++) {
-            rotateVec3ByQuat(q, v[j], out);
-            D_mission_overlay_8010CF38.quadVerts[i][j]->x = center[0] + (u32)out[0];
-            D_mission_overlay_8010CF38.quadVerts[i][j]->y = center[1] + (u32)out[1];
-            D_mission_overlay_8010CF38.quadVerts[i][j]->z = center[2] + (u32)out[2];
+            rotateVec3ByQuat(quat, offsets[j], out);
+            gPlayerEngineGlow.quadVerts[i][j]->x = center[0] + (u32)out[0];
+            gPlayerEngineGlow.quadVerts[i][j]->y = center[1] + (u32)out[1];
+            gPlayerEngineGlow.quadVerts[i][j]->z = center[2] + (u32)out[2];
         }
     }
-    D_mission_overlay_8010CF38.unkF4 = *(f32 *)(craft + 0xE8);
+    gPlayerEngineGlow.prevSpeed = *(f32 *)(craft + 0xE8);
 }
 
 void despawnCraftAnimationSlotNpcs(u8 slot) {
     u8 i;
     u8 j;
 
-    D_mission_overlay_8010CF20[slot].unk10 = 0;
+    gCraftAnimationSlots[slot].state = 0;
     for (i = 0; i < 2; i++) {
-        for (j = 0; j < D_mission_overlay_8010CF20[slot].unk04->count; j++) {
-            if (D_mission_overlay_8010CF20[slot].npcs[i][j] != 0xFFFF) {
-                destroyNpcSlotByIndex(D_mission_overlay_8010CF20[slot].npcs[i][j]);
-                D_mission_overlay_8010CF20[slot].npcs[i][j] = 0xFFFF;
+        for (j = 0; j < gCraftAnimationSlots[slot].attachList->count; j++) {
+            if (gCraftAnimationSlots[slot].npcs[i][j] != 0xFFFF) {
+                destroyNpcSlotByIndex(gCraftAnimationSlots[slot].npcs[i][j]);
+                gCraftAnimationSlots[slot].npcs[i][j] = 0xFFFF;
             }
         }
     }
@@ -246,189 +252,189 @@ void despawnCraftAnimationSlotNpcsAndMarkStopping(u8 slot) {
     u8 i;
     u8 j;
 
-    D_mission_overlay_8010CF20[slot].unk10 = 2;
+    gCraftAnimationSlots[slot].state = 2;
     for (i = 0; i < 2; i++) {
-        for (j = 0; j < D_mission_overlay_8010CF20[slot].unk04->count; j++) {
-            if (D_mission_overlay_8010CF20[slot].npcs[i][j] != 0xFFFF) {
-                destroyNpcSlotByIndex(D_mission_overlay_8010CF20[slot].npcs[i][j]);
-                D_mission_overlay_8010CF20[slot].npcs[i][j] = 0xFFFF;
+        for (j = 0; j < gCraftAnimationSlots[slot].attachList->count; j++) {
+            if (gCraftAnimationSlots[slot].npcs[i][j] != 0xFFFF) {
+                destroyNpcSlotByIndex(gCraftAnimationSlots[slot].npcs[i][j]);
+                gCraftAnimationSlots[slot].npcs[i][j] = 0xFFFF;
             }
         }
     }
 }
 
 static __inline__ void resetCraftAnimationSlotInline(u8 index) {
-    u8 *obj;
+    u8 *craft;
 
     despawnCraftAnimationSlotNpcs(index);
-    obj = D_mission_overlay_8010CF20[index].unk00;
-    D_mission_overlay_8010CF20[index].unk10 = 0;
-    D_mission_overlay_8010CF20[index].unk11 = 0;
-    D_mission_overlay_8010CF20[index].unk12 = 0;
-    D_mission_overlay_8010CF20[index].unk13 = 0;
-    D_mission_overlay_8010CF38.unkF4 = *(f32 *)(obj + 0xE8);
-    D_mission_overlay_8010CF38.unkF8 = 1.0f;
+    craft = gCraftAnimationSlots[index].craft;
+    gCraftAnimationSlots[index].state = 0;
+    gCraftAnimationSlots[index].speedEffectsOn = 0;
+    gCraftAnimationSlots[index].requestedMode = 0;
+    gCraftAnimationSlots[index].activeMode = 0;
+    gPlayerEngineGlow.prevSpeed = *(f32 *)(craft + 0xE8);
+    gPlayerEngineGlow.glowScale = 1.0f;
 }
 
-void allocateCraftAnimationStateForSlot(u8 *arg0, u8 slot, CraftAnimList *list) {
+void allocateCraftAnimationStateForSlot(u8 *craft, u8 slot, CraftAnimList *list) {
     u8 i;
     u8 j;
 
-    D_mission_overlay_8010CF20[slot].unk04 = list;
-    D_mission_overlay_8010CF20[slot].unk00 = arg0;
+    gCraftAnimationSlots[slot].attachList = list;
+    gCraftAnimationSlots[slot].craft = craft;
     if (list->count != 0) {
-        D_mission_overlay_8010CF20[slot].npcs[0] = rs_malloc(list->count * 2, 0);
-        D_mission_overlay_8010CF20[slot].npcs[1] = rs_malloc(list->count * 2, 0);
+        gCraftAnimationSlots[slot].npcs[0] = rs_malloc(list->count * 2, 0);
+        gCraftAnimationSlots[slot].npcs[1] = rs_malloc(list->count * 2, 0);
         for (i = 0; i < 2; i++) {
-            for (j = 0; j < D_mission_overlay_8010CF20[slot].unk04->count; j++) {
-                D_mission_overlay_8010CF20[slot].npcs[i][j] = 0xFFFF;
+            for (j = 0; j < gCraftAnimationSlots[slot].attachList->count; j++) {
+                gCraftAnimationSlots[slot].npcs[i][j] = 0xFFFF;
             }
         }
         resetCraftAnimationSlotInline(slot);
     }
-    resolveCraftAnimationNodeHandles(arg0);
+    resolveCraftAnimationNodeHandles(craft);
 }
 
-extern s32 D_mission_overlay_8010B510[];
-extern s32 D_mission_overlay_8010B514[];
-extern s32 D_mission_overlay_8010B524[];
+extern s32 gCraftSpeedTrailColor[];
+extern s32 gCraftThrustEffectColors[];
+extern s32 gCraftSpecialEffectColors[];
 
 void tickCraftAnimationSlot(u8 slot, f32 dt) {
     u8 n; /* matching artifact: counted but never read; removing it changes register allocation */
-    struct UnkCraftAnimationSlot *s;
-    u8 en;
+    struct CraftAnimSlot *s;
+    u8 trailsAllowed;
     u8 i;
-    u8 ok;
+    u8 speedEffectsWanted;
 
     if (gCurrentLevel == 5 || gCurrentLevel == 0x11) {
-        en = 0;
+        trailsAllowed = 0;
     } else {
-        en = 1;
+        trailsAllowed = 1;
     }
-    s = &D_mission_overlay_8010CF20[slot];
-    if (s->unk04->count != 0) {
-        switch (s->unk10) {
+    s = &gCraftAnimationSlots[slot];
+    if (s->attachList->count != 0) {
+        switch (s->state) {
         case 0:
-            if (s->unk12 != 0) {
-                for (i = 0; i < s->unk04->count; i++) {
-                    if ((s->unk04->entries[i].flags & 1) && (en || (s->unk04->entries[i].flags & 0xF0))) {
-                        if (s->unk12 == 1) {
-                            s->npcs[0][i] = spawnNpcChildForActivePlayerCell(*(u16 *)(s->unk00 + 0xB6), s->unk04->entries[i].unk08 * 0.0035f, (u8)(u32)(s->unk04->entries[i].unk0C * 6.0f), s->unk04->entries[i].unk00, s->unk04->entries[i].unk04, (s32)&D_mission_overlay_8010B514[s->unk04->entries[i].flags >> 4], 1);
+            if (s->requestedMode != 0) {
+                for (i = 0; i < s->attachList->count; i++) {
+                    if ((s->attachList->entries[i].flags & 1) && (trailsAllowed || (s->attachList->entries[i].flags & 0xF0))) {
+                        if (s->requestedMode == 1) {
+                            s->npcs[0][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.0035f, (u8)(u32)(s->attachList->entries[i].unk0C * 6.0f), s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)&gCraftThrustEffectColors[s->attachList->entries[i].flags >> 4], 1);
                         } else {
-                            s->npcs[0][i] = spawnNpcChildForActivePlayerCell(*(u16 *)(s->unk00 + 0xB6), s->unk04->entries[i].unk08 * 0.0035f, (u8)(u32)(s->unk04->entries[i].unk0C * 7.0f), s->unk04->entries[i].unk00, s->unk04->entries[i].unk04, (s32)&D_mission_overlay_8010B524[s->unk04->entries[i].flags >> 4], 1);
+                            s->npcs[0][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.0035f, (u8)(u32)(s->attachList->entries[i].unk0C * 7.0f), s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)&gCraftSpecialEffectColors[s->attachList->entries[i].flags >> 4], 1);
                         }
                     }
                 }
-                s->unk10 = 1;
-                s->unk13 = s->unk12;
+                s->state = 1;
+                s->activeMode = s->requestedMode;
             }
             break;
         case 1:
-            if (s->unk14 != 0.0f) {
-                s->unk14 -= dt;
-                if (s->unk14 <= 0.0f) {
-                    s->unk12 = 0;
+            if (s->modeTimer != 0.0f) {
+                s->modeTimer -= dt;
+                if (s->modeTimer <= 0.0f) {
+                    s->requestedMode = 0;
                     goto despawn;
                 }
             }
-            if (s->unk12 != s->unk13) {
+            if (s->requestedMode != s->activeMode) {
             despawn:
-                for (i = 0; i < s->unk04->count; i++) {
-                    if ((s->unk04->entries[i].flags & 1) && s->npcs[0][i] != 0xFFFF) {
+                for (i = 0; i < s->attachList->count; i++) {
+                    if ((s->attachList->entries[i].flags & 1) && s->npcs[0][i] != 0xFFFF) {
                         sendSlotActionTwelve(s->npcs[0][i]);
                         s->npcs[0][i] = 0xFFFF;
                     }
                 }
-                s->unk13 = 0;
-                s->unk10 = 0;
+                s->activeMode = 0;
+                s->state = 0;
             }
             break;
         case 2:
             break;
         }
-        if (en) {
-            switch (*(u16 *)(s->unk00 + 0xB4)) {
+        if (trailsAllowed) {
+            switch (*(u16 *)(s->craft + 0xB4)) {
             case 0:
-                ok = !isWeaponSlotReady(0);
+                speedEffectsWanted = !areXwingSFoilsOpen(0);
                 break;
             case 2:
-                ok = 4.5f < *(f32 *)(s->unk00 + 0xE8);
+                speedEffectsWanted = 4.5f < *(f32 *)(s->craft + 0xE8);
                 break;
             case 3:
-                ok = 3.6000001f < *(f32 *)(s->unk00 + 0xE8);
+                speedEffectsWanted = 3.6000001f < *(f32 *)(s->craft + 0xE8);
                 break;
             case 7:
-                ok = 3.8999999f < *(f32 *)(s->unk00 + 0xE8);
+                speedEffectsWanted = 3.8999999f < *(f32 *)(s->craft + 0xE8);
                 break;
             case 8:
-                ok = 4.8f < *(f32 *)(s->unk00 + 0xE8);
+                speedEffectsWanted = 4.8f < *(f32 *)(s->craft + 0xE8);
                 break;
             default:
-                ok = 0;
+                speedEffectsWanted = 0;
                 break;
             }
-            if (ok) {
-                if (s->unk11 == 0) {
+            if (speedEffectsWanted) {
+                if (s->speedEffectsOn == 0) {
                     n = 0;
-                    for (i = 0; i < s->unk04->count; i++) {
-                        if (s->unk04->entries[i].flags & 2) {
-                            s->npcs[1][i] = spawnNpcChildForActivePlayerCell(*(u16 *)(s->unk00 + 0xB6), s->unk04->entries[i].unk08 * 0.008f, (u8)(u32)(s->unk04->entries[i].unk0C * 3.0f), s->unk04->entries[i].unk00, s->unk04->entries[i].unk04, (s32)D_mission_overlay_8010B510, 1);
+                    for (i = 0; i < s->attachList->count; i++) {
+                        if (s->attachList->entries[i].flags & 2) {
+                            s->npcs[1][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.008f, (u8)(u32)(s->attachList->entries[i].unk0C * 3.0f), s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)gCraftSpeedTrailColor, 1);
                             n++;
                         }
                     }
-                    s->unk11 = 1;
+                    s->speedEffectsOn = 1;
                 }
-            } else if (s->unk11 != 0) {
-                for (i = 0; i < s->unk04->count; i++) {
-                    if ((s->unk04->entries[i].flags & 2) && s->npcs[1][i] != 0xFFFF) {
+            } else if (s->speedEffectsOn != 0) {
+                for (i = 0; i < s->attachList->count; i++) {
+                    if ((s->attachList->entries[i].flags & 2) && s->npcs[1][i] != 0xFFFF) {
                         sendSlotActionTwelve(s->npcs[1][i]);
                         s->npcs[1][i] = 0xFFFF;
                     }
                 }
-                s->unk11 = 0;
+                s->speedEffectsOn = 0;
             }
         }
     }
-    applyCraftAnimationKeyframePose(s->unk00, dt);
+    scaleEngineGlowQuads(s->craft, dt);
 }
 
-void freePlayerAuxBuffersIfActive(u8 arg0) {
-    struct UnkCraftAnimationSlot *base = D_mission_overlay_8010CF20;
-    struct UnkCraftAnimationSlot *slot = &base[arg0];
+void freeCraftAnimationSlot(u8 slotIndex) {
+    struct CraftAnimSlot *slots = gCraftAnimationSlots;
+    struct CraftAnimSlot *slot = &slots[slotIndex];
 
-    if (slot->unk04->count != 0) {
-        despawnCraftAnimationSlotNpcs(arg0);
+    if (slot->attachList->count != 0) {
+        despawnCraftAnimationSlotNpcs(slotIndex);
         rs_free(slot->npcs[0]);
         rs_free(slot->npcs[1]);
     }
 }
 
 void resetCraftAnimationStateForSlot(u8 index) {
-    u8 *obj;
+    u8 *craft;
 
     despawnCraftAnimationSlotNpcs(index);
-    obj = D_mission_overlay_8010CF20[index].unk00;
-    D_mission_overlay_8010CF20[index].unk10 = 0;
-    D_mission_overlay_8010CF20[index].unk11 = 0;
-    D_mission_overlay_8010CF20[index].unk12 = 0;
-    D_mission_overlay_8010CF20[index].unk13 = 0;
-    D_mission_overlay_8010CF38.unkF4 = *(f32 *)(obj + 0xE8);
-    D_mission_overlay_8010CF38.unkF8 = 1.0f;
+    craft = gCraftAnimationSlots[index].craft;
+    gCraftAnimationSlots[index].state = 0;
+    gCraftAnimationSlots[index].speedEffectsOn = 0;
+    gCraftAnimationSlots[index].requestedMode = 0;
+    gCraftAnimationSlots[index].activeMode = 0;
+    gPlayerEngineGlow.prevSpeed = *(f32 *)(craft + 0xE8);
+    gPlayerEngineGlow.glowScale = 1.0f;
 }
 
 // leftover linker padding after this file's 1.0f literal
 const u32 D_mission_overlay_800A954C = 0xB8480003;
 
-void setCraftAnimationSlotParams(u8 slot, u8 flag, f32 value) {
-    D_mission_overlay_8010CF20[slot].unk12 = flag;
-    D_mission_overlay_8010CF20[slot].unk14 = value;
+void setCraftAnimationSlotParams(u8 slot, u8 mode, f32 duration) {
+    gCraftAnimationSlots[slot].requestedMode = mode;
+    gCraftAnimationSlots[slot].modeTimer = duration;
 }
 
-u8 getCraftAnimationSlotFlag(u8 arg0) {
-    return D_mission_overlay_8010CF20[arg0].unk13;
+u8 getCraftAnimationSlotFlag(u8 slot) {
+    return gCraftAnimationSlots[slot].activeMode;
 }
 
-f32 getCraftAnimationSlotValue(u8 arg0) {
-    return D_mission_overlay_8010CF20[arg0].unk14;
+f32 getCraftAnimationSlotValue(u8 slot) {
+    return gCraftAnimationSlots[slot].modeTimer;
 }
 

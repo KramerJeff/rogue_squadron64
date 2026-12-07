@@ -1,3 +1,8 @@
+// Shields: rippling meshes whose vertex colours are lit by up to four moving ripples (HaSlot / NpcMeshLight).
+// allocateNpcMeshVertexBuffer, npcDeformingMeshUpdate and transformMeshVerticesForNpc build, animate and apply them.
+// npcShieldUpdate is the level shield (a "shield" hob placed from a dat item, dropped when an objective is met);
+// attachedShieldNpcHandler is the same 0x180-byte ShieldState on a mesh that follows a parent NPC.
+// Hits (message 5) start a ripple facing the shot. loadShieldPalette loads the ripple colours (gShieldPalette).
 #include "common.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "common_types.h"
@@ -20,77 +25,77 @@
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-void allocateNpcMeshVertexBuffer(u8 *arg0, u8 *arg1)
+void allocateNpcMeshVertexBuffer(u8 *state, u8 *meshInst)
 {
-  u8 *mesh;
-  u8 *list;
-  u8 *e;
+  u8 *meshDef;
+  u8 *faceList;
+  u8 *face;
   void **out;
-  u32 vi;
-  s32 j;
-  u16 *ids;
+  u32 vertex;
+  s32 corner;
+  u16 *cornerIds;
   s32 k;
-  u8 *p;
-  mesh = *((u8 **) ((*((u8 **) (arg1 + 0x1C))) + 8));
-  *((u8 **) (arg0 + 4)) = mesh;
-  list = *((u8 **) ((*((u8 **) ((*((u8 **) (arg1 + 0x1C))) + 8))) + 0x20));
-  out = rs_malloc(((*((s32 *) (mesh + 0x14))) + ((*((s32 *) (list + 0xC))) * 4)) * 4, 0);
-  *((void ***) arg0) = out;
-  vi = 0;
-  if ((*((s32 *) (mesh + 0x14))) != 0)
+  u8 *slot;
+  meshDef = *((u8 **) ((*((u8 **) (meshInst + 0x1C))) + 8));
+  *((u8 **) (state + 4)) = meshDef;
+  faceList = *((u8 **) ((*((u8 **) ((*((u8 **) (meshInst + 0x1C))) + 8))) + 0x20));
+  out = rs_malloc(((*((s32 *) (meshDef + 0x14))) + ((*((s32 *) (faceList + 0xC))) * 4)) * 4, 0);
+  *((void ***) state) = out;
+  vertex = 0;
+  if ((*((s32 *) (meshDef + 0x14))) != 0)
   {
     do
     {
-      k = *((s32 *) (list + 0xC));
-      e = *((u8 **) (list + 8));
+      k = *((s32 *) (faceList + 0xC));
+      face = *((u8 **) (faceList + 8));
       if (k > 0)
       {
         do
         {
-          if (((*((u32 *) e)) & 0x18) == 0x18)
+          if (((*((u32 *) face)) & 0x18) == 0x18)
           {
-            j = 0;
-            ids = (u16 *) (e + (((*((u32 *) (e + 4))) & 0xFC0000) >> 16));
+            corner = 0;
+            cornerIds = (u16 *) (face + (((*((u32 *) (face + 4))) & 0xFC0000) >> 16));
             do
             {
-              if ((*ids) == vi)
+              if ((*cornerIds) == vertex)
               {
-                *out = (e + (((*((u32 *) (e + 4))) & 0x3F000) >> 10)) + (j * 4);
+                *out = (face + (((*((u32 *) (face + 4))) & 0x3F000) >> 10)) + (corner * 4);
                 out++;
               }
-              j++;
-              ids++;
+              corner++;
+              cornerIds++;
             }
-            while (j < 4);
+            while (corner < 4);
           }
           k--;
-          e += ((*((u32 *) (e + 4))) & 0x3F000000) >> 22;
+          face += ((*((u32 *) (face + 4))) & 0x3F000000) >> 22;
         }
         while (k > 0);
       }
       *out = 0;
       out++;
-      vi++;
+      vertex++;
     }
-    while (vi < (*((u32 *) (mesh + 0x14))));
+    while (vertex < (*((u32 *) (meshDef + 0x14))));
   }
   k = 3;
-  p = arg0 + 0xB4;
+  slot = state + 0xB4;
   do
   {
-    *((u16 *) (p + 0x28)) = 0;
+    *((u16 *) (slot + 0x28)) = 0;
     k--;
-    p -= 0x3C;
+    slot -= 0x3C;
   }
   while (k >= 0);
-  *((u32 *) (mesh + 0xC)) |= 0x09010008;
+  *((u32 *) (meshDef + 0xC)) |= 0x09010008;
 }
 
 struct NpcMeshLight {
-    u8 c[4];
-    f32 d[4];
+    u8 color[4];
+    f32 colorDelta[4];
     f32 thresh;
-    s16 v[3];
+    s16 dir[3];
     u16 pad;
     u16 flags;
     u8 pad2[0x1A];
@@ -111,27 +116,27 @@ struct NpcMeshState {
     struct NpcMeshLight light[4];
 };
 
-/* Typed parameter, not a void * copy: global-alloc then gives n a higher priority than o, so o goes to t5. */
-void transformMeshVerticesForNpc(struct NpcMeshState *o) {
+/* Typed parameter, not a void * copy: global-alloc then gives n a higher priority than state, so state goes to t5. */
+void transformMeshVerticesForNpc(struct NpcMeshState *state) {
     u32 **dst;
     s32 n;
-    s16 *v;
+    s16 *vert;
     s32 i;
     f32 r, g, b;
     f32 a;
-    f32 d;
-    f32 c;
+    f32 dot;
+    f32 clamped;
     u32 col;
-    struct NpcMeshLight *L;
+    struct NpcMeshLight *light;
     // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
     // Unused counters (flow deletes them), needed to match: without them the light loop's continue paths and
     // block layout change (score 29).
     u8 checked;
     u8 lit;
 
-    dst = o->out;
-    n = o->mesh->vertexCount;
-    v = o->mesh->verts;
+    dst = state->out;
+    n = state->mesh->vertexCount;
+    vert = state->mesh->verts;
     for (; n > 0; ) {
         checked = 0;
         lit = 0;
@@ -139,107 +144,107 @@ void transformMeshVerticesForNpc(struct NpcMeshState *o) {
         b = a;
         g = a;
         r = a;
-        for (i = 0, L = o->light; i < 4; L++, i++) {
+        for (i = 0, light = state->light; i < 4; light++, i++) {
             checked++;
-            if (L->flags == 0) {
+            if (light->flags == 0) {
                 continue;
             }
-            if (L->flags & 2) {
-                s32 x = v[0];
-                s32 z = v[2];
-                d = sqrtfAsm((f32)(x * x + z * z));
-                if (0.0f < d) {
-                    d = (f32)(L->v[0] * x + L->v[2] * z) * 256.0f / d;
+            if (light->flags & 2) {
+                s32 x = vert[0];
+                s32 z = vert[2];
+                dot = sqrtfAsm((f32)(x * x + z * z));
+                if (0.0f < dot) {
+                    dot = (f32)(light->dir[0] * x + light->dir[2] * z) * 256.0f / dot;
                 }
-            } else if (L->flags & 4) {
-                s32 y = v[1];
-                s32 k = L->v[1];
+            } else if (light->flags & 4) {
+                s32 y = vert[1];
+                s32 k = light->dir[1];
                 s32 t;
                 if (y < k) {
                     t = k - y;
                 } else {
                     t = y - k;
                 }
-                d = (256.0f - (f32)t) * 256.0f;
+                dot = (256.0f - (f32)t) * 256.0f;
             } else {
-                d = (f32)(L->v[0] * v[0] + L->v[1] * v[1] + L->v[2] * v[2]);
+                dot = (f32)(light->dir[0] * vert[0] + light->dir[1] * vert[1] + light->dir[2] * vert[2]);
             }
-            d -= L->thresh;
-            if (d <= 0.0f) {
+            dot -= light->thresh;
+            if (dot <= 0.0f) {
                 continue;
             }
-            d = d / (65536.0f - L->thresh);
-            r += L->c[0] + L->d[0] * d;
-            g += L->c[1] + L->d[1] * d;
-            b += L->c[2] + L->d[2] * d;
-            a += L->c[3] + L->d[3] * d;
+            dot = dot / (65536.0f - light->thresh);
+            r += light->color[0] + light->colorDelta[0] * dot;
+            g += light->color[1] + light->colorDelta[1] * dot;
+            b += light->color[2] + light->colorDelta[2] * dot;
+            a += light->color[3] + light->colorDelta[3] * dot;
             lit++;
         }
-        c = (r < 0.0f) ? 0.0f : ((255.0f < r) ? 255.0f : r);
-        r = c;
-        c = (g < 0.0f) ? 0.0f : ((255.0f < g) ? 255.0f : g);
-        g = c;
-        c = (b < 0.0f) ? 0.0f : ((255.0f < b) ? 255.0f : b);
-        b = c;
-        c = (a < 0.0f) ? 0.0f : ((255.0f < a) ? 255.0f : a);
-        a = c; // a lives to the end, so cse makes it the source of the zero inits (a in $f12, b in $f18)
+        clamped = (r < 0.0f) ? 0.0f : ((255.0f < r) ? 255.0f : r);
+        r = clamped;
+        clamped = (g < 0.0f) ? 0.0f : ((255.0f < g) ? 255.0f : g);
+        g = clamped;
+        clamped = (b < 0.0f) ? 0.0f : ((255.0f < b) ? 255.0f : b);
+        b = clamped;
+        clamped = (a < 0.0f) ? 0.0f : ((255.0f < a) ? 255.0f : a);
+        a = clamped; // a lives to the end, so cse makes it the source of the zero inits (a in $f12, b in $f18)
         col = ((s32)r << 24) | ((s32)g << 16) | ((s32)b << 8) | (s32)a;
         while (*dst != NULL) {
             **dst = col;
             dst++;
         }
         n--;
-        v += 4;
+        vert += 4;
         dst++;
     }
-    o->mesh->flags |= 0x20;
-    o->mesh->flags &= ~0x180;
+    state->mesh->flags |= 0x20;
+    state->mesh->flags &= ~0x180;
 }
 
 
 #define F32(p, o) (*(f32 *)((p) + (o)))
 #define S16(p, o) (*(s16 *)((p) + (o)))
 
-void npcDeformingMeshUpdate(u8 *arg0, f32 dt) {
+void npcDeformingMeshUpdate(u8 *state, f32 dt) {
     Mat4x3 m;
-    f32 v[3];
-    f32 o[3];
+    f32 dir[3];
+    f32 rotated[3];
     f32 len;
     f32 zero = 0.0f;
-    u8 *p;
-    u8 *base;
+    u8 *slot;
+    u8 *slots;
     s32 i;
 
-    base = arg0 + 0x28;
+    slots = state + 0x28;
     for (i = 0; i < 4; i++) {
-        p = base + i * 0x3C;
-        if (*(u16 *)p != 0) {
-            F32(p, 0x10) += F32(p, 0x14) * dt;
-            if (F32(p, 0x10) < 1.0f) {
-                buildRotationMatrixSlot0(m, F32(p, 4) * dt);
-                if (F32(p, 8) != zero) {
-                    composeRotationMatrixSlot1(m, F32(p, 8) * dt);
+        slot = slots + i * 0x3C;
+        if (*(u16 *)slot != 0) {
+            F32(slot, 0x10) += F32(slot, 0x14) * dt;
+            if (F32(slot, 0x10) < 1.0f) {
+                buildRotationMatrixX(m, F32(slot, 4) * dt);
+                if (F32(slot, 8) != zero) {
+                    rotateMat34Y(m, F32(slot, 8) * dt);
                 }
-                if (F32(p, 0xC) != zero) {
-                    composeRotationMatrixSlot2(m, F32(p, 0xC) * dt);
+                if (F32(slot, 0xC) != zero) {
+                    rotateMat34Z(m, F32(slot, 0xC) * dt);
                 }
-                v[0] = S16(p, -8);
-                v[1] = S16(p, -6);
-                v[2] = S16(p, -4);
-                rotateVec3ByMat3x3(m, v, o);
+                dir[0] = S16(slot, -8);
+                dir[1] = S16(slot, -6);
+                dir[2] = S16(slot, -4);
+                rotateVec3ByMat3x3(m, dir, rotated);
                 {
-                    f32 a = o[0];
-                    len = sqrtfAsm(a * a + o[1] * o[1] + o[2] * o[2]);
+                    f32 a = rotated[0];
+                    len = sqrtfAsm(a * a + rotated[1] * rotated[1] + rotated[2] * rotated[2]);
                     len = len * 0.00390625f;
                     if (zero < len) {
-                        S16(p, -8) = a / len;
-                        S16(p, -6) = o[1] / len;
-                        S16(p, -4) = o[2] / len;
+                        S16(slot, -8) = a / len;
+                        S16(slot, -6) = rotated[1] / len;
+                        S16(slot, -4) = rotated[2] / len;
                     }
                 }
-                F32(p, -0x10) = F32(p, 0x18) * sinf(F32(p, 0x10) * 3.1415927f);
+                F32(slot, -0x10) = F32(slot, 0x18) * sinf(F32(slot, 0x10) * 3.1415927f);
             } else {
-                *(u16 *)p = 0;
+                *(u16 *)slot = 0;
             }
         }
     }
@@ -251,9 +256,9 @@ typedef struct {
     f32 dr;
     f32 dg;
     f32 db;
-    f32 unk10;
-    f32 unk14;
-    s16 v[3];
+    f32 da;
+    f32 thresh;
+    s16 dir[3];
     u16 pad1E;
     u16 active;
     u16 pad22;
@@ -268,7 +273,7 @@ typedef struct {
 /* The block allocateNpcMeshVertexBuffer / npcDeformingMeshUpdate / transformMeshVerticesForNpc work on. */
 typedef struct {
     void **out;                            /* 0x00 */
-    struct D_main_bss_801394E8_type *mesh; /* 0x04 */
+    struct MeshInstance *mesh; /* 0x04 */
     HaSlot slot[4];                        /* 0x08 */
 } HaMeshState; // size 0xF8
 
@@ -289,9 +294,9 @@ typedef struct {
     s32 boolValue;   /* 0x80 */
 } ShieldItem;
 
-/* The 0x180-byte state of npcShieldUpdate and heavyAttachedAudioEmitterNpcHandler. */
+/* The 0x180-byte state of npcShieldUpdate and attachedShieldNpcHandler. */
 typedef struct {
-    struct D_main_bss_801394E8_type *mesh; /* 0x000 */
+    struct MeshInstance *mesh; /* 0x000 */
     ShieldItem *item;                      /* 0x004 */
     Mat4x3 frame;                          /* 0x008: position, two axes, velocity */
     HaMeshState ms;                        /* 0x038 */
@@ -300,7 +305,7 @@ typedef struct {
     f32 radius;                            /* 0x138 */
     f32 scale[3];                          /* 0x13C */
     Mat4x3 local;                          /* 0x148 */
-    u16 ctx;                               /* 0x178 */
+    u16 parentSlot;                        /* 0x178: NPC the attached mesh follows */
     s16 outOfRange;                        /* 0x17A */
     u8 phase;                              /* 0x17C */
 } ShieldState; // size 0x180
@@ -318,12 +323,12 @@ typedef struct {
 typedef struct { Mat4x3 m; } HaFrame;
 typedef struct { f32 x, y, z; } HaV3;
 
-extern f32 D_main_800A0D80;
-extern u8 D_main_800A0D84[];
-extern u8 D_main_800A0D88[];
-extern void *D_main_bss_8013A970;
+extern f32 shieldHitRippleThreshold;
+extern u8 shieldHitColorRed[];
+extern u8 shieldHitColorGreen[];
+extern void *gShieldPalette;
 
-struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *);
+struct MeshInstance *instantiateHobObjectByName(u8 *);
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline HaSlot *findFreeRipple(HaMeshState *ms) {
@@ -338,7 +343,7 @@ static inline HaSlot *findFreeRipple(HaMeshState *ms) {
 }
 
 /* Colour (start colour c[0], end colour c[1]) and the default animation of a new ripple. */
-static inline void initRipple(HaSlot *s, struct UnkColor4b *c) {
+static inline void initRipple(HaSlot *s, struct Color4b *c) {
     s->r = c[0].r;
     s->g = c[0].g;
     s->b = c[0].b;
@@ -346,8 +351,8 @@ static inline void initRipple(HaSlot *s, struct UnkColor4b *c) {
     s->dr = c[1].r - c[0].r;
     s->dg = c[1].g - c[0].g;
     s->db = c[1].b - c[0].b;
-    s->unk10 = 255.0f;
-    s->unk14 = 0.0f;
+    s->da = 255.0f;
+    s->thresh = 0.0f;
     s->active = 1;
     s->rx = 0.0f;
     s->ry = 0.0f;
@@ -357,26 +362,26 @@ static inline void initRipple(HaSlot *s, struct UnkColor4b *c) {
     s->amp = 128.0f;
 }
 
-s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
-    Mat4x3 m;
-    f32 v[3];
-    Mat4x3 m2;
+s32 npcShieldUpdate(struct NpcContext *npc, u16 msg, void *arg) {
+    Mat4x3 rot;
+    f32 hitDir[3];
+    Mat4x3 randomRot;
     ShieldState *d;
     HaSlot *s;
-    struct UnkColor4b *pal;
-    struct UnkColor4b *c;
+    struct Color4b *pal;
+    struct Color4b *c;
     /* i is also the palette index of message 5 and item is reread in message 3: the target keeps each in s2 */
     s32 i;
     ShieldItem *item;
 
-    d = npc->unk04;
+    d = npc->ctx;
     switch (msg) {
     case 1: {
         item = arg;
 
         d = rs_malloc(0x180, 0);
-        npc->unk04 = d;
-        npc->unk08 = d->frame;
+        npc->ctx = d;
+        npc->frame = d->frame;
         d->item = item;
         d->frame[0][0] = item->pos[0];
         d->frame[0][1] = item->pos[1];
@@ -390,26 +395,26 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
         d->frame[3][0] = d->frame[3][1] = d->frame[3][2] = 0.0f;
         d->outOfRange = 0;
         d->phase = 0;
-        d->mesh = walkMeshdef0List("shield");
-        npc->unk0C = (u32)d->mesh;
+        d->mesh = instantiateHobObjectByName("shield");
+        npc->mesh = (u32)d->mesh;
         allocateNpcMeshVertexBuffer((u8 *)&d->ms, (u8 *)d->mesh);
         d->mesh->object_entry->header_end_offset = 0;
         d->mesh->object_entry->afloat_list[3] = 1.0f;
         d->mesh->object_entry->afloat_list[4] = d->mesh->object_entry->afloat_list[5] =
             d->mesh->object_entry->afloat_list[6] = 0.0f;
         s = findFreeRipple(&d->ms);
-        pal = D_main_bss_8013A970;
-        buildRotationMatrixSlot1(m, (s16)rand());
+        pal = gShieldPalette;
+        buildRotationMatrixY(rot, (s16)rand());
         rand();
-        s->v[0] = m[0][0] * 256.0f;
-        s->v[0] = m[1][0] * 256.0f;
-        s->v[0] = m[2][0] * 256.0f;
+        s->dir[0] = rot[0][0] * 256.0f;
+        s->dir[0] = rot[1][0] * 256.0f;
+        s->dir[0] = rot[2][0] * 256.0f;
         c = &pal[6];
         initRipple(s, c);
         /* the order of these overrides decides the schedule of the whole block */
-        s->unk14 = 40000.0f;
-        s->v[0] = 0x100;
-        s->v[1] = s->v[2] = 0;
+        s->thresh = 40000.0f;
+        s->dir[0] = 0x100;
+        s->dir[1] = s->dir[2] = 0;
         s->rz = 180.0f;
         s->speed = s->rx = s->ry = 0.0f;
         s->t = 0.5f;
@@ -417,18 +422,18 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
         d->timer = 0.0f;
         d->scale[0] = 1.0f / d->mesh->object_entry->afloat * item->scale;
         d->radius = d->mesh->object_entry->afloat_list[2] * d->item->scale;
-        mat34CrossRowsAndCopyPos(d->mesh->meshdef0[0].mtx, d->frame, d->scale[0]);
-        popNpcSlotFromTail(D_main_bss_80139560[6], npc);
-        popNpcSlotFromTail(D_main_bss_80139560[14], npc);
+        buildMat34FromFrame(d->mesh->meshdef0[0].mtx, d->frame, d->scale[0]);
+        linkNpcIntoChain(gNpcCategoryHeads[6], npc);
+        linkNpcIntoChain(gNpcCategoryHeads[14], npc);
         return 1;
     }
     case 2:
         rs_free(d->ms.out);
         d->item->unk06 = 0xFFFF;
         if (d->phase == 0) {
-            parseDatItemCommon(d->item, d->item->pos);
+            insertDatItemIntoGrid(d->item, d->item->pos);
         }
-        releaseMeshAsset(d->mesh);
+        releaseMeshInstance(d->mesh);
         return 1;
     case 3: {
         f32 dt = *(f32 *)arg;
@@ -438,7 +443,7 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
                 if (isNpcWithinActiveReferenceRange(d->frame[0])) {
                     d->outOfRange = 0;
                 } else if (++d->outOfRange > 20) {
-                    destroyNpcSlotByIndex(npc->unk16);
+                    destroyNpcSlotByIndex(npc->slot);
                     break;
                 }
             }
@@ -457,15 +462,15 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
                     s32 n = 3; /* a variable: the target divides with div, not by a constant */
                     f32 ry;
 
-                    pal = D_main_bss_8013A970;
-                    buildRotationMatrixSlot1(m, (s16)rand());
+                    pal = gShieldPalette;
+                    buildRotationMatrixY(rot, (s16)rand());
                     k = (s16)rand() % n;
-                    s->v[0] = m[0][0] * 256.0f;
-                    s->v[0] = m[1][0] * 256.0f;
-                    s->v[0] = m[2][0] * 256.0f;
+                    s->dir[0] = rot[0][0] * 256.0f;
+                    s->dir[0] = rot[1][0] * 256.0f;
+                    s->dir[0] = rot[2][0] * 256.0f;
                     pal += k * 2;
                     initRipple(s, pal);
-                    s->unk14 = 40000.0f;
+                    s->thresh = 40000.0f;
                     ry = 180 - (s16)((s16)rand() % 360);
                     s->ry = ry;
                     if (fabsfAsm(ry) < 90.0f) {
@@ -487,20 +492,20 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
             }
             s = findFreeRipple(&d->ms);
             if (s != NULL) {
-                pal = D_main_bss_8013A970;
-                buildRotationMatrixSlot1(m, (s16)rand());
+                pal = gShieldPalette;
+                buildRotationMatrixY(rot, (s16)rand());
                 rand();
-                s->v[0] = m[0][0] * 256.0f;
-                s->v[0] = m[1][0] * 256.0f;
-                s->v[0] = m[2][0] * 256.0f;
+                s->dir[0] = rot[0][0] * 256.0f;
+                s->dir[0] = rot[1][0] * 256.0f;
+                s->dir[0] = rot[2][0] * 256.0f;
                 c = &pal[6];
                 initRipple(s, c);
                 /* the order of these overrides decides the schedule of the whole block */
-                s->v[0] = s->v[2] = 0;
-                s->v[1] = -0x100;
+                s->dir[0] = s->dir[2] = 0;
+                s->dir[1] = -0x100;
                 s->amp = 255.0f;
                 s->active |= 4;
-                s->unk14 = 50000.0f;
+                s->thresh = 50000.0f;
                 s->t = 0.5f;
                 s->speed = 0.0f;
                 d->timer = 1.0f;
@@ -508,8 +513,8 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
             }
         } else if (d->phase == 2) {
             for (i = 0; i < 4; i++) {
-                if (d->ms.slot[i].active != 0 && d->ms.slot[i].v[1] == -0x100) {
-                    d->ms.slot[i].unk14 = d->timer * 50000.0f;
+                if (d->ms.slot[i].active != 0 && d->ms.slot[i].dir[1] == -0x100) {
+                    d->ms.slot[i].thresh = d->timer * 50000.0f;
                     break;
                 }
             }
@@ -527,7 +532,7 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
             for (i = 0; i < 4 && d->ms.slot[i].active == 0; i++) {
             }
             if (i >= 4) {
-                destroyNpcSlotByIndex(npc->unk16);
+                destroyNpcSlotByIndex(npc->slot);
                 break;
             }
         }
@@ -535,74 +540,74 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
         return 1;
     }
     case 4: {
-        void ***a = arg;
-        struct D_main_bss_801394E8_type *mesh;
+        void ***drawList = arg;
+        struct MeshInstance *mesh;
 
-        if (checkAndReturnByteFlagAsU8(*a, (s32)d->mesh, d->frame, d->radius)) {
+        if (isMeshSphereVisible(*drawList, (s32)d->mesh, d->frame, d->radius)) {
             transformMeshVerticesForNpc((struct NpcMeshState *)&d->ms);
             mesh = d->mesh;
             /* list insert; the do/while(0) is needed for the target's load order */
             do {
-                if ((mesh->meshdef0[0].next_meshdef0_pointer = (struct meshdef0 *)**a) != NULL) {
+                if ((mesh->meshdef0[0].next_meshdef0_pointer = (struct meshdef0 *)**drawList) != NULL) {
                     d->mesh->meshdef0[0].next_meshdef0_pointer->inner.prev_meshdef0_pointer = (struct meshdef0 *)d->mesh->meshdef0;
                 }
                 d->mesh->meshdef0[0].prev_meshdef0_pointer = NULL;
-                **a = d->mesh->meshdef0;
+                **drawList = d->mesh->meshdef0;
             } while (0);
         }
         break;
     }
     case 5: {
-        ShieldHit *a = arg;
+        ShieldHit *hit = arg;
 
-        if (a->kind != 7 && a->src != NULL) {
-            u8 *col;
+        if (hit->kind != 7 && hit->src != NULL) {
+            u8 *sparkColor;
 
             i = 0xC;
-            switch (a->kind) {
+            switch (hit->kind) {
             case 0:
             case 1:
             case 3:
             case 5:
             case 6:
-                col = D_main_800A0D84;
+                sparkColor = shieldHitColorRed;
                 break;
             case 2:
             case 4:
-                col = D_main_800A0D88;
+                sparkColor = shieldHitColorGreen;
                 i = 0xE;
                 break;
             default:
-                col = NULL;
+                sparkColor = NULL;
                 break;
             }
-            spawnRandomScaleColoredEffectFromCaller(a->src, 0.2f, 1.4f, col);
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)d->frame[0], (struct Unk3DVecCopy *)d->frame[3], 16.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
+            spawnRandomScaleColoredEffectFromCaller(hit->src, 0.2f, 1.4f, sparkColor);
+            sndAddEmitter(0, (struct SndFVector *)d->frame[0], (struct SndFVector *)d->frame[3], 16.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
             if (d->phase == 0) {
                 s = findFreeRipple(&d->ms);
                 if (s != NULL) {
-                    struct UnkColor4b *col4;
+                    struct Color4b *rippleColors;
 
-                    mat3x3InverseInto(m, d->mesh->meshdef0[0].mtx);
-                    rotateVec3ByMat3x3(m, a->src->dir, v);
-                    normalize_vector(v);
+                    mat3x3InverseInto(rot, d->mesh->meshdef0[0].mtx);
+                    rotateVec3ByMat3x3(rot, hit->src->dir, hitDir);
+                    normalize_vector(hitDir);
                     /* integer address arithmetic: the pointer forms put the base first in the addu */
-                    col4 = (struct UnkColor4b *)(i * 4 + (s32)D_main_bss_8013A970);
-                    buildRotationMatrixSlot1(m2, (s16)rand());
+                    rippleColors = (struct Color4b *)(i * 4 + (s32)gShieldPalette);
+                    buildRotationMatrixY(randomRot, (s16)rand());
                     rand();
-                    s->v[0] = m2[0][0] * 256.0f;
-                    s->v[0] = m2[1][0] * 256.0f;
-                    s->v[0] = m2[2][0] * 256.0f;
-                    initRipple(s, col4);
-                    s->unk14 = D_main_800A0D80;
-                    s->v[0] = v[0] * -256.0f;
-                    s->v[1] = v[1] * -256.0f;
-                    s->v[2] = v[2] * -256.0f;
+                    s->dir[0] = randomRot[0][0] * 256.0f;
+                    s->dir[0] = randomRot[1][0] * 256.0f;
+                    s->dir[0] = randomRot[2][0] * 256.0f;
+                    initRipple(s, rippleColors);
+                    s->thresh = shieldHitRippleThreshold;
+                    s->dir[0] = hitDir[0] * -256.0f;
+                    s->dir[1] = hitDir[1] * -256.0f;
+                    s->dir[2] = hitDir[2] * -256.0f;
                 }
             }
         }
-        if (a->victim != 0xFFFF) {
-            destroyNpcSlotByIndex(a->victim);
+        if (hit->victim != 0xFFFF) {
+            destroyNpcSlotByIndex(hit->victim);
         }
         break;
     }
@@ -610,48 +615,48 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
     return 1;
 }
 
-/* The spawn block of heavyAttachedAudioEmitterNpcHandler (HeavyEmitterSpawn_7CEA0 in main/textured_effect_npcs). */
+/* The spawn block of attachedShieldNpcHandler (HeavyEmitterSpawn_7CEA0 in main/textured_effect_npcs). */
 typedef struct {
     HaFrame frame;    /* 0x00 */
     f32 scale[3];     /* 0x30 */
-    u16 ctx;          /* 0x3C */
+    u16 parentSlot;           /* 0x3C */
     u8 *name;         /* 0x40 */
 } HeavySpawn;
 
-s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg) {
-    Mat4x3 m28;
-    Mat4x3 inv58;
+s32 attachedShieldNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
+    Mat4x3 parentFrameMtx;
+    Mat4x3 parentInverse;
     f32 rel[3];
-    Mat4x3 mm; /* only rows 0-2 are set: mat34CrossRowsAndCopyPos does not read row 3 */
-    Mat4x3 mC8;
-    Mat4x3 mF8;
-    Mat4x3 m128;
-    f32 v158[3];
-    Mat4x3 m168;
+    Mat4x3 localAxes; /* only rows 0-2 are set: buildMat34FromFrame does not read row 3 */
+    Mat4x3 parentMtx;
+    Mat4x3 worldMtx;
+    Mat4x3 meshInverse;
+    f32 hitDir[3];
+    Mat4x3 randomRot;
     ShieldState *d;
 
-    d = npc->unk04;
+    d = npc->ctx;
     switch (msg) {
     case 1: {
-        HeavySpawn *a = arg;
+        HeavySpawn *spawn = arg;
         f32 one;
         f32 inv;
-        f32 (*ctx)[3];
+        f32 (*parentFrame)[3];
 
         d = rs_malloc(0x180, 0);
-        npc->unk04 = d;
-        npc->unk08 = d->frame;
-        *(HaFrame *)d->frame = a->frame;
+        npc->ctx = d;
+        npc->frame = d->frame;
+        *(HaFrame *)d->frame = spawn->frame;
         d->phase = 0;
-        d->mesh = walkMeshdef0List(a->name);
-        npc->unk0C = (u32)d->mesh;
+        d->mesh = instantiateHobObjectByName(spawn->name);
+        npc->mesh = (u32)d->mesh;
         allocateNpcMeshVertexBuffer((u8 *)&d->ms, (u8 *)d->mesh);
         d->mesh->object_entry->header_end_offset = 0;
         one = 1.0f;
         inv = one / d->mesh->object_entry->afloat;
-        d->scale[0] = inv * a->scale[0];
-        d->scale[1] = inv * a->scale[1];
-        d->scale[2] = inv * a->scale[2];
+        d->scale[0] = inv * spawn->scale[0];
+        d->scale[1] = inv * spawn->scale[1];
+        d->scale[2] = inv * spawn->scale[2];
         inv = d->scale[0];
         if (inv < d->scale[1]) {
             inv = d->scale[1];
@@ -660,116 +665,116 @@ s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *npc, u16 msg, vo
             inv = d->scale[2];
         }
         d->radius = d->mesh->object_entry->afloat_list[2] * inv;
-        popNpcSlotFromTail(D_main_bss_80139560[6], npc);
-        popNpcSlotFromTail(D_main_bss_80139560[14], npc);
-        d->ctx = a->ctx;
-        ctx = getNpcContextField8(a->ctx);
-        mat34CrossRowsAndCopyPos(m28, ctx, one);
-        m28[3][0] = m28[3][1] = m28[3][2] = 0.0f;
-        mat3x3InverseInto(inv58, m28);
-        rel[0] = d->frame[0][0] - ctx[0][0];
-        rel[1] = d->frame[0][1] - ctx[0][1];
-        rel[2] = d->frame[0][2] - ctx[0][2];
-        transformVec3ByMat34(inv58, rel, mm[0]);
-        transformVec3ByMat34(inv58, d->frame[1], mm[1]);
-        transformVec3ByMat34(inv58, d->frame[2], mm[2]);
-        mat34CrossRowsAndCopyPos(d->local, mm, one);
+        linkNpcIntoChain(gNpcCategoryHeads[6], npc);
+        linkNpcIntoChain(gNpcCategoryHeads[14], npc);
+        d->parentSlot = spawn->parentSlot;
+        parentFrame = getNpcFrame(spawn->parentSlot);
+        buildMat34FromFrame(parentFrameMtx, parentFrame, one);
+        parentFrameMtx[3][0] = parentFrameMtx[3][1] = parentFrameMtx[3][2] = 0.0f;
+        mat3x3InverseInto(parentInverse, parentFrameMtx);
+        rel[0] = d->frame[0][0] - parentFrame[0][0];
+        rel[1] = d->frame[0][1] - parentFrame[0][1];
+        rel[2] = d->frame[0][2] - parentFrame[0][2];
+        transformVec3ByMat34(parentInverse, rel, localAxes[0]);
+        transformVec3ByMat34(parentInverse, d->frame[1], localAxes[1]);
+        transformVec3ByMat34(parentInverse, d->frame[2], localAxes[2]);
+        buildMat34FromFrame(d->local, localAxes, one);
         break;
     }
     case 2:
         rs_free(d->ms.out);
-        releaseMeshAsset(d->mesh);
+        releaseMeshInstance(d->mesh);
         break;
     case 3: {
         f32 dt = *(f32 *)arg;
-        f32 (*ctx)[3] = getNpcContextField8(d->ctx);
+        f32 (*parentFrame)[3] = getNpcFrame(d->parentSlot);
 
-        mat34CrossRowsAndCopyPos(mC8, ctx, 1.0f);
-        mat3x4Multiply(mC8, d->local, mF8);
-        extractOrthonormalFrameFromStruct(d->frame, mF8);
-        *(HaV3 *)d->frame[3] = *(HaV3 *)ctx[3];
+        buildMat34FromFrame(parentMtx, parentFrame, 1.0f);
+        mat3x4Multiply(parentMtx, d->local, worldMtx);
+        extractFrameFromMat34(d->frame, worldMtx);
+        *(HaV3 *)d->frame[3] = *(HaV3 *)parentFrame[3];
         npcDeformingMeshUpdate((u8 *)&d->ms, dt);
         break;
     }
     case 4: {
-        void ***a = arg;
+        void ***drawList = arg;
         s32 i;
-        struct D_main_bss_801394E8_type *mesh;
+        struct MeshInstance *mesh;
 
         for (i = 0; i < 4; i++) {
             if (d->ms.slot[i].active != 0) {
                 break;
             }
         }
-        if (i < 4 && checkAndReturnByteFlagAsU8(*a, (s32)d->mesh, d->frame, d->radius)) {
-            mat34CrossRowsAndCopyPosPtr(d->mesh->meshdef0[0].mtx, d->frame, d->scale);
+        if (i < 4 && isMeshSphereVisible(*drawList, (s32)d->mesh, d->frame, d->radius)) {
+            buildMat34FromFrameScaled3(d->mesh->meshdef0[0].mtx, d->frame, d->scale);
             transformMeshVerticesForNpc((struct NpcMeshState *)&d->ms);
             mesh = d->mesh;
             /* list insert; the do/while(0) is needed for the target's load order */
             do {
-                if ((mesh->meshdef0[0].next_meshdef0_pointer = (struct meshdef0 *)**a) != NULL) {
+                if ((mesh->meshdef0[0].next_meshdef0_pointer = (struct meshdef0 *)**drawList) != NULL) {
                     d->mesh->meshdef0[0].next_meshdef0_pointer->inner.prev_meshdef0_pointer = (struct meshdef0 *)d->mesh->meshdef0;
                 }
                 d->mesh->meshdef0[0].prev_meshdef0_pointer = NULL;
-                **a = d->mesh->meshdef0;
+                **drawList = d->mesh->meshdef0;
             } while (0);
         }
         break;
     }
     case 5: {
-        ShieldHit *a = arg;
-        s32 ci;
+        ShieldHit *hit = arg;
+        s32 paletteIdx;
 
-        if (a->kind != 7) {
-            ci = 0xC;
-            if (a->src != NULL) {
-                u8 *col;
+        if (hit->kind != 7) {
+            paletteIdx = 0xC;
+            if (hit->src != NULL) {
+                u8 *sparkColor;
                 HaSlot *s;
 
-                switch (a->kind) {
+                switch (hit->kind) {
                 case 0:
                 case 1:
                 case 3:
                 case 5:
                 case 6:
-                    col = D_main_800A0D84;
+                    sparkColor = shieldHitColorRed;
                     break;
                 case 2:
                 case 4:
-                    col = D_main_800A0D88;
-                    ci = 0xE;
+                    sparkColor = shieldHitColorGreen;
+                    paletteIdx = 0xE;
                     break;
                 default:
-                    col = NULL;
+                    sparkColor = NULL;
                     break;
                 }
-                spawnRandomScaleColoredEffectFromCaller(a->src, 0.2f, 1.4f, col);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)d->frame[0], (struct Unk3DVecCopy *)d->frame[3], 16.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
+                spawnRandomScaleColoredEffectFromCaller(hit->src, 0.2f, 1.4f, sparkColor);
+                sndAddEmitter(0, (struct SndFVector *)d->frame[0], (struct SndFVector *)d->frame[3], 16.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
                 s = findFreeRipple(&d->ms);
                 if (s != NULL) {
-                    struct UnkColor4b *pal;
+                    struct Color4b *rippleColors;
 
-                    mat3x3InverseInto(m128, d->mesh->meshdef0[0].mtx);
-                    rotateVec3ByMat3x3(m128, a->src->dir, v158);
-                    normalize_vector(v158);
+                    mat3x3InverseInto(meshInverse, d->mesh->meshdef0[0].mtx);
+                    rotateVec3ByMat3x3(meshInverse, hit->src->dir, hitDir);
+                    normalize_vector(hitDir);
                     /* integer address arithmetic: the pointer forms put the base first in the addu */
-                    pal = (struct UnkColor4b *)(ci * 4 + (s32)D_main_bss_8013A970);
-                    buildRotationMatrixSlot1(m168, (s16)rand());
+                    rippleColors = (struct Color4b *)(paletteIdx * 4 + (s32)gShieldPalette);
+                    buildRotationMatrixY(randomRot, (s16)rand());
                     rand();
                     /* the original writes v[0] three times here and overwrites it all below */
-                    s->v[0] = m168[0][0] * 256.0f;
-                    s->v[0] = m168[1][0] * 256.0f;
-                    s->v[0] = m168[2][0] * 256.0f;
-                    initRipple(s, pal);
-                    s->unk14 = D_main_800A0D80;
-                    s->v[0] = v158[0] * -256.0f;
-                    s->v[1] = v158[1] * -256.0f;
-                    s->v[2] = v158[2] * -256.0f;
+                    s->dir[0] = randomRot[0][0] * 256.0f;
+                    s->dir[0] = randomRot[1][0] * 256.0f;
+                    s->dir[0] = randomRot[2][0] * 256.0f;
+                    initRipple(s, rippleColors);
+                    s->thresh = shieldHitRippleThreshold;
+                    s->dir[0] = hitDir[0] * -256.0f;
+                    s->dir[1] = hitDir[1] * -256.0f;
+                    s->dir[2] = hitDir[2] * -256.0f;
                 }
             }
         }
-        if (a->victim != 0xFFFF) {
-            destroyNpcSlotByIndex(a->victim);
+        if (hit->victim != 0xFFFF) {
+            destroyNpcSlotByIndex(hit->victim);
         }
         break;
     }
@@ -778,13 +783,13 @@ s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *npc, u16 msg, vo
 }
 
 /* "shield_PAL" plus the garbage byte the target has in the string's alignment padding */
-const char D_main_8003D624[12] = "shield_PAL\0" "0";
+const char strShieldPal[12] = "shield_PAL\0" "0";
 
 /* the target only matches when the destination address is an inline argument (it lives in s0 across the call) */
 static inline void loadAssetInto(void **dst, const char *name) { *dst = load_asset((char *)name); }
 
 void loadShieldPalette(void) {
-    loadAssetInto(&D_main_bss_8013A970, D_main_8003D624);
+    loadAssetInto(&gShieldPalette, strShieldPal);
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/shield_ripple_npcs", fake_func_8007C298);

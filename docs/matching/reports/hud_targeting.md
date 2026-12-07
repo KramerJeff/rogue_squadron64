@@ -7,7 +7,7 @@ Source: fork MikeSemicolonD/rogue_squadron64, branch build-check (b470215). File
 - Matched: configurePlayerSecondaryWeaponHud (186; old draft deleted), projectForwardTerrainImpactPoint (111).
 - configurePlayerSecondaryWeaponHud: the 5-element loop indexes `elements[i + 3]` through a local
   `struct HudUiElementView` starting at 0x28 (the ten contiguous ui_elements of `hud_struct`; elements[3] is
-  `hud_elements[0]`). The bomb ring stores are in the order r, g, zero, b. It reads `D_main_bss_80130B4C`
+  `hud_elements[0]`). The bomb ring stores are in the order r, g, zero, b. It reads `gGameSettingsFlags0`
   (= `gGameSettings+0xC`), as game_settings_save and mission_flow do; the `gGameSettings` spelling differs only in relocation name.
 - projectForwardTerrainImpactPoint: `HudTerrainHit` (0x28) and `HudModelPoint` (0x30) are sized from the stack
   layout; only their first three words are used.
@@ -21,15 +21,15 @@ branch build-check) with every alias and the register pin replaced by real decla
 `INCLUDE_ASM`. No `INCLUDE_RODATA` line was touched (the three functions' strings, floats and jump tables were in
 their own `.s` files and now come from the compiler). No permuter.
 
-- `tickHudInstanceTargetingAndSpawns` (818 in the queue, 767 per check_func): matched on the first compile once the
+- `updateSecondaryWeaponFireState` (818 in the queue, 767 per check_func): matched on the first compile once the
   fork's `HudInst` byte layout was mapped onto this tree's types.
 - `findNearestTargetableNpcInRange` (196): matched on the first compile. The fork's `__asm__` aliases for
   `findActiveNpcInSlotChain`, `revalidateNpcSlotIterator`, `getNpcContextByIndex`, `vec3Length` and `vec3Dot` became
   the real prototypes from `main/npc_slots.h` and `main/math_vec_trig.h`.
-- `dispatchHudInstanceWeaponEffect` (514 / 486): the fork pinned the aim pointer with `register ... asm("$19")`;
+- `fireSecondaryWeapon` (514 / 486): the fork pinned the aim pointer with `register ... asm("$19")`;
   without it the first compile was already right (score 7). The last difference was the order of `%hi/%lo` of
-  `D_mission_overlay_8010CA30` against the `andi idx,0xFF` in the seeker and ion-cannon cases: the target loads the
-  base first, which needs a block-local base pointer (`struct hud_struct *huds = D_mission_overlay_8010CA30;
+  `gTargetingHuds` against the `andi idx,0xFF` in the seeker and ion-cannon cases: the target loads the
+  base first, which needs a block-local base pointer (`struct hud_struct *huds = gTargetingHuds;
   h = &huds[idx];`). Indexing the global directly computes the index first. The other three cases index the global
   directly and match that way.
 
@@ -47,29 +47,29 @@ about 15 minutes together.
 - `struct HudVec3` moved above `findNearestTargetableNpcInRange` (it was already used by projectForwardTerrainImpactPoint).
 - `struct HudCueArgs` (0x20, the 0xA message block for a spawned missile's slot chain: target u16 at 2, speed at 8,
   two per-level floats at 0xC/0x10).
-- `struct HudVehicleSlot` / `HudVehicleSlotState`: `D_main_bss_80138D18` (stride 0x144, only `state->mode` at +4
+- `struct HudVehicleSlot` / `HudVehicleSlotState`: `gSceneViewSlots` (stride 0x144, only `state->mode` at +4
   read). effect_objects has the same object as `struct UnkSceneNode`, player_t16 as a byte view; no header declares it.
-- Local prototypes matching the definitions: `mostlyMusyxFlagGatedHelper(struct UnkMusyxGatedObject *)`,
+- Local prototypes matching the definitions: `sndEmitterVoiceID(struct UnkMusyxGatedObject *)`,
   `accumulateVectorInObjectFrame(f32 *, f32 *, f32 *)` (called with `(f32 *)&gPlayers[0].inner`, the frame the
   definition indexes from).
 - Casts only at calls whose prototypes use another file's struct for the same object: `(struct Unk3DAudioNode *)`,
   `(struct Unk3DAudioSource *)`, `(struct UnkMusyxGatedObject *)` on `&h->node`; `(struct Unk3DVecCopy *)` /
-  `(struct Unk3DVec *)` on the aim matrix; `(struct D_main_bss_801394E8_type *)ctx->unk0C` and
+  `(struct Unk3DVec *)` on the aim matrix; `(struct MeshInstance *)ctx->unk0C` and
   `*(struct HudVec3 *)ctx->unk08` on the NPC context (as npc_cues_emitters/guided_effect_npcs/player_awing do).
 
 ### Header workaround (NEEDS ORCHESTRATOR)
-- `mission_overlay/player_xwing.h` declares `u8 tickHudInstanceTargetingAndSpawns(s32, f32, void *, void *, u8, void *,
-  s32); /* still asm */`. The definition is `(u8 idx, f32 dt, f32 *aim, struct D_main_bss_801394E8_type *model,
+- `mission_overlay/player_xwing.h` declares `u8 updateSecondaryWeaponFireState(s32, f32, void *, void *, u8, void *,
+  s32); /* still asm */`. The definition is `(u8 idx, f32 dt, f32 *aim, struct MeshInstance *model,
   u8 fire, u16 *outTarget, u16 key)` (target: `andi a0,0xFF`, `lhu 0x82(sp)`). The file includes player_xwing.h under
-  `#define tickHudInstanceTargetingAndSpawns tickHudInstanceTargetingAndSpawns_hdr`. Fix: move the prototype into
+  `#define updateSecondaryWeaponFireState tickHudInstanceTargetingAndSpawns_hdr`. Fix: move the prototype into
   `mission_overlay/hud_targeting.h` with the real types (callers in player_snow_speeder/player_xwing/player_awing/player_ywing/player_vwing/player_falcon/player_tie_interceptor/
   player_t16/player_naboo_starfighter pass constants for idx, so their code should not change; check each with check_func), then drop the
   `#define` here.
-- `dispatchHudInstanceWeaponEffect` is declared locally in eight callers with two different parameter lists. The
-  definition is `(u8 idx, u16 owner, f32 *aim, struct D_main_bss_801394E8_type *model, s32 weapon, s32 side,
+- `fireSecondaryWeapon` is declared locally in eight callers with two different parameter lists. The
+  definition is `(u8 idx, u16 owner, f32 *aim, struct MeshInstance *model, s32 weapon, s32 side,
   u16 target)`; it belongs in `mission_overlay/hud_targeting.h`.
 - `hud.h` `hud_struct`: retype 0x008/0x020/0x208/0x20C/0x214/0x218/0x21C as above; then `struct HudInstance` and the
-  two `HudInstance` casts here can go, and `getActiveHudInstanceTargetPosition`'s `UnkHudVec3Words` cast too.
+  two `HudInstance` casts here can go, and `getBombImpactPoint`'s `UnkHudVec3Words` cast too.
 
 ## Depth pass (2026-11-30): updatePlayerHudFrame (giant)
 
@@ -100,11 +100,11 @@ Not tried / not needed: inlines for the projection and the list append (written 
   0x10/0x14, `fov` 0x20, `nearZ`/`farZ` 0x24/0x28, `Mat4x3 mtx` at 0x2C (sky_and_walker_effects's `struct SkyCam` is the same view).
 - `struct HudVehicleSlot` / `HudVehicleSlotState` moved above the function and extended: `active` byte at slot+0,
   `Mat4x3 mtx` at state+0x28 (its translation row is the cockpit position used when `mode == 3`).
-- `struct HudByte2` / `HudFloat2` for `D_mission_overlay_8010B3F0` (five u8 x/y pairs, marker half-sizes) and
-  `D_mission_overlay_8010B3FC` (five f32 x/y pairs, marker offsets).
+- `struct HudByte2` / `HudFloat2` for `lockMarkerPixelAnchors` (five u8 x/y pairs, marker half-sizes) and
+  `lockMarkerOffsets` (five f32 x/y pairs, marker offsets).
 - `static inline setCrosshairRingColor(struct rgba *, u8 on, u8 bomb, u8 seeker, u8 fade, f32 alpha)`, used for the
   outer and inner rings.
-- Local prototypes: `isCameraTransitionIdle` (u8), `transformVec3ByMat34`, `cosf`, `sinf`; `fabsfAsm` (brief form).
+- Local prototypes: `isTowCableDetached` (u8), `transformVec3ByMat34`, `cosf`, `sinf`; `fabsfAsm` (brief form).
 
 ### For the orchestrator
 - The callers (player_snow_speeder, player_xwing, player_awing, player_ywing, player_vwing and others) declare `void updatePlayerHudFrame(s32, void *,

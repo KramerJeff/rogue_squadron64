@@ -1,3 +1,8 @@
+// MusyX song sequencer (MusyX seq.c and seq_api.c). seqInstance[8] (include/sng.h) holds the playing songs:
+// per-track TENTRY cursors, per-pattern note/pitch-bend/modulation cursors, the program state and a pending
+// SND_CROSSFADE (SongCmd); seqNote[256] is the note pool (free list noteFree). seqStartPlay starts a song,
+// seqHandle (called every audio frame) advances every playing one. Entry points: the seq* / sndSeq* API
+// (Pause, Stop, Continue, Loop, Speed, Mute, Volume, CrossFade, GetValid, GetLoopCnt, GetVolGroup), seqInit.
 #include "common.h"
 
 #include "main/musyx_synth.h"
@@ -6,476 +11,479 @@
 
 // Interim BSS externs
 
-extern struct D_main_bss_801511C0_type D_main_bss_801511C0[0x100];
-extern u32 D_main_bss_801499F0;
-extern u32 D_main_bss_801499FC;
-extern struct D_main_bss_80149A00_type  D_main_bss_80149A00[8];
-extern struct D_main_bss_80149A00_type *D_main_bss_801529C0;
-extern struct D_main_bss_801511C0_type *D_main_bss_801529C4;
+extern struct SeqNote seqNote[0x100];
+extern u32 seq_next_id;
+extern u32 gSeqUsedNoteCount;
+extern struct SeqInstance  seqInstance[8];
+extern struct SeqInstance *gCurrentSong;
+extern struct SeqNote *noteFree;
 
-struct SongSlotU8View {
+struct SeqInstanceU8View {
     u8 v;
     u8 pad[0xEF7];
 };
-struct SongSlotU32View {
+struct SeqInstanceU32View {
     u32 v;
     u8 pad[0xEF4];
 };
-struct SongSlotArrView {
+struct SeqInstanceArrView {
     u8 v[0x40];
     u8 pad[0xEB8];
 };
-extern struct SongSlotU8View D_main_bss_8014A8C1[];
-extern struct SongSlotU8View D_main_bss_8014A8C4[];
-extern struct SongSlotU8View D_main_bss_8014A8E0[];
-extern struct SongSlotU8View D_main_bss_8014A8EE[];
-extern struct SongSlotU32View D_main_bss_8014A8F0[];
-extern struct SongSlotArrView D_main_bss_80149F28[];
+extern struct SeqInstanceU8View seqInstanceFree[];
+extern struct SeqInstanceU8View seqInstanceDefVGroup[];
+extern struct SeqInstanceU8View seqInstanceSyncVol2[];
+extern struct SeqInstanceU8View seqInstanceSyncFlags[];
+extern struct SeqInstanceU32View seqInstanceSyncSeqIdPtr[];
+extern struct SeqInstanceArrView seqInstanceTrackVolGroup[];
 
-static inline s32 findSongSlotByHandleAlt(u32 handle) {
+static inline s32 seqGetPrivateIdByAlias(u32 seqId) {
     u32 i;
 
     for (i = 0; i < 8; i++) {
-        if (D_main_bss_8014A8C1[i].v == 0 && D_main_bss_80149A00[i].unk000 == (handle & 0x7FFFFFFF)) {
-            return i | (handle & 0x80000000);
+        if (seqInstanceFree[i].v == 0 && seqInstance[i].publicId == (seqId & 0x7FFFFFFF)) {
+            return i | (seqId & 0x80000000);
         }
     }
     return -1;
 }
 
-extern struct SongSlotU8View D_main_bss_8014A8C0[];
+extern struct SeqInstanceU8View seqInstancePlaying[];
 
-static inline void releaseSongEvents(struct D_main_bss_80149A00_type *song) {
-    struct D_main_bss_801511C0_type *ev;
+static inline void ResetNotes(struct SeqInstance *seq) {
+    struct SeqNote *note;
 
-    ev = song->unkE78[0];
-    if (ev != NULL) {
-        while (ev->unk00 != NULL) {
-            ev = ev->unk00;
+    note = seq->noteLists[0];
+    if (note != NULL) {
+        while (note->next != NULL) {
+            note = note->next;
         }
-        if (D_main_bss_801529C4 != NULL) {
-            ev->unk00 = D_main_bss_801529C4;
-            D_main_bss_801529C4->unk04 = ev;
+        if (noteFree != NULL) {
+            note->next = noteFree;
+            noteFree->prev = note;
         }
-        D_main_bss_801529C4 = song->unkE78[0];
-        song->unkE78[0] = NULL;
+        noteFree = seq->noteLists[0];
+        seq->noteLists[0] = NULL;
     }
-    ev = song->unkE78[1];
-    if (ev != NULL) {
-        while (ev->unk00 != NULL) {
-            ev = ev->unk00;
+    note = seq->noteLists[1];
+    if (note != NULL) {
+        while (note->next != NULL) {
+            note = note->next;
         }
-        if (D_main_bss_801529C4 != NULL) {
-            ev->unk00 = D_main_bss_801529C4;
-            D_main_bss_801529C4->unk04 = ev;
+        if (noteFree != NULL) {
+            note->next = noteFree;
+            noteFree->prev = note;
         }
-        D_main_bss_801529C4 = song->unkE78[1];
-        song->unkE78[1] = NULL;
+        noteFree = seq->noteLists[1];
+        seq->noteLists[1] = NULL;
     }
 }
 
-struct SongFaderPair {
-    u8 ch;
-    u8 val;
+// MusyX SND_SEQVOLDEF: a track and the volume group it starts in.
+struct SeqVolDef {
+    u8 track;
+    u8 volGroup;
 };
 
+// MusyX SND_PLAYPARA: optional start parameters of seqStartPlay (flags 1 trackMute, 2 speed, 4 volume,
+// 8 seqVolDef, 0x10 start paused).
 struct SongStartOpts {
     u32 flags;                    /* 0x00 */
-    s32 unk04;                    /* 0x04 */
-    s32 unk08;                    /* 0x08 */
-    u16 unk0C;                    /* 0x0C */
-    u16 unk0E;                    /* 0x0E */
-    u8 unk10;                     /* 0x10 */
-    u8 unk11;                     /* 0x11 */
-    u8 unk12;                     /* 0x12 */
+    s32 trackMute0;               /* 0x04 */
+    s32 trackMute1;               /* 0x08 */
+    u16 speed;                    /* 0x0C */
+    u16 volumeTime;               /* 0x0E */
+    u8 volumeTarget;              /* 0x10 */
+    u8 pad11;                     /* 0x11 */
+    u8 numSeqVolDef;              /* 0x12 */
     u8 pad13;                     /* 0x13 */
-    struct SongFaderPair *unk14;  /* 0x14 */
-    u8 unk18;                     /* 0x18 */
+    struct SeqVolDef *seqVolDef;  /* 0x14 */
+    u8 numFaded;                  /* 0x18 */
     u8 pad19[3];                  /* 0x19 */
-    u8 *unk1C;                    /* 0x1C */
+    u8 *faded;                    /* 0x1C */
 };
 
-extern u8 D_main_bss_80141AD8[];
-void resetChannelStateRecord(u8, u8);
+extern u8 synthTrackVolume[];
+void inpResetMidiCtrl(u8, u8);
 
-static inline void initSongBank(u8 *map, u8 *ent) {
+static inline void BuildTransTab(u8 *trans, u8 *page) {
     u8 i;
-    u8 p;
+    u8 index;
 
     for (i = 0; i < 0x80; i++) {
-        map[i] = 0xFF;
+        trans[i] = 0xFF;
     }
     i = 0;
-    while ((p = ent[5]) != 0xFF) {
-        map[p] = i;
-        ent += 8;
+    while ((index = page[5]) != 0xFF) {
+        trans[index] = i;
+        page += 8;
         i++;
     }
 }
 
-static inline void songProgramChangeS(struct D_main_bss_80149A00_type *song, u8 ch, u8 prog) {
-    if (ch != 9) {
+static inline void DoPrgChangeForSeq(struct SeqInstance *seq, u8 midi, u8 prg) {
+    if (midi != 9) {
         u8 *ent;
 
-        prog = song->banks[0].map[prog];
-        if (prog != 0xFF) {
-            song->channelProgram[ch] =
-                (ent = (u8 *) ((prog * 8) + (u32) song->banks[0].tbl),
+        prg = seq->banks[0].map[prg];
+        if (prg != 0xFF) {
+            seq->channelProgram[midi] =
+                (ent = (u8 *) ((prg * 8) + (u32) seq->banks[0].tbl),
                  (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
         }
     } else {
         u8 *ent;
 
-        prog = song->banks[1].map[prog];
-        if (prog != 0xFF) {
-            ent = (u8 *) ((prog * 8) + (u32) song->banks[1].tbl);
-            song->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+        prg = seq->banks[1].map[prg];
+        if (prg != 0xFF) {
+            ent = (u8 *) ((prg * 8) + (u32) seq->banks[1].tbl);
+            seq->channelProgram[midi] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
         }
     }
 }
 
 // The counter goes through this inline's return value: that is the target's lw v0 / move a0,v0 copy.
-static inline u32 nextSongHandle(void) {
-    u32 h;
+static inline u32 nextPublicId(void) {
+    u32 id;
 
-    h = D_main_bss_801499F0;
-    D_main_bss_801499F0 = (h + 1) & 0x7FFFFFFF;
-    return h;
+    id = seq_next_id;
+    seq_next_id = (id + 1) & 0x7FFFFFFF;
+    return id;
 }
 
-static inline u32 assignNewSongHandle(u32 slot) {
-    u32 handle;
+static inline u32 GetPublicId(u32 slot) {
+    u32 pubId;
     u32 j;
 
     do {
-        handle = nextSongHandle();
+        pubId = nextPublicId();
         for (j = 0; j < 8; j++) {
-            if (D_main_bss_8014A8C1[j].v == 0 && D_main_bss_80149A00[j].unk000 == handle) {
-                handle = -1;
+            if (seqInstanceFree[j].v == 0 && seqInstance[j].publicId == pubId) {
+                pubId = -1;
                 break;
             }
         }
-    } while (handle == -1);
-    D_main_bss_80149A00[slot].unk000 = handle;
+    } while (pubId == -1);
+    seqInstance[slot].publicId = pubId;
     // needed to match: assigning the parameter makes the inline copy slot (the target's move a1,s5)
-    slot = handle;
+    slot = pubId;
     return slot;
 }
 
-s32 startSongSequence(u8 *tbl0, u8 *tbl1, u8 *chan, struct SNG_file_header *file, struct SongStartOpts *opts) {
-    struct D_main_bss_80149A00_type *song;
+s32 seqStartPlay(u8 *normPage, u8 *drumPage, u8 *midiSetup, struct SNG_file_header *arrFile, struct SongStartOpts *para) {
+    struct SeqInstance *song;
     u32 slot;
     s32 i;
-    s32 k;
-    u32 *trk;
-    u32 handle;
+    s32 bank;
+    u32 *trackTab;
+    u32 seqId;
     u32 j;
-    u32 tempo;
-    struct SNG_unk0C_type *ev0;
-    u8 *tbl;
-    u8 *map;
+    u32 bpm;
+    struct SNG_unk0C_type *mTrack;
+    u8 *page;
+    u8 *trans;
 
     for (slot = 0; slot < 8; slot++) {
-        if (D_main_bss_8014A8C1[slot].v != 0) {
+        if (seqInstanceFree[slot].v != 0) {
             break;
         }
     }
     if (slot == 8) {
         goto fail;
     }
-    song = &D_main_bss_80149A00[slot];
-    song->banks[0].tbl = tbl0;
-    *(u8 *) &song->unkEF0[1] = 0;
-    song->banks[1].tbl = tbl1;
-    song->SNG_file = file;
-    initSongBank(song->banks[0].map, song->banks[0].tbl);
-    initSongBank(song->banks[1].map, song->banks[1].tbl);
-    song->unkEC4 = slot + 0x17;
+    song = &seqInstance[slot];
+    song->banks[0].tbl = normPage;
+    *(u8 *) &song->syncState[1] = 0;
+    song->banks[1].tbl = drumPage;
+    song->SNG_file = arrFile;
+    BuildTransTab(song->banks[0].map, song->banks[0].tbl);
+    BuildTransTab(song->banks[1].map, song->banks[1].tbl);
+    song->defVGroup = slot + 0x17;
     for (i = 0; i < 0x40; i++) {
-        song->unk528[i] = song->unkEC4;
+        song->trackVolGroup[i] = song->defVGroup;
     }
-    if (opts == NULL) {
+    if (para == NULL) {
         song->unk110[0] = -1;
         song->unk110[1] = -1;
-        song->unkEC2 = 0x100;
+        song->speed = 0x100;
     } else {
-        if (opts->flags & 1) {
-            song->unk110[0] = opts->unk04;
-            song->unk110[1] = opts->unk08;
+        if (para->flags & 1) {
+            song->unk110[0] = para->trackMute0;
+            song->unk110[1] = para->trackMute1;
         } else {
             song->unk110[0] = -1;
             song->unk110[1] = -1;
         }
-        if (opts->flags & 2) {
-            song->unkEC2 = opts->unk0C;
+        if (para->flags & 2) {
+            song->speed = para->speed;
         } else {
-            song->unkEC2 = 0x100;
+            song->speed = 0x100;
         }
-        if (opts->flags & 8) {
-            for (i = 0; i < opts->unk12; i++) {
-                song->unk528[opts->unk14[i].ch] = opts->unk14[i].val;
-                setAudioFaderState(opts->unk14[i].val, 0);
+        if (para->flags & 8) {
+            for (i = 0; i < para->numSeqVolDef; i++) {
+                song->trackVolGroup[para->seqVolDef[i].track] = para->seqVolDef[i].volGroup;
+                synthSetMusicVolumeType(para->seqVolDef[i].volGroup, 0);
             }
         }
-        if (opts->flags & 4) {
-            dispatchAudioCommand(opts->unk10, opts->unk0E, song->unkEC4, 0, 0);
-            for (i = 0; i < opts->unk18; i++) {
-                dispatchAudioCommand(opts->unk10, opts->unk0E, opts->unk1C[i], 0, 0);
+        if (para->flags & 4) {
+            synthVolume(para->volumeTarget, para->volumeTime, song->defVGroup, 0, 0);
+            for (i = 0; i < para->numFaded; i++) {
+                synthVolume(para->volumeTarget, para->volumeTime, para->faded[i], 0, 0);
             }
         }
     }
-    song->unk110[5] = tempo = file->unk10;
-    setTrackVoiceTickBudget(tempo, slot);
-    ev0 = (struct SNG_unk0C_type *) ((u32) file->unk0C + (u32) file);
-    song->unkE70 = 0;
-    song->unkE74 = 0;
-    song->unkEC5 = 0;
-    song->unkE68 = ev0;
-    song->unkE6C = ev0;
-    trk = (u32 *) ((u32) file->unk00 + (u32) file);
+    song->unk110[5] = bpm = arrFile->info;
+    synthSetBpm(bpm, slot);
+    mTrack = (struct SNG_unk0C_type *) ((u32) arrFile->mTrack + (u32) arrFile);
+    song->timeLow = 0;
+    song->timeHigh = 0;
+    song->loopDisable = 0;
+    song->mTrackBase = mTrack;
+    song->mTrackAddr = mTrack;
+    trackTab = (u32 *) ((u32) arrFile->tTab + (u32) arrFile);
     for (i = 0; i < 0x40; i++) {
-        D_main_bss_80141AD8[i] = 0x7F;
-        song->unk128[i].unk08 = 0;
-        song->unk128[i].unk0C = 0;
-        song->unk568[i].unk08 = NULL;
-        song->unk568[i].unk0C = NULL;
-        song->unk568[i].unk10 = NULL;
-        if (trk[i] != 0) {
-            struct SNG_unk00_type *t = (struct SNG_unk00_type *) (trk[i] + (u32) file);
+        synthTrackVolume[i] = 0x7F;
+        song->track[i].timeLow = 0;
+        song->track[i].timeHigh = 0;
+        song->pattern[i].addr = NULL;
+        song->pattern[i].pitchBendAddr = NULL;
+        song->pattern[i].modulationAddr = NULL;
+        if (trackTab[i] != 0) {
+            struct SNG_unk00_type *tentry = (struct SNG_unk00_type *) (trackTab[i] + (u32) arrFile);
 
-            song->unk128[i].unk00 = t;
-            song->unk128[i].unk04 = t;
+            song->track[i].base = tentry;
+            song->track[i].addr = tentry;
         } else {
-            song->unk128[i].unk00 = NULL;
-            song->unk128[i].unk04 = NULL;
+            song->track[i].base = NULL;
+            song->track[i].addr = NULL;
         }
     }
-    song->unkE78[0] = NULL;
-    song->unkE78[1] = NULL;
+    song->noteLists[0] = NULL;
+    song->noteLists[1] = NULL;
     for (i = 0; i < 0x10; i++) {
-        resetChannelStateRecord(i, slot);
+        inpResetMidiCtrl(i, slot);
     }
-    handle = -1;
+    seqId = -1;
     for (i = 0xF; i >= 0; i--) {
-        song->channelProgram[i] = handle;
+        song->channelProgram[i] = seqId;
     }
-    tbl = song->banks[0].tbl;
-    map = song->banks[0].map;
-    for (k = 0; k < 2; k++) {
+    page = song->banks[0].tbl;
+    trans = song->banks[0].map;
+    for (bank = 0; bank < 2; bank++) {
         for (i = 0; i < 0x80; i++) {
             u8 idx;
-            u8 *ent;
+            u8 *entry;
 
-            idx = map[i];
+            idx = trans[i];
             if (idx != 0xFF) {
-                ent = (u8 *) ((idx * 8) + (u32) tbl);
-                if (ent[4] != 0xFF) {
-                    song->channelProgram[ent[4]] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+                entry = (u8 *) ((idx * 8) + (u32) page);
+                if (entry[4] != 0xFF) {
+                    song->channelProgram[entry[4]] = (*(u16 *) entry << 16) | (entry[2] << 8) | entry[3];
                 }
             }
         }
-        tbl = song->banks[1].tbl;
-        map = song->banks[1].map;
+        page = song->banks[1].tbl;
+        trans = song->banks[1].map;
     }
-    if (chan != NULL) {
+    if (midiSetup != NULL) {
         for (i = 0; i < 0x10; i++) {
-            songProgramChangeS(song, i, chan[i * 8 + 4]);
-            setChannelNoteCell(7, i, slot, chan[i * 8 + 5]);
-            setChannelNoteCell(10, i, slot, chan[i * 8 + 6]);
-            setChannelNoteCell(0x5B, i, slot, chan[i * 8 + 7]);
-            setChannelNoteCell(0x5D, i, slot, chan[i * 8 + 8]);
+            DoPrgChangeForSeq(song, i, midiSetup[i * 8 + 4]);
+            inpSetMidiCtrl(7, i, slot, midiSetup[i * 8 + 5]);
+            inpSetMidiCtrl(10, i, slot, midiSetup[i * 8 + 6]);
+            inpSetMidiCtrl(0x5B, i, slot, midiSetup[i * 8 + 7]);
+            inpSetMidiCtrl(0x5D, i, slot, midiSetup[i * 8 + 8]);
         }
     }
-    song->unkEC6 = 0;
-    if (opts == NULL || !(opts->flags & 0x10)) {
-        song->unkEC0 = 1;
+    song->loopCnt = 0;
+    if (para == NULL || !(para->flags & 0x10)) {
+        song->playing = 1;
     }
-    handle = assignNewSongHandle(slot);
-    song->unkEC1 = 0;
-    return handle;
+    seqId = GetPublicId(slot);
+    song->isFree = 0;
+    return seqId;
 fail:
     return -1;
 }
 
 struct SongCmd;
-extern s32 D_main_bss_801499F4;
-extern u8 D_main_bss_801499F8;
-extern u8 D_main_bss_801529CB;
+extern s32 gSeqActivePatternCount;
+extern u8 curFadeOutState;
+extern u8 curSeqIdByte;
 
 struct SongTimePair {
-    u32 frac;
-    u32 time;
+    u32 timeLow;
+    u32 timeHigh;
 };
 
-static inline struct D_main_bss_801511C0_type *allocSongEvent(void) {
-    struct D_main_bss_801511C0_type *ev;
+static inline struct SeqNote *AllocateNote(void) {
+    struct SeqNote *note;
 
-    ev = D_main_bss_801529C4;
-    if (ev != NULL) {
-        D_main_bss_801529C4 = ev->unk00;
-        if (D_main_bss_801529C4 != NULL) {
-            D_main_bss_801529C4->unk04 = NULL;
+    note = noteFree;
+    if (note != NULL) {
+        noteFree = note->next;
+        if (noteFree != NULL) {
+            noteFree->prev = NULL;
         }
-        ev->unk04 = NULL;
-        ev->unk00 = D_main_bss_801529C0->unkE78[0];
-        if (ev->unk00 != NULL) {
-            D_main_bss_801529C0->unkE78[0]->unk04 = ev;
+        note->prev = NULL;
+        note->next = gCurrentSong->noteLists[0];
+        if (note->next != NULL) {
+            gCurrentSong->noteLists[0]->prev = note;
         }
-        D_main_bss_801529C0->unkE78[0] = ev;
+        gCurrentSong->noteLists[0] = note;
     }
-    return ev;
+    return note;
 }
 
-// prog comes first and ch is s32: the zero_extend of the u8 ch argument then sits between the prog argument and
-// its parameter copy, so cse does not merge them, and the reused prog keeps that copy alive (the target's move v1,a0)
-static inline void songProgramChange(u8 prog, s32 ch) {
-    if (ch != 9) {
+// prg comes first and midi is s32: the zero_extend of the u8 midi argument then sits between the prg argument and
+// its parameter copy, so cse does not merge them, and the reused prg keeps that copy alive (the target's move v1,a0)
+static inline void DoPrgChange(u8 prg, s32 midi) {
+    if (midi != 9) {
         u8 *ent;
 
-        prog = D_main_bss_801529C0->banks[0].map[prog];
-        if (prog != 0xFF) {
-            D_main_bss_801529C0->channelProgram[ch] =
-                (ent = (u8 *) ((prog * 8) + (u32) D_main_bss_801529C0->banks[0].tbl),
+        prg = gCurrentSong->banks[0].map[prg];
+        if (prg != 0xFF) {
+            gCurrentSong->channelProgram[midi] =
+                (ent = (u8 *) ((prg * 8) + (u32) gCurrentSong->banks[0].tbl),
                  (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
         }
     } else {
         u8 *ent;
 
-        prog = D_main_bss_801529C0->banks[1].map[prog];
-        if (prog != 0xFF) {
-            ent = (u8 *) ((prog * 8) + (u32) D_main_bss_801529C0->banks[1].tbl);
-            D_main_bss_801529C0->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+        prg = gCurrentSong->banks[1].map[prg];
+        if (prg != 0xFF) {
+            ent = (u8 *) ((prg * 8) + (u32) gCurrentSong->banks[1].tbl);
+            gCurrentSong->channelProgram[midi] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
         }
     }
 }
 
-s32 stepActiveSongTracks(void) {
+s32 handlePatternNotes(void) {
     s32 i;
     s32 active;
-    struct D_main_bss_80149A00_type *song;
-    struct SNG_unk04_unkC_type *ev;
-    s32 a;
-    s32 b;
-    u8 ch;
-    s32 chan;
+    struct SeqInstance *song;
+    struct SNG_unk04_unkC_type *noteEv;
+    s32 key;
+    s32 velocity;
+    u8 midi;
+    s32 trackId;
     s32 voice;
-    struct D_main_bss_801511C0_type *node;
+    struct SeqNote *note;
 
     active = 0;
     for (i = 0; i < 0x40; i++) {
-        if (D_main_bss_801529C0->unk568[i].unk08 != NULL) {
-            D_main_bss_801499F4++;
+        if (gCurrentSong->pattern[i].addr != NULL) {
+            gSeqActivePatternCount++;
             active = 1;
-            while (D_main_bss_801529C0->unk568[i].unk08 != NULL) {
-                song = D_main_bss_801529C0;
-                ev = song->unk568[i].unk08;
-                if ((u32) (song->unk568[i].unk04 + song->unk110[4]) < ev->unk0) {
+            while (gCurrentSong->pattern[i].addr != NULL) {
+                song = gCurrentSong;
+                noteEv = song->pattern[i].addr;
+                if ((u32) (song->pattern[i].timeHigh + song->unk110[4]) < noteEv->time) {
                     break;
                 }
-                a = ev->unk6;
-                b = ev->unk7;
-                ch = song->unk568[i].unk20;
-                if ((a == 0xFF) & (b == 0xFF)) {
-                    song->unk568[i].unk08 = NULL;
+                key = noteEv->key;
+                velocity = noteEv->velocity;
+                midi = song->pattern[i].midi;
+                if ((key == 0xFF) & (velocity == 0xFF)) {
+                    song->pattern[i].addr = NULL;
                     continue;
                 }
-                if ((((u32) a >> 7) & 1) & (b == 0)) {
-                    songProgramChange(a & 0x7F, ch);
-                } else if ((((u32) a >> 7) & 1) & (b == 1)) {
-                    setChannelNoteCell(0x82, ch, D_main_bss_801529CB, a & 0x7F);
-                } else if ((a & 0x80) && (b & 0x80)) {
-                    if ((b & 0x7F) == 0x68) {
-                        if (*(u8 *) &song->unkEF0[1] != 0) {
-                        processSongByHandle((struct SongCmd *) song->unkEC8, (s32 *) song->unkEF0[0], 1);
-                        *(u8 *) &D_main_bss_801529C0->unkEF0[1] = 0;
+                if ((((u32) key >> 7) & 1) & (velocity == 0)) {
+                    DoPrgChange(key & 0x7F, midi);
+                } else if ((((u32) key >> 7) & 1) & (velocity == 1)) {
+                    inpSetMidiCtrl(0x82, midi, curSeqIdByte, key & 0x7F);
+                } else if ((key & 0x80) && (velocity & 0x80)) {
+                    if ((velocity & 0x7F) == 0x68) {
+                        if (*(u8 *) &song->syncState[1] != 0) {
+                        seqCrossFade((struct SongCmd *) song->syncCrossInfo, (s32 *) song->syncState[0], 1);
+                        *(u8 *) &gCurrentSong->syncState[1] = 0;
                         }
                     } else {
-                        setChannelNoteCell(b & 0x7F, ch, D_main_bss_801529CB, a & 0x7F);
+                        inpSetMidiCtrl(velocity & 0x7F, midi, curSeqIdByte, key & 0x7F);
                     }
                 } else {
-                    chan = D_main_bss_801529C0->unk568[i].unk23;
-                    if (D_main_bss_801529C0->unk110[chan / 32] & (1 << (chan & 0x1F))) {
-                        voice = D_main_bss_801529C0->channelProgram[ch];
+                    trackId = gCurrentSong->pattern[i].trackId;
+                    if (gCurrentSong->unk110[trackId / 32] & (1 << (trackId & 0x1F))) {
+                        voice = gCurrentSong->channelProgram[midi];
                         if (voice != -1) {
-                            a += (s8) D_main_bss_801529C0->unk568[i].unk22;
-                            a = (a < 0x80) ? ((a < 0) ? 0 : a) : 0x7F;
-                            b += (s8) D_main_bss_801529C0->unk568[i].unk21;
-                            b = (b < 0x80) ? ((b < 0) ? 0 : b) : 0x7F;
-                            node = allocSongEvent();
-                            if (node != NULL) {
-                                voice = dispatchSequencerNoteEvent(voice, a, b, 0x40, ch, D_main_bss_801529CB, 0, chan,
-                                                                   D_main_bss_801529C0->unk528[chan],
-                                                                   D_main_bss_801499F8 ? -1 : 0);
+                            key += (s8) gCurrentSong->pattern[i].transpose;
+                            key = (key < 0x80) ? ((key < 0) ? 0 : key) : 0x7F;
+                            velocity += (s8) gCurrentSong->pattern[i].velocityAdd;
+                            velocity = (velocity < 0x80) ? ((velocity < 0) ? 0 : velocity) : 0x7F;
+                            note = AllocateNote();
+                            if (note != NULL) {
+                                voice = synthStartSound(voice, key, velocity, 0x40, midi, curSeqIdByte, 0, trackId,
+                                                                   gCurrentSong->trackVolGroup[trackId],
+                                                                   curFadeOutState ? -1 : 0);
                                 if (voice != -1) {
-                                    node->unk08 = voice;
-                                    node->unk0C = D_main_bss_801529C0->unk568[i].unk08->unk0 + D_main_bss_801529C0->unk568[i].unk08->unk4;
-                                    *(struct SongTimePair *) &node->unk10 = *(struct SongTimePair *) &D_main_bss_801529C0->unk568[i].unk00;
+                                    note->id = voice;
+                                    note->endTime = gCurrentSong->pattern[i].addr->time + gCurrentSong->pattern[i].addr->length;
+                                    *(struct SongTimePair *) &note->timeLow = *(struct SongTimePair *) &gCurrentSong->pattern[i].timeLow;
                                 } else {
-                                    if (node->unk00 != NULL) {
-                                        node->unk00->unk04 = node->unk04;
+                                    if (note->next != NULL) {
+                                        note->next->prev = note->prev;
                                     }
-                                    if (node->unk04 != NULL) {
-                                        node->unk04->unk00 = node->unk00;
+                                    if (note->prev != NULL) {
+                                        note->prev->next = note->next;
                                     } else {
-                                        D_main_bss_801529C0->unkE78[0] = node->unk00;
+                                        gCurrentSong->noteLists[0] = note->next;
                                     }
-                                    node->unk00 = D_main_bss_801529C4;
-                                    if (D_main_bss_801529C4 != NULL) {
-                                        D_main_bss_801529C4->unk04 = node;
+                                    note->next = noteFree;
+                                    if (noteFree != NULL) {
+                                        noteFree->prev = note;
                                     }
-                                    node->unk04 = NULL;
-                                    D_main_bss_801529C4 = node;
+                                    note->prev = NULL;
+                                    noteFree = note;
                                 }
                             }
                         }
                     }
                 }
-                D_main_bss_801529C0->unk568[i].unk08++;
+                gCurrentSong->pattern[i].addr++;
             }
         }
     }
     return active;
 }
 
-s32 tickScheduledSongEvents(void) {
-    s32 temp_v0_3;
-    struct D_main_bss_801511C0_type *temp_s1;
-    struct D_main_bss_801511C0_type *temp_v0;
-    struct D_main_bss_801511C0_type *var_s0;
+s32 HandleNotes(void) {
+    s32 timeSum;
+    struct SeqNote *next;
+    struct SeqNote *note;
+    struct SeqNote *head;
 
-    var_s0 = D_main_bss_801529C0->unkE78[0];
-    if (var_s0 == NULL) return 0;
-    temp_v0 = var_s0;
+    head = gCurrentSong->noteLists[0];
+    if (head == NULL) return 0;
+    note = head;
     do {
-        D_main_bss_801499FC += 1;
-        temp_s1 = temp_v0->unk00;
-        if ((temp_v0->unk14 + D_main_bss_801529C0->unk110[4]) >= temp_v0->unk0C) {
-            flagVoiceChainForStop(temp_v0->unk08);
-            if (temp_v0->unk00 != NULL) {
-                temp_v0->unk00->unk04 = temp_v0->unk04;
+        gSeqUsedNoteCount += 1;
+        next = note->next;
+        if ((note->timeHigh + gCurrentSong->unk110[4]) >= note->endTime) {
+            synthSendKeyOff(note->id);
+            if (note->next != NULL) {
+                note->next->prev = note->prev;
             }
-            if (temp_v0->unk04 != NULL) {
-                temp_v0->unk04->unk00 = temp_v0->unk00;
+            if (note->prev != NULL) {
+                note->prev->next = note->next;
             } else {
-                D_main_bss_801529C0->unkE78[0] = temp_v0->unk00;
+                gCurrentSong->noteLists[0] = note->next;
             }
-            temp_v0->unk00 = D_main_bss_801529C0->unkE78[1];
-            if (temp_v0->unk00 != NULL) {
-                D_main_bss_801529C0->unkE78[1]->unk04 = temp_v0;
+            note->next = gCurrentSong->noteLists[1];
+            if (note->next != NULL) {
+                gCurrentSong->noteLists[1]->prev = note;
             }
-            temp_v0->unk04 = NULL;
-            D_main_bss_801529C0->unkE78[1] = temp_v0;
+            note->prev = NULL;
+            gCurrentSong->noteLists[1] = note;
         } else {
-            temp_v0_3 = temp_v0->unk10 + D_main_bss_801529C0->unk110[2];
-            temp_v0->unk10 = temp_v0_3 & 0xFFFF;
-            temp_v0->unk14 += (temp_v0_3 >> 0x10) + D_main_bss_801529C0->unk110[3];
+            timeSum = note->timeLow + gCurrentSong->unk110[2];
+            note->timeLow = timeSum & 0xFFFF;
+            note->timeHigh += (timeSum >> 0x10) + gCurrentSong->unk110[3];
         }
-        temp_v0 = temp_s1;
-    } while (temp_v0 != NULL);
+        note = next;
+    } while (note != NULL);
     return 1;
 }
 
-extern u8 D_main_bss_801529CB;
+extern u8 curSeqIdByte;
 
 void stepSongPitchBendLanes(void) {
     s32 i;
@@ -490,14 +498,14 @@ void stepSongPitchBendLanes(void) {
     s32 delta;
 
     for (i = 0; i < 0x40; i++) {
-        if (D_main_bss_801529C0->unk568[i].unk0C != NULL) {
+        if (gCurrentSong->pattern[i].pitchBendAddr != NULL) {
             done = 0;
             do {
-                p = D_main_bss_801529C0->unk568[i].unk0C;
+                p = gCurrentSong->pattern[i].pitchBendAddr;
                 b0 = p[0];
                 b1 = p[1];
                 if ((b0 == 0x80) & (b1 == 0)) {
-                    D_main_bss_801529C0->unk568[i].unk0C = NULL;
+                    gCurrentSong->pattern[i].pitchBendAddr = NULL;
                     done = 1;
                 } else {
                     if (b0 & 0x80) {
@@ -507,23 +515,23 @@ void stepSongPitchBendLanes(void) {
                         time = b0 & 0xFF;
                         len = 1;
                     }
-                    end = time + D_main_bss_801529C0->unk568[i].unk18;
-                    if ((u32) (D_main_bss_801529C0->unk568[i].unk04 + D_main_bss_801529C0->unk110[4]) >= end) {
-                        D_main_bss_801529C0->unk568[i].unk0C = (u8 *) D_main_bss_801529C0->unk568[i].unk0C + len;
-                        D_main_bss_801529C0->unk568[i].unk18 = end;
-                        q = D_main_bss_801529C0->unk568[i].unk0C;
+                    end = time + gCurrentSong->pattern[i].pitchBendTime;
+                    if ((u32) (gCurrentSong->pattern[i].timeHigh + gCurrentSong->unk110[4]) >= end) {
+                        gCurrentSong->pattern[i].pitchBendAddr = (u8 *) gCurrentSong->pattern[i].pitchBendAddr + len;
+                        gCurrentSong->pattern[i].pitchBendTime = end;
+                        q = gCurrentSong->pattern[i].pitchBendAddr;
                         b0 = q[0];
                         b1 = q[1];
                         if (b0 & 0x80) {
                             delta = ((s32) ((b1 | ((b0 & 0x7F) << 8)) << 17)) >> 17;
-                            D_main_bss_801529C0->unk568[i].unk0C = q + 2;
+                            gCurrentSong->pattern[i].pitchBendAddr = q + 2;
                         } else {
                             delta = ((s32) (b0 << 25)) >> 25;
-                            D_main_bss_801529C0->unk568[i].unk0C = q + 1;
+                            gCurrentSong->pattern[i].pitchBendAddr = q + 1;
                         }
-                        D_main_bss_801529C0->unk568[i].unk14 += delta;
-                        setChannelNoteCell(0x80, D_main_bss_801529C0->unk568[i].unk20, D_main_bss_801529CB, (D_main_bss_801529C0->unk568[i].unk14 >> 7) & 0xFF);
-                        setChannelNoteCell(0x81, D_main_bss_801529C0->unk568[i].unk20, D_main_bss_801529CB, ((u8 *) &D_main_bss_801529C0->unk568[i].unk14)[1] & 0x7F);
+                        gCurrentSong->pattern[i].pitchBendValue += delta;
+                        inpSetMidiCtrl(0x80, gCurrentSong->pattern[i].midi, curSeqIdByte, (gCurrentSong->pattern[i].pitchBendValue >> 7) & 0xFF);
+                        inpSetMidiCtrl(0x81, gCurrentSong->pattern[i].midi, curSeqIdByte, ((u8 *) &gCurrentSong->pattern[i].pitchBendValue)[1] & 0x7F);
                     } else {
                         done = 1;
                     }
@@ -545,14 +553,14 @@ void stepSongModulationLanes(void) {
     s32 delta;
 
     for (i = 0; i < 0x40; i++) {
-        if (D_main_bss_801529C0->unk568[i].unk10 != NULL) {
+        if (gCurrentSong->pattern[i].modulationAddr != NULL) {
             done = 0;
             do {
-                p = D_main_bss_801529C0->unk568[i].unk10;
+                p = gCurrentSong->pattern[i].modulationAddr;
                 b0 = p[0];
                 b1 = p[1];
                 if ((b0 == 0x80) & (b1 == 0)) {
-                    D_main_bss_801529C0->unk568[i].unk10 = NULL;
+                    gCurrentSong->pattern[i].modulationAddr = NULL;
                     done = 1;
                 } else {
                     if (b0 & 0x80) {
@@ -562,23 +570,23 @@ void stepSongModulationLanes(void) {
                         delta = b0 & 0xFF;
                         len = 1;
                     }
-                    end = D_main_bss_801529C0->unk568[i].unk1C + (s16) delta; // delta doubles as the time delta here (needed to match)
-                    if ((u32) (D_main_bss_801529C0->unk568[i].unk04 + D_main_bss_801529C0->unk110[4]) >= end) {
-                        D_main_bss_801529C0->unk568[i].unk10 = (u8 *) D_main_bss_801529C0->unk568[i].unk10 + len;
-                        D_main_bss_801529C0->unk568[i].unk1C = end;
-                        q = D_main_bss_801529C0->unk568[i].unk10;
+                    end = gCurrentSong->pattern[i].modulationTime + (s16) delta; // delta doubles as the time delta here (needed to match)
+                    if ((u32) (gCurrentSong->pattern[i].timeHigh + gCurrentSong->unk110[4]) >= end) {
+                        gCurrentSong->pattern[i].modulationAddr = (u8 *) gCurrentSong->pattern[i].modulationAddr + len;
+                        gCurrentSong->pattern[i].modulationTime = end;
+                        q = gCurrentSong->pattern[i].modulationAddr;
                         b0 = q[0];
                         b1 = q[1];
                         if (b0 & 0x80) {
                             delta = ((s32) ((b1 | ((b0 & 0x7F) << 8)) << 17)) >> 17;
-                            D_main_bss_801529C0->unk568[i].unk10 = q + 2;
+                            gCurrentSong->pattern[i].modulationAddr = q + 2;
                         } else {
                             delta = ((s32) (b0 << 24)) >> 24;
-                            D_main_bss_801529C0->unk568[i].unk10 = q + 1;
+                            gCurrentSong->pattern[i].modulationAddr = q + 1;
                         }
-                        D_main_bss_801529C0->unk568[i].unk16 += delta;
-                        setChannelNoteCell(0x01, D_main_bss_801529C0->unk568[i].unk20, D_main_bss_801529CB, (D_main_bss_801529C0->unk568[i].unk16 >> 7) & 0xFF);
-                        setChannelNoteCell(0x21, D_main_bss_801529C0->unk568[i].unk20, D_main_bss_801529CB, ((u8 *) &D_main_bss_801529C0->unk568[i].unk16)[1] & 0x7F);
+                        gCurrentSong->pattern[i].modulationValue += delta;
+                        inpSetMidiCtrl(0x01, gCurrentSong->pattern[i].midi, curSeqIdByte, (gCurrentSong->pattern[i].modulationValue >> 7) & 0xFF);
+                        inpSetMidiCtrl(0x21, gCurrentSong->pattern[i].midi, curSeqIdByte, ((u8 *) &gCurrentSong->pattern[i].modulationValue)[1] & 0x7F);
                     } else {
                         done = 1;
                     }
@@ -589,275 +597,275 @@ void stepSongModulationLanes(void) {
 }
 
 
-s32 advanceSongRegion(void) {
-    u32 *tbl;
+s32 handleTrackEvents(void) {
+    u32 *pTab;
     s32 i;
     u8 first;
     s32 active;
-    struct D_main_bss_80149A00_type *song;
-    struct SNG_unk00_type *ev;
-    struct SNG_file_header *hdr;
+    struct SeqInstance *song;
+    struct SNG_unk00_type *tentry;
+    struct SNG_file_header *arr;
     u32 trk;
-    u16 track;
-    u8 ch;
+    u16 pattern;
+    u8 midi;
 
     first = 1;
     active = 0;
     for (i = 0; i < 0x40; i++) {
-        song = D_main_bss_801529C0;
-        if (song->unk128[i].unk04 != NULL) {
+        song = gCurrentSong;
+        if (song->track[i].addr != NULL) {
             active = 1;
-            while ((u32) (song->unk128[i].unk0C + song->unk110[4]) >= song->unk128[i].unk04->unk0) {
-                ev = song->unk128[i].unk04;
-                track = ev->unk8;
-                switch (track) {
+            while ((u32) (song->track[i].timeHigh + song->unk110[4]) >= song->track[i].addr->time) {
+                tentry = song->track[i].addr;
+                pattern = tentry->pattern;
+                switch (pattern) {
                 case 0xFFFF:
-                    song->unk128[i].unk04 = NULL;
+                    song->track[i].addr = NULL;
                     goto next;
                 case 0xFFFE:
-                    if (song->unkEC5 != 0) {
-                        song->unk128[i].unk04 = NULL;
+                    if (song->loopDisable != 0) {
+                        song->track[i].addr = NULL;
                         goto next;
                     }
                     // trk doubles as a scratch variable here and below (needed to match)
-                    song->unk128[i].unk04 = song->unk128[i].unk00 + (trk = *(u16 *) &ev->unkA);
-                    song->unk128[i].unk0C = song->SNG_file->unk14;
-                    song->unk128[i].unk08 = 0;
+                    song->track[i].addr = song->track[i].base + (trk = *(u16 *) &tentry->transpose);
+                    song->track[i].timeHigh = song->SNG_file->loopPoint;
+                    song->track[i].timeLow = 0;
                     if (first) {
                         first = 0;
-                        updateSongTempoTickRate(song->SNG_file->unk14);
-                        D_main_bss_801529C0->unkEC6++;
+                        updateSongTempoTickRate(song->SNG_file->loopPoint);
+                        gCurrentSong->loopCnt++;
                     }
                     break;
                 default:
-                    hdr = song->SNG_file;
-                    // the tbl temporary is needed to match (register choice of track)
-                    tbl = (u32 *) ((u8 *) hdr->unk04 + (u32) hdr);
-                    trk = tbl[track] + (u32) hdr;
-                    song->unk568[i].unk04 = 0;
-                    song->unk568[i].unk00 = 0;
-                    song->unk568[i].unk08 = (struct SNG_unk04_unkC_type *) (trk + 0xC);
-                    if (((struct SNG_unk04_type *) trk)->unk4 != NULL) {
-                        song->unk568[i].unk0C = (u8 *) ((struct SNG_unk04_type *) trk)->unk4 + (u32) song->SNG_file;
+                    arr = song->SNG_file;
+                    // the pTab temporary is needed to match (register choice of pattern)
+                    pTab = (u32 *) ((u8 *) arr->pTab + (u32) arr);
+                    trk = pTab[pattern] + (u32) arr;
+                    song->pattern[i].timeHigh = 0;
+                    song->pattern[i].timeLow = 0;
+                    song->pattern[i].addr = (struct SNG_unk04_unkC_type *) (trk + 0xC);
+                    if (((struct SNG_unk04_type *) trk)->pitchBend != NULL) {
+                        song->pattern[i].pitchBendAddr = (u8 *) ((struct SNG_unk04_type *) trk)->pitchBend + (u32) song->SNG_file;
                     } else {
-                        song->unk568[i].unk0C = NULL;
+                        song->pattern[i].pitchBendAddr = NULL;
                     }
-                    D_main_bss_801529C0->unk568[i].unk18 = 0;
-                    D_main_bss_801529C0->unk568[i].unk14 = 0x2000;
-                    if (((struct SNG_unk04_type *) trk)->unk8 != NULL) {
-                        D_main_bss_801529C0->unk568[i].unk10 = (u8 *) ((struct SNG_unk04_type *) trk)->unk8 + (u32) D_main_bss_801529C0->SNG_file;
+                    gCurrentSong->pattern[i].pitchBendTime = 0;
+                    gCurrentSong->pattern[i].pitchBendValue = 0x2000;
+                    if (((struct SNG_unk04_type *) trk)->modulation != NULL) {
+                        gCurrentSong->pattern[i].modulationAddr = (u8 *) ((struct SNG_unk04_type *) trk)->modulation + (u32) gCurrentSong->SNG_file;
                     } else {
-                        D_main_bss_801529C0->unk568[i].unk10 = NULL;
+                        gCurrentSong->pattern[i].modulationAddr = NULL;
                     }
-                    D_main_bss_801529C0->unk568[i].unk1C = 0;
-                    D_main_bss_801529C0->unk568[i].unk16 = 0;
-                    D_main_bss_801529C0->unk568[i].unk20 = (D_main_bss_801529C0->SNG_file->unk08 + (u32) D_main_bss_801529C0->SNG_file)[i];
-                    D_main_bss_801529C0->unk568[i].unk21 = ev->unkB;
-                    D_main_bss_801529C0->unk568[i].unk22 = ev->unkA;
-                    D_main_bss_801529C0->unk568[i].unk23 = i;
-                    if (ev->unk4 != 0xFF) {
-                        ch = D_main_bss_801529C0->unk568[i].unk20;
-                        if (ch != 9) {
+                    gCurrentSong->pattern[i].modulationTime = 0;
+                    gCurrentSong->pattern[i].modulationValue = 0;
+                    gCurrentSong->pattern[i].midi = (gCurrentSong->SNG_file->tmTab + (u32) gCurrentSong->SNG_file)[i];
+                    gCurrentSong->pattern[i].velocityAdd = tentry->velocityAdd;
+                    gCurrentSong->pattern[i].transpose = tentry->transpose;
+                    gCurrentSong->pattern[i].trackId = i;
+                    if (tentry->prgChange != 0xFF) {
+                        midi = gCurrentSong->pattern[i].midi;
+                        if (midi != 9) {
                             u8 idx;
-                            u8 *ent;
+                            u8 *entry;
 
-                            idx = D_main_bss_801529C0->banks[0].map[ev->unk4];
+                            idx = gCurrentSong->banks[0].map[tentry->prgChange];
                             if (idx != 0xFF) {
-                                // ent is assigned inside the store so that the store address is computed first (needed to match)
-                                D_main_bss_801529C0->channelProgram[ch] =
-                                    (ent = (u8 *) ((idx * 8) + (u32) D_main_bss_801529C0->banks[0].tbl),
-                                     (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3]);
+                                // entry is assigned inside the store so that the store address is computed first (needed to match)
+                                gCurrentSong->channelProgram[midi] =
+                                    (entry = (u8 *) ((idx * 8) + (u32) gCurrentSong->banks[0].tbl),
+                                     (*(u16 *) entry << 16) | (entry[2] << 8) | entry[3]);
                             }
                         } else {
                             u8 idx;
-                            u8 *ent;
+                            u8 *entry;
 
-                            idx = D_main_bss_801529C0->banks[1].map[ev->unk4];
+                            idx = gCurrentSong->banks[1].map[tentry->prgChange];
                             if (idx != 0xFF) {
-                                ent = (u8 *) ((idx * 8) + (u32) D_main_bss_801529C0->banks[1].tbl);
-                                D_main_bss_801529C0->channelProgram[ch] = (*(u16 *) ent << 16) | (ent[2] << 8) | ent[3];
+                                entry = (u8 *) ((idx * 8) + (u32) gCurrentSong->banks[1].tbl);
+                                gCurrentSong->channelProgram[midi] = (*(u16 *) entry << 16) | (entry[2] << 8) | entry[3];
                             }
                         }
                     }
-                    if (ev->unk5 != 0xFF) {
-                        setChannelNoteCell(7, D_main_bss_801529C0->unk568[i].unk20, D_main_bss_801529CB, ev->unk5);
+                    if (tentry->velocity != 0xFF) {
+                        inpSetMidiCtrl(7, gCurrentSong->pattern[i].midi, curSeqIdByte, tentry->velocity);
                     }
-                    D_main_bss_801529C0->unk128[i].unk04++;
+                    gCurrentSong->track[i].addr++;
                     break;
                 }
-                song = D_main_bss_801529C0;
+                song = gCurrentSong;
             }
-            trk = D_main_bss_801529C0->unk128[i].unk08 + D_main_bss_801529C0->unk110[2];
-            D_main_bss_801529C0->unk128[i].unk08 = trk & 0xFFFF;
+            trk = gCurrentSong->track[i].timeLow + gCurrentSong->unk110[2];
+            gCurrentSong->track[i].timeLow = trk & 0xFFFF;
             trk >>= 16;
-            D_main_bss_801529C0->unk128[i].unk0C += trk + D_main_bss_801529C0->unk110[3];
+            gCurrentSong->track[i].timeHigh += trk + gCurrentSong->unk110[3];
         }
     next:;
     }
     return active;
 }
 
-extern s32 D_main_bss_80142038;
-extern s32 D_main_bss_801440C0;
+extern s32 synthInfoNumSamples;
+extern s32 synthInfoMixFrq;
 
-static inline void applySongTempoEvents(void) {
-    struct SNG_unk0C_type *ev;
-    u32 tempo;
+static inline void HandleMasterTrack(void) {
+    struct SNG_unk0C_type *mEvent;
+    u32 bpm;
 
-    while (D_main_bss_801529C0->unkE6C->unk0 != -1U) {
-        ev = D_main_bss_801529C0->unkE6C;
-        if ((u32) (D_main_bss_801529C0->unkE74 + D_main_bss_801529C0->unk110[4]) < ev->unk0) {
+    while (gCurrentSong->mTrackAddr->time != -1U) {
+        mEvent = gCurrentSong->mTrackAddr;
+        if ((u32) (gCurrentSong->timeHigh + gCurrentSong->unk110[4]) < mEvent->time) {
             break;
         }
-        tempo = ev->unk4;
-        D_main_bss_801529C0->unk110[5] = tempo;
-        setTrackVoiceTickBudget(tempo, D_main_bss_801529CB);
-        D_main_bss_801529C0->unkE6C++;
+        bpm = mEvent->bpm;
+        gCurrentSong->unk110[5] = bpm;
+        synthSetBpm(bpm, curSeqIdByte);
+        gCurrentSong->mTrackAddr++;
     }
 }
 
-static inline void computeSongTickRate(void) {
-    u32 rate;
+static inline void SetTickDelta(void) {
+    u32 tickDelta;
     u32 t;
 
-    t = ((u32) (D_main_bss_801529C0->unk110[5] * 0x600) / 240) * ((D_main_bss_80142038 << 0x10) / D_main_bss_801440C0);
-    rate = t * D_main_bss_801529C0->unkEC2;
-    t = rate >> 8; // reusing t is needed to match (keeps rate in v0)
-    D_main_bss_801529C0->unk110[2] = (u16) t;
-    D_main_bss_801529C0->unk110[3] = rate >> 24;
-    D_main_bss_801529C0->unk110[4] = D_main_bss_801529C0->unk110[3] >> 1;
+    t = ((u32) (gCurrentSong->unk110[5] * 0x600) / 240) * ((synthInfoNumSamples << 0x10) / synthInfoMixFrq);
+    tickDelta = t * gCurrentSong->speed;
+    t = tickDelta >> 8; // reusing t is needed to match (keeps tickDelta in v0)
+    gCurrentSong->unk110[2] = (u16) t;
+    gCurrentSong->unk110[3] = tickDelta >> 24;
+    gCurrentSong->unk110[4] = gCurrentSong->unk110[3] >> 1;
 }
 
-void updateSongTempoTickRate(u32 arg0) {
-    D_main_bss_801529C0->unkE6C = D_main_bss_801529C0->unkE68;
-    D_main_bss_801529C0->unkE74 = arg0;
-    D_main_bss_801529C0->unkE70 = 0;
-    applySongTempoEvents();
-    computeSongTickRate();
+void updateSongTempoTickRate(u32 time) {
+    gCurrentSong->mTrackAddr = gCurrentSong->mTrackBase;
+    gCurrentSong->timeHigh = time;
+    gCurrentSong->timeLow = 0;
+    HandleMasterTrack();
+    SetTickDelta();
 }
 
-static inline s32 findSongSlotByHandle(u32 handle) {
+static inline s32 seqGetPrivateId(u32 seqId) {
     u32 i;
 
     for (i = 0; i < 8; i++) {
-        if (D_main_bss_80149A00[i].unkEC1 == 0 && D_main_bss_80149A00[i].unk000 == (handle & 0x7FFFFFFF)) {
-            return i | (handle & 0x80000000);
+        if (seqInstance[i].isFree == 0 && seqInstance[i].publicId == (seqId & 0x7FFFFFFF)) {
+            return i | (seqId & 0x80000000);
         }
     }
     return -1;
 }
 
-u16 getSongParamByHandle(u32 arg0) {
+u16 sndSeqGetLoopCnt(u32 seqId) {
     s32 slot;
 
     if (gMusyXActiveFlag != 0) {
-        slot = findSongSlotByHandle(arg0);
+        slot = seqGetPrivateId(seqId);
         if (slot != -1) {
             if (slot >= 0) {
-                return D_main_bss_80149A00[slot].unkEC6;
+                return seqInstance[slot].loopCnt;
             }
         }
     }
     return 0;
 }
 
-u8 isSongHandleActive(u32 arg0) {
+u8 sndSeqGetValid(u32 seqId) {
     if (gMusyXActiveFlag != 0) {
-        return findSongSlotByHandle(arg0) != -1;
+        return seqGetPrivateId(seqId) != -1;
     }
     return 0;
 }
 
-void stopSongByHandle(s32 arg0) {
-    struct D_main_bss_80149A00_type *song;
-    struct D_main_bss_801511C0_type *ev;
+void seqPause(s32 seqId) {
+    struct SeqInstance *seq;
+    struct SeqNote *note;
 
-    arg0 = findSongSlotByHandleAlt(arg0);
-    if (arg0 != -1) {
-        if (arg0 >= 0) {
-            if (D_main_bss_8014A8C0[arg0].v != 0 && D_main_bss_8014A8C1[arg0].v == 0) {
-                song = &D_main_bss_80149A00[arg0];
-                D_main_bss_8014A8C0[arg0].v = 0;
-                for (ev = song->unkE78[0]; ev != NULL; ev = ev->unk00) {
-                    stopVoicesByHandle(ev->unk08);
+    seqId = seqGetPrivateIdByAlias(seqId);
+    if (seqId != -1) {
+        if (seqId >= 0) {
+            if (seqInstancePlaying[seqId].v != 0 && seqInstanceFree[seqId].v == 0) {
+                seq = &seqInstance[seqId];
+                seqInstancePlaying[seqId].v = 0;
+                for (note = seq->noteLists[0]; note != NULL; note = note->next) {
+                    voiceKillSound(note->id);
                 }
-                for (ev = song->unkE78[1]; ev != NULL; ev = ev->unk00) {
-                    stopVoicesByHandle(ev->unk08);
+                for (note = seq->noteLists[1]; note != NULL; note = note->next) {
+                    voiceKillSound(note->id);
                 }
-                releaseSongEvents(&D_main_bss_80149A00[arg0]);
+                ResetNotes(&seqInstance[seqId]);
             }
         } else {
-            arg0 &= 0x7FFFFFFF;
-            if (D_main_bss_8014A8C0[arg0].v != 0 && D_main_bss_8014A8C1[arg0].v == 0) {
-                D_main_bss_8014A8EE[arg0].v |= 8;
+            seqId &= 0x7FFFFFFF;
+            if (seqInstancePlaying[seqId].v != 0 && seqInstanceFree[seqId].v == 0) {
+                seqInstanceSyncFlags[seqId].v |= 8;
             }
         }
     }
 }
 
-void factor5MutexAcquire(void);
-void factor5MutexRelease(void);
+void hwDisableIrq(void);
+void hwEnableIrq(void);
 
-void stopSongByHandleLocked(s32 arg0) {
+void sndSeqPause(s32 seqId) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        stopSongByHandle(arg0);
-        factor5MutexRelease();
+        hwDisableIrq();
+        seqPause(seqId);
+        hwEnableIrq();
     }
 }
 
-void tickSongSequence(s32 arg0) {
-    struct D_main_bss_80149A00_type *song;
-    struct D_main_bss_801511C0_type *ev;
+void seqStop(s32 seqId) {
+    struct SeqInstance *seq;
+    struct SeqNote *note;
 
-    arg0 = findSongSlotByHandleAlt(arg0);
-    if (arg0 != -1) {
-        if (arg0 >= 0) {
-            if (D_main_bss_8014A8C0[arg0].v != 0 && D_main_bss_8014A8C1[arg0].v == 0) {
-                song = &D_main_bss_80149A00[arg0];
-                D_main_bss_8014A8C0[arg0].v = 0;
-                for (ev = song->unkE78[0]; ev != NULL; ev = ev->unk00) {
-                    stopVoicesByHandle(ev->unk08);
+    seqId = seqGetPrivateIdByAlias(seqId);
+    if (seqId != -1) {
+        if (seqId >= 0) {
+            if (seqInstancePlaying[seqId].v != 0 && seqInstanceFree[seqId].v == 0) {
+                seq = &seqInstance[seqId];
+                seqInstancePlaying[seqId].v = 0;
+                for (note = seq->noteLists[0]; note != NULL; note = note->next) {
+                    voiceKillSound(note->id);
                 }
-                for (ev = song->unkE78[1]; ev != NULL; ev = ev->unk00) {
-                    stopVoicesByHandle(ev->unk08);
+                for (note = seq->noteLists[1]; note != NULL; note = note->next) {
+                    voiceKillSound(note->id);
                 }
-                releaseSongEvents(&D_main_bss_80149A00[arg0]);
+                ResetNotes(&seqInstance[seqId]);
             }
-            D_main_bss_8014A8C1[arg0].v = 1;
+            seqInstanceFree[seqId].v = 1;
         } else {
-            arg0 &= 0x7FFFFFFF;
-            if (D_main_bss_8014A8C0[arg0].v != 0 && D_main_bss_8014A8C1[arg0].v == 0) {
-                D_main_bss_8014A8F0[arg0].v = 0;
+            seqId &= 0x7FFFFFFF;
+            if (seqInstancePlaying[seqId].v != 0 && seqInstanceFree[seqId].v == 0) {
+                seqInstanceSyncSeqIdPtr[seqId].v = 0;
             }
         }
     }
 }
 
-void tickSongSequenceLocked(s32 arg0) {
+void sndSeqStop(s32 seqId) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        tickSongSequence(arg0);
-        factor5MutexRelease();
+        hwDisableIrq();
+        seqStop(seqId);
+        hwEnableIrq();
     }
 }
 
-void tickActiveSongs(void) {
-    u32 var_s0;
+void seqKillAllInstances(void) {
+    u32 i;
 
-    for (var_s0 = 0; var_s0 < 8; var_s0++) {
-        tickSongSequence(D_main_bss_80149A00[var_s0].unk000);
+    for (i = 0; i < 8; i++) {
+        seqStop(seqInstance[i].publicId);
     }
 }
 
-s32 setSongPauseStateByHandle(u32 arg0, u8 arg1) {
+s32 sndSeqLoop(u32 seqId, u8 on) {
     s32 slot;
 
     if (gMusyXActiveFlag != 0) {
-        slot = findSongSlotByHandle(arg0);
+        slot = seqGetPrivateId(seqId);
         if (slot != -1) {
             if (slot >= 0) {
-                D_main_bss_80149A00[slot].unkEC5 = arg1 == 0;
+                seqInstance[slot].loopDisable = on == 0;
                 return 1;
             }
         }
@@ -865,101 +873,101 @@ s32 setSongPauseStateByHandle(u32 arg0, u8 arg1) {
     return 0;
 }
 
-void applySongU16ParamCmd(s32 arg0, u16 arg1) {
-    arg0 = findSongSlotByHandle(arg0);
+void seqSpeed(s32 seqId, u16 speed) {
+    seqId = seqGetPrivateId(seqId);
 
-    if (arg0 != -1) {
-        if (arg0 >= 0) {
-            D_main_bss_80149A00[arg0].unkEC2 = arg1;
+    if (seqId != -1) {
+        if (seqId >= 0) {
+            seqInstance[seqId].speed = speed;
         } else {
-            arg0 &= 0x7FFFFFFF;
-            D_main_bss_80149A00[arg0].unkEEC = arg1;
-            D_main_bss_80149A00[arg0].unkEEE |= 0x20;
+            seqId &= 0x7FFFFFFF;
+            seqInstance[seqId].syncSpeed = speed;
+            seqInstance[seqId].syncFlags |= 0x20;
         }
     }
 }
 
-void applySongU16ParamCmdLocked(s32 arg0, u16 arg1) {
+void sndSeqSpeed(s32 seqId, u16 speed) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        applySongU16ParamCmd(arg0, arg1);
-        factor5MutexRelease();
+        hwDisableIrq();
+        seqSpeed(seqId, speed);
+        hwEnableIrq();
     }
 }
 
-void quiesceSongSlotCmd(s32 arg0) {
-    arg0 = findSongSlotByHandle(arg0);
+void seqContinue(s32 seqId) {
+    seqId = seqGetPrivateId(seqId);
 
-    if (arg0 != -1) {
-        if (arg0 >= 0) {
-            D_main_bss_80149A00[arg0].unkEC0 = 1;
+    if (seqId != -1) {
+        if (seqId >= 0) {
+            seqInstance[seqId].playing = 1;
         } else {
-            D_main_bss_80149A00[arg0 & 0x7FFFFFFF].unkEEE &= ~8;
+            seqInstance[seqId & 0x7FFFFFFF].syncFlags &= ~8;
         }
     }
 }
 
-void quiesceSongSlotCmdLocked(s32 arg0) {
+void sndSeqContinue(s32 seqId) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        quiesceSongSlotCmd(arg0);
-        factor5MutexRelease();
+        hwDisableIrq();
+        seqContinue(seqId);
+        hwEnableIrq();
     }
 }
 
-void setSongParamPairCmd(s32 arg0, s32 arg1, s32 arg2) {
-    arg0 = findSongSlotByHandle(arg0);
+void seqMute(s32 seqId, s32 mask1, s32 mask2) {
+    seqId = seqGetPrivateId(seqId);
 
-    if (arg0 != -1) {
-        if (arg0 >= 0) {
-            D_main_bss_80149A00[arg0].unk110[0] = arg1;
-            D_main_bss_80149A00[arg0].unk110[1] = arg2;
+    if (seqId != -1) {
+        if (seqId >= 0) {
+            seqInstance[seqId].unk110[0] = mask1;
+            seqInstance[seqId].unk110[1] = mask2;
         } else {
-            arg0 &= 0x7FFFFFFF;
-            D_main_bss_80149A00[arg0].unkEE4 = arg1;
-            D_main_bss_80149A00[arg0].unkEE8 = arg2;
-            D_main_bss_80149A00[arg0].unkEEE |= 0x10;
+            seqId &= 0x7FFFFFFF;
+            seqInstance[seqId].syncTrackMute0 = mask1;
+            seqInstance[seqId].syncTrackMute1 = mask2;
+            seqInstance[seqId].syncFlags |= 0x10;
         }
     }
 }
 
-void setSongParamPairCmdLocked(s32 arg0, s32 arg1, s32 arg2) {
+void sndSeqMute(s32 seqId, s32 mask1, s32 mask2) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        setSongParamPairCmd(arg0, arg1, arg2);
-        factor5MutexRelease();
+        hwDisableIrq();
+        seqMute(seqId, mask1, mask2);
+        hwEnableIrq();
     }
 }
 
-void queueAudioVoiceCmdLocked(u8 arg0, u16 arg1, s32 arg2, u8 arg3) {
-    s32 handle = arg2;
+void seqVolume(u8 volume, u16 time, s32 seqId, u8 mode) {
+    s32 pubId = seqId;
     u32 i;
 
-    arg2 = findSongSlotByHandleAlt(arg2);
-    if (arg2 != -1) {
-        if (arg2 >= 0) {
-            dispatchAudioCommand(arg0, arg1, D_main_bss_8014A8C4[arg2].v, arg3, handle);
+    seqId = seqGetPrivateIdByAlias(seqId);
+    if (seqId != -1) {
+        if (seqId >= 0) {
+            synthVolume(volume, time, seqInstanceDefVGroup[seqId].v, mode, pubId);
             for (i = 0; i < 0x40; i++) {
-                if (D_main_bss_80149F28[arg2].v[i] != D_main_bss_8014A8C4[arg2].v) {
-                    dispatchAudioCommand(arg0, arg1, D_main_bss_80149F28[arg2].v[i], 0, 0);
+                if (seqInstanceTrackVolGroup[seqId].v[i] != seqInstanceDefVGroup[seqId].v) {
+                    synthVolume(volume, time, seqInstanceTrackVolGroup[seqId].v[i], 0, 0);
                 }
             }
         } else {
-            arg2 &= 0x7FFFFFFF;
-            switch (arg3 & 0xF) {
+            seqId &= 0x7FFFFFFF;
+            switch (mode & 0xF) {
                 case 0:
-                    D_main_bss_8014A8E0[arg2].v = arg0;
+                    seqInstanceSyncVol2[seqId].v = volume;
                     break;
                 case 1:
-                    D_main_bss_8014A8F0[arg2].v = 0;
+                    seqInstanceSyncSeqIdPtr[seqId].v = 0;
                     break;
                 case 2:
-                    D_main_bss_8014A8E0[arg2].v = arg0;
-                    D_main_bss_8014A8EE[arg2].v |= 8;
+                    seqInstanceSyncVol2[seqId].v = volume;
+                    seqInstanceSyncFlags[seqId].v |= 8;
                     break;
                 case 3:
-                    D_main_bss_8014A8E0[arg2].v = arg0;
-                    D_main_bss_8014A8EE[arg2].v |= 0x80;
+                    seqInstanceSyncVol2[seqId].v = volume;
+                    seqInstanceSyncFlags[seqId].v |= 0x80;
                     break;
             }
         }
@@ -967,308 +975,311 @@ void queueAudioVoiceCmdLocked(u8 arg0, u16 arg1, s32 arg2, u8 arg3) {
 }
 
 
-void queueAudioVoiceCmd(u8 arg0, u16 arg1, s32 arg2, u8 arg3) {
+void sndSeqVolume(u8 volume, u16 time, s32 seqId, u8 mode) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        queueAudioVoiceCmdLocked(arg0, arg1, arg2, arg3);
-        factor5MutexRelease();
+        hwDisableIrq();
+        seqVolume(volume, time, seqId, mode);
+        hwEnableIrq();
     }
 }
 
-u8 getSongStateByteByHandle(u32 arg0) {
+u8 sndSeqGetVolGroup(u32 seqId) {
     s32 slot;
 
     if (gMusyXActiveFlag != 0) {
-        slot = findSongSlotByHandle(arg0);
+        slot = seqGetPrivateId(seqId);
         if (slot != -1) {
-            return D_main_bss_80149A00[slot].unkEC4;
+            return seqInstance[slot].defVGroup;
         }
     }
     return 0;
 }
 
-void setSongChannelParamByHandle(u32 arg0, u8 arg1, u8 arg2) {
+void sndSeqAssignVolGroup2Track(u32 seqId, u8 track, u8 vGroup) {
     s32 slot;
 
     if (gMusyXActiveFlag != 0) {
-        slot = findSongSlotByHandle(arg0);
+        slot = seqGetPrivateId(seqId);
         if (slot != -1) {
-            D_main_bss_80149A00[slot].unk528[arg1] = arg2;
-            setAudioFaderState(arg2, 2);
+            seqInstance[slot].trackVolGroup[track] = vGroup;
+            synthSetMusicVolumeType(vGroup, 2);
         }
     }
 }
 
+// MusyX SND_CROSSFADE: fade song seqId1 out over time1 and song seqId2 (CONTINUE, flag 2) or a new song
+// gid2/sid2/arr2 in over time2. flags: 1 pause old, 2 continue, 4 sync (at the 0x68 pattern event),
+// 8 pause new, 0x10 trackMute, 0x20 speed, 0x40 mute old, 0x80 mute new.
 struct SongCmd {
-    s32 handle;   /* 0x00 */
-    u16 unk04;    /* 0x04 */
+    s32 seqId1;   /* 0x00 */
+    u16 time1;    /* 0x04 */
     u16 pad06;    /* 0x06 */
-    s32 handle2;  /* 0x08 */
-    u16 unk0C;    /* 0x0C */
+    s32 seqId2;   /* 0x08 */
+    u16 time2;    /* 0x0C */
     u16 pad0E;    /* 0x0E */
-    struct SNG_file_header *unk10; /* 0x10: song file */
-    u16 unk14;    /* 0x14 */
-    u16 unk16;    /* 0x16 */
-    u8 unk18;     /* 0x18 */
+    struct SNG_file_header *arr2; /* 0x10: song file */
+    u16 gid2;     /* 0x14 */
+    u16 sid2;     /* 0x16 */
+    u8 vol2;      /* 0x18 */
     u8 pad19[3];  /* 0x19 */
-    s32 unk1C;    /* 0x1C */
-    s32 unk20;    /* 0x20 */
-    u16 unk24;    /* 0x24 */
+    s32 trackMute0; /* 0x1C */
+    s32 trackMute1; /* 0x20 */
+    u16 speed2;   /* 0x24 */
     u8 flags;     /* 0x26 */
     u8 pad27;     /* 0x27 */
 }; // size 0x28, also kept at song+0xEC8
 
-struct SongCmdView {
+struct SeqCrossFadeView {
     struct SongCmd v;
     u8 pad[0xEF8 - 0x28];
 };
-extern struct SongCmdView D_main_bss_8014A8C8[];
-extern struct SongSlotU8View D_main_bss_8014A8F4[];
+extern struct SeqCrossFadeView seqInstanceSyncCrossInfo[];
+extern struct SeqInstanceU8View seqInstanceSyncActive[];
 
-static inline void queueAudioVoiceCmdInl(u8 arg0, u16 arg1, s32 arg2, u8 arg3) {
+static inline void sndSeqVolumeInl(u8 volume, u16 time, s32 seqId, u8 mode) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        queueAudioVoiceCmdLocked(arg0, arg1, arg2, arg3);
-        factor5MutexRelease();
+        hwDisableIrq();
+        seqVolume(volume, time, seqId, mode);
+        hwEnableIrq();
     }
 }
 
-static inline void quiesceSongSlotCmdInl(s32 arg0) {
+static inline void sndSeqContinueInl(s32 seqId) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        quiesceSongSlotCmd(arg0);
-        factor5MutexRelease();
+        hwDisableIrq();
+        seqContinue(seqId);
+        hwEnableIrq();
     }
 }
 
-static inline void setSongParamPairCmdInl(s32 arg0, s32 arg1, s32 arg2) {
+static inline void sndSeqMuteInl(s32 seqId, s32 mask1, s32 mask2) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        setSongParamPairCmd(arg0, arg1, arg2);
-        factor5MutexRelease();
+        hwDisableIrq();
+        seqMute(seqId, mask1, mask2);
+        hwEnableIrq();
     }
 }
 
-static inline void applySongU16ParamCmdInl(s32 arg0, u16 arg1) {
+static inline void sndSeqSpeedInl(s32 seqId, u16 speed) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        applySongU16ParamCmd(arg0, arg1);
-        factor5MutexRelease();
+        hwDisableIrq();
+        seqSpeed(seqId, speed);
+        hwEnableIrq();
     }
 }
 
-void processSongByHandle(struct SongCmd *cmd, s32 *out, s32 arg2) {
-    struct SongStartOpts opts;
+void seqCrossFade(struct SongCmd *ci, s32 *newSeqId, s32 irqCall) {
+    struct SongStartOpts pp;
     s32 slot;
-    s32 found;
-    s32 h;
-    s32 h2;
+    s32 privId;
+    s32 seqId;
+    s32 seqId2;
 
-    slot = findSongSlotByHandleAlt(cmd->handle);
+    slot = seqGetPrivateIdByAlias(ci->seqId1);
     if (slot == -1) {
         return;
     }
-    if (cmd->flags & 4) {
-        D_main_bss_8014A8C8[slot].v = *cmd;
-        D_main_bss_8014A8F4[slot].v = 1;
-        D_main_bss_8014A8F0[slot].v = (u32) out;
-        D_main_bss_8014A8EE[slot].v &= ~4;
-        *out = cmd->handle | 0x80000000;
+    if (ci->flags & 4) {
+        seqInstanceSyncCrossInfo[slot].v = *ci;
+        seqInstanceSyncActive[slot].v = 1;
+        seqInstanceSyncSeqIdPtr[slot].v = (u32) newSeqId;
+        seqInstanceSyncFlags[slot].v &= ~4;
+        *newSeqId = ci->seqId1 | 0x80000000;
         return;
     }
-    if ((u8) arg2) {
-        if (cmd->flags & 1) {
-            queueAudioVoiceCmdLocked(0, cmd->unk04, cmd->handle, 2);
-        } else if (cmd->flags & 0x40) {
-            queueAudioVoiceCmdLocked(0, cmd->unk04, cmd->handle, 3);
+    if ((u8) irqCall) {
+        if (ci->flags & 1) {
+            seqVolume(0, ci->time1, ci->seqId1, 2);
+        } else if (ci->flags & 0x40) {
+            seqVolume(0, ci->time1, ci->seqId1, 3);
         } else {
-            queueAudioVoiceCmdLocked(0, cmd->unk04, cmd->handle, 1);
+            seqVolume(0, ci->time1, ci->seqId1, 1);
         }
-    } else if (cmd->flags & 1) {
-        queueAudioVoiceCmdInl(0, cmd->unk04, cmd->handle, 2);
-    } else if (cmd->flags & 0x40) {
-        queueAudioVoiceCmdInl(0, cmd->unk04, cmd->handle, 3);
+    } else if (ci->flags & 1) {
+        sndSeqVolumeInl(0, ci->time1, ci->seqId1, 2);
+    } else if (ci->flags & 0x40) {
+        sndSeqVolumeInl(0, ci->time1, ci->seqId1, 3);
     } else {
-        queueAudioVoiceCmdInl(0, cmd->unk04, cmd->handle, 1);
+        sndSeqVolumeInl(0, ci->time1, ci->seqId1, 1);
     }
-    if (out == NULL) {
+    if (newSeqId == NULL) {
         return;
     }
-    if (cmd->flags & 2) {
-        found = findSongSlotByHandleAlt(cmd->handle2);
-        if (found != -1) {
-            if ((u8) arg2) {
-                quiesceSongSlotCmd(cmd->handle2);
-                queueAudioVoiceCmdLocked(cmd->unk18, cmd->unk0C, cmd->handle2, 0);
-                if (cmd->flags & 0x10) {
-                    setSongParamPairCmd(cmd->handle2, cmd->unk1C, cmd->unk20);
+    if (ci->flags & 2) {
+        privId = seqGetPrivateIdByAlias(ci->seqId2);
+        if (privId != -1) {
+            if ((u8) irqCall) {
+                seqContinue(ci->seqId2);
+                seqVolume(ci->vol2, ci->time2, ci->seqId2, 0);
+                if (ci->flags & 0x10) {
+                    seqMute(ci->seqId2, ci->trackMute0, ci->trackMute1);
                 }
-                if (cmd->flags & 0x20) {
-                    applySongU16ParamCmd(cmd->handle2, cmd->unk24);
+                if (ci->flags & 0x20) {
+                    seqSpeed(ci->seqId2, ci->speed2);
                 }
             } else {
-                quiesceSongSlotCmdInl(cmd->handle2);
-                queueAudioVoiceCmdInl(cmd->unk18, cmd->unk0C, cmd->handle2, 0);
-                if (cmd->flags & 0x10) {
-                    setSongParamPairCmdInl(cmd->handle2, cmd->unk1C, cmd->unk20);
+                sndSeqContinueInl(ci->seqId2);
+                sndSeqVolumeInl(ci->vol2, ci->time2, ci->seqId2, 0);
+                if (ci->flags & 0x10) {
+                    sndSeqMuteInl(ci->seqId2, ci->trackMute0, ci->trackMute1);
                 }
-                if (cmd->flags & 0x20) {
-                    applySongU16ParamCmdInl(cmd->handle2, cmd->unk24);
+                if (ci->flags & 0x20) {
+                    sndSeqSpeedInl(ci->seqId2, ci->speed2);
                 }
             }
-            *out = cmd->handle2;
+            *newSeqId = ci->seqId2;
         } else {
-            *out = found;
+            *newSeqId = privId;
         }
         return;
     }
-    opts.flags = 4;
-    if (cmd->flags & 8) {
-        opts.flags = 0x14;
+    pp.flags = 4;
+    if (ci->flags & 8) {
+        pp.flags = 0x14;
     }
-    if (cmd->flags & 0x20) {
-        opts.flags |= 2;
-        opts.unk0C = cmd->unk24;
+    if (ci->flags & 0x20) {
+        pp.flags |= 2;
+        pp.speed = ci->speed2;
     }
-    if (cmd->flags & 0x10) {
-        opts.flags |= 1;
-        opts.unk04 = cmd->unk1C;
-        opts.unk08 = cmd->unk20;
+    if (ci->flags & 0x10) {
+        pp.flags |= 1;
+        pp.trackMute0 = ci->trackMute0;
+        pp.trackMute1 = ci->trackMute1;
     }
-    opts.unk0E = cmd->unk0C;
-    opts.unk10 = cmd->unk18;
-    opts.unk18 = 0;
-    if ((u8) arg2) {
-        h = playSongByIdLockCtl(cmd->unk14, cmd->unk16, cmd->unk10, &opts, 1);
-        *out = h;
-        if (h != -1 && (cmd->flags & 0x80)) {
-            setSongParamPairCmd(h, 0, 0);
+    pp.volumeTime = ci->time2;
+    pp.volumeTarget = ci->vol2;
+    pp.numFaded = 0;
+    if ((u8) irqCall) {
+        seqId = seqPlaySong(ci->gid2, ci->sid2, ci->arr2, &pp, 1);
+        *newSeqId = seqId;
+        if (seqId != -1 && (ci->flags & 0x80)) {
+            seqMute(seqId, 0, 0);
         }
     } else {
-        h2 = playSongById(cmd->unk14, cmd->unk16, cmd->unk10, &opts);
-        *out = h2;
-        if (h2 != -1 && (cmd->flags & 0x80)) {
-            setSongParamPairCmdInl(h2, 0, 0);
+        seqId2 = sndSeqPlay(ci->gid2, ci->sid2, ci->arr2, &pp);
+        *newSeqId = seqId2;
+        if (seqId2 != -1 && (ci->flags & 0x80)) {
+            sndSeqMuteInl(seqId2, 0, 0);
         }
     }
 }
 
 
-void playSongIfMusyXActive(struct SongCmd *cmd, s32 *out) {
+void sndSeqCrossFade(struct SongCmd *ci, s32 *newSeqId) {
     if (gMusyXActiveFlag != 0) {
-        factor5MutexAcquire();
-        processSongByHandle(cmd, out, 0);
-        factor5MutexRelease();
+        hwDisableIrq();
+        seqCrossFade(ci, newSeqId, 0);
+        hwEnableIrq();
     }
 }
 
-u8 isSongHandleFree(s32 *arg0) {
-    s32 handle = *arg0;
-    s32 result;
+u8 sndSeqCrossFadeDone(s32 *newSeqId) {
+    s32 seqId = *newSeqId;
+    s32 done;
 
-    if (handle == -1) {
-        result = 1;
+    if (seqId == -1) {
+        done = 1;
     } else {
-        result = ((u32)handle >> 31) ^ 1;
+        done = ((u32)seqId >> 31) ^ 1;
     }
-    return result;
+    return done;
 }
 
-s32 stepActiveSongTracks(void);
-extern s32 D_main_bss_801499F4;
-extern u8 D_main_bss_801499F8;
-extern u32 D_main_bss_801529C8;
-extern s32 D_main_bss_801529CC;
+s32 handlePatternNotes(void);
+extern s32 gSeqActivePatternCount;
+extern u8 curFadeOutState;
+extern u32 curSeqId;
+extern s32 gSeqKeyOffNoteCount;
 
-void tickAllActiveSongs(void) {
+void seqHandle(void) {
     u32 i;
     s32 j;
     u8 tracksActive;
     u8 regionActive;
     u8 eventsActive;
-    s32 t;
-    u32 u;
-    struct D_main_bss_80149A00_type *song;
-    struct D_main_80149A00_unk568_type *lane;
-    struct D_main_bss_801511C0_type *ev;
-    struct D_main_bss_801511C0_type *next;
+    s32 timeSum;
+    u32 time;
+    struct SeqInstance *song;
+    struct SeqPattern *pattern;
+    struct SeqNote *note;
+    struct SeqNote *next;
 
-    if (D_main_bss_80142038 != 0) {
-        D_main_bss_801499F4 = 0;
-        D_main_bss_801499FC = 0;
-        D_main_bss_801529CC = 0;
+    if (synthInfoNumSamples != 0) {
+        gSeqActivePatternCount = 0;
+        gSeqUsedNoteCount = 0;
+        gSeqKeyOffNoteCount = 0;
         for (i = 0; i < 8; i++) {
-            if (D_main_bss_8014A8C0[i].v != 0) {
-                D_main_bss_801529C0 = &D_main_bss_80149A00[i];
-                D_main_bss_801529C8 = i;
-                D_main_bss_801499F8 = isAudioFaderRampActive(D_main_bss_8014A8C4[i].v);
-                applySongTempoEvents();
-                computeSongTickRate();
-                u = D_main_bss_801529C0->unkE70 + D_main_bss_801529C0->unk110[2];
-                D_main_bss_801529C0->unkE70 = u & 0xFFFF;
-                u >>= 16; // shifting u in place is needed to match
-                D_main_bss_801529C0->unkE74 += u + D_main_bss_801529C0->unk110[3];
-                regionActive = advanceSongRegion();
-                tracksActive = stepActiveSongTracks();
+            if (seqInstancePlaying[i].v != 0) {
+                gCurrentSong = &seqInstance[i];
+                curSeqId = i;
+                curFadeOutState = synthIsFadeOutActive(seqInstanceDefVGroup[i].v);
+                HandleMasterTrack();
+                SetTickDelta();
+                time = gCurrentSong->timeLow + gCurrentSong->unk110[2];
+                gCurrentSong->timeLow = time & 0xFFFF;
+                time >>= 16; // shifting time in place is needed to match
+                gCurrentSong->timeHigh += time + gCurrentSong->unk110[3];
+                regionActive = handleTrackEvents();
+                tracksActive = handlePatternNotes();
                 stepSongPitchBendLanes();
                 stepSongModulationLanes();
                 for (j = 0; j < 0x40; j++) {
-                    t = D_main_bss_801529C0->unk568[j].unk00 + D_main_bss_801529C0->unk110[2];
-                    D_main_bss_801529C0->unk568[j].unk00 = t & 0xFFFF;
-                    D_main_bss_801529C0->unk568[j].unk04 += (t >> 16) + D_main_bss_801529C0->unk110[3];
+                    timeSum = gCurrentSong->pattern[j].timeLow + gCurrentSong->unk110[2];
+                    gCurrentSong->pattern[j].timeLow = timeSum & 0xFFFF;
+                    gCurrentSong->pattern[j].timeHigh += (timeSum >> 16) + gCurrentSong->unk110[3];
                 }
-                eventsActive = tickScheduledSongEvents();
-                ev = D_main_bss_801529C0->unkE78[1];
-                while (ev != NULL) {
-                    D_main_bss_801529CC++;
-                    next = ev->unk00;
-                    if (validateVoiceHandle(ev->unk08) == -1) {
-                        if (ev->unk00 != NULL) {
-                            ev->unk00->unk04 = ev->unk04;
+                eventsActive = HandleNotes();
+                note = gCurrentSong->noteLists[1];
+                while (note != NULL) {
+                    gSeqKeyOffNoteCount++;
+                    next = note->next;
+                    if (sndFXCheck(note->id) == -1) {
+                        if (note->next != NULL) {
+                            note->next->prev = note->prev;
                         }
-                        if (ev->unk04 != NULL) {
-                            ev->unk04->unk00 = ev->unk00;
+                        if (note->prev != NULL) {
+                            note->prev->next = note->next;
                         } else {
-                            D_main_bss_801529C0->unkE78[1] = ev->unk00;
+                            gCurrentSong->noteLists[1] = note->next;
                         }
-                        ev->unk00 = D_main_bss_801529C4;
-                        if (D_main_bss_801529C4 != NULL) {
-                            D_main_bss_801529C4->unk04 = ev;
+                        note->next = noteFree;
+                        if (noteFree != NULL) {
+                            noteFree->prev = note;
                         }
-                        ev->unk04 = NULL;
-                        D_main_bss_801529C4 = ev;
+                        note->prev = NULL;
+                        noteFree = note;
                     }
-                    ev = next;
+                    note = next;
                 }
                 if ((!regionActive & !tracksActive) && !eventsActive) {
-                    D_main_bss_8014A8C0[i].v = 0;
-                    D_main_bss_8014A8C1[i].v = 1;
+                    seqInstancePlaying[i].v = 0;
+                    seqInstanceFree[i].v = 1;
                 }
             }
         }
     }
 }
 
-void initSongSequencerPools(void) {
-    struct D_main_bss_801511C0_type *var_v1_2;
-    u32 var_a0;
-    s32 var_a1;
+void seqInit(void) {
+    struct SeqNote *prevNote;
+    u32 i;
+    s32 j;
 
-    for (var_a0 = 0; var_a0 < 8; var_a0++) {
-        D_main_bss_80149A00[var_a0].unkEC0 = 0;
-        D_main_bss_80149A00[var_a0].unkEC1 = 1; 
+    for (i = 0; i < 8; i++) {
+        seqInstance[i].playing = 0;
+        seqInstance[i].isFree = 1; 
     }
-    var_v1_2 = NULL;
-    D_main_bss_801529C4 = &D_main_bss_801511C0;
-    for (var_a1 = 0; var_a1 < 0x100; var_a1++) {
-        D_main_bss_801511C0[var_a1].unk04 = var_v1_2;
-        if (var_v1_2 != NULL) {
-            var_v1_2->unk00 = &D_main_bss_801511C0[var_a1];
+    prevNote = NULL;
+    noteFree = &seqNote;
+    for (j = 0; j < 0x100; j++) {
+        seqNote[j].prev = prevNote;
+        if (prevNote != NULL) {
+            prevNote->next = &seqNote[j];
         }
-        var_v1_2 = &D_main_bss_801511C0[var_a1];
+        prevNote = &seqNote[j];
     }
-    var_v1_2->unk00 = NULL;
-    D_main_bss_801499F0 = 0;
+    prevNote->next = NULL;
+    seq_next_id = 0;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/song_sequencer", fake_func_8009711C);

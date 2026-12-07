@@ -1,55 +1,61 @@
+// Objective script for level 0x0C, Blockade on Chandrila (LEVEL_CHANDRILA): protect the hovertrain.
+// lvc_initializeObjectTracking registers the boolean/count handlers (dialogue, the Moff Seerdon blockade
+// cutscene, the AT-ST and bomber camera cuts); lvc_checkComplexObjectives checks fail/win each frame and runs
+// lvc_updateTrainMusic, which switches the stage music near the train. Entry points are the four lvc_*
+// functions in the per-level table (initialize, respawn, friendlies saved, complex objectives).
+
 #include "common.h"
 
 #include "mission_overlay/objective_tracking.h"
 #include "mission_overlay/dat_item_helpers.h"
 #include "mission_overlay/level_objective_handling/lv_c.h"
 
-f32 D_mission_overlay_8010D140;
-s32 D_mission_overlay_8010D144;
-s32 D_mission_overlay_8010D148;
+f32 gLvCTrainMusicHoldTimer;
+s32 gLvCTrainMusicActive;
+s32 gLvCTrainMusicEnabled;
 
 s32 lvc_initializeObjectTracking(void) {
-    D_mission_overlay_8010D140 = 0;
-    D_mission_overlay_8010D144 = 0;
-    D_mission_overlay_8010D148 = 1;
-    setLevelObjectTrackingScalar(7.5f);
-    addBooleanCountHandleWrapper(func_mission_overlay_80106F80, 0xB, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80106FC4, 0, 0, 0xA, 2);
-    addBooleanCountHandleWrapper(func_mission_overlay_80106FF4, 0x3D, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_8010715C, 0x61, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80107124, 0xC, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_801070C8, 0, 0, 0x20, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80107070, 0, 0, 0x28, 3);
-    addBooleanCountHandleWrapper(func_mission_overlay_80107190, 0x4D, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_801071C8, 0x5C, 1, 0, 0);
+    gLvCTrainMusicHoldTimer = 0;
+    gLvCTrainMusicActive = 0;
+    gLvCTrainMusicEnabled = 1;
+    setHomingCueTurnRate(7.5f);
+    addBooleanCountHandleWrapper(lvc_playTrainUnderAttackDialogue, 0xB, 1, 0, 0);
+    addBooleanCountHandleWrapper(lvc_playTrainDamagedDialogue, 0, 0, 0xA, 2);
+    addBooleanCountHandleWrapper(lvc_scheduleSeerdonBlockadeCutscene, 0x3D, 1, 0, 0);
+    addBooleanCountHandleWrapper(lvc_stopTrainAndCompleteObjective, 0x61, 1, 0, 0);
+    addBooleanCountHandleWrapper(lvc_playInboundFightersDialogue, 0xC, 1, 0, 0);
+    addBooleanCountHandleWrapper(lvc_scheduleBomberWarningCutscene, 0, 0, 0x20, 1);
+    addBooleanCountHandleWrapper(lvc_scheduleAtStCameraCutscene, 0, 0, 0x28, 3);
+    addBooleanCountHandleWrapper(lvc_playEnemyFightersDialogue, 0x4D, 1, 0, 0);
+    addBooleanCountHandleWrapper(lvc_playAdvancedBombsFoundLine, 0x5C, 1, 0, 0);
     return 0;
 }
 
-s32 lvc_checkComplexObjectives(f32 arg0) {
+s32 lvc_checkComplexObjectives(f32 dt) {
     if (getObjectiveBoolean(0x51) == 1) {
-        setHudEnableBit4();
+        requestMissionFailed();
         playObjectiveVoiceLine2(0x5DU, 0.0f);
         playObjectiveVoiceLine2(0x14BU, 0.0f);
     }
     if (getObjectiveCount(0x14) >= 7) {
-        setHudEnableBit4();
+        requestMissionFailed();
         playObjectiveVoiceLine2(0x5DU, 0.0f);
         playObjectiveVoiceLine2(0x14BU, 0.0f);
     }
     if (getObjectiveCount(0x1F) >= 3) {
-        setHudEnableBit4();
+        requestMissionFailed();
         playObjectiveVoiceLine2(0x5DU, 0.0f);
         playObjectiveVoiceLine2(0x14BU, 0.0f);
     }
     if (getObjectiveCount(0xA) >= 4) {
-        setHudEnableBit4();
+        requestMissionFailed();
         playObjectiveVoiceLine2(0x1D0U, 0.0f);
     }
     if ((getObjectiveCount(0x20) > 0) && (getObjectiveCount(0x1E) >= 3) && (getObjectiveBoolean(0x61) == 1)) {
-        setHudEnableBit8();
+        requestMissionComplete();
     }
-    if (D_mission_overlay_8010D148 != 0) {
-        func_mission_overlay_80106E94(arg0);
+    if (gLvCTrainMusicEnabled != 0) {
+        lvc_updateTrainMusic(dt);
     }
     return 0;
 }
@@ -62,115 +68,115 @@ const u8 lv_c_musicrng_levelsettings[] = {
     "MUSICRNG_LevelSettings"
 };
 
-const u8 lv_8_camera_at_st[] = {
+const u8 lv_c_camera_at_st[] = {
     "Camera_AT_ST"
 };
 
-const u8 lv_8_city_cam_02[] = {
+const u8 lv_c_city_cam_02[] = {
     "City_Cam_02"
 };
 
-const u8 lv_8_train_engine[] = {
+const u8 lv_c_train_engine[] = {
     "Train_Engine"
 };
 
-const u8 lv_8_train_cargo_02[] = {
+const u8 lv_c_train_cargo_02[] = {
     "Train_Cargo_02"
 };
 
-const u8 lv_8_train_cargo_01[] = {
+const u8 lv_c_train_cargo_01[] = {
     "Train_Cargo_01"
 };
 
-void func_mission_overlay_80106E94(f32 arg0) {
-    f32 temp_fv0;
+void lvc_updateTrainMusic(f32 dt) {
+    f32 distance;
 
     if (getObjectiveCount(0x78) == 0) {
-        temp_fv0 = calculateDatItemDistanceToPlayer(lv_8_train_cargo_02);
+        distance = calculateDatItemDistanceToPlayer(lv_c_train_cargo_02);
     } else if (getObjectiveCount(0x79) == 0) {
-        temp_fv0 = calculateDatItemDistanceToPlayer(lv_8_train_cargo_01);
+        distance = calculateDatItemDistanceToPlayer(lv_c_train_cargo_01);
     } else {
-        temp_fv0 = calculateDatItemDistanceToPlayer(lv_8_train_engine);
+        distance = calculateDatItemDistanceToPlayer(lv_c_train_engine);
     }
-    if (temp_fv0 < 20.0f) {
-        if (D_mission_overlay_8010D144 == 0) {
-            D_mission_overlay_8010D144 = 1;
-            delegateToLevelStageTick(lv_c_musicrng_levelsettings, 1);
+    if (distance < 20.0f) {
+        if (gLvCTrainMusicActive == 0) {
+            gLvCTrainMusicActive = 1;
+            playStageMusicForNamedDatItem(lv_c_musicrng_levelsettings, 1);
         }
-        D_mission_overlay_8010D140 = 10.0f;
-    } else if (D_mission_overlay_8010D144 != 0) {
-        D_mission_overlay_8010D140 -= arg0;
-        if (D_mission_overlay_8010D140 <= 0.0f) {
-            D_mission_overlay_8010D144 = 0;
-            delegateToLevelStageTick(lv_c_musicrng_levelsettings, 0);
+        gLvCTrainMusicHoldTimer = 10.0f;
+    } else if (gLvCTrainMusicActive != 0) {
+        gLvCTrainMusicHoldTimer -= dt;
+        if (gLvCTrainMusicHoldTimer <= 0.0f) {
+            gLvCTrainMusicActive = 0;
+            playStageMusicForNamedDatItem(lv_c_musicrng_levelsettings, 0);
         }
     }
 }
 
-void func_mission_overlay_80106F80(void) {
+void lvc_playTrainUnderAttackDialogue(void) {
     playObjectiveVoiceLine2(0x37U, 0.0f);
     playObjectiveVoiceLine2(0x11AU, 0.0f);
     playObjectiveVoiceLine2(0xBFU, 1.5f);
 }
 
-void func_mission_overlay_80106FC4(void) {
+void lvc_playTrainDamagedDialogue(void) {
     playObjectiveVoiceLine2(0x38U, 0.0f);
     playObjectiveVoiceLine2(0x11AU, 0.2f);
 }
 
-void func_mission_overlay_80106FF4(void) {
-    addTimerHandleWrapper(func_mission_overlay_80107018, 1.5f);
+void lvc_scheduleSeerdonBlockadeCutscene(void) {
+    addTimerHandleWrapper(lvc_playSeerdonBlockadeCutscene, 1.5f);
 }
 
-void func_mission_overlay_80107018(void) {
-    setHudFlagBit40AndStoreArg(lv_c_city_cam_01);
+void lvc_playSeerdonBlockadeCutscene(void) {
+    startCutsceneCamera(lv_c_city_cam_01);
     playObjectiveVoiceLine2(0x1D1U, 0.0f);
     triggerSoundCueByType(4);
     setObjectiveBoolean(0x78, 1U);
-    D_mission_overlay_8010D148 = 0;
-    delegateToLevelStageTick(lv_c_musicrng_levelsettings, 0);
+    gLvCTrainMusicEnabled = 0;
+    playStageMusicForNamedDatItem(lv_c_musicrng_levelsettings, 0);
 }
 
-void func_mission_overlay_80107070(void) {
-    addTimerHandleWrapper(func_mission_overlay_80107094, 1.5f);
+void lvc_scheduleAtStCameraCutscene(void) {
+    addTimerHandleWrapper(lvc_playAtStCameraCutscene, 1.5f);
 }
 
-void func_mission_overlay_80107094(void) {
-    setHudFlagBit40AndStoreArg(lv_8_camera_at_st);
+void lvc_playAtStCameraCutscene(void) {
+    startCutsceneCamera(lv_c_camera_at_st);
     playObjectiveVoiceLine2(0x2CAU, 5.0f);
     triggerSoundCueByType(3);
 }
 
-void func_mission_overlay_801070C8(void) {
-    addTimerHandleWrapper(func_mission_overlay_801070F0, 0.2f);
+void lvc_scheduleBomberWarningCutscene(void) {
+    addTimerHandleWrapper(lvc_playBomberWarningCutscene, 0.2f);
 }
 
-void func_mission_overlay_801070F0(void) {
-    setHudFlagBit40AndStoreArg(lv_8_city_cam_02);
+void lvc_playBomberWarningCutscene(void) {
+    startCutsceneCamera(lv_c_city_cam_02);
     playObjectiveVoiceLine2(0x2A5U, 0.0f);
     triggerSoundCueByType(4);
 }
 
-void func_mission_overlay_80107124(void) {
+void lvc_playInboundFightersDialogue(void) {
     playObjectiveVoiceLine2(0x1E6U, 0.0f);
     playObjectiveVoiceLine2(0x256U, 0.0f);
 }
 
-void func_mission_overlay_8010715C(void) {
-    spawnEffectOnNamedDatItem(lv_8_train_engine, 0.0f, 0, 2.0f);
+void lvc_stopTrainAndCompleteObjective(void) {
+    rampNamedDatItemPathSpeed(lv_c_train_engine, 0.0f, 0, 2.0f);
     activateObjectiveCompleteFlag(1);
 }
 
-void func_mission_overlay_80107190(void) {
+void lvc_playEnemyFightersDialogue(void) {
     playObjectiveVoiceLine2(0xABU, 0.0f);
     playObjectiveVoiceLine2(0x11BU, 0.0f);
 }
 
-void func_mission_overlay_801071C8(void) {
+void lvc_playAdvancedBombsFoundLine(void) {
     playObjectiveVoiceLine2(0x296U, 0.0f);
 }
 
-s32 lvc_801071E8(void) {
+s32 lvc_handlePlayerRespawn(void) {
     return 0;
 }
 

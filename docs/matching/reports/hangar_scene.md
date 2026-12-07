@@ -3,16 +3,16 @@
 Final state: 14 functions matched in C, 5 still INCLUDE_ASM (one is `fake_func_800AEC54`), `OBJECT MATCH` (default gcc 2.8.1 -O2).
 
 ## Matched this pass
-- loadCutsceneAssetsByIndex (61)
-- hangarLoadShadows (56): the old `#if 0` draft was already right for .text. I enabled it and load `"pl_crafts/shadows_TM"` through `extern char D_menu_overlay_800A5804[]`. Its INCLUDE_RODATA line stays.
+- addHangarBayToDrawList (61)
+- hangarLoadShadows (56): the old `#if 0` draft was already right for .text. I enabled it and load `"pl_crafts/shadows_TM"` through `extern char strMenuShadowsTM[]`. Its INCLUDE_RODATA line stays.
 - hangarGenerateSecondaryWeaponString (135): this was the old "rodata problem child". It is solved by defining file-scope consts in rodata order:
-  `const struct BridgeSecWeaponTextIds bridgeSecondaryWeaponTextIds` (a struct of `u16[10]`, copied into a local by struct assignment, which gives the lwl/lwr copy), then `const char D_menu_overlay_800A5854[] = "%s%s%s"`, then `const char strMenuWngrotB[20] = "%s%s\0" + 15 junk bytes` (the junk at the end of the file's .rodata).
-  The empty string goes through `extern D_menu_overlay_800A514C`. The asm refers to the unlock flags by the symbol `D_main_bss_80130B4C`, so I declared that as a local `extern u32` (it is `gGameSettings.unlockAndSettingsFlags[0]`) and do not use the header macro.
-- craftSelectionVoiceLineHelper (98)
-- composeInterpolatedNodeMatrices (115): same code as `composeInterpolatedNodeMatricesAlt` in cinematic_overlay/cutscene_player.c, copied with its `HmtNodeTransform` struct.
+  `const struct BridgeSecWeaponTextIds bridgeSecondaryWeaponTextIds` (a struct of `u16[10]`, copied into a local by struct assignment, which gives the lwl/lwr copy), then `const char strMenuFmtThreeStrings[] = "%s%s%s"`, then `const char strMenuFmtTwoStrings[20] = "%s%s\0" + 15 junk bytes` (the junk at the end of the file's .rodata).
+  The empty string goes through `extern strMenuEmpty`. The asm refers to the unlock flags by the symbol `gGameSettingsFlags0`, so I declared that as a local `extern u32` (it is `gGameSettings.unlockAndSettingsFlags[0]`) and do not use the header macro.
+- updateHangarVoiceLines (98)
+- composeInterpolatedNodeMatrices (115): same code as `rotateWingNodes` in cinematic_overlay/cutscene_player.c, copied with its `HmtNodeTransform` struct.
 - hangarInitializeShipShadowHob (119): uses local `ShadowHob`/`ShadowFace` structs. The face and vertex loops must walk pointers (`face++`, `vert++`, with `vert = hob->unk70` loaded once).
 - runHangarSelectionFrame (274): matched on the first try.
-- hangarTickCameraOrbit (336). What it needed:
+- updateHangarBays (336). What it needed:
   - Index-form access `gHangarBayDescriptorArrayPtr[i].f` (macro `BAY(i)`) everywhere except the buildPosition call, which needs a block-local `d1 = &BAY(i)`.
   - In the timer reset, read `BAY(i).period` from memory rather than the cached local (this produces the target's mov.s copies).
   - Direction step as `d2->pos.x += 2.0f * (dir ? -dt : dt)`.
@@ -20,10 +20,10 @@ Final state: 14 functions matched in C, 5 still INCLUDE_ASM (one is `fake_func_8
 
 ## Drafts
 - extractTextBeforeFmtChar, score 11: regalloc only. The loop counter and the char are swapped (target i=v1, c=a1). Branch structure and instructions are otherwise identical.
-- composeNpcOrientationMatrix, score 67. Remaining differences:
+- updateHangarShadows, score 67. Remaining differences:
   - the float pair sx/sz gets f20/f22 swapped (target sx=f22);
   - the two fabs in loop 2 are interleaved in mine but sequential in the target;
-  - the target hoists `&D_menu_overlay_800CD670` into fp, while mine hoists the D_800CC52C base instead.
+  - the target hoists `&gHangarView` into fp, while mine hoists the D_800CC52C base instead.
   The struct layout and control flow are right.
 
 ## Not attempted
@@ -31,10 +31,10 @@ Final state: 14 functions matched in C, 5 still INCLUDE_ASM (one is `fake_func_8
 
 ## Local declarations and changes in the file
 - `HangarBayDescriptor` (size 0x278) is now laid out broadly. Notable offsets: pos 0x0C, rot 0x18, vel 0x24, prevPos 0x30, scale 0x3C, flags 0x40 (a union of u16 and u32: the code reads both `lhu` and `lw` there), node 0x48 (link plus Mat4x3 at +0x1C), UnkByteList 0xF0, anchor 0x210, timer, period, audio 0x228, soundId 0x26C, direction 0x26E, visible 0x271. Also added `HangarModel`, `HangarModelLink`, `HangarNode` and `HangarVec3`.
-- `D_menu_overlay_800CD670` is declared `struct HangarModelLink *` (the list head). Its 0x0 and 0x8 fields are used as a struct through `#define HANGAR_DRAW_LIST (*(struct HangarDrawList *)&D_menu_overlay_800CD670)`. Declaring it as a real struct broke loadCutsceneAssetsByIndex (extra reload).
-- `D_menu_overlay_800CD6D0` is renamed to `gAvailableCraftBitsForLevel`, the name the asm uses.
-- `D_menu_overlay_800CD6DC` is now `f32`, and `advancePlayerAnimationPhase` is prototyped `(s32, f32, f32)`. It is passed in a GPR either way, and hangarUpdateSecWeaponIfChanged still matches.
-- I moved some file-local externs and structs (the voice-line globals, UnkByteList) to the top. Local prototypes replace the header ones for clearStructPair2C30, zmemcpy, setupCameraMatrices and others, to avoid including headers whose types conflict.
+- `gHangarView` is declared `struct HangarModelLink *` (the list head). Its 0x0 and 0x8 fields are used as a struct through `#define HANGAR_DRAW_LIST (*(struct HangarDrawList *)&gHangarView)`. Declaring it as a real struct broke addHangarBayToDrawList (extra reload).
+- `D_menu_overlay_800CD6D0` is renamed to `gHangarControllerIndex`, the name the asm uses.
+- `gHangarCraftTextAlpha` is now `f32`, and `updateTextCrossFade` is prototyped `(s32, f32, f32)`. It is passed in a GPR either way, and hangarUpdateSecWeaponIfChanged still matches.
+- I moved some file-local externs and structs (the voice-line globals, UnkByteList) to the top. Local prototypes replace the header ones for resetMeshFrameStamp, zmemcpy, setupCameraMatrices and others, to avoid including headers whose types conflict.
 - Added `#include "main/math_vec_trig.h"`.
 
 ## Reusable tricks
@@ -48,8 +48,8 @@ Final: `check_func.py src/menu_overlay/hangar_scene.c` -> 16 matched in C, 3 sti
 updateHangarBayScene, the fake_func padding), OBJECT MATCH. Both assigned drafts matched.
 
 - extractTextBeforeFmtChar (25): MATCH. The function returns the buffer: `char *extractTextBeforeFmtChar(char *s)`
-  ending in `return (char *)D_menu_overlay_800CD520;`. The caller in menu_overlay/craft_select_menus.c already declares it that
-  way (`walkMeshdef0List(extractTextBeforeFmtChar(scene->name))`). The return keeps &D in v0 at the end, so the final
+  ending in `return (char *)gExtractedNameBuffer;`. The caller in menu_overlay/craft_select_menus.c already declares it that
+  way (`instantiateHobObjectByName(extractTextBeforeFmtChar(scene->name))`). The return keeps &D in v0 at the end, so the final
   `D[i] = 0` address is computed into i's register, and that is what gave i = v1 and the char = a1. About 30
   declaration, type, loop-shape and expression variants did not move the swap, and neither did one 900 s permuter run
   (best 65 -> 55 on its scale, with broken semantics). The body is now the natural
@@ -59,7 +59,7 @@ updateHangarBayScene, the fake_func padding), OBJECT MATCH. Both assigned drafts
     around this with `#define extractTextBeforeFmtChar extractTextBeforeFmtChar_hdr` around the include. **The
     orchestrator should change the header to `char *extractTextBeforeFmtChar(char *);`** and then drop the
     #define/#undef pair.
-- composeNpcOrientationMatrix (292): MATCH (67 -> 59 -> 0). What it took, in order of effect:
+- updateHangarShadows (292): MATCH (67 -> 59 -> 0). What it took, in order of effect:
   - `fabsfAsm` (the worker brief helper, now defined just above the function) for the two loop-2 abs: 67 -> 59.
   - Load sx (`[i][0]`) before sz (`[i][2]`). The draft loaded sz first to force the regs, which swapped f20/f22:
     59 -> 40.
@@ -70,8 +70,8 @@ updateHangarBayScene, the fake_func padding), OBJECT MATCH. Both assigned drafts
     `desc = (struct HangarBayDescriptor *)(i * sizeof(struct HangarBayDescriptor) + (u32)gHangarBayDescriptorArrayPtr);`.
     An inline helper holding the whole loop-2 body also gives offset-first, but its sx/sz become new pseudos in
     caller-saved FPRs.
-  - The `scale` ternary goes inside the call: `transformVec3ToNpcLocalWithScale(&D_670, 0, &pos, (sz < sx) ? sx : sz,
-    sp28)`. With the ?: in an argument, gcc precomputes the earlier args into pseudos. `&D_menu_overlay_800CD670`
+  - The `scale` ternary goes inside the call: `isSphereInViewFrustum(&D_670, 0, &pos, (sz < sx) ? sx : sz,
+    sp28)`. With the ?: in an argument, gcc precomputes the earlier args into pseudos. `&gHangarView`
     then becomes a movable loop invariant and is hoisted into fp, and `&D_800CC52C` loses its hoisted register (it is
     rematerialized with lui/addiu in t1). 23 -> 3.
   - In the projectModelBoundsToScreen call, write `gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x5C` and `+ 0x68`
@@ -104,11 +104,11 @@ What is left:
   rom:0x111C84 reloc:MIPS_LO16 symbol:gHangarBayDescriptorArrayPtr
   rom:0x111C94 reloc:MIPS_LO16 symbol:gHangarBayDescriptorArrayPtr
   ```
-- 4 points are the one-pass `D_menu_overlay_800CD610` list-init loop. The target computes the base into v1 and
+- 4 points are the one-pass `gHangarLights` list-init loop. The target computes the base into v1 and
   copies it into the giv (`addiu v1; move a0,v1`) and tests `beqz s2` (i), and its back edge is threaded to the
   `prev = NULL` arm. Written with `if (i != 0)` the test and the threading match, but loop.c/combine fold the base
   into the giv init (`addiu a0,v1,lo`, one instruction short, which shifts every later branch offset: about 17
-  points). The draft uses `if (cam != D_menu_overlay_800CD610)`, which brings back the `move` and the instruction
+  points). The draft uses `if (cam != gHangarLights)`, which brings back the `move` and the instruction
   count but compares pointers. Tried and no better: a base variable before/after the calls, `&cam[i]`, pointer
   bivs, `&D[i - 1]` (a second giv), index-first and integer-sum addresses, an inline helper taking the list, the
   base kept live past the loop.
@@ -126,7 +126,7 @@ What decided the rest (scores are the whole function):
   (`li a0,16`) from after the table to its top, which takes a0 away from RA for the whole table and shifts every
   register (score ~1290). Making the argument depend on the count (diagnostic only) dropped the table to 23. The fix
   kept in the draft: the last (planet) entry is written out with a `do { } while (0);` scheduling barrier between the
-  `planet = D_menu_overlay_800CC59C[level]` load and the entry, and an `s32 n` index with the order flags, count,
+  `planet = hangarLevelPlanetNames[level]` load and the entry, and an `s32 n` index with the order flags, count,
   name (all six orders were tried; only this one gets the delay slot). Total 1270 -> 13.
 - `hangarInitialize` takes a `u8` first parameter (the header says `s32`): with `s32` the two incoming arguments
   swap s0/s1. Worked around with `#define hangarInitialize hangarInitialize_hdr` around the header include.
@@ -136,10 +136,10 @@ What decided the rest (scores are the whole function):
   instead of the defining file's `s16`.
 - In the per-bay loop: the dat-item pointer is `item = (struct HangarDatItem *)(P[i].unk8 = getDatItemByName(...))`
   (stores the call result from v0); then `pos`, `rot` (struct copies), `scale`, `vel` in that order (found by an
-  order sweep); `pos.x = !D_menu_overlay_800CC5E8[level] ? -18.0f : 18.0f` (rodata order 18, -18 and `bnez`); the
+  order sweep); `pos.x = !hangarLevelPlanetSide[level] ? -18.0f : 18.0f` (rodata order 18, -18 and `bnez`); the
   strlen line uses `d = (struct HangarBayDescriptor *)(i * 0x278 + (u32)P)` for the offset-first `addu`;
   `base = 0` after the `setPoolEntryPhaseAndMarkActive` call (a2 then feeds `move s5,a2`).
-- The prologue stores `gHangarCurrentBayCraft = 0` before `D_menu_overlay_800CD600 = 0`.
+- The prologue stores `gHangarCurrentBayCraft = 0` before `gHangarFocusedBay = 0`.
 - The camroute loop uses a block-local `struct HangarDatItem *r` (a shared `route` swaps `move a0,s1` /
   `move s0,v0`).
 
@@ -169,19 +169,19 @@ at several thousand, through 270 (structure and rodata right), to 38. File stays
 What is left:
 
 - **Relocations (16 points).** The target addresses two dlabels, `D_menu_overlay_800CD920` and
-  `D_menu_overlay_800CD824`, which the C reaches as `D_menu_overlay_800CD890[4]` and `D_menu_overlay_800CD820[1]`.
+  `D_menu_overlay_800CD824`, which the C reaches as `gHangarCamRoutes[4]` and `gHangarCameraAngles[1]`.
   Referencing the dlabels directly made the code worse (score 104). These `reloc_addrs.txt` lines are needed:
   ```
-  rom:0x113604 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD890 addend:+0x90
-  rom:0x113608 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD890 addend:+0x90
-  rom:0x113838 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD890 addend:+0x90
-  rom:0x11383C reloc:MIPS_LO16 symbol:D_menu_overlay_800CD890 addend:+0x90
-  rom:0x1144F4 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD820 addend:+0x4
-  rom:0x1144F8 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD820 addend:+0x4
-  rom:0x114540 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD820 addend:+0x4
-  rom:0x114548 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD820 addend:+0x4
-  rom:0x114590 reloc:MIPS_HI16 symbol:D_menu_overlay_800CD820 addend:+0x4
-  rom:0x114594 reloc:MIPS_LO16 symbol:D_menu_overlay_800CD820 addend:+0x4
+  rom:0x113604 reloc:MIPS_HI16 symbol:gHangarCamRoutes addend:+0x90
+  rom:0x113608 reloc:MIPS_LO16 symbol:gHangarCamRoutes addend:+0x90
+  rom:0x113838 reloc:MIPS_HI16 symbol:gHangarCamRoutes addend:+0x90
+  rom:0x11383C reloc:MIPS_LO16 symbol:gHangarCamRoutes addend:+0x90
+  rom:0x1144F4 reloc:MIPS_HI16 symbol:gHangarCameraAngles addend:+0x4
+  rom:0x1144F8 reloc:MIPS_LO16 symbol:gHangarCameraAngles addend:+0x4
+  rom:0x114540 reloc:MIPS_HI16 symbol:gHangarCameraAngles addend:+0x4
+  rom:0x114548 reloc:MIPS_LO16 symbol:gHangarCameraAngles addend:+0x4
+  rom:0x114590 reloc:MIPS_HI16 symbol:gHangarCameraAngles addend:+0x4
+  rom:0x114594 reloc:MIPS_LO16 symbol:gHangarCameraAngles addend:+0x4
   ```
 - **Case 5, the `t == 1.0f` anchor copy (about 20 lines).** The target computes `&D_CC5E8[level]` and the
   `D_CD890` base early, then `HBAY(cur)`, and loads the index byte last. The draft loads the index first and
@@ -214,7 +214,7 @@ Lessons (also worth putting in the worker brief):
   Making `firstFrame` a u16 adds an `andi 0xffff`.
 - A call argument that itself contains a call (the `2.0f * quadraticEaseInOut(..)` in case 7) is evaluated
   first. Pass the fields straight through, with no pointer local.
-- In the tail, putting `D_menu_overlay_800CD600 = 0;` in both inner arms lets cross-jumping share the store,
+- In the tail, putting `gHangarFocusedBay = 0;` in both inner arms lets cross-jumping share the store,
   as the target does.
 
 Scratch: `~/rs64_work/giant_updateHangarBayScene/` (WSL). The live score-38 file is `hangar_scene.final38.c` and the
@@ -229,7 +229,7 @@ Final: file ends in `OBJECT MATCH` (16 matched in C, 3 still asm). Both giants s
 - **Case 5 anchor copy (28 -> 13).** The struct copy now goes through
   `static inline void hangarCopyVec3(void *dst, void *src)` (defined just above the `INCLUDE_ASM` line; unused, so
   it emits nothing while the draft is off):
-  `k = D_menu_overlay_800CC5E8[level] + 2; hangarCopyVec3(HBAY(cur).anchor, (r = &D_menu_overlay_800CD890[k])->anchor);`
+  `k = hangarLevelPlanetSide[level] + 2; hangarCopyVec3(HBAY(cur).anchor, (r = &gHangarCamRoutes[k])->anchor);`
   Inline arguments are evaluated in order, so the `HBAY(cur)` address is now built before the route address,
   as in the target. The `HDAT(cur)->pos = *r->pos;` line stays a plain struct assignment.
 - **What is left in case 5 (2 lines).** The target builds `&D_CC5E8[level]` and the `D_CD890` base right after the
@@ -260,7 +260,7 @@ What the RTL dumps show (`-dsLtjfc`; helpers are in `~/rs64_work/depth_110410/`)
   the address only inside the arms (`D[i].prev = ...`), the cse1 pass threads early. cse2 then folds the top test
   and deletes the non-NULL arm (score 94).
 - **Threading that matches the target.** Put a loop-invariant user-variable assignment at the top of the body
-  (`struct HangarCamState *list = D_menu_overlay_800CD610;` inside the loop) and write the arms through `list[i]`.
+  (`struct HangarCamState *list = gHangarLights;` inside the loop) and write the arms through `list[i]`.
   The assignment blocks the cse1 thread, and loop hoists it out, so the post-loop thread works. This is c4:
   `if (i != 0) list[i].prev = &list[i] - 1; else list[i].prev = NULL; cam = &list[i];`.
   The back edge and the top test then match. But cse turns the else arm's `&list[0]` into `list`, which leaves `list`
@@ -349,11 +349,11 @@ New finding about the missing `addiu v1; move a0,v1` (target) versus our `addiu 
 ## Depth pass 17
 
 **hangarInitialize: MATCHED (score 4 -> 0, 1678 bytes).** The template was the sibling loop that already matches in
-menu_overlay/craft_select_menus (`initCraftSelectScreen`'s light-list init uses the same 0x58 struct). Two changes were needed,
+menu_overlay/craft_select_menus (`initLevelSelectScreen`'s light-list init uses the same 0x58 struct). Two changes were needed,
 and each one alone made the score worse (9 and 22):
-- `cam->prev = &D_menu_overlay_800CD610[i - 1]` in the `i != 0` arm (it was `cam - 1`). This gives P (`&D[i]`) a
+- `cam->prev = &gHangarLights[i - 1]` in the `i != 0` arm (it was `cam - 1`). This gives P (`&D[i]`) a
   second giv init, so P is still live at the copy when combine runs and the `addiu v1; move a0,v1` pair survives.
-- The zeroing stores are written in index form (`D_menu_overlay_800CD610[i].unkN = 0`) instead of through `cam`.
+- The zeroing stores are written in index form (`gHangarLights[i].unkN = 0`) instead of through `cam`.
   loop.c then combines the givs and threads the back edge the way the target does (`beqz s2`).
 
 Also tried, none better: a dead `next` arm (`if (i < 0)`, folded away), `i + 1 < 1`, `(s32)i < 0`, a list variable
@@ -375,12 +375,12 @@ reason in the code, not a dummy store.
 
 **updateHangarBayScene: MATCHED (score 11 -> 0, 2374 insns).** Every function in the file is now C. The case-5 block
 needed three locals, each set once:
-- `tbl = D_menu_overlay_800CC5E8; lp = &tbl[level];`. The pointer local emits the CC5E8 hi/lo before the
+- `tbl = hangarLevelPlanetSide; lp = &tbl[level];`. The pointer local emits the CC5E8 hi/lo before the
   `level` zero-extend, so the `andi a1,s4,0xff` lands after the lui/addiu as in the target.
 - `d` uses integer address arithmetic, `(struct HangarBayDescriptor *)(cur * sizeof(struct HangarBayDescriptor) + (u32)P)`. With
   `&HBAY(cur)` the base comes first in the addu and gets the wrong tie, while the integer sum puts the scaled index
   first (`addu v1,v1,v0`).
-- `rb = D_menu_overlay_800CD890;` as a local, then `k = *lp + 2; r = &rb[k];`, with the copy and HDAT unchanged.
+- `rb = gHangarCamRoutes;` as a local, then `k = *lp + 2; r = &rb[k];`, with the copy and HDAT unchanged.
 
 How it was found:
 - The earlier sweeps never combined these three.
@@ -401,4 +401,4 @@ Lessons:
 
 ## Vec3f cleanup, 2026-12-06
 
-Retyped `struct HangarVec3` as `{ f32 v[3]; }` and rewrote all member uses as `.v[n]`; `&dir.x` etc. became `dir.v`. Kept: line 1046 `lerpVec3(... (f32 *)&((struct HangarVec3 *)&D_menu_overlay_800CD714)[craft] ...)` (reads the table that starts at 0x800CD714; rewriting it as `D_menu_overlay_800CD720[craft - 1].v` gives OBJECT DIFFERS), and line 382 `clearVec4QuadStruct(HANGAR_VIEW.unk2C)`: HANGAR_VIEW is a cast over the pointer `D_menu_overlay_800CD670` and spans several globals, so it needs a data layout change. OBJECT MATCH.
+Retyped `struct HangarVec3` as `{ f32 v[3]; }` and rewrote all member uses as `.v[n]`; `&dir.x` etc. became `dir.v`. Kept: line 1046 `lerpVec3(... (f32 *)&((struct HangarVec3 *)&gHangarLaunchProgress)[craft] ...)` (reads the table that starts at 0x800CD714; rewriting it as `gHangarCamStartPositions[craft - 1].v` gives OBJECT DIFFERS), and line 382 `setMat34Identity(HANGAR_VIEW.unk2C)`: HANGAR_VIEW is a cast over the pointer `gHangarView` and spans several globals, so it needs a data layout change. OBJECT MATCH.

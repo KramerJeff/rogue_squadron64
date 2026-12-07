@@ -2,109 +2,109 @@
 /////////////////////////////////// Strings ////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////
 
-D_mission_overlay_800A5820 = 0x800A5820; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5828 = 0x800A5828; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5830 = 0x800A5830; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5838 = 0x800A5838; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5840 = 0x800A5840; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5848 = 0x800A5848; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5990 = 0x800A5990; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5998 = 0x800A5998; // type:asciz segment:mission_overlay
-D_mission_overlay_800A59A0 = 0x800A59A0; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5B20 = 0x800A5B20; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5C20 = 0x800A5C20; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5C28 = 0x800A5C28; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5E00 = 0x800A5E00; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5E04 = 0x800A5E04; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5FE0 = 0x800A5FE0; // type:asciz segment:mission_overlay
-D_mission_overlay_800A5FE8 = 0x800A5FE8; // type:asciz segment:mission_overlay
-D_mission_overlay_800A60D0 = 0x800A60D0; // type:asciz segment:mission_overlay
-D_mission_overlay_800A60D8 = 0x800A60D8; // type:asciz segment:mission_overlay
+strXwingGlwb = 0x800A5820; // type:asciz segment:mission_overlay was D_mission_overlay_800A5820
+strXwingGlwa = 0x800A5828; // type:asciz segment:mission_overlay was D_mission_overlay_800A5828
+strXwingTrl4 = 0x800A5830; // type:asciz segment:mission_overlay was D_mission_overlay_800A5830
+strXwingTrl3 = 0x800A5838; // type:asciz segment:mission_overlay was D_mission_overlay_800A5838
+strXwingTrl2 = 0x800A5840; // type:asciz segment:mission_overlay was D_mission_overlay_800A5840
+strXwingTrl1 = 0x800A5848; // type:asciz segment:mission_overlay was D_mission_overlay_800A5848
+strAwingGlwb = 0x800A5990; // type:asciz segment:mission_overlay was D_mission_overlay_800A5990
+strAwingGlwa = 0x800A5998; // type:asciz segment:mission_overlay was D_mission_overlay_800A5998
+strAwingTrl2 = 0x800A59A0; // type:asciz segment:mission_overlay was D_mission_overlay_800A59A0
+strYwingGlwa = 0x800A5B20; // type:asciz segment:mission_overlay was D_mission_overlay_800A5B20
+strVwingGlwa = 0x800A5C20; // type:asciz segment:mission_overlay was D_mission_overlay_800A5C20
+strVwingTrl = 0x800A5C28; // type:asciz segment:mission_overlay was D_mission_overlay_800A5C28
+strFalconBlasterAttachCD = 0x800A5E00; // type:asciz segment:mission_overlay was D_mission_overlay_800A5E00
+strFalconBlasterAttachAB = 0x800A5E04; // type:asciz segment:mission_overlay was D_mission_overlay_800A5E04
+strT16Glwa = 0x800A5FE0; // type:asciz segment:mission_overlay was D_mission_overlay_800A5FE0
+strT16Trl = 0x800A5FE8; // type:asciz segment:mission_overlay was D_mission_overlay_800A5FE8
+strNabooStarfighterGlwa = 0x800A60D0; // type:asciz segment:mission_overlay was D_mission_overlay_800A60D0
+strNabooStarfighterTrl = 0x800A60D8; // type:asciz segment:mission_overlay was D_mission_overlay_800A60D8
 D_mission_overlay_800A61E0 = 0x800A61E0; // type:asciz segment:mission_overlay
 D_mission_overlay_800A61E8 = 0x800A61E8; // type:asciz segment:mission_overlay
 D_mission_overlay_800A61F0 = 0x800A61F0; // type:asciz segment:mission_overlay
 D_mission_overlay_800A61F8 = 0x800A61F8; // type:asciz segment:mission_overlay
 D_mission_overlay_800A6200 = 0x800A6200; // type:asciz segment:mission_overlay
 D_mission_overlay_800A6208 = 0x800A6208; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6250 = 0x800A6250; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6260 = 0x800A6260; // type:asciz segment:mission_overlay
-D_mission_overlay_800A626C = 0x800A626C; // type:asciz segment:mission_overlay
-D_mission_overlay_800A627C = 0x800A627C; // type:asciz segment:mission_overlay
-D_mission_overlay_800A628C = 0x800A628C; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6298 = 0x800A6298; // type:asciz segment:mission_overlay
-D_mission_overlay_800A62A4 = 0x800A62A4; // type:asciz segment:mission_overlay
-D_mission_overlay_800A62B0 = 0x800A62B0; // type:asciz segment:mission_overlay
-D_mission_overlay_800A62BC = 0x800A62BC; // type:asciz segment:mission_overlay
-D_mission_overlay_800A62C8 = 0x800A62C8; // type:asciz segment:mission_overlay
-D_mission_overlay_800A62D0 = 0x800A62D0; // type:asciz segment:mission_overlay
-D_mission_overlay_800A62D8 = 0x800A62D8; // type:asciz segment:mission_overlay
-D_mission_overlay_800A62E0 = 0x800A62E0; // type:asciz segment:mission_overlay
+strOvKoelsch = 0x800A6250; // type:asciz segment:mission_overlay was D_mission_overlay_800A6250
+strOvT16 = 0x800A6260; // type:asciz segment:mission_overlay was D_mission_overlay_800A6260
+strOvIntercept = 0x800A626C; // type:asciz segment:mission_overlay was D_mission_overlay_800A626C
+strOvFalcon = 0x800A627C; // type:asciz segment:mission_overlay was D_mission_overlay_800A627C
+strOvSpdr = 0x800A628C; // type:asciz segment:mission_overlay was D_mission_overlay_800A628C
+strOvVwing = 0x800A6298; // type:asciz segment:mission_overlay was D_mission_overlay_800A6298
+strOvAwing = 0x800A62A4; // type:asciz segment:mission_overlay was D_mission_overlay_800A62A4
+strOvYwing = 0x800A62B0; // type:asciz segment:mission_overlay was D_mission_overlay_800A62B0
+strOvXwing = 0x800A62BC; // type:asciz segment:mission_overlay was D_mission_overlay_800A62BC
+strWeaponBomb = 0x800A62C8; // type:asciz segment:mission_overlay was D_mission_overlay_800A62C8
+strWeaponTorp = 0x800A62D0; // type:asciz segment:mission_overlay was D_mission_overlay_800A62D0
+strWeaponClust = 0x800A62D8; // type:asciz segment:mission_overlay was D_mission_overlay_800A62D8
+strWeaponMissl = 0x800A62E0; // type:asciz segment:mission_overlay was D_mission_overlay_800A62E0
 D_mission_overlay_800A6420 = 0x800A6420; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6880 = 0x800A6880; // type:asciz segment:mission_overlay
-D_mission_overlay_800A688C = 0x800A688C; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6894 = 0x800A6894; // type:asciz segment:mission_overlay
-D_mission_overlay_800A689C = 0x800A689C; // type:asciz segment:mission_overlay
-D_mission_overlay_800A68A4 = 0x800A68A4; // type:asciz segment:mission_overlay
-D_mission_overlay_800A68AC = 0x800A68AC; // type:asciz segment:mission_overlay
-D_mission_overlay_800A68B4 = 0x800A68B4; // type:asciz segment:mission_overlay
-D_mission_overlay_800A68BC = 0x800A68BC; // type:asciz segment:mission_overlay
-D_mission_overlay_800A68C4 = 0x800A68C4; // type:asciz segment:mission_overlay
-D_mission_overlay_800A68CC = 0x800A68CC; // type:asciz segment:mission_overlay
-D_mission_overlay_800A68D4 = 0x800A68D4; // type:asciz segment:mission_overlay
-D_mission_overlay_800A68DC = 0x800A68DC; // type:asciz segment:mission_overlay
-D_mission_overlay_800A68E4 = 0x800A68E4; // type:asciz segment:mission_overlay
-D_mission_overlay_800A68EC = 0x800A68EC; // type:asciz segment:mission_overlay
-D_mission_overlay_800A68F4 = 0x800A68F4; // type:asciz segment:mission_overlay
-D_mission_overlay_800A68FC = 0x800A68FC; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6904 = 0x800A6904; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6D10 = 0x800A6D10; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6D18 = 0x800A6D18; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6D20 = 0x800A6D20; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6D28 = 0x800A6D28; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6D30 = 0x800A6D30; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6D38 = 0x800A6D38; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6D40 = 0x800A6D40; // type:asciz segment:mission_overlay
-D_mission_overlay_800A6D48 = 0x800A6D48; // type:asciz segment:mission_overlay
-D_mission_overlay_800A7DE0 = 0x800A7DE0; // type:asciz segment:mission_overlay
-D_mission_overlay_800A7DEC = 0x800A7DEC; // type:asciz segment:mission_overlay
-D_mission_overlay_800A7DF8 = 0x800A7DF8; // type:asciz segment:mission_overlay
-D_mission_overlay_800A7E00 = 0x800A7E00; // type:asciz segment:mission_overlay
-D_mission_overlay_800A7E0C = 0x800A7E0C; // type:asciz segment:mission_overlay
-D_mission_overlay_800A7F60 = 0x800A7F60; // type:asciz segment:mission_overlay
-D_mission_overlay_800A7F68 = 0x800A7F68; // type:asciz segment:mission_overlay
-D_mission_overlay_800A7F74 = 0x800A7F74; // type:asciz segment:mission_overlay
-D_mission_overlay_800A7F80 = 0x800A7F80; // type:asciz segment:mission_overlay
-D_mission_overlay_800A7F88 = 0x800A7F88; // type:asciz segment:mission_overlay
-D_mission_overlay_800A7F94 = 0x800A7F94; // type:asciz segment:mission_overlay
-D_mission_overlay_800A8290 = 0x800A8290; // type:asciz segment:mission_overlay
-D_mission_overlay_800A8298 = 0x800A8298; // type:asciz segment:mission_overlay
-D_mission_overlay_800A82A0 = 0x800A82A0; // type:asciz segment:mission_overlay
-D_mission_overlay_800A82AC = 0x800A82AC; // type:asciz segment:mission_overlay
-D_mission_overlay_800A82B8 = 0x800A82B8; // type:asciz segment:mission_overlay
-D_mission_overlay_800A8FE4 = 0x800A8FE4; // type:asciz segment:mission_overlay
-D_mission_overlay_800A8FEC = 0x800A8FEC; // type:asciz segment:mission_overlay
-D_mission_overlay_800A8FF0 = 0x800A8FF0; // type:asciz segment:mission_overlay
-D_mission_overlay_800A8FFC = 0x800A8FFC; // type:asciz segment:mission_overlay
-D_mission_overlay_800A9004 = 0x800A9004; // type:asciz segment:mission_overlay
-D_mission_overlay_800A9010 = 0x800A9010; // type:asciz segment:mission_overlay
-D_mission_overlay_800A9018 = 0x800A9018; // type:asciz segment:mission_overlay
-D_mission_overlay_800A9020 = 0x800A9020; // type:asciz segment:mission_overlay
-D_mission_overlay_800A9028 = 0x800A9028; // type:asciz segment:mission_overlay
-D_mission_overlay_800A90B0 = 0x800A90B0; // type:asciz segment:mission_overlay
-D_mission_overlay_800A90C0 = 0x800A90C0; // type:asciz segment:mission_overlay
-D_mission_overlay_800A90D0 = 0x800A90D0; // type:asciz segment:mission_overlay
-D_mission_overlay_800A90DC = 0x800A90DC; // type:asciz segment:mission_overlay
-D_mission_overlay_800A90E8 = 0x800A90E8; // type:asciz segment:mission_overlay
-D_mission_overlay_800A90F4 = 0x800A90F4; // type:asciz segment:mission_overlay
-D_mission_overlay_800A9100 = 0x800A9100; // type:asciz segment:mission_overlay
-D_mission_overlay_800A910C = 0x800A910C; // type:asciz segment:mission_overlay
-D_mission_overlay_800A9118 = 0x800A9118; // type:asciz segment:mission_overlay
-D_mission_overlay_800A9124 = 0x800A9124; // type:asciz segment:mission_overlay
-D_mission_overlay_800A9430 = 0x800A9430; // type:asciz segment:mission_overlay
-D_mission_overlay_800A9434 = 0x800A9434; // type:asciz segment:mission_overlay
-D_mission_overlay_800A9438 = 0x800A9438; // type:asciz segment:mission_overlay
-D_mission_overlay_800A943C = 0x800A943C; // type:asciz segment:mission_overlay
-D_mission_overlay_800A9440 = 0x800A9440; // type:asciz segment:mission_overlay
+strCockpitKolsch = 0x800A6880; // type:asciz segment:mission_overlay was D_mission_overlay_800A6880
+strCockpitT16 = 0x800A688C; // type:asciz segment:mission_overlay was D_mission_overlay_800A688C
+strCockpitTie = 0x800A6894; // type:asciz segment:mission_overlay was D_mission_overlay_800A6894
+strCockpitFal = 0x800A689C; // type:asciz segment:mission_overlay was D_mission_overlay_800A689C
+strCockpitSpdr = 0x800A68A4; // type:asciz segment:mission_overlay was D_mission_overlay_800A68A4
+strCockpitVwg = 0x800A68AC; // type:asciz segment:mission_overlay was D_mission_overlay_800A68AC
+strCockpitAwg = 0x800A68B4; // type:asciz segment:mission_overlay was D_mission_overlay_800A68B4
+strCockpitYwg = 0x800A68BC; // type:asciz segment:mission_overlay was D_mission_overlay_800A68BC
+strCockpitXwg = 0x800A68C4; // type:asciz segment:mission_overlay was D_mission_overlay_800A68C4
+strCkpg2w = 0x800A68CC; // type:asciz segment:mission_overlay was D_mission_overlay_800A68CC
+strCkpg2g = 0x800A68D4; // type:asciz segment:mission_overlay was D_mission_overlay_800A68D4
+strCkpg2r = 0x800A68DC; // type:asciz segment:mission_overlay was D_mission_overlay_800A68DC
+strCkpg1w = 0x800A68E4; // type:asciz segment:mission_overlay was D_mission_overlay_800A68E4
+strCkpg1g = 0x800A68EC; // type:asciz segment:mission_overlay was D_mission_overlay_800A68EC
+strCkpg1r = 0x800A68F4; // type:asciz segment:mission_overlay was D_mission_overlay_800A68F4
+strCkpg3r = 0x800A68FC; // type:asciz segment:mission_overlay was D_mission_overlay_800A68FC
+strCkpg3g = 0x800A6904; // type:asciz segment:mission_overlay was D_mission_overlay_800A6904
+strAtAtLegRlfb = 0x800A6D10; // type:asciz segment:mission_overlay was D_mission_overlay_800A6D10
+strAtAtLegRlrb = 0x800A6D18; // type:asciz segment:mission_overlay was D_mission_overlay_800A6D18
+strAtAtLegLlrb = 0x800A6D20; // type:asciz segment:mission_overlay was D_mission_overlay_800A6D20
+strAtAtLegLlfb = 0x800A6D28; // type:asciz segment:mission_overlay was D_mission_overlay_800A6D28
+strAtAtLegRlft = 0x800A6D30; // type:asciz segment:mission_overlay was D_mission_overlay_800A6D30
+strAtAtLegRlrt = 0x800A6D38; // type:asciz segment:mission_overlay was D_mission_overlay_800A6D38
+strAtAtLegLlrt = 0x800A6D40; // type:asciz segment:mission_overlay was D_mission_overlay_800A6D40
+strAtAtLegLlft = 0x800A6D48; // type:asciz segment:mission_overlay was D_mission_overlay_800A6D48
+strRohrTr2Node = 0x800A7DE0; // type:asciz segment:mission_overlay was D_mission_overlay_800A7DE0
+strBarrelTNode = 0x800A7DEC; // type:asciz segment:mission_overlay was D_mission_overlay_800A7DEC
+strTopTr2Node = 0x800A7DF8; // type:asciz segment:mission_overlay was D_mission_overlay_800A7DF8
+strRohrTraNode = 0x800A7E00; // type:asciz segment:mission_overlay was D_mission_overlay_800A7E00
+strTopTranNode = 0x800A7E0C; // type:asciz segment:mission_overlay was D_mission_overlay_800A7E0C
+strArmTrnNode = 0x800A7F60; // type:asciz segment:mission_overlay was D_mission_overlay_800A7F60
+strTpTrn3Node = 0x800A7F68; // type:asciz segment:mission_overlay was D_mission_overlay_800A7F68
+strBrTrn2Node = 0x800A7F74; // type:asciz segment:mission_overlay was D_mission_overlay_800A7F74
+strBrTrnNode = 0x800A7F80; // type:asciz segment:mission_overlay was D_mission_overlay_800A7F80
+strTpTrn2Node = 0x800A7F88; // type:asciz segment:mission_overlay was D_mission_overlay_800A7F88
+strTpTrnNode = 0x800A7F94; // type:asciz segment:mission_overlay was D_mission_overlay_800A7F94
+strGun1Node = 0x800A8290; // type:asciz segment:mission_overlay was D_mission_overlay_800A8290
+strGun2Node = 0x800A8298; // type:asciz segment:mission_overlay was D_mission_overlay_800A8298
+strRohrTrnNode = 0x800A82A0; // type:asciz segment:mission_overlay was D_mission_overlay_800A82A0
+strBrrlTrnNode = 0x800A82AC; // type:asciz segment:mission_overlay was D_mission_overlay_800A82AC
+strTopTrnNode = 0x800A82B8; // type:asciz segment:mission_overlay was D_mission_overlay_800A82B8
+strCraftNameKoelsch = 0x800A8FE4; // type:asciz segment:mission_overlay was D_mission_overlay_800A8FE4
+strCraftNameT16 = 0x800A8FEC; // type:asciz segment:mission_overlay was D_mission_overlay_800A8FEC
+strCraftNameTieInter = 0x800A8FF0; // type:asciz segment:mission_overlay was D_mission_overlay_800A8FF0
+strCraftNameFalcon = 0x800A8FFC; // type:asciz segment:mission_overlay was D_mission_overlay_800A8FFC
+strCraftNameSnowspeeder = 0x800A9004; // type:asciz segment:mission_overlay was D_mission_overlay_800A9004
+strCraftNameVwing = 0x800A9010; // type:asciz segment:mission_overlay was D_mission_overlay_800A9010
+strCraftNameAwing = 0x800A9018; // type:asciz segment:mission_overlay was D_mission_overlay_800A9018
+strCraftNameYwing = 0x800A9020; // type:asciz segment:mission_overlay was D_mission_overlay_800A9020
+strCraftNameXwing = 0x800A9028; // type:asciz segment:mission_overlay was D_mission_overlay_800A9028
+strOvMTrackTexName = 0x800A90B0; // type:asciz segment:mission_overlay was D_mission_overlay_800A90B0
+strOvMTargetTexName = 0x800A90C0; // type:asciz segment:mission_overlay was D_mission_overlay_800A90C0
+strOvLockBTexName = 0x800A90D0; // type:asciz segment:mission_overlay was D_mission_overlay_800A90D0
+strOvLockTTexName = 0x800A90DC; // type:asciz segment:mission_overlay was D_mission_overlay_800A90DC
+strOvLockRTexName = 0x800A90E8; // type:asciz segment:mission_overlay was D_mission_overlay_800A90E8
+strOvLockLTexName = 0x800A90F4; // type:asciz segment:mission_overlay was D_mission_overlay_800A90F4
+strOvLockCTexName = 0x800A9100; // type:asciz segment:mission_overlay was D_mission_overlay_800A9100
+strOvBombTexName = 0x800A910C; // type:asciz segment:mission_overlay was D_mission_overlay_800A910C
+strOvTrackTexName = 0x800A9118; // type:asciz segment:mission_overlay was D_mission_overlay_800A9118
+strOvTargetTexName = 0x800A9124; // type:asciz segment:mission_overlay was D_mission_overlay_800A9124
+strAttachPointZf = 0x800A9430; // type:asciz segment:mission_overlay was D_mission_overlay_800A9430
+strAttachPointZr = 0x800A9434; // type:asciz segment:mission_overlay was D_mission_overlay_800A9434
+strAttachPointZl = 0x800A9438; // type:asciz segment:mission_overlay was D_mission_overlay_800A9438
+strAttachPointZb = 0x800A943C; // type:asciz segment:mission_overlay was D_mission_overlay_800A943C
+strAttachPointZt = 0x800A9440; // type:asciz segment:mission_overlay was D_mission_overlay_800A9440
 D_mission_overlay_800A9590 = 0x800A9590; // type:asciz size:0x15 segment:mission_overlay
 D_mission_overlay_800A9614 = 0x800A9614; // type:asciz size:0xA  segment:mission_overlay
 D_mission_overlay_800A9714 = 0x800A9714; // type:asciz size:0x10 segment:mission_overlay
@@ -117,7 +117,6 @@ D_mission_overlay_800A9B60 = 0x800A9B60; // type:asciz size:0x18 segment:mission
 ////////////////////////////////// Functions ///////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////
 
-npcPowerGeneratorUpdate = 0x80077AF0; // segment:mission_overlay
 
 npcWorldDevastator = 0x8007EF1C; // segment:mission_overlay
 
@@ -159,7 +158,7 @@ placeRadarDots  = 0x800C51E0; // segment:mission_overlay
 getCurrentLevel = 0x800C7504; // segment:mission_overlay
 
 initializeObjectiveTracking = 0x800C72B0; // segment:mission_overlay
-func_mission_overlay_800C72E8               = 0x800C72E8; // segment:mission_overlay
+runLevelRespawnHook               = 0x800C72E8; // segment:mission_overlay was func_mission_overlay_800C72E8
 calculateFriendliesSaved    = 0x800C7320; // segment:mission_overlay
 checkComplexObjectives      = 0x800C7358; // segment:mission_overlay
 
@@ -184,7 +183,7 @@ playObjectiveVoiceLine1          = 0x800C7CF8; // segment:mission_overlay
 playObjectiveVoiceLine2          = 0x800C7D1C; // segment:mission_overlay
 
 npcTurretUpdate = 0x800C8F90; // segment:mission_overlay
-npcProbeDriod   = 0x800CABD4; // segment:mission_overlay
+npcProbeDroid   = 0x800CABD4; // segment:mission_overlay was npcProbeDriod
 npcAtAtUpdate   = 0x800CD71C; // segment:mission_overlay
 
 npcAtStUpdate    = 0x800CFE7C; // segment:mission_overlay
@@ -229,110 +228,110 @@ addBooleanCountHandle      = 0x800FA15C; // segment:mission_overlay
 addTimerHandle             = 0x800FA1DC; // segment:mission_overlay
 
 resetSecondaryWeaponCount = 0x800FEE28; // segment:mission_overlay
-getHudSecondaryWeponCount = 0x800FEEF4; // segment:mission_overlay
+getHudSecondaryWeaponCount = 0x800FEEF4; // segment:mission_overlay was getHudSecondaryWeponCount
 
 lv0_initializeObjectTracking = 0x80101090; // segment:mission_overlay
 lv0_checkComplexObjectives   = 0x8010119C; // segment:mission_overlay
-lv0_80101954                 = 0x80101954; // segment:mission_overlay
+lv0_handlePlayerRespawn                 = 0x80101954; // segment:mission_overlay was lv0_80101954
 lv0_calculateFriendliesSaved = 0x8010195C; // segment:mission_overlay
 
 lv1_initializeObjectTracking = 0x801019A0; // segment:mission_overlay
-lv1_80101BE4                 = 0x80101BE4; // segment:mission_overlay
+lv1_handlePlayerRespawn                 = 0x80101BE4; // segment:mission_overlay was lv1_80101BE4
 lv1_calculateFriendliesSaved = 0x80101BEC; // segment:mission_overlay
 lv1_checkComplexObjectives   = 0x80101C48; // segment:mission_overlay
 
 lv2_initializeObjectTracking = 0x80101CD0; // segment:mission_overlay
 lv2_checkComplexObjectives   = 0x80101EF4; // segment:mission_overlay
-lv2_80102A64                 = 0x80102A64; // segment:mission_overlay
+lv2_handlePlayerRespawn                 = 0x80102A64; // segment:mission_overlay was lv2_80102A64
 lv2_calculateFriendliesSaved = 0x80102A6C; // segment:mission_overlay
 
 lv3_initializeObjectTracking = 0x80102AA0; // segment:mission_overlay
 lv3_checkComplexObjectives   = 0x80102D08; // segment:mission_overlay
-lv3_80103528                 = 0x80103528; // segment:mission_overlay
+lv3_handlePlayerRespawn                 = 0x80103528; // segment:mission_overlay was lv3_80103528
 lv3_calculateFriendliesSaved = 0x80103530; // segment:mission_overlay
 
 lv4_initializeObjectTracking = 0x80103580; // segment:mission_overlay
 lv4_checkComplexObjectives   = 0x80103720; // segment:mission_overlay
-lv4_80103CBC                 = 0x80103CBC; // segment:mission_overlay
+lv4_handlePlayerRespawn                 = 0x80103CBC; // segment:mission_overlay was lv4_80103CBC
 lv4_calculateFriendliesSaved = 0x80103CC4; // segment:mission_overlay
 
 lv5_initializeObjectTracking = 0x80103D10; // segment:mission_overlay
-lv5_80104110                 = 0x80104110; // segment:mission_overlay
+lv5_handlePlayerRespawn                 = 0x80104110; // segment:mission_overlay was lv5_80104110
 lv5_calculateFriendliesSaved = 0x80104118; // segment:mission_overlay
 lv5_checkComplexObjectives   = 0x8010415C; // segment:mission_overlay
 
 lv6_checkComplexObjectives   = 0x80104210; // segment:mission_overlay
 lv6_initializeObjectTracking = 0x8010439C; // segment:mission_overlay
-lv6_8010443C                 = 0x8010443C; // segment:mission_overlay
+lv6_handlePlayerRespawn                 = 0x8010443C; // segment:mission_overlay was lv6_8010443C
 lv6_calculateFriendliesSaved = 0x80104444; // segment:mission_overlay
 
 lv7_checkComplexObjectives   = 0x801044E0; // segment:mission_overlay
 lv7_initializeObjectTracking = 0x80104A0C; // segment:mission_overlay
-lv7_80104A58                 = 0x80104A58; // segment:mission_overlay
+lv7_handlePlayerRespawn                 = 0x80104A58; // segment:mission_overlay was lv7_80104A58
 lv7_calculateFriendliesSaved = 0x80104A60; // segment:mission_overlay
 
 lv8_checkComplexObjectives   = 0x80104AA0; // segment:mission_overlay
 lv8_initializeObjectTracking = 0x80104D8C; // segment:mission_overlay
-lv8_80104E64                 = 0x80104E64; // segment:mission_overlay
+lv8_handlePlayerRespawn                 = 0x80104E64; // segment:mission_overlay was lv8_80104E64
 lv8_calculateFriendliesSaved = 0x80104E9C; // segment:mission_overlay
 
 lv9_initializeObjectTracking = 0x80104F80; // segment:mission_overlay
 lv9_checkComplexObjectives   = 0x801051CC; // segment:mission_overlay
-lv9_80105B00                 = 0x80105B00; // segment:mission_overlay
+lv9_handlePlayerRespawn                 = 0x80105B00; // segment:mission_overlay was lv9_80105B00
 lv9_calculateFriendliesSaved = 0x80105B08; // segment:mission_overlay
 
 lva_initializeObjectTracking = 0x80105B60; // segment:mission_overlay
-lva_80106100                 = 0x80106100; // segment:mission_overlay
+lva_handlePlayerRespawn                 = 0x80106100; // segment:mission_overlay was lva_80106100
 lva_calculateFriendliesSaved = 0x80106108; // segment:mission_overlay
 lva_checkComplexObjectives   = 0x80106134; // segment:mission_overlay
 
 lvb_initializeObjectTracking = 0x801061A0; // segment:mission_overlay
 lvb_checkComplexObjectives   = 0x801062E4; // segment:mission_overlay
-lvb_80106B98                 = 0x80106B98; // segment:mission_overlay
+lvb_handlePlayerRespawn                 = 0x80106B98; // segment:mission_overlay was lvb_80106B98
 lvb_calculateFriendliesSaved = 0x80106BA0; // segment:mission_overlay
 
 lvc_initializeObjectTracking = 0x80106BF0; // segment:mission_overlay
 lvc_checkComplexObjectives   = 0x80106D3C; // segment:mission_overlay
-lvc_801071E8                 = 0x801071E8; // segment:mission_overlay
+lvc_handlePlayerRespawn                 = 0x801071E8; // segment:mission_overlay was lvc_801071E8
 lvc_calculateFriendliesSaved = 0x801071F0; // segment:mission_overlay
 
 lvd_initializeObjectTracking = 0x80107220; // segment:mission_overlay
-lvd_80107290                 = 0x80107290; // segment:mission_overlay
+lvd_handlePlayerRespawn                 = 0x80107290; // segment:mission_overlay was lvd_80107290
 lvd_calculateFriendliesSaved = 0x80107298; // segment:mission_overlay
 lvd_checkComplexObjectives   = 0x801072A0; // segment:mission_overlay
 
 lve_initializeObjectTracking = 0x80107370; // segment:mission_overlay
 lve_checkComplexObjectives   = 0x80107578; // segment:mission_overlay
-lve_80107E58                 = 0x80107E58; // segment:mission_overlay
+lve_handlePlayerRespawn                 = 0x80107E58; // segment:mission_overlay was lve_80107E58
 lve_calculateFriendliesSaved = 0x80107E60; // segment:mission_overlay
 
 lvf_initializeObjectTracking = 0x80107EB0; // segment:mission_overlay
 lvf_checkComplexObjectives   = 0x8010802C; // segment:mission_overlay
-lvf_80108494                 = 0x80108494; // segment:mission_overlay
+lvf_handlePlayerRespawn                 = 0x80108494; // segment:mission_overlay was lvf_80108494
 lvf_calculateFriendliesSaved = 0x8010849C; // segment:mission_overlay
 
 lvg_checkComplexObjectives   = 0x801084E0; // segment:mission_overlay
 lvg_initializeObjectTracking = 0x80108B34; // segment:mission_overlay
-lvg_80108B7C                 = 0x80108B7C; // segment:mission_overlay
+lvg_handlePlayerRespawn                 = 0x80108B7C; // segment:mission_overlay was lvg_80108B7C
 lvg_calculateFriendliesSaved = 0x80108B84; // segment:mission_overlay
 
 lvh_initializeObjectTracking = 0x80108B90; // segment:mission_overlay
-lvh_80108E68                 = 0x80108E68; // segment:mission_overlay
+lvh_handlePlayerRespawn                 = 0x80108E68; // segment:mission_overlay was lvh_80108E68
 lvh_calculateFriendliesSaved = 0x80108E70; // segment:mission_overlay
 lvh_checkComplexObjectives   = 0x80108EB0; // segment:mission_overlay
 
 lvi_checkComplexObjectives   = 0x80108F60; // segment:mission_overlay
 lvi_initializeObjectTracking = 0x80109114; // segment:mission_overlay
-lvi_801091F8                 = 0x801091F8; // segment:mission_overlay
+lvi_handlePlayerRespawn                 = 0x801091F8; // segment:mission_overlay was lvi_801091F8
 lvi_calculateFriendliesSaved = 0x80109200; // segment:mission_overlay
 
 lvk_checkComplexObjectives   = 0x80109430; // segment:mission_overlay
 lvk_initializeObjectTracking = 0x80109590; // segment:mission_overlay
-lvk_801095CC                 = 0x801095CC; // segment:mission_overlay
+lvk_handlePlayerRespawn                 = 0x801095CC; // segment:mission_overlay was lvk_801095CC
 lvk_calculateFriendliesSaved = 0x801095D4; // segment:mission_overlay
 
 lvj_initializeObjectTracking = 0x80109620; // segment:mission_overlay
-lvj_80109628                 = 0x80109628; // segment:mission_overlay
+lvj_handlePlayerRespawn                 = 0x80109628; // segment:mission_overlay was lvj_80109628
 lvj_calculateFriendliesSaved = 0x80109630; // segment:mission_overlay
 lvj_checkComplexObjectives   = 0x80109638; // segment:mission_overlay
 
@@ -341,7 +340,7 @@ lvj_checkComplexObjectives   = 0x80109638; // segment:mission_overlay
 // DMAs HMT/HOB for chosen craft (per notes.txt)
 choosePlayerCraftAssets         = 0x800FB6C0; // segment:mission_overlay
 // (state, mode u8 [0/1/else], altState, outFloatPtr) — ticks one of 3 (raw_timer i16, norm_float, advanced_flag u8) triplets. Mode 0 → state+0x15C/+0x158/+0x161. Mode 1 → state+0x188/+0x184/+0x18D. Else → altState+0x24/+0x20/+0x29. Reads the raw timer as i16, normalizes via division by float at MEM_W[0x800A89D4] (max-range constant), then calls sister func_800F1310 (~heavy actor-state updater that transforms position and resolves NPC slot via findActiveNpcInSlotChain). Writes the normalized value back to the matching float slot; sets the "advanced" byte flag to 1 if the value changed, else 0. When `outFloatPtr` (a3) is non-null, also publishes the new normalized value (or 0 if unchanged) there. 45 callers across funcs_36..40 — primary entry for ticking per-actor animation/interp channels.
-tickProgressChannel             = 0x800F1870; // segment:mission_overlay
+checkGunLineOfFire             = 0x800F1870; // segment:mission_overlay was tickProgressChannel
 // (cueType u8) — 1-line wrapper that forwards a0 to initSoundCueRequest at 0x800EFCD4. 28 callers across game (gameplay events, weapon fire, UI clicks, etc). Companion wrappers at 0x800C7D60 → func_800EF770 (named-asset trigger) and 0x800C7D7C → func_800EF95C are sister entry points for different cue subsystems.
 triggerSoundCueByType           = 0x800C7D98; // segment:mission_overlay
 // (cueType u8 in [0..7]) — initializes the pending audio cue config struct at MEM_W[0x8010C200]: byte +0x8 = 0x7F (volume 127/127), halfword +0x4 = (cueType==3 ? 0x1D : 0x1E) priority, halfword +0x6 = MEM_HU[0x8010B304 + cueType*2] (the actual sound asset ID), halfword +0xA = 1 (request flag), halfwords +0x10..+0x12 = 0x64 (pan center), byte +0xF = 0, halfword +0xC..0xE bytes = 0. Also raises two pending-request flags: MEM_B[0x8010C262] = 1, MEM_B[0x8010C268] = 1. Early-out (no change) when cueType >= 8.
@@ -357,9 +356,9 @@ resolveNpcAttachmentPos         = 0x800F0F94; // segment:mission_overlay
 // (actor, intensity f32) — 23 callers, type-keyed effect dispatcher on actor type byte at actor+0x112. Type 0 → no-op (early return). Type 1 → func_800F410C(actor, intensity). Type 2 → func_800F4E74. Type 3 → func_800F538C. Type 4 → func_800F8398. All handlers take (actor, intensity) as (a0, f0). Sister functions like func_800F9AB8 use the same +0x112 type byte for related per-type operations — actor+0x100..0x118 is the per-actor effect data block (+0x104..0x106 bytes, +0x108 word, +0x10C float intensity, +0x110 flags halfword, +0x112 type, +0x113..). Read state+0x110 flags via updateObjectFlags110.
 dispatchEffectByActorType       = 0x800F9A14; // segment:mission_overlay
 // (actor, angle1 f32, magnitude1 f32, angle2 f32, [sp+0x50]=magnitude2 f32) — 19 callers, initializes actor's motion/velocity parameter block at actor+0x114..+0x137 from 2 (angle, magnitude) pairs. Multiplies each angle by deg-to-rad scale at MEM_W[0x800A89EC] then passes to cosf_recomp. Multiplies each magnitude by scale at MEM_W[0x800A89F0]. Writes (cos1, mag1*scale, cos2, mag2*scale) into actor+0x114/+0x118/+0x11C/+0x120. Adds random ±8-step jitter (rand_recomp % 17) scaled by MEM_W[0x800A89F4] at actor+0x124. Resets state bytes: actor+0x135 = 1 (motion-active flag), +0x136 = 0, +0x137 = 0. Used by effect spawners to initialize particle/projectile motion from polar inputs.
-initActorMotionParams           = 0x800F2888; // segment:mission_overlay
+initActorTargeting           = 0x800F2888; // segment:mission_overlay was initActorMotionParams
 // (actor, srcXform, scale f32, mode, [sp+0x68]=outFloatPtr) — 11 callers, Euler integration wrapper around tickProgressChannel. zmemcpy's a 0x30-byte transform from a1 into local at sp+0x10. Reads velocity at local+0xC/+0x10/+0x14, integrates: local+0x0..+0x8 (position) += velocity × scale. Then forwards (actor, mode, local, outFloatPtr) to tickProgressChannel — when mode != 0/1, the function reads timer/norm/flag from this integrated local-state's +0x24/+0x20/+0x29 fields. Returns the tick result byte from tickProgressChannel.
-stepAndTickProgressChannel      = 0x800F2F10; // segment:mission_overlay
+checkGunLineOfFireAhead      = 0x800F2F10; // segment:mission_overlay was stepAndTickProgressChannel
 // (actor, intensity f32, byte0 u8, byte1 u8, [sp+0x10]=byte2 u8, [sp+0x14]=param u32) -> v0 — 12 callers, type-guarded setter for the type-1 actor extended params block. Reads actor+0x112; if != 1, returns 0 immediately (type mismatch). On match (type == 1): writes intensity to actor+0x10C, byte0/1/2 to actor+0x104/+0x105/+0x106, param to actor+0x108. Returns 1 on success. Sister to dispatchEffectByActorType — operates on the same +0x112 type byte but is the WRITER for the type-1-specific +0x104..+0x10C block (vs. the dispatcher which is the type-keyed READER/INVOKER).
 setType1ActorParams             = 0x800F9AB8; // segment:mission_overlay
 // (actor, target f32, floor f32, duration f32, [sp+0x13]=channel u8) — 7 callers, type-1-guarded animation ramp updater. Returns immediately if actor+0x112 != 1. Selects between two parallel ramp channels at actor+0x48..+0x50 vs actor+0x50..+0x58 based on the channel byte (channel == 1 → actor+0x48 base, else → actor+0x50 base via a0 += 8). Per-channel layout (currentValue, delta, targetValue): writes scaled target, clamps to floor, recomputes delta. When delta > 0 also writes target to channel+0x10 and 1/duration to channel+0x14 (the inverse-duration speed). Otherwise rolls current = target and rescales actor+0x2C by MEM_W[actor+0x24]+0x24.
@@ -373,15 +372,15 @@ executeActorType3Effect         = 0x800F538C; // segment:mission_overlay
 // (actor, intensity f32) — type-4 effect executor, dispatched from dispatchEffectByActorType. 1 caller. Same +0x198 NPC-context prologue as the other Type{N} impls.
 executeActorType4Effect         = 0x800F8398; // segment:mission_overlay
 // (actor, a1 f32, a2 f32, a3 f32) — type-1-guarded setter. Returns 0 silently if actor+0x112 != 1. On match: writes (a1 × MEM_W[0x800A8F50]) to actor+0x68, (a2) to actor+0x84, (a3) to actor+0xD4. All offsets are relative to actor+0x8 base. Velocity-style 3-component setter for type-1 actors.
-setType1ActorVelocity           = 0x800F97B4; // segment:mission_overlay
+setType1ActorWobble           = 0x800F97B4; // segment:mission_overlay was setType1ActorVelocity
 // (actor, value f32) — type-1-guarded swap of actor+0x40 float. If actor+0x112 != 1: returns 0. Else: reads old MEM_W[actor+0x40] into f0 (return), writes new value (a1) to actor+0x40, returns the old value.
-setType1ActorField40            = 0x800F97F4; // segment:mission_overlay
+setType1ActorHeightOffset            = 0x800F97F4; // segment:mission_overlay was setType1ActorField40
 // (actor, parent_ref u32, init_f f32, init_f2 f32) — converts an actor into a type-2 actor: sets actor+0x112 = 2, then reads actor+0x198 (cue id), looks up via getNpcContextField8 to get NPC context, copies its position (ctx+0xC/+0x10/+0x14) into actor+0x8/+0xC/+0x10. Zero-initializes a 0x25-byte block at actor+0x18..+0x3D (the type-2 extended state — float fields at +0x1C/+0x20/+0x24/+0x28/+0x2C all set to 0). Writes a3 (init_f2) → actor+0x14, a2 (init_f) → actor+0x18, actor+0x1C/+0x20/+0x24, a1 (parent_ref) → actor+0x38, zero bytes at actor+0x3C and +0x3D. Returns 1.
 initActorAsType2                = 0x800F981C; // segment:mission_overlay
 // (actor, a1 f32, a2 f32, a3 f32) — sister to setType1ActorVelocity for type 2. Returns 0 if actor+0x112 != 2. On match: writes the 3 floats into actor+0x8+0xZZ offsets (similar layout to type-1 variant; sister handler for type-2 actors).
 setType2ActorVelocity           = 0x800F98CC; // segment:mission_overlay
 // (actor) -> f0 — 3 callers, type-polymorphic getter returning the actor's "current value" float based on actor+0x112: type 1 → MEM_W[actor+0x50] (the type-1 ramp current from updateType1AnimRamp), type 4 → MEM_W[actor+0x28] (type-4 storage offset). Returns 0.0 for any other type. Used by external readers that don't care about which type-specific storage the actor uses.
-getActorCurrentValueByType      = 0x800F9BEC; // segment:mission_overlay
+getActorSpeed      = 0x800F9BEC; // segment:mission_overlay was getActorCurrentValueByType
 // (actor, a1 f32, a2 f32, a3 f32, [sp+0x10]=p4 f32, [sp+0x14]=p5 f32) -> v0 — type-3-guarded setter. Returns 0 if actor+0x112 != 3. On match (a0+8 base): writes 0 to base+0x18, a1 → base+0x24 (actor+0x2C), a2 → base+0x28 (actor+0x30), a3 → base+0x1C (actor+0x24), p4 → base+0x20 (actor+0x28), p5 → base+0x2C (actor+0x34). Returns 1. The 5-float type-3 extended-state setter (block layout at actor+0x24..+0x34).
 setType3ActorParams             = 0x800F99C8; // segment:mission_overlay
 // (actor, src, target f32, duration f32, [sp+0x40]=initFloat f32, ...) — 15 callers, comprehensive type-1 initializer. Sets actor+0x112 = 1, stores src ptr at actor+0x2C, copies src+0x1C → actor+0x8 (id field), src+0x20 → actor+0xC. Computes actor+0x10 = src+0x20 + src+0x1C * 12 (stride-12 array index). Zeroes the ramp channels at actor+0x4C/0x50/0x54/0x60 etc. Initializes ramp constants: actor+0x24 = MEM_W[0x800A8F2C] (1.0 float?), actor+0x48 = actor+0x50 = target (a2), actor+0x2C = target / src+0x24 (rate). Clamps actor+0x30 = duration × rate against MEM_W[0x800A8F2C]. If src+0x28 ptr is non-null, reads src+0x2C[0] → actor+0x40 (color/scale lookup); else uses default MEM_W[0x800A8F30]. Companion to initActorAsType2.
@@ -393,21 +392,21 @@ initActorAsType3                = 0x800F9918; // segment:mission_overlay
 // (actor, assetName ptr u32, ...) — 4 callers. Sets actor+0x112 = 4, then if assetName+0x0 is non-null: looks up the named DAT item via getLevelDatItemByName, validates result, branches on the item's byte at +0x2 (== 6, == 7, etc.) into format-specific paths. Sets actor+0x58 (= s2 = actor+0x50+0x8) for further setup. The type-4 actor variant is asset-name-driven (different from types 1-3 which are NPC-anchored). Likely used for spawning level-defined effects/objects by name.
 initActorAsType4                = 0x800F5A30; // segment:mission_overlay
 // () — gates on MEM_BU[0x8010C9F0] (request counter, must be 0 = idle); calls isSpeechBusyOrQueued. If speech is busy/queued: writes MEM_B[0x80130B14] = 2 (response-mode 2), OR's MEM_W[0x8010C9E0] with 0x1 (request-pending bit), increments MEM_B[0x8010C9F0] (counter). Sister of requestSpeechResponseMode1 — same shape, different mode value.
-requestSpeechResponseMode2      = 0x800FBAE8; // segment:mission_overlay
+tickMissionModeFailed      = 0x800FBAE8; // segment:mission_overlay was requestSpeechResponseMode2
 // () — sister of requestSpeechResponseMode2; identical shape except writes MEM_B[0x80130B14] = 1 (response-mode 1) instead of 2. Same idle-counter gate, same isSpeechBusyOrQueued check, same pending-bit and counter increments.
-requestSpeechResponseMode1      = 0x800FBB44; // segment:mission_overlay
+tickMissionModeComplete      = 0x800FBB44; // segment:mission_overlay was requestSpeechResponseMode1
 // (actor) — 2 callers, type-1-guarded short reset. Returns immediately if actor+0x112 != 1. Else writes MEM_W[actor+0xFC] = 0 and MEM_W[actor+0x100] = MEM_W[0x800A8F54] (constant float, likely default "rate" or "alpha"). Pairs with setType1ActorParams (which writes the broader +0x104..+0x10C block) but resets just the +0xFC/+0x100 pair.
-resetType1FxFields              = 0x800F9B0C; // segment:mission_overlay
+resetType1ActorTilt              = 0x800F9B0C; // segment:mission_overlay was resetType1FxFields
 // (scene) — 9 callers, scene cleanup. If scene+0x1CC (NPC slot chain head u16) != 0xFFFF: loops calling getNextSlotNpcTypeId(slot) then destroyNpcSlotByIndex(slot) until type == 0xFFFF, then destroyNpcSlotChain(slot), then resets scene+0x1CC = 0xFFFF. If scene+0x24C (active byte) is non-zero: clears it and calls factor5RemoveListNode(scene+0x208) to unlink the scene from its parent list. Used by mission/objective scenes when shutting down (mission complete, fail, restart).
 destroySceneNpcsAndUnlink       = 0x800B4134; // segment:mission_overlay
 // (config, triggerSpec) — 9 callers, guarded 3D sound trigger. Multiple gates: global mute at MEM_BU[0x80138838], system mute at MEM_BU[0x80138926], per-player level flag at MEM_W[0x80130B40 + config+0xB8 * 4]+0xC bit 0x800000, per-player NPC flag at gPlayerSlotTable[playerIdx]+0x184 bits 0x78. When all gates pass AND triggerSpec+0x8 != 0: calls play3DSoundEvent with (sound=0, pos=config+0x4, alt=config+0x28, maxDist=24.0f, distScale=MEM_W[0x800A57BC], vol=0x7F, ?=0x1B, ?=0x5A). Used as the "play gated 3D effect sound" entry by various weapon/explosion/impact events.
-tryPlaySpatialSoundWithGates    = 0x800B3A10; // segment:mission_overlay
+handlePlayerCraftHit    = 0x800B3A10; // segment:mission_overlay was tryPlaySpatialSoundWithGates
 // (scene) — if scene+0x1C0 (queue handle u32, sentinel -1 = empty) is not -1: calls func_80002BA8(handle) to cancel/release the handle and resets scene+0x1C0 = -1. Companion to enqueueFormatMessage which would have populated +0x1C0 with an active handle. Used when shutting down a scene that has a pending format-message request.
-cancelSceneQueueHandle          = 0x800B3F0C; // segment:mission_overlay
+stopPlayerRumblePattern          = 0x800B3F0C; // segment:mission_overlay was cancelSceneQueueHandle
 // parses DAT file Type 7 (events)
 parseDatEventTriggers            = 0x800AA870; // segment:mission_overlay
 // returns u32 of available ships per level
-getAvailableShipsForLevel    = 0x800C63C0; // segment:mission_overlay
+recenterRadarOnPlayerCraft    = 0x800C63C0; // segment:mission_overlay was getAvailableShipsForLevel
 // NPC destruction handlers — share signature pattern: spawnDebris1Npc + spawnNpcType0xAFromTemplate
 // + spawnOrientedNpc + rand_recomp + scaleVec3ByRandomRange + play3DSoundEvent.
 // Pattern matches across major destructible NPC types (AT-AT, water craft).
@@ -436,7 +435,7 @@ endMissionCleanup = 0x800FB9E4; // segment:mission_overlay
 // to fetch the next stride keyframe, then computeWalkerLimbStrideTargets to
 // derive 3 vec3 outputs (likely left foot, right foot, body offset). Scales
 // each by global at *(0x800A6EC8).
-updateAtAtLegArticulation = 0x800CD558; // segment:mission_overlay
+spawnAtAtCollapseDust = 0x800CD558; // segment:mission_overlay was updateAtAtLegArticulation
 // Main AT-AT body transform updater (1473 lines, 51 named calls including
 // buildRotationMatrixSlot0/1, mat34CrossRowsAndCopyPos, factor5RemoveListNode,
 // getObjectMeshTransformOrLocal, isPendingChildNpcActive). Called twice from
@@ -450,7 +449,7 @@ tickAtAtBodyTransform = 0x800CC2AC; // segment:mission_overlay
 // Counter byte at +0x6E advances frame-by-frame to cycle through child
 // segments (likely 4 AT-AT legs as "sf0" through "sf3", or similar
 // numbered sub-meshes). Single caller: npcAtAtUpdate.
-processAtAtSubFeatureSlot = 0x800CCB1C; // segment:mission_overlay
+crushGroundTroopsUnderAtAtFoot = 0x800CCB1C; // segment:mission_overlay was processAtAtSubFeatureSlot
 
 // AT-AT footstep/weapon audio + state update. Reads NPC weapon fields
 // at +0x7C, +0x78; calls func_80082EA0 + func_80082CFC; triggers
@@ -458,13 +457,13 @@ processAtAtSubFeatureSlot = 0x800CCB1C; // segment:mission_overlay
 // (floats, likely cooldown timer), +0x90 (byte). Called BEFORE the body
 // transform pass each AT-AT update — likely the footstep thud or weapon
 // fire sound trigger synchronized to the +0x6D phase counter.
-tickAtAtAudioAndWeaponState = 0x800CC9B8; // segment:mission_overlay
+startAtAtDeathAnimation = 0x800CC9B8; // segment:mission_overlay was tickAtAtAudioAndWeaponState
 // 4-pass minimax: finds index of corner element (top/bottom/left/right) over 8B-stride array; sets bounding rect in arg0 (see docs/hud_stuff/func_800BFEA0.c)
-findHudElementExtremes = 0x800BFEA0; // segment:mission_overlay
+initCockpitPartFace = 0x800BFEA0; // segment:mission_overlay was findHudElementExtremes
 // NPC slot handler (per project_npc_handler_protocol.md) sitting directly after runHangarMenuFromOverlay. Action 1 (spawn): rs_malloc(0x1E8), reads vec3 pos from a2, getPlayerVehicleId(), looks up mesh via walkMeshdef0List using vehicle-id table at 0x8010A0FC, clearVec4QuadStruct on slot+0x28, popNpcSlotFromTail with prev-slot-id from MEM[0x80139574], applyFlagsToMeshTreeOrList, stores singleton ptr at MEM[0x8010C090]. Displays the player's currently-selected craft in the hangar.
-hangarVehicleDisplayNpcHandler       = 0x800C68A0; // segment:mission_overlay
+cockpitModelNpcHandler       = 0x800C68A0; // segment:mission_overlay was hangarVehicleDisplayNpcHandler
 // per-frame from every playerXxxUpdate: iterates 2 player slots in the 632-byte-stride table at 0x8010CA30; switches on state byte +0x0 (cases 1..8) to clear transient flags (+0x1, +0x210, +0x211 for states 3/8; just +0x1 for states 1/2/4/5; skip for 6/7). Then sets float at +0x24 to default speed (const at 0x800A4404) if getPlayerVehicleId(0) is non-zero OR func_800B585C(0) is non-zero; else 0.
-resetTransientPlayerStateFlags     = 0x800FED40; // segment:mission_overlay
+resetTargetingHudStates     = 0x800FED40; // segment:mission_overlay was resetTransientPlayerStateFlags
 // (npc) — per-tick train car state machine: decrements byte +0xFC counter, when expired clears advance-flag at +0xFD and advances state from per-NPC table at npc+0x34. State table format selected by byte +0xB2: if 0 uses fields +0x134/+0x138, if non-zero uses +0xD4/+0xD8 offsets. Returns early if +0xFD already set or counter still > 0. Called by npcTrainCarUpdate.
 tickTrainCarStateMachine           = 0x800E1E1C; // segment:mission_overlay
 // HUD flag bits at MEM_W(0x8010CFE0). Each setter OR-s a bit into the flags.
@@ -472,13 +471,13 @@ tickTrainCarStateMachine           = 0x800E1E1C; // segment:mission_overlay
 // Bits found so far: 0x4, 0x8, 0x40. Each likely controls a specific HUD element
 // (player score, secondary weapon, debug info, etc).
 // 43 callers: if MEM_W(0x8010CA20) == 0: OR bit 0x4 into HUD flags at 0x8010CFE0 and call func_80067938 (effect dispatcher)
-setHudEnableBit4           = 0x800C7738; // segment:mission_overlay
+requestMissionFailed           = 0x800C7738; // segment:mission_overlay was setHudEnableBit4
 // 23 callers: same pattern, bit 0x8
-setHudEnableBit8           = 0x800C776C; // segment:mission_overlay
+requestMissionComplete           = 0x800C776C; // segment:mission_overlay was setHudEnableBit8
 // 44 callers: writes a0 to 0x8008EC10 and sets bit 0x40 in HUD flags at 0x8010CFE0 (no master-toggle gate — runs unconditionally)
-setHudFlagBit40AndStoreArg = 0x800C7884; // segment:mission_overlay
+startCutsceneCamera = 0x800C7884; // segment:mission_overlay was setHudFlagBit40AndStoreArg
 // 30 callers: calls vec3Length(a0); if length >= constant_at_0x800A51D0, divides each component (x/y/z) by length (normalizes to unit). Otherwise unchanged. Used for direction/velocity clamping.
-clampVec3ToUnitIfLongerThan = 0x800AA350; // segment:mission_overlay
+normalizeVec3IfNonZero = 0x800AA350; // segment:mission_overlay was clampVec3ToUnitIfLongerThan
 // Setter/getter pair for an object's "detail level" or "quality" field at +0x19A.
 // The setter also updates flag bits (clears 0xC0, sets (3-level)<<6) and reads field +0x198.
 // 34 callers: (object_ptr, level u16) — stores level at +0x19A, fetches +0x198 → getNpcContextByIndex, updates flag bits in +0x14
@@ -537,13 +536,13 @@ loadPlayerStartPosition = 0x800AFE4C; // segment:mission_overlay
 // the sub-struct ptr, based on a flag arg. Used to apply same operation to
 // one of two embedded sub-objects.
 // 20 callers: (obj, f1, f2, flag) — call func_800F0DC4 with obj+0x138 or obj+0x164
-applyToObjectSubstructByFlag = 0x800F2D38; // segment:mission_overlay
+tickActorGun = 0x800F2D38; // segment:mission_overlay was applyToObjectSubstructByFlag
 
 // Conditional float-set on the same obj+0x138 / obj+0x164 sub-struct family.
 // Only writes the float at sub_struct+0x10 if sub_struct[+0x18]!=0 AND
 // sub_struct[+0x2B]==0. The flag arg selects which sub-struct.
 // 14 callers: (obj, f_value, flag) — conditional setter on obj+0x138/+0x164 sub-struct
-setObjectSubstructF10IfReady = 0x800F2D74; // segment:mission_overlay
+setActorGunBarrelDelay = 0x800F2D74; // segment:mission_overlay was setObjectSubstructF10IfReady
 
 // Object action dispatcher: gated by struct[+0x4]==1. Reads struct[+0x8] (sub-
 // ptr) and struct[+0x2] (slot index), builds an action argv on stack
@@ -567,7 +566,7 @@ isPendingChildNpcActive = 0x800F06BC; // segment:mission_overlay
 // at +0x1C (with off-by-one fixup), counter words at +0x10/+0x18, flag byte
 // at +0x2B=1, plus several globals multiplied in.
 // 25 callers: (obj, f_pos_x, f_pos_y, f_timer, ...stack args, flag) — full init of obj anim sub-struct
-initObjectAnimSubstruct = 0x800F2B88; // segment:mission_overlay
+initActorGun = 0x800F2B88; // segment:mission_overlay was initObjectAnimSubstruct
 
 // Combined mesh-position getter: looks up the obj's chained NPC (via
 // findActiveNpcInSlotChain on obj+0x130) and its context. If the caller passes
@@ -581,7 +580,7 @@ getObjectMeshTransformOrLocal = 0x800F2988; // segment:mission_overlay
 // 16-bit RMW flag update for object field +0x110. (set_mask, clear_mask)
 // args: new_val = (current | set) & ~clear; store back.
 // 18 callers: (obj, set_mask u16, clear_mask u16) — RMW of *(u16*)(obj+0x110)
-updateObjectFlags110 = 0x800F9AF4; // segment:mission_overlay
+updateActorFlags = 0x800F9AF4; // segment:mission_overlay was updateObjectFlags110
 // "return 0" stub. Used as default-fail/skip callback.
 // pure `return 0` stub
 returnZero_800F3258 = 0x800F3258; // segment:mission_overlay
@@ -594,7 +593,7 @@ returnZero_800F3258 = 0x800F3258; // segment:mission_overlay
 // Trivial object-byte clearer: stores 0 to obj+0x112. Counterpart to many
 // other obj+0x112 (state-byte) accessors.
 // 2 callers: MEM_B(obj+0x112) = 0
-clearObjectField112 = 0x800F9474; // segment:mission_overlay
+clearActorMoveType = 0x800F9474; // segment:mission_overlay was clearObjectField112
 // Destroys an object's owned NPC slot if the ownership flag is set.
 // Pairs with createAndInitObject (0x800EC588) which sets obj+0x1A4=1 and
 // stores the slot index at obj+0x198. Pure cleanup path called from various
@@ -617,7 +616,7 @@ initPlayerCraftMovementMode = 0x800B37C0; // segment:mission_overlay
 // when an "active" flag has been set since the previous frame. Called from
 // every playerXxxUpdate function.
 // 9 callers, all playerXxxUpdate — conditional aux-buffer free
-freePlayerAuxBuffersIfActive = 0x80100F40; // segment:mission_overlay
+freeCraftAnimationSlot = 0x80100F40; // segment:mission_overlay was freePlayerAuxBuffersIfActive
 // per-frame HUD struct updater (per docs/unsorted_thoughts: "very involved in [hud_struct] innerworkings"); called from 10+ playerXxxUpdate functions
 updatePlayerHudFrame     = 0x800FD31C; // segment:mission_overlay
 // Count trailing zero bits in a 16-bit value. When (a0 & 1) is set, returns 0.
@@ -641,20 +640,20 @@ refreshPlayerSecondaryWeaponHud   = 0x800FEC98; // segment:mission_overlay
 // ±0x100, single quad face, color (0,0,0,0). Plays UI sound effects via
 // func_800880D8/func_8008E0B0. Documented in docs/hud_stuff/func_800C1D3C.c.
 // 2 callers: (hud_ext_struct, transition_f32) — pause-screen dim quad setup + ongoing update
-initOrUpdatePauseScreenDim = 0x800C1D3C; // segment:mission_overlay
+updatePauseMenu = 0x800C1D3C; // segment:mission_overlay was initOrUpdatePauseScreenDim
 
 // Pause-menu state machine. Dispatches on game state via 20-entry jump table
 // at 0x800A66A8 covering pause-menu phases (entry anim, hover, exit anim,
 // selection feedback). Operates on the hud_ext struct (func_800C0084_type).
 // Documented in docs/hud_stuff/func_800C298C.c.
 // 2 callers: (caller_ctx, hud_ext_struct) — 20-state pause menu dispatcher
-runPauseMenuStateMachine = 0x800C298C; // segment:mission_overlay
+drawPauseMenu = 0x800C298C; // segment:mission_overlay was runPauseMenuStateMachine
 // Called from teardown chain of all 10 player*Update funcs (after destroySceneNpcsAndUnlink + rs_free + releaseMeshAsset). (1) Releases 10 texture LUT entries via releaseTextureLutEntry from u16 array at 0x8010CA3A (matches notes.txt "8010CA3A is the start of a u16 array 10(?) elements big"). (2) Iterates 2 HUD-instance structs of 0x278 bytes starting at 0x8010CA30 (0x4F0 total = 2 * 0x278): for each, if byte+0x0==3||==8 AND byte+0x210!=0 → destroyNpcSlotChain(halfword@+0x212) to unbind bound NPCs; if byte+0x274!=0 → factor5RemoveListNode(instance+0x230) to detach from scene graph.
 teardownHudInstancesAndUnbindNpcs       = 0x800FE434; // segment:mission_overlay
 // 17 named callers (across AT-AT, AT-PT, AT-ST, GroundTransport, ProbeDroid, PowerGenerator, RadarDish, etc. update funcs). Thin 2-step destroyer: (1) clearPendingChildNpc(MEM_W[a0+0]) clears pending-spawn state on the child reference; (2) func_800EC388(a0) unlinks the node from one of two doubly-linked lists at MEM[0x8011C0D0]/[0x8011C0D4] (chosen by node-byte0 zero check) when (node_byte0 + extra_byte_at_a0+4) == 4, then unconditionally rs_free()'s the node. Always returns 1.
 clearPendingAndDestroyChildNpc          = 0x800EC684; // segment:mission_overlay
 // 12 callers, ALL `lvN_initializeObjectTracking` (for every level 0..b). One-instruction setter: MEM_W[0x8013973C] = f12. Each level passes its own per-level float during init. The paired byte at MEM_B[0x8013973A] is cleared by other writers (func_8005E950) that set both fields. Read by an object-init function around 0x800DA478 which stores the value into a stack slot at sp+0xC4 — i.e., per-object setup absorbs the level-wide scalar. Purpose of the scalar (probably a distance/scale/threshold factor) unknown without deeper trace; the setter signature is unambiguous.
-setLevelObjectTrackingScalar            = 0x800C7CEC; // segment:mission_overlay
+setHomingCueTurnRate            = 0x800C7CEC; // segment:mission_overlay was setLevelObjectTrackingScalar
 // Sole non-internal caller is clearPendingAndDestroyChildNpc. Takes (a0=node-pair-struct). Reads node = MEM_W[a0+0] and extra_byte = MEM_BU[a0+4]. If (node_byte0 + extra_byte) == 4: unlinks the node from one of two doubly-linked lists by patching the prev/next pointers at node+0x8 / node+0xC, head ptr selected from MEM[0x8011C0D0] (when node_byte0 != 0) or MEM[0x8011C0D4] (when node_byte0 == 0). Then unconditionally rs_free(node). The (kind+extra)==4 condition is some refcount/state gate for "safe to detach".
 unlinkAndFreeChildNpcNode               = 0x800EC388; // segment:mission_overlay
 // 9 callers, ALL player*Update — initializes a craft animation slot. (a0=craft_ptr, a1=slotIdx&0xFF, a2=animTemplate_ptr). Indexes into 24-byte-stride table at 0x8010CF20 (= 0x8011 - 0x30E0): entry = base + 24 * slotIdx. Writes entry+0x0=a0 (craft), entry+0x4=a2 (template). Reads count from MEM_BU[a2+0]; if zero, skip alloc. Otherwise rs_malloc(count*2) twice and stores at entry+0x8 and entry+0xC — paired anim parameter buffers. Then runs an inner loop walking the template entries.
@@ -674,105 +673,105 @@ syncType1ActorFrameToAnchorIfZeroGate   = 0x800F9C30; // segment:mission_overlay
 // NPC slot handler per project_npc_handler_protocol.md. 10 spawn-sites from playerSnowSpeederUpdate (snow speeder's audio attachments). Action 1: reads parent_slot_idx halfword from msg+0x0 → stores at slot+0x0, reads sound_template_idx halfword from msg+0x2 → stores at slot+0x4, computes 24-byte-stride table index at MEM[0x8010BB00 + template_idx*24] (= 0x8011 - 0x6500 base), stores template ptr at slot+0x4C. Calls getNpcContextField8 to fetch parent NPC ctx; if null, self-destructs. Else: validates parent gear/state, calls play3DSoundEvent with templated 3-byte audio params (vol/pan/pitch) from the template entry and parent NPC's audio anchor at parentCtx+0x24. Action 2: destroyNpcSlotChain. Action 3 (tick): re-emit / position-track sound to follow parent. The 24-byte template table at 0x8010BB00 holds per-effect-type 3D sound presets — the snow speeder spawns 10 distinct sound instances (engine, cockpit, lasers, tow cable, etc.) via this handler.
 attached3DSoundEmitterNpcHandler        = 0x800BF4A0; // segment:mission_overlay
 // NPC slot handler per project_npc_handler_protocol.md. Action 1 (spawn): stores msg at slot+0x4, reads msg+0x10/+0x14/+0x18 (vec3 position) → slot's child struct +0x8/+0xC/+0x10, clears flags at child+0x48/+0x4C/+0x4D. Looks up parent NPC's mesh-part data via MEM[a2+0xA4] (mesh part ref), then halfword index at MEM[a2+0xA8]+0xA6 — uses that to index into the active-craft spatial grid at MEM[0x801375D8]+0x34 (the same grid documented in `updateActiveGridCellState`) to fetch an animation entry. Reads animation pose float from MEM[entry+0x10] to slot+0x10. The grid-driven animation lookup suggests this is an **animated sub-effect mounted to an active player/enemy craft** — e.g., a per-craft particle/effect that plays through the same animation system as the craft's mesh parts (engine flame, hit flash, etc.).
-craftMountedAnimationNpcHandler         = 0x800ECC28; // segment:mission_overlay
+musicZoneNpcHandler         = 0x800ECC28; // segment:mission_overlay was craftMountedAnimationNpcHandler
 // Sister of craftMountedAnimationNpcHandler in funcs_40.c. NPC slot handler per project_npc_handler_protocol.md but with extended action set (1/2/3/7 instead of standard 1/2/3/4). Action 1 (spawn): reads vec3 from msg+0x10/+0x14/+0x18 → stores at slot+0x4/+0x8/+0xC (position), zero-initializes velocity vec3 at slot+0x10/+0x14/+0x18 and another vec3 at slot+0x28/+0x2C/+0x30 (angular velocity / scale-derivative), zeroes slot+0x34/+0x38. Calls popNpcSlotFromTail. Action 2 (destroy): stamps 0xFFFF at slot+0x6 (mark inactive), then iterates entries comparing slot+0x30 vs slot+0x6C, and on each iteration calls **parseDatItemCommon** — the canonical DAT item parser. The use of parseDatItemCommon on cleanup is diagnostic: this NPC owns a DAT-item-defined entity (level-placed spawn point, trigger, breakable prop, etc.). 320-byte stack frame indicates substantial tick work in Action 3.
 datItemActorNpcHandler                  = 0x800ECE10; // segment:mission_overlay
 // Thin wrapper around func_800EF770. 6 callers, all level handlers: lv1_playPairedDialogueA, lv2_checkComplexObjectives, lv5_startMissionAndBriefing, lvd_checkComplexObjectives, lve_checkComplexObjectives, lvk_checkComplexObjectives. Sister of playObjectiveVoiceLine* wrappers but for a stage-tick delegate (func_800EF770 still unnamed).
-delegateToLevelStageTick                = 0x800C7D60; // segment:mission_overlay
+playStageMusicForNamedDatItem                = 0x800C7D60; // segment:mission_overlay was delegateToLevelStageTick
 // Mission-overlay spawn wrapper for the HUD NPC (handler=handleHUD at 0x800C0084). Counts non-zero level-completion-flag bytes for the current level (loop over 4-byte stride table at 0x80108D2C[level*4]), stores count at MEM_B[0x80130B17] (gMissionState+0x7), then spawnNpcOfType(handleHUD, 0, ..., lifetime=0x64). Stores the spawned NPC slot index at MEM_H[0x8010BFD0]. Actually defined in mission_overlay; listed here because the rename pipeline (build-redefine-map.py) only reads main_overlay.txt.
 spawnHudNpc                             = 0x800C3F70; // segment:mission_overlay
 // 4 callers (lv5_startMissionAndBriefing, lvb_checkComplexObjectives, lvb_initializeObjectTracking, playVoice_0x65). Tiny getter-setter: reads byte at MEM_B[0x801399F8 + a0] (level-state byte table at 0x80140000-0x6608), writes a1 back to same location, returns old value. Atomic byte swap on a level-state table.
-getAndSetByteAtLevelStateTable          = 0x800C7648; // segment:mission_overlay
+exchangeTurretFireEnabled          = 0x800C7648; // segment:mission_overlay was getAndSetByteAtLevelStateTable
 // fades an attachment's material alpha then plays a 3D sound at it
-playAttachmentMaterialFadeSound         = 0x800DD930; // segment:mission_overlay
+fireCombatTransportGun         = 0x800DD930; // segment:mission_overlay was playAttachmentMaterialFadeSound
 // builds rotation matrices, transforms two anchor vec3s, applies motion (gated on pending-child)
-transformCraftDualAnchorsAndApplyMotion = 0x800DDA70; // segment:mission_overlay
+fireGroundTransportGunsWhenVisible = 0x800DDA70; // segment:mission_overlay was transformCraftDualAnchorsAndApplyMotion
 // full enemy-craft lifecycle: spline T&L + 3D audio + debris/child spawns + objective counters + teardown
-tickEnemyCraftWithDestruction           = 0x800DDBF0; // segment:mission_overlay
+aimGroundTransportTurrets           = 0x800DDBF0; // segment:mission_overlay was tickEnemyCraftWithDestruction
 // clears a craft-subsystem global counter
-resetCraftSubsystemGlobal               = 0x800DFB78; // segment:mission_overlay
+resetGroundTransportSpeechTimer               = 0x800DFB78; // segment:mission_overlay was resetCraftSubsystemGlobal
 // per-instance anim/detail setup (setNpcHealth + setObjectDetailLevel + initActorMotionParams)
-applyCraftAnimAndDetailParams           = 0x800DFB90; // segment:mission_overlay
+initTrainCarObject           = 0x800DFB90; // segment:mission_overlay was applyCraftAnimAndDetailParams
 // attachment material cue + 3D sound (with setObjectSubstructF10IfReady prefix)
-playAttachmentMaterialSoundVariantA     = 0x800DFF54; // segment:mission_overlay
+fireTrainEngineGunA     = 0x800DFF54; // segment:mission_overlay was playAttachmentMaterialSoundVariantA
 // attachment material cue + 3D sound (sibling of variantA)
-playAttachmentMaterialSoundVariantB     = 0x800E00E4; // segment:mission_overlay
+fireTrainEngineGunB     = 0x800E00E4; // segment:mission_overlay was playAttachmentMaterialSoundVariantB
 // attachment cue + 3D sound via slot-dispatcher iteration
-playAttachmentCueWithSlotIter           = 0x800E026C; // segment:mission_overlay
+fireTrainEngineGuidedShot           = 0x800E026C; // segment:mission_overlay was playAttachmentCueWithSlotIter
 // two-texture attachment cue + 3D sound (a2 mode flag)
-playDualTextureAttachmentCue            = 0x800E03F8; // segment:mission_overlay
+fireTrainDefenseTwinGuns            = 0x800E03F8; // segment:mission_overlay was playDualTextureAttachmentCue
 // minimal single-texture attachment cue + 3D sound
-playAttachmentMaterialSoundSimple       = 0x800E0748; // segment:mission_overlay
+fireTrainDefenseGuidedShot       = 0x800E0748; // segment:mission_overlay was playAttachmentMaterialSoundSimple
 // build rotation matrices + transform two anchors + apply sub-effects
-transformCraftAnchorsAndApplySubFx      = 0x800E08F8; // segment:mission_overlay
+fireTrainCarGunsWhenVisible      = 0x800E08F8; // segment:mission_overlay was transformCraftAnchorsAndApplySubFx
 // canonical spline-walker orientation math + 3D audio + list-node removal
-tickCraftSplineOrientation              = 0x800E0CE4; // segment:mission_overlay
+aimTrainEngineGuns              = 0x800E0CE4; // segment:mission_overlay was tickCraftSplineOrientation
 // two-segment craft: tickCraftSplineOrientation then a second orientation pass
-tickCraftSplineOrientationDual          = 0x800E13AC; // segment:mission_overlay
+aimTrainCarGuns          = 0x800E13AC; // segment:mission_overlay was tickCraftSplineOrientationDual
 // assembles 3 oriented debris transforms (scale/quat/pos compose)
-buildDebrisTransformStack               = 0x800E1F5C; // segment:mission_overlay
+updateTrainCarTurretMatrices               = 0x800E1F5C; // segment:mission_overlay was buildDebrisTransformStack
 // incrementally rotates a frame toward a target axis (quat slerp-like)
-slerpFrameTowardTargetAxis              = 0x800E23FC; // segment:mission_overlay
+tickTrainCarFall              = 0x800E23FC; // segment:mission_overlay was slerpFrameTowardTargetAxis
 // walker-class unit: limb-stride T&L + spline + multi-phase debris + speech + teardown
-tickWalkerCraftWithLimbsAndDestruction  = 0x800E2674; // segment:mission_overlay
+spawnTrainCarBurnEffects  = 0x800E2674; // segment:mission_overlay was tickWalkerCraftWithLimbsAndDestruction
 // thin wrapper: playDualTextureAttachmentCue mode 0
-playDualTextureAttachmentCueMode0       = 0x800E4034; // segment:mission_overlay
+fireTrainDefenseFrontGuns       = 0x800E4034; // segment:mission_overlay was playDualTextureAttachmentCueMode0
 // thin wrapper: playDualTextureAttachmentCue mode 1
-playDualTextureAttachmentCueMode1       = 0x800E4050; // segment:mission_overlay
+fireTrainDefenseRearGuns       = 0x800E4050; // segment:mission_overlay was playDualTextureAttachmentCueMode1
 // resets/inits a craft instance's per-row motion state
-resetCraftInstanceMotionState           = 0x800E4480; // segment:mission_overlay
+initWaterCraftObject           = 0x800E4480; // segment:mission_overlay was resetCraftInstanceMotionState
 // two-texture attachment cue + 3D sound (sibling)
-playDualTextureAttachmentCueB           = 0x800E4674; // segment:mission_overlay
+fireAssaultBoatTwinGun           = 0x800E4674; // segment:mission_overlay was playDualTextureAttachmentCueB
 // single-texture attachment cue + 3D sound (sibling)
-playAttachmentMaterialSoundSimpleB      = 0x800E4874; // segment:mission_overlay
+fireAssaultBoatSingleGun      = 0x800E4874; // segment:mission_overlay was playAttachmentMaterialSoundSimpleB
 // two-texture attachment cue + 3D sound (sibling)
-playDualTextureAttachmentCueC           = 0x800E49B4; // segment:mission_overlay
+fireWaveskimmerGuns           = 0x800E49B4; // segment:mission_overlay was playDualTextureAttachmentCueC
 // build rotation matrices + transform anchors + apply sub-effects (sibling)
-transformCraftAnchorsApplySubFx2        = 0x800E4BB0; // segment:mission_overlay
+fireWaterCraftTurretsWhenAimed        = 0x800E4BB0; // segment:mission_overlay was transformCraftAnchorsApplySubFx2
 // two-pass spline-orientation, orientation-only (no audio)
-tickCraftSplineOrientationVariant       = 0x800E4DC0; // segment:mission_overlay
+aimWaterCraftTurrets       = 0x800E4DC0; // segment:mission_overlay was tickCraftSplineOrientationVariant
 // destructible structure: debris stack + oriented-NPC spawns + child-craft recursion + teardown
-tickStructureWithDestructionAndChildren = 0x800E56AC; // segment:mission_overlay
+poseWaterCraftTurrets = 0x800E56AC; // segment:mission_overlay was tickStructureWithDestructionAndChildren
 // build rotation matrices + transform anchors + LOS check + apply sub-effects
-transformCraftAnchorsApplySubFx3        = 0x800E71D0; // segment:mission_overlay
+tryGroundTroopFire        = 0x800E71D0; // segment:mission_overlay was transformCraftAnchorsApplySubFx3
 // multi-craft squadron: per-member spline paths + 3D audio + objective counters + teardown
-tickFighterSquadronWithSplinePaths      = 0x800E7390; // segment:mission_overlay
+aimGroundTroopAtTarget      = 0x800E7390; // segment:mission_overlay was tickFighterSquadronWithSplinePaths
 // attachment cue + 3D sound without an HMT texture lookup
-playAttachmentCueNoTexture              = 0x800E8828; // segment:mission_overlay
+tickGroundTroopFireEffect              = 0x800E8828; // segment:mission_overlay was playAttachmentCueNoTexture
 // per-instance anim/detail setup (sibling of applyCraftAnimAndDetailParams)
-applyCraftAnimDetailParamsB             = 0x800E8948; // segment:mission_overlay
+initGroundTroopObject             = 0x800E8948; // segment:mission_overlay was applyCraftAnimDetailParamsB
 // multi-phase destruction state machine (jump-table on phase: debris/child spawns)
-runDestructionPhaseSequence             = 0x800E8A40; // segment:mission_overlay
+spawnPhasedCraftDeathEffects             = 0x800E8A40; // segment:mission_overlay was runDestructionPhaseSequence
 // craft from DAT template, per-frame tick, phased destruction, objective counters, teardown
-tickCraftWithPhasedDestruction          = 0x800E8EDC; // segment:mission_overlay
+npcPhasedCraftUpdate          = 0x800E8EDC; // segment:mission_overlay was tickCraftWithPhasedDestruction
 // NPC spawn/init: copies HP from child template, sets health + detail level
-initNpcHealthAndDetailFromChild         = 0x800E9A84; // segment:mission_overlay
+initPhasedCraftObject         = 0x800E9A84; // segment:mission_overlay was initNpcHealthAndDetailFromChild
 // selects a destruction sound by object state and plays it (3D)
-playStateGatedDestroySound              = 0x800E9BF4; // segment:mission_overlay
+playAtPtFootstepSounds              = 0x800E9BF4; // segment:mission_overlay was playStateGatedDestroySound
 // NPC spawn/init: setNpcHealth then motion/anim/detail, state byte +0xFA
-npcInitFromTemplate                  = 0x800D2B5C; // segment:mission_overlay
+initAtStObject                  = 0x800D2B5C; // segment:mission_overlay was npcInitFromTemplate
 // NPC init: setNpcHealth+initActorMotionParams+anim+detail
-npcInitWithMotionParams              = 0x800D2CA0; // segment:mission_overlay
+npcShuttleResetState              = 0x800D2CA0; // segment:mission_overlay was npcInitWithMotionParams
 // per-frame visual/SFX channel: HMT tex + attach-pos + progress-channel + cue + 3D sound
-npcTickEffectChannelA                = 0x800D2EE0; // segment:mission_overlay
+fireShuttleGunsA                = 0x800D2EE0; // segment:mission_overlay was npcTickEffectChannelA
 // effect-channel tick variant (HMT tex + cue + 3D sound)
-npcTickEffectChannelB                = 0x800D307C; // segment:mission_overlay
+fireShuttleGunsB                = 0x800D307C; // segment:mission_overlay was npcTickEffectChannelB
 // effect-channel tick that also fans out via slotDispatcherIter
-npcTickEffectChannelWithSlotDispatch = 0x800D3240; // segment:mission_overlay
+fireShuttleSecondary = 0x800D3240; // segment:mission_overlay was npcTickEffectChannelWithSlotDispatch
 // init a child NPC bound to a parent (wires parent-link fields)
-npcInitChildLinkedToParent           = 0x800D4ED0; // segment:mission_overlay
+initDebrisFieldObject           = 0x800D4ED0; // segment:mission_overlay was npcInitChildLinkedToParent
 // advance spin angle accumulators by dt*rate, wrap, build quat orientation
-advanceNpcSpinOrientation            = 0x800D5078; // segment:mission_overlay
+advanceDebrisFieldSway            = 0x800D5078; // segment:mission_overlay was advanceNpcSpinOrientation
 // large destructible/debris-spawning NPC Update (switch)
 npcDebrisFieldUpdate                 = 0x800D5208; // segment:mission_overlay
 // minimal NPC init (health/motion/anim/detail, no extra logic)
-npcInitSimpleModel                   = 0x800D5FE0; // segment:mission_overlay
+initTankDroidObject                   = 0x800D5FE0; // segment:mission_overlay was npcInitSimpleModel
 // shared effect-tick body (attach-pos + cue + slot-dispatch + 3D sound)
-npcTickEffectChannelShared           = 0x800D6134; // segment:mission_overlay
+fireTankDroidWeapon           = 0x800D6134; // segment:mission_overlay was npcTickEffectChannelShared
 // thin wrapper: npcTickEffectChannelShared mode 0
-npcTickEffectChannelSharedMode0      = 0x800D7818; // segment:mission_overlay
+fireTankDroidWeaponA      = 0x800D7818; // segment:mission_overlay was npcTickEffectChannelSharedMode0
 // thin wrapper: npcTickEffectChannelShared mode 1
-npcTickEffectChannelSharedMode1      = 0x800D7834; // segment:mission_overlay
+fireTankDroidWeaponB      = 0x800D7834; // segment:mission_overlay was npcTickEffectChannelSharedMode1
 // tank-droid aim/orientation solver (mat/quat math)
 npcTankDroidComputeAimMotion         = 0x800D634C; // segment:mission_overlay
 // wingman (re)init: memset, health, state byte, load HMT materials
@@ -794,59 +793,59 @@ npcWingmanState6                     = 0x800DA368; // segment:mission_overlay
 // wingman state slot that no-ops/always-succeeds (returns 1)
 npcWingmanStateNoop                  = 0x800DA360; // segment:mission_overlay
 // wingman behavior/comms driver (mode switch, playSpeechClip)
-npcWingmanBehaviorByMode             = 0x800D80B4; // segment:mission_overlay
+npcWingmanPlaySpeech             = 0x800D80B4; // segment:mission_overlay was npcWingmanBehaviorByMode
 // spawns burst/hit effects for the wingman
 npcWingmanSpawnBurstEffects          = 0x800D8988; // segment:mission_overlay
 // wingman steering/orientation (vec/quat)
-npcWingmanSteerToward                = 0x800D8CB8; // segment:mission_overlay
+npcWingmanUpdateCrash                = 0x800D8CB8; // segment:mission_overlay was npcWingmanSteerToward
 // updates the wingman's positional engine-sound source
-npcWingmanUpdateEngineAudio          = 0x800D9234; // segment:mission_overlay
+npcWingmanUpdateWingsAndAudio          = 0x800D9234; // segment:mission_overlay was npcWingmanUpdateEngineAudio
 // TIE-variant effect-tick (cue + slot-dispatch)
 npcTieVariantTickEffects             = 0x800DA440; // segment:mission_overlay
 // TIE-variant steering/turn solver
-npcTieVariantSteerToward             = 0x800DA7D8; // segment:mission_overlay
+npcTieVariantUpdateCrash             = 0x800DA7D8; // segment:mission_overlay was npcTieVariantSteerToward
 // TIE-variant attachment effect tick (LOS + cue)
 npcTieVariantTickAttachmentEffect    = 0x800DA9B0; // segment:mission_overlay
 // radar-dish spawn/init
-npcRadarDishInit                     = 0x800DC228; // segment:mission_overlay
+npcTieVariantResetState                     = 0x800DC228; // segment:mission_overlay was npcRadarDishInit
 // radar-dish aim/track solver
 npcRadarDishComputeAimMotion         = 0x800DC300; // segment:mission_overlay
 // NPC init: health/motion/detail only (no anim substruct)
-npcInitMinimalNoAnim                 = 0x800DD248; // segment:mission_overlay
+initRadarDishObject                 = 0x800DD248; // segment:mission_overlay was npcInitMinimalNoAnim
 // NPC init incl. anim substruct
-npcInitFullModel                     = 0x800DD2D0; // segment:mission_overlay
+initGroundTransportObject                     = 0x800DD2D0; // segment:mission_overlay was npcInitFullModel
 // per-NPC effect-channel tick (attach-pos + cue + HMT + 3D sound)
-npcTickEffectChannelC                = 0x800DD50C; // segment:mission_overlay
+fireRebelTransportGun                = 0x800DD50C; // segment:mission_overlay was npcTickEffectChannelC
 // effect-channel tick (sibling)
-npcTickEffectChannelD                = 0x800DD64C; // segment:mission_overlay
+fireCargoTransportGun                = 0x800DD64C; // segment:mission_overlay was npcTickEffectChannelD
 // effect-channel tick (sibling)
-npcTickEffectChannelE                = 0x800DD78C; // segment:mission_overlay
+fireCombatTransportTwinGuns                = 0x800DD78C; // segment:mission_overlay was npcTickEffectChannelE
 // plots a vertical radar blip into the grid 0x80136DC0
-plotRadarBlipColumn                  = 0x800C41B0; // segment:mission_overlay
+rasterizeRadarTerrainColumn                  = 0x800C41B0; // segment:mission_overlay was plotRadarBlipColumn
 // plots a horizontal radar blip into the grid
-plotRadarBlipRow                     = 0x800C435C; // segment:mission_overlay
+rasterizeRadarTerrainRow                     = 0x800C435C; // segment:mission_overlay was plotRadarBlipRow
 // sin/cos per-slot craft-select animation update
-updateCraftSelectAnimState           = 0x800C4D8C; // segment:mission_overlay
+updateRadarMapTexCoords           = 0x800C4D8C; // segment:mission_overlay was updateCraftSelectAnimState
 // radar sweep/rotation renderer (trig over radar fields)
 renderRadarSweep                     = 0x800C5918; // segment:mission_overlay
 // top-level radar/minimap render (walks blip list, plots, sweep)
 renderRadarMinimap                   = 0x800C5F90; // segment:mission_overlay
 // searches a level-keyed table, returns parallel u16 value
-lookupCraftValueByLevelKey           = 0x800C62C4; // segment:mission_overlay
+getRadarNearbyNpcCount           = 0x800C62C4; // segment:mission_overlay was lookupCraftValueByLevelKey
 // zeros a craft/menu selection counter global
-resetCraftSelectionCounter           = 0x800C6334; // segment:mission_overlay
+clearRadarObjectiveMarkers           = 0x800C6334; // segment:mission_overlay was resetCraftSelectionCounter
 // destroys an NPC and spawns its debris/particles + speech
-spawnNpcDestructionDebris            = 0x800B0850; // segment:mission_overlay
+startPlayerCraftDeathSpiral            = 0x800B0850; // segment:mission_overlay was spawnNpcDestructionDebris
 // builds a craft's spline orientation matrix + plays sound
-updateSplineCraftTransform           = 0x800B0A88; // segment:mission_overlay
+updateCraftDeathSpiral           = 0x800B0A88; // segment:mission_overlay was updateSplineCraftTransform
 // pure transform/orientation builder from a quat
-computeOrientedTransformFromQuat     = 0x800B1024; // segment:mission_overlay
+updateCrashedCraft     = 0x800B1024; // segment:mission_overlay was computeOrientedTransformFromQuat
 // main player-craft/boss per-frame flight physics core
 updatePlayerCraftPhysics             = 0x800B1BE8; // segment:mission_overlay
 // ORs capability bits into the per-player craft record
 applyCraftCapabilityFlags            = 0x800B36FC; // segment:mission_overlay
 // schedules a timed scene format-message (cancels pending, timing table)
-scheduleSceneFormatMessageTimed      = 0x800B3E4C; // segment:mission_overlay
+startPlayerRumblePattern      = 0x800B3E4C; // segment:mission_overlay was scheduleSceneFormatMessageTimed
 // dedup'd voice-line dispatch (skips if same as last)
 playSpeechClipOncePerChange          = 0x800B3F50; // segment:mission_overlay
 // plays a voice line once per level (14-entry ring)
@@ -854,174 +853,174 @@ playSpeechClipOncePerLevel           = 0x800B3FB4; // segment:mission_overlay
 // clears the per-level one-shot voice gate for one id
 resetSpeechOncePerLevelFlag          = 0x800B40A0; // segment:mission_overlay
 // copies a vec3 into a player slot's position field
-setPlayerSlotPositionVec3            = 0x800B40F0; // segment:mission_overlay
+setPlayerCraftPushVelocity            = 0x800B40F0; // segment:mission_overlay was setPlayerSlotPositionVec3
 // wrapper -> computeBootConfigScaledVec4
-spawnScaledBootVec4Effect            = 0x800D2C58; // segment:mission_overlay
+updatePlayerAtStCameraFollow            = 0x800D2C58; // segment:mission_overlay was spawnScaledBootVec4Effect
 // shared per-state effect emitter for wingman state handlers
 npcWingmanStateEffectShared          = 0x800D7A6C; // segment:mission_overlay
 // mass-spawns randomized debris/effect NPCs
-computeAngleToTargetFromTransform            = 0x800A9B80; // segment:mission_overlay
+extractPosAndAnglesFromTransform            = 0x800A9B80; // segment:mission_overlay was computeAngleToTargetFromTransform
 buildOrientationFromPosAndAngles             = 0x800A9E70; // segment:mission_overlay
 stepAngleTowardTarget                        = 0x800A9FCC; // segment:mission_overlay
 scaleVec3ByScalar                            = 0x800AA3B4; // segment:mission_overlay
 addScaledVec3ToVec3                          = 0x800AA3E0; // segment:mission_overlay
 buildRotationMatrixFromEulerAngles           = 0x800AA424; // segment:mission_overlay
 buildTransformMatrixFromEulerAngles          = 0x800AA570; // segment:mission_overlay size:0x158
-composeEffectObjectTransformMatrix           = 0x800AADD4; // segment:mission_overlay
-tickEffectObjectMotionAndOrientation         = 0x800AC330; // segment:mission_overlay
-tickCinematicEffectObject                    = 0x800AC7B4; // segment:mission_overlay
-triggerPlayerVehicleSpecialSlotEffect        = 0x800AD320; // segment:mission_overlay
-computeTrackedObjectWorldAnchor              = 0x800AD380; // segment:mission_overlay
-updateCinematicCameraStateMachine            = 0x800AD418; // segment:mission_overlay
-submitCameraTrackedObjectToRender            = 0x800ADD5C; // segment:mission_overlay
-emitEffectParticlesAlongPath                 = 0x800ADF2C; // segment:mission_overlay
-loadEffectModelInstancePool                  = 0x800AE138; // segment:mission_overlay
-resetEffectSequenceState                     = 0x800AE20C; // segment:mission_overlay
-freeEffectModelInstancePool                  = 0x800AE218; // segment:mission_overlay
-getEffectModelPoolHandle                     = 0x800AE280; // segment:mission_overlay
-beginCameraViewTransition                    = 0x800AE290; // segment:mission_overlay
-requestCameraSnapToTrackedAnchor             = 0x800AE320; // segment:mission_overlay
-beginCameraTrackedTransition                 = 0x800AE358; // segment:mission_overlay
-advanceCameraTransitionOnCue                 = 0x800AE390; // segment:mission_overlay
-isCameraTransitionIdle                       = 0x800AE3BC; // segment:mission_overlay
-initPlayerCraftTrailBuffers                  = 0x800AE3F0; // segment:mission_overlay
-computeCraftSelectTurnFromInput              = 0x800AE5C4; // segment:mission_overlay
-populateCutsceneSubtitleTextIds              = 0x800AE830; // segment:mission_overlay
-playRandomCutsceneVoiceLine                  = 0x800AE960; // segment:mission_overlay
-integrateCraftVelocityAndCollide             = 0x800AECF8; // segment:mission_overlay
-playCutsceneObjectImpactSound                = 0x800AEF58; // segment:mission_overlay
-tickCutsceneObject                           = 0x800AF04C; // segment:mission_overlay
+playerSnowSpeederUpdateFlight           = 0x800AADD4; // segment:mission_overlay was composeEffectObjectTransformMatrix
+playerSnowSpeederFireBlasters         = 0x800AC330; // segment:mission_overlay was tickEffectObjectMotionAndOrientation
+playerSnowSpeederUpdateWeapons                    = 0x800AC7B4; // segment:mission_overlay was tickCinematicEffectObject
+releaseSnowSpeederTowCable        = 0x800AD320; // segment:mission_overlay was triggerPlayerVehicleSpecialSlotEffect
+computeTowCableEnd              = 0x800AD380; // segment:mission_overlay was computeTrackedObjectWorldAnchor
+updateTowCable            = 0x800AD418; // segment:mission_overlay was updateCinematicCameraStateMachine
+renderTowCable            = 0x800ADD5C; // segment:mission_overlay was submitCameraTrackedObjectToRender
+countTowCableLaps                 = 0x800ADF2C; // segment:mission_overlay was emitEffectParticlesAlongPath
+loadTowCableSegments                  = 0x800AE138; // segment:mission_overlay was loadEffectModelInstancePool
+resetTowCable                     = 0x800AE20C; // segment:mission_overlay was resetEffectSequenceState
+freeTowCableSegments                  = 0x800AE218; // segment:mission_overlay was freeEffectModelInstancePool
+getTowCableAttachId                     = 0x800AE280; // segment:mission_overlay was getEffectModelPoolHandle
+fireTowCable                    = 0x800AE290; // segment:mission_overlay was beginCameraViewTransition
+releaseTowCable             = 0x800AE320; // segment:mission_overlay was requestCameraSnapToTrackedAnchor
+tightenTowCable                 = 0x800AE358; // segment:mission_overlay was beginCameraTrackedTransition
+dropTowCableOnAtAtFall                 = 0x800AE390; // segment:mission_overlay was advanceCameraTransitionOnCue
+isTowCableDetached                       = 0x800AE3BC; // segment:mission_overlay was isCameraTransitionIdle
+initPlayerRumblePatterns                  = 0x800AE3F0; // segment:mission_overlay was initPlayerCraftTrailBuffers
+steerCraftBackInsideFlightBounds              = 0x800AE5C4; // segment:mission_overlay was computeCraftSelectTurnFromInput
+initOnceSpeechClips              = 0x800AE830; // segment:mission_overlay was populateCutsceneSubtitleTextIds
+playRandomDamageSpeech                  = 0x800AE960; // segment:mission_overlay was playRandomCutsceneVoiceLine
+applyCraftPushVelocity             = 0x800AECF8; // segment:mission_overlay was integrateCraftVelocityAndCollide
+startCraftGroundWashSound                = 0x800AEF58; // segment:mission_overlay was playCutsceneObjectImpactSound
+updateCraftGroundEffectsAndAltitudeLimits                           = 0x800AF04C; // segment:mission_overlay was tickCutsceneObject
 findNearestSceneObjectToPoint                = 0x800AFCF4; // segment:mission_overlay
-spawnSceneDebrisAndEffectCluster             = 0x800B01E4; // segment:mission_overlay
-tickCinematicObjectStateMachine              = 0x800B13E0; // segment:mission_overlay
-decayWeaponCooldownTimer                     = 0x800B41BC; // segment:mission_overlay
-getWeaponChargeLevel                         = 0x800B41EC; // segment:mission_overlay
-advancePitchTowardTarget                     = 0x800B41FC; // segment:mission_overlay
-playWeaponFireSound                          = 0x800B4588; // segment:mission_overlay
-playXwingEngineSound                         = 0x800B4F54; // segment:mission_overlay
-isWeaponSlotReady                            = 0x800B585C; // segment:mission_overlay
-resetEngineTrailQuads                        = 0x800B5B4C; // segment:mission_overlay
+crashPlayerCraft             = 0x800B01E4; // segment:mission_overlay was spawnSceneDebrisAndEffectCluster
+damagePlayerCraft              = 0x800B13E0; // segment:mission_overlay was tickCinematicObjectStateMachine
+decaySpeechCooldownTimer                     = 0x800B41BC; // segment:mission_overlay was decayWeaponCooldownTimer
+getFlightLimitMinY                         = 0x800B41EC; // segment:mission_overlay was getWeaponChargeLevel
+regeneratePlayerCraftHealth                     = 0x800B41FC; // segment:mission_overlay was advancePitchTowardTarget
+playerXwingUpdateFlight                          = 0x800B4588; // segment:mission_overlay was playWeaponFireSound
+playerXwingUpdateWeapons                         = 0x800B4F54; // segment:mission_overlay was playXwingEngineSound
+areXwingSFoilsOpen                            = 0x800B585C; // segment:mission_overlay was isWeaponSlotReady
+playerAwingUpdateFlight                        = 0x800B5B4C; // segment:mission_overlay was resetEngineTrailQuads
 acquireLockOnTarget                          = 0x800B63C8; // segment:mission_overlay
-emitTexturedImpactEffect                     = 0x800B67A0; // segment:mission_overlay
-updateEngineThrustEffect                     = 0x800B6990; // segment:mission_overlay
+playerAwingFireBlaster                     = 0x800B67A0; // segment:mission_overlay was emitTexturedImpactEffect
+playerAwingUpdateWeapons                     = 0x800B6990; // segment:mission_overlay was updateEngineThrustEffect
 findLockOnTarget                             = 0x800B7590; // segment:mission_overlay
-tickCraftAbilityCooldown                     = 0x800B77D0; // segment:mission_overlay
-orientEffectToVelocity                       = 0x800B7A4C; // segment:mission_overlay
-spawnTexturedExplosionBurst                  = 0x800B7DFC; // segment:mission_overlay
-emitTexturedEffectCue                        = 0x800B88C8; // segment:mission_overlay
-updateVwingEngineEffect                      = 0x800B8C30; // segment:mission_overlay
-orientVwingSubmodelByQuat                    = 0x800B95E0; // segment:mission_overlay
-tickVwingEngineAudio                         = 0x800B9950; // segment:mission_overlay
-computeFalconFlightTransform                 = 0x800BA620; // segment:mission_overlay
-triggerFalconEngineEffect                    = 0x800BAA00; // segment:mission_overlay
-bindFalconSubmodelMaterials                  = 0x800BAB70; // segment:mission_overlay
-playerFalconMainUpdate                       = 0x800BADCC; // segment:mission_overlay
-spawnFalconEngineParticles                   = 0x800BB608; // segment:mission_overlay
-integrateFalconFlightPhysics                 = 0x800BBC58; // segment:mission_overlay
-computeTieInterceptorTransform               = 0x800BBF6C; // segment:mission_overlay
-triggerTieInterceptorEffect                  = 0x800BC290; // segment:mission_overlay
-computeTieInterceptorOrientation             = 0x800BC4F8; // segment:mission_overlay
-computeT16Transform                          = 0x800BCE74; // segment:mission_overlay
-playerT16MainUpdate                          = 0x800BD254; // segment:mission_overlay
-triggerT16Effect                             = 0x800BD958; // segment:mission_overlay
-buildNabooSubmodelTransform                  = 0x800BDC9C; // segment:mission_overlay
-triggerNabooEngineEffect                     = 0x800BE228; // segment:mission_overlay
-tickPlayerCraftBlinkIndicator                = 0x800BE4A8; // segment:mission_overlay
-applyDemoRecordedHudEvents                   = 0x800BECDC; // segment:mission_overlay
-clearPlayerSlotHudTracking                   = 0x800BEE18; // segment:mission_overlay
-initAllPlayersHudTracking                    = 0x800BEEAC; // segment:mission_overlay
-tickPlayerHudIndicators                      = 0x800BEFBC; // segment:mission_overlay
-loadPlayerSlotHudPreset                      = 0x800BF264; // segment:mission_overlay
-func_mission_overlay_800BF358                = 0x800BF358; // segment:mission_overlay
-func_mission_overlay_800BF3A4                = 0x800BF3A4; // segment:mission_overlay
+playerYwingUpdateFlight                     = 0x800B77D0; // segment:mission_overlay was tickCraftAbilityCooldown
+playerYwingAimTurret                       = 0x800B7A4C; // segment:mission_overlay was orientEffectToVelocity
+playerYwingUpdateWeapons                  = 0x800B7DFC; // segment:mission_overlay was spawnTexturedExplosionBurst
+playerYwingFireBlaster                        = 0x800B88C8; // segment:mission_overlay was emitTexturedEffectCue
+playerVwingUpdateFlight                      = 0x800B8C30; // segment:mission_overlay was updateVwingEngineEffect
+playerVwingFireBlaster                    = 0x800B95E0; // segment:mission_overlay was orientVwingSubmodelByQuat
+playerVwingUpdateWeapons                         = 0x800B9950; // segment:mission_overlay was tickVwingEngineAudio
+playerFalconUpdateFlight                 = 0x800BA620; // segment:mission_overlay was computeFalconFlightTransform
+playerFalconFireBlasters                    = 0x800BAA00; // segment:mission_overlay was triggerFalconEngineEffect
+playerFalconInitTurrets                  = 0x800BAB70; // segment:mission_overlay was bindFalconSubmodelMaterials
+playerFalconAimTurrets                       = 0x800BADCC; // segment:mission_overlay was playerFalconMainUpdate
+playerFalconUpdateWeapons                   = 0x800BB608; // segment:mission_overlay was spawnFalconEngineParticles
+playerFalconStepTurretAngle                 = 0x800BBC58; // segment:mission_overlay was integrateFalconFlightPhysics
+playerTieInterceptorUpdateFlight               = 0x800BBF6C; // segment:mission_overlay was computeTieInterceptorTransform
+playerTieInterceptorFireBlaster                  = 0x800BC290; // segment:mission_overlay was triggerTieInterceptorEffect
+playerTieInterceptorUpdateWeapons             = 0x800BC4F8; // segment:mission_overlay was computeTieInterceptorOrientation
+playerT16UpdateFlight                          = 0x800BCE74; // segment:mission_overlay was computeT16Transform
+playerT16UpdateWeapons                          = 0x800BD254; // segment:mission_overlay was playerT16MainUpdate
+playerT16FireBlaster                             = 0x800BD958; // segment:mission_overlay was triggerT16Effect
+playerNabooStarfighterUpdateFlight                  = 0x800BDC9C; // segment:mission_overlay was buildNabooSubmodelTransform
+playerNabooStarfighterFireBlaster                     = 0x800BE228; // segment:mission_overlay was triggerNabooEngineEffect
+playerNabooStarfighterUpdateWeapons                = 0x800BE4A8; // segment:mission_overlay was tickPlayerCraftBlinkIndicator
+applyDemoInputToPad                   = 0x800BECDC; // segment:mission_overlay was applyDemoRecordedHudEvents
+clearControllerInputState                   = 0x800BEE18; // segment:mission_overlay was clearPlayerSlotHudTracking
+initControllerBindings                    = 0x800BEEAC; // segment:mission_overlay was initAllPlayersHudTracking
+updateControllerInputs                      = 0x800BEFBC; // segment:mission_overlay was tickPlayerHudIndicators
+loadControllerBindingPreset                      = 0x800BF264; // segment:mission_overlay was loadPlayerSlotHudPreset
+saveSettingsForDemoMission                = 0x800BF358; // segment:mission_overlay was func_mission_overlay_800BF358
+restoreSettingsAfterDemo                = 0x800BF3A4; // segment:mission_overlay was func_mission_overlay_800BF3A4
 getDemoRecordedTimestep                      = 0x800BF468; // segment:mission_overlay
 updateHudHealthIndicator                     = 0x800BF790; // segment:mission_overlay
 evalPauseMenuInputMode                       = 0x800C1B64; // segment:mission_overlay
-broadcastSceneShutdownAndCleanup             = 0x800C3FEC; // segment:mission_overlay
-broadcastSceneEventWithPayload               = 0x800C401C; // segment:mission_overlay
-setRenderObjectTargetOrClear                 = 0x800C4060; // segment:mission_overlay
+resetHudLivesAndRadar             = 0x800C3FEC; // segment:mission_overlay was broadcastSceneShutdownAndCleanup
+startHudScreenFade               = 0x800C401C; // segment:mission_overlay was broadcastSceneEventWithPayload
+setCockpitPartTexture                 = 0x800C4060; // segment:mission_overlay was setRenderObjectTargetOrClear
 probeNumberedAssetFilename                   = 0x800C40F8; // segment:mission_overlay
 findClosestRadarContactAndSetSweep           = 0x800C5580; // segment:mission_overlay
-registerObjectAndResolveDatItem              = 0x800C6340; // segment:mission_overlay
-accumulateClampedFloatField                  = 0x800C6468; // segment:mission_overlay
-getDisplayItemStateByte                      = 0x800C6498; // segment:mission_overlay
-initHangarDisplayItemTimers                  = 0x800C64B0; // segment:mission_overlay
-tickHangarDisplayItemAnimations              = 0x800C65CC; // segment:mission_overlay
-applyNpcPositionDrift                        = 0x800C6FFC; // segment:mission_overlay
-getConfigFloatPair                           = 0x800C7120; // segment:mission_overlay
+registerRadarObjectiveMarker              = 0x800C6340; // segment:mission_overlay was registerObjectAndResolveDatItem
+advanceRadarArcFadeTimer                  = 0x800C6468; // segment:mission_overlay was accumulateClampedFloatField
+hasCockpitRadarPanel                      = 0x800C6498; // segment:mission_overlay was getDisplayItemStateByte
+initCockpitLightTimers                  = 0x800C64B0; // segment:mission_overlay was initHangarDisplayItemTimers
+tickCockpitLights              = 0x800C65CC; // segment:mission_overlay was tickHangarDisplayItemAnimations
+nudgeCockpitSway                        = 0x800C6FFC; // segment:mission_overlay was applyNpcPositionDrift
+getCockpitClipPlanes                           = 0x800C7120; // segment:mission_overlay was getConfigFloatPair
 accumulateVectorInObjectFrame                = 0x800C713C; // segment:mission_overlay
-getConfigFloatValue                          = 0x800C722C; // segment:mission_overlay
-findNamedEntryInCurrentObject                = 0x800C723C; // segment:mission_overlay
-copyCurrentObjectMatrix                      = 0x800C7268; // segment:mission_overlay
-getSceneStatePtr                             = 0x800C7514; // segment:mission_overlay
-getGlobalFloatGameState                      = 0x800C7718; // segment:mission_overlay
+getCockpitDisplayTimer                          = 0x800C722C; // segment:mission_overlay was getConfigFloatValue
+findCockpitModelNode                = 0x800C723C; // segment:mission_overlay was findNamedEntryInCurrentObject
+copyCockpitModelMatrix                      = 0x800C7268; // segment:mission_overlay was copyCurrentObjectMatrix
+getMissionDifficulty                             = 0x800C7514; // segment:mission_overlay was getSceneStatePtr
+getMissionElapsedTime                      = 0x800C7718; // segment:mission_overlay was getGlobalFloatGameState
 getObjectiveGlobalFloat                      = 0x800C7728; // segment:mission_overlay
-isLevelStateByteZero                         = 0x800C77A0; // segment:mission_overlay
+isMissionRetry                         = 0x800C77A0; // segment:mission_overlay was isLevelStateByteZero
 getScaledPlayerCraftSpeed                    = 0x800C794C; // segment:mission_overlay
-spawnEffectOnNamedDatItem                    = 0x800C7978; // segment:mission_overlay
+rampNamedDatItemPathSpeed                    = 0x800C7978; // segment:mission_overlay was spawnEffectOnNamedDatItem
 initActorTowardNamedDatItem                  = 0x800C79F0; // segment:mission_overlay
 initAnchoredActorTowardNamedDatItem          = 0x800C7AB0; // segment:mission_overlay
-despawnEffectOnNamedDatItem                  = 0x800C7C88; // segment:mission_overlay
-dispatchHudEffectUpdate                      = 0x800C7D44; // segment:mission_overlay
-triggerNamedAssetCue                         = 0x800C7D7C; // segment:mission_overlay
-initNpcActorFromSpawnMessage                 = 0x800C7DC0; // segment:mission_overlay
-playNpcStateChangeEffect                     = 0x800C7FF8; // segment:mission_overlay
-spawnNpcDestructionEffect                    = 0x800C8178; // segment:mission_overlay
-spawnNpcImpactEffectVariant                  = 0x800C8504; // segment:mission_overlay
-updateNpcOrientationFromMotion               = 0x800C8978; // segment:mission_overlay
-setupNpcModelForState                        = 0x800C8E90; // segment:mission_overlay
-playNpcAmbientEffect                         = 0x800CA18C; // segment:mission_overlay
-initNpcActorVariant                          = 0x800CA270; // segment:mission_overlay
-spawnProbeDroidGroundImpactEffect            = 0x800CA3A4; // segment:mission_overlay
+setNamedDatItemDetailLevel                  = 0x800C7C88; // segment:mission_overlay was despawnEffectOnNamedDatItem
+fadeOutSpeechForDatItem                      = 0x800C7D44; // segment:mission_overlay was dispatchHudEffectUpdate was resetSpeechPlaybackState
+switchStageMusicForDatItem                         = 0x800C7D7C; // segment:mission_overlay was triggerNamedAssetCue was playStageAmbientForNamedDatItem
+npcTurretResetState                 = 0x800C7DC0; // segment:mission_overlay was initNpcActorFromSpawnMessage
+fireTurretTwinLasers                     = 0x800C7FF8; // segment:mission_overlay was playNpcStateChangeEffect
+fireTurretGuidedShots                    = 0x800C8178; // segment:mission_overlay was spawnNpcDestructionEffect
+fireTurretLasersOrGuidedShots                  = 0x800C8504; // segment:mission_overlay was spawnNpcImpactEffectVariant
+aimTurretAtTarget               = 0x800C8978; // segment:mission_overlay was updateNpcOrientationFromMotion
+swapTurretToDestroyedModel                        = 0x800C8E90; // segment:mission_overlay was setupNpcModelForState
+fireTurretSingleLaser                         = 0x800CA18C; // segment:mission_overlay was playNpcAmbientEffect
+initProbeDroidObject                          = 0x800CA270; // segment:mission_overlay was initNpcActorVariant
+fireProbeDroidShot            = 0x800CA3A4; // segment:mission_overlay was spawnProbeDroidGroundImpactEffect
 initProbeDroidScatterLaunch                  = 0x800CA560; // segment:mission_overlay
 updateProbeDroidHopState                     = 0x800CA720; // segment:mission_overlay
 findNearestNpcWithinRange                    = 0x800CBDA0; // segment:mission_overlay
 initActorFromSpawnTemplate                   = 0x800CC03C; // segment:mission_overlay
-tickActorTexturedSoundEffect                 = 0x800CC158; // segment:mission_overlay
+fireAtAtCannon                 = 0x800CC158; // segment:mission_overlay was tickActorTexturedSoundEffect
 spawnAtAtFootstepDustBurst                   = 0x800CD38C; // segment:mission_overlay
-advanceAtStEffectPhaseSound                  = 0x800CEF20; // segment:mission_overlay
+playAtStFootstepSounds                  = 0x800CEF20; // segment:mission_overlay was advanceAtStEffectPhaseSound
 tickAtStCannonFireEffect                     = 0x800CF09C; // segment:mission_overlay
-updateAtStBodyKinematics                     = 0x800CF20C; // segment:mission_overlay
-advanceAtStDeathAnimPhase                    = 0x800CFD0C; // segment:mission_overlay
+aimAtStHeadAtTarget                     = 0x800CF20C; // segment:mission_overlay was updateAtStBodyKinematics
+switchAtStWalkAnim                    = 0x800CFD0C; // segment:mission_overlay was advanceAtStDeathAnimPhase
 spawnPlayerAtStCannonFire                    = 0x800D1248; // segment:mission_overlay
 advancePlayerAtStLocomotion                  = 0x800D1578; // segment:mission_overlay
 updatePlayerAtStBehavior                     = 0x800D1730; // segment:mission_overlay
 func_mission_overlay_800DFB84                = 0x800DFB84; // segment:mission_overlay
-spawnObjectImpactEffectWithSound             = 0x800E9D74; // segment:mission_overlay
-computeNpcOrientationFromAimVectors          = 0x800E9EC4; // segment:mission_overlay
-resetObjectPoolListHead                      = 0x800EB984; // segment:mission_overlay
+tickAtPtCannonFireEffect             = 0x800E9D74; // segment:mission_overlay was spawnObjectImpactEffectWithSound
+aimAtPtGunAtTarget          = 0x800E9EC4; // segment:mission_overlay was computeNpcOrientationFromAimVectors
+resetAtPtHitSpeechCooldown                      = 0x800EB984; // segment:mission_overlay was resetObjectPoolListHead
 allocObjectPoolNode                          = 0x800EC110; // segment:mission_overlay
 resetObjectContextPool                       = 0x800EC4D8; // segment:mission_overlay
 freeAllObjectContextPoolNodes                = 0x800EC514; // segment:mission_overlay
-tickCraftMountedAnimationEffect              = 0x800EC6F0; // segment:mission_overlay
-dispatchSlotActionTwelveByGlobalId           = 0x800ECDDC; // segment:mission_overlay
+tickMusicZone              = 0x800EC6F0; // segment:mission_overlay was tickCraftMountedAnimationEffect
+resetMusicZones           = 0x800ECDDC; // segment:mission_overlay was dispatchSlotActionTwelveByGlobalId
 claimSongSlotForCurrentHandle                = 0x800ED150; // segment:mission_overlay
-tickActiveSongSlots                          = 0x800ED200; // segment:mission_overlay
-shouldSwitchToPendingSong                    = 0x800EDBB0; // segment:mission_overlay
+switchToPendingSong                          = 0x800ED200; // segment:mission_overlay was tickActiveSongSlots
+isMusicConditionMet                    = 0x800EDBB0; // segment:mission_overlay was shouldSwitchToPendingSong
 selectAndStageNextSong                       = 0x800EDC90; // segment:mission_overlay
-stopSongAndRebuildActiveCueList              = 0x800EDD8C; // segment:mission_overlay
-processPendingSoundCueRequest                = 0x800EDF68; // segment:mission_overlay
-tickSongFadeTimer                            = 0x800EE730; // segment:mission_overlay
-pushActiveSoundDescriptor                    = 0x800EE984; // segment:mission_overlay
-popActiveSoundDescriptor                     = 0x800EE9F4; // segment:mission_overlay
+applyQueuedLevelSong              = 0x800EDD8C; // segment:mission_overlay was stopSongAndRebuildActiveCueList
+chooseRequestedSong                = 0x800EDF68; // segment:mission_overlay was processPendingSoundCueRequest
+updateMusicSwitches                            = 0x800EE730; // segment:mission_overlay was tickSongFadeTimer
+pushMusicZoneStack                    = 0x800EE984; // segment:mission_overlay was pushActiveSoundDescriptor
+popMusicZoneStack                     = 0x800EE9F4; // segment:mission_overlay was popActiveSoundDescriptor
 preloadSceneReferencedSongs                  = 0x800EEA54; // segment:mission_overlay
 stageSongFromRequestDescriptor               = 0x800EED7C; // segment:mission_overlay
 resetMusicSubsystemState                     = 0x800EEF34; // segment:mission_overlay
 initLevelMusicBank                           = 0x800EF048; // segment:mission_overlay
 stopAllMusicWithFade                         = 0x800EF1B0; // segment:mission_overlay
 startLevelBackgroundMusic                    = 0x800EF2F8; // segment:mission_overlay
-tickObjectSoundCueState                      = 0x800EF510; // segment:mission_overlay
+applyMusicZoneRequest                      = 0x800EF510; // segment:mission_overlay was tickObjectSoundCueState
 triggerStageMusicForNamedDatItem             = 0x800EF770; // segment:mission_overlay
-triggerStageAmbientForNamedDatItem           = 0x800EF95C; // segment:mission_overlay
+switchStageMusicForNamedDatItem           = 0x800EF95C; // segment:mission_overlay was triggerStageAmbientForNamedDatItem
 stopMusicAndResetAudio                       = 0x800EFB40; // segment:mission_overlay
 preloadSceneSongsWrapper                     = 0x800EFB94; // segment:mission_overlay
 commitStagedSongAndPlay                      = 0x800EFBB4; // segment:mission_overlay
 stageSoundCueRequestByIdAndParam             = 0x800EFC84; // segment:mission_overlay
-getSoundCueSubsystemFlag                     = 0x800EFD54; // segment:mission_overlay
+getCurrentMusicVolume                     = 0x800EFD54; // segment:mission_overlay was getSoundCueSubsystemFlag
 func_mission_overlay_800EFD64                = 0x800EFD64; // segment:mission_overlay
 func_mission_overlay_800EFD6C                = 0x800EFD6C; // segment:mission_overlay
 evaluateTargetTrackingVisibility             = 0x800F0BA4; // segment:mission_overlay
-tickObjectAnimSubstruct                      = 0x800F0DC4; // segment:mission_overlay
+tickGunFireCycle                      = 0x800F0DC4; // segment:mission_overlay was tickObjectAnimSubstruct
 quicksortFloatKeysWithValues                 = 0x800F1198; // segment:mission_overlay
 gatherAndSortNearbyNpcViewPoints             = 0x800F1310; // segment:mission_overlay
 acquireNpcTargetsInAimCone                   = 0x800F15B8; // segment:mission_overlay
@@ -1032,40 +1031,40 @@ isVectorInConeWriteDistance                  = 0x800F2310; // segment:mission_ov
 computeTurnAxisTowardTarget                  = 0x800F23F8; // segment:mission_overlay
 computeTurnVectorTowardTarget                = 0x800F2540; // segment:mission_overlay
 computeTurnVectorAndDistanceToTarget         = 0x800F2648; // segment:mission_overlay
-isPointInsideTriggerVolume                   = 0x800F2760; // segment:mission_overlay
-computeAnchorRelativePositionByDistanceRatio = 0x800F2AC4; // segment:mission_overlay
-initAnimSubstructFromParams                  = 0x800F2C6C; // segment:mission_overlay
-setAnimSubstructValueIfActive                = 0x800F2DA4; // segment:mission_overlay
+isSphereVisibleInSceneView                   = 0x800F2760; // segment:mission_overlay was isPointInsideTriggerVolume
+predictTargetLeadPosition = 0x800F2AC4; // segment:mission_overlay was computeAnchorRelativePositionByDistanceRatio
+initGunFireCycle                  = 0x800F2C6C; // segment:mission_overlay was initAnimSubstructFromParams
+setGunBarrelDelay                = 0x800F2DA4; // segment:mission_overlay was setAnimSubstructValueIfActive
 copyPipeDelimitedField                       = 0x800F30AC; // segment:mission_overlay
 copyRandomPipeDelimitedField                 = 0x800F3144; // segment:mission_overlay
 resolveScriptedNameTokenList                 = 0x800F3290; // segment:mission_overlay
 computeRandomizedOrientationFrame            = 0x800F34DC; // segment:mission_overlay
-updateNpcEffectIntensity                     = 0x800F3CB0; // segment:mission_overlay
-buildSineWaveEffectGeometryA                 = 0x800F5D34; // segment:mission_overlay
-buildSineWaveEffectGeometryB                 = 0x800F6954; // segment:mission_overlay
-renderNpcAnchoredProceduralEffect            = 0x800F7130; // segment:mission_overlay
-spawnAndUpdateEffectActors                   = 0x800F7C74; // segment:mission_overlay
+runActorEffectCommand                     = 0x800F3CB0; // segment:mission_overlay was updateNpcEffectIntensity
+fillObstacleGridFromHit                 = 0x800F5D34; // segment:mission_overlay was buildSineWaveEffectGeometryA
+fillObstacleGridFromPitchedHit                 = 0x800F6954; // segment:mission_overlay was buildSineWaveEffectGeometryB
+probeActorObstacleGrid            = 0x800F7130; // segment:mission_overlay was renderNpcAnchoredProceduralEffect
+pickObstacleAvoidanceDirection                   = 0x800F7C74; // segment:mission_overlay was spawnAndUpdateEffectActors
 spawnNpcAnchoredEffectSlot                   = 0x800F9D68; // segment:mission_overlay
-func_mission_overlay_800FA6A4                = 0x800FA6A4; // segment:mission_overlay
-flashMissionAlertObjectsAndPrint             = 0x800FADEC; // segment:mission_overlay
-beginMissionEndTransition                    = 0x800FAF0C; // segment:mission_overlay
-endMissionEndTransition                      = 0x800FB05C; // segment:mission_overlay
-requestMissionTransitionMode                 = 0x800FB190; // segment:mission_overlay
-setupMissionTransitionScreenOverlay          = 0x800FB2F8; // segment:mission_overlay
-tickMissionTransitionAndTeardown             = 0x800FB4B0; // segment:mission_overlay
-func_mission_overlay_800FBBA0                = 0x800FBBA0; // segment:mission_overlay
-clearMissionObjectiveFlagsAndEnterPhaseSix   = 0x800FBD48; // segment:mission_overlay
-advanceMissionObjectiveStageWhenModeOne      = 0x800FBDCC; // segment:mission_overlay
+runMissionLoop                = 0x800FA6A4; // segment:mission_overlay was func_mission_overlay_800FA6A4
+tickMissionModePlay             = 0x800FADEC; // segment:mission_overlay was flashMissionAlertObjectsAndPrint
+pauseMission                    = 0x800FAF0C; // segment:mission_overlay was beginMissionEndTransition
+resumeMission                      = 0x800FB05C; // segment:mission_overlay was endMissionEndTransition
+handlePlayerKilledOrMissionEnd                 = 0x800FB190; // segment:mission_overlay was requestMissionTransitionMode
+beginCutsceneCamera          = 0x800FB2F8; // segment:mission_overlay was setupMissionTransitionScreenOverlay
+endCutsceneCamera             = 0x800FB4B0; // segment:mission_overlay was tickMissionTransitionAndTeardown
+tickMissionModePaused                = 0x800FBBA0; // segment:mission_overlay was func_mission_overlay_800FBBA0
+beginMissionExitFade   = 0x800FBD48; // segment:mission_overlay was clearMissionObjectiveFlagsAndEnterPhaseSix
+advanceRespawnSequence      = 0x800FBDCC; // segment:mission_overlay was advanceMissionObjectiveStageWhenModeOne
 resetHudInstancesAndUnbindNpcs               = 0x800FC108; // segment:mission_overlay
 findNearestTargetableNpcInRange              = 0x800FC260; // segment:mission_overlay
 projectForwardTerrainImpactPoint             = 0x800FC564; // segment:mission_overlay
-tickHudInstanceTargetingAndSpawns            = 0x800FC720; // segment:mission_overlay
-dispatchHudInstanceWeaponEffect              = 0x800FE500; // segment:mission_overlay
-getActiveHudInstanceTargetPosition           = 0x800FEE74; // segment:mission_overlay
-isHudSecondaryWeaponActive                   = 0x800FEECC; // segment:mission_overlay
-stepObjectOrientationTowardTarget            = 0x800FEF10; // segment:mission_overlay
+updateSecondaryWeaponFireState            = 0x800FC720; // segment:mission_overlay was tickHudInstanceTargetingAndSpawns
+fireSecondaryWeapon              = 0x800FE500; // segment:mission_overlay was dispatchHudInstanceWeaponEffect
+getBombImpactPoint           = 0x800FEE74; // segment:mission_overlay was getActiveHudInstanceTargetPosition
+isBombSightActive                   = 0x800FEECC; // segment:mission_overlay was isHudSecondaryWeaponActive
+deflectCraftFromCollisions            = 0x800FEF10; // segment:mission_overlay was stepObjectOrientationTowardTarget
 resolveCraftAnimationNodeHandles             = 0x800FFE00; // segment:mission_overlay
-applyCraftAnimationKeyframePose              = 0x801001C8; // segment:mission_overlay
+scaleEngineGlowQuads              = 0x801001C8; // segment:mission_overlay was applyCraftAnimationKeyframePose
 despawnCraftAnimationSlotNpcs                = 0x80100594; // segment:mission_overlay
 despawnCraftAnimationSlotNpcsAndMarkStopping = 0x801006A8; // segment:mission_overlay
 tickCraftAnimationSlot                       = 0x80100950; // segment:mission_overlay
@@ -1081,7 +1080,7 @@ randMod                             = 0x800C77D0; // segment:mission_overlay
 // Fake Function Fixing
 fake_func_800AA6C8 = 0x800AA6C8; // segment:mission_overlay type:u32
 fake_func_800AA6CC = 0x800AA6CC; // segment:mission_overlay type:u32
-func_mission_overlay_800AA6D0      = 0x800AA6D0; // segment:mission_overlay
+checkDatTriggerZoneCrossings      = 0x800AA6D0; // segment:mission_overlay was func_mission_overlay_800AA6D0
 
 fake_func_800AAADC = 0x800AAADC; // segment:mission_overlay type:u32
 // real function is playerSnowSpeederInit
@@ -1106,7 +1105,7 @@ fake_func_800BCC38 = 0x800BCC38; // segment:mission_overlay type:u32
 // real function is playerT16Init
 
 fake_func_800BEBFC = 0x800BEBFC; // segment:mission_overlay type:u32
-func_mission_overlay_800BEC00      = 0x800BEC00; // segment:mission_overlay
+applyDemoPlaybackSettings      = 0x800BEC00; // segment:mission_overlay was func_mission_overlay_800BEC00
 
 fake_func_800BF498 = 0x800BF498; // segment:mission_overlay type:u32
 
@@ -1131,7 +1130,7 @@ fake_func_800DD2C4 = 0x800DD2C4; // segment:mission_overlay type:u32
 fake_func_800DFB8C = 0x800DFB8C; // segment:mission_overlay type:u32
 
 fake_func_800E406C            = 0x800E406C; // segment:mission_overlay type:u32
-func_mission_overlay_800E4070 = 0x800E4070; // segment:mission_overlay
+npcStaticStructureUpdate = 0x800E4070; // segment:mission_overlay was func_mission_overlay_800E4070
 
 fake_func_800E447C = 0x800E447C; // segment:mission_overlay type:u32
 
@@ -1140,7 +1139,7 @@ fake_func_800E71C8 = 0x800E71C8; // segment:mission_overlay type:u32
 fake_func_800E8A34 = 0x800E8A34; // segment:mission_overlay type:u32
 
 fake_func_800E9AD8      = 0x800E9AD8; // segment:mission_overlay type:u32
-initObjectAnimAndDetail = 0x800E9AE0; // segment:mission_overlay size:0x114
+initAtPtObject = 0x800E9AE0; // segment:mission_overlay size:0x114 was initObjectAnimAndDetail
 
 fake_func_800EC10C = 0x800EC10C; // segment:mission_overlay type:u32
 
@@ -1153,10 +1152,10 @@ fake_func_800ED148 = 0x800ED148; // segment:mission_overlay type:u32
 fake_func_800EFD74 = 0x800EFD74; // segment:mission_overlay type:u32
 
 fake_func_800EFDDC = 0x800EFDDC; // segment:mission_overlay type:u32
-func_mission_overlay_800EFDE0      = 0x800EFDE0; // segment:mission_overlay
+updateActorTargetSelection      = 0x800EFDE0; // segment:mission_overlay was func_mission_overlay_800EFDE0
 
 fake_func_800FA248 = 0x800FA248; // segment:mission_overlay type:u32
-func_mission_overlay_800FA250      = 0x800FA250; // segment:mission_overlay
+initMission      = 0x800FA250; // segment:mission_overlay was func_mission_overlay_800FA250
 
 fake_func_800FBE14 = 0x800FBE14; // segment:mission_overlay type:u32
 
@@ -1253,47 +1252,47 @@ D_mission_overlay_800A9994 = 0x800A9994; // type:f32 size:0x4  segment:mission_o
 D_mission_overlay_800A99E4 = 0x800A99E4; // type:f32 size:0x4  segment:mission_overlay
 D_mission_overlay_800A9A38 = 0x800A9A38; // type:f32 size:0x4  segment:mission_overlay
 
-D_mission_overlay_80109654 = 0x80109654; // type:f32 size:0x18 segment:mission_overlay
-D_mission_overlay_80109670 = 0x80109670; // type:f32 size:0xC  segment:mission_overlay
-D_mission_overlay_80109680 = 0x80109680; // type:u32 size:0x18 segment:mission_overlay
-D_mission_overlay_80109698 = 0x80109698; // type:u32 size:0x18 segment:mission_overlay
+gSnowSpeederCockpitBlasterOffsets = 0x80109654; // type:f32 size:0x18 segment:mission_overlay was D_mission_overlay_80109654
+gTowCableUpAxis = 0x80109670; // type:f32 size:0xC  segment:mission_overlay was D_mission_overlay_80109670
+damageSpeechClips = 0x80109680; // type:u32 size:0x18 segment:mission_overlay was D_mission_overlay_80109680
+damageSpeechClipsCalamari = 0x80109698; // type:u32 size:0x18 segment:mission_overlay was D_mission_overlay_80109698
 
-D_mission_overlay_80109710 = 0x80109710; // type:u16 size:0x1A segment:mission_overlay
-D_mission_overlay_80109730 = 0x80109730; // type:f32 size:0xC  segment:mission_overlay
+rumblePatternFirstOffTimes = 0x80109710; // type:u16 size:0x1A segment:mission_overlay was D_mission_overlay_80109710
+gXwingShotScale = 0x80109730; // type:f32 size:0xC  segment:mission_overlay was D_mission_overlay_80109730
 
 // type_size:0x10 count:0x08
-D_mission_overlay_8010973C = 0x8010973C; // type:u32 size:0x80 segment:mission_overlay
-D_mission_overlay_801097C4 = 0x801097C4; // type:f32 size:0x30 segment:mission_overlay
+gXwingCraftAnimEntries = 0x8010973C; // type:u32 size:0x80 segment:mission_overlay was D_mission_overlay_8010973C
+gXwingCockpitBlasterOffsets = 0x801097C4; // type:f32 size:0x30 segment:mission_overlay was D_mission_overlay_801097C4
 // type_size:0x10 count:0x06
-D_mission_overlay_8010980C = 0x8010980C; // type:u32 size:0x60 segment:mission_overlay
+gAwingCraftAnimEntries = 0x8010980C; // type:u32 size:0x60 segment:mission_overlay was D_mission_overlay_8010980C
 // type_size:0x10 count:0x02
-D_mission_overlay_801098BC = 0x801098BC; // type:u32 size:0x20 segment:mission_overlay
-D_mission_overlay_80109908 = 0x80109908; // type:f32 size:0x0C segment:mission_overlay
+gYwingCraftAnimEntries = 0x801098BC; // type:u32 size:0x20 segment:mission_overlay was D_mission_overlay_801098BC
+gYwingCockpitSecondaryMountOffset = 0x80109908; // type:f32 size:0x0C segment:mission_overlay was D_mission_overlay_80109908
 // type_size:0x10 count:0x04
-D_mission_overlay_8010992C = 0x8010992C; // type:u32 size:0x40 segment:mission_overlay
+gVwingCraftAnimEntries = 0x8010992C; // type:u32 size:0x40 segment:mission_overlay was D_mission_overlay_8010992C
 
-D_mission_overlay_80109974 = 0x80109974; // type:f32 size:0x18 segment:mission_overlay
+gVwingCockpitBlasterOffsets = 0x80109974; // type:f32 size:0x18 segment:mission_overlay was D_mission_overlay_80109974
 
-D_mission_overlay_801099A0 = 0x801099A0; // type:f32 size:0xC segment:mission_overlay
-D_mission_overlay_801099B0 = 0x801099B0; // type:f32 size:0xC segment:mission_overlay
+gFalconShotScale = 0x801099A0; // type:f32 size:0xC segment:mission_overlay was D_mission_overlay_801099A0
+gTieInterceptorShotScale = 0x801099B0; // type:f32 size:0xC segment:mission_overlay was D_mission_overlay_801099B0
 
-D_mission_overlay_801099C4 = 0x801099C4; // type:f32 size:0x30 segment:mission_overlay
+gTieInterceptorCockpitBlasterOffsets = 0x801099C4; // type:f32 size:0x30 segment:mission_overlay was D_mission_overlay_801099C4
 
 // type_size:0x10 count:0x04
-D_mission_overlay_80109A00 = 0x80109A00; // type:u32 size:0x40 segment:mission_overlay
+gT16CraftAnimEntries = 0x80109A00; // type:u32 size:0x40 segment:mission_overlay was D_mission_overlay_80109A00
 
-D_mission_overlay_80109A48 = 0x80109A48; // type:f32 size:0xC segment:mission_overlay
-D_mission_overlay_80109A60 = 0x80109A60; // type:f32 size:0xC segment:mission_overlay
+gT16ShotScale = 0x80109A48; // type:f32 size:0xC segment:mission_overlay was D_mission_overlay_80109A48
+gNabooStarfighterShotScale = 0x80109A60; // type:f32 size:0xC segment:mission_overlay was D_mission_overlay_80109A60
 // type_size:0x10 count:0x04
-D_mission_overlay_80109A6C = 0x80109A6C; // type:u32 size:0x40 segment:mission_overlay
-D_mission_overlay_80109AB4 = 0x80109AB4; // type:f32 size:0x18 segment:mission_overlay
-D_mission_overlay_80109AD0 = 0x80109AD0; //          size:0x10 segment:mission_overlay
+gNabooStarfighterCraftAnimEntries = 0x80109A6C; // type:u32 size:0x40 segment:mission_overlay was D_mission_overlay_80109A6C
+gNabooStarfighterCockpitBlasterOffsets = 0x80109AB4; // type:f32 size:0x18 segment:mission_overlay was D_mission_overlay_80109AB4
+controllerSettingPresets = 0x80109AD0; //          size:0x10 segment:mission_overlay was D_mission_overlay_80109AD0
 
 demoStep = 0x80109AE0; // type:u32 segment:mission_overlay
 
-D_mission_overlay_80109AE4 = 0x80109AE4; // type:char* size:0x18  segment:mission_overlay
+demoFileNames = 0x80109AE4; // type:char* size:0x18  segment:mission_overlay was D_mission_overlay_80109AE4
 // type_size:0x18 count:0x12
-D_mission_overlay_80109B00 = 0x80109B00; //            size:0x1B0 segment:mission_overlay
+attachedSoundEmitterDescs = 0x80109B00; //            size:0x1B0 segment:mission_overlay was D_mission_overlay_80109B00
 gPlayerCraftAssetPaths     = 0x80109CB0; // type:char* size:0x24  segment:mission_overlay
 
 // - per-weapon "ov_2_*" overlay-image asset path strings per docs/unsorted_thoughts
@@ -1312,18 +1311,18 @@ pauseMenuGameSettings      = 0x80109E24; // type:u32 size:0x44 segment:mission_o
 pauseMenuAudioSettings     = 0x80109E68; // type:u32 size:0x84 segment:mission_overlay
 pauseMenuAbortLevel        = 0x80109EEC; // type:u32 size:0x38 segment:mission_overlay
 
-D_mission_overlay_80109F24 = 0x80109F24; // type:u32 size:0x58 segment:mission_overlay
+gPauseMedalLights = 0x80109F24; // type:u32 size:0x58 segment:mission_overlay was D_mission_overlay_80109F24
 
 D_mission_overlay_80109F7C = 0x80109F7C; // type:u32 size:0x58 segment:mission_overlay
 
 gRadarPaletteNormal        = 0x80109FF8; // type:u32 size:0x30 segment:mission_overlay
 gRadarPaletteInverted      = 0x8010A028; // type:u32 size:0x30 segment:mission_overlay
 gRadarPaletteAtSt          = 0x8010A058; // type:u32 size:0x30 segment:mission_overlay
-D_mission_overlay_8010A090 = 0x8010A090; // type:f32           segment:mission_overlay
-D_mission_overlay_8010A120 = 0x8010A120; // type:f32 size:0x24 segment:mission_overlay
+craftCockpitViewOffsets = 0x8010A090; // type:f32           segment:mission_overlay was D_mission_overlay_8010A090
+craftCockpitModelScales = 0x8010A120; // type:f32 size:0x24 segment:mission_overlay was D_mission_overlay_8010A120
 // 9 Vec3fs
-D_mission_overlay_8010A144 = 0x8010A144; // type:f32 size:0x6C segment:mission_overlay
-D_mission_overlay_8010A204 = 0x8010A204; // type:f32 size:0x30 segment:mission_overlay
+craftCockpitLookLimits = 0x8010A144; // type:f32 size:0x6C segment:mission_overlay was D_mission_overlay_8010A144
+cockpitLightPhaseDurations = 0x8010A204; // type:f32 size:0x30 segment:mission_overlay was D_mission_overlay_8010A204
 
 D_mission_overlay_8010A234 = 0x8010A234; // type:u32 size:0x38 segment:mission_overlay
 D_mission_overlay_8010A26C = 0x8010A26C; // type:u32 size:0x38 segment:mission_overlay
@@ -1337,74 +1336,74 @@ D_mission_overlay_8010A374 = 0x8010A374; // type:u32 size:0x30 segment:mission_o
 D_mission_overlay_8010A3A4 = 0x8010A3A4; // type:u32 size:0x38 segment:mission_overlay
 D_mission_overlay_8010A3DC = 0x8010A3DC; // type:u32 size:0x38 segment:mission_overlay
 
-D_mission_overlay_8010A420 = 0x8010A420; // size:0x24 segment:mission_overlay
+craftCockpitLightLists = 0x8010A420; // size:0x24 segment:mission_overlay was D_mission_overlay_8010A420
 
-D_mission_overlay_8010A450 = 0x8010A450; // size:0x150 segment:mission_overlay
-D_mission_overlay_8010A5AC = 0x8010A5AC; // type:f32 size:0xC  segment:mission_overlay
-D_mission_overlay_8010A5CC = 0x8010A5CC; // type:f32 size:0x2C segment:mission_overlay
-D_mission_overlay_8010A600 = 0x8010A600; // type:f32 size:0x4  segment:mission_overlay
+levelObjectiveHandlers = 0x8010A450; // size:0x150 segment:mission_overlay was D_mission_overlay_8010A450
+gTurretShotScale = 0x8010A5AC; // type:f32 size:0xC  segment:mission_overlay was D_mission_overlay_8010A5AC
+gTurretPitchLimits = 0x8010A5CC; // type:f32 size:0x2C segment:mission_overlay was D_mission_overlay_8010A5CC
+gProbeDroidLodDistances = 0x8010A600; // type:f32 size:0x4  segment:mission_overlay was D_mission_overlay_8010A600
 
-D_mission_overlay_8010A624 = 0x8010A624; // type:f32 size:0xC  segment:mission_overlay
-D_mission_overlay_8010A680 = 0x8010A680; // type:f32 size:0xC  segment:mission_overlay
-D_mission_overlay_8010A698 = 0x8010A698; // type:f32 size:0xC  segment:mission_overlay
-D_mission_overlay_8010A6DC = 0x8010A6DC; // size:0x168
-D_mission_overlay_8010A874 = 0x8010A874; // type:f32 size:0x8  segment:mission_overlay
+atAtShotScale = 0x8010A624; // type:f32 size:0xC  segment:mission_overlay was D_mission_overlay_8010A624
+gAtStLodDistances = 0x8010A680; // type:f32 size:0xC  segment:mission_overlay was D_mission_overlay_8010A680
+gAtStShotScale = 0x8010A698; // type:f32 size:0xC  segment:mission_overlay was D_mission_overlay_8010A698
+gAtStCameraDefs = 0x8010A6DC; // segment:mission_overlay size:0x168 was D_mission_overlay_8010A6DC
+gShuttleLodDistances = 0x8010A874; // type:f32 size:0x8  segment:mission_overlay was D_mission_overlay_8010A874
 
-D_mission_overlay_8010A880 = 0x8010A880; // type:f32 size:0x4 segment:mission_overlay
+gTankDroidLodDistances = 0x8010A880; // type:f32 size:0x4 segment:mission_overlay was D_mission_overlay_8010A880
 
-D_mission_overlay_8010A938 = 0x8010A938; // type:f32 size:0xC  segment:mission_overlay
+gTieVariantShotScale = 0x8010A938; // type:f32 size:0xC  segment:mission_overlay was D_mission_overlay_8010A938
 
-D_mission_overlay_8010AA04 = 0x8010AA04; // type:u32 size:0x50 segment:mission_overlay
+gGroundTransportTurretDefs = 0x8010AA04; // type:u32 size:0x50 segment:mission_overlay was D_mission_overlay_8010AA04
 D_mission_overlay_8010AA54 = 0x8010AA54; // type:u32 size:0x50 segment:mission_overlay
 D_mission_overlay_8010AAA4 = 0x8010AAA4; // type:u32 size:0x50 segment:mission_overlay
 
-D_mission_overlay_8010A89C = 0x8010A89C; // type:f32 size:0xC segment:mission_overlay
+gTankDroidShotScaleB = 0x8010A89C; // type:f32 size:0xC segment:mission_overlay was D_mission_overlay_8010A89C
 
-D_mission_overlay_8010A8B0 = 0x8010A8B0; // type:f32 segment:mission_overlay
-D_mission_overlay_8010A930 = 0x8010A930; // type:f32 segment:mission_overlay
+gWingmanShotScales = 0x8010A8B0; // type:f32 segment:mission_overlay was D_mission_overlay_8010A8B0
+gTieVariantLodDistances = 0x8010A930; // type:f32 segment:mission_overlay was D_mission_overlay_8010A930
 
-D_mission_overlay_8010A950 = 0x8010A950; // type:f32 size:0xC segment:mission_overlay
-D_mission_overlay_8010A9F4 = 0x8010A9F4; // type:f32          segment:mission_overlay
+gRadarDishForwardAxis = 0x8010A950; // type:f32 size:0xC segment:mission_overlay was D_mission_overlay_8010A950
+gCombatTransportTwinGunParams = 0x8010A9F4; // type:f32          segment:mission_overlay was D_mission_overlay_8010A9F4
 
-D_mission_overlay_8010AB00 = 0x8010AB00; // type:f32 segment:mission_overlay
+gTrainCarLodDistances = 0x8010AB00; // type:f32 segment:mission_overlay was D_mission_overlay_8010AB00
 
-D_mission_overlay_8010AC90 = 0x8010AC90; // type:u32 size:0x90 segment:mission_overlay
+gTrainCarTurretDefs = 0x8010AC90; // type:u32 size:0x90 segment:mission_overlay was D_mission_overlay_8010AC90
 D_mission_overlay_8010AD20 = 0x8010AD20; // type:u32 size:0x90 segment:mission_overlay
 D_mission_overlay_8010ADB0 = 0x8010ADB0; // type:u32 size:0x90 segment:mission_overlay
 D_mission_overlay_8010AE40 = 0x8010AE40; // type:u32 size:0x90 segment:mission_overlay
 D_mission_overlay_8010AED0 = 0x8010AED0; // type:u32 size:0x90 segment:mission_overlay
 
-D_mission_overlay_8010AF60 = 0x8010AF60; // type:f32 size:0xC segment:mission_overlay
+gWaterCraftLodDistances = 0x8010AF60; // type:f32 size:0xC segment:mission_overlay was D_mission_overlay_8010AF60
 
-D_mission_overlay_8010AFF0 = 0x8010AFF0; // type:u32 size:0x60 segment:mission_overlay
+gWaterCraftTurretDefs = 0x8010AFF0; // type:u32 size:0x60 segment:mission_overlay was D_mission_overlay_8010AFF0
 D_mission_overlay_8010B050 = 0x8010B050; // type:u32 size:0x60 segment:mission_overlay
-D_mission_overlay_8010B0BC = 0x8010B0BC; // type:f32 size:0xC  segment:mission_overlay
-D_mission_overlay_8010B0D0 = 0x8010B0D0; //          size:0x8C segment:mission_overlay
+gGroundTroopShotScale = 0x8010B0BC; // type:f32 size:0xC  segment:mission_overlay was D_mission_overlay_8010B0BC
+gPhasedCraftPathParams = 0x8010B0D0; //          size:0x8C segment:mission_overlay was D_mission_overlay_8010B0D0
 
-D_mission_overlay_8010B160 = 0x8010B160; // type:f32 size:0xC segment:mission_overlay
-D_mission_overlay_8010B178 = 0x8010B178; // type:f32 size:0xC segment:mission_overlay
+gAtPtLodDistances = 0x8010B160; // type:f32 size:0xC segment:mission_overlay was D_mission_overlay_8010B160
+gAtPtShotScale = 0x8010B178; // type:f32 size:0xC segment:mission_overlay was D_mission_overlay_8010B178
 
-D_mission_overlay_8010B304 = 0x8010B304; // type:u16 size:0x10 segment:mission_overlay
+musicCueSongIds = 0x8010B304; // type:u16 size:0x10 segment:mission_overlay was D_mission_overlay_8010B304
 
 playerCraftHobObjectNames  = 0x8010B3A0; // size:0x24 segment:mission_overlay
 playerCraftUpdateFunctions = 0x8010B3C4; // size:0x24 segment:mission_overlay
 
-D_mission_overlay_8010B4C0 = 0x8010B4C0; // type:f32 size:0xC segment:mission_overlay
-D_mission_overlay_8010B4CC = 0x8010B4CC; // type:f32 size:0xC segment:mission_overlay
+secondaryProjectileScale = 0x8010B4C0; // type:f32 size:0xC segment:mission_overlay was D_mission_overlay_8010B4C0
+ionCannonCockpitOffset = 0x8010B4CC; // type:f32 size:0xC segment:mission_overlay was D_mission_overlay_8010B4CC
 
-D_mission_overlay_8010B4F0 = 0x8010B4F0; // size:0x14 segment:mission_overlay
+craftCollisionProbePointNames = 0x8010B4F0; // size:0x14 segment:mission_overlay was D_mission_overlay_8010B4F0
 
-D_mission_overlay_8010B678 = 0x8010B678; // type:f32 size:0xC segment:mission_overlay
+gCraftGlowUpAxis = 0x8010B678; // type:f32 size:0xC segment:mission_overlay was D_mission_overlay_8010B678
 
-D_mission_overlay_8010B6A0 = 0x8010B6A0; // type:u32 size:0x4 segment:mission_overlay
-D_mission_overlay_8010B6A4 = 0x8010B6A4; // type:u32 size:0x4 segment:mission_overlay
-D_mission_overlay_8010B6A8 = 0x8010B6A8; // type:u32 size:0x4 segment:mission_overlay
+gLv0WhatAreYouDoingVoicePlayed = 0x8010B6A0; // type:u32 size:0x4 segment:mission_overlay was D_mission_overlay_8010B6A0
+gLv0MosEisleyAttackStarted = 0x8010B6A4; // type:u32 size:0x4 segment:mission_overlay was D_mission_overlay_8010B6A4
+gLv0EventCooldownActive = 0x8010B6A8; // type:u32 size:0x4 segment:mission_overlay was D_mission_overlay_8010B6A8
 
 D_mission_overlay_8010B6B0 = 0x8010B6B0; // type:u32 size:0x4 segment:mission_overlay
 
 demoInputs = 0x8010BCA0; // type:u32 size:0x4 segment:mission_overlay
 // type_size:0x6 count:4
-D_mission_overlay_8010BFB0 = 0x8010BFB0; // type:OSContPad size:0x18 segment:mission_overlay
+gPrevControllerPads = 0x8010BFB0; // type:OSContPad size:0x18 segment:mission_overlay was D_mission_overlay_8010BFB0
 // - Pointer to radar HUD struct (CI4 octagonal image + meshdef + dot backups) per docs/hud_stuff
 gRadar                     = 0x8010BFE0; // type:u32                 segment:mission_overlay
 
@@ -1413,7 +1412,7 @@ simpleCheckHandles = 0x8010C6E0; // type:u32 size:0x300 segment:mission_overlay
 gObjectiveTimers = 0x8010C9F8; // type:f32 size:0x20 segment:mission_overlay
 
 // type_size:0x278 count:0x2
-D_mission_overlay_8010CA30 = 0x8010CA30; // type:u32 size:0x4F0
+gTargetingHuds = 0x8010CA30; // type:u32 size:0x4F0 segment:mission_overlay was D_mission_overlay_8010CA30
 
 gCurrentLevel = 0x80130B70; // type:u32 size:0x4
 
@@ -1423,3 +1422,540 @@ gCurrentLevel = 0x80130B70; // type:u32 size:0x4
 
 jtbl_800A8498 = 0x800A8498; // type:jtbl size:0x20
 jtbl_800A9408 = 0x800A9408; // type:jtbl size:0x24
+
+// Renamed symbols (tools/rename_symbols.py)
+gControllerBindings = 0x8010BE18; // segment:mission_overlay was D_mission_overlay_8010BE18
+gPlayerEngineGlow = 0x8010CF38; // segment:mission_overlay was D_mission_overlay_8010CF38
+gTowCableSegments = 0x8010B6E0; // segment:mission_overlay was D_mission_overlay_8010B6E0
+gStickNormalized = 0x8010BDD8; // segment:mission_overlay was D_mission_overlay_8010BDD8
+gMissionFlags = 0x8010CA1C; // segment:mission_overlay was D_mission_overlay_8010CA1C
+gCraftAnimationSlots = 0x8010CF20; // segment:mission_overlay was D_mission_overlay_8010CF20
+gCraftEngineGlowParams = 0x8010B534; // segment:mission_overlay was D_mission_overlay_8010B534
+gCraftThrustEffectColors = 0x8010B514; // segment:mission_overlay was D_mission_overlay_8010B514
+gCraftSpecialEffectColors = 0x8010B524; // segment:mission_overlay was D_mission_overlay_8010B524
+craftCockpitNearPlanes = 0x8010A1B0; // segment:mission_overlay was D_mission_overlay_8010A1B0
+craftCockpitFarPlanes = 0x8010A1D4; // segment:mission_overlay was D_mission_overlay_8010A1D4
+gCockpitNearPlane = 0x8010A1F8; // segment:mission_overlay was D_mission_overlay_8010A1F8
+gCockpitFarPlane = 0x8010A1FC; // segment:mission_overlay was D_mission_overlay_8010A1FC
+gCockpitDisplayTimer = 0x8010A200; // segment:mission_overlay was D_mission_overlay_8010A200
+gCockpitLightWhite = 0x8010A414; // segment:mission_overlay was D_mission_overlay_8010A414
+gCockpitLightYellow = 0x8010A418; // segment:mission_overlay was D_mission_overlay_8010A418
+gCockpitLightRed = 0x8010A41C; // segment:mission_overlay was D_mission_overlay_8010A41C
+gActiveCockpitNpc = 0x8010C090; // segment:mission_overlay was D_mission_overlay_8010C090
+gTankDroidForwardAxis = 0x8010A884; // segment:mission_overlay was D_mission_overlay_8010A884
+gTankDroidShotScaleA = 0x8010A890; // segment:mission_overlay was D_mission_overlay_8010A890
+gWaterCraftForwardAxis = 0x8010AF6C; // segment:mission_overlay was D_mission_overlay_8010AF6C
+gWaterCraftShadowParams = 0x8010AF78; // segment:mission_overlay was D_mission_overlay_8010AF78 was gWaterCraftPathParams
+gWaterCraftGunShotParams = 0x8010AFB0; // segment:mission_overlay was D_mission_overlay_8010AFB0
+gWaterCraftGun2ShotParams = 0x8010AFBC; // segment:mission_overlay was D_mission_overlay_8010AFBC
+gWaterCraftExplosionColor = 0x800A8304; // segment:mission_overlay was D_mission_overlay_800A8304
+gObjectPoolOpenBlocks = 0x8010C0D0; // segment:mission_overlay was D_mission_overlay_8010C0D0
+gObjectPoolFullBlocks = 0x8010C0D4; // segment:mission_overlay was D_mission_overlay_8010C0D4
+gActorType4NameMsg = 0x8010C480; // segment:mission_overlay was D_mission_overlay_8010C480
+gModelAnimationCache = 0x8010C4A0; // segment:mission_overlay was D_mission_overlay_8010C4A0
+gModelAnimationCacheNames = 0x8010C4A4; // segment:mission_overlay was D_mission_overlay_8010C4A4
+strAtAtGunAttachA = 0x800A6D60; // segment:mission_overlay was D_mission_overlay_800A6D60
+strAtAtBodyAttach = 0x800A6DCC; // segment:mission_overlay was D_mission_overlay_800A6DCC
+strAtAtHeadAttach = 0x800A6DD0; // segment:mission_overlay was D_mission_overlay_800A6DD0
+atAtExplosionColor = 0x800A6DE0; // segment:mission_overlay was D_mission_overlay_800A6DE0
+strAtAtNoItemName = 0x800A6ECC; // segment:mission_overlay was D_mission_overlay_800A6ECC
+atAtLodDistances = 0x8010A610; // segment:mission_overlay was D_mission_overlay_8010A610
+atAtLodDistancesAlt = 0x8010A614; // segment:mission_overlay was D_mission_overlay_8010A614
+atAtForwardAxis = 0x8010A618; // segment:mission_overlay was D_mission_overlay_8010A618
+atAtStepSoundTimes = 0x8010A630; // segment:mission_overlay was D_mission_overlay_8010A630
+atAtStepSoundKinds = 0x8010A654; // segment:mission_overlay was D_mission_overlay_8010A654
+atAtLegAttachPointNames = 0x8010A65C; // segment:mission_overlay was D_mission_overlay_8010A65C
+gTargetPlayerChanceByDifficulty = 0x8010B320; // segment:mission_overlay was D_mission_overlay_8010B320
+gTargetPlayerAltConeChanceByDifficulty = 0x8010B330; // segment:mission_overlay was D_mission_overlay_8010B330
+gRaycastNpcCategoryList = 0x8010B340; // segment:mission_overlay was D_mission_overlay_8010B340
+gEmitJitterPitch = 0x8010C470; // segment:mission_overlay was D_mission_overlay_8010C470
+gEmitJitterYaw = 0x8010C474; // segment:mission_overlay was D_mission_overlay_8010C474
+gAtStForwardAxis = 0x8010A68C; // segment:mission_overlay was D_mission_overlay_8010A68C
+gAtStWalkStepTimes = 0x8010A6A4; // segment:mission_overlay was D_mission_overlay_8010A6A4
+gAtStWalkStepSounds = 0x8010A6B8; // segment:mission_overlay was D_mission_overlay_8010A6B8
+gAtStStartStepTimes = 0x8010A6BC; // segment:mission_overlay was D_mission_overlay_8010A6BC
+gAtStStartStepSounds = 0x8010A6C4; // segment:mission_overlay was D_mission_overlay_8010A6C4
+gAtStStopStepTimes = 0x8010A6C8; // segment:mission_overlay was D_mission_overlay_8010A6C8
+gAtStStopStepSounds = 0x8010A6D8; // segment:mission_overlay was D_mission_overlay_8010A6D8
+gGroundTroopForwardAxis = 0x8010B0B0; // segment:mission_overlay was D_mission_overlay_8010B0B0
+gAtPtForwardAxis = 0x8010B16C; // segment:mission_overlay was D_mission_overlay_8010B16C
+gAtPtWalkStepTimes = 0x8010B184; // segment:mission_overlay was D_mission_overlay_8010B184
+gAtPtWalkStepSounds = 0x8010B198; // segment:mission_overlay was D_mission_overlay_8010B198
+gAtPtStartStepTimes = 0x8010B19C; // segment:mission_overlay was D_mission_overlay_8010B19C
+gAtPtStartStepSounds = 0x8010B1AC; // segment:mission_overlay was D_mission_overlay_8010B1AC
+gAtPtStopStepTimes = 0x8010B1B0; // segment:mission_overlay was D_mission_overlay_8010B1B0
+gAtPtStopStepSounds = 0x8010B1B8; // segment:mission_overlay was D_mission_overlay_8010B1B8
+gAtPtHitSpeechReadyTime = 0x8010C0C0; // segment:mission_overlay was D_mission_overlay_8010C0C0
+switchAtPtWalkAnim = 0x800EA470; // segment:mission_overlay was func_mission_overlay_800EA470
+strTransportAttachPointA = 0x800A7E28; // segment:mission_overlay was D_mission_overlay_800A7E28
+gGroundTransportLodDistances = 0x8010A960; // segment:mission_overlay was D_mission_overlay_8010A960
+gGroundTransportForwardAxis = 0x8010A964; // segment:mission_overlay was D_mission_overlay_8010A964
+gGroundTransportShadowParams = 0x8010A970; // segment:mission_overlay was D_mission_overlay_8010A970 was gGroundTransportPathParams
+gGroundTransportGunParams = 0x8010A9C4; // segment:mission_overlay was D_mission_overlay_8010A9C4
+gCombatTransportTwinGunParamsVal = 0x8010AA00; // segment:mission_overlay was D_mission_overlay_8010AA00
+gGroundTransportNextHitSpeechTime = 0x8010C0A0; // segment:mission_overlay was D_mission_overlay_8010C0A0
+updateGroundTransportTurretMatrices = 0x800DE4EC; // segment:mission_overlay was func_mission_overlay_800DE4EC
+strTrainAttachPointA = 0x800A7FB0; // segment:mission_overlay was D_mission_overlay_800A7FB0
+strTrainAttachPointB = 0x800A7FB8; // segment:mission_overlay was D_mission_overlay_800A7FB8
+strTrainAttachPointC = 0x800A7FC0; // segment:mission_overlay was D_mission_overlay_800A7FC0
+gTrainCarForwardAxis = 0x8010AB08; // segment:mission_overlay was D_mission_overlay_8010AB08
+gTrainCarShadowParams = 0x8010AB14; // segment:mission_overlay was D_mission_overlay_8010AB14 was gTrainCarPathParams
+gTrainCarGunParams = 0x8010ABA0; // segment:mission_overlay was D_mission_overlay_8010ABA0
+gTrainCarGunParamsGun1 = 0x8010ABAC; // segment:mission_overlay was D_mission_overlay_8010ABAC
+gRebelTrainLastHitSpeechTime = 0x8010C0B0; // segment:mission_overlay was D_mission_overlay_8010C0B0
+gImperialTrainLastHitSpeechTime = 0x8010C0B4; // segment:mission_overlay was D_mission_overlay_8010C0B4
+initWingmanFireCallback = 0x800D7974; // segment:mission_overlay was func_mission_overlay_800D7974
+gWingmanShotSpeeds = 0x8010A910; // segment:mission_overlay was D_mission_overlay_8010A910
+strWingmanAttachA = 0x800A781C; // segment:mission_overlay was D_mission_overlay_800A781C
+strWingmanAttachB = 0x800A7820; // segment:mission_overlay was D_mission_overlay_800A7820
+strWingmanAttachScnd = 0x800A7824; // segment:mission_overlay was D_mission_overlay_800A7824
+strWingmanAttachZb = 0x800A7834; // segment:mission_overlay was D_mission_overlay_800A7834
+strWingmanAttachA_B = 0x800A7844; // segment:mission_overlay was D_mission_overlay_800A7844
+strWingmanAttachAb = 0x800A7848; // segment:mission_overlay was D_mission_overlay_800A7848
+strWingmanAttachC_D = 0x800A784C; // segment:mission_overlay was D_mission_overlay_800A784C
+strTurretAttachA = 0x800A69A0; // segment:mission_overlay was D_mission_overlay_800A69A0
+gShuttleShotScaleA = 0x8010A850; // segment:mission_overlay was D_mission_overlay_8010A850
+gShuttleShotScaleB = 0x8010A85C; // segment:mission_overlay was D_mission_overlay_8010A85C
+gShuttleSecondaryShotScale = 0x8010A868; // segment:mission_overlay was D_mission_overlay_8010A868
+gTurretForwardAxis = 0x8010A5A0; // segment:mission_overlay was D_mission_overlay_8010A5A0
+gTurretAimHeightOffsets = 0x8010A5B8; // segment:mission_overlay was D_mission_overlay_8010A5B8
+gSpeechCooldownTimer = 0x801096B0; // segment:mission_overlay was D_mission_overlay_801096B0
+gLastSpeechClipId = 0x801096B4; // segment:mission_overlay was D_mission_overlay_801096B4
+gLowHealthWarningPending = 0x801096B8; // segment:mission_overlay was D_mission_overlay_801096B8
+rumblePatternLengths = 0x801096BC; // segment:mission_overlay was D_mission_overlay_801096BC
+rumblePatternStepCounts = 0x801096D8; // segment:mission_overlay was D_mission_overlay_801096D8
+rumblePatternFirstOnTimes = 0x801096F4; // segment:mission_overlay was D_mission_overlay_801096F4
+gOnceSpeechClipIds = 0x8010B740; // segment:mission_overlay was D_mission_overlay_8010B740
+gOnceSpeechClipPlayed = 0x8010B780; // segment:mission_overlay was D_mission_overlay_8010B780
+gFlightLimitMinX = 0x8010B790; // segment:mission_overlay was D_mission_overlay_8010B790
+gFlightLimitMaxX = 0x8010B794; // segment:mission_overlay was D_mission_overlay_8010B794
+gFlightLimitMinZ = 0x8010B798; // segment:mission_overlay was D_mission_overlay_8010B798
+gFlightLimitMaxZ = 0x8010B79C; // segment:mission_overlay was D_mission_overlay_8010B79C
+gFlightLimitMinY = 0x8010B7A0; // segment:mission_overlay was D_mission_overlay_8010B7A0
+gFlightLimitMaxY = 0x8010B7A4; // segment:mission_overlay was D_mission_overlay_8010B7A4
+rumblePatternOnTimes = 0x8010B7B0; // segment:mission_overlay was D_mission_overlay_8010B7B0
+rumblePatternOffTimes = 0x8010B9C0; // segment:mission_overlay was D_mission_overlay_8010B9C0
+gRumblePatterns = 0x8010BBD0; // segment:mission_overlay was D_mission_overlay_8010BBD0
+gGroundPitchBlend = 0x8010BC6C; // segment:mission_overlay was D_mission_overlay_8010BC6C
+gGroundRollBlend = 0x8010BC70; // segment:mission_overlay was D_mission_overlay_8010BC70
+gXwingSFoilsClosed = 0x8010BC80; // segment:mission_overlay was D_mission_overlay_8010BC80
+gXwingSFoilProgress = 0x8010BC90; // segment:mission_overlay was D_mission_overlay_8010BC90
+gXwingCraftAnimList = 0x801097BC; // segment:mission_overlay was D_mission_overlay_801097BC
+gAwingShotScale = 0x80109800; // segment:mission_overlay was D_mission_overlay_80109800
+gAwingCraftAnimList = 0x8010986C; // segment:mission_overlay was D_mission_overlay_8010986C
+gLockOnTargetCategories = 0x80109874; // segment:mission_overlay was D_mission_overlay_80109874
+gAwingCockpitBlasterOffsets = 0x80109880; // segment:mission_overlay was D_mission_overlay_80109880
+gAwingCockpitBlasterOffsetZ = 0x80109888; // segment:mission_overlay was D_mission_overlay_80109888
+gAwingUnitNegY = 0x80109898; // segment:mission_overlay was D_mission_overlay_80109898
+gAwingUnitX = 0x801098A4; // segment:mission_overlay was D_mission_overlay_801098A4
+gYwingShotScale = 0x801098B0; // segment:mission_overlay was D_mission_overlay_801098B0
+gYwingCraftAnimList = 0x801098DC; // segment:mission_overlay was D_mission_overlay_801098DC
+gYwingCockpitBlasterOffsets = 0x801098E4; // segment:mission_overlay was D_mission_overlay_801098E4
+gYwingUnitX = 0x801098FC; // segment:mission_overlay was D_mission_overlay_801098FC
+strYwingBlasterAttach = 0x800A5B9C; // segment:mission_overlay was D_mission_overlay_800A5B9C
+gVwingCraftAnimList = 0x8010996C; // segment:mission_overlay was D_mission_overlay_8010996C
+gVwingShotScale = 0x80109920; // segment:mission_overlay was D_mission_overlay_80109920
+gFalconBlasterAttachNames = 0x80109998; // segment:mission_overlay was D_mission_overlay_80109998
+gFalconCraftAnimList = 0x80109990; // segment:mission_overlay was D_mission_overlay_80109990
+strT16BlasterAttach = 0x800A6074; // segment:mission_overlay was D_mission_overlay_800A6074
+gT16CraftAnimList = 0x80109A40; // segment:mission_overlay was D_mission_overlay_80109A40
+strSnowSpeederCableAttach = 0x800A536C; // segment:mission_overlay was D_mission_overlay_800A536C
+gSnowSpeederShotScale = 0x80109640; // segment:mission_overlay was D_mission_overlay_80109640
+gSnowSpeederCraftAnimList = 0x8010964C; // segment:mission_overlay was D_mission_overlay_8010964C
+gSnowSpeederState = 0x8010B6D0; // segment:mission_overlay was D_mission_overlay_8010B6D0
+gTieInterceptorCraftAnimList = 0x801099BC; // segment:mission_overlay was D_mission_overlay_801099BC
+gNabooStarfighterCraftAnimList = 0x80109AAC; // segment:mission_overlay was D_mission_overlay_80109AAC
+missionObjectiveSpeechIds = 0x80109D80; // segment:mission_overlay was D_mission_overlay_80109D80
+gDemoSavedSettingsFlags0 = 0x8010BCA4; // segment:mission_overlay was D_mission_overlay_8010BCA4
+gDemoSavedSettingsFlags1 = 0x8010BCA8; // segment:mission_overlay was D_mission_overlay_8010BCA8
+gDemoSavedControllerSetting = 0x8010BCAC; // segment:mission_overlay was D_mission_overlay_8010BCAC
+gDemoSavedVolumes = 0x8010BCB0; // segment:mission_overlay was D_mission_overlay_8010BCB0
+gControllerCountdowns = 0x8010BDF8; // segment:mission_overlay was D_mission_overlay_8010BDF8
+gButtonHoldTime = 0x8010BEA8; // segment:mission_overlay was D_mission_overlay_8010BEA8
+gPressOnlyButtonMask = 0x8010BFA8; // segment:mission_overlay was D_mission_overlay_8010BFA8
+gHudNpcSlot = 0x8010BFD0; // segment:mission_overlay was D_mission_overlay_8010BFD0
+gHudFadeColor = 0x8010BFD8; // segment:mission_overlay was D_mission_overlay_8010BFD8
+gHudOpacity = 0x8010BFDC; // segment:mission_overlay was D_mission_overlay_8010BFDC
+loadDemoPlayback = 0x800BF408; // segment:mission_overlay was func_mission_overlay_800BF408
+targetingHudTextureNames = 0x8010B424; // segment:mission_overlay was D_mission_overlay_8010B424
+lockMarkerPixelAnchors = 0x8010B3F0; // segment:mission_overlay was D_mission_overlay_8010B3F0
+lockMarkerOffsets = 0x8010B3FC; // segment:mission_overlay was D_mission_overlay_8010B3FC
+seekerTargetCategories = 0x8010B4B4; // segment:mission_overlay was D_mission_overlay_8010B4B4
+missileSpeeds = 0x8010B44C; // segment:mission_overlay was D_mission_overlay_8010B44C
+missileStrengthScales = 0x8010B454; // segment:mission_overlay was D_mission_overlay_8010B454
+torpedoSpeeds = 0x8010B45C; // segment:mission_overlay was D_mission_overlay_8010B45C
+torpedoStrengthScales = 0x8010B464; // segment:mission_overlay was D_mission_overlay_8010B464
+seekerMissileMaxSpeeds = 0x8010B46C; // segment:mission_overlay was D_mission_overlay_8010B46C
+seekerMissileTurnRates = 0x8010B474; // segment:mission_overlay was D_mission_overlay_8010B474
+seekerMissileStrengthScales = 0x8010B47C; // segment:mission_overlay was D_mission_overlay_8010B47C
+seekerTorpedoMaxSpeeds = 0x8010B484; // segment:mission_overlay was D_mission_overlay_8010B484
+seekerTorpedoTurnRates = 0x8010B48C; // segment:mission_overlay was D_mission_overlay_8010B48C
+seekerTorpedoStrengthScales = 0x8010B494; // segment:mission_overlay was D_mission_overlay_8010B494
+clusterMissileSpeeds = 0x8010B49C; // segment:mission_overlay was D_mission_overlay_8010B49C
+clusterMissileStrengthScales = 0x8010B4A4; // segment:mission_overlay was D_mission_overlay_8010B4A4
+bombStrengthScales = 0x8010B4AC; // segment:mission_overlay was D_mission_overlay_8010B4AC
+radarBlipCategoryColors = 0x80109FE4; // segment:mission_overlay was D_mission_overlay_80109FE4
+gRadarNearbyNpcCounts = 0x8010BFF0; // segment:mission_overlay was D_mission_overlay_8010BFF0
+gRadarNearbyNpcRadius = 0x80109FE0; // segment:mission_overlay was D_mission_overlay_80109FE0
+gRadarObjectiveMarkers = 0x8010C000; // segment:mission_overlay was D_mission_overlay_8010C000
+gRadarObjectiveMarkerCount = 0x8010C080; // segment:mission_overlay was D_mission_overlay_8010C080
+craftCollisionNpcCategories = 0x8010B4EC; // segment:mission_overlay was D_mission_overlay_8010B4EC
+musicSongTable = 0x8010B1C0; // segment:mission_overlay was D_mission_overlay_8010B1C0
+levelMusicSongIds = 0x8010B2EC; // segment:mission_overlay was D_mission_overlay_8010B2EC
+gMusicCurrentSong = 0x8010C0E0; // segment:mission_overlay was D_mission_overlay_8010C0E0
+gMusicRequestedSong = 0x8010C110; // segment:mission_overlay was D_mission_overlay_8010C110
+gMusicPendingSong = 0x8010C140; // segment:mission_overlay was D_mission_overlay_8010C140
+gMusicZoneSong = 0x8010C170; // segment:mission_overlay was D_mission_overlay_8010C170
+gMusicLevelSong = 0x8010C1A0; // segment:mission_overlay was D_mission_overlay_8010C1A0
+gMusicQueuedLevelSong = 0x8010C1D0; // segment:mission_overlay was D_mission_overlay_8010C1D0
+gMusicCueSong = 0x8010C200; // segment:mission_overlay was D_mission_overlay_8010C200
+gMusicZoneParams = 0x8010C230; // segment:mission_overlay was D_mission_overlay_8010C230
+gMusicLevelParams = 0x8010C430; // segment:mission_overlay was D_mission_overlay_8010C430
+gMusicLevelCondSong = 0x8010C452; // segment:mission_overlay was D_mission_overlay_8010C452
+gMusicSwitchInProgress = 0x8010C260; // segment:mission_overlay was D_mission_overlay_8010C260
+gMusicSwitchIsFadeOut = 0x8010C261; // segment:mission_overlay was D_mission_overlay_8010C261
+gMusicChangeRequested = 0x8010C262; // segment:mission_overlay was D_mission_overlay_8010C262
+gMusicHasCurrentSong = 0x8010C263; // segment:mission_overlay was D_mission_overlay_8010C263
+gMusicCuePlaying = 0x8010C264; // segment:mission_overlay was D_mission_overlay_8010C264
+gMusicCueStarting = 0x8010C265; // segment:mission_overlay was D_mission_overlay_8010C265
+gMusicCueFinished = 0x8010C266; // segment:mission_overlay was D_mission_overlay_8010C266
+gMusicZoneChangePending = 0x8010C267; // segment:mission_overlay was D_mission_overlay_8010C267
+gMusicCueRequested = 0x8010C268; // segment:mission_overlay was D_mission_overlay_8010C268
+gMusicLevelSongChangePending = 0x8010C269; // segment:mission_overlay was D_mission_overlay_8010C269
+gMusicSongSlots = 0x8010C270; // segment:mission_overlay was D_mission_overlay_8010C270
+gMusicSongSlotCount = 0x8010C2F0; // segment:mission_overlay was D_mission_overlay_8010C2F0
+gMusicCondActive = 0x8010C2F1; // segment:mission_overlay was D_mission_overlay_8010C2F1
+gMusicCondMet = 0x8010C2F2; // segment:mission_overlay was D_mission_overlay_8010C2F2
+gMusicCondMetPrev = 0x8010C2F3; // segment:mission_overlay was D_mission_overlay_8010C2F3
+gMusicCondChanged = 0x8010C2F4; // segment:mission_overlay was D_mission_overlay_8010C2F4
+gMusicCondBoolIndex = 0x8010C2F5; // segment:mission_overlay was D_mission_overlay_8010C2F5
+gMusicCondBoolValue = 0x8010C2F6; // segment:mission_overlay was D_mission_overlay_8010C2F6
+gMusicCondCountIndex = 0x8010C2F7; // segment:mission_overlay was D_mission_overlay_8010C2F7
+gMusicCondCountThreshold = 0x8010C2F8; // segment:mission_overlay was D_mission_overlay_8010C2F8
+gMusicTimerSwitchActive = 0x8010C2FC; // segment:mission_overlay was D_mission_overlay_8010C2FC
+gMusicTimerElapsed = 0x8010C300; // segment:mission_overlay was D_mission_overlay_8010C300
+gMusicTimerDuration = 0x8010C304; // segment:mission_overlay was D_mission_overlay_8010C304
+gMusicCounterSwitchActive = 0x8010C2FD; // segment:mission_overlay was D_mission_overlay_8010C2FD
+gMusicCounterSwitchTarget = 0x8010C308; // segment:mission_overlay was D_mission_overlay_8010C308
+gMusicCounterSwitchBase = 0x8010C30C; // segment:mission_overlay was D_mission_overlay_8010C30C
+gMusicZoneStackDepth = 0x8010C310; // segment:mission_overlay was D_mission_overlay_8010C310
+gMusicZoneStack = 0x8010C320; // segment:mission_overlay was D_mission_overlay_8010C320
+gMusicBaseSong = 0x8010C400; // segment:mission_overlay was D_mission_overlay_8010C400
+gMusicLevelSongStarted = 0x8010C424; // segment:mission_overlay was D_mission_overlay_8010C424
+gTowCableState = 0x8010B6E8; // segment:mission_overlay was D_mission_overlay_8010B6E8
+gTowCableAttachId = 0x8010B738; // segment:mission_overlay was D_mission_overlay_8010B738
+strTowCablePath = 0x800A53E0; // segment:mission_overlay was D_mission_overlay_800A53E0
+strTowCableObject = 0x800A53F8; // segment:mission_overlay was D_mission_overlay_800A53F8
+playerCraftCockpitHobNames = 0x8010A0FC; // segment:mission_overlay was D_mission_overlay_8010A0FC
+missionEventHandlers = 0x8010B350; // segment:mission_overlay was D_mission_overlay_8010B350
+gMissionEventRequests = 0x8010C9E0; // segment:mission_overlay was D_mission_overlay_8010C9E0
+gMissionMode = 0x8010CA20; // segment:mission_overlay was D_mission_overlay_8010CA20
+gMissionModeTimer = 0x8010C9EC; // segment:mission_overlay was D_mission_overlay_8010C9EC
+gMissionModeStep = 0x8010C9F0; // segment:mission_overlay was D_mission_overlay_8010C9F0
+gBlackFramesLeft = 0x8010C9E8; // segment:mission_overlay was D_mission_overlay_8010C9E8
+gDyingPlayerIndex = 0x8010CA18; // segment:mission_overlay was D_mission_overlay_8010CA18
+tickMissionModeExitFade = 0x800FBBA8; // segment:mission_overlay was func_mission_overlay_800FBBA8
+tickMissionModeRespawn = 0x800FBC4C; // segment:mission_overlay was func_mission_overlay_800FBC4C
+gLv0IntroStep1Done = 0x8010B690; // segment:mission_overlay was D_mission_overlay_8010B690
+gLv0ProbeDroidWarningPlayed = 0x8010B694; // segment:mission_overlay was D_mission_overlay_8010B694
+gLv0FirstObjectivesShown = 0x8010B698; // segment:mission_overlay was D_mission_overlay_8010B698
+gLv0ProtectFarmersVoicePlayed = 0x8010B69C; // segment:mission_overlay was D_mission_overlay_8010B69C
+gLv1MissionEnded = 0x8010D040; // segment:mission_overlay was D_mission_overlay_8010D040
+gLv2NonnahAttackBooleans = 0x8010B6C0; // segment:mission_overlay was D_mission_overlay_8010B6C0
+gLv2Site1CameraCutDone = 0x8010B6C4; // segment:mission_overlay was D_mission_overlay_8010B6C4
+gLv2Site2CameraCutDone = 0x8010B6C8; // segment:mission_overlay was D_mission_overlay_8010B6C8
+gLv2Site3CameraCutDone = 0x8010B6CC; // segment:mission_overlay was D_mission_overlay_8010B6CC
+gLv3MissionFailed = 0x8010D050; // segment:mission_overlay was D_mission_overlay_8010D050
+gLv3FriendliesLost = 0x8010D054; // segment:mission_overlay was D_mission_overlay_8010D054
+gLv4Objective3Done = 0x8010D060; // segment:mission_overlay was D_mission_overlay_8010D060
+gLv4KasanMoorWarningPlayed = 0x8010D064; // segment:mission_overlay was D_mission_overlay_8010D064
+gLv4ImClearVoicePlayed = 0x8010D068; // segment:mission_overlay was D_mission_overlay_8010D068
+gLv4CoverCallArmed = 0x8010D06C; // segment:mission_overlay was D_mission_overlay_8010D06C
+gLv4YWingUnoDamageArmed = 0x8010D070; // segment:mission_overlay was D_mission_overlay_8010D070
+gLv4ShuttleFailureTriggered = 0x8010D074; // segment:mission_overlay was D_mission_overlay_8010D074
+gLv4YWingDosDamageQueued = 0x8010D078; // segment:mission_overlay was D_mission_overlay_8010D078
+gLv4YWingTresDamageQueued = 0x8010D07C; // segment:mission_overlay was D_mission_overlay_8010D07C
+gLv5MissionFailed = 0x8010D080; // segment:mission_overlay was D_mission_overlay_8010D080
+gLv5MissionComplete = 0x8010D084; // segment:mission_overlay was D_mission_overlay_8010D084
+lv0_setCount73ToSix = 0x80101934; // segment:mission_overlay was func_mission_overlay_80101934
+lv1_playWheresOurCoverVoice = 0x80101AD8; // segment:mission_overlay was func_mission_overlay_80101AD8
+lv1_announceConvoyStart = 0x80101AF8; // segment:mission_overlay was func_mission_overlay_80101AF8
+lv1_playGoodShootingVoice = 0x80101B34; // segment:mission_overlay was func_mission_overlay_80101B34
+lv1_playStayWithConvoyVoice = 0x80101B54; // segment:mission_overlay was func_mission_overlay_80101B54
+lv1_playWatchForFightersVoice = 0x80101B74; // segment:mission_overlay was func_mission_overlay_80101B74
+lv1_playConvoyFailingVoice = 0x80101B98; // segment:mission_overlay was func_mission_overlay_80101B98
+lv1_playGoodShootingAndStayVoices = 0x80101BB8; // segment:mission_overlay was func_mission_overlay_80101BB8
+lv2_playTiesIncomingVoice = 0x801026CC; // segment:mission_overlay was func_mission_overlay_801026CC
+lv2_playProtectCrewVoiceSite1 = 0x801026EC; // segment:mission_overlay was func_mission_overlay_801026EC
+lv2_playProtectCrewVoiceSite2 = 0x8010270C; // segment:mission_overlay was func_mission_overlay_8010270C
+lv2_playProtectCrewVoiceSite3 = 0x8010272C; // segment:mission_overlay was func_mission_overlay_8010272C
+lv2_playTakeOutTanksVoice1 = 0x8010274C; // segment:mission_overlay was func_mission_overlay_8010274C
+lv2_playTakeOutTanksVoice2 = 0x8010276C; // segment:mission_overlay was func_mission_overlay_8010276C
+lv2_playTakeOutTanksVoice3 = 0x8010278C; // segment:mission_overlay was func_mission_overlay_8010278C
+lv2_playKeepSearchingVoiceSite1 = 0x801027AC; // segment:mission_overlay was func_mission_overlay_801027AC
+lv2_playKeepSearchingVoiceSite2 = 0x801027F0; // segment:mission_overlay was func_mission_overlay_801027F0
+lv2_playKeepSearchingVoiceSite3 = 0x80102834; // segment:mission_overlay was func_mission_overlay_80102834
+lv2_announceNonnahUnderAttack1 = 0x80102878; // segment:mission_overlay was func_mission_overlay_80102878
+lv2_announceNonnahUnderAttack2 = 0x801028B0; // segment:mission_overlay was func_mission_overlay_801028B0
+lv2_announceNonnahUnderAttack3 = 0x801028F4; // segment:mission_overlay was func_mission_overlay_801028F4
+lv2_queueInboundFightersCamera04 = 0x80102938; // segment:mission_overlay was func_mission_overlay_80102938
+lv2_showInboundFightersCamera04 = 0x8010295C; // segment:mission_overlay was func_mission_overlay_8010295C
+lv2_queueInboundFightersCamera05 = 0x8010299C; // segment:mission_overlay was func_mission_overlay_8010299C
+lv2_showInboundFightersCamera05 = 0x801029C0; // segment:mission_overlay was func_mission_overlay_801029C0
+lv2_queueInboundFightersCamera06 = 0x80102A00; // segment:mission_overlay was func_mission_overlay_80102A00
+lv2_showInboundFightersCamera06 = 0x80102A24; // segment:mission_overlay was func_mission_overlay_80102A24
+lv3_playHanSoloArrival = 0x80102E50; // segment:mission_overlay was func_mission_overlay_80102E50
+lv3_queueCityUnderAttack = 0x80102F34; // segment:mission_overlay was func_mission_overlay_80102F34
+lv3_startCityUnderAttack = 0x80102F58; // segment:mission_overlay was func_mission_overlay_80102F58
+lv3_clearBoolean6 = 0x80102FF0; // segment:mission_overlay was func_mission_overlay_80102FF0
+lv3_playFormUpVoice = 0x80103010; // segment:mission_overlay was func_mission_overlay_80103010
+lv3_revealObjective1 = 0x8010304C; // segment:mission_overlay was func_mission_overlay_8010304C
+lv3_playProbeDroidsVoice = 0x801030B8; // segment:mission_overlay was func_mission_overlay_801030B8
+lv3_playTechCenterVoice = 0x801030F0; // segment:mission_overlay was func_mission_overlay_801030F0
+lv3_playBombersIncomingVoice = 0x80103110; // segment:mission_overlay was func_mission_overlay_80103110
+lv3_queueMadineCall = 0x8010313C; // segment:mission_overlay was func_mission_overlay_8010313C
+lv3_playMadineCall = 0x80103160; // segment:mission_overlay was func_mission_overlay_80103160
+lv3_showMadineCamera = 0x801031C4; // segment:mission_overlay was func_mission_overlay_801031C4
+lv3_triggerSoundCue5 = 0x8010322C; // segment:mission_overlay was func_mission_overlay_8010322C
+lv3_setBoolean1F = 0x80103248; // segment:mission_overlay was func_mission_overlay_80103248
+lv3_setBoolean10 = 0x80103268; // segment:mission_overlay was func_mission_overlay_80103268
+lv3_setBoolean9ClearBoolean8 = 0x80103288; // segment:mission_overlay was func_mission_overlay_80103288
+lv3_playMoreBombersVoice = 0x801032B4; // segment:mission_overlay was func_mission_overlay_801032B4
+lv3_playEvacuateTowersVoice = 0x801032F0; // segment:mission_overlay was func_mission_overlay_801032F0
+lv3_setBoolean11 = 0x80103340; // segment:mission_overlay was func_mission_overlay_80103340
+lv3_queueScoutWalkerAlert = 0x80103360; // segment:mission_overlay was func_mission_overlay_80103360
+lv3_showScoutWalkerAlert = 0x80103384; // segment:mission_overlay was func_mission_overlay_80103384
+lv3_announceMadineShuttle = 0x801033EC; // segment:mission_overlay was func_mission_overlay_801033EC
+lv3_playTorpedoUpgradeVoice = 0x80103424; // segment:mission_overlay was func_mission_overlay_80103424
+lv3_playWalkerApproachVoice = 0x80103444; // segment:mission_overlay was func_mission_overlay_80103444
+lv3_playTowCableHintVoice = 0x80103464; // segment:mission_overlay was func_mission_overlay_80103464
+lv3_damageGovtBuilding1 = 0x8010349C; // segment:mission_overlay was func_mission_overlay_8010349C
+lv3_damageTechCenter = 0x801034C0; // segment:mission_overlay was func_mission_overlay_801034C0
+lv3_damageGovtBuilding2 = 0x801034E4; // segment:mission_overlay was func_mission_overlay_801034E4
+lv3_clearBoolean6F = 0x80103508; // segment:mission_overlay was func_mission_overlay_80103508
+lv4_playOneDownVoice = 0x80103994; // segment:mission_overlay was func_mission_overlay_80103994
+lv4_playFirstYWingLostVoice = 0x801039B0; // segment:mission_overlay was func_mission_overlay_801039B0
+lv4_playSecondYWingLostVoice = 0x80103A00; // segment:mission_overlay was func_mission_overlay_80103A00
+lv4_playGoldSquadronLostVoice = 0x80103A50; // segment:mission_overlay was func_mission_overlay_80103A50
+lv4_playGoodWorkVoice = 0x80103A70; // segment:mission_overlay was func_mission_overlay_80103A70
+lv4_playNiceShotVoice = 0x80103A90; // segment:mission_overlay was func_mission_overlay_80103A90
+lv4_startInterceptorCutscene = 0x80103AB0; // segment:mission_overlay was func_mission_overlay_80103AB0
+lv4_sendYWingsTowardIntercity = 0x80103B34; // segment:mission_overlay was func_mission_overlay_80103B34
+lv4_damageCutsceneTies = 0x80103B88; // segment:mission_overlay was func_mission_overlay_80103B88
+lv4_completeObjective3 = 0x80103BBC; // segment:mission_overlay was func_mission_overlay_80103BBC
+lv4_playBombUpgradeVoice = 0x80103BF0; // segment:mission_overlay was func_mission_overlay_80103BF0
+lv4_playAttackSpeedVoice = 0x80103C10; // segment:mission_overlay was func_mission_overlay_80103C10
+lv4_armYWingUnoDamage = 0x80103C30; // segment:mission_overlay was func_mission_overlay_80103C30
+lv4_armCoverCall = 0x80103C40; // segment:mission_overlay was func_mission_overlay_80103C40
+lv4_damageYWingUno = 0x80103C50; // segment:mission_overlay was func_mission_overlay_80103C50
+lv4_damageYWingDos = 0x80103C74; // segment:mission_overlay was func_mission_overlay_80103C74
+lv4_damageYWingTres = 0x80103C98; // segment:mission_overlay was func_mission_overlay_80103C98
+lv5_startShieldDownSequence = 0x80103E5C; // segment:mission_overlay was func_mission_overlay_80103E5C
+lv5_playCoverCallVoice1 = 0x80103F4C; // segment:mission_overlay was func_mission_overlay_80103F4C
+lv5_playCoverCallVoice2 = 0x80103F68; // segment:mission_overlay was func_mission_overlay_80103F68
+lv5_playNotGonnaWorkVoice = 0x80103F88; // segment:mission_overlay was func_mission_overlay_80103F88
+lv5_playGoodShootingVoice = 0x80103FA8; // segment:mission_overlay was func_mission_overlay_80103FA8
+lv5_playShieldGeneratorVoice = 0x80103FC8; // segment:mission_overlay was func_mission_overlay_80103FC8
+lv5_playKasanTrapDialogue = 0x80104030; // segment:mission_overlay was func_mission_overlay_80104030
+lv5_playBaseShieldVoice = 0x80104080; // segment:mission_overlay was func_mission_overlay_80104080
+lv5_playShieldUpgradeVoice = 0x801040B0; // segment:mission_overlay was func_mission_overlay_801040B0
+lv5_playStayLowVoice = 0x801040D0; // segment:mission_overlay was func_mission_overlay_801040D0
+lv5_setLevelStateByte0 = 0x801040F0; // segment:mission_overlay was func_mission_overlay_801040F0
+lv6_playScannersFirstVoice = 0x8010444C; // segment:mission_overlay was func_mission_overlay_8010444C
+lv6_playNearScannersVoice = 0x8010447C; // segment:mission_overlay was func_mission_overlay_8010447C
+lv6_playBombUpgradeVoice = 0x80104498; // segment:mission_overlay was func_mission_overlay_80104498
+lv6_playLevelSettingsMusic = 0x801044B4; // segment:mission_overlay was func_mission_overlay_801044B4
+gLv7Cam2Played = 0x8010D098; // segment:mission_overlay was D_mission_overlay_8010D098
+gLv7Cam1Played = 0x8010D090; // segment:mission_overlay was D_mission_overlay_8010D090
+gLv7Cam1cPlayed = 0x8010D094; // segment:mission_overlay was D_mission_overlay_8010D094
+gLv7ShuttleCamPlayed = 0x8010D09C; // segment:mission_overlay was D_mission_overlay_8010D09C
+gLv7WedgeCamPlayed = 0x8010D0A0; // segment:mission_overlay was D_mission_overlay_8010D0A0
+gLv8TrainEngineReached = 0x8010D0B0; // segment:mission_overlay was D_mission_overlay_8010D0B0
+gLv8ImpTrans2Reached = 0x8010D0B4; // segment:mission_overlay was D_mission_overlay_8010D0B4
+gLv8FailureTriggered = 0x8010D0B8; // segment:mission_overlay was D_mission_overlay_8010D0B8
+gLv8VictoryTriggered = 0x8010D0BC; // segment:mission_overlay was D_mission_overlay_8010D0BC
+gLv8CargoMusicActive = 0x8010D0C0; // segment:mission_overlay was D_mission_overlay_8010D0C0
+gLv8CargoMusicEnabled = 0x8010D0C4; // segment:mission_overlay was D_mission_overlay_8010D0C4
+gLv8CargoMusicHoldTimer = 0x8010D0C8; // segment:mission_overlay was D_mission_overlay_8010D0C8
+lv8_updateCargoMusic = 0x80104CCC; // segment:mission_overlay was func_mission_overlay_80104CCC
+lv8_speedUpTrainEngine = 0x80104F1C; // segment:mission_overlay was func_mission_overlay_80104F1C
+lv8_resetCargoMusicState = 0x80104F6C; // segment:mission_overlay was func_mission_overlay_80104F6C
+gLv9FailureTriggered = 0x8010D0D0; // segment:mission_overlay was D_mission_overlay_8010D0D0
+gLv9EvacShuttleBelow35Warned = 0x8010D0D4; // segment:mission_overlay was D_mission_overlay_8010D0D4
+gLv9EvacShuttleBelow15Warned = 0x8010D0D8; // segment:mission_overlay was D_mission_overlay_8010D0D8
+gLv9EvacShuttleBelow2Warned = 0x8010D0DC; // segment:mission_overlay was D_mission_overlay_8010D0DC
+gLv9FriendliesLost = 0x8010D0E0; // segment:mission_overlay was D_mission_overlay_8010D0E0
+lv9_startGenCamera = 0x80105464; // segment:mission_overlay was func_mission_overlay_80105464
+lv9_tryScheduleGenCamera = 0x801053EC; // segment:mission_overlay was func_mission_overlay_801053EC
+lv9_delayGenCameraCheck = 0x801053C8; // segment:mission_overlay was func_mission_overlay_801053C8
+lv9_tryCompleteObjective2 = 0x801054C0; // segment:mission_overlay was func_mission_overlay_801054C0
+lv9_delayObjective2Check = 0x8010549C; // segment:mission_overlay was func_mission_overlay_8010549C
+gLvBShuttleMusicState = 0x8010D0F4; // segment:mission_overlay was D_mission_overlay_8010D0F4
+gLvBBaseMusicTrack = 0x8010D0F8; // segment:mission_overlay was D_mission_overlay_8010D0F8
+gLvBMusicTrack = 0x8010D0FC; // segment:mission_overlay was D_mission_overlay_8010D0FC
+gLvBMusicHoldTimer = 0x8010D100; // segment:mission_overlay was D_mission_overlay_8010D100
+gLvBFirstGoalDone = 0x8010D10C; // segment:mission_overlay was D_mission_overlay_8010D10C
+gLvBShuttleGoalFirst = 0x8010D104; // segment:mission_overlay was D_mission_overlay_8010D104
+gLvBGoal7CFirst = 0x8010D108; // segment:mission_overlay was D_mission_overlay_8010D108
+gLvBFacilityCamPlayed = 0x8010D110; // segment:mission_overlay was D_mission_overlay_8010D110
+gLvBIntroSpeechPlayed = 0x8010D114; // segment:mission_overlay was D_mission_overlay_8010D114
+gLvBObjective3Completed = 0x8010D11C; // segment:mission_overlay was D_mission_overlay_8010D11C
+gLvBAtPtReached = 0x8010D128; // segment:mission_overlay was D_mission_overlay_8010D128
+gLvBSpeechCooldownActive = 0x8010D134; // segment:mission_overlay was D_mission_overlay_8010D134
+lvb_updateMusicTrack = 0x8010695C; // segment:mission_overlay was func_mission_overlay_8010695C
+gLvCTrainMusicHoldTimer = 0x8010D140; // segment:mission_overlay was D_mission_overlay_8010D140
+gLvCTrainMusicActive = 0x8010D144; // segment:mission_overlay was D_mission_overlay_8010D144
+gLvCTrainMusicEnabled = 0x8010D148; // segment:mission_overlay was D_mission_overlay_8010D148
+gLvDShieldDownTriggered = 0x8010D150; // segment:mission_overlay was D_mission_overlay_8010D150
+gLvEDialogueBusy = 0x8010D160; // segment:mission_overlay was D_mission_overlay_8010D160
+gLvEIntroLinePlayed = 0x8010D164; // segment:mission_overlay was D_mission_overlay_8010D164
+gLvEClusterSeekerLinePlayed = 0x8010D168; // segment:mission_overlay was D_mission_overlay_8010D168
+gLvEBactaLoss2LinePlayed = 0x8010D16C; // segment:mission_overlay was D_mission_overlay_8010D16C
+gLvEBactaLoss7LinePlayed = 0x8010D170; // segment:mission_overlay was D_mission_overlay_8010D170
+gLvEBactaLoss10LinePlayed = 0x8010D174; // segment:mission_overlay was D_mission_overlay_8010D174
+gLvECivilianLossLinePlayed = 0x8010D178; // segment:mission_overlay was D_mission_overlay_8010D178
+gLvESeerdonArrivalPlayed = 0x8010D17C; // segment:mission_overlay was D_mission_overlay_8010D17C
+gLvESeerdonTauntPlayed = 0x8010D180; // segment:mission_overlay was D_mission_overlay_8010D180
+gLvESeerdonHealthLine1Played = 0x8010D184; // segment:mission_overlay was D_mission_overlay_8010D184
+gLvESeerdonHealthLine2Played = 0x8010D188; // segment:mission_overlay was D_mission_overlay_8010D188
+gLvESeerdonHealthLine3Played = 0x8010D18C; // segment:mission_overlay was D_mission_overlay_8010D18C
+gLvESeerdonHealthLine4Played = 0x8010D190; // segment:mission_overlay was D_mission_overlay_8010D190
+gLvESeerdonHealthLine5Played = 0x8010D194; // segment:mission_overlay was D_mission_overlay_8010D194
+gLvEObjective3Completed = 0x8010D198; // segment:mission_overlay was D_mission_overlay_8010D198
+gLvFMusicTrack = 0x8010D1A0; // segment:mission_overlay was D_mission_overlay_8010D1A0
+gLvFMusicHoldTimer = 0x8010D1A4; // segment:mission_overlay was D_mission_overlay_8010D1A4
+gLvFMissionEnded = 0x8010D1A8; // segment:mission_overlay was D_mission_overlay_8010D1A8
+gLvFShieldHintPlayed = 0x8010D1AC; // segment:mission_overlay was D_mission_overlay_8010D1AC
+gLvFDevastatorsStoppedPlayed = 0x8010D1B0; // segment:mission_overlay was D_mission_overlay_8010D1B0
+gLvGRouteMusicTrack = 0x8010D1C0; // segment:mission_overlay was D_mission_overlay_8010D1C0
+gLvGEndCuePlayed = 0x8010D1C4; // segment:mission_overlay was D_mission_overlay_8010D1C4
+gLvGIntroPlayed = 0x8010D1C8; // segment:mission_overlay was D_mission_overlay_8010D1C8
+gLvGRaceDecided = 0x8010D1CC; // segment:mission_overlay was D_mission_overlay_8010D1CC
+gLvGReverseWarned = 0x8010D1D0; // segment:mission_overlay was D_mission_overlay_8010D1D0
+gLvIMusicTrack = 0x8010D1E0; // segment:mission_overlay was D_mission_overlay_8010D1E0
+gLvIMissionFailed = 0x8010D1E4; // segment:mission_overlay was D_mission_overlay_8010D1E4
+gLvIRogueTenCallDone = 0x8010D1E8; // segment:mission_overlay was D_mission_overlay_8010D1E8
+gLvIMissionWon = 0x8010D1EC; // segment:mission_overlay was D_mission_overlay_8010D1EC
+gLvKMissionEnded = 0x8010D1F0; // segment:mission_overlay was D_mission_overlay_8010D1F0
+lvc_updateTrainMusic = 0x80106E94; // segment:mission_overlay was func_mission_overlay_80106E94
+lvc_playTrainUnderAttackDialogue = 0x80106F80; // segment:mission_overlay was func_mission_overlay_80106F80
+lvc_playTrainDamagedDialogue = 0x80106FC4; // segment:mission_overlay was func_mission_overlay_80106FC4
+lvc_scheduleSeerdonBlockadeCutscene = 0x80106FF4; // segment:mission_overlay was func_mission_overlay_80106FF4
+lvc_playSeerdonBlockadeCutscene = 0x80107018; // segment:mission_overlay was func_mission_overlay_80107018
+lvc_scheduleAtStCameraCutscene = 0x80107070; // segment:mission_overlay was func_mission_overlay_80107070
+lvc_playAtStCameraCutscene = 0x80107094; // segment:mission_overlay was func_mission_overlay_80107094
+lvc_scheduleBomberWarningCutscene = 0x801070C8; // segment:mission_overlay was func_mission_overlay_801070C8
+lvc_playBomberWarningCutscene = 0x801070F0; // segment:mission_overlay was func_mission_overlay_801070F0
+lvc_playInboundFightersDialogue = 0x80107124; // segment:mission_overlay was func_mission_overlay_80107124
+lvc_stopTrainAndCompleteObjective = 0x8010715C; // segment:mission_overlay was func_mission_overlay_8010715C
+lvc_playEnemyFightersDialogue = 0x80107190; // segment:mission_overlay was func_mission_overlay_80107190
+lvc_playAdvancedBombsFoundLine = 0x801071C8; // segment:mission_overlay was func_mission_overlay_801071C8
+lvd_playFirstTargetDownLine = 0x80107338; // segment:mission_overlay was func_mission_overlay_80107338
+lvd_playSeekerTorpedoesFoundLine = 0x80107354; // segment:mission_overlay was func_mission_overlay_80107354
+lvf_updateDevastatorMusic = 0x80108260; // segment:mission_overlay was func_mission_overlay_80108260
+lvf_playFirstDevastatorDownLine = 0x80108388; // segment:mission_overlay was func_mission_overlay_80108388
+lvf_playSecondDevastatorDownLine = 0x801083B0; // segment:mission_overlay was func_mission_overlay_801083B0
+lvf_playAnotherVictoryLine = 0x801083D8; // segment:mission_overlay was func_mission_overlay_801083D8
+lvf_playLegJetsHintDialogue = 0x801083F4; // segment:mission_overlay was func_mission_overlay_801083F4
+lvf_playDevastatorsNearCityLine = 0x8010842C; // segment:mission_overlay was func_mission_overlay_8010842C
+lvf_playWeaponsMalfunctionLine = 0x80108448; // segment:mission_overlay was func_mission_overlay_80108448
+lvf_playInboundFightersLine = 0x80108468; // segment:mission_overlay was func_mission_overlay_80108468
+lvf_clearMusicHoldTimer = 0x80108488; // segment:mission_overlay was func_mission_overlay_80108488
+lvg_clearReverseWarning = 0x80108A64; // segment:mission_overlay was func_mission_overlay_80108A64
+lvg_updateRouteMusicAndEndCue = 0x80108A70; // segment:mission_overlay was func_mission_overlay_80108A70
+lvh_playFalconArrivalCutscene = 0x80108C98; // segment:mission_overlay was func_mission_overlay_80108C98
+lvh_playDeathStarApproachDialogue = 0x80108D1C; // segment:mission_overlay was func_mission_overlay_80108D1C
+lvh_playWingmanHitDialogue = 0x80108D6C; // segment:mission_overlay was func_mission_overlay_80108D6C
+lvh_playMoreFightersDialogue = 0x80108D98; // segment:mission_overlay was func_mission_overlay_80108D98
+lvh_playIncomingTiesDialogue = 0x80108DC4; // segment:mission_overlay was func_mission_overlay_80108DC4
+lvh_playRogueNineLostLine = 0x80108DF0; // segment:mission_overlay was func_mission_overlay_80108DF0
+lvh_playStabilizerHitDialogue = 0x80108E10; // segment:mission_overlay was func_mission_overlay_80108E10
+lvh_playFireTorpedoesLine = 0x80108E48; // segment:mission_overlay was func_mission_overlay_80108E48
+lvi_finishOffGenerator = 0x801090CC; // segment:mission_overlay was func_mission_overlay_801090CC
+lvi_destroyGenerator = 0x801090F0; // segment:mission_overlay was func_mission_overlay_801090F0
+lvi_scheduleAtAtCutscene = 0x80109208; // segment:mission_overlay was func_mission_overlay_80109208
+lvi_playAtAtCutscene = 0x8010922C; // segment:mission_overlay was func_mission_overlay_8010922C
+lvi_scheduleRogueTenDownCutscene = 0x801092E4; // segment:mission_overlay was func_mission_overlay_801092E4
+lvi_playRogueTenDownCutscene = 0x80109324; // segment:mission_overlay was func_mission_overlay_80109324
+lvi_playGoodShootingDialogue = 0x80109384; // segment:mission_overlay was func_mission_overlay_80109384
+lvi_playDontGetCockyDialogue = 0x801093B0; // segment:mission_overlay was func_mission_overlay_801093B0
+lvi_playRogueTenNeedsHelpLine = 0x801093DC; // segment:mission_overlay was func_mission_overlay_801093DC
+lvk_signalMissionWon = 0x80109558; // segment:mission_overlay was func_mission_overlay_80109558
+lvk_signalMissionFailed = 0x80109574; // segment:mission_overlay was func_mission_overlay_80109574
+lvk_setBooleans10To24 = 0x801095DC; // segment:mission_overlay was func_mission_overlay_801095DC
+gCraftSpeedTrailColor = 0x8010B510; // segment:mission_overlay was D_mission_overlay_8010B510
+gObjectiveElapsedTime = 0x8010C9E4; // segment:mission_overlay was D_mission_overlay_8010C9E4
+gPauseRaisedMissionFlag100 = 0x8010C9F1; // segment:mission_overlay was D_mission_overlay_8010C9F1
+gLvBGateDownMusicSet = 0x8010D0F0; // segment:mission_overlay was D_mission_overlay_8010D0F0
+gLvBClearGateSpeechPlayed = 0x8010D118; // segment:mission_overlay was D_mission_overlay_8010D118
+gLvBLandingZoneSpeechPlayed = 0x8010D120; // segment:mission_overlay was D_mission_overlay_8010D120
+gLvBSeerdonWarningPlayed = 0x8010D124; // segment:mission_overlay was D_mission_overlay_8010D124
+gLvBTurret0FireEnabled = 0x8010D12C; // segment:mission_overlay was D_mission_overlay_8010D12C
+gLvBTurret1FireEnabled = 0x8010D130; // segment:mission_overlay was D_mission_overlay_8010D130
+gLvGFailBool14Played = 0x8010D1D4; // segment:mission_overlay was D_mission_overlay_8010D1D4
+gLvGFailBool15Played = 0x8010D1D8; // segment:mission_overlay was D_mission_overlay_8010D1D8
+gLvGFailBool16Played = 0x8010D1DC; // segment:mission_overlay was D_mission_overlay_8010D1DC
+strAttachPointA = 0x800A82D4; // segment:mission_overlay was D_mission_overlay_800A82D4
+lv9_playDeflectorsVoiceAndSetFlags = 0x80105304; // segment:mission_overlay was func_mission_overlay_80105304
+lv9_playR2DataReceivedVoice = 0x8010539C; // segment:mission_overlay was func_mission_overlay_8010539C
+lv9_completeRescue1 = 0x8010552C; // segment:mission_overlay was func_mission_overlay_8010552C
+lv9_completeRescue2 = 0x8010556C; // segment:mission_overlay was func_mission_overlay_8010556C
+lv9_completeRescue3 = 0x801055AC; // segment:mission_overlay was func_mission_overlay_801055AC
+lv9_playLastGroupScannedVoice = 0x801055E0; // segment:mission_overlay was func_mission_overlay_801055E0
+lv9_announceAllDone = 0x80105600; // segment:mission_overlay was func_mission_overlay_80105600
+lv9_playImClearVoice = 0x80105634; // segment:mission_overlay was func_mission_overlay_80105634
+lv9_playCoverCallVoices = 0x80105660; // segment:mission_overlay was func_mission_overlay_80105660
+lv9_queueCountChain1 = 0x8010568C; // segment:mission_overlay was func_mission_overlay_8010568C
+lv9_increaseCount10 = 0x801056B0; // segment:mission_overlay was func_mission_overlay_801056B0
+lv9_increaseCount13 = 0x801056E0; // segment:mission_overlay was func_mission_overlay_801056E0
+lv9_increaseCount11 = 0x80105710; // segment:mission_overlay was func_mission_overlay_80105710
+lv9_increaseCount12 = 0x80105740; // segment:mission_overlay was func_mission_overlay_80105740
+lv9_setBoolean14 = 0x80105770; // segment:mission_overlay was func_mission_overlay_80105770
+lv9_playRebelsLocatedAndQueueChain2 = 0x80105790; // segment:mission_overlay was func_mission_overlay_80105790
+lv9_increaseCount14 = 0x801057C0; // segment:mission_overlay was func_mission_overlay_801057C0
+lv9_increaseCount17 = 0x801057F0; // segment:mission_overlay was func_mission_overlay_801057F0
+lv9_increaseCount15 = 0x80105820; // segment:mission_overlay was func_mission_overlay_80105820
+lv9_increaseCount16 = 0x80105850; // segment:mission_overlay was func_mission_overlay_80105850
+lv9_setBoolean15 = 0x80105880; // segment:mission_overlay was func_mission_overlay_80105880
+lv9_playImClearAndQueueChain3 = 0x801058A0; // segment:mission_overlay was func_mission_overlay_801058A0
+lv9_increaseCount18 = 0x801058D0; // segment:mission_overlay was func_mission_overlay_801058D0
+lv9_increaseCount1B = 0x80105900; // segment:mission_overlay was func_mission_overlay_80105900
+lv9_increaseCount19 = 0x80105930; // segment:mission_overlay was func_mission_overlay_80105930
+lv9_increaseCount1A = 0x80105960; // segment:mission_overlay was func_mission_overlay_80105960
+lv9_setBoolean16 = 0x80105990; // segment:mission_overlay was func_mission_overlay_80105990
+lv9_playImClearAndQueueChain4 = 0x801059B0; // segment:mission_overlay was func_mission_overlay_801059B0
+lv9_increaseCount1C = 0x801059E0; // segment:mission_overlay was func_mission_overlay_801059E0
+lv9_increaseCount1F = 0x80105A10; // segment:mission_overlay was func_mission_overlay_80105A10
+lv9_increaseCount1D = 0x80105A40; // segment:mission_overlay was func_mission_overlay_80105A40
+lv9_increaseCount1E = 0x80105A70; // segment:mission_overlay was func_mission_overlay_80105A70
+lv9_setBoolean17 = 0x80105AA0; // segment:mission_overlay was func_mission_overlay_80105AA0
+lv9_playSeekerMissilesFoundLine = 0x80105AC0; // segment:mission_overlay was func_mission_overlay_80105AC0
+lv9_setBoolean78 = 0x80105AE0; // segment:mission_overlay was func_mission_overlay_80105AE0
+lva_playStickToObjectivesVoice = 0x80105E28; // segment:mission_overlay was func_mission_overlay_80105E28
+lva_playCheckYourFireVoice1 = 0x80105E44; // segment:mission_overlay was func_mission_overlay_80105E44
+lva_playCheckYourFireVoice2 = 0x80105E60; // segment:mission_overlay was func_mission_overlay_80105E60
+lva_playGetBackToBaseVoice = 0x80105E7C; // segment:mission_overlay was func_mission_overlay_80105E7C
+lva_playWhatAreYouDoingVoice = 0x80105E98; // segment:mission_overlay was func_mission_overlay_80105E98
+lva_playCheckYourFireVoice3 = 0x80105EB4; // segment:mission_overlay was func_mission_overlay_80105EB4
+lva_completeGoalCount32 = 0x80105ED0; // segment:mission_overlay was func_mission_overlay_80105ED0
+lva_completeGoalCount31 = 0x80105EF8; // segment:mission_overlay was func_mission_overlay_80105EF8
+lva_completeGoalCount35 = 0x80105F20; // segment:mission_overlay was func_mission_overlay_80105F20
+lva_completeGoalCount36 = 0x80105F48; // segment:mission_overlay was func_mission_overlay_80105F48
+lva_completeGoalCount37 = 0x80105F70; // segment:mission_overlay was func_mission_overlay_80105F70
+lva_completeGoalCount38 = 0x80105F98; // segment:mission_overlay was func_mission_overlay_80105F98
+lva_playGoodShootingVoice = 0x80105FC0; // segment:mission_overlay was func_mission_overlay_80105FC0
+lva_playGoodWorkVoice = 0x80105FDC; // segment:mission_overlay was func_mission_overlay_80105FDC
+lva_playThoseAreCiviliansVoice = 0x80105FF8; // segment:mission_overlay was func_mission_overlay_80105FF8
+lva_playImperialActivityVoice = 0x80106014; // segment:mission_overlay was func_mission_overlay_80106014
+lva_playBlueOnesAreCivilianVoice = 0x80106034; // segment:mission_overlay was func_mission_overlay_80106034
+lva_playCivilianWhatAreYouDoingVoice = 0x80106050; // segment:mission_overlay was func_mission_overlay_80106050
+lva_playBespinReminderVoice = 0x8010606C; // segment:mission_overlay was func_mission_overlay_8010606C
+lva_playScannerTroubleDialogue = 0x80106088; // segment:mission_overlay was func_mission_overlay_80106088
+lva_playIncomingTiesDialogue = 0x801060B4; // segment:mission_overlay was func_mission_overlay_801060B4
+lva_playAdvancedLasersFoundLine = 0x801060E0; // segment:mission_overlay was func_mission_overlay_801060E0
+lvb_playFightersAtTwoSevenDialogue = 0x80106B08; // segment:mission_overlay was func_mission_overlay_80106B08
+lvb_playWatchForFightersDialogue = 0x80106B40; // segment:mission_overlay was func_mission_overlay_80106B40
+lvb_playSeekerTorpedoesFoundLine = 0x80106B78; // segment:mission_overlay was func_mission_overlay_80106B78
+lv8_playLockSFoilsVoice = 0x80104EC8; // segment:mission_overlay was func_mission_overlay_80104EC8
+lv8_playWatchForFightersVoice = 0x80104EE4; // segment:mission_overlay was func_mission_overlay_80104EE4
+lv8_playTrainWillEscapeVoice = 0x80104F00; // segment:mission_overlay was func_mission_overlay_80104F00

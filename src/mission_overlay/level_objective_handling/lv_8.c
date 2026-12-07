@@ -1,16 +1,20 @@
+// Level 8, Rescue on Kessel (LEVEL_KESSEL_RESCUE): objective script.
+// lv8_checkComplexObjectives (every frame) reacts to the player reaching train_1_engine / imp_trans2, mission
+// failure and count 5 reaching 7 (mission complete), and lv8_updateCargoMusic swaps the MUSICRNG track near train_4_cargo.
+// Entry points are the four slots of the level table in objective_tracking.c (lv8_*).
 #include "common.h"
 
 #include "mission_overlay/objective_tracking.h"
 #include "mission_overlay/dat_item_helpers.h"
 #include "mission_overlay/level_objective_handling/lv_8.h"
 
-s32 D_mission_overlay_8010D0B0;
-s32 D_mission_overlay_8010D0B4;
-s32 D_mission_overlay_8010D0B8;
-s32 D_mission_overlay_8010D0BC;
-s32 D_mission_overlay_8010D0C0;
-s32 D_mission_overlay_8010D0C4;
-f32 D_mission_overlay_8010D0C8;
+s32 gLv8TrainEngineReached;
+s32 gLv8ImpTrans2Reached;
+s32 gLv8FailureTriggered;
+s32 gLv8VictoryTriggered;
+s32 gLv8CargoMusicActive;
+s32 gLv8CargoMusicEnabled;
+f32 gLv8CargoMusicHoldTimer;
 
 const u8 lv_8_musicrng_levelsettings[] = {
     "MUSICRNG_LevelSettings"
@@ -28,97 +32,97 @@ const u8 lv_8_camera1[] = {
     "camera1"
 };
 
-s32 lv8_checkComplexObjectives(f32 arg0) {
-    s32 temp_v0;
-    s32 temp_v0_2;
+s32 lv8_checkComplexObjectives(f32 dt) {
+    s32 bool5;
+    s32 count3;
 
-    if ((calculateDatItemDistanceToPlayer(lv_8_train_1_engine) <= 15.0f) && (D_mission_overlay_8010D0B0 == 0)) {
-        D_mission_overlay_8010D0B0 = 1;
+    if ((calculateDatItemDistanceToPlayer(lv_8_train_1_engine) <= 15.0f) && (gLv8TrainEngineReached == 0)) {
+        gLv8TrainEngineReached = 1;
         setObjectiveBoolean(8, 1U);
         setObjectiveHiddenFlag(0, 1);
         playObjectiveVoiceLine2(0x15AU, 0.0f);
         playObjectiveVoiceLine2(0x266U, 2.0f);
-        D_mission_overlay_8010D0C4 = 1;
+        gLv8CargoMusicEnabled = 1;
     }
-    if ((calculateDatItemDistanceToPlayer(lv_8_imp_trans2) <= 10.0f) && (D_mission_overlay_8010D0B4 == 0)) {
-        D_mission_overlay_8010D0B4 = 1;
+    if ((calculateDatItemDistanceToPlayer(lv_8_imp_trans2) <= 10.0f) && (gLv8ImpTrans2Reached == 0)) {
+        gLv8ImpTrans2Reached = 1;
         setObjectiveBoolean(6, 1U);
         playObjectiveVoiceLine2(0x158U, 0.0f);
         playObjectiveVoiceLine2(0x265U, 2.0f);
         playObjectiveVoiceLine2(0xE2U, 0.0f);
     }
-    temp_v0 = getObjectiveBoolean(5);
-    if ((temp_v0 == 1) && (D_mission_overlay_8010D0B8 == 0)) {
-        D_mission_overlay_8010D0B8 = temp_v0;
-        setHudEnableBit4();
-        setHudFlagBit40AndStoreArg(lv_8_camera1);
+    bool5 = getObjectiveBoolean(5);
+    if ((bool5 == 1) && (gLv8FailureTriggered == 0)) {
+        gLv8FailureTriggered = bool5;
+        requestMissionFailed();
+        startCutsceneCamera(lv_8_camera1);
         playObjectiveVoiceLine2(0x267U, 0.0f);
-        spawnEffectOnNamedDatItem(lv_8_train_1_engine, 0.05f, 0, 5.0f);
+        rampNamedDatItemPathSpeed(lv_8_train_1_engine, 0.05f, 0, 5.0f);
         triggerSoundCueByType(6);
     }
-    temp_v0_2 = getObjectiveCount(3);
-    if ((temp_v0_2 == 1) && (D_mission_overlay_8010D0B8 == 0)) {
-        D_mission_overlay_8010D0B8 = temp_v0_2;
-        setHudEnableBit4();
+    count3 = getObjectiveCount(3);
+    if ((count3 == 1) && (gLv8FailureTriggered == 0)) {
+        gLv8FailureTriggered = count3;
+        requestMissionFailed();
         playObjectiveVoiceLine2(0x15FU, 0.0f);
         playObjectiveVoiceLine2(0xFDU, 2.0f);
     }
-    if ((getObjectiveCount(5) == 7) && (D_mission_overlay_8010D0BC == 0)) {
-        D_mission_overlay_8010D0BC = 1;
-        setHudEnableBit8();
+    if ((getObjectiveCount(5) == 7) && (gLv8VictoryTriggered == 0)) {
+        gLv8VictoryTriggered = 1;
+        requestMissionComplete();
         activateObjectiveCompleteFlag(1);
         activateObjectiveCompleteFlag(2);
-        spawnEffectOnNamedDatItem(lv_8_train_1_engine, 0.025f, 0, 5.0f);
+        rampNamedDatItemPathSpeed(lv_8_train_1_engine, 0.025f, 0, 5.0f);
         playObjectiveVoiceLine2(0x11EU, 1.0f);
         playObjectiveVoiceLine2(0x277U, 0.0f);
     }
-    func_mission_overlay_80104CCC(arg0);
+    lv8_updateCargoMusic(dt);
     return 0;
 }
 
-void func_mission_overlay_80104CCC(f32 arg0) {
-    f32 temp_fv0;
+void lv8_updateCargoMusic(f32 dt) {
+    f32 unusedFloat;
 
-    if (D_mission_overlay_8010D0C4 != 0) {
+    if (gLv8CargoMusicEnabled != 0) {
         if (calculateDatItemDistanceToPlayer("train_4_cargo") < 17.0f) {
-            if (D_mission_overlay_8010D0C0 == 0) {
-                D_mission_overlay_8010D0C0 = 1;
-                delegateToLevelStageTick(lv_8_musicrng_levelsettings, 1);
+            if (gLv8CargoMusicActive == 0) {
+                gLv8CargoMusicActive = 1;
+                playStageMusicForNamedDatItem(lv_8_musicrng_levelsettings, 1);
             }
-            D_mission_overlay_8010D0C8 = 5.0f;
+            gLv8CargoMusicHoldTimer = 5.0f;
             return;
         }
-        if (D_mission_overlay_8010D0C0 != 0) {
-            D_mission_overlay_8010D0C8 -= arg0;
-            if (D_mission_overlay_8010D0C8 <= 0.0f) {
-                D_mission_overlay_8010D0C0 = 0;
-                delegateToLevelStageTick(lv_8_musicrng_levelsettings, 0);
+        if (gLv8CargoMusicActive != 0) {
+            gLv8CargoMusicHoldTimer -= dt;
+            if (gLv8CargoMusicHoldTimer <= 0.0f) {
+                gLv8CargoMusicActive = 0;
+                playStageMusicForNamedDatItem(lv_8_musicrng_levelsettings, 0);
             }
         }
     }
 }
 
 s32 lv8_initializeObjectTracking(void) {
-    D_mission_overlay_8010D0B0 = 0;
-    D_mission_overlay_8010D0B4 = 0;
-    D_mission_overlay_8010D0B8 = 0;
-    D_mission_overlay_8010D0BC = 0;
-    D_mission_overlay_8010D0C0 = 0;
-    D_mission_overlay_8010D0C4 = 0;
-    D_mission_overlay_8010D0C8 = 0;
-    addBooleanCountHandleWrapper(func_mission_overlay_80104EC8, 0xA, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80104EE4, 0xC, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80104F00, 0xE, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80104F1C, 0, 0, 5, 2);
+    gLv8TrainEngineReached = 0;
+    gLv8ImpTrans2Reached = 0;
+    gLv8FailureTriggered = 0;
+    gLv8VictoryTriggered = 0;
+    gLv8CargoMusicActive = 0;
+    gLv8CargoMusicEnabled = 0;
+    gLv8CargoMusicHoldTimer = 0;
+    addBooleanCountHandleWrapper(lv8_playLockSFoilsVoice, 0xA, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv8_playWatchForFightersVoice, 0xC, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv8_playTrainWillEscapeVoice, 0xE, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv8_speedUpTrainEngine, 0, 0, 5, 2);
     setObjectiveHiddenFlag(1, 1);
-    func_mission_overlay_80104F6C();
+    lv8_resetCargoMusicState();
     return 0;
 }
 
-s32 lv8_80104E64(void) {
-    D_mission_overlay_8010D0C8 = 0;
-    D_mission_overlay_8010D0C0 = 0;
-    triggerNamedAssetCue(lv_8_musicrng_levelsettings, 0);
+s32 lv8_handlePlayerRespawn(void) {
+    gLv8CargoMusicHoldTimer = 0;
+    gLv8CargoMusicActive = 0;
+    switchStageMusicForDatItem(lv_8_musicrng_levelsettings, 0);
     return 0;
 }
 
@@ -127,27 +131,27 @@ s32 lv8_calculateFriendliesSaved(void) {
     return 0;
 }
 
-void func_mission_overlay_80104EC8(void) {
+void lv8_playLockSFoilsVoice(void) {
     playObjectiveVoiceLine1(0x107U);
 }
 
-void func_mission_overlay_80104EE4(void) {
+void lv8_playWatchForFightersVoice(void) {
     playObjectiveVoiceLine1(0xCCU);
 }
 
-void func_mission_overlay_80104F00(void) {
+void lv8_playTrainWillEscapeVoice(void) {
     playObjectiveVoiceLine1(0xE4U);
 }
 
-void func_mission_overlay_80104F1C(void) {
+void lv8_speedUpTrainEngine(void) {
     playObjectiveVoiceLine2(0x26CU, 0.0f);
     playObjectiveVoiceLine2(0x15CU, 0.0f);
-    spawnEffectOnNamedDatItem(lv_8_train_1_engine, 0.5f, 0, 5.0f);
+    rampNamedDatItemPathSpeed(lv_8_train_1_engine, 0.5f, 0, 5.0f);
 }
 
-void func_mission_overlay_80104F6C(void) {
-    D_mission_overlay_8010D0C0 = 0;
-    D_mission_overlay_8010D0C4 = 0;
+void lv8_resetCargoMusicState(void) {
+    gLv8CargoMusicActive = 0;
+    gLv8CargoMusicEnabled = 0;
 }
 
 // DO NOT DELETE ME I AM REQUIRED FOR MATCHING

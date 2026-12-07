@@ -3,17 +3,17 @@
 Compiler: default (SN gcc 2.8.1 -O2), no override needed. `check_func.py` follows the Makefile.
 
 ## Matched
-- `tickEffectObjectMotionAndOrientation` (289): MATCH. Needed an inlined helper `turnEffectTowardTarget` (static inline,
+- `playerSnowSpeederFireBlasters` (289): MATCH. Needed an inlined helper `turnShotTowardLockTarget` (static inline,
   called twice: the hoisted `addiu s0,sp,0x34` per call is the tell) and a pointer local `pv = &sp28.r0.x` assigned
   after the first `accumulateVectorInObjectFrame`, then used for every later use of the matrix in that arm
   (that gives the `4(s1)`/`8(s1)` loads and `move a2,s1`). A real third parameter `f32` exists (passed in `a2`, unused
   by the callee): the caller does `lw a2,0x164(s2)`.
-- Name-only diffs (see "reloc_addrs lines" below): `playerSnowSpeederInit` (215), `tickCinematicEffectObject` (386),
+- Name-only diffs (see "reloc_addrs lines" below): `playerSnowSpeederInit` (215), `playerSnowSpeederUpdateWeapons` (386),
   `playerSnowSpeederUpdate` (366). Every instruction equals the target; the only differing lines are
   `D_main_bss_80137DBC` (target) vs `gPlayers+0x4` (mine). Same situation as `player_t16`.
 
 ## Not attempted
-- `composeEffectObjectTransformMatrix` (1415): over the breadth limit, left as asm.
+- `playerSnowSpeederUpdateFlight` (1415): over the breadth limit, left as asm.
 
 ## Notes per function
 - `playerSnowSpeederInit`: stores into `gGameSettings` through the header struct:
@@ -21,43 +21,43 @@ Compiler: default (SN gcc 2.8.1 -O2), no override needed. `check_func.py` follow
   `u32 *gs = arg1 + (u32 *)&gGameSettings; gs[3] &= ...` local; `gGameSettings[arg1 + 3]` folds the index differently).
   The last of the four `unk2D ? 2x : x` float selects is a separate local (`v2`), the others share `v` (target keeps the
   last one in `$fs5`).
-- `tickCinematicEffectObject`: goto-heavy state machine kept as the target lays it out (labels `L_B04`, `L_B10`, ...);
+- `playerSnowSpeederUpdateWeapons`: goto-heavy state machine kept as the target lays it out (labels `L_B04`, `L_B10`, ...);
   every attempt at pure structured C changed the layout. The `if (btn) { if (!held) {...} } else { held = 0 }` shape is
   what gives the branch-likely `beqzl ... sb zero,0x11C`. `findLockOnTarget` result: `u16 lock; u32 lo = lock;`
   with `if (lo != 0xFFFF) st->unk10C = lock; else st->unk10C = lo;` reproduces the two different store registers.
   `findNearestNpcWithinRange` result is used as `(st->unkF0 = f(...)) == 0xFFFF` (andi after the sh).
   `rand()` after `st->unk2D = 0` (the store sits in the delay slot of the jal).
-- `playerSnowSpeederUpdate`: two switches. The `D_main_8009EBBC` path has its own small switch (cases 2, 3, 4, 9) and
-  its case 2 jumps into the table switch's case 2 after `cancelSceneQueueHandle` (`goto L_destroy`). The main switch
-  is written after `if (arg1 != 2 && (D_mission_overlay_8010CA1C & 4)) return 1;` (an `else if` makes gcc CSE the
+- `playerSnowSpeederUpdate`: two switches. The `gCableCamActive` path has its own small switch (cases 2, 3, 4, 9) and
+  its case 2 jumps into the table switch's case 2 after `stopPlayerRumblePattern` (`goto L_destroy`). The main switch
+  is written after `if (arg1 != 2 && (gMissionFlags & 4)) return 1;` (an `else if` makes gcc CSE the
   `andi`). Case 4 of the table switch needs a copy of `arg2` (`a4 = arg2`), like `spawnArgs` in case 1. In case 1 the
-  global store `D_mission_overlay_8010B6D0 = state` has to come after the `p = &gPlayers[(s32)arg2[0]]` line.
+  global store `gSnowSpeederState = state` has to come after the `p = &gPlayers[(s32)arg2[0]]` line.
   `arg2[0]` is passed straight on as `f32` (a `lw` into the argument register) to the two callees.
   Local `union { f32 xf[12]; u16 args[2]; }` shares the stack slot at `sp+0x18`.
 - Rodata: `D_mission_overlay_800A53D4` (2.0f) is now emitted by `playerSnowSpeederUpdate`, so its `INCLUDE_RODATA` is gone;
   the two alignment words that followed it (`0x03C0E821`, `0x8FBF001C`) are emitted at the end of the file with the
-  approved `__asm__(".section .rodata ...")` form. `D_mission_overlay_800A536C` stays `INCLUDE_RODATA` (a string used
+  approved `__asm__(".section .rodata ...")` form. `strSnowSpeederCableAttach` stays `INCLUDE_RODATA` (a string used
   by two functions in C: declared `extern char[]`). `"ab"` (800A5348) is a real literal now.
 
 ## Local types and prototypes added
 `struct SnowSpeederState` (the 0x120-byte state at `self->unk04`: player index, `unk2C..2F`, `Mat4x3 unk30`, `unkF0`,
 `unkF4`, `unkF8`, `unkFC[3]`, `unk108[2]`, `unk10A`, `unk10C`, `unk110[3]`, `unk11C`; the material pointers/ints at 0x0C-0x28),
 `EffectV3`, `EffectM43`, `EffectSceneSlot`, `EffectSlotEvent`, `fabsfAsm` (approved helper), and local prototypes for
-`lookupHmtMaterialByName`, `findNearestNpcWithinRange`, `playSpeechClipOncePerChange`, `beginCameraViewTransition`,
-`scheduleSceneFormatMessageTimed`, `updateCinematicCameraStateMachine`, `emitEffectParticlesAlongPath`,
-`getEffectModelPoolHandle`, `walkMeshdef0List`, `tryPlaySpatialSoundWithGates`, `updatePlayerHudFrame`,
-`attached3DSoundEmitterNpcHandler`, `attachedMeshOverlayNpcHandler`, `advanceCameraTransitionOnCue`,
-`composeEffectObjectTransformMatrix`, `accumulateVectorInObjectFrame`. The state struct is the same object that the
-older `UnkVehicleSlotState` view (used by `triggerPlayerVehicleSpecialSlotEffect`) describes.
+`findMeshInstanceNodeByName`, `findNearestNpcWithinRange`, `playSpeechClipOncePerChange`, `fireTowCable`,
+`startPlayerRumblePattern`, `updateTowCable`, `countTowCableLaps`,
+`getTowCableAttachId`, `instantiateHobObjectByName`, `handlePlayerCraftHit`, `updatePlayerHudFrame`,
+`attached3DSoundEmitterNpcHandler`, `attachedMeshOverlayNpcHandler`, `dropTowCableOnAtAtFall`,
+`playerSnowSpeederUpdateFlight`, `accumulateVectorInObjectFrame`. The state struct is the same object that the
+older `UnkVehicleSlotState` view (used by `releaseSnowSpeederTowCable`) describes.
 
 ## Header fixes wanted
-- `include/main/mesh_objects.h`, `lookupHmtTextureByName(struct D_main_bss_801394E8_type *, u8 *, s32, f32 *, Mat4x3, s32)`:
+- `include/main/mesh_objects.h`, `computeAttachPointTransform(struct MeshInstance *, u8 *, s32, f32 *, Mat4x3, s32)`:
   callers here pass a Vec3/Mat4x3 buffer for the 4th argument and a `NULL`/Mat4x3 for the 5th; works with casts.
 - Several prototypes used here only exist locally in `.c` files (`findNearestNpcWithinRange` in npc_at_at,
-  `playSpeechClipOncePerChange` in player_craft_physics, `beginCameraViewTransition` / `emitEffectParticlesAlongPath` /
-  `getEffectModelPoolHandle` in cinematic_camera, `scheduleSceneFormatMessageTimed` in player_craft_physics). Adding them to the owning headers
+  `playSpeechClipOncePerChange` in player_craft_physics, `fireTowCable` / `countTowCableLaps` /
+  `getTowCableAttachId` in cinematic_camera, `startPlayerRumblePattern` in player_craft_physics). Adding them to the owning headers
   would let this file drop its local copies.
-- `tickEffectObjectMotionAndOrientation` takes a third `f32` argument (unused); no header declares it.
+- `playerSnowSpeederFireBlasters` takes a third `f32` argument (unused); no header declares it.
 
 ## reloc_addrs lines needed (for the three name-only DIFFs)
 ```
@@ -82,11 +82,11 @@ rom:0xADE00 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 rom:0xADE44 reloc:MIPS_HI16 symbol:gPlayers addend:+0x4
 rom:0xADE48 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 ```
-(`composeEffectObjectTransformMatrix` also has one at `rom:0xABA1C` / `0xABA20`, only needed once it is in C.)
+(`playerSnowSpeederUpdateFlight` also has one at `rom:0xABA1C` / `0xABA20`, only needed once it is in C.)
 Until these lines are in, `check_func.py` reports DIFF score 2 / 2 / 16 for Init / tickCinematic / Update (all lines
 are `D_main_bss_80137DBC` vs `gPlayers+0x4`, checked with a grep for any other differing line) and `OBJECT DIFFERS`.
 
-## Depth pass (2026-11-30): composeEffectObjectTransformMatrix (1367)
+## Depth pass (2026-11-30): playerSnowSpeederUpdateFlight (1367)
 
 **Draft, score 2** (same instruction count; the only difference is that sched1 puts `lui a1,0x3d40` one slot
 before `lw v0,0(s2)` at the start of the final call block, where the target has them the other way round). The
@@ -97,8 +97,8 @@ this tree's types; the build-check fork's C was only used as a map (it relied on
 What the function does: the snow speeder's per-frame flap/speed update. Brakes2/brakes3 (left/right) open the
 lower flaps over 0.5 s and slow the craft to `min + (max - min) / 3`, both brakes give `min`, thrust gives the
 boost speed; the speed limits are halved while the tow cable is attached (`unk2D`). The upper flaps follow the
-stick roll (`D_mission_overlay_8010BDD8[i][0]`) through `1 - cos(x * pi/2)` when look-around is not held. Then
-the usual accel/decel step on `unk0CC[7..10]`, `updatePlayerCraftPhysics`, `computeBootConfigScaledVec4`.
+stick roll (`gStickNormalized[i][0]`) through `1 - cos(x * pi/2)` when look-around is not held. Then
+the usual accel/decel step on `unk0CC[7..10]`, `updatePlayerCraftPhysics`, `setCameraFollowDistances`.
 
 Score history: 89 (first compile, two instructions short) -> 61 -> 47 -> 7 -> 5 -> 3 -> 2. Permuter: two runs
 (the first could not compile the base: its printer misreads `sizeof(struct x) + 0x180`; write the size
@@ -106,10 +106,10 @@ multiplication last or parenthesised).
 
 ### What decided it
 - **Struct fields**: `SnowSpeederState` 0x0C-0x18 are now `u8 *` materials (their 4x3 matrix at +0x1C) and
-  0x1C-0x28 `struct meshdef0 *` nodes (the init passes `(s32 *)&st->unk1C` to `lookupHmtMaterialByName`, whose
+  0x1C-0x28 `struct meshdef0 *` nodes (the init passes `(s32 *)&st->unk1C` to `findMeshInstanceNodeByName`, whose
   definition declares `s32 *`). `unk04`/`unk08` are the flap timers.
 - **Flap inline** `poseSpeederFlap(obj, node, angle)`: the same node transform as player_awing's `poseAwingNode` but with
-  `composeRotationMatrixSlot0` before the quaternion. Called with a literal `0.0f` it gives `move a1,zero`; the one
+  `rotateMat34X` before the quaternion. Called with a literal `0.0f` it gives `move a1,zero`; the one
   call right after `cosf` in the positive-roll arm gets the 0.0 pseudo of the `rot < 0.0f` test from cse
   (`mfc1 a1,$fs2`), as in the target.
 - **Speed macros** `SPEEDER_MAX/MIN/BOOST(st)` = `st->unk2D == 0 ? a : b`: fold distributes `x < (c ? a : b)` into
@@ -127,7 +127,7 @@ multiplication last or parenthesised).
   through a `struct inner_player_struct *` cast of the same address instead of `+ 0x180` swaps the `addu`
   operands back.
 - **`0.046875f` as `lui a1` + `move a2,a1`**: literals at the call give an FPR pseudo (`lwc1`/`mfc1`) and an extra
-  rodata word; an inline `speederBootVec(st, k, scale, dt)` called with the literal substitutes it (npc_ground_troops trick).
+  rodata word; an inline `setSpeederFollowCamera(st, k, scale, dt)` called with the literal substitutes it (npc_ground_troops trick).
 - **Dead clamp at the end**: after `updatePlayerCraftPhysics` the target loads boost, min and `unk0CC[7]` into
   $f2/$f4/$f6 and never uses them, and reloads `unk2D` for the scale ternary. That is
   `t0 = BOOST; t1 = MIN; t2 = unk0CC[7]; if (t0 < t2) t2 = t0; else if (t2 < t1) t2 = t1;` with t2 unused: flow
@@ -143,7 +143,7 @@ multiplication last or parenthesised).
   variable for `unk0CC[10]`.
 
 ### Still different (score 2) and what was ruled out
-`lui a1` (the substituted constant) is scheduled before the `lw v0,0(s2)` of `&D_main_bss_8013800C[idx]`. sched1
+`lui a1` (the substituted constant) is scheduled before the `lw v0,0(s2)` of `&gPlayerCraftMatrices[idx]`. sched1
 is backward here: the index load gets the "birth" priority 0x7f000001 and the constant set into the hard reg
 does not, and the set is blocked one cycle by the `move a2,a1`. Tried without effect: the matrix pointer as a
 local or an inline parameter computed before the call, scale as a variable or inline parameter in every order,
@@ -155,7 +155,7 @@ regclass will not do for an SF variable.
 Nothing outside the file. The draft needs no rodata change: enabled, the function emits its own 40 literals in
 place of the `.s` file's (check_func reports no rodata problem at score 2).
 
-## Depth pass (2026-12-03): composeEffectObjectTransformMatrix MATCHED (1367)
+## Depth pass (2026-12-03): playerSnowSpeederUpdateFlight MATCHED (1367)
 
 The score-2 draft (`lui a1,0x3d40` of the substituted `k` scheduled before the `lw v0,0(s2)` index load) is matched
 and enabled; the file ends in `OBJECT MATCH`.
@@ -173,7 +173,7 @@ for the scale ternary and then the player index, which the inline now takes as a
 i = st->unk2D;
 scale = i ? 0.75f : 1.0f;
 i = st->playerIndex;
-speederBootVec(st, i, 0.046875f, scale, dt);   /* &D_main_bss_8013800C[idx], a0 still st->playerIndex */
+setSpeederFollowCamera(st, i, 0.046875f, scale, dt);   /* &gPlayerCraftMatrices[idx], a0 still st->playerIndex */
 ```
 Both sets live in v0 in the target, so global allocation gives the shared pseudo v0. A second set made inside the
 same expression (`off = st->playerIndex; off *= 0x2A0;`) does not work: combine folds the second move away and the
@@ -181,4 +181,4 @@ pseudo is back to one set.
 
 ## Vec3f cleanup, 2026-12-06
 
-Retyped `EffectV3` as `{ f32 v[3]; }`; `turnEffectTowardTarget` and `tickEffectObjectMotionAndOrientation` use `.v`. OBJECT MATCH.
+Retyped `EffectV3` as `{ f32 v[3]; }`; `turnShotTowardLockTarget` and `playerSnowSpeederFireBlasters` use `.v`. OBJECT MATCH.

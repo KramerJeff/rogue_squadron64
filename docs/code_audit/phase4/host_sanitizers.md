@@ -43,11 +43,11 @@ Checks that passed and are worth stating:
 - `rs_strcmp`, `rs_strcasecmp`, `rs_strncmp`, `rs_strncasecmp` agree with a reference on 400 string pairs at every
   length from -1 to len+2 with no read past any string; `rs_strcpy`, `rs_strcat`, `rs_strncpy` (strncpy contract),
   `rs_tolower` (all 256 bytes) and `rs_memset` are exact.
-- `sinfApprox` is an arcsine approximation, max error 6.5e-5 on [-1, 1]; `atan2Approx(s, c)` returns the angle in
+- `asinfApprox` is an arcsine approximation, max error 6.5e-5 on [-1, 1]; `atan2Approx(s, c)` returns the angle in
   [0, 2pi) with max error 6.5e-5. The rotation builders are orthonormal and `compose*` = build then multiply.
-  Quaternion to matrix, matrix to quaternion (including the trace <= 0 path through `D_main_80037840`),
-  `rotateVec3ByQuat`, `quatMultiply`, `composeQuatToMat3x4`, `invertOrientationMatrix` (scaled, translated) and
-  the visibility test `transformVec3ToNpcLocalWithScale` all agree with closed forms.
+  Quaternion to matrix, matrix to quaternion (including the trace <= 0 path through `quatNextAxis`),
+  `rotateVec3ByQuat`, `quatMultiply`, `rotateMat34ByQuat`, `invertOrientationMatrix` (scaled, translated) and
+  the visibility test `isSphereInViewFrustum` all agree with closed forms.
 
 ## Findings
 
@@ -58,32 +58,32 @@ shipped data; **artefact** = caused by the harness, host or shims.
 ### J1. JFIF chroma smoothing reads one byte past the chroma plane (real; harmless on the N64)
 
 - Reports: heap-buffer-overflow READ of size 1, "0 bytes after" a chroma plane allocated at
-  `paserJfifSOSMarker` (`jfif_handling.c:567`):
-  - `buildDebrisMeshFromCells`, `jfif_handling.c:1224` (mode 2 with flag 0x10, the RGBA16 path).
+  `parseJfifSOSMarker` (`jfif_handling.c:567`):
+  - `jfifReadTile`, `jfif_handling.c:1224` (mode 2 with flag 0x10, the RGBA16 path).
   - `jfif_handling.c:1274`, `:1279` and `:1285` (the RGB path, mode 3).
 - Hits: every colour image, in every game configuration where the tile is narrower than the image. That is
   870 + 240 + 111 + 111 hits. It persists with `RS64_HEAP_ROUND=1`, so the read also goes past the 16-byte rounded
   block.
 - Cause:
   - The smoothing picks a horizontal neighbour with `dx = (col & 1) ? 1 : -1`, except at the edges, which it tests
-    as `col != 0 && col != s->widthAlign - 1`.
-  - `col` is the absolute image column (`unk7E8 + ...`), but `widthAlign` is the tile width. So the last image
+    as `col != 0 && col != s->tileWidth - 1`.
+  - `col` is the absolute image column (`tileX + ...`), but `tileWidth` is the tile width. So the last image
     column (odd) gets `dx = +1` and reads chroma sample `W/2`, one past the row.
   - Inside a band that sample is the next row's first one (a wrong value, but in bounds). On the band's last row it
     is one byte past the plane.
-  - The test was presumably meant against the image width, or `col - unk7E8`.
+  - The test was presumably meant against the image width, or `col - tileX`.
 - Effect on the N64:
   - The read lands in the next heap block's header. The rightmost pixel column gets 3/16 of a wrong chroma value.
   - It is a read only, so nothing crashes.
   - The rest of the decode matches the reference.
 
-### J2. JFIF decoder leaks `range54` on every image (real)
+### J2. JFIF decoder leaks `rangeLimit5` on every image (real)
 
-- Report: LeakSanitizer, 1408 bytes (0x580), allocated in `cloneCellBufferWithAlloc` (`jfif_handling.c:1324`)
+- Report: LeakSanitizer, 1408 bytes (0x580), allocated in `prepare_range_limit_table` (`jfif_handling.c:1324`)
   from `resetJfifDecodeState:288`. 748 hits: every decode, with and without heap rounding.
-- Cause: `freeJfifDecodeState` (`:316`) frees `range50` (after `-= 0x100`) but never `range54`, which
-  `cloneCellBufferWithAlloc` allocates. `resetJfifDecodeState` frees it only on reuse (`:284-286`).
-- Effect: about 1.4 KiB plus a heap header lost per backdrop loaded through `buildFormatMessageGlyphBuffer`, unless
+- Cause: `freeJfifDecodeState` (`:316`) frees `rangeLimit` (after `-= 0x100`) but never `rangeLimit5`, which
+  `prepare_range_limit_table` allocates. `resetJfifDecodeState` frees it only on reuse (`:284-286`).
+- Effect: about 1.4 KiB plus a heap header lost per backdrop loaded through `openBackdropDecode`, unless
   the menu heap is reset between screens. That reset was not checked.
 
 ### J3. Tile widths that do not divide the image width run the decoder off the end (original behaviour; not reachable)
@@ -92,8 +92,8 @@ shipped data; **artefact** = caused by the harness, host or shims.
   `:1198` (mode 2), `:1250`, `:1252` and `:1253` (mode 3).
 - Inputs: only the "extra" configurations, a 64-pixel tile on the 160-pixel `levelNalpha` images and a 32-pixel
   tile on an 80-pixel scaled output. All 65 of those decodes differ from the reference.
-- Cause: `unk7E8 += outW` stops only at `unk7E8 == width`.
-- Reach: `buildFormatMessageGlyphBuffer` decodes the alpha images with half the main tile width, 32 for 64, and 32
+- Cause: `tileX += srcTileWidth` stops only at `tileX == width`.
+- Reach: `openBackdropDecode` decodes the alpha images with half the main tile width, 32 for 64, and 32
   divides 160. A non-dividing width would need a different tile size, and none was found in code.
 - Status: recorded as a precondition, not a bug.
 

@@ -191,6 +191,41 @@ global types against the table's "Reference" column before phase B ends: a worke
 for a struct pointer, `u8[]` for a 2-D array) makes every user cast. After the gate, regenerate the list: files no
 worker owned (users the old list did not name) show up there.
 
+## A naming wave
+
+How waves 1-8 of the naming plan (`docs/ROADMAP.md`) were run (2026-12-06/07); the worker side is
+[`NAMING_BRIEF.md`](NAMING_BRIEF.md).
+
+1. **Phase 1, read-only, five to ten workers.** One subsystem's files each; each writes an `old = new | evidence`
+   table to the scratchpad. The next wave's phase 1 can run while the current wave is in phase 2, since it edits
+   nothing; only applies and gates need a quiet tree.
+2. **Review.** Merge the tables, flag duplicate old or new names, then harmonize. Parallel workers on similar files
+   invent parallel schemes (three per-craft schemes in wave 4, three per-level schemes in wave 7); pick one and
+   rewrite the others' lines before applying. Symbols that alias a field of a named struct get `g<Struct><Field>`
+   (`gGameSettingsMusicVolume`, `gMissionStateResult`); element aliases of a table follow its existing precedent
+   (`gNpcCategoryHead<Name>`). Drop names whose only evidence is a caller of an empty function.
+3. **Apply** with `tools/rename_symbols.py --file` (dry-run first; `--allow-used` for names that only appear in
+   comments), re-split, restore `roguesquadron.ld` and `undefined_syms_auto.txt`, clean build, hash, `--snapshot`,
+   `check_all.sh`. What the tool refuses is renamed by hand: names not in the linker map (C statics, C-defined padding,
+   bytes inside a sized data symbol that `undefined_syms_auto.txt` defines). **Stage `undefined_syms_auto.txt` with
+   `git add` before the post-split `git checkout --`**, or the restore throws the hand edit away.
+4. **Phase 2**: resume each worker (SendMessage keeps its context) with what changed from its table. Workers rename
+   statics, file-local fields, parameters and locals, add top comments and fix docs, and hand back wrong function
+   names (`## Functions`) and shared-header fields (`## Fields`). Apply the functions in one more batch and gate.
+5. **Shared-header fields** go to one agent per disjoint set of headers, run one at a time (the `.c` files overlap).
+   It renames the header line, then compiles each user with `check_func.py` and renames only on the lines where the
+   compiler says "has no member named": the same `unkXX` belongs to many structs, so a text replace is wrong. One
+   struct per pass; lines that use two structs' same old name and macro bodies are fixed by hand.
+6. **Gate** (build, hash, `check_all.sh`, `audit.py decls --touching <changed src>`; findings on unchanged lines are
+   old), `naming_progress.py` counts into the roadmap, a `HISTORY.md` bullet, one commit per wave with every rename
+   listed in the message. Check `git status` for files the gate rewrote (`reloc_addrs.txt`, `provisional.ld`) before
+   committing.
+
+Things that broke the link: an overlay symbol-file entry without `segment:<overlay>` (splat ignores it in the shared
+overlay vram and keeps the auto name; `rename_symbols.py` now adds the attribute), and names in the hand-written
+`entry` segment (splat never applies them, so `func_entry_80000400`/`8000040C` stay). A worker typing doc text with
+backticks inside `bash -c "..."` runs those words as commands; tell workers to write text with the file tools.
+
 ## Orchestrator fixes after a wave
 
 Only with no worker running. Batch every reloc and symbol fix of the wave into one re-split.
@@ -216,21 +251,21 @@ Only with no worker running. Batch every reloc and symbol fix of the wave into o
   left.
 - **A new symbol inside a bss block.** splat only emits a `dlabel` for a bss address that something references
   directly. A new symbol that is only reached through addend relocs (a thread stack's top) gets no label, and the
-  link fails with an undefined reference. Use the enclosing symbol plus an addend instead (`D_main_bss_8011A920
+  link fails with an undefined reference. Use the enclosing symbol plus an addend instead (`gDpBufBusyTime
   addend:+0x2008` for `initVideoSubsystem`), with commented integer address arithmetic in the C, or define the name
   in `provisional.ld` (as `preNmiThreadStack` is). Giving the enclosing symbol a smaller size in the symbol file does
   not make splat split there either (tried for `thread3_video_handle`, wave 16).
 - **A function split by an `alabel`.** When the target `.s` has an `alabel func_...` inside a function (spimdisasm
   guessed a second entry), `build/ref` keeps that split and `check_func.py` reports `MISSING` for a correct draft.
   Enable it by hand, build, check the hash, then re-snapshot; the file then prints `OBJECT MATCH`
-  (`initObjectAnimAndDetail`, wave 16).
+  (`initAtPtObject`, wave 16).
 - **Switching drafts on.** Switching a standard draft on means deleting its `INCLUDE_ASM` line, the blank line,
   `#if 0`, the comment and the matching `#endif`. A ten-line Python script that does this (and asserts the shape)
   avoids hand edits on files of several thousand lines. `try_enable_drafts.py <file.c>` does it for every draft that
   now matches.
 - **Prototype requests.** Try them, then check every file that includes the header (`bash tools/check_all.sh`).
-  When the definition and a caller need different parameter types (`checkAndReturnByteFlagAsU8`,
-  `findNpcInScaledBoxRegionExcludingPair`), leave no header prototype and keep commented local declarations. When
+  When the definition and a caller need different parameter types (`isMeshSphereVisible`,
+  `findNpcHitAlongVelocityExcluding`), leave no header prototype and keep commented local declarations. When
   moving a prototype into a header, find **every** local declaration form
   (`grep -rn -E '^[a-z].*name\(.*\);' src`, since callers declare it with different parameter lists) and add the
   header's `#include` where a caller lacks it. A caller left with no declaration still compiles and matches through
@@ -280,16 +315,16 @@ them. These are worked around in the C with `#define name name_hdr` around the `
 | Declaration | Where worked around | What differs |
 |---|---|---|
 | `findActiveNpcInSlotChain`, `revalidateNpcSlotIterator` (`include/main/npc_slots.h`, return `u16`) | `cinematic_overlay/cutscene_player.c` | `spawnCutsceneDebrisField`'s target masks the index at every use, not after the call: it saw an `s32` return |
-| `findCharEntryAltValueByKey(u16, u8)` (`include/main/font_and_player_anim.h`) | `menu_overlay/craft_select_menus.c` | the `u8` second parameter adds masking (DIFF 2); ISSUES C20 |
+| `getGlyphTextureIdA(u16, u8)` (`include/main/font_and_player_anim.h`) | `menu_overlay/craft_select_menus.c` | the `u8` second parameter adds masking (DIFF 2); ISSUES C20 |
 | `hangarInitialize(s32, u8, s32, u8)` (`include/menu_overlay/hangar_scene.h`) | `menu_overlay/hangar_scene.c` | the definition takes a `u8` first parameter |
 | `load_hmt_and_hob` | `menu_overlay/hangar_scene.c` (local prototype) | the header's `s16` turns `0x8000` into `-32768` (DIFF 1); ISSUES C20 |
-| `func_mission_overlay_800EFDE0(s32, s32, s32, f32)` (`include/mission_overlay/npc_actor_helpers.h`) | `mission_overlay/npc_actor_helpers.c` | callers pass the object as `s32`; the definition uses its real type. Another caller calls it through an `s32`-returning cast |
-| `printLevelSelectWeaponText(u8)`, `setupPlayerCraftDisplayAnim(void)` (`include/menu_overlay/craft_select_menus.h`) | `menu_overlay/craft_select_menus.c` | called with one argument more than they declare, through a cast function pointer |
+| `updateActorTargetSelection(s32, s32, s32, f32)` (`include/mission_overlay/npc_actor_helpers.h`) | `mission_overlay/npc_actor_helpers.c` | callers pass the object as `s32`; the definition uses its real type. Another caller calls it through an `s32`-returning cast |
+| `printLevelSelectUpgradeText(u8)`, `initLevelArrowsAndMedals(void)` (`include/menu_overlay/craft_select_menus.h`) | `menu_overlay/craft_select_menus.c` | called with one argument more than they declare, through a cast function pointer |
 | `enqueueMeshForDeferredRelease` | `main/display_list_builder.c` | the header now returns `s32` like the definition; the `_hdr` rename around its include is left over and can go |
 
-The other entries of the 2026-11-28 list (`findMatchingTextureRecursive`, the `MAIN_1D000_H` guard,
-`normalize_vector`, `resolvePlayerAnimChannelKeyValue`, `load_level_hmp`, `isHudSecondaryWeaponActive`,
-`dispatchAudioCommand`, `initActorMotionParams`, `mat34CrossRowsAndCopyPos`, `initPlayerSlotAnimationChannelFull`,
+The other entries of the 2026-11-28 list (`reloadMaterialSlot`, the `MAIN_1D000_H` guard,
+`normalize_vector`, `getGlyphWidthByTextureId`, `load_level_hmp`, `isBombSightActive`,
+`synthVolume`, `initActorTargeting`, `buildMat34FromFrame`, `createTypewriterText`,
 `extractTextBeforeFmtChar`) are fixed in the headers.
 
 ## The permuter batch
@@ -304,14 +339,14 @@ python3 tools/permute_drafts.py --seed --time 2400 --parallel 6 -j 2 --only <nam
 
 - It writes nothing into the repo. The last lines of its output list `ZERO` / `better` / `same` per function with
   base and best score; candidates are in `~/permuter_runs/<func>/`. Use `--skip` for drafts already through two
-  passes unless the draft has changed since (`despawnCutsceneNpcSlot` has; it never moved).
+  passes unless the draft has changed since (`destroyCutsceneEntryEmitter` has; it never moved).
 - For each `ZERO`: `python3 tools/permuter_best.py <func>`, carry the change into the draft by hand, switch the draft
   on, `check_func.py`, commit. Minimise the change first: in `initCutsceneAudioChannels` the permuter's second-pass
   edit only matched after an edit from its first pass was taken out again. With `--seed`, the candidate's `diff.txt`
   is relative to the earlier candidate, not to the draft in the repo.
 - After a `--seed` pass, compare the final candidate's function with the repo draft, not only `diff.txt`: the match
-  can need an edit from each pass (`hangarVehicleDisplayNpcHandler`: 2 and 14 with one edit, 0 with both). The same
-  comparison catches undefined behaviour carried over from the seed (`spawnScaledBootVec4Effect`, rejected).
+  can need an edit from each pass (`cockpitModelNpcHandler`: 2 and 14 with one edit, 0 with both). The same
+  comparison catches undefined behaviour carried over from the seed (`updatePlayerAtStCameraFollow`, rejected).
 - A score-0 candidate that `check_func.py` still scores above 0 may only be missing rodata. Read the `PROBLEM:`
   lines: an `extern` constant whose word belongs to the function's own rodata has to become a literal
   (`findModelAnimKeyframeByPhase`: permuter 0, check 2, match with `4096.0f`).
@@ -349,3 +384,6 @@ The worker-side list is in the brief ("Known dead ends"). For the orchestrator:
   on its file before assuming anything. To resume one, send it a message (do not start a new agent on the same file)
   and tell it explicitly that it has a full budget: two resumed workers assumed they were out of time and stopped
   early.
+- Naming waves: a phase 1 naming worker took 3 to 6 minutes and 120k to 270k tokens; phase 2 about the same. Five to
+  ten per wave stayed under the limit except once (wave 4/6 overlapping); the six caught were resumed with a message
+  and finished.

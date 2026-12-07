@@ -1,3 +1,8 @@
+// DAT trigger zones (targetItem types 0x18 and 0x19): parseDatEventTriggers runs once per level over those items and
+// appends each zone index to the u16 zone list of every targetItem its "name|name|ply" target string names ("ply" is the
+// player's list). checkDatTriggerZoneCrossings runs per frame for each NPC (and the player craft) over its list and
+// calls applyDatObjectiveTriggerEffect on entering (1) or leaving (0) a zone sphere. Zone list entries: bits 0-11
+// targetItem index, 0x4000 test in XZ only, 0x8000 currently inside; 0xFFFF ends the list.
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "main/dat_npc_setup.h"
@@ -6,12 +11,12 @@
 #include "mission_overlay/radar_display.h"
 
 typedef struct {
-    u16 unk0;
+    u16 type;
     u8 pad2[0xE];
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
+    f32 posX;
+    f32 posY;
+    f32 posZ;
+    f32 radius;
 } DatObjective;
 typedef struct MovingPoint {
     f32 x;
@@ -28,7 +33,7 @@ typedef struct {
 } DatObjectList;
 
 /* The reuse of d and s as temporaries fixes the FP register allocation. */
-s32 func_mission_overlay_800AA6D0(MovingPoint *arg0, f32 dt, u16 *arg2) {
+s32 checkDatTriggerZoneCrossings(MovingPoint *mover, f32 dt, u16 *zoneList) {
     u16 *p;
     u16 v;
     f32 x;
@@ -37,56 +42,56 @@ s32 func_mission_overlay_800AA6D0(MovingPoint *arg0, f32 dt, u16 *arg2) {
     f32 d;
     f32 dy;
     f32 dz;
-    f32 r2;
+    f32 radiusSq;
     f32 s;
     DatObjective **objs;
-    DatObjective *o;
-    s32 t;
+    DatObjective *zone;
+    s32 type;
 
-    p = arg2;
+    p = zoneList;
     v = *p;
     if (v == 0xFFFF) {
         return 0;
     }
-    x = arg0->x + arg0->vx * dt;
-    y = arg0->y + arg0->vy * dt;
-    z = arg0->z + arg0->vz * dt;
-    objs = ((DatObjectList *)D_main_bss_801375D8.unk00)->objs;
+    x = mover->x + mover->vx * dt;
+    y = mover->y + mover->vy * dt;
+    z = mover->z + mover->vz * dt;
+    objs = ((DatObjectList *)gLevelDat.file)->objs;
     do {
-        o = objs[v & 0xFFF];
+        zone = objs[v & 0xFFF];
         if (v & 0x4000) {
-            d = x - o->unk10;
+            d = x - zone->posX;
             s = d * d;
-            dz = z - o->unk18;
+            dz = z - zone->posZ;
             dz = dz * dz;
             d = s + dz;
         } else {
-            d = x - o->unk10;
+            d = x - zone->posX;
             s = d * d;
-            dy = y - o->unk14;
+            dy = y - zone->posY;
             d = dy * dy;
             s = s + d;
-            dz = z - o->unk18;
+            dz = z - zone->posZ;
             dz = dz * dz;
             d = s + dz;
         }
-        r2 = o->unk1C * o->unk1C;
+        radiusSq = zone->radius * zone->radius;
         if (v & 0x8000) {
-            if ((f32)(r2 + 0.0100000000000000019) < d) {
+            if ((f32)(radiusSq + 0.0100000000000000019) < d) {
                 *p = v & 0x7FFF;
-                t = o->unk0;
-                if (t < 0x1A) {
-                    if (t >= 0x18) {
-                        applyDatObjectiveTriggerEffect(o, 0);
+                type = zone->type;
+                if (type < 0x1A) {
+                    if (type >= 0x18) {
+                        applyDatObjectiveTriggerEffect(zone, 0);
                     }
                 }
             }
-        } else if (d < r2) {
+        } else if (d < radiusSq) {
             *p = v | 0x8000;
-            t = o->unk0;
-            if (t < 0x1A) {
-                if (t >= 0x18) {
-                    applyDatObjectiveTriggerEffect(o, 1);
+            type = zone->type;
+            if (type < 0x1A) {
+                if (type >= 0x18) {
+                    applyDatObjectiveTriggerEffect(zone, 1);
                 }
             }
         }
@@ -98,66 +103,66 @@ s32 func_mission_overlay_800AA6D0(MovingPoint *arg0, f32 dt, u16 *arg2) {
 
 typedef struct DatItem {
     u8 pad0[0x34];
-    u16 list[11];
+    u16 zoneList[11];
     u8 pad4A[2];
     u32 flags;
 } DatItem;
 
 extern u16 *getPlayerRecordTargetBuffer(s32);
-extern void resetCraftSelectionCounter(void);
-extern s32 D_main_bss_80137CE4;
+extern void clearRadarObjectiveMarkers(void);
+extern s32 gMissionDifficulty;
 
-void parseDatEventTriggers(u8 **arg0, s32 arg1) {
-    u8 *s0;
+void parseDatEventTriggers(u8 **datItems, s32 count) {
+    u8 *names;
     u8 *obj;
-    s32 s2;
-    u16 s3;
-    u16 *buf;
+    s32 planarOnly;
+    u16 zoneRef;
+    u16 *playerZoneList;
     s32 i;
     s32 type;
-    DatItem *item;
-    DatItem *hdr;
+    DatItem *targetItem;
+    DatItem *linkedItem;
     u8 v;
 
-    resetCraftSelectionCounter();
-    buf = getPlayerRecordTargetBuffer(0);
-    buf[0] = 0xFFFF;
-    if (arg1 > 0) {
+    clearRadarObjectiveMarkers();
+    playerZoneList = getPlayerRecordTargetBuffer(0);
+    playerZoneList[0] = 0xFFFF;
+    if (count > 0) {
         do {
-            obj = *arg0;
+            obj = *datItems;
             type = *(u16 *)obj;
-            s2 = 0;
+            planarOnly = 0;
             switch (type) {
             case 0x18:
-                s2 = *(s32 *)(obj + 0x34);
-                s0 = (u8 *)(*(s32 *)(obj + 0x58) + (s32)obj); /* integer add: offset first in the addu */
+                planarOnly = *(s32 *)(obj + 0x34);
+                names = (u8 *)(*(s32 *)(obj + 0x58) + (s32)obj); /* integer add: offset first in the addu */
                 break;
             case 0x19:
-                s2 = *(s32 *)(obj + 0x44);
-                s0 = (u8 *)(*(s32 *)(obj + 0x68) + (s32)obj); /* integer add: offset first in the addu */
-                hdr = getLevelDatItemByName((u8 *)(*(s32 *)(obj + 0x80) + (s32)obj)); /* integer add, as above; hdr is its own local (v1, not a2) */
-                if (hdr != NULL) {
-                    hdr->flags |= 4;
+                planarOnly = *(s32 *)(obj + 0x44);
+                names = (u8 *)(*(s32 *)(obj + 0x68) + (s32)obj); /* integer add: offset first in the addu */
+                linkedItem = getLevelDatItemByName((u8 *)(*(s32 *)(obj + 0x80) + (s32)obj)); /* integer add, as above; linkedItem is its own local (v1, not a2) */
+                if (linkedItem != NULL) {
+                    linkedItem->flags |= 4;
                 }
                 break;
             case 0x3A:
-                registerObjectAndResolveDatItem(obj);
-                s0 = NULL;
+                registerRadarObjectiveMarker(obj);
+                names = NULL;
                 break;
             default:
-                s0 = NULL;
+                names = NULL;
                 break;
             }
-            if (s0 != NULL && parseDatSpawnPositions(obj, D_main_bss_80137CE4) == 1) {
-                s3 = *(u16 *)(obj + 4);
-                if (s2 != 0) {
-                    s3 |= 0x4000;
+            if (names != NULL && getDatItemSpawnMode(obj, gMissionDifficulty) == 1) {
+                zoneRef = *(u16 *)(obj + 4);
+                if (planarOnly != 0) {
+                    zoneRef |= 0x4000;
                 }
-                if (s0[0] != 0) {
-                    s0++;
-                    if (s0[0] != 0) {
+                if (names[0] != 0) {
+                    names++;
+                    if (names[0] != 0) {
                         do {
-                            obj = s0;
+                            obj = names;
                             v = *obj;
                             while (v != 0 && (v = *obj) != 0x7C) {
                                 obj++;
@@ -168,38 +173,38 @@ void parseDatEventTriggers(u8 **arg0, s32 arg1) {
                             } else {
                                 *obj = 0;
                             }
-                            if (s0[0] == 0x70 && s0[1] == 0x6C && s0[2] == 0x79 && s0[3] == 0) {
+                            if (names[0] == 0x70 && names[1] == 0x6C && names[2] == 0x79 && names[3] == 0) {
                                 for (i = 0; i < 0x3F; i++) {
-                                    if (buf[i] == 0xFFFF) {
-                                        buf[i] = s3;
+                                    if (playerZoneList[i] == 0xFFFF) {
+                                        playerZoneList[i] = zoneRef;
                                         i++;
-                                        buf[i] = 0xFFFF;
+                                        playerZoneList[i] = 0xFFFF;
                                         break;
                                     }
                                 }
                             } else {
-                                item = getLevelDatItemByName(s0);
-                                if (item != NULL) {
+                                targetItem = getLevelDatItemByName(names);
+                                if (targetItem != NULL) {
                                     u16 w;
                                     for (i = 0; i < 0xB; i++) {
-                                        w = item->list[i];
+                                        w = targetItem->zoneList[i];
                                         if (w == 0xFFFF) {
-                                            item->list[i] = s3;
+                                            targetItem->zoneList[i] = zoneRef;
                                             i++;
-                                            item->list[i] = w;
+                                            targetItem->zoneList[i] = w;
                                             break;
                                         }
                                     }
                                 }
                             }
-                            s0 = obj + 1;
+                            names = obj + 1;
                         } while (obj[1] != 0);
                     }
                 }
             }
-            arg1--;
-            arg0++;
-        } while (arg1 > 0);
+            count--;
+            datItems++;
+        } while (count > 0);
     }
 }
 

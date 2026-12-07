@@ -3,7 +3,7 @@
 
 Source: MikeSemicolonD/rogue_squadron64, branch build-check, b470215. Final state: `OBJECT MATCH`.
 
-- `func_mission_overlay_800AA6D0` (104): matched; removed an extra brace block and an unused local. The reuse of
+- `checkDatTriggerZoneCrossings` (104): matched; removed an extra brace block and an unused local. The reuse of
   `d` and `s` as temporaries is kept for FP register allocation. The double literal must be written
   `0.0100000000000000019` (`0.01` differs in the last bit).
 - All INCLUDE_RODATA lines are gone; the padding after the double is
@@ -16,13 +16,13 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, b470215. Final stat
   registers of the object pointer and the string cursor are swapped (target: object s1, cursor s0). Layout needed a
   `switch` (cases 0x18, 0x19, 0x3A in that order), the object pointer reused as the delimiter-scan cursor, and
   index-loops with the index incremented before the store. Permuter (900 s) found nothing usable (best candidates
-  changed semantics). `parseDatSpawnPositions` is called with a second argument (`D_main_bss_80137CE4`,
+  changed semantics). `getDatItemSpawnMode` is called with a second argument (`gMissionDifficulty`,
   `lw a1`) that `include/main/dat_npc_setup.h` and `src/main/dat_npc_setup.c` omit; the draft casts the function pointer.
-  Header fix: `s32 parseDatSpawnPositions(u8 *arg0, s32 arg1);` in `include/main/dat_npc_setup.h` (and the definition).
+  Header fix: `s32 getDatItemSpawnMode(u8 *arg0, s32 arg1);` in `include/main/dat_npc_setup.h` (and the definition).
 
 ## Drain pass 2 (2026-11-29)
 
-`parseDatSpawnPositions` is now `s32 (u8 *, s32)` in `include/main/dat_npc_setup.h` and its definition (the second
+`getDatItemSpawnMode` is now `s32 (u8 *, s32)` in `include/main/dat_npc_setup.h` and its definition (the second
 argument is unused), so the draft's call no longer needs a cast.
 
 ## Depth pass (2026-12-03)

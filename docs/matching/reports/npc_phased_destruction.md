@@ -2,7 +2,7 @@
 
 ## Port from build-check
 
-- Matched: `runDestructionPhaseSequence` (295), `tickCraftWithPhasedDestruction` (746). Only `fake_func_800E9AD8` stays asm.
+- Matched: `spawnPhasedCraftDeathEffects` (295), `npcPhasedCraftUpdate` (746). Only `fake_func_800E9AD8` stays asm.
 - Their file-level asm was only the trailing rodata padding word; here it is `const u32 D_mission_overlay_800A86CC = 0x14610004`.
 - `FABSF` became `fabsfAsm` (the allowed volatile form matches). `a`/`b` need `a = fabsfAsm(x); a += k;`; the third random value is written inline in the call.
 - Cases 2, 3, 4 of the first switch need three identical bodies: merged labels give a compare chain instead of the 5-entry jump table.

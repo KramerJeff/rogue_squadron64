@@ -3,7 +3,7 @@
 
 Source: MikeSemicolonD/rogue_squadron64, branch build-check, b470215. Final state: `OBJECT MATCH`.
 
-- `emitTexturedImpactEffect` (124): matched unchanged. Local types ImpactObj, ImpactAux, ImpV3. Its strings and
+- `playerAwingFireBlaster` (124): matched unchanged. Local types ImpactObj, ImpactAux, ImpV3. Its strings and
   floats come from literals.
 - Tier B functions were not attempted.
 
@@ -31,21 +31,21 @@ re-split.
   The last parameter is a `u8` (read with `lbu 0xCB(sp)`), so the local `s32` prototype after `findLockOnTarget` is
   deleted. Three things fixed it: `arg3 *= 1.1f` reuses the parameter for the max range (fs4), the up-vector side
   test is a `switch (arg6)` (the target's two `vec3Dot` calls share one `bc1t`), and the slot-type list is walked by
-  index (`D_mission_overlay_80109874[i]`), not with a pointer, which put the list pointer in s2 and arg0 in s3.
+  index (`gLockOnTargetCategories[i]`), not with a pointer, which put the list pointer in s2 and arg0 in s3.
 - `playerAwingUpdate` (279): copied from `playerVwingUpdate` (player_vwing). Differences: `rs_malloc(0x4C)`, `"awing"`,
-  `destroySceneNpcsAndUnlink` comes before `cancelSceneQueueHandle`, `allocateAndInitCraftNpcContext(0.125f, 0.125f, 0)`
-  has no `D_main_bss_80130B58` branch, and case 4 has no scale branch. The 2.0f literal is the last one in the file,
+  `destroySceneNpcsAndUnlink` comes before `stopPlayerRumblePattern`, `allocateCraftShadow(0.125f, 0.125f, 0)`
+  has no `gGameSettingsCheatCodeFlags` branch, and case 4 has no scale branch. The 2.0f literal is the last one in the file,
   so the `D_mission_overlay_800A5B14` `INCLUDE_RODATA` is replaced by `const u32 rodata_pad_0B64C0[] = {0x93C20000,
   0x24430001}`, the two padding words after it.
-- `resetEngineTrailQuads` (561): thrust and brake speed control (`p->unk0CC[7..10]`), `updatePlayerCraftPhysics`,
-  `computeBootConfigScaledVec4`, then poses four trail nodes with `composeRotationMatrixSlot1`. It matched on the first
+- `playerAwingUpdateFlight` (561): thrust and brake speed control (`p->unk0CC[7..10]`), `updatePlayerCraftPhysics`,
+  `setCameraFollowDistances`, then poses four trail nodes with `rotateMat34Y`. It matched on the first
   try with a `static inline poseAwingTrailNode(obj, node, angle)`: the clear / pivot / scale / quat / rotate / pos
-  sequence, the same shape as `composeInterpolatedNodeMatricesAlt` in cinematic_overlay/cutscene_player.
-  `D_main_bss_8013800C` is a local view of stride 0x2A0 (`gPlayers[i].inner.unk250`) so that its relocation name is
+  sequence, the same shape as `rotateWingNodes` in cinematic_overlay/cutscene_player.
+  `gPlayerCraftMatrices` is a local view of stride 0x2A0 (`gPlayers[i].inner.unk250`) so that its relocation name is
   kept.
-- `updateEngineThrustEffect` (512): blaster fire (two-shot `fire_mode == 1` or alternating), missile HUD, lock-on
+- `playerAwingUpdateWeapons` (512): blaster fire (two-shot `fire_mode == 1` or alternating), missile HUD, lock-on
   with `acquireLockOnTarget(..., 10, 0.9659258, 15, 0)`, the target angles in the local frame, smoothing at 21 deg/s,
-  then `poseAwingNode` (the same inline with `composeRotationMatrixSlot0`) for the two wing nodes. The new `AwingState`
+  then `poseAwingNode` (the same inline with `rotateMat34X`) for the two wing nodes. The new `AwingState`
   struct covers 0x00-0x48. The zero stores are a chained assignment (`a = b = c = 0.0f`, through a register, not
   `sw zero`).
   One difference was left after that: we kept `&sp98` in s1 across the calls, where the target recomputes
@@ -57,8 +57,8 @@ re-split.
   gives the block a label at cse time, so cse does not skip it; jump2 merges the arms, so no code is added. It is
   commented in the source.
 
-Shared prototypes used here and declared locally (not in any header): `dispatchHudInstanceWeaponEffect`,
-`updatePlayerCraftPhysics`, `computeBootConfigScaledVec4`, `walkMeshdef0List`, `tryPlaySpatialSoundWithGates`,
+Shared prototypes used here and declared locally (not in any header): `fireSecondaryWeapon`,
+`updatePlayerCraftPhysics`, `setCameraFollowDistances`, `instantiateHobObjectByName`, `handlePlayerCraftHit`,
 `updatePlayerHudFrame`, `attached3DSoundEmitterNpcHandler`, `attachedMeshOverlayNpcHandler`,
 `transformMeshPartIntoWorld`, `revalidateNpcSlotIterator`.
 
@@ -88,7 +88,7 @@ rom:0xB80C4 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 - `playerAwingInit` (163): matched on the first compile from the build-check fork's version. Its byte offsets map
   onto `struct inner_player_struct` (`p = &gPlayers[arg1].inner`; 0xC0/0xC4 `currentHealth`/`maxHealth`,
   0xCC + 4n `unk0CC[n]`, 0x158 `blaster_to_fire`, 0x160/0x170 `unk160[]`/`unk170[]`, 0x180 `unk180.flags`), the
-  `awLookupMat` `__asm__` alias became `lookupHmtMaterialByName` (local prototype, as in player_vwing) and the
+  `awLookupMat` `__asm__` alias became `findMeshInstanceNodeByName` (local prototype, as in player_vwing) and the
   `D_main_bss_80137DBC` alias became `gPlayers[i].inner`. The fork's 15 named float locals (a..o) are what put the
   constants in fs0-fs5 and load them all up front in the target's order; the literals 20/60/5/50/0.4 stay at their
   stores. The `gPlayers + 0x4` relocation pair already matches in the current split. File is `OBJECT MATCH`; every

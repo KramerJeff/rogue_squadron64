@@ -4,14 +4,14 @@ Source: `MikeSemicolonD/rogue_squadron64`, branch `build-check`, commit b470215.
 
 Matched (all four tier A):
 
-- `trackResourceListWithMappingTables`: matched on translation. Local structs `OverlayFaceMesh`, `OverlayMeshModel`.
+- `computeEnvMapUvs`: matched on translation. Local structs `OverlayFaceMesh`, `OverlayMeshModel`.
 - `attachedMeshOverlayNpcHandler`: their `SQRTF` macro became `sqrtfAsm` on one expression, with no `sq` temporary.
 - `load_full_header_image`: uses our `struct material_entry` and `struct full_image_header` instead of their local
   material struct. `0.2f` and `1.0f` are now literals (this file owns that rodata).
-- `randomizeListEntrySpacing`: needs the copies `modulus = range`, `p = src`, `dst = entries` in that order; the order
+- `jitterEngineNodeDepths`: needs the copies `modulus = range`, `p = src`, `dst = entries` in that order; the order
   sets the order of the register saves. Defined behaviour. Local struct `ListSpacingEntry`.
 
-Not attempted (tier B): `dispatchOverlaySetupByParentAssetName`, `updateAnimatedTextureStreaming`.
+Not attempted (tier B): `setupCraftEnvMapAndEngineNodes`, `updateCraftEnvMapAndEngineFlicker`.
 
 Local prototypes: `rotateVec3ByMat3x3`, `transformVec3ByMat34`, `normalize_vector` (returns `f32`, as defined in
 `main/math_vec_trig.c`), `registerHmtTextureInTable`, `rand`.
@@ -22,11 +22,11 @@ Declarations of the shared functions called here now agree with their definition
 
 ## Worker pass (tier B)
 
-- `updateAnimatedTextureStreaming`: MATCH. Local `struct AnimTexState` (0x34 bytes; the per-NPC data of
+- `updateCraftEnvMapAndEngineFlicker`: MATCH. Local `struct AnimTexState` (0x34 bytes; the per-NPC data of
   `attachedMeshOverlayNpcHandler`). The wanted `move s2,v1` needs the frame count held in a `u16` local and used
   directly as the `%` operand (the `andi` then lands at the use). The `else` copy of `eye` is a `struct Struct3f`
-  assignment (gives the `lw t0..t2` / `sw` triple). Same loop shape as `randomizeListEntrySpacing`.
-- `dispatchOverlaySetupByParentAssetName`: draft, score 7 (`#if 0` block). Only the register choice differs: the
+  assignment (gives the `lw t0..t2` / `sw` triple). Same loop shape as `jitterEngineNodeDepths`.
+- `setupCraftEnvMapAndEngineNodes`: draft, score 7 (`#if 0` block). Only the register choice differs: the
   target keeps the loop counter in s2 and the 2*i walker (for `sh zero,0x24(..)`) in s1; mine is the reverse.
   Tried: `i` as s16/u8/u32, `do/while`, `for(;;)`, pointer walker for the shorts, moving the store, struct array field.
   Types: name compare ladder must be nested `!= 0` ifs with the last (t16) as `== 0`; `type` is `s16`; koelsch (8)
@@ -34,7 +34,7 @@ Declarations of the shared functions called here now agree with their definition
 
 ## Permuter pass (2026-11-29)
 
-- `dispatchOverlaySetupByParentAssetName`: the permuter reached 0 only by adding `else if (i || self) type = 8;
+- `setupCraftEnvMapAndEngineNodes`: the permuter reached 0 only by adding `else if (i || self) type = 8;
   else type = 8;` at the koelsch rung, which reads `i` before it is set (undefined behaviour, so not accepted). The
   read makes `i` live from the function entry, which flips the s1/s2 choice. Legal versions all stay at 7: `i`
   initialised to 0 or to `model` with the same test, the test on `self`, `unused`, `model`, `name` or `type` alone,
@@ -42,7 +42,7 @@ Declarations of the shared functions called here now agree with their definition
 
 ## Depth pass (2026-12-03)
 
-- `dispatchOverlaySetupByParentAssetName`: draft, score 7 -> 2. Worked from the RTL dumps (cpp, then cc1n64
+- `setupCraftEnvMapAndEngineNodes`: draft, score 7 -> 2. Worked from the RTL dumps (cpp, then cc1n64
   `-O2 -G0 -mips3 -mhard-float -dsLtjflgcSR`; strip the CRLFs). `.lreg`/`.greg` for the old draft: i (pseudo 84)
   9 refs over 37 insns (priority 3*9/37 = 0.73), the 2*i short walker (loop.c giv 232) 7 refs over 34 (0.41),
   `self` 28/378 (0.30), word walker 233 13/33 (1.18). Allocation order 233 s0, i s1, name s0, walker s2, self s3.
@@ -67,7 +67,7 @@ Declarations of the shared functions called here now agree with their definition
 
 ## Depth pass, wave 16 (2026-12-03)
 
-- `dispatchOverlaySetupByParentAssetName`: MATCH (score 2 -> 0), ported from the build-check fork's body
+- `setupCraftEnvMapAndEngineNodes`: MATCH (score 2 -> 0), ported from the build-check fork's body
   (`~/rs64_work/build-check-fork/src/main/resource_tracking.c`, `dispatchOverlaySetupV`) on the first compile, with our
   `struct AnimTexState` / `OverlayMeshModel` types and real prototypes instead of its `__asm__` name alias. No
   do-while, no dead code. The shape that decides it:

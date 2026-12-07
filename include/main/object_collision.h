@@ -4,7 +4,7 @@
 #include "PR/ultratypes.h"
 #include "common_types.h"
 
-struct D_main_bss_801394E8_type;
+struct MeshInstance;
 
 /* A named node of a HOB object (the list at object_entry unknown_offsets[0], ended by an empty name). */
 struct ObjNamedNode {
@@ -19,15 +19,15 @@ struct SegmentSphereHit {
     f32 delta[3];               /* 0x0C */
     f32 t;                      /* 0x18 */
     f32 distance;               /* 0x1C */
-    f32 unk20;                  /* 0x20 */
+    f32 volume;                 /* 0x20 */
     struct ObjNamedNode *part;  /* 0x24 */
 };
 
-s32  collideSegmentAgainstObjectNodes(struct D_main_bss_801394E8_type *obj, struct Struct3f *p, f32 *d,
+s32  collideSegmentAgainstObjectNodes(struct MeshInstance *obj, struct Struct3f *start, f32 *dir,
                                       struct SegmentSphereHit *out);
-s32  findSegmentObjectSphereHit(struct D_main_bss_801394E8_type *obj, struct Struct3f *p, f32 *d,
+s32  findSegmentObjectSphereHit(struct MeshInstance *obj, struct Struct3f *start, f32 *dir,
                                 struct SegmentSphereHit *out);
-f32  projectPointOntoObjectSphereHit(struct D_main_bss_801394E8_type *obj, struct Struct3f *p, f32 *d);
-void transformMeshPartIntoWorld(struct D_main_bss_801394E8_type *obj, f32 *out);
+f32  getSegmentSphereEntryT(struct MeshInstance *obj, struct Struct3f *start, f32 *dir);
+void transformMeshPartIntoWorld(struct MeshInstance *obj, f32 *out);
 
 #endif

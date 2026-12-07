@@ -85,15 +85,15 @@ rom:0x65AAC reloc:MIPS_LO16 symbol:strRebStuff
 - Started from the build-check fork's C (tier B) and removed every alias: `gGameSettings.unk23` from
   `game_settings.h` (the fork's `gGameSettingsLd` alias and its `D_main_bss_80130B63`; the target's post-loop reads
   are `%lo(gGameSettings + 0x23)`), `gCurrentLevel` from `levels.h` with `enum Level` names, `rs_memset` /
-  `loadAssetIntoNewSlot` / `setPoolEntryPhaseAndMarkActive` / `load_hmt_and_hob` / `isHobObjectLoaded` /
+  `loadAnimatedTextureFrames` / `setPoolEntryPhaseAndMarkActive` / `load_hmt_and_hob` / `isHobObjectLoaded` /
   `isCraftAvailableByIdx` / `loadCraftShadowTextures` / `load_model_animation` from their headers (`main/string_utils.h`,
   `animation_phase_pools.h`, `mesh_objects.h`, `level_config.h`, `craft_npc_spawning.h`, `mission_overlay/scripted_actor_effects.h`); `anim` is `f32 *` (the header's `Vec3f`
-  parameter), `D_main_8009FC40` is `f32[3]`; `prefix = ""` replaces the fork's `D_main_8003B830` extern. Local
+  parameter), `gConstYardWalkerLightColor` is `f32[3]`; `prefix = ""` replaces the fork's `D_main_8003B830` extern. Local
   declarations: `loadShieldPalette` (defined in main/shield_ripple_npcs.c, no header) and `sprintf`, as other files do.
 - Local types: `struct LdDatItem` (dat.h `dat_item_header`, then `s32 unk70` shield-high flag and `u32 unk8C` wingman
   kind) and `struct LdDatList` (`count`, `items`; the first two words of `dat_file_header`, which is how
-  `D_main_bss_801375D8` is used here). The per-subtype "loaded" bytes the troop/shield blocks test are separate
-  externs (`D_main_bss_801399C2/CB/CC/CD/E0` = `D_main_bss_80139990[0x32/0x3B/0x3C/0x3D/0x50]`) because the target
+  `gLevelDat` is used here). The per-subtype "loaded" bytes the troop/shield blocks test are separate
+  externs (`gShieldAssetsLoaded/CB/CC/CD/E0` = `gDatSubtypeAssetsLoaded[0x32/0x3B/0x3C/0x3D/0x50]`) because the target
   references them by those names.
 - First compile: score 46, same instruction count. Besides the relocations, only the two zeros before the loop were
   swapped: the target sets `anim` (`s3`) to 0 at the top (and the memset's `a1` and `name`/`i*4` copy it), mine set

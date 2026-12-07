@@ -1,3 +1,6 @@
+// Small helpers the level scripts (lv_*.c) call on DAT items named by string: distance to the player, health,
+// message-9 sends to the item's NPC (sub-kind 5 path speed ramp, sub-kind 8 detail level), starting a type-1 path
+// on an actor toward a named node, and one-line wrappers for speech clips, stage music / ambient cues and sound cues.
 #include "common.h"
 
 #include "main/craft_npc_spawning.h"
@@ -11,168 +14,168 @@
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-f32 calculateDatItemDistanceToPlayer(u8 *arg0) {
+f32 calculateDatItemDistanceToPlayer(u8 *name) {
     f32 d[3];
-    f32 *a;
-    f32 *b;
+    f32 *itemPos;
+    f32 *playerPos;
     u8 *item;
 
-    item = getLevelDatItemByName((char *)arg0);
+    item = getLevelDatItemByName((char *)name);
     if (item != NULL && *(u16 *)(item + 6) != 0xFFFF) {
-        a = getNpcContextField8(*(u16 *)(item + 6));
-        b = getNpcContextField8(getPlayerField2(0));
-        d[0] = a[0] - b[0];
-        d[1] = a[1] - b[1];
-        d[2] = a[2] - b[2];
+        itemPos = getNpcFrame(*(u16 *)(item + 6));
+        playerPos = getNpcFrame(getPlayerNpcSlot(0));
+        d[0] = itemPos[0] - playerPos[0];
+        d[1] = itemPos[1] - playerPos[1];
+        d[2] = itemPos[2] - playerPos[2];
         return sqrtfAsm(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     }
     return 1e7f;
 }
 
 f32 getScaledPlayerCraftSpeed(void) {
-    return getCraftRecordByIdx(0)[1] * 4.0f;
+    return getPlayerPosition(0)[1] * 4.0f;
 }
 
 struct UnkNamedDatItem {
     u8 pad0[2];
-    u8 unk2;
+    u8 category;
     u8 pad3[3];
-    u16 unk6;
+    u16 npcSlot;
     u8 pad8[0x64];
-    s32 unk6C[1];
+    s32 healthByDifficulty[1];
 };
 
 struct UnkSpawnEffectEvent {
     u8 pad00[4];
-    f32 unk04;
-    s32 unk08;
-    f32 unk0C;
-    u8 unk10;
+    f32 speed;
+    s32 minSpeed;
+    f32 rampTime;
+    u8 relative;
     u8 pad11[7];
-    u8 unk18;
+    u8 kind;
     u8 pad19[7];
 };
 
-void spawnEffectOnNamedDatItem(u8 *arg0, f32 arg1, s32 arg2, f32 arg3) {
+void rampNamedDatItemPathSpeed(u8 *name, f32 speed, s32 relative, f32 rampTime) {
     struct UnkSpawnEffectEvent event;
-    struct UnkNamedDatItem *item = getLevelDatItemByName((char *)arg0);
+    struct UnkNamedDatItem *item = getLevelDatItemByName((char *)name);
 
-    if (item != NULL && item->unk6 != 0xFFFF) {
-        event.unk18 = 5;
-        event.unk04 = arg1;
-        event.unk08 = 0;
-        event.unk0C = arg3;
-        event.unk10 = arg2;
-        slotDispatcherIter(item->unk6, 9, (UNIDENTIFIED_TYPE *)&event);
+    if (item != NULL && item->npcSlot != 0xFFFF) {
+        event.kind = 5;
+        event.speed = speed;
+        event.minSpeed = 0;
+        event.rampTime = rampTime;
+        event.relative = relative;
+        slotDispatcherIter(item->npcSlot, 9, (UNIDENTIFIED_TYPE *)&event);
     }
 }
 
 struct UnkTowardActor {
     u8 pad000[0x4C];
-    f32 unk4C;
-    f32 unk50;
+    f32 splineArg;
+    f32 pathSpeed;
     u8 pad054[0xBE];
-    u8 unk112;
+    u8 moveType;
 };
 
 
-u8 initActorTowardNamedDatItem(char *arg0, char *arg1) {
-    struct UnkNamedDatItem *item = getLevelDatItemByName(arg0);
+u8 initActorTowardNamedDatItem(char *actorName, char *nodeName) {
+    struct UnkNamedDatItem *item = getLevelDatItemByName(actorName);
     void *target;
     struct UnkTowardActor *actor;
-    f32 a;
-    f32 b;
+    f32 splineArg;
+    f32 speed;
 
     if (item != NULL) {
-        if (item->unk6 == 0xFFFF) {
+        if (item->npcSlot == 0xFFFF) {
             return 0;
         }
-        target = getLevelDatItemByName(arg1);
+        target = getLevelDatItemByName(nodeName);
         if (target == NULL) {
             return 0;
         }
-        actor = (struct UnkTowardActor *)getNpcContextByIndex(item->unk6)->unk10;
+        actor = (struct UnkTowardActor *)getNpcContextByIndex(item->npcSlot)->object;
         if (actor != NULL) {
-            if (actor->unk112 == 1) {
-                a = actor->unk4C;
-                b = actor->unk50;
+            if (actor->moveType == 1) {
+                splineArg = actor->splineArg;
+                speed = actor->pathSpeed;
             } else {
-                a = b = 0.0f;
+                splineArg = speed = 0.0f;
             }
-            return initActorAsType1((struct UnkType1Actor *)actor, target, b, 0.0f, 0.0f, 0.0f, a);
+            return initActorAsType1((struct UnkType1Actor *)actor, target, speed, 0.0f, 0.0f, 0.0f, splineArg);
         }
     }
     return 0;
 }
 
 
-s32 initAnchoredActorTowardNamedDatItem(u8 *arg0, u8 *arg1) {
-    struct UnkNamedDatItem *item = getLevelDatItemByName((char *)arg0);
+s32 initAnchoredActorTowardNamedDatItem(u8 *actorName, u8 *nodeName) {
+    struct UnkNamedDatItem *item = getLevelDatItemByName((char *)actorName);
     void *target;
     struct UnkTowardActor *actor;
-    f32 a;
-    f32 b;
+    f32 splineArg;
+    f32 speed;
 
     if (item != NULL) {
-        if (item->unk6 == 0xFFFF) {
+        if (item->npcSlot == 0xFFFF) {
             return 0;
         }
-        target = getLevelDatItemByName((char *)arg1);
+        target = getLevelDatItemByName((char *)nodeName);
         if (target == NULL) {
             return 0;
         }
-        actor = (struct UnkTowardActor *)getNpcContextByIndex(item->unk6)->unk10;
+        actor = (struct UnkTowardActor *)getNpcContextByIndex(item->npcSlot)->object;
         if (actor != NULL) {
-            if (actor->unk112 != 1) {
+            if (actor->moveType != 1) {
                 return 0;
             }
-            a = actor->unk4C;
-            b = actor->unk50;
-            return initActorAsType1WithAnchor((struct UnkType1Actor *)actor, target, b, 0.0f, 0.0f, 0.0f, a);
+            splineArg = actor->splineArg;
+            speed = actor->pathSpeed;
+            return initActorAsType1WithAnchor((struct UnkType1Actor *)actor, target, speed, 0.0f, 0.0f, 0.0f, splineArg);
         }
     }
     return 0;
 }
 
 struct UnkHealthQuery {
-    u16 unk0;
-    s16 unk2;
-    s32 unk4;
+    u16 srcSlot;
+    s16 type;
+    s32 health;
 };
 
-extern s32 D_main_bss_80137CE4;
+extern s32 gMissionDifficulty;
 
-s32 getDatItemHealth(u8 *arg0) {
-    struct UnkNamedDatItem *item = getLevelDatItemByName((char *)arg0);
+s32 getDatItemHealth(u8 *name) {
+    struct UnkNamedDatItem *item = getLevelDatItemByName((char *)name);
     void *npc;
     struct UnkHealthQuery query;
 
     if (item != NULL) {
-        if (item->unk6 != 0xFFFF) {
-            npc = (void *)(getNpcContextByIndex(item->unk6)->unk10);
+        if (item->npcSlot != 0xFFFF) {
+            npc = (void *)(getNpcContextByIndex(item->npcSlot)->object);
             if (npc != NULL) {
                 return getNpcCurrentHealth(npc);
             }
-            query.unk0 = 0xFFFF;
-            query.unk2 = -1;
-            slotDispatcherIter(item->unk6, 11, (UNIDENTIFIED_TYPE *)&query);
-            if (query.unk2 != -1) {
-                return query.unk4;
+            query.srcSlot = 0xFFFF;
+            query.type = -1;
+            slotDispatcherIter(item->npcSlot, 11, (UNIDENTIFIED_TYPE *)&query);
+            if (query.type != -1) {
+                return query.health;
             }
-        } else if (item->unk2 == 0) {
-            return (D_main_bss_80137CE4 + (s32 *)item)[27];
+        } else if (item->category == 0) {
+            return (gMissionDifficulty + (s32 *)item)[27];
         }
     }
     return 0x7FFFFFFF;
 }
 
 
-f32 getDatItemHealthPercentage(u8 *arg0) {
-    struct UnkNamedDatItem *item = getLevelDatItemByName((char *)arg0);
+f32 getDatItemHealthPercentage(u8 *name) {
+    struct UnkNamedDatItem *item = getLevelDatItemByName((char *)name);
     void *npc;
 
-    if (item != NULL && item->unk6 != 0xFFFF) {
-        npc = (void *)(getNpcContextByIndex(item->unk6)->unk10);
+    if (item != NULL && item->npcSlot != 0xFFFF) {
+        npc = (void *)(getNpcContextByIndex(item->npcSlot)->object);
         if (npc != NULL) {
             return getNpcHealthPercentage(npc);
         }
@@ -182,52 +185,52 @@ f32 getDatItemHealthPercentage(u8 *arg0) {
 
 
 struct UnkDespawnEvent {
-    s32 unk00;
+    s32 detailLevel;
     u8 pad04[0x14];
-    u8 unk18;
+    u8 kind;
     u8 pad19[7];
 };
 
-void despawnEffectOnNamedDatItem(char *arg0, s32 arg1) {
+void setNamedDatItemDetailLevel(char *name, s32 detailLevel) {
     struct UnkDespawnEvent event;
-    struct UnkNamedDatItem *item = getLevelDatItemByName(arg0);
+    struct UnkNamedDatItem *item = getLevelDatItemByName(name);
 
-    if (item != NULL && item->unk6 != 0xFFFF && arg1 >= 0 && arg1 < 3) {
-        event.unk18 = 8;
-        event.unk00 = arg1;
-        slotDispatcherIter(item->unk6, 9, (UNIDENTIFIED_TYPE *)&event);
+    if (item != NULL && item->npcSlot != 0xFFFF && detailLevel >= 0 && detailLevel < 3) {
+        event.kind = 8;
+        event.detailLevel = detailLevel;
+        slotDispatcherIter(item->npcSlot, 9, (UNIDENTIFIED_TYPE *)&event);
     }
 }
 
-extern f32 D_main_bss_8013973C;
+extern f32 gHomingCueTurnRate;
 
-void setLevelObjectTrackingScalar(f32 arg0) {
-    D_main_bss_8013973C = arg0;
+void setHomingCueTurnRate(f32 turnRate) {
+    gHomingCueTurnRate = turnRate;
 }
 
 
-void playObjectiveVoiceLine1(u32 arg0) {
-    playSpeechClip(arg0, 0x73, 0.0f, 0x43);
+void playObjectiveVoiceLine1(u32 clip) {
+    playSpeechClip(clip, 0x73, 0.0f, 0x43);
 }
 
-void playObjectiveVoiceLine2(u32 arg0, f32 arg1) {
-    playSpeechClip(arg0, 0x73, arg1, 0x43);
+void playObjectiveVoiceLine2(u32 clip, f32 startTime) {
+    playSpeechClip(clip, 0x73, startTime, 0x43);
 }
 
-void dispatchHudEffectUpdate(void) {
-    initSpeechPlaybackState();
+void fadeOutSpeechForDatItem(void) {
+    fadeOutSpeechAndLockQueue();
 }
 
-void delegateToLevelStageTick(u8 *arg0, s32 arg1) {
-    triggerStageMusicForNamedDatItem((char *)arg0, arg1);
+void playStageMusicForNamedDatItem(u8 *name, s32 arg) {
+    triggerStageMusicForNamedDatItem((char *)name, arg);
 }
 
-void triggerNamedAssetCue(u8 *arg0, s32 arg1) {
-    triggerStageAmbientForNamedDatItem(arg0, arg1);
+void switchStageMusicForDatItem(u8 *name, s32 arg) {
+    switchStageMusicForNamedDatItem(name, arg);
 }
 
-void triggerSoundCueByType(s32 arg0) {
-    initSoundCueRequest(arg0);
+void triggerSoundCueByType(s32 cue) {
+    initSoundCueRequest(cue);
 }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/dat_item_helpers", fake_func_800C7DB4);

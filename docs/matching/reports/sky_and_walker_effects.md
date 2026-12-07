@@ -2,10 +2,10 @@
 
 ## Port from build-check
 
-- Matched: `linkDirectionalTrailSegments` (93), `cinematicSplineWalkerNpcHandler` (579).
-- `linkDirectionalTrailSegments`: `seg` must be built as `(i & 7) * 0x5C + (s32)segments` (member indexing swaps two `addu` operands). `fabsfAsm` used.
-- Handler: `sqrtfAsm` (volatile form) matches. `light->dir.x/z` must be read as `*(f32 *)((u8 *)light + 0x10/0x18)` and the two `bodyMesh[0] = walkMeshdef0List(...)` stores before reading `D_main_bss_80136E08` through a `u8 *` cast, or the loads/stores reschedule. Case 4 needs a local copy of `arg2`.
-- Their `zero`/`k` locals and their `initVec4TripletFromArgs` s32 alias were not needed (float literals and the real f32 prototype match).
+- Matched: `linkVisibleSkySectors` (93), `skyNpcHandler` (579).
+- `linkVisibleSkySectors`: `seg` must be built as `(i & 7) * 0x5C + (s32)segments` (member indexing swaps two `addu` operands). `fabsfAsm` used.
+- Handler: `sqrtfAsm` (volatile form) matches. `light->dir.x/z` must be read as `*(f32 *)((u8 *)light + 0x10/0x18)` and the two `bodyMesh[0] = instantiateHobObjectByName(...)` stores before reading `gLevelTerrainLight0` through a `u8 *` cast, or the loads/stores reschedule. Case 4 needs a local copy of `arg2`.
+- Their `zero`/`k` locals and their `buildScaleMat34` s32 alias were not needed (float literals and the real f32 prototype match).
 - `D_main_8003AE10` ("sky") keeps its INCLUDE_RODATA because `loadSkyHorizonHob` (asm) uses it.
 - Not attempted: tier B and D functions.
 
@@ -15,11 +15,11 @@ Declarations of the shared functions called here now agree with their definition
 
 ## Depth pass
 
-Matched `loadTopCloudsAsset` (229) and `updateWalkerParticlePositions` (416). New drafts for
-`setupWalkerSpriteTileQuad` (score 4) and `loadSkyHorizonHob` (score 343). Object match.
+Matched `loadTopCloudsAsset` (229) and `updateCloudLayers` (416). New drafts for
+`addSkyHorizonScreenRects` (score 4) and `loadSkyHorizonHob` (score 343). Object match.
 
 File-level changes: the `SkyWalker` / `TrailSegment` / camera structs and the local prototypes moved to the
-top of the file (the new functions come before the handler). `SkyWalker` now has `unk10`/`unk14` (horizon
+top of the file (the new functions come before the handler). `SkyWalker` now has `unk10`/`unk14` (since renamed `meshMaxY`/`meshMaxX`; horizon
 half-extents in 1/256 units, written by `loadSkyHorizonHob`, read by the sprite quad), `groups[16]` (0x5DC),
 `hfaces[30]` (0x6DC, `struct HorizonFace`, 0x24 each) and `hverts[30][4]` (0xB14). New local structs:
 `WalkerParticles` (the 0x2C90 cloud block at `walker->particles`: 50 `meshdef0_inner` nodes, 50 + 14
@@ -40,7 +40,7 @@ prototype was deleted (conflicted with 192E0.h, call now casts).
   literal order 15, -15, -5, 5; the parallax test is `(u32)k < 2` (sltiu). Zeros via a chained assignment
   `prevX = prevZ = x = z = 0.0f` (swc1 of one f0). The 16-byte fill is an up-counting `for` that gcc reverses.
 
-### updateWalkerParticlePositions - MATCH
+### updateCloudLayers - MATCH
 - `30.0f` must be a literal everywhere (loop-hoisted into fs3; a `size` variable schedules differently).
 - Shift loops use `i`/`j` (s2/s0), and the cell loop reuses them (`j` = cell, `i` = column). The cell
   loop is `for (zoff = -30.0f, j = 0; j < 16; zoff += 30.0f)` with `if (count >= 50) break;` first, and the
@@ -50,7 +50,7 @@ prototype was deleted (conflicted with 192E0.h, call now casts).
 - z-shift fill: `grid.cells[12 + j]` (flat index) keeps it from being reversed; `grid.rows[0][j]` above is
   reversed like the target. Tile index: `&clouds[layer >= 3 ? cell + 7 : cell]` as one expression.
 
-### setupWalkerSpriteTileQuad - NEW DRAFT, score 4
+### addSkyHorizonScreenRects - NEW DRAFT, score 4
 - Shared float variables: f1 = radius then half-fov, f2 = horizontal length then cot (both callee-saved in
   the target); `marginY` is also reused as the `bottom - h/10` limit. Both margins are `(u16)(x / n)` into s32.
 - The vertical branch and the horizontal branch need different variables for the two edge values
@@ -76,25 +76,25 @@ prototype was deleted (conflicted with 192E0.h, call now casts).
   those instead. Merging the counters, merging `maxX` with the height, `s16 maxX` and two-pointer forms for
   the face flags (`walker->hfaces[q].flags = 0x18; hf->flags |= 0x80`, which brings back the target's two
   stores) all made it worse overall.
-- Needs `getLevelConfigWordA/B`, `copyLevelConfigPackedWord`, `getLevelConfigHalfword` and
+- Needs `getLevelSkySectorMeshFlags/B`, `copyLevelHorizonColor`, `getLevelHorizonBandHeight` and
   `findTextureByName` prototypes (local; `main/level_config.h` lacks the first four).
 - `D_main_8003AE10` keeps its INCLUDE_RODATA and `extern` (also used by the handler).
 
 ### Header notes for the orchestrator
-- `include/main/level_config.h` lacks `getLevelConfigWordA`, `getLevelConfigWordB`, `copyLevelConfigPackedWord`,
-  `getLevelConfigHalfword` (defined in src/main/level_config.c).
+- `include/main/level_config.h` lacks `getLevelSkySectorMeshFlags`, `getLevelHorizonMeshFlags`, `copyLevelHorizonColor`,
+  `getLevelHorizonBandHeight` (defined in src/main/level_config.c).
 - `rand()` is declared `u16` in `main/random_numbers.h`; this file uses `(s16)rand() % 7`, which matches the target's
   sign extension.
 
 ## Permuter pass (2026-11-29)
 
-- `setupWalkerSpriteTileQuad`: draft improved from score 4 to 2. The permuter's `f32 (*mp)[3] = m` temp, set at the
-  top of the loop and passed to `buildRotationMatrixSlot1`, fixes the early `li s8,2`. Still different: the `y + 1`
+- `addSkyHorizonScreenRects`: draft improved from score 4 to 2. The permuter's `f32 (*mp)[3] = m` temp, set at the
+  top of the loop and passed to `buildRotationMatrixY`, fixes the early `li s8,2`. Still different: the `y + 1`
   temp lands in a3, not v1. A seeded 20-minute run found nothing better.
 
 ## Depth pass (2026-11-30)
 
-- `setupWalkerSpriteTileQuad`: unchanged at score 2. Measured the cause with the `-dg`/`-dl` dumps: without the
+- `addSkyHorizonScreenRects`: unchanged at score 2. Measured the cause with the `-dg`/`-dl` dumps: without the
   `(a = y + 1)` hack, `a` (21 refs over 122 insns, priority 4*21/122 = 0.689) loses to `x` (34 refs over 245,
   5*34/245 = 0.694) in global-alloc order, so they trade a3/t0. Anything that gives `a` one more reference, takes one
   from `x`, shortens `a` by one insn or lengthens `x` by two would do it, but no natural source change found: moving
@@ -108,7 +108,7 @@ prototype was deleted (conflicted with 192E0.h, call now casts).
 
 ## Depth pass (2026-12-03)
 
-- **setupWalkerSpriteTileQuad: MATCHED** (was score 2). The last difference was a3/t0 swapped between `a` and `x`.
+- **addSkyHorizonScreenRects: MATCHED** (was score 2). The last difference was a3/t0 swapped between `a` and `x`.
   Their global-alloc priorities were within 1% (x 34/245, a 21/122). Live lengths are taken after sched1, so the
   order of the rect stores inside the vertical sub-branches decides the tie, even though the final code is the
   same. Enumerating the orders gave 10 that match; the file uses the consistent `x0, x1, y0, y1` order per rect.
@@ -123,7 +123,7 @@ prototype was deleted (conflicted with 192E0.h, call now casts).
   - `dst` is gone: `f` walks the destination faces. In the horizon loop, `f` is reassigned to the source face,
     then to `&hfaces[nquads]`. That reassignment stops combine from folding `idx` into a copy, so `idx` stays in
     s2 and `f`/`hf` in s1, as in the target.
-  - `height` is gone: `maxX` is reused, set from `getLevelConfigHalfword` cast to an int-returning function. The
+  - `height` is gone: `maxX` is reused, set from `getLevelHorizonBandHeight` cast to an int-returning function. The
     target adds the result unextended in fp.
   - Remaining: `i = 0` is CSE'd as `move s3,s4` (a copy of `offset`). Reordering the `offset`/`nquads`/`i` inits
     does not change it. `beql` where the target has `beq` on `nquads < 30` and on `gCurrentLevel == 10`. `sllv` in
@@ -174,7 +174,7 @@ prototype was deleted (conflicted with 192E0.h, call now casts).
   `s4 = 0` from `offset = 0` and rewrites the later constant set `i = 0` as a register copy. It forgets register
   values only at a CODE_LABEL (not at a jump), so the target had a label between the two sets that was gone by
   final. Fix: a dead clamp after `nquads = 0`, `if (maxX < 10) { maxX = 10; }` (maxX is reassigned from
-  `getLevelConfigHalfword` before its next use, so flow deletes the set and jump2 deletes the empty branch and its
+  `getLevelHorizonBandHeight` before its next use, so flow deletes the set and jump2 deletes the empty branch and its
   compare). It is commented with the `TODO(revisit)` owner-approved dead-code line.
   - The test matters for sched2, which runs **before** jump2 and still sees the block end at the branch:
     `maxX < 0`, `<= 0`, `> 0`, `>= 0`, `== 0`, `!= 0` (branch on the register, no compare insn) all leave

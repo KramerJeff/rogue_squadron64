@@ -104,9 +104,9 @@ enum DAT_SUBTYPE {
 struct dat_item_header {
     u16 subtype;     /* 0x00 */
     u8  type;        /* 0x02 */
-    u8  unk03;       /* 0x03 */
+    u8  expansionPakOnly; /* 0x03 */
     u16 unk04;       /* 0x04 */
-    u16 unk06;       /* 0x06 */
+    u16 npcSlot;     /* 0x06 */
     u32 item_size;   /* 0x08 */
     char *item_name; /* 0x0C */
 }; // size 0x10

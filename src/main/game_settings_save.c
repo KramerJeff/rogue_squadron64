@@ -1,3 +1,9 @@
+// Game settings and save data: boot-time loading of the save (runIdleFramesAndLoadSaveData), copying between
+// gGameSettings / gMissionState and the saved body gSaveDataBody (struct SaveDataBody: settings, three pilot
+// accounts, the Elite Rogues high-score table), unlock and cheat flags, and persisting the body through
+// writeSaveRecord, inline or on the save service worker (gSaveServiceWorkerId, saveServiceWorker).
+// Entry points: runIdleFramesAndLoadSaveData, applySaveSlotToMissionState, createAccountProfile,
+// serializeSettingsToSaveAndPersist, persistSaveDataBody, highScoreBubbleSort, registerSaveService.
 #include "common.h"
 #include "main/main_heap.h"
 
@@ -30,12 +36,12 @@
 #include "main/speech_playback.h"
 
 /*BSS definitions, for when BSS mathcing is possible
-u8 D_main_bss_8013A5B0;
+u8 gSaveReformatRequested;
 */
 
 
 // Interim BSS externs
-extern u8 D_main_bss_8013A5B0;
+extern u8 gSaveReformatRequested;
 
 extern char gUnlockString[];
 int sprintf(char *, const char *, ...);
@@ -43,7 +49,7 @@ struct account_data *loadAccountDataIntoStruct(u8);
 void triggerSaveMessage(void);
 
 
-s32 D_main_800A0A60 = -1;
+s32 gSaveServiceWorkerId = -1;
 
 /* Camera setup block passed to setupCameraMatrices while idling. */
 struct IdleCameraArgs {
@@ -65,11 +71,11 @@ void resetSettingsClearSaveAndReload(void);
 s32 loadSaveDataIfNotLoaded(void);
 
 extern u8 D_main_bss_8013A5B1;
-extern u8 D_main_bss_80130B38;
-extern u8 D_main_bss_80130B39;
-extern u8 D_main_bss_80130B3A;
-extern u8 D_main_bss_80130BA0;
-extern s32 D_main_bss_80137CFC;
+extern u8 gEndingCutsceneActive;
+extern u8 gCinematicActive;
+extern u8 gMenuOverlayActive;
+extern u8 gCutsceneIsExtro;
+extern s32 gDataManifestSlot;
 
 void runIdleFramesAndLoadSaveData(void) {
     struct IdleCameraArgs camera;
@@ -84,12 +90,12 @@ void runIdleFramesAndLoadSaveData(void) {
     camera.fov = 45.0f;
     camera.nearPlane = 0.5f;
     camera.farPlane = 10.0f;
-    clearVec4QuadStruct(camera.matrix);
-    setFrameLevelStateBytes(0, 0, 0);
+    setMat34Identity(camera.matrix);
+    setClearColor(0, 0, 0);
     i = 0;
     do {
         i++;
-        pollControllerInputs();
+        copyPolledControllerPads();
         waitForPrevFrameDone();
         frameStartReset();
         setupCameraMatrices((struct CameraSetup *)&camera);
@@ -98,44 +104,44 @@ void runIdleFramesAndLoadSaveData(void) {
     } while (i < 0x20);
     rs_memset((u8 *)&gSaveDataBody, 0, 0xB0);
     resetGameSettingsAndMissionStats();
-    D_main_bss_80137CFC = findManifestEntryByName("data");
-    D_main_bss_8013A5B0 = 0;
+    gDataManifestSlot = loadDataBlockManifest("data");
+    gSaveReformatRequested = 0;
     D_main_bss_8013A5B1 = 0;
     asset = load_asset("gamesave");
-    if (!initSaveData(asset, classifySaveStateFromInput)) {
-        gGameSettings.unk2C = 1;
+    if (!initSaveData(asset, handleSaveError)) {
+        gGameSettings.saveFailed = 1;
     }
     rs_free(asset);
     /* The goto into the first branch reproduces the target's block layout. */
-    if (D_main_bss_8013A5B0 == 1) {
+    if (gSaveReformatRequested == 1) {
     reset:
         resetSettingsClearSaveAndReload();
-        D_main_bss_8013A5B0 = 0;
-    } else if (!(u8)loadSaveDataIfNotLoaded() || (u8)isSaveStateNotPending()) {
+        gSaveReformatRequested = 0;
+    } else if (!(u8)loadSaveDataIfNotLoaded() || (u8)isSaveMarkerMissing()) {
         goto reset;
     }
     i = 0;
-    freeManifestSegmentAssets(D_main_bss_80137CFC);
-    D_main_bss_80130B3A = 0;
-    D_main_bss_80130B39 = 0;
-    D_main_bss_80130BA0 = 0;
-    D_main_bss_80130B38 = 0;
-    gMissionState.unk20 = 1;
-    gMissionState.unk21 = 0;
+    freeManifestSegmentAssets(gDataManifestSlot);
+    gMenuOverlayActive = 0;
+    gCinematicActive = 0;
+    gCutsceneIsExtro = 0;
+    gEndingCutsceneActive = 0;
+    gMissionState.showLegalScreen = 1;
+    gMissionState.pilotLoaded = 0;
     do {
         i++;
-        pollControllerInputs();
+        copyPolledControllerPads();
         waitForPrevFrameDone();
         frameStartReset();
         setupCameraMatrices((struct CameraSetup *)&camera);
         drawFrameProfilerBars();
         submitGfxFrame();
     } while (i < 8);
-    gGameSettings.unk16 = !(u8)isControllerStickReady(0);
+    gGameSettings.noControllerAtBoot = !(u8)isControllerConnected(0);
     applyAccountUnlocksToSettings();
 }
 
-void applySaveSlotToMissionState(u8 arg0) {
+void applySaveSlotToMissionState(u8 accountIndex) {
     u8 medals[0x14];
     u8 i;
     u32 j;
@@ -145,40 +151,40 @@ void applySaveSlotToMissionState(u8 arg0) {
     for (i = 0; i < 1; i++) {
         gMissionState.numLives[i] = 3;
     }
-    acct = &gSaveDataBody.accounts[arg0];
+    acct = &gSaveDataBody.accounts[accountIndex];
     j = 0;
     ms = &gMissionState;
     for (; j < 1; j++) {
-        ((u8 *)ms)[1 + j] = acct->unk04; /* playerRank */
+        ((u8 *)ms)[1 + j] = acct->playerRank; /* playerRank */
         rs_strcpy((u8 *)&gGameSettings + 7 + j * 4, (u8 *)acct); /* name, 4 bytes with the terminator */
         gGameSettings.unlockAndSettingsFlags[j] =
-            (gGameSettings.unlockAndSettingsFlags[j] & 0xFF8001FF) | (acct->unk0C & 0x7FFE00);
+            (gGameSettings.unlockAndSettingsFlags[j] & 0xFF8001FF) | (acct->unlockFlags & 0x7FFE00);
     }
-    gMissionState.maxUnlockedLevel = acct->unk05;
-    gGameSettings.currentLevel = acct->unk05;
+    gMissionState.maxUnlockedLevel = acct->maxUnlockedLevel;
+    gGameSettings.currentLevel = acct->maxUnlockedLevel;
     gMissionState.accountNumber = acct->accountNumber;
-    gGameSettings.unk04 = arg0;
+    gGameSettings.saveSlot = accountIndex;
     parseAccountDataBytes(acct, medals);
     zmemcpy(gMissionState.medalPerLevel, medals, 0x13);
-    gMissionState.unk21 = 1;
+    gMissionState.pilotLoaded = 1;
     if (gGameSettings.cheatCodeFlags[0] & 0x1000000) {
         gGameSettings.unlockAndSettingsFlags[0] |= 0x1FE00;
     }
-    if (gSaveDataBody.unk51 != arg0) {
-        gSaveDataBody.unk51 = arg0;
+    if (gSaveDataBody.lastAccountIndex != accountIndex) {
+        gSaveDataBody.lastAccountIndex = accountIndex;
         persistSaveDataBody();
     }
 }
 
 void loadDefaultHighScores(void) {
-    s8 var_a3;
+    s8 i;
 
-    for (var_a3 = 0; var_a3 < 10; var_a3++) {
-        gSaveDataBody.highscores[var_a3].name[0] = defaultHighscoreNames[var_a3][0];
-        gSaveDataBody.highscores[var_a3].name[1] = defaultHighscoreNames[var_a3][1];
-        gSaveDataBody.highscores[var_a3].name[2] = defaultHighscoreNames[var_a3][2];
-        gSaveDataBody.highscores[var_a3].medals.as_short = 9 - var_a3;
-        gSaveDataBody.highscores[var_a3].current_level = 9 - var_a3;
+    for (i = 0; i < 10; i++) {
+        gSaveDataBody.highscores[i].name[0] = defaultHighscoreNames[i][0];
+        gSaveDataBody.highscores[i].name[1] = defaultHighscoreNames[i][1];
+        gSaveDataBody.highscores[i].name[2] = defaultHighscoreNames[i][2];
+        gSaveDataBody.highscores[i].medals.as_short = 9 - i;
+        gSaveDataBody.highscores[i].current_level = 9 - i;
     }
 }
 
@@ -187,59 +193,59 @@ void loadDefaultHighScores(void) {
 // section of the output, even though small .data has (ostensibly) disabled via -G0
 char *defaultHighscoreNames[0xA] = { "FLO", "HOL", "TOM", "JUE", "THG", "SIR", "MAR", "BST", "RFH", "CHR" };
 
-void highScoreBubbleSort(u8 arg0) {
+void highScoreBubbleSort(u8 levelId) {
     u8 medalCounts[3];
-    struct EliteRogueData temp_account_data;
-    s32 var_a2;
-    s32 var_s1;
-    s32 var_s3;
+    struct EliteRogueData swap;
+    s32 existingRank;
+    s32 j;
+    s32 i;
     s32 medals;
 
-    gGameSettings.unk24 = 0;
+    gGameSettings.eliteRogueRank = 0;
     medalCounts[2] = 0;
     medalCounts[1] = 0;
     medalCounts[0] = 0;
-    for (var_s3 = 0; var_s3 < NUM_LEVELS; var_s3++) {
-        if (gMissionState.medalPerLevel[var_s3] == MEDAL_NONE) continue;
-        medalCounts[gMissionState.medalPerLevel[var_s3] - 1]++;
+    for (i = 0; i < NUM_LEVELS; i++) {
+        if (gMissionState.medalPerLevel[i] == MEDAL_NONE) continue;
+        medalCounts[gMissionState.medalPerLevel[i] - 1]++;
     }
     medals = (medalCounts[0] | (medalCounts[1] << 5) | (medalCounts[2] << 10));
 
-    var_a2 = -1;
-    for (var_s3 = 0; var_s3 < 10; var_s3++) {
-        if (gSaveDataBody.highscores[var_s3].accountNumber == gMissionState.accountNumber) {
-            var_a2 = var_s3;
+    existingRank = -1;
+    for (i = 0; i < 10; i++) {
+        if (gSaveDataBody.highscores[i].accountNumber == gMissionState.accountNumber) {
+            existingRank = i;
             break;
         }
     }
 
-    if (var_a2 != -1) {
-        setAccountHighscore(var_a2, medalCounts[0] | (medalCounts[1] << 5) | (medalCounts[2] << 10), arg0);
+    if (existingRank != -1) {
+        setAccountHighscore(existingRank, medalCounts[0] | (medalCounts[1] << 5) | (medalCounts[2] << 10), levelId);
     } else {
-        for (var_s3 = 0; var_s3 < 10; var_s3++) {
-            if (medals < getAccountHighscore(var_s3)) continue;
-            for (var_s1 = 8; var_s1 >= var_s3; var_s1--) {
-                gSaveDataBody.highscores[var_s1 + 1] = gSaveDataBody.highscores[var_s1];
+        for (i = 0; i < 10; i++) {
+            if (medals < getAccountHighscore(i)) continue;
+            for (j = 8; j >= i; j--) {
+                gSaveDataBody.highscores[j + 1] = gSaveDataBody.highscores[j];
             }
-            setAccountHighscore(var_s3, medalCounts[0] | (medalCounts[1] << 5) | (medalCounts[2] << 10), arg0);
+            setAccountHighscore(i, medalCounts[0] | (medalCounts[1] << 5) | (medalCounts[2] << 10), levelId);
             break;
         }
     }
 
-    for (var_s3 = 0; var_s3 < 10; var_s3++) {
-        for (var_s1 = var_s3 + 1; var_s1 < 10; var_s1++) {
-            if (getAccountHighscore(var_s3) < getAccountHighscore(var_s1)) {
-                temp_account_data = gSaveDataBody.highscores[var_s3];
-                gSaveDataBody.highscores[var_s3] = gSaveDataBody.highscores[var_s1];
-                gSaveDataBody.highscores[var_s1] = temp_account_data;
+    for (i = 0; i < 10; i++) {
+        for (j = i + 1; j < 10; j++) {
+            if (getAccountHighscore(i) < getAccountHighscore(j)) {
+                swap = gSaveDataBody.highscores[i];
+                gSaveDataBody.highscores[i] = gSaveDataBody.highscores[j];
+                gSaveDataBody.highscores[j] = swap;
             }
         }
     }
 
-    gGameSettings.unk24 = 0;
-    for (var_s3 = 0; var_s3 < 10; var_s3++) {
-        if (gSaveDataBody.highscores[var_s3].accountNumber == gMissionState.accountNumber) {
-            gGameSettings.unk24 = var_s3 + 1;
+    gGameSettings.eliteRogueRank = 0;
+    for (i = 0; i < 10; i++) {
+        if (gSaveDataBody.highscores[i].accountNumber == gMissionState.accountNumber) {
+            gGameSettings.eliteRogueRank = i + 1;
             break;
         }
     }
@@ -248,9 +254,9 @@ void highScoreBubbleSort(u8 arg0) {
 void applyAccountUnlocksToSettings(void) {
     u32 i; /* u32 counter truncated with (u8) at each use: matching artifact */
 
-    gGameSettings.unlockAndSettingsFlags[1] = gSaveDataBody.unk00;
+    gGameSettings.unlockAndSettingsFlags[1] = gSaveDataBody.settingsFlags1;
     for (i = 0; (u8)i < 1; i++) {
-        gGameSettings.unlockAndSettingsFlags[(u8)i] = (gGameSettings.unlockAndSettingsFlags[(u8)i] & ~0x8B) | (gSaveDataBody.unk04 & 0x8B);
+        gGameSettings.unlockAndSettingsFlags[(u8)i] = (gGameSettings.unlockAndSettingsFlags[(u8)i] & ~0x8B) | (gSaveDataBody.controlOptionFlags & 0x8B);
     }
     gGameSettings.cheatCodeFlags[0] = 0;
     gGameSettings.cheatCodeFlags[1] = 0;
@@ -263,12 +269,12 @@ void applyAccountUnlocksToSettings(void) {
     do {
         u8 idx = i;
 
-        if ((gSaveDataBody.cheatCodeFlags[idx >> 5] & (1 << (i & 0x1F))) && isCheatCodeIndexAllowed(idx)) {
+        if ((gSaveDataBody.cheatCodeFlags[idx >> 5] & (1 << (i & 0x1F))) && isCheatCodeSaved(idx)) {
             gGameSettings.cheatCodeFlags[idx >> 5] = gGameSettings.cheatCodeFlags[idx >> 5] | (1 << (i & 0x1F));
         }
         i++;
     } while ((u8)i < 0x1D);
-    if (gGameSettings.unk23 == 0) {
+    if (gGameSettings.expansionPakPresent == 0) {
         gGameSettings.unlockAndSettingsFlags[1] &= ~1;
         if (gSaveDataBody.unkA3[6] == 1) {
             serializeSettingsToSaveAndPersist();
@@ -287,8 +293,8 @@ void serializeSettingsToSaveAndPersist(void) {
 
     gSaveDataBody.cheatCodeFlags[0] = 0;
     gSaveDataBody.cheatCodeFlags[1] = 0;
-    gSaveDataBody.unk00 = gGameSettings.unlockAndSettingsFlags[1];
-    gSaveDataBody.unk04 = gGameSettings.unlockAndSettingsFlags[0] & 0x8B;
+    gSaveDataBody.settingsFlags1 = gGameSettings.unlockAndSettingsFlags[1];
+    gSaveDataBody.controlOptionFlags = gGameSettings.unlockAndSettingsFlags[0] & 0x8B;
     gSaveDataBody.musicVolume = gGameSettings.musicVolume;
     gSaveDataBody.soundFxVolume = gGameSettings.soundFxVolume;
     gSaveDataBody.speechVolume = gGameSettings.speechVolume;
@@ -298,20 +304,20 @@ void serializeSettingsToSaveAndPersist(void) {
     do {
         u8 idx = i;
 
-        if ((gGameSettings.cheatCodeFlags[idx >> 5] & (1 << (i & 0x1F))) && isCheatCodeIndexAllowed(idx)) {
+        if ((gGameSettings.cheatCodeFlags[idx >> 5] & (1 << (i & 0x1F))) && isCheatCodeSaved(idx)) {
             gSaveDataBody.cheatCodeFlags[idx >> 5] |= 1 << (i & 0x1F);
         }
         i++;
     } while ((u8)i < 0x1D);
-    gSaveDataBody.unkA2 = 0x3A;
-    gSaveDataBody.unkA3[6] = gGameSettings.unk23;
-    gSaveDataBody.unkAC = gGameSettings.nabooStarfighterCheatHash;
-    if (D_main_800A0A60 == -1) {
-        if (!(u8)saveLoadDispatcher(1, 0, 0, buf, &gSaveDataBody, 0xB0)) {
-            gGameSettings.unk2C = 1;
+    gSaveDataBody.saveMarker = 0x3A;
+    gSaveDataBody.unkA3[6] = gGameSettings.expansionPakPresent;
+    gSaveDataBody.nabooStarfighterCheatHash = gGameSettings.nabooStarfighterCheatHash;
+    if (gSaveServiceWorkerId == -1) {
+        if (!(u8)writeSaveRecord(1, 0, 0, buf, &gSaveDataBody, 0xB0)) {
+            gGameSettings.saveFailed = 1;
         }
-        if (!(u8)saveLoadDispatcher(1, 0, 1, buf, &gSaveDataBody, 0xB0)) {
-            gGameSettings.unk2C = 1;
+        if (!(u8)writeSaveRecord(1, 0, 1, buf, &gSaveDataBody, 0xB0)) {
+            gGameSettings.saveFailed = 1;
         }
     } else {
         triggerSaveMessage();
@@ -321,23 +327,23 @@ void serializeSettingsToSaveAndPersist(void) {
 void setUnlockBitAndPersist(u8 idx) {
     u8 *byte;
     u8 buf[0x10];
-    struct D_8013A5C0_type *save = &gSaveDataBody;
+    struct SaveDataBody *save = &gSaveDataBody;
 
     byte = &save->unkA3[idx >> 3];
     if (!((*byte >> (idx & 7)) & 1)) {
         save->unkA3[idx >> 3] |= 1 << (idx & 7);
-        if (D_main_800A0A60 != -1) {
-            unregisterServiceWorker(D_main_800A0A60);
+        if (gSaveServiceWorkerId != -1) {
+            unregisterServiceWorker(gSaveServiceWorkerId);
         }
-        D_main_800A0A60 = -1;
-        save->unkA2 = 0x3A;
-        save->unkA3[6] = gGameSettings.unk23;
-        save->unkAC = gGameSettings.nabooStarfighterCheatHash;
-        if (!(u8)saveLoadDispatcher(1, 0, 0, buf, save, 0xB0)) {
-            gGameSettings.unk2C = 1;
+        gSaveServiceWorkerId = -1;
+        save->saveMarker = 0x3A;
+        save->unkA3[6] = gGameSettings.expansionPakPresent;
+        save->nabooStarfighterCheatHash = gGameSettings.nabooStarfighterCheatHash;
+        if (!(u8)writeSaveRecord(1, 0, 0, buf, save, 0xB0)) {
+            gGameSettings.saveFailed = 1;
         }
-        if (!(u8)saveLoadDispatcher(1, 0, 1, buf, save, 0xB0)) {
-            gGameSettings.unk2C = 1;
+        if (!(u8)writeSaveRecord(1, 0, 1, buf, save, 0xB0)) {
+            gGameSettings.saveFailed = 1;
         }
     }
 }
@@ -364,10 +370,10 @@ void applyVolumeSettingsToMixer(void) {
     if (speech == 0) {
         gs->unlockAndSettingsFlags[1] |= 8;
     }
-    applyMusicOrSfxVolume(music, 0, 1, 0);
-    applyMusicOrSfxVolume(sfx, 0, 0, 1);
+    sndMasterVolume(music, 0, 1, 0);
+    sndMasterVolume(sfx, 0, 0, 1);
     setSpeechVolume(speech);
-    setMusyXVoiceTickGate(((u8 *)gs)[0x13] & 0x80);
+    setMusyXMonoOutput(((u8 *)gs)[0x13] & 0x80);
 }
 
 
@@ -378,13 +384,13 @@ void resetGameSettingsAndMissionStats(void) {
     rs_memset((u8 *)&gMissionState, 0, 0x28);
     rs_memset((u8 *)&missionStats, 0, 0x10);
     gGameSettings.unlockAndSettingsFlags[1] = 0x10;
-    gGameSettings.unk2C = 0;
+    gGameSettings.saveFailed = 0;
     for (i = 0; i < 1; i++) {
         gGameSettings.unlockAndSettingsFlags[i] = 0x19B;
     }
-    gGameSettings.unk23 = (u32)getUsableRdramSize() > 0x400000;
+    gGameSettings.expansionPakPresent = (u32)getUsableRdramSize() > 0x400000;
     gGameSettings.unlockAndSettingsFlags[1] &= ~1;
-    if (gGameSettings.unk23) {
+    if (gGameSettings.expansionPakPresent) {
         gGameSettings.unlockAndSettingsFlags[1] |= 1;
     }
     gGameSettings.musicVolume   = 0x7F;
@@ -396,18 +402,18 @@ void resetGameSettingsAndMissionStats(void) {
     GAME_SETTING_SET(1, GAME_SETTINGS_DISABLE_SUBTITLES);
 }
 
-char *generateUnlockString(u8 arg0) {
+char *generateUnlockString(u8 levelId) {
     s32 flags;
-    s32 isBonus;
+    s32 isUpgradeLevel;
     char *head;
 
-    isBonus = 0;
+    isUpgradeLevel = 0;
     flags = gGameSettings.unlockAndSettingsFlags[0] & 0x7FFE00;
     flags &= ~gMissionState.activeUnlockFlags;
-    if (arg0 == 4 || arg0 == 9) {
-        isBonus = 1;
+    if (levelId == 4 || levelId == 9) {
+        isUpgradeLevel = 1;
     }
-    head = getGameOrFrontText(isBonus == 1 ? 0xD3 : 0xD2);
+    head = getGameOrFrontText(isUpgradeLevel == 1 ? 0xD3 : 0xD2);
     if (flags & 0x200) {
         sprintf(gUnlockString, "%s %s%s", head, getGameOrFrontText(0x4B), getGameOrFrontText(0x4D));
     }
@@ -439,11 +445,11 @@ char *generateUnlockString(u8 arg0) {
 }
 
 s32 getActiveAccountsBitmask(void) {
-    return gSaveDataBody.unk50;
+    return gSaveDataBody.activeAccountsMask;
 }
 
-s32 getAccountUnk51(void) {
-    return gSaveDataBody.unk51;
+s32 getLastSelectedAccount(void) {
+    return gSaveDataBody.lastAccountIndex;
 }
 
 void createAccountProfile(u8 *name, s32 id) {
@@ -461,8 +467,8 @@ void createAccountProfile(u8 *name, s32 id) {
     gMissionState.maxUnlockedLevel = 0;
     rs_memset(gMissionState.medalPerLevel, 0, 0x13);
     gGameSettings.currentLevel = 0;
-    gGameSettings.unk04 = id;
-    gMissionState.unk21 = 1;
+    gGameSettings.saveSlot = id;
+    gMissionState.pilotLoaded = 1;
     if (gGameSettings.cheatCodeFlags[0] & 0x1000000) {
         gGameSettings.unlockAndSettingsFlags[0] |= 0x1FE00;
     }
@@ -486,67 +492,67 @@ void initPlayerMissionStateFromSettings(void) {
 }
 
 void initializeNumLives(void) {
-    u8 var_v1;
+    u8 i;
 
-    for (var_v1 = 0; var_v1 < 1; var_v1++) {
-        gMissionState.numLives[var_v1] = 3;
+    for (i = 0; i < 1; i++) {
+        gMissionState.numLives[i] = 3;
     }
 }
 
-extern struct account_data D_main_bss_8013A550;
+extern struct account_data gAccountDataScratch;
 
-struct account_data *loadAccountDataIntoStruct(u8 arg0) {
-    struct account_data *acc = &D_main_bss_8013A550;
+struct account_data *loadAccountDataIntoStruct(u8 accountIndex) {
+    struct account_data *acc = &gAccountDataScratch;
 
     rs_strcpy((u8 *)acc->name, (u8 *)gGameSettings.name);
-    acc->unk04 = gMissionState.playerRank;
-    acc->unk05 = gMissionState.maxUnlockedLevel;
-    acc->unk0C = gGameSettings.unlockAndSettingsFlags[0] & 0x7FFE00;
+    acc->playerRank = gMissionState.playerRank;
+    acc->maxUnlockedLevel = gMissionState.maxUnlockedLevel;
+    acc->unlockFlags = gGameSettings.unlockAndSettingsFlags[0] & 0x7FFE00;
     acc->accountNumber = gMissionState.accountNumber;
     packAccountProgressBits(acc, gMissionState.medalPerLevel);
-    copyAccountRecordAndMarkActive(acc, arg0);
+    copyAccountRecordAndMarkActive(acc, accountIndex);
     return acc;
 }
 
-void parseAccountDataBytes(struct account_data *arg0, u8 *arg1) {
+void parseAccountDataBytes(struct account_data *account, u8 *medals) {
     u8 i;
 
     for (i = 0; i < 0x13; i++) {
-        arg1[i] = (((u8 *)arg0 + (i >> 2))[6] >> ((i & 3) * 2)) & 3;
+        medals[i] = (((u8 *)account + (i >> 2))[6] >> ((i & 3) * 2)) & 3;
     }
 }
 
-void packAccountProgressBits(struct account_data *arg0, u8 *arg1) {
+void packAccountProgressBits(struct account_data *account, u8 *medals) {
     u8 i;
 
     for (i = 0; i < 5; i++) {
-        ((u8 *)arg0 + i)[6] = 0;
+        ((u8 *)account + i)[6] = 0;
     }
     for (i = 0; i < 0x13; i++) {
-        ((u8 *)arg0 + (i >> 2))[6] |= (arg1[i] & 3) << ((i & 3) * 2);
+        ((u8 *)account + (i >> 2))[6] |= (medals[i] & 3) << ((i & 3) * 2);
     }
 }
 
-struct EliteRogueData *getSaveScratchBufferPtr(void) {
+struct EliteRogueData *getHighscoreTable(void) {
     return gSaveDataBody.highscores;
 }
 
 u8 findUnusedAccountId(void) {
-    u8 var_a0;
+    u8 id;
     u8 found;
-    u8 var_v1;
+    u8 i;
 
-    for (var_a0 = 1; var_a0 < 0xFF; var_a0++) {
+    for (id = 1; id < 0xFF; id++) {
         found = 0;
-        for (var_v1 = 0; var_v1 < 10; var_v1++) {
-            if (gSaveDataBody.highscores[var_v1].accountNumber == var_a0) {
+        for (i = 0; i < 10; i++) {
+            if (gSaveDataBody.highscores[i].accountNumber == id) {
                 found = 1;
                 break;
             }
         }
         if (found == 0) break;
     }
-    return var_a0;
+    return id;
 }
 
 void resetGameSettingsAndMissionStats(void);
@@ -566,9 +572,9 @@ void initIdleDemoTimersAndSave(void) {
     for (i = 0; i < 1; i++) {
         gGameSettings.unlockAndSettingsFlags[i] = 0x19B;
     }
-    gGameSettings.unk23 = (u32)getUsableRdramSize() > 0x400000;
+    gGameSettings.expansionPakPresent = (u32)getUsableRdramSize() > 0x400000;
     gGameSettings.unlockAndSettingsFlags[1] &= ~1;
-    if (gGameSettings.unk23) {
+    if (gGameSettings.expansionPakPresent) {
         gGameSettings.unlockAndSettingsFlags[1] |= 1;
     }
 }
@@ -583,11 +589,11 @@ void resetMixerVolumesAndFlags(void) {
     GAME_SETTING_SET(1, GAME_SETTINGS_DISABLE_SUBTITLES);
 }
 
-s32 isUnlockBitSet(u8 arg0) {
-    u16 huh;
-    huh = arg0;
-    huh = gSaveDataBody.unkA3[arg0 / 8] >> (huh % 8);
-    return huh & 1;
+s32 isUnlockBitSet(u8 bit) {
+    u16 value;
+    value = bit;
+    value = gSaveDataBody.unkA3[bit / 8] >> (value % 8);
+    return value & 1;
 }
 
 void gatherActiveUnlockFlags(void) {
@@ -608,50 +614,50 @@ void unlockMissleUpgradeOnLevelCompletion(u8 levelId) {
     }
 }
 
-struct account_data *getAccountDataPtr(u8 arg0) {
-    struct account_data *temp_v1;
+struct account_data *getAccountDataPtr(u8 accountIndex) {
+    struct account_data *account;
 
-    temp_v1 = &gSaveDataBody.accounts[arg0];
-    if (temp_v1->unk05 >= 0x11) {
-        temp_v1->unk05 = 0x10;
+    account = &gSaveDataBody.accounts[accountIndex];
+    if (account->maxUnlockedLevel >= 0x11) {
+        account->maxUnlockedLevel = 0x10;
     }
-    return temp_v1;
+    return account;
 }
 
-void copyAccountRecordAndMarkActive(struct account_data *arg0, u8 arg1) {
-    struct account_data *temp_a0;
+void copyAccountRecordAndMarkActive(struct account_data *account, u8 accountIndex) {
+    struct account_data *slot;
 
-    if (arg0->unk05 >= 0x11) {
-        arg0->unk05 = 0x10;
+    if (account->maxUnlockedLevel >= 0x11) {
+        account->maxUnlockedLevel = 0x10;
     }
-    temp_a0 = &gSaveDataBody.accounts[arg1];
-    if (arg0 != temp_a0) {
-        zmemcpy((u8 *)temp_a0, (u8 *)arg0, sizeof(struct account_data));
+    slot = &gSaveDataBody.accounts[accountIndex];
+    if (account != slot) {
+        zmemcpy((u8 *)slot, (u8 *)account, sizeof(struct account_data));
     }
-    gSaveDataBody.unk51 = arg1;
-    gSaveDataBody.unk50 |= (1 << arg1);
+    gSaveDataBody.lastAccountIndex = accountIndex;
+    gSaveDataBody.activeAccountsMask |= (1 << accountIndex);
     persistSaveDataBody();
 }
 
-void clearAccountRecordAndMarkInactive(u8 arg0) {
-    rs_memset(&gSaveDataBody.accounts[arg0], 0, sizeof(struct account_data));
-    gSaveDataBody.unk50 &= ~(1 << arg0);
+void clearAccountRecordAndMarkInactive(u8 accountIndex) {
+    rs_memset(&gSaveDataBody.accounts[accountIndex], 0, sizeof(struct account_data));
+    gSaveDataBody.activeAccountsMask &= ~(1 << accountIndex);
     persistSaveDataBody();
 }
 
 void saveServiceWorker(OSId *);
 
-void registerSaveService(u8 arg0) {
-    D_main_800A0A60 = registerServiceWorker(4, 0x800, arg0, saveServiceWorker);
-    startServiceWorker(D_main_800A0A60);
+void registerSaveService(u8 threadPriority) {
+    gSaveServiceWorkerId = registerServiceWorker(4, 0x800, threadPriority, saveServiceWorker);
+    startServiceWorker(gSaveServiceWorkerId);
     D_main_bss_8013A5B1 = 0;
 }
 
 void stopSaveServiceWorker(void) {
-    if (D_main_800A0A60 != -1) {
-        unregisterServiceWorker(D_main_800A0A60);
+    if (gSaveServiceWorkerId != -1) {
+        unregisterServiceWorker(gSaveServiceWorkerId);
     }
-    D_main_800A0A60 = -1;
+    gSaveServiceWorkerId = -1;
 }
 
 s32 isViModeTypePal(void) {
@@ -661,21 +667,23 @@ s32 isViModeTypePal(void) {
 void cycleIdleDemoId(void) {
     gGameSettings.demoId = (gGameSettings.demoId + 1) % 6;
     if (gGameSettings.demoId == 5) {
-        if (gGameSettings.unk15 < 4) {
-            gGameSettings.unk15 += 1;
+        if (gGameSettings.demoCycleCount < 4) {
+            gGameSettings.demoCycleCount += 1;
             gGameSettings.demoId = 0;
         } else {
-            gGameSettings.unk15 = 0;
+            gGameSettings.demoCycleCount = 0;
         }
     }
 }
 
-s32 classifySaveStateFromInput(s32 arg0) {
-    switch (arg0) {
+/* The save layer's error callback (initSaveData): 1 = retry, 2 = repair or format, 0 = give up. Code 8 (EEPROM
+   header mismatch) asks for a fresh image and sets gSaveReformatRequested. */
+s32 handleSaveError(s32 errorCode) {
+    switch (errorCode) {
         case 6:
             return 1;
         case 8:
-            D_main_bss_8013A5B0 = 1;
+            gSaveReformatRequested = 1;
             return 2;
         case 9:
             return 1;
@@ -689,29 +697,29 @@ s32 loadSaveDataIfNotLoaded(void) {
     struct GameSettings *gs = &gGameSettings;
     u8 result;
 
-    if (*(u8 *)&gs->unk2C != 0) {
+    if (*(u8 *)&gs->saveFailed != 0) {
         return 0;
     }
-    result = loadOrSaveEepromRecord(1, 0, 0, &gSaveDataBody, 0xB0);
+    result = readSaveRecord(1, 0, 0, &gSaveDataBody, 0xB0);
     if (result != 0) {
-        result = loadOrSaveEepromRecord(1, 0, 1, &gSaveDataBody, 0xB0);
+        result = readSaveRecord(1, 0, 1, &gSaveDataBody, 0xB0);
     }
-    gs->nabooStarfighterCheatHash = gSaveDataBody.unkAC;
+    gs->nabooStarfighterCheatHash = gSaveDataBody.nabooStarfighterCheatHash;
     return result == 0;
 }
 
 void persistSaveDataBody(void) {
     u8 buf[0x10];
 
-    gSaveDataBody.unkA2 = 0x3A;
-    gSaveDataBody.unkA3[6] = gGameSettings.unk23;
-    gSaveDataBody.unkAC = gGameSettings.nabooStarfighterCheatHash;
-    if (D_main_800A0A60 == -1) {
-        if (!(u8)saveLoadDispatcher(1, 0, 0, buf, &gSaveDataBody, 0xB0)) {
-            gGameSettings.unk2C = 1;
+    gSaveDataBody.saveMarker = 0x3A;
+    gSaveDataBody.unkA3[6] = gGameSettings.expansionPakPresent;
+    gSaveDataBody.nabooStarfighterCheatHash = gGameSettings.nabooStarfighterCheatHash;
+    if (gSaveServiceWorkerId == -1) {
+        if (!(u8)writeSaveRecord(1, 0, 0, buf, &gSaveDataBody, 0xB0)) {
+            gGameSettings.saveFailed = 1;
         }
-        if (!(u8)saveLoadDispatcher(1, 0, 1, buf, &gSaveDataBody, 0xB0)) {
-            gGameSettings.unk2C = 1;
+        if (!(u8)writeSaveRecord(1, 0, 1, buf, &gSaveDataBody, 0xB0)) {
+            gGameSettings.saveFailed = 1;
         }
     } else {
         triggerSaveMessage();
@@ -719,62 +727,62 @@ void persistSaveDataBody(void) {
 }
 
 void triggerSaveMessage(void) {
-    struct D_80111100_type *msg = rs_malloc(0x14, 0);
+    struct ServiceMessage *msg = rs_malloc(0x14, 0);
 
     rs_memset((u8 *)msg, 0, 0x14);
-    sendServiceMessage(D_main_bss_80138920, D_main_800A0A60, msg, 0);
+    sendServiceMessage(gMainLoopWorkerId, gSaveServiceWorkerId, msg, 0);
 }
 
 void *recvServiceMessage(s32);
-void saveServiceWorker(OSId *arg0) {
+void saveServiceWorker(OSId *workerId) {
     u8 buf[0x10];
     void *msg;
 
     rs_memset(buf, 0, 0x10);
     while (1) {
-        msg = recvServiceMessage(*arg0);
-        if (!(u8)saveLoadDispatcher(1, 0, 0, buf, &gSaveDataBody, 0xB0)) {
-            gGameSettings.unk2C = 1;
+        msg = recvServiceMessage(*workerId);
+        if (!(u8)writeSaveRecord(1, 0, 0, buf, &gSaveDataBody, 0xB0)) {
+            gGameSettings.saveFailed = 1;
         }
-        if (!(u8)saveLoadDispatcher(1, 0, 1, buf, &gSaveDataBody, 0xB0)) {
-            gGameSettings.unk2C = 1;
+        if (!(u8)writeSaveRecord(1, 0, 1, buf, &gSaveDataBody, 0xB0)) {
+            gGameSettings.saveFailed = 1;
         }
         rs_free(msg);
     }
 }
 
-s32 isSaveStateNotPending(void) {
-    return gSaveDataBody.unkA2 != 0x3A;
+s32 isSaveMarkerMissing(void) {
+    return gSaveDataBody.saveMarker != 0x3A;
 }
 
-void setAccountHighscore(u8 arg0, u16 arg1, u8 levelId) {
-    gSaveDataBody.highscores[arg0].name[0] = gGameSettings.name[0];
-    gSaveDataBody.highscores[arg0].name[1] = gGameSettings.name[1];
-    gSaveDataBody.highscores[arg0].name[2] = gGameSettings.name[2];
-    gSaveDataBody.highscores[arg0].current_level = levelId;
-    gSaveDataBody.highscores[arg0].medals.as_short = arg1;
-    gSaveDataBody.highscores[arg0].accountNumber = gMissionState.accountNumber;
+void setAccountHighscore(u8 rank, u16 medals, u8 levelId) {
+    gSaveDataBody.highscores[rank].name[0] = gGameSettings.name[0];
+    gSaveDataBody.highscores[rank].name[1] = gGameSettings.name[1];
+    gSaveDataBody.highscores[rank].name[2] = gGameSettings.name[2];
+    gSaveDataBody.highscores[rank].current_level = levelId;
+    gSaveDataBody.highscores[rank].medals.as_short = medals;
+    gSaveDataBody.highscores[rank].accountNumber = gMissionState.accountNumber;
 }
 
-s32 getAccountHighscore(u8 arg0) {
+s32 getAccountHighscore(u8 rank) {
     s32 medals;
 
-    medals = gSaveDataBody.highscores[arg0].medals.as_short;
+    medals = gSaveDataBody.highscores[rank].medals.as_short;
     medals = ((medals & 0x1F) + 2*((medals >> 5) & 0x1F) + 4*((medals >> 10) & 0x1F)) * 2;
-    if (gSaveDataBody.highscores[arg0].accountNumber == gMissionState.accountNumber) {
+    if (gSaveDataBody.highscores[rank].accountNumber == gMissionState.accountNumber) {
         medals += 1;
     }
     return medals;
 }
 
-s32 getSecondaryWeaponCount(u8 craftId, u8 arg1) {
+s32 getSecondaryWeaponCount(u8 craftId, u8 weaponId) {
     s32 count;
 
     count = 0;
     switch (craftId) {
     case CRAFT_XWING:
         count = 6;
-        if (arg1 == SECONDARY_WEAPON_ION_CANNON) {
+        if (weaponId == SECONDARY_WEAPON_ION_CANNON) {
             count = 0xFF;
         }
         break;

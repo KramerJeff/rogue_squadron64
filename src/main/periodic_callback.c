@@ -1,3 +1,6 @@
+// A timer-driven callback thread: installPeriodicCallback (called by mainBootstrapWorker with the boot config's
+// periodicCallback and its period in ms) starts periodicCallbackWorker, which runs the callback each time the
+// OSTimer fires. State: struct PeriodicCallbackState gPeriodicCallbackState.
 #include "common.h"
 #include "PR/os.h"
 
@@ -15,29 +18,29 @@ struct PeriodicCallbackState {
     /* 0x050 */ OSThread thread;
 }; // size 0x200
 
-extern struct PeriodicCallbackState D_main_bss_801128E0;
+extern struct PeriodicCallbackState gPeriodicCallbackState;
 void *rs_malloc(u32, u16);
-void periodicCallbackWorker(void *arg0);
+void periodicCallbackWorker(void *unused);
 
 void installPeriodicCallback(void (*cb)(void), s32 ms) {
-    osCreateMesgQueue(&D_main_bss_801128E0.queue, D_main_bss_801128E0.messages, 2);
-    D_main_bss_801128E0.stack = rs_malloc(0x2000, 0x80);
-    osCreateThread(&D_main_bss_801128E0.thread, 0, periodicCallbackWorker, 0, D_main_bss_801128E0.stack + 0x400, 20);
-    osStartThread(&D_main_bss_801128E0.thread);
-    D_main_bss_801128E0.callback = cb;
-    D_main_bss_801128E0.period = ms * 46875;
-    osSetTimer(&D_main_bss_801128E0.timer, 0, D_main_bss_801128E0.period, &D_main_bss_801128E0.queue, 0);
+    osCreateMesgQueue(&gPeriodicCallbackState.queue, gPeriodicCallbackState.messages, 2);
+    gPeriodicCallbackState.stack = rs_malloc(0x2000, 0x80);
+    osCreateThread(&gPeriodicCallbackState.thread, 0, periodicCallbackWorker, 0, gPeriodicCallbackState.stack + 0x400, 20);
+    osStartThread(&gPeriodicCallbackState.thread);
+    gPeriodicCallbackState.callback = cb;
+    gPeriodicCallbackState.period = ms * 46875;
+    osSetTimer(&gPeriodicCallbackState.timer, 0, gPeriodicCallbackState.period, &gPeriodicCallbackState.queue, 0);
 }
 
 void osYieldThread(void);
 
-void periodicCallbackWorker(void *arg0) {
-    OSMesgQueue *queue = &D_main_bss_801128E0.queue;
+void periodicCallbackWorker(void *unused) {
+    OSMesgQueue *queue = &gPeriodicCallbackState.queue;
 
     while (1) {
         osRecvMesg(queue, NULL, 1);
         osYieldThread();
-        D_main_bss_801128E0.callback();
+        gPeriodicCallbackState.callback();
     }
 }
 

@@ -1,3 +1,8 @@
+// Boot: rs_main (jumped to from the entry point) clears the main BSS and starts the idle thread; that starts the video
+// thread (thread3_video_handle), which reads the boot game config (gBootConfigPtr), carves the framebuffers and video
+// buffers out of the top of RDRAM (partitionFramebufferMemory -> gVideoBufferAddresses), sets up the heap, services
+// and video, then starts mainBootstrapWorker, which loads the code past the first MiB, the periodic callback and
+// MusyX and calls the config's entry. Also the pre-NMI thread and applyVideoConfig (a later video mode change).
 #include "common.h"
 
 #include "PR/os.h"
@@ -16,7 +21,7 @@
 
 // In entry_point.s (clears a BSS range)
 void func_entry_8000040C(void *, void *);
-extern u8 D_main_bss_8010FED8[];
+extern u8 gIdleThreadStackTop[];
 
 struct PiDmaBatchRequest {
     s32 size;
@@ -30,21 +35,21 @@ extern u8 main_bss_BSS_SIZE[];
 
 extern s32 submitDmaRequestBatch(struct PiDmaBatchRequest *, s32, OSMesgQueue *);
 extern void installPeriodicCallback(void (*)(void), s32);
-extern s32 setDisplayMode(s32, u8, u8, u8, u16, s32);
+extern s32 sndInit(s32, u8, u8, u8, u16, s32);
 extern void loadDebugAssets(OSId);
 extern void initSiQueue(void);
 extern u8 func_entry_80000400[];
 extern u8 D_B0101000[];
 extern u8 D_80100400[];
-extern OSId D_main_bss_8010E008;
+extern OSId gBootWorkerId;
 // Prototypes as the assembly uses them (the shared headers declare several of these with the wrong types).
 extern void setViModeType(void);
-extern s32 reapplyDisplayMode(s32, u8, u8, u8, u16, s32);
-extern void musyxNoopStub(void);
-extern struct FramebufferPartition D_main_bss_8010D208;
-extern OSMesgQueue D_main_8010D580;
-extern OSThread D_main_8010DDA0;
-extern OSMesg D_main_8010DFD0;
+extern s32 reinitMusyXSound(s32, u8, u8, u8, u16, s32);
+extern void quitMusyXAfterAudioTask(void);
+extern struct FramebufferPartition gRebuildHeapFixedRegion;
+extern OSMesgQueue gVideoThreadMesgQueue;
+extern OSThread gPreNmiThread;
+extern OSMesg gVideoThreadMesg;
 void preNmiResetThread(void);
 
 
@@ -52,46 +57,46 @@ void preNmiResetThread(void);
 // This stuff very messy because I don't want to keep going back to 8010D200.bss.s
 // to find all this
 
-// D_main_bss_8010D208, 0x8
-extern u8 D_main_bss_8010D210;
-extern u8 D_main_bss_8010D211; // set once the boot display mode has been applied
+// gRebuildHeapFixedRegion, 0x8
+extern u8 gPreNmiPending;
+extern u8 gSoundInitialized; // set when sndInit succeeded at boot (the name is out of date: soundConfig is the MusyX setup)
 extern OSThread gIdleThread;
 extern OSThread gVideoThread;
-// D_main_8010D580, 0x18
-extern OSMesg D_main_8010D598;
-// D_main_bss_8010D59C, 0x804
-// D_main_8010DDA0, 0x1B0
-// D_main_bss_8010DF50, 0x80
-// D_main_8010DFD0, 0x4
-// D_main_bss_8010DFD4, 0x2
-// D_main_bss_8010DFD6, 0x2
-extern OSMesgQueue D_main_8010DFD8;
-// D_main_bss_8010E010, 0x80
-// D_main_bss_8010E090, 0x818
-// D_main_bss_8010E8A8, 0x4
-// D_main_bss_8010E8AC, 0x4
-// D_main_bss_8010E8B0, 0x1000
-// D_main_bss_8010F8B0, 0x400
-// D_main_bss_8010FED8, 0x08
+// gVideoThreadMesgQueue, 0x18
+extern OSMesg gPreNmiMesg;
+// gFieldScissorCmdCount, 0x804
+// gPreNmiThread, 0x1B0
+// gFieldScissorCmds, 0x80
+// gVideoThreadMesg, 0x4
+// gMeshCommitCount, 0x2
+// gColorImageCmdCount, 0x2
+extern OSMesgQueue gPreNmiMesgQueue;
+// gColorImageCmds, 0x80
+// gMeshCommitQueue, 0x818
+// gMaterialBuckets, 0x4
+// gMaterialBucketsStamps, 0x4
+// gDepthBucketHeads, 0x1000
+// gDepthBucketStamps, 0x400
+// gIdleThreadStackTop, 0x08
 
 u8 isPreNmiPending(void) {
-    return D_main_bss_8010D210;
+    return gPreNmiPending;
 }
 
 s32 returnZeroStub(void) {
     return 0;
 }
 
-void mainBootstrapWorker(s32 *arg0) {
+void mainBootstrapWorker(s32 *self) {
     struct PiDmaBatchRequest req;
     OSMesgQueue mq;
     OSMesg msg;
     s32 size;
 
     osStopThread(&gVideoThread);
-    D_main_bss_8010E008 = *arg0;
-    loadDebugAssets(D_main_bss_8010E008);
-    size = (u32)D_main_bss_8010D200 - (u32)func_entry_80000400 - 0x100000;
+    gBootWorkerId = *self;
+    loadDebugAssets(gBootWorkerId);
+    size = (u32)gBootHeapFixedRegion - (u32)func_entry_80000400 - 0x100000;
     if (size > 0) {
         osCreateMesgQueue(&mq, &msg, 1);
         req.size = (size + 0xF) & ~0xF;
@@ -102,135 +107,135 @@ void mainBootstrapWorker(s32 *arg0) {
         osInvalICache(req.vAddr, req.size);
     }
     initSiQueue();
-    if (D_main_bss_8010FCB0->unk08 != 0) {
-        installPeriodicCallback(D_main_bss_8010FCB0->unk08, D_main_bss_8010FCB0->unk0C);
+    if (gBootConfigPtr->periodicCallback != 0) {
+        installPeriodicCallback(gBootConfigPtr->periodicCallback, gBootConfigPtr->periodicCallbackMs);
     }
-    D_main_bss_8010D211 = 0;
-    if (D_main_bss_8010FCB0->unk1C.unk04 != 0 &&
-        setDisplayMode(D_main_bss_8010FCB0->unk1C.unk00, D_main_bss_8010FCB0->unk1C.unk04, D_main_bss_8010FCB0->unk1C.unk05,
-                       D_main_bss_8010FCB0->unk1C.unk06, D_main_bss_8010FCB0->unk1C.unk08, D_main_bss_8010FCB0->unk1C.unk0C) == 0) {
-        D_main_bss_8010D211 = 1;
+    gSoundInitialized = 0;
+    if (gBootConfigPtr->soundConfig.voices != 0 &&
+        sndInit(gBootConfigPtr->soundConfig.mixFrq, gBootConfigPtr->soundConfig.voices, gBootConfigPtr->soundConfig.maxMusicVoices,
+                       gBootConfigPtr->soundConfig.maxSfxVoices, gBootConfigPtr->soundConfig.mixerParam, gBootConfigPtr->soundConfig.initFlags) == 0) {
+        gSoundInitialized = 1;
     }
-    D_main_bss_8010FCB0->unk04(arg0);
+    gBootConfigPtr->bootWorkerEntry(self);
 }
 
-u8 partitionFramebufferMemory(struct FramebufferPartition *arg0, s32 *arg1, s16 width, s16 height, s16 depth, u8 zbuffer) {
-    s32 aligned_color;
-    s32 aligned_z;
-    u32 size1;
-    u32 size2;
-    u32 size3;
-    u32 size4;
-    s32 top;
-    s32 prev;
-    s32 cur;
-    u32 rem;
-    u32 oneMiB; // a named temp for 0x100000 makes gcc give aligned_color/aligned_z the target's registers
-    u32 mem;
+u8 partitionFramebufferMemory(struct FramebufferPartition *region, s32 *heapEndOut, s16 width, s16 height, s16 depth, u8 zbuffer) {
+    s32 colorSize;
+    s32 depthSize;
+    u32 matrixBufSize;
+    u32 dlPoolSize;
+    u32 textureArenaSize;
+    u32 outBufSize;
+    s32 ramTop;
+    s32 depthBuffer;
+    s32 spareCursor;
+    u32 spareLeft;
+    u32 oneMiB; // a named temp for 0x100000 makes gcc give colorSize/depthSize the target's registers
+    u32 belowFbCursor;
 
     if (depth >= 0x18) {
-        aligned_color = width * height * 4;
+        colorSize = width * height * 4;
     } else {
-        aligned_color = width * height * 2;
+        colorSize = width * height * 2;
     }
     if (zbuffer != 0) {
-        aligned_z = width * height * 2;
+        depthSize = width * height * 2;
     } else {
-        aligned_z = 0;
+        depthSize = 0;
     }
-    aligned_z = (aligned_z + 0x3F) & ~0x3F;
-    aligned_color = (aligned_color + 0x3F) & ~0x3F;
-    size1 = D_main_bss_8010FCB0->unk2C.unk00 << 6;
-    size2 = (D_main_bss_8010FCB0->unk2C.unk04 + 0xF) & ~0xF;
-    size4 = (D_main_bss_8010FCB0->unk2C.unk08 + 0xF) & ~0xF;
-    size3 = (D_main_bss_8010FCB0->unk2C.unk0C + 0xF) & ~0xF;
-    if (D_main_bss_8010FCB0->unk2C.unk18 & 0x2000) {
-        top = 0x80400000;
+    depthSize = (depthSize + 0x3F) & ~0x3F;
+    colorSize = (colorSize + 0x3F) & ~0x3F;
+    matrixBufSize = gBootConfigPtr->memoryConfig.matrixBufferUnits << 6;
+    dlPoolSize = (gBootConfigPtr->memoryConfig.dlPoolSize + 0xF) & ~0xF;
+    outBufSize = (gBootConfigPtr->memoryConfig.outBufSize + 0xF) & ~0xF;
+    textureArenaSize = (gBootConfigPtr->memoryConfig.textureArenaSize + 0xF) & ~0xF;
+    if (gBootConfigPtr->memoryConfig.flags & 0x2000) {
+        ramTop = 0x80400000;
     } else {
-        top = osMemSize | 0x80000000;
+        ramTop = osMemSize | 0x80000000;
     }
-    prev = top - aligned_z;
-    D_main_bss_801163D8[3] = prev;
-    if (((D_main_bss_8010FCB0->unk2C.unk18 >> 10) & 1) | (aligned_z == 0)) {
-        D_main_bss_801163D8[0] = prev - aligned_color;
-        rem = 0;
-        cur = 0;
+    depthBuffer = ramTop - depthSize;
+    gVideoBufferAddresses[3] = depthBuffer;
+    if (((gBootConfigPtr->memoryConfig.flags >> 10) & 1) | (depthSize == 0)) {
+        gVideoBufferAddresses[0] = depthBuffer - colorSize;
+        spareLeft = 0;
+        spareCursor = 0;
     } else {
         oneMiB = 0x100000;
-        D_main_bss_801163D8[0] = top - (aligned_color + oneMiB);
-        rem = oneMiB - aligned_z;
-        cur = top - oneMiB;
+        gVideoBufferAddresses[0] = ramTop - (colorSize + oneMiB);
+        spareLeft = oneMiB - depthSize;
+        spareCursor = ramTop - oneMiB;
     }
-    D_main_bss_801163D8[1] = D_main_bss_801163D8[0] - aligned_color;
-    if (D_main_bss_8010FCB0->unk10.unk9 != 0) {
-        D_main_bss_801163D8[2] = D_main_bss_801163D8[1] - aligned_color;
+    gVideoBufferAddresses[1] = gVideoBufferAddresses[0] - colorSize;
+    if (gBootConfigPtr->videoMode.tripleBuffer != 0) {
+        gVideoBufferAddresses[2] = gVideoBufferAddresses[1] - colorSize;
     } else {
-        D_main_bss_801163D8[2] = 0;
+        gVideoBufferAddresses[2] = 0;
     }
-    if (D_main_bss_8010FCB0->unk2C.unk18 & 0x80) {
-        mem = D_main_bss_801163D8[0];
+    if (gBootConfigPtr->memoryConfig.flags & 0x80) {
+        belowFbCursor = gVideoBufferAddresses[0];
     } else {
-        mem = D_main_bss_801163D8[2];
-        if (mem == 0) {
-            mem = D_main_bss_801163D8[1];
+        belowFbCursor = gVideoBufferAddresses[2];
+        if (belowFbCursor == 0) {
+            belowFbCursor = gVideoBufferAddresses[1];
         }
     }
-    if (size1 < rem) {
-        D_main_bss_801163D8[6] = cur;
-        cur += size1;
-        rem -= size1;
+    if (matrixBufSize < spareLeft) {
+        gVideoBufferAddresses[6] = spareCursor;
+        spareCursor += matrixBufSize;
+        spareLeft -= matrixBufSize;
     } else {
-        mem -= size1;
-        D_main_bss_801163D8[6] = mem;
+        belowFbCursor -= matrixBufSize;
+        gVideoBufferAddresses[6] = belowFbCursor;
     }
-    if (size1 < rem) {
-        D_main_bss_801163D8[7] = cur;
-        cur += size1;
-        rem -= size1;
+    if (matrixBufSize < spareLeft) {
+        gVideoBufferAddresses[7] = spareCursor;
+        spareCursor += matrixBufSize;
+        spareLeft -= matrixBufSize;
     } else {
-        mem -= size1;
-        D_main_bss_801163D8[7] = mem;
+        belowFbCursor -= matrixBufSize;
+        gVideoBufferAddresses[7] = belowFbCursor;
     }
-    if (size2 < rem) {
-        D_main_bss_801163D8[4] = cur;
-        cur += size2;
-        rem -= size2;
+    if (dlPoolSize < spareLeft) {
+        gVideoBufferAddresses[4] = spareCursor;
+        spareCursor += dlPoolSize;
+        spareLeft -= dlPoolSize;
     } else {
-        mem -= size2;
-        D_main_bss_801163D8[4] = mem;
+        belowFbCursor -= dlPoolSize;
+        gVideoBufferAddresses[4] = belowFbCursor;
     }
-    if (size3 < rem) {
-        D_main_bss_801163D8[8] = cur;
-        cur += size3;
-        rem -= size3;
+    if (textureArenaSize < spareLeft) {
+        gVideoBufferAddresses[8] = spareCursor;
+        spareCursor += textureArenaSize;
+        spareLeft -= textureArenaSize;
     } else {
-        mem -= size3;
-        D_main_bss_801163D8[8] = mem;
+        belowFbCursor -= textureArenaSize;
+        gVideoBufferAddresses[8] = belowFbCursor;
     }
-    if (size4 < rem) {
-        D_main_bss_801163D8[5] = cur;
-        cur += size4;
+    if (outBufSize < spareLeft) {
+        gVideoBufferAddresses[5] = spareCursor;
+        spareCursor += outBufSize;
     } else {
-        mem -= size4;
-        D_main_bss_801163D8[5] = mem;
+        belowFbCursor -= outBufSize;
+        gVideoBufferAddresses[5] = belowFbCursor;
     }
-    if (cur != 0) {
-        arg0->base = mem;
-        arg0->size = cur - mem;
+    if (spareCursor != 0) {
+        region->base = belowFbCursor;
+        region->size = spareCursor - belowFbCursor;
         return 1;
     }
-    *arg1 = mem;
+    *heapEndOut = belowFbCursor;
     return 0;
 }
 
-/* The pre-NMI thread stack: 0x800 bytes before the thread struct D_main_8010DDA0 (symbol in provisional.ld). */
+/* The pre-NMI thread stack: 0x800 bytes before the thread struct gPreNmiThread (symbol in provisional.ld). */
 extern u8 preNmiThreadStack[0x800];
 #define PRE_NMI_STACK_TOP (preNmiThreadStack + sizeof(preNmiThreadStack))
 
-// End of the main BSS (the heap end). Inside an inline gcc 2.7.2 does not CSE the symbol address, so D_main_bss_8010D200
+// End of the main BSS (the heap end). Inside an inline gcc 2.7.2 does not CSE the symbol address, so gBootHeapFixedRegion
 // is loaded again here as in the target.
 static inline u8 *mainBssEnd(void) {
-    u8 *start = (u8 *)D_main_bss_8010D200;
+    u8 *start = (u8 *)gBootHeapFixedRegion;
     s32 size;
 
     // the block keeps the size load after the start address, as in the target
@@ -240,40 +245,40 @@ static inline u8 *mainBssEnd(void) {
     return start + size;
 }
 
-void thread3_video_handle(void *arg0) {
-    s32 spill;
-    u32 n;
+void thread3_video_handle(void *unused) {
+    s32 heapEnd;
+    u32 regionCount;
     struct FramebufferPartition *base;
     s32 heapTop;
-    // original game bug, kept to match: width, height, depth, sx and sy (s1..s5) are read unset when cfg->unk00 != 0
-    u16 width, height, depth, sx, sy;
+    // original game bug, kept to match: width, height, depth, viTop and viBottom (s1..s5) are read unset when cfg->unk00 != 0
+    u16 width, height, depth, viTop, viBottom;
     struct game_config *cfg;
 
-    osCreateMesgQueue(&D_main_8010D580, &D_main_8010DFD0, 1);
-    osCreateThread(&D_main_8010DDA0, 0, (void (*)(void *))preNmiResetThread, NULL, PRE_NMI_STACK_TOP, 0x7F);
-    osStartThread(&D_main_8010DDA0);
+    osCreateMesgQueue(&gVideoThreadMesgQueue, &gVideoThreadMesg, 1);
+    osCreateThread(&gPreNmiThread, 0, (void (*)(void *))preNmiResetThread, NULL, PRE_NMI_STACK_TOP, 0x7F);
+    osStartThread(&gPreNmiThread);
     cfg = getGameConfig(0);
-    D_main_bss_8010FCB0 = cfg;
+    gBootConfigPtr = cfg;
     if (cfg->unk00 == 0) {
-        width = cfg->unk10.unk2;
-        height = cfg->unk10.unk4;
-        depth = cfg->unk10.unk6;
-        sx = cfg->unk2C.unk14;
-        sy = cfg->unk2C.unk16;
+        width = cfg->videoMode.width;
+        height = cfg->videoMode.height;
+        depth = cfg->videoMode.depth;
+        viTop = cfg->memoryConfig.viTop;
+        viBottom = cfg->memoryConfig.viBottom;
     }
     if ((s16)depth == 0x18) {
         depth = 0x20;
     }
-    if (partitionFramebufferMemory(D_main_bss_8010D200, &spill, width, height, depth, ((cfg->unk2C.unk18 >> 9) ^ 1) & 1)) {
-        n = 1;
-        base = D_main_bss_8010D200;
-        heapTop = D_main_bss_801163D8[3];
+    if (partitionFramebufferMemory(gBootHeapFixedRegion, &heapEnd, width, height, depth, ((cfg->memoryConfig.flags >> 9) ^ 1) & 1)) {
+        regionCount = 1;
+        base = gBootHeapFixedRegion;
+        heapTop = gVideoBufferAddresses[3];
     } else {
-        n = 0;
+        regionCount = 0;
         base = NULL;
-        heapTop = spill;
+        heapTop = heapEnd;
     }
-    initMainHeap(n, (struct D_main_bss_8010FF08_type *)base, (struct heapBlockHeader *)mainBssEnd(), (struct heapBlockHeader *)heapTop);
+    initMainHeap(regionCount, (struct HeapFixedRegion *)base, (struct heapBlockHeader *)mainBssEnd(), (struct heapBlockHeader *)heapTop);
     if (!(u8)initServiceRegistry()) {
         while (1) {}
     }
@@ -284,53 +289,53 @@ void thread3_video_handle(void *arg0) {
         while (1) {}
     }
     setViModeType();
-    initVideoBootWrapper(width, height, sx, sy, depth, (s32)&D_main_bss_801163D8[0], D_main_bss_801163D8[3],
-                         D_main_bss_801163D8[4], (D_main_bss_8010FCB0->unk2C.unk04 + 0xF) & ~0xF,
-                         (s32)&D_main_bss_801163D8[6], D_main_bss_801163D8[8],
-                         (D_main_bss_8010FCB0->unk2C.unk0C + 0xF) & ~0xF, D_main_bss_801163D8[5],
-                         (D_main_bss_8010FCB0->unk2C.unk08 + 0xF) & ~0xF, D_main_bss_8010FCB0->unk2C.unk18,
-                         D_main_bss_8010FCB0->unk10.unk8, D_main_bss_8010FCB0->unk2C.unk10,
-                         D_main_bss_8010FCB0->unk2C.unk12);
-    if (D_main_bss_8010FCB0->unk04 != NULL) {
+    initVideoBootWrapper(width, height, viTop, viBottom, depth, (s32)&gVideoBufferAddresses[0], gVideoBufferAddresses[3],
+                         gVideoBufferAddresses[4], (gBootConfigPtr->memoryConfig.dlPoolSize + 0xF) & ~0xF,
+                         (s32)&gVideoBufferAddresses[6], gVideoBufferAddresses[8],
+                         (gBootConfigPtr->memoryConfig.textureArenaSize + 0xF) & ~0xF, gVideoBufferAddresses[5],
+                         (gBootConfigPtr->memoryConfig.outBufSize + 0xF) & ~0xF, gBootConfigPtr->memoryConfig.flags,
+                         gBootConfigPtr->videoMode.minRetraces, gBootConfigPtr->memoryConfig.materialCount,
+                         gBootConfigPtr->memoryConfig.lutSize);
+    if (gBootConfigPtr->bootWorkerEntry != NULL) {
         startServiceWorker(registerServiceWorker(8, 0x2000, 0xA, (void (*)(s32 *))mainBootstrapWorker));
     }
     while (1) {}
 }
 
-s32 runVideoFrameTick(struct game_config_0x10 *mode, struct game_config_0x2C *fb, struct game_config_0x1C *disp) {
-    s32 spill;
-    u16 width, height, depth, sx, sy;
+s32 applyVideoConfig(struct game_config_0x10 *videoMode, struct game_config_0x2C *memConfig, struct game_config_0x1C *sound) {
+    s32 heapEnd;
+    u16 width, height, depth, viTop, viBottom;
     s32 ret;
 
-    musyxNoopStub();
-    depth = mode->unk6;
-    width = mode->unk2;
-    height = mode->unk4;
-    sx = fb->unk14;
-    sy = fb->unk16;
-    if (mode->unk6 == 0x18) {
+    quitMusyXAfterAudioTask();
+    depth = videoMode->depth;
+    width = videoMode->width;
+    height = videoMode->height;
+    viTop = memConfig->viTop;
+    viBottom = memConfig->viBottom;
+    if (videoMode->depth == 0x18) {
         depth = 0x20;
     }
-    if (partitionFramebufferMemory(&D_main_bss_8010D208, &spill, width, height, depth, ((fb->unk18 >> 9) ^ 1) & 1)) {
-        coalesceFreeHeapBlocks(1, (struct D_main_bss_8010FF08_type *)&D_main_bss_8010D208,
-                               (struct heapBlockHeader *)((u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE),
-                               (struct heapBlockHeader *)D_main_bss_801163D8[3]);
+    if (partitionFramebufferMemory(&gRebuildHeapFixedRegion, &heapEnd, width, height, depth, ((memConfig->flags >> 9) ^ 1) & 1)) {
+        rebuildMainHeap(1, (struct HeapFixedRegion *)&gRebuildHeapFixedRegion,
+                               (struct heapBlockHeader *)((u8 *)gBootHeapFixedRegion + (u32)main_bss_BSS_SIZE),
+                               (struct heapBlockHeader *)gVideoBufferAddresses[3]);
     } else {
-        coalesceFreeHeapBlocks(0, NULL, (struct heapBlockHeader *)((u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE),
-                               (struct heapBlockHeader *)spill);
+        rebuildMainHeap(0, NULL, (struct heapBlockHeader *)((u8 *)gBootHeapFixedRegion + (u32)main_bss_BSS_SIZE),
+                               (struct heapBlockHeader *)heapEnd);
     }
-    if (advanceVideoFrame(width, height, sx, sy, depth, (s32)&D_main_bss_801163D8[0], D_main_bss_801163D8[3],
-                          D_main_bss_801163D8[4], (fb->unk04 + 0xF) & ~0xF, (s32)&D_main_bss_801163D8[6],
-                          D_main_bss_801163D8[8], (fb->unk0C + 0xF) & ~0xF, D_main_bss_801163D8[5],
-                          (fb->unk08 + 0xF) & ~0xF, fb->unk18, mode->unk8, fb->unk10, fb->unk12)) {
-        if (D_main_bss_8010D211 != 0 && disp->unk04 != 0) {
-            if (reapplyDisplayMode(disp->unk00, disp->unk04, disp->unk05, disp->unk06, disp->unk08, disp->unk0C) != 0) {
+    if (advanceVideoFrame(width, height, viTop, viBottom, depth, (s32)&gVideoBufferAddresses[0], gVideoBufferAddresses[3],
+                          gVideoBufferAddresses[4], (memConfig->dlPoolSize + 0xF) & ~0xF, (s32)&gVideoBufferAddresses[6],
+                          gVideoBufferAddresses[8], (memConfig->textureArenaSize + 0xF) & ~0xF, gVideoBufferAddresses[5],
+                          (memConfig->outBufSize + 0xF) & ~0xF, memConfig->flags, videoMode->minRetraces, memConfig->materialCount, memConfig->lutSize)) {
+        if (gSoundInitialized != 0 && sound->voices != 0) {
+            if (reinitMusyXSound(sound->mixFrq, sound->voices, sound->maxMusicVoices, sound->maxSfxVoices, sound->mixerParam, sound->initFlags) != 0) {
                 return 0;
             }
             ret = 1;
-            D_main_bss_8010FCB0->unk10 = *mode;
-            D_main_bss_8010FCB0->unk2C = *fb;
-            D_main_bss_8010FCB0->unk1C = *disp;
+            gBootConfigPtr->videoMode = *videoMode;
+            gBootConfigPtr->memoryConfig = *memConfig;
+            gBootConfigPtr->soundConfig = *sound;
             return ret;
         }
         return 1;
@@ -343,26 +348,26 @@ extern u8 D_238C2[];
 
 // The two BSS clears are inline helpers: inside an inline gcc 2.7.2 does not CSE the start address into s0.
 static inline void clearMainBss(void) {
-    func_entry_8000040C(D_main_bss_8010D200, main_bss_BSS_SIZE);
+    func_entry_8000040C(gBootHeapFixedRegion, main_bss_BSS_SIZE);
 }
 
 static inline void clearBootBss(void) {
-    func_entry_8000040C(D_main_bss_8010D200, D_238C2);
+    func_entry_8000040C(gBootHeapFixedRegion, D_238C2);
 }
 
 void rs_main(void) {
     clearBootBss();
     clearMainBss();
     osInitialize();
-    osCreateThread(&gIdleThread, 0, (void (*)(void *))idle_thread_handle, NULL, D_main_bss_8010FED8, 10);
+    osCreateThread(&gIdleThread, 0, (void (*)(void *))idle_thread_handle, NULL, gIdleThreadStackTop, 10);
     osStartThread(&gIdleThread);
 }
 
 void preNmiResetThread(void) {
-    osCreateMesgQueue(&D_main_8010DFD8, &D_main_8010D598, 1);
-    osSetEventMesg(0xEU, &D_main_8010DFD8, NULL);
-    osRecvMesg(&D_main_8010DFD8, NULL, 1);
-    D_main_bss_8010D210 = 1;
+    osCreateMesgQueue(&gPreNmiMesgQueue, &gPreNmiMesg, 1);
+    osSetEventMesg(0xEU, &gPreNmiMesgQueue, NULL);
+    osRecvMesg(&gPreNmiMesgQueue, NULL, 1);
+    gPreNmiPending = 1;
     switch (osTvType) {                             /* irregular */
     case OS_TV_PAL:
         osViSetMode(&osViModeTable[OS_VI_PAL_LPN1]);
@@ -376,14 +381,14 @@ void preNmiResetThread(void) {
     }
     osViBlack(1U);
     noopHandler_80004FD0();
-    initRumblePakSlots();
+    disableRumbleAndStopMotors();
     while(1);
 }
 
 void idle_thread_handle(void) {
     osCreateViManager(0xFE);
     osViBlack(1U);
-    osCreateThread(&gVideoThread, 0, thread3_video_handle, NULL, (u8 *)&D_main_bss_801143B0 + sizeof(D_main_bss_801143B0), 9);
+    osCreateThread(&gVideoThread, 0, thread3_video_handle, NULL, (u8 *)&gVideoThreadStack + sizeof(gVideoThreadStack), 9);
     osStartThread(&gVideoThread);
     osSetThreadPri(NULL, 0);
     while(1);

@@ -4,27 +4,27 @@ Compiler: default (gcc 2.8.1 -O2), no override. Final: `29 matched in C, 8 still
 
 ## Matched (9)
 processMeshTreeExcludingList (51), isHobObjectLoaded (67), getHobObjectByName (80), meshdef1_offset_convert (86),
-releaseFlaggedMeshInstanceMeshes (117), releaseMeshAsset (119), instantiateNamedMeshInstance (132),
-lookupHmtTextureByName (135), computeNamedAttachPointTransform (157).
+releaseFlaggedMeshInstanceMeshes (117), releaseMeshInstance (119), instantiateNamedMeshInstance (132),
+computeAttachPointTransform (135), computeNamedAttachPointTransform (157).
 
 ## Drafts (5, all `#if 0 // NON_MATCHING`, all compile when enabled)
-- initNpcBookkeepingTables, score 2: only scheduling. `li a0,24` comes before `move v1,v0` (the 0xFFFF copy) ahead of
+- initMeshObjectTables, score 2: only scheduling. `li a0,24` comes before `move v1,v0` (the 0xFFFF copy) ahead of
   the hash-map clear loop. Already tried: separate loop vars, do-while, a u16 temp, reading the value back from
-  D_main_bss_80139494, `hobObjectListItems[0x5F].nextIndex` (wrong reloc symbol). Tricks that did help: `i = 0x5F; p = &arr[i]; for (; i >= 0; i--) *p-- = i;`
-  and `i = 0x60; D_main_bss_80139550 = i;`.
-- walkMeshdef0List, score 4: only the inner meshdef1 link loop. The target emits `m += 92` before the `*offs` load and
+  hobObjectListTailNextIndex, `hobObjectListItems[0x5F].nextIndex` (wrong reloc symbol). Tricks that did help: `i = 0x5F; p = &arr[i]; for (; i >= 0; i--) *p-- = i;`
+  and `i = 0x60; gMeshInstancePoolFreeCount = i;`.
+- instantiateHobObjectByName, score 4: only the inner meshdef1 link loop. The target emits `m += 92` before the `*offs` load and
   puts the constant 4 in t2. What fixed the rest: reusing one var for the name sum, the compare index and the outer counter, and another for the
   hash index and the clear-loop counter. Also index `n0[i]`, not a walking pointer (a pointer caused a spill). Malloc size
   `c0*0x4C + 0xC + c1*0x5C`. Then `bshort++` followed straight away by `inst->object_entry = ...`.
-- setMeshInstanceLodAndRebuildNodes, score 28. addNpcToVisibilityBucket, score 28. selectMeshLodAndSubmitForRender, score 36.
+- setMeshInstanceLodAndRebuildNodes, score 28. submitMeshInstanceIfVisible, score 28. selectMeshLodAndSubmitForRender, score 36.
   All three share one block: the meshdef1 node rebuild (selectMesh and addNpc inline it; the inline copy is
-  `static inline rebuildMeshInstanceNodesInline`, kept active above addNpcToVisibilityBucket and never emitted on its own).
+  `static inline rebuildMeshInstanceNodesInline`, kept active above submitMeshInstanceIfVisible and never emitted on its own).
   Key finding: the target hoists the `&m->unk08` induction pointer before the OUTER loop. That only happens when the inner
   loop is written with `goto` (not do/while), so loop.c treats the outer loop as innermost. With that the structure is
   right. What remains is register rotation (offs/count/i/n/prev) plus the same `m += 92` before `*offs` scheduling seen in
-  walkMeshdef0List. Sharing one `void *tmp` for prelude and `next`, plus `s32 count`, got `next` into the right register.
-  Everything else in selectMesh and addNpc matches: enqueueMeshTypeForCleanup inlined by hand, the two-call
-  applyFlagsToMeshdef1List if/else, `lod = 0` after the transform call, and the bucket-assignment code duplicated
+  instantiateHobObjectByName. Sharing one `void *tmp` for prelude and `next`, plus `s32 count`, got `next` into the right register.
+  Everything else in selectMesh and addNpc matches: releaseMeshInstanceId inlined by hand, the two-call
+  setMeshTreeFlags if/else, `lod = 0` after the transform call, and the bucket-assignment code duplicated
   per branch. A fix to the shared rebuild block probably matches all three. That is a good permuter target.
 
 ## Not attempted
@@ -37,20 +37,20 @@ lookupHmtTextureByName (135), computeNamedAttachPointTransform (157).
 - `struct UnkHmtTexNode {u8 name[6]; u8 meshIndex; u8 count;}` (name-tree node at object_entry+0x30, i.e. unknown_offsets[2];
   entries are 36 bytes each).
 - `struct UnkRenderCtx {meshdef0_inner *head; pad; f32 unk28;}` (render list for selectMesh/addNpc).
-- externs: D_main_bss_80139494 (this is &hobObjectListItems[0x5F].nextIndex, referenced by its own symbol), D_main_bss_801394E2/E4,
-  D_main_801394F0[0x60], D_main_bss_80139550 (u8), D_main_bss_80139554, D_main_bss_8013889C, D_main_bss_80130B39 (u8).
-  The externs for D_main_bss_8013A490 / D_main_8013A498 moved to the top of the file.
-- Prototypes: processMeshdef1ForLod(meshdef1*, s32, s32), transformVec3ToNpcLocalWithScale (moved above its first user).
-- Added `#include "main/192E0.h"` (zmemcpy, mat3x4Multiply, ...) and `"main/matrix_frame_math.h"` (mat34CrossRowsAndCopyPos).
+- externs: hobObjectListTailNextIndex (this is &hobObjectListItems[0x5F].nextIndex, referenced by its own symbol), gVisibilityBucketEvenCount/E4,
+  gMeshInstancePoolFreeList[0x60], gMeshInstancePoolFreeCount (u8), gMeshInstancePoolUsedCount, gFrameCounter, gCinematicActive (u8).
+  The externs for gMeshInstanceIdFreeTop / gMeshInstanceIdFreeList moved to the top of the file.
+- Prototypes: processMeshdef1ForLod(meshdef1*, s32, s32), isSphereInViewFrustum (moved above its first user).
+- Added `#include "main/192E0.h"` (zmemcpy, mat3x4Multiply, ...) and `"main/matrix_frame_math.h"` (buildMat34FromFrame).
 
 ## Type notes / header suggestions
 - mesh_objects.h `isHobObjectLoaded(char*)` is fine. The real signatures I used are `instantiateNamedMeshInstance(u8*)` returning
-  D_main_bss_801394E8_type*, `walkMeshdef0List(u8*)` returning the same,
-  `lookupHmtTextureByName(D_main_bss_801394E8_type*, u8*, s32, f32 *out[9], Mat4x3, s32)`, and
+  MeshInstance*, `instantiateHobObjectByName(u8*)` returning the same,
+  `computeAttachPointTransform(MeshInstance*, u8*, s32, f32 *out[9], Mat4x3, s32)`, and
   `computeNamedAttachPointTransform(inst*, u8 *name or NULL, s32, s32 *index, f32 *out, Mat4x3, s32)`. Callers in textured_effect_npcs.c and debris_npcs.c
   declare these loosely.
 - object_entry: 0x3C (`afloat_list[0]`) is really a u32 frame stamp, and 0x30 (`unknown_offsets[2]`) is the name-tree pointer.
-- `D_main_bss_801394E8_type.unk08` is a u16, but the code also reads it as a u32 together with unk0A/unk0B (`& 0x10010000`, `& 0x8FF00`).
+- `MeshInstance.unk08` is a u16, but the code also reads it as a u32 together with unk0A/unk0B (`& 0x10010000`, `& 0x8FF00`).
 - The meshdef1 prelude offsets are relocated pointers to meshdef1 at runtime.
 
 ## Reusable tricks
@@ -67,12 +67,12 @@ Final: `32 matched in C, 5 still asm, 0 not matching` / `OBJECT MATCH` (default 
 three drafts improved 28/28/36 -> 23/23/23.
 
 ### Matched
-- initNpcBookkeepingTables (67). The `li a0,24` / `move v1,v0` order came from loop reversal: write the hash-map
+- initMeshObjectTables (67). The `li a0,24` / `move v1,v0` order came from loop reversal: write the hash-map
   clear as a plain counting-up loop, `for (i = 0; i < 25; i++) hobObjectHashMap[i] = 0xFFFF;`. loop.c's
   check_dbra_loop turns it into the 24..0 `bgez` loop and puts the new counter init after the hoisted 0xFFFF copy.
-  The last loop is also a plain `for (i = 0; i < 0x60; i++) D_main_801394F0[i] = i;` then `= 0x60`.
+  The last loop is also a plain `for (i = 0; i < 0x60; i++) gMeshInstancePoolFreeList[i] = i;` then `= 0x60`.
   Lesson: a count-down `bgez` loop in the target can be a forward loop in the source.
-- walkMeshdef0List (290). Two fixes in the inner meshdef1 loop: (1) `m->unk08 = *offs; m->unk0C = 4; m++; offs++;`
+- instantiateHobObjectByName (290). Two fixes in the inner meshdef1 loop: (1) `m->unk08 = *offs; m->unk0C = 4; m++; offs++;`
   (m++ before offs++ gives `addiu s3,s3,92` ahead of the `*offs` load); (2) the 4 in t2: `four = 4;` set just before
   the outer `for (i ...)` loop and `m->unk0C = four;` inside. That pseudo crosses the zmemcpy call, gets no callee-saved
   register, and reload rematerialises it from its REG_EQUIV constant into the spill register t2 (`Spilling reg 10` in
@@ -85,7 +85,7 @@ three drafts improved 28/28/36 -> 23/23/23.
   the compiler with no PROBLEM lines. The `#if 0 / #else INCLUDE_ASM` wrapper is gone.
 
 ### Drafts (shared LOD rebuild block)
-- setMeshInstanceLodAndRebuildNodes, addNpcToVisibilityBucket, selectMeshLodAndSubmitForRender: all score 23 and now
+- setMeshInstanceLodAndRebuildNodes, submitMeshInstanceIfVisible, selectMeshLodAndSubmitForRender: all score 23 and now
   all use the one `static inline rebuildMeshInstanceNodesInline` (the setMesh draft is just a call to it; it gives
   the same code as writing it out). The only difference in all three is the register rotation inside that block.
 - Fixed: scheduling (`m->unk08 = *offs; m++; offs++;`), 28 -> 26; `count = arg1; arg0->unk0A = count;` (found by
@@ -113,7 +113,7 @@ three drafts improved 28/28/36 -> 23/23/23.
 Final: `36 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH` (default gcc 2.8.1 -O2). All four assigned
 functions matched; the only `INCLUDE_ASM` line left is the fake_func_80059B4C padding.
 
-### Matched: setMeshInstanceLodAndRebuildNodes (53), addNpcToVisibilityBucket (247), selectMeshLodAndSubmitForRender (190)
+### Matched: setMeshInstanceLodAndRebuildNodes (53), submitMeshInstanceIfVisible (247), selectMeshLodAndSubmitForRender (190)
 All three now use the one `static inline rebuildMeshInstanceNodesInline`, and the fix was entirely in that inline.
 Worked out with the `-dl -dg` dumps (check_func.py `--cflags='-dl -dg' --keep`): global alloc ranks pseudos by
 `floor_log2(refs) * refs / live_length`, and flow weights each reference by its loop depth, so a `do { } while (0)`
@@ -186,7 +186,7 @@ always the previous output, so the result does not depend on the start value. Se
 needs `asm/nonmatchings/main/mesh_objects/computeNamedAttachPointTransform.s`, which only a re-split creates, so it is left
 in C for the orchestrator. Draft fix: add `i = 0;` just before `goto found;`.
 
-**B1, LOD walk reads `meshdef1_prelude_offsets[4]`.** In `addNpcToVisibilityBucket` and
+**B1, LOD walk reads `meshdef1_prelude_offsets[4]`.** In `submitMeshInstanceIfVisible` and
 `selectMeshLodAndSubmitForRender` the target loop loads `lw 24(e + 4 * (lod + 1))` while `lod < 4`, so at
 `lod == 3` it reads offset 0x28 (`unknown_offsets[0]`). `load_hmt_and_hob` always adds the file base to that word,
 so it is non-null: with all four LODs present and `dist >= lods[3]` (200.0 by default), `lod` becomes 4 and
@@ -226,7 +226,7 @@ Still a score-2 draft. The `name == NULL` path leaves `$s2` (`i`) as the caller'
   sits inside the outer loop, and count loses v1 to t3); the `goto` inner loop with a `for` outer loop
   23/23/23, with `do/while` 23/34/23 or 27, with `while` 32; `m = (struct meshdef1 *)(n + count)` 32. The goto
   inner loop is needed in any form (the target's `&m->unk08` giv belongs to the outer loop).
-- `applyFlagsToMeshdef1List`: the frustration comment is now a neutral note.
+- `setMeshTreeFlags`: the frustration comment is now a neutral note.
 - Final: `36 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.
 
 ## Trick investigation, 2026-12-06

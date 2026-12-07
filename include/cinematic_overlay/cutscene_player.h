@@ -7,39 +7,39 @@
 #include "hob.h"
 #include "hud.h"
 
-struct cuts_0058_type {
-    u32 sub_type; /* 0x00 */
-    u32 unk04;    /* 0x04 */
-    u32 unk08;    /* 0x08 */
-    u32 unk0C;    /* 0x0C */
-    u32 unk10;    /* 0x10 */
-    u32 unk14;    /* 0x14 */
+struct CutsceneEvent {
+    u32 sub_type; /* 0x00: event type (0 speech, 1/2 song start/stop, 3 sfx, 4 camera switch, 5 effect, ...) */
+    u32 frame;    /* 0x04: frame the event fires at (the list is sorted by it) */
+    u32 param0;   /* 0x08: event arguments; the meaning depends on sub_type */
+    u32 param1;   /* 0x0C */
+    u32 param2;   /* 0x10 */
+    u32 param3;   /* 0x14 */
 }; // size = 0x18
 
-struct cuts_1318_type {
-    u32 unk00[8]; /* 0x00 */
+struct CutsceneCameraTracks {
+    u32 tracks[8]; /* 0x00: key track indices: x, y, z, axis x/y/z, angle, view */
 }; // size = 0x20
 
-struct cuts_13D8_type {
-    char unk00[28]; /* 0x00 */
-    u32 flags;      /* 0x1C */
-    u32 unk20[11];  /* 0x20 */
+struct CutsceneObjectDef {
+    char name[28];  /* 0x00: object or asset name */
+    u32 flags;      /* 0x1C: low byte: 0x80 has a HOB, 0x40 animated tracks, low 6 bits parent (0x3F root) */
+    u32 tracks[11]; /* 0x20: key track indices (or raw floats): x, y, z, scale, axis x/y/z, angle, offset x/y/z */
 }; // size = 0x4C
 
 struct cuts_file_constant {
     char filename[64];                  /* 0x0000 */
     u32 unk0040;                        /* 0x0040 */
-    u32 unk0044;                        /* 0x0044 */
+    u32 frameCount;                     /* 0x0044: length in frames */
     u16 unk0048;                        /* 0x0048 */
-    u16 unk13D8_active_count;           /* 0x004A */
+    u16 entryCount;                     /* 0x004A */
     u16 unk004C;                        /* 0x004C */
-    u16 unk0058_active_count;           /* 0x004E */
-    f32 unk0050;                        /* 0x0050 */
-    f32 unk0054;                        /* 0x0054 */
-    struct cuts_0058_type unk0058[200]; /* 0x0058 */
-    struct cuts_1318_type unk1318[6];   /* 0x1318 */
-    struct cuts_13D8_type unk13D8[60];  /* 0x13D8 */
-    u32 vec3f_count; /* 0x25A8 */
+    u16 eventCount;                     /* 0x004E */
+    f32 duration;                       /* 0x0050: seconds */
+    f32 framesPerSecond;                /* 0x0054 */
+    struct CutsceneEvent events[200];  /* 0x0058 */
+    struct CutsceneCameraTracks cameras[6];   /* 0x1318: camera track sets, switched by event 4 */
+    struct CutsceneObjectDef entries[60];  /* 0x13D8: scene objects */
+    u32 keyCount; /* 0x25A8: number of track keys (CinematicTrackKey) that follow */
 }; // size = 0x25AC
 
 enum CutsceneType {
@@ -49,78 +49,79 @@ enum CutsceneType {
     NUM_CUTSCENE_TYPES /* 0x3 */,
 };
 
-struct D_cinematic_overlay_800B0D00_type {
-    u16   unk00;              /* 0x00 */
-    u16   unk02;              /* 0x02 */
-    Vec3f unk04;              /* 0x04 */
-    Vec3f unk10;              /* 0x10 */
-    f32   unk1C;              /* 0x1C */
-    f32   unk20;              /* 0x20 */
-    f32   unk24;              /* 0x24 */
-    f32   unk28;              /* 0x28 */
-    UNIDENTIFIED_TYPE *unk2C; /* 0x2C */
+// gCutsceneEffectSlots: a timed effect (1 explosion sprites, 2 debris, 3 smoke, 4 falling missile, 5 missile spawner).
+struct CutsceneEffectSlot {
+    u16   type;               /* 0x00: 0 free */
+    u16   param;              /* 0x02: type 1 spawn chance 1/param; type 4 stage */
+    Vec3f pos;                /* 0x04 */
+    Vec3f spread;             /* 0x10: random position spread (type 3: [0] is the puff timer) */
+    f32   size;               /* 0x1C: explosion sprite size */
+    f32   sizeSpread;         /* 0x20 */
+    f32   timeLeft;           /* 0x24: seconds; the slot frees itself at 0 */
+    f32   timer;              /* 0x28 */
+    UNIDENTIFIED_TYPE *missile; /* 0x2C: "i_missile" instance (type 4) */
 }; // size 0x30
 
-struct D_cinematic_overlay_800B1900_type {
-    u8  unk000; /* 0x000 */
-    u8  unk001; /* 0x001 */
-    u8  unk002; /* 0x002 */
-    u8  unk003; /* 0x003 */
-    u32 unk004; /* 0x004 */
-    u32 unk008; /* 0x008 */
-    u32 unk00C; /* 0x00C */
-    u32 unk010; /* 0x010 */
-    u8  unk014[0x20 - 0x14]; /* 0x004 */
-    Mat4x3 unk020; /* 0x020 */
-    UNIDENTIFIED_TYPE *unk050; /* 0x050 */
-    UNIDENTIFIED_TYPE *unk054; /* 0x054 */
-    u32 unk058; /* 0x058: lw/sw, compared with 0xFFFF */
-    u32 unk05C; /* 0x05C */
-    UNIDENTIFIED_TYPE *unk060; /* 0x060 */
-    f32 unk064; /* 0x064 */
-    f32 unk068; /* 0x068 */
-    UNIDENTIFIED_TYPE *unk06C; /* 0x06C */
-    Vec3f  unk070; /* 0x070 */
-    Vec3f  unk07C; /* 0x07C */
-    Mat4x3 unk088; /* 0x088 */
-    u16 unk0B8; /* 0x0B8 */
+// gCutsceneEntries: runtime state of each CutsceneObjectDef scene object of the loaded cutscene.
+struct CutsceneEntry {
+    u8  disabled;   /* 0x000: set by event 7, cleared by event 6; not drawn, silent */
+    u8  nameEnd;    /* 0x001: index of the last name character before a numeric "_NN" suffix */
+    u8  assetIndex; /* 0x002: index into gCutsceneAssetPaths */
+    u8  assetFlags; /* 0x003: low byte of gCutsceneAssetPaths[].flags */
+    u32 nodeNext;   /* 0x004: scene node (CutsceneSceneNode) of an entry without a HOB */
+    u32 nodePrev;   /* 0x008 */
+    u32 nodeParent; /* 0x00C */
+    u32 nodeChild;  /* 0x010 */
+    u8  unk014[0x20 - 0x14]; /* 0x014 */
+    Mat4x3 matrix;  /* 0x020: local transform of an entry without a HOB */
+    UNIDENTIFIED_TYPE *hob;          /* 0x050: the object instance (HOB or named mesh) */
+    UNIDENTIFIED_TYPE *meshInstance; /* 0x054: set when the asset is a named mesh instance (flag 0x10) */
+    u32 animSlot;   /* 0x058: model animation slot, 0xFFFF for none (lw/sw) */
+    u32 animChannel; /* 0x05C */
+    UNIDENTIFIED_TYPE *craftModel; /* 0x060: allocAndSetupModelInstance (flag 1), env map and engine flicker */
+    f32 scale;      /* 0x064 */
+    f32 animSpeed;  /* 0x068: animation cycles per unit of cutscene time (5.0; event 13) */
+    UNIDENTIFIED_TYPE *shadow; /* 0x06C: allocateCraftShadow (flag 4) */
+    Vec3f  pos;     /* 0x070: world position */
+    Vec3f  prevPos; /* 0x07C: last frame's position (sound velocity) */
+    Mat4x3 worldMatrix; /* 0x088 */
+    u16 emitterSlot; /* 0x0B8: NPC reference to its particle emitter, 0xFFFF for none */
     u16 unk0BA; /* 0x0BA */
-    u8  unk0BC[0x13C - 0xBC]; /* 0x0BC */
+    u8  unk0BC[0x13C - 0xBC]; /* 0x0BC: 3D sound node; [0x44] sound volume, [0x48] glow data */
 }; // size 0x13C
 
 struct CinematicListNode;
 
 void   cinematicLoopBody(u16, u8, u8);
 void   setupCutsceneLevel(u32, u8);
-void   cinematicSlotBatchDispatch(struct CinematicListNode**, u8);
-void   tickCutsceneCameraFromTimeline(u32, f32);
+void   renderCutsceneNpcs(struct CinematicListNode**, u8);
+void   tickEndingCutscene(u32, f32);
 struct cuts_file_constant *load_cutscene(u8, u8);
 void   spawnCutsceneObjectsFromList(struct cuts_file_constant*, u8, u8);
 void   initCutsceneAudioChannels(struct cuts_file_constant*);
 void   initCutsceneScene(struct cuts_file_constant*);
-void   tickCutsceneActionSlots(f32);
-void   func_cinematic_overlay_800AC75C(u8, u8, Vec3f, Vec3f);
+void   tickCutsceneWingMoves(f32);
 void   processCutsceneActions(struct cuts_file_constant*, u8);
-f32    computeCutsceneScreenScale(u32);
-void   dispatchCinematicFromMainLoop(u8*, u8);
+f32    tickLogoCutscene(u32);
+void   playEndingCutscene(u8*, u8);
 u8     shouldShowCutsceneForLevelStage(u8, u8);
 char  *getAssetNameForNpcType(u8);
-Vec3f *getCutsceneRuntimeContext(void);
+Vec3f *getCutsceneCameraPos(void);
 void   cuts_0058_bubble_sort(struct cuts_file_constant*);
 void   noopHandler_800AEB30(struct cuts_file_constant*);
 void   freeCutsceneResources(void);
-void   resetCutsceneActionSlots(void);
-void   tickCutsceneNpcSlots(struct cuts_file_constant*, f32);
-void   initCutsceneSlotTable(void);
-void   insertCutsceneSlot(struct D_cinematic_overlay_800B0D00_type*);
+void   resetCutsceneWingMoves(void);
+void   updateCutsceneEntryEmitters(struct cuts_file_constant*, f32);
+void   clearCutsceneEffectSlots(void);
+void   insertCutsceneEffectSlot(struct CutsceneEffectSlot*);
 u16    lookupCutsceneIdMapping(s32);
 void   destroyAllNpcsInSlotChain(s32);
-void   maybeLoadYwingCutscene(u8, u8);
+void   loadYwingCockpit(u8, u8);
 void   cinematicShutdownAudioAndAssets(void);
 s32    bytesDiffer(u8 *arg0, u8 *arg1, u32 arg2);
 f32    cinematicComputeDt(void);
-s32    isCinematicActive(void);
-void   cinematicDeactivator(struct some_ui_list_root*, void*);
-f32    cinematicInterpRatio(void);
+s32    isCutsceneFadeOutStarted(void);
+void   removeCutsceneFadeOut(struct UiLookupTable*, void*);
+f32    getCutsceneFadeVolume(void);
 
 #endif

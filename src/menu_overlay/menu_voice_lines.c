@@ -1,94 +1,98 @@
+// Menu voice lines: plays a list of up to 8 speech clips one after another, with a pause between them, for the
+// hangar and menu screens (struct VoiceLineSequence, heap-allocated). Entry points: mallocVoiceLineStruct (start a line
+// from a 0xFFFF-terminated clip list), tickMultiPartVoiceLine (per frame; returns 1 and frees the line when done)
+// and requestVoiceLineFadeOut (fade the speech out over one second, then stop).
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "menu_overlay/menu_voice_lines.h"
 #include "main/speech_playback.h"
 
-struct UnkVoiceLine {
-    f32 unk00;
-    f32 unk04;
-    u16 unk08[8];
-    u16 unk18;
-    u8 unk1A;
-    u8 unk1B;
-    u8 unk1C;
-    u8 unk1D;
-    u8 unk1E;
+struct VoiceLineSequence {
+    f32 gapTime;          /* 0x00 pause after each clip */
+    f32 gapTimer;         /* 0x04 */
+    u16 clips[8];         /* 0x08 speech clip ids */
+    u16 clipCount;        /* 0x18 */
+    u8 nextClip;          /* 0x1A */
+    u8 volume;            /* 0x1B */
+    u8 speechSlot;        /* 0x1C from enqueueSpeechClip, 0 = none */
+    u8 busy;              /* 0x1D a clip is playing or its gap is running */
+    u8 fadeOutRequested;  /* 0x1E set by requestVoiceLineFadeOut */
     u8 pad1F;
-    f32 unk20;
+    f32 fadeProgress;     /* 0x20 0..1 over one second */
 };
 
 void *rs_malloc(u32, u16);
 void rs_free(void *);
 
 /* The gotos (into the free block, and to a shared return 0) are needed to match the block layout. */
-u8 tickMultiPartVoiceLine(struct UnkVoiceLine *line, f32 dt) {
+u8 tickMultiPartVoiceLine(struct VoiceLineSequence *line, f32 dt) {
     if (line == 0) {
         return 1;
     }
-    if (line->unk1E == 1) {
-        if (line->unk1C == 0) {
+    if (line->fadeOutRequested == 1) {
+        if (line->speechSlot == 0) {
             goto done;
         }
-        line->unk20 += dt;
-        if (line->unk20 > 1.0f) {
-            line->unk20 = 1.0f;
+        line->fadeProgress += dt;
+        if (line->fadeProgress > 1.0f) {
+            line->fadeProgress = 1.0f;
         }
-        applySpeechVolumeScalar(1.0f - line->unk20);
-        if (line->unk20 == 1.0f) {
-            stopSpeechSlotIfActive(line->unk1C);
+        applySpeechVolumeScalar(1.0f - line->fadeProgress);
+        if (line->fadeProgress == 1.0f) {
+            stopSpeechSlotIfActive(line->speechSlot);
             return 1;
         }
         return 0;
     }
-    if (line->unk1D != 0) {
-        if (line->unk1C != 0) {
-            if (isSpeechSlotActive(line->unk1C)) {
+    if (line->busy != 0) {
+        if (line->speechSlot != 0) {
+            if (isSpeechSlotActive(line->speechSlot)) {
                 return 0;
             }
-            line->unk1C = 0;
+            line->speechSlot = 0;
         } else {
-            line->unk04 += dt;
-            if (line->unk00 < line->unk04) {
-                line->unk04 = 0;
-                line->unk1D = 0;
+            line->gapTimer += dt;
+            if (line->gapTime < line->gapTimer) {
+                line->gapTimer = 0;
+                line->busy = 0;
             }
         }
         goto ret0;
     }
-    if (line->unk1A == line->unk18) {
+    if (line->nextClip == line->clipCount) {
     done:
         rs_free(line);
         return 1;
     }
-    line->unk1C = enqueueSpeechClip(line->unk08[line->unk1A], line->unk1B);
-    line->unk1D = 1;
-    line->unk1A++;
+    line->speechSlot = enqueueSpeechClip(line->clips[line->nextClip], line->volume);
+    line->busy = 1;
+    line->nextClip++;
 ret0:
     return 0;
 }
 
-struct UnkVoiceLine *mallocVoiceLineStruct(u16 *arg0, f32 arg1, u8 arg2) {
-    struct UnkVoiceLine *line = rs_malloc(sizeof(struct UnkVoiceLine), 0);
+struct VoiceLineSequence *mallocVoiceLineStruct(u16 *clips, f32 gapTime, u8 volume) {
+    struct VoiceLineSequence *line = rs_malloc(sizeof(struct VoiceLineSequence), 0);
     u16 i;
 
-    line->unk1B = arg2;
-    line->unk04 = 0;
-    line->unk1A = 0;
-    line->unk1C = 0;
-    line->unk1D = 0;
-    line->unk1E = 0;
-    line->unk20 = 0;
-    line->unk00 = arg1;
+    line->volume = volume;
+    line->gapTimer = 0;
+    line->nextClip = 0;
+    line->speechSlot = 0;
+    line->busy = 0;
+    line->fadeOutRequested = 0;
+    line->fadeProgress = 0;
+    line->gapTime = gapTime;
     applySpeechVolumeScalar(1.0f);
-    for (i = 0; arg0[i] != 0xFFFF; i++) {
-        line->unk08[i] = arg0[i];
+    for (i = 0; clips[i] != 0xFFFF; i++) {
+        line->clips[i] = clips[i];
     }
-    line->unk18 = i;
+    line->clipCount = i;
     return line;
 }
 
-void setVoiceLineLoopFlag(u8 *arg0) {
-    arg0[0x1E] = 1;
+void requestVoiceLineFadeOut(u8 *line) {
+    line[0x1E] = 1; // fadeOutRequested
 }
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/menu_voice_lines", fake_func_800CC038);

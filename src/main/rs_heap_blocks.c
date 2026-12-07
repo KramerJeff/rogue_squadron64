@@ -1,3 +1,6 @@
+// A second, simple heap: a doubly linked list of struct RsHeapBlock in one buffer (gRsHeapBuffer, set up by
+// asset_dma_manifest.c). Each allocation records an owner pointer that freeRsHeapBlock zeroes on free.
+// Entry points: initRsMallocHeap, getRsHeapMaxAllocSize, allocRsHeapBlock, freeRsHeapBlock.
 #include "common.h"
 
 #include "PR/ultratypes.h"
@@ -17,21 +20,21 @@ struct RsHeapBlock {
 extern struct RsHeapBlock *gRsHeapTail;
 extern s32 gRsHeapTotalFree;
 
-s32 initRsMallocHeap(struct RsHeapBlock *arg0, s32 arg1) {
+s32 initRsMallocHeap(struct RsHeapBlock *first, s32 bufferSize) {
     s32 size;
 
-    if (arg0 != NULL) {
-        size = arg1 - 0x10;
-        gRsHeapBase = (s32)arg0;
-        gRsHeapTail = (struct RsHeapBlock *)((u8 *)arg0 + size);
+    if (first != NULL) {
+        size = bufferSize - 0x10;
+        gRsHeapBase = (s32)first;
+        gRsHeapTail = (struct RsHeapBlock *)((u8 *)first + size);
         gRsHeapTotalFree = size;
-        gRsHeapMaxAlloc = arg1 - 0x36;
-        arg0->next = gRsHeapTail;
-        arg0->prev = NULL;
-        arg0->size = size;
-        arg0->owner = NULL;
+        gRsHeapMaxAlloc = bufferSize - 0x36;
+        first->next = gRsHeapTail;
+        first->prev = NULL;
+        first->size = size;
+        first->owner = NULL;
         gRsHeapTail->next = NULL;
-        gRsHeapTail->prev = arg0;
+        gRsHeapTail->prev = first;
         gRsHeapTail->size = 0;
         gRsHeapTail->owner = NULL;
         return 1;
@@ -47,31 +50,31 @@ s32 getRsHeapMaxAllocSize(void) {
     return 0;
 }
 
-void *allocRsHeapBlock(u32 arg0, s32 *arg1) {
-    struct RsHeapBlock *b;
-    struct RsHeapBlock *nb;
-    u32 need;
+void *allocRsHeapBlock(u32 size, s32 *owner) {
+    struct RsHeapBlock *block;
+    struct RsHeapBlock *rest;
+    u32 blockSize;
     void *result;
 
     if (gRsHeapBase != 0) {
-        b = (struct RsHeapBlock *)gRsHeapBase;
-        need = ((arg0 + 15) & ~15) + 16;
-        while (b->next != NULL) {
-            if (b->size >= need && b->owner == NULL) {
-                nb = (struct RsHeapBlock *)((u8 *)b + need);
-                nb->size = b->size - need;
-                nb->prev = b;
-                nb->next = b->next;
-                nb->owner = NULL;
-                gRsHeapMaxAlloc -= need;
-                b->next->prev = b;
-                b->size = need;
-                b->owner = arg1;
-                b->next = nb;
-                result = b + 1;
+        block = (struct RsHeapBlock *)gRsHeapBase;
+        blockSize = ((size + 15) & ~15) + 16;
+        while (block->next != NULL) {
+            if (block->size >= blockSize && block->owner == NULL) {
+                rest = (struct RsHeapBlock *)((u8 *)block + blockSize);
+                rest->size = block->size - blockSize;
+                rest->prev = block;
+                rest->next = block->next;
+                rest->owner = NULL;
+                gRsHeapMaxAlloc -= blockSize;
+                block->next->prev = block;
+                block->size = blockSize;
+                block->owner = owner;
+                block->next = rest;
+                result = block + 1;
                 goto done;
             }
-            b = b->next;
+            block = block->next;
         }
         result = NULL;
     done:
@@ -80,25 +83,25 @@ void *allocRsHeapBlock(u32 arg0, s32 *arg1) {
     return NULL;
 }
 
-void freeRsHeapBlock(void *arg0) {
-    struct RsHeapBlock *b;
+void freeRsHeapBlock(void *ptr) {
+    struct RsHeapBlock *block;
 
-    if (arg0 != NULL) {
-        b = (struct RsHeapBlock *)arg0 - 1;
-        gRsHeapMaxAlloc += b->size;
-        *b->owner = 0;
-        b->owner = NULL;
-        if (b->next->owner == NULL) {
-            b->size += b->next->size;
-            if (b->next->next != NULL) {
-                b->next = b->next->next;
+    if (ptr != NULL) {
+        block = (struct RsHeapBlock *)ptr - 1;
+        gRsHeapMaxAlloc += block->size;
+        *block->owner = 0;
+        block->owner = NULL;
+        if (block->next->owner == NULL) {
+            block->size += block->next->size;
+            if (block->next->next != NULL) {
+                block->next = block->next->next;
             } else {
-                b->next->prev = b;
+                block->next->prev = block;
             }
         }
-        if (b->prev != NULL && b->prev->owner == NULL) {
-            b->prev->size += b->size;
-            b->prev->next = b->next;
+        if (block->prev != NULL && block->prev->owner == NULL) {
+            block->prev->size += block->size;
+            block->prev->next = block->next;
         }
     }
 }

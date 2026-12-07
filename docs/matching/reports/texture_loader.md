@@ -5,14 +5,14 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, b470215. Final stat
 
 - `freeTextureDataSlot` (106): matched, old score-6 draft removed. The copy loop uses byte pointers with `*(u32 *)`
   accesses, and the length `n` is copied into the shared loop counter `i`.
-- Original bug, kept: after the second search loop ends without a hit, `D_main_bss_80128F08[i].unk00` is read with
-  `i == D_main_bss_80128EF0`, one entry past the table (it is the format argument of freeTextureTlutBlock).
+- Original bug, kept: after the second search loop ends without a hit, `gTextureDataSlots[i].unk00` is read with
+  `i == gTextureSlotCount`, one entry past the table (it is the format argument of freeTextureTlutBlock).
 
 ## Legitimacy fixes
 
 - `freeTextureDataSlot` is back to `INCLUDE_ASM`, with a bug-free draft (score 87). The read described above is out
-  of bounds of the real array, not only past an in-use count: both allocators size `D_main_bss_80128F08` for exactly
-  `D_main_bss_80128EF0` entries of 0x24 bytes, and every loop treats that value as the capacity (unused slots have
+  of bounds of the real array, not only past an in-use count: both allocators size `gTextureDataSlots` for exactly
+  `gTextureSlotCount` entries of 0x24 bytes, and every loop treats that value as the capacity (unused slots have
   `unk00 == 0`).
 - The original game does this. At ROM 0x1F53C-0x1F554 it reloads the table, indexes it with `a1` (the counter of the
   loop just finished, equal to the count) and passes `lhu a1,0(v0)` to `freeTextureTlutBlock`. The path is the normal
@@ -20,11 +20,11 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, b470215. Final stat
 - `rs_malloc` rounds sizes up to 16, so the read hits either unset padding or whatever follows the block.
   `freeTextureTlutBlock` then frees 0x10 palette entries if `(value & 0x3F) == 1` and 0x100 otherwise.
 - The draft saves the freed slot's `unk00` before clearing it and passes that. `unk00 & 0x3F` is 1 exactly for the
-  16-entry format (`decodeRdpSizeFlags` maps format 0 to 1). No legitimate C can reproduce the original read.
+  16-entry format (`imageTypeToTextureFormat` maps format 0 to 1). No legitimate C can reproduce the original read.
 
 ## Audit fixes, 2026-11-29
 
-U6 (`decodeRdpFormatFlags` / `decodeRdpSizeFlags` leave `ret` unset for an unlisted value): not a bug with game data,
+U6 (`textureFormatToImageType` / `imageTypeToTextureFormat` leave `ret` unset for an unlisted value): not a bug with game data,
 code unchanged apart from a comment. The target asm jumps past the table to the flag ORs with `$v1` untouched, so the
 original ORs into whatever the caller left in `$v1`. `u32 ret = 0;` costs one instruction (score 7 each, `.rodata`
 jump table shifts), so it cannot match. The size decoder's only input is an HMT texture's `flags_type`; its type
@@ -39,7 +39,7 @@ right), then structure and allocation fixes, no permuter. Prototype unchanged (`
 at the uses); `swizzleTextureRowsToTmem` (asm in `main/25480.s`) gets a local prototype.
 
 - Shape: `switch (fmt & 0xF)` with the cases in the source order 4, 0, 5, 1, 2, 3 (the same odd order as
-  `decodeRdpSizeFlags`); cases 4 and 5 test 0x8000/0x4000 outside the level loop, cases 2 and 3 inside it.
+  `imageTypeToTextureFormat`); cases 4 and 5 test 0x8000/0x4000 outside the level loop, cases 2 and 3 inside it.
 - 402 -> 285: the row swap `(y & 1) << N` as a block local declared at the top of each row loop instead of one
   function-level `swap`; that also put `x = 0` before the `andi`/`sll` as in the target.
 - 285 -> 267: use the `pixels`/`trans` parameters directly (casts at each use) instead of local copies (trans to `s6`).
@@ -67,7 +67,7 @@ Nothing needed outside the file.
 
 ## Original-bug reproduction (2026-12-01)
 
-`freeTextureDataSlot`: **MATCH**. Owner decision: reproduce the original bug. The `format` local is gone; the TLUT format is read as `D_main_bss_80128F08[i].unk00` with `i == D_main_bss_80128EF0`, one entry past the table, as the target does.
+`freeTextureDataSlot`: **MATCH**. Owner decision: reproduce the original bug. The `format` local is gone; the TLUT format is read as `gTextureDataSlots[i].unk00` with `i == gTextureSlotCount`, one entry past the table, as the target does.
 
 ## Depth pass: loadTextureTile (2026-12-03)
 

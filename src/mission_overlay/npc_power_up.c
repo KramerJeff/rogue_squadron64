@@ -1,3 +1,7 @@
+// Power-up pickup NPC ("r_pow"), placed from a level DAT item (PowerUpTmpl). It eases down from its placed height, bobs, spins
+// its "rot_a" node, and when player 0's craft comes within its radius sets the unlock bit for its kind in
+// gGameSettings, counts a bonus and updates the item's objective, then shrinks away.
+// Entry point: npcPowerUpUpdate (the NPC message handler).
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "common_types.h"
@@ -17,7 +21,7 @@
 /* The level dat item a power-up is placed from. */
 struct PowerUpTmpl {
     u8 pad00[6];
-    u16 unk06;        /* 0x06: set to 0xFFFF on removal */
+    u16 npcSlot;        /* 0x06: set to 0xFFFF on removal */
     u8 pad08[8];
     f32 pos[3];       /* 0x10 */
     f32 rot[3];       /* 0x1C */
@@ -32,7 +36,7 @@ struct PowerUpTmpl {
 };
 
 struct PowerUp {
-    struct D_main_bss_801394E8_type *mesh; /* 0x00 */
+    struct MeshInstance *mesh; /* 0x00 */
     struct PowerUpTmpl *tmpl;              /* 0x04 */
     Mat4x3 frame;                          /* 0x08 */
     struct meshdef0_inner *rotMat;         /* 0x38 */
@@ -55,26 +59,26 @@ struct PowerUp {
 f32 cosf(f32);
 f32 sinf(f32);
 
-s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
-    struct PowerUp *npc = (struct PowerUp *)self->unk04;
+s32 npcPowerUpUpdate(struct NpcContext *self, u16 msg, void *arg) {
+    struct PowerUp *npc = (struct PowerUp *)self->ctx;
     f32 dt;
 
     switch (msg) {
     case 1:
         {
-            struct PowerUpTmpl *tmpl = arg2;
-            f32 big;
+            struct PowerUpTmpl *tmpl = arg;
+            f32 maxScale;
 
-            self->unk08 = (void *)npc->frame;
-            self->unk14 |= 0x110;
-            composeEulerRotationXYZ(npc->frame, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+            self->frame = (void *)npc->frame;
+            self->flags |= 0x110;
+            setFrameFromEulerAngles(npc->frame, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
             npc->frame[0][0] = tmpl->pos[0];
             npc->frame[0][1] = tmpl->pos[1];
             npc->frame[0][2] = tmpl->pos[2];
             npc->frame[3][0] = npc->frame[3][1] = npc->frame[3][2] = 0.0f;
             npc->outOfRange = 0;
             npc->tmpl = tmpl;
-            npc->mesh = walkMeshdef0List("r_pow");
+            npc->mesh = instantiateHobObjectByName("r_pow");
             npc->scale = tmpl->scale[0];
             npc->riseHeight = tmpl->riseHeight * 0.25f;
             npc->riseT = 0.0f;
@@ -85,44 +89,44 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             npc->yaw = 0.0f;
             npc->spinPhase = 0.0f;
             npc->taken = 0;
-            mat34CrossRowsAndCopyPos(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
-            self->unk0C = (u32)npc->mesh;
+            buildMat34FromFrame(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
+            self->mesh = (u32)npc->mesh;
             if (npc->tmpl->scale[1] > npc->tmpl->scale[0]) {
                 if (npc->tmpl->scale[2] < npc->tmpl->scale[1]) {
-                    npc->mesh->unk08 |= 0x400;
-                    big = npc->tmpl->scale[1];
+                    npc->mesh->flags |= 0x400;
+                    maxScale = npc->tmpl->scale[1];
                 } else {
                     goto useZ;
                 }
             } else if (npc->tmpl->scale[0] < npc->tmpl->scale[2]) {
             useZ:
-                npc->mesh->unk08 |= 0x800;
-                big = npc->tmpl->scale[2];
+                npc->mesh->flags |= 0x800;
+                maxScale = npc->tmpl->scale[2];
             } else {
-                big = npc->tmpl->scale[0];
+                maxScale = npc->tmpl->scale[0];
             }
-            npc->radius = npc->mesh->object_entry->afloat_list[2] * big;
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
-            npc->rotMat = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)npc->mesh, "rot_a", (s32 *)&npc->rotNode);
+            npc->radius = npc->mesh->object_entry->afloat_list[2] * maxScale;
+            linkNpcIntoChain(gNpcCategoryHeads[10], self);
+            npc->rotMat = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)npc->mesh, "rot_a", (s32 *)&npc->rotNode);
         }
         break;
     case 2:
-        npc->tmpl->unk06 = 0xFFFF;
+        npc->tmpl->npcSlot = 0xFFFF;
         if (npc->taken == 0) {
-            parseDatItemCommon(npc->tmpl, npc->tmpl->pos);
+            insertDatItemIntoGrid(npc->tmpl, npc->tmpl->pos);
         }
-        releaseMeshAsset(npc->mesh);
+        releaseMeshInstance(npc->mesh);
         return 1;
     case 3:
-        dt = *(f32 *)arg2;
+        dt = *(f32 *)arg;
         if (npc->taken == 0) {
-            f32 off;
+            f32 drop;
             f32 one;
-            f32 d[3];
+            f32 delta[3];
             f32 *craft;
 
-            off = 0.0f;
-            if (npc->riseHeight != off) {
+            drop = 0.0f;
+            if (npc->riseHeight != drop) {
                 npc->riseT += dt * npc->riseSpeed;
                 one = 1.0f;
                 if (npc->riseT > one) {
@@ -130,21 +134,21 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     npc->bobSpeed = npc->tmpl->bobSpeed;
                 }
                 npc->rise = (one - cosf(npc->riseT * 3.1415927f * 0.5f)) * npc->riseHeight;
-                off = npc->rise + off;
+                drop = npc->rise + drop;
             }
             npc->bobPhase += dt * npc->bobSpeed;
             if (npc->bobPhase > 1.0f) {
                 npc->bobPhase = npc->bobPhase - 2.0f;
             }
-            off += sinf(npc->bobPhase * 3.1415927f) * (npc->tmpl->bobHeight * 0.25f);
-            npc->frame[0][1] = npc->tmpl->pos[1] - off;
-            craft = getCraftRecordByIdx(0);
-            d[0] = craft[0] - npc->frame[0][0];
-            d[1] = craft[1] - npc->frame[0][1];
-            d[2] = craft[2] - npc->frame[0][2];
-            if (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] <= npc->radius * npc->radius) {
+            drop += sinf(npc->bobPhase * 3.1415927f) * (npc->tmpl->bobHeight * 0.25f);
+            npc->frame[0][1] = npc->tmpl->pos[1] - drop;
+            craft = getPlayerPosition(0);
+            delta[0] = craft[0] - npc->frame[0][0];
+            delta[1] = craft[1] - npc->frame[0][1];
+            delta[2] = craft[2] - npc->frame[0][2];
+            if (delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2] <= npc->radius * npc->radius) {
                 missionStats.bonus_collected++;
-                play3DSoundEvent(NULL, (void *)npc->frame, (void *)npc->frame[3], 18.0f, 0.5f, 0, 0x18, 0x50, 0x14);
+                sndAddEmitter(NULL, (void *)npc->frame, (void *)npc->frame[3], 18.0f, 0.5f, 0, 0x18, 0x50, 0x14);
                 switch (npc->tmpl->kind) {
                 case 0:
                     gGameSettings.unlockAndSettingsFlags[0] |= 0x200;
@@ -179,7 +183,7 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         } else {
             npc->scale = npc->scale - npc->shrinkStep;
             if (npc->scale <= 0.0f) {
-                destroyNpcSlotByIndex(self->unk16);
+                destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
         }
@@ -192,7 +196,7 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         if (isNpcWithinActiveReferenceRange(npc->frame[0]) != 0) {
             npc->outOfRange = 0;
         } else if (++npc->outOfRange >= 0x15) {
-            destroyNpcSlotByIndex(self->unk16);
+            destroyNpcSlotByIndex(self->slot);
             return 1;
         }
         break;
@@ -201,29 +205,29 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             struct meshdef0 *node = npc->rotNode;
             f32 (*m)[3] = npc->rotMat->mtx;
 
-            clearVec4QuadStruct(m);
+            setMat34Identity(m);
             if (node->flags & 1) {
-                addVec3At0x24(m, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
+                translateMat34(m, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
             }
             if (node->flags & 2) {
                 applyScaleToMat3x4(m, node->somevector1[0], node->somevector1[1], node->somevector1[2]);
             }
             if (node->flags & 4) {
-                composeQuatToMat3x4(m, node->somequat0);
+                rotateMat34ByQuat(m, node->somequat0);
             }
-            composeRotationMatrixSlot1(m, npc->yaw);
-            addVec3At0x24(m, 0.0f, sinf(2.0f * npc->spinPhase * 3.1415927f) * 0.5f, 0.0f);
+            rotateMat34Y(m, npc->yaw);
+            translateMat34(m, 0.0f, sinf(2.0f * npc->spinPhase * 3.1415927f) * 0.5f, 0.0f);
             if ((node->flags & 9) == 9) {
-                addVec3At0x24(m, node->somevector2[0] + node->somevector0[0],
+                translateMat34(m, node->somevector2[0] + node->somevector0[0],
                               node->somevector2[1] + node->somevector0[1],
                               node->somevector2[2] + node->somevector0[2]);
             } else if ((node->flags & 9) == 8) {
-                addVec3At0x24(m, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
+                translateMat34(m, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
             } else if (node->flags & 1) {
-                addVec3At0x24(m, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
+                translateMat34(m, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
             }
-            mat34CrossRowsAndCopyPos(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
-            addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, npc->mesh, npc->frame[0], npc->radius);
+            buildMat34FromFrame(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
+            submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg, npc->mesh, npc->frame[0], npc->radius);
         }
         break;
     default:

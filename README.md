@@ -269,8 +269,11 @@ tables.
 ### Systems in `main`
 
 `main` is laid out roughly by subsystem. Many files mix several jobs, so the table groups them by what they do.
-Function names come from earlier reverse engineering and the matching passes; they describe behaviour, not the
-original source names.
+Names describe behaviour, not the original source names, except where the code is a known SDK (libultra, zlib,
+Factor 5's MusyX, the IJG JPEG decoder, GSM 06.10), which keeps the SDK's names. The naming waves of 2026-12-06/07
+(`docs/HISTORY.md`) named nearly every global, function, parameter and header field; every `.c` file opens with a
+comment saying what it does. A few file names are older than that and say less than the file's top comment: see the
+notes below the tables.
 
 | Area | Files (examples) | What is there |
 |---|---|---|
@@ -284,28 +287,38 @@ original source names.
 | Animation | `animation_phase_pools`, `model_animation`, `model_projection_helpers` | Animation phase pools, texture animation, model animation slots, easing helpers |
 | Input | `controller_si_polling`, `controller_input`, `cheat_codes_crc` | Controller polling, the Rumble Pak, button state, cheat code entry (CRC32 based) |
 | Save data | `save_eeprom_pak`, `game_settings_save` | Controller Pak, settings, high scores, account unlocks |
-| Audio (MusyX) | `audio_listener_snd_load`, `speech_playback`, `musyx_synth`, `8F970` (asm), `song_sequencer`, `snd_file_parsing`, `streamed_voices_3d_audio`, `voice_pool` | Factor 5's MusyX engine: synth voices, the sound macro interpreter, the song sequencer, 3D voices and the listener, speech and voice subtitles (`voice_subtitles`) |
+| Audio (MusyX) | `audio_listener_snd_load`, `speech_playback`, `musyx_synth`, `8F970` (asm), `song_sequencer`, `snd_file_parsing`, `streamed_voices_3d_audio`, `voice_pool`, `voice_decode` | Factor 5's MusyX engine: synth voices, the sound macro interpreter, the song sequencer, 3D emitters and the listener; speech streamed from ROM and decoded with GSM 06.10 (`voice_decode`), and voice subtitles (`voice_subtitles`) |
 | Debug | `render_mode_profiler`, `debug_text` | A profiler bar overlay and a debug text renderer |
 | Libraries | `string_utils`, `080E0`, `src/zlib/` | `rs_str*` string helpers, integer and float helpers, zlib inflate |
 
 ### `mission_overlay`: in-level gameplay
 
 Flight physics (`player_craft_physics` and one file per player craft, `player_xwing` to `player_naboo_starfighter`), weapons and secondary weapons, targeting and turning (`npc_actor_helpers`), the HUD and
-radar (`player_hud_tracking`, `hud_and_pause_menu`, `radar_display`, `hud_targeting`), cameras and effects (`cinematic_camera`), in-level music cues (`song_slots_cues`),
-mission flow and cleanup (`mission_flow`), and mission objectives. Each level has its own objective-checking functions in
-`level_objective_handling/lv_*.c`, reached through a per-level table of function pointers (see
-[`docs/mission_objectives`](docs/mission_objectives/mission_objectives.md)).
+radar (`hud_and_pause_menu`, `radar_display`, `hud_targeting`), controller input and demo playback (`player_hud_tracking`), the NPC types (`npc_*`), in-level music cues and music zones (`song_slots_cues`, `npc_mounted_animation`),
+mission flow and cleanup (`mission_flow`: a mode plus event-request bits), and mission objectives. Each level has its own objective script in
+`level_objective_handling/lv_*.c` (`lv_0` Mos Eisley to `lv_k` the AT-ST level; functions `lvN_*`, globals `gLv<N>*`), reached through the
+per-level `LevelObjectiveScript` table (see [`docs/mission_objectives`](docs/mission_objectives/mission_objectives.md), which lists the
+level of each file and how to read a script).
+
+Files whose name is older than what they turned out to be: `cinematic_camera` is the snowspeeder tow cable,
+`unidentified_0E4C70` the static-structure NPC, `hangar_display_npc` the cockpit model, `npc_mounted_animation` the
+music zones, and in `main`, `textured_effect_npcs` is the World Devastator and its turrets and `sky_and_walker_effects`
+the sky.
 
 ### `menu_overlay`: the front end
 
-The hangar (`hangar_scene`), craft and level select (`craft_select_menus`, `format_text_elements`), the menu screens
-(`menu_screens`, which also has the menu banners and craft models), unlocks and the radar icon (`menu_init_and_unlocks`), medals and rank (`medals_and_rank`), the JFIF image decoder used for menu
-pictures (`jfif_handling`), and the model viewer (`model_viewer`, called `intro_crawl_handling` before the rename).
+The hangar and craft select (`hangar_scene`), the bridge level select (`craft_select_menus`), the menu screens
+(`menu_screens`: main menu, settings, save slots and the letter wheel, the concert hall, credits, mission results), the
+per-screen boot configs, unlocks and the level chooser (`menu_init_and_unlocks`), medals and rank (`medals_and_rank`),
+the backdrop JPEG decode worker, screen fade and drop shadows (`format_text_elements`), the JFIF image decoder
+(`jfif_handling`, with IJG names), and the mission intro crawl (`model_viewer`). [`docs/menus`](docs/menus/menus.md)
+describes them.
 
 ### `cinematic_overlay`: cutscenes
 
-One file, `cutscene_player`: loading a cutscene file, spawning its objects, the per-frame loop, and the cutscene audio
-channels. Cutscene files are described in [`docs/cutscenses`](docs/cutscenses/cutscenes.md).
+One file, `cutscene_player`: loading a cutscene file, spawning its objects, the per-frame loop, the X-wing wing moves,
+particle emitters and the cutscene audio, plus two special cutscenes, the boot logos and the ending with its medal
+tier. Cutscene files are described in [`docs/cutscenses`](docs/cutscenses/cutscenes.md).
 
 ### Assets
 

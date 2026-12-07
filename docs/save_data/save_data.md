@@ -9,8 +9,8 @@ The save file makes use of the `adler32` function from the `zlib` library for al
 ```cpp
 struct account_data {
     /* 0x00 */ char name[4]; // has a null-terminator (I think?)
-    /* 0x04 */ u8 unk04;
-    /* 0x05 */ u8 current_level; // Should really be an `enum Level` but enumerations are sized too large
+    /* 0x04 */ u8 playerRank;
+    /* 0x05 */ u8 maxUnlockedLevel; // Should really be an `enum Level` but enumerations are sized too large
     /*
     The next 5 bytes (at minimum) store the medals received for each level
     4 levels per byte (so two bits per level)
@@ -26,7 +26,7 @@ struct account_data {
     /* 0x06 */ u8 unk06;
     /* 0x07 */ u8 unk07;
     /* 0x08 */ u32 unk08;
-    /* 0x0C */ u32 unk0C;
+    /* 0x0C */ u32 unlockFlags; // the unlock bits of gGameSettings.unlockAndSettingsFlags[0] (& 0x7FFE00)
     /* 0x10 */ u8  accountNumber;
     /* 0x11 */ u8  padding[3];
 }; // size 0x14
@@ -47,9 +47,9 @@ struct EliteRogueData {
     u16 accountNumber; // I think?
 }; // size 0x8
 
-struct D_8013A5C0_type {
-    /* 0x00 */ u32 unk00; // struct D_80130B40_type.unk10
-    /* 0x04 */ u32 unk04; // struct D_80130B40_type.unk0C & 0x8B
+struct SaveDataBody {
+    /* 0x00 */ u32 settingsFlags1; // gGameSettings.unlockAndSettingsFlags[1]
+    /* 0x04 */ u32 controlOptionFlags; // gGameSettings.unlockAndSettingsFlags[0] & 0x8B
     /* 0x08 */ u32 cheatCodeFlags[2];
     /* 0x10 */ u8  musicVolume;
     /* 0x11 */ u8  soundFxVolume;
@@ -61,15 +61,15 @@ struct D_8013A5C0_type {
      * I think this is a set of bit flags indicating if a given account slot has an active account
      * So, if this value is 0x05, accounts 1 and 3 are active but account 2 is inactive
     */
-    /* 0x50 */ u8 unk50;
-    /* 0x51 */ u8 unk51;
+    /* 0x50 */ u8 activeAccountsMask;
+    /* 0x51 */ u8 lastAccountIndex;
     // This stuff is aligned super weirdly, so being a proper struct may not work, only time will tell
     /* 0x52 */ struct EliteRogueData highscores[10];
     /* 0xA0 */ u32 unkA0;
     /* 0xA4 */ u32 unkA4;
     /* 0xA8 */ u8  languageSelect;
     /* 0xA9 */ u8  padding[3]; // maybe?
-    /* 0xAC */ u32 unkAC;
+    /* 0xAC */ u32 nabooStarfighterCheatHash; // gGameSettings.nabooStarfighterCheatHash
 }; // size 0xB0
 
 struct save_data_body {
@@ -77,7 +77,7 @@ struct save_data_body {
     /* 0x04 */ u32 unknown_checksum; // checksum of the unk08 section
     // This looks like a series of pointers(?) but I can't be certain
     /* 0x08 */ u32 unk08[4];
-    /* 0x18 */ struct D_8013A5C0_type body;
+    /* 0x18 */ struct SaveDataBody body;
 }; // size 0xC8
 
 struct save_file_header {
@@ -96,9 +96,9 @@ struct save_data {
 
 I don't know if the save data can really be represented as a single monolithic struct in the decompilation proper, but for documentation purposes it will do.
 
-The `part1` and `part2` are used as part to sanity check the save file, and as such are expected to have really specific values (see [func_80006338.c](/docs/save_data/func_80006338.c)).
+The `part1` and `part2` are used as part to sanity check the save file, and as such are expected to have really specific values (see `initSaveData`, [func_80006338.c](/docs/save_data/func_80006338.c)).
 
-`func_8006EE5C` returns a pointer to a `struct account_data` from `struct D_8013A5C0_type`.
+`getAccountDataPtr` (`func_8006EE5C`) returns a pointer to a `struct account_data` from `struct SaveDataBody`.
 
 ## Sanity Check and the `gamesave` asset
 
@@ -112,25 +112,28 @@ struct gamesave_asset {
     /* 0x10 */ char game_name[16]; // Not ASCII, its some N64 specific encoding. Translated its "RS64"
 }; // size 0x20
 
-struct gamesave_asset D_801126C0;
+struct gamesave_asset gGamesaveAsset; // 0x801126C0
 ```
 
-[func_80006338.c](/docs/save_data/func_80006338.c) appears to be a save data sanity check.
+`initSaveData` ([func_80006338.c](/docs/save_data/func_80006338.c), `src/main/save_eeprom_pak.c`) is the save data sanity check.
 It load the top 32 bytes of the save data (its "header") and compares it to the `gamesave` asset from the [Data Blob](/docs/data_blob/data_blob.md).
 Its not a directy comparison, but data in the asset is used to construct the expected values.
-If the comparison turns up a difference the entirety of the EEPROM is zero'd out thereby destroying all the save data.
+If the comparison turns up a difference it reports code 8 to the error callback (`handleSaveError`); when that answers 2,
+the entirety of the EEPROM is zero'd out (fresh checksums for each copy, then the header) thereby destroying all the save data,
+and `gSaveReformatRequested` makes `runIdleFramesAndLoadSaveData` write default settings back.
 
 Several variables are initialized here too.
 
-- `D_801126C0` is where the `gamesave` asset gets copied to after being DMA'd.
-- `D_80112728` is the size of save data body, or more specifically, its the value of `struct gamesave_asset.save_data_size` (`0xB0`) plus the size of a header-like section (`0x18`) totalling `0xC8` bytes.
-- `D_80112724` is a pointer to malloc'd memroy. The size of this memory block is oddly large (`0x1C8` bytes).
+- `gGamesaveAsset` (`0x801126C0`) is where the `gamesave` asset gets copied to after being DMA'd.
+- `gSaveDataBodySize` (`0x80112728`) is the size of save data body, or more specifically, its the value of `struct gamesave_asset.save_data_size` (`0xB0`) plus the size of a header-like section (`0x18`) totalling `0xC8` bytes.
+- `gSaveDataBuffer` (`0x80112724`) is a pointer to malloc'd memroy. The size of this memory block is oddly large (`0x1C8` bytes).
 I don't get the size at all
 
-[func_80006798.c](/docs/save_data/func_80006798.c) makes use of the `adler32` function from the `zlib` library to checksums for 2 blocks of data.
-Then, those checksums and their respecitve data is written to the EEPROM.
+`writeSaveRecord` ([func_80006798.c](/docs/save_data/func_80006798.c)) makes use of the `adler32` function from the `zlib` library to checksums for 2 blocks of data.
+Then, those checksums and their respecitve data is written to the EEPROM (mode 1) or, through `writePakSaveRecord`, to a
+Controller Pak (mode 2). The game always passes mode 1. `readSaveRecord` is the matching read.
 
-[func_8006DD50.c](/docs/save_data/func_8006DD50.c) is a function involved with both the highscores and the save data.
+`highScoreBubbleSort` ([func_8006DD50.c](/docs/save_data/func_8006DD50.c)) is a function involved with both the highscores and the save data.
 It looks like it has a bubble sort implemented in it, so maybe its involved in adding/updating the scores and thus has to keep them sorted?
 
 ## Elite Rogue Screen
@@ -141,9 +144,9 @@ Gold medals are worth 4 points, silvers are worth 2, and bronzes are worth 1 poi
 Every 4 points increases the rank.
 
 You can see the data used for this screen starting at ROM address `0x8013A5C0`.
-In reality, this is a part of the save data that has been extracted (see `struct D_8013A5C0_type`).
+In reality, this is a part of the save data that has been extracted (see `struct SaveDataBody`).
 
-Speculatively, [func_8006DCCC.c](/docs/save_data/func_8006DCCC.c) loads the 10 default high scores.
+`loadDefaultHighScores` ([func_8006DCCC.c](/docs/save_data/func_8006DCCC.c)) loads the 10 default high scores.
 This would indicate that the names of the default scores start at ROM address `0x8003CB10`.
 Really, the names would be a list of `char*`s.
 You can even find those pointers starting at ROM address `0x800A0A64`.
@@ -156,11 +159,12 @@ char *defaultNames[] = {
 
 ## Mempak stuff
 
-- `func_80005960` Initializing the memory pack
-- `func_80005B9C` Appears to write `struct save_data_body` to the EEPROM.
-- `func_80005F18` Appears to be where `D_8013A5C0` gets written
-- `func_80006198` Appears to copy `struct save_data_body.unk08` stuff to somewhere else in memory.
-Not sure where or to what end.
+The Controller Pak side of `src/main/save_eeprom_pak.c` (mode 2; the game never selects it):
+
+- `initMemoryPack` (`func_80005960`) initialises the Controller Pak in a port (`osPfsInitPak`).
+- `writePakSaveRecord` (`func_80005B9C`) writes one checksummed copy of the save body to a Pak file.
+- `readPakSaveRecord` (`func_80005F18`) reads one copy back from the Pak into `gSaveDataBody` (or any destination).
+- `readPakSaveHeaders` (`func_80006198`) copies the 0x10-byte `unk08` header of every copy to a caller's buffer.
 
 ## Account Selection Screen
 
@@ -196,8 +200,8 @@ struct D_800CF180_type D_800CF180[3];
 ```
 
 [func_800B85B4.c](/docs/save_data/func_800B85B4.c) is really involved in reading account data for the account selection screen.
-`func_8006E8AC`, returns `unk50` from `struct D_8013A5C0_type`
-`func_8006E8BC`, returns `unk51` from `struct D_8013A5C0_type`
+`getActiveAccountsBitmask` (`func_8006E8AC`) returns `activeAccountsMask` (bit n set: account n is in use) from `struct SaveDataBody`
+`getLastSelectedAccount` (`func_8006E8BC`) returns `lastAccountIndex` (the last account selected) from `struct SaveDataBody`
 
 ## Mission Stats
 

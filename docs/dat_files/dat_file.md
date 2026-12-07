@@ -22,7 +22,7 @@ There are A LOT of sub-types for this data type, no idea what any of them are.
 
 The player's start position is always `player_StartPosition`.
 
-Some extra parsing of these items happens in `func_80065790` and `func_80046620`
+`getDatItemSpawnMode` (main/dat_npc_setup.c) decides how each item spawns: 0 never (a hi-detail-only item without hi-detail, or a subtype with no NPC), 1 by proximity, 2 once its objective condition holds (`isDatItemConditionMet`). `loadDatFile` puts the proximity items in a grid of 4x4-unit cells (`insertDatItemIntoGrid`) and keeps the others in `gConditionalSpawnItems`; `updateActiveGridCellState` spawns them through `setupNpcUpdateFunctions`, which picks the NPC handler by subtype.
 
 ### Type 2
 
@@ -39,17 +39,32 @@ Splines
 LOD related things, maybe boxes which dictate what LOD models to use at any given time?
 
 Things called `MUSICRNG_SomethingElseHere`.
-The name is suggestive but I don't know what exactly they are.
+These (subtype 0x10) are music zones: `musicZoneNpcHandler` (`src/mission_overlay/npc_mounted_animation.c`) spawns one
+per item, and `tickMusicZone` checks the player's x/z against the box (size at item+0x28/+0x30) and requests a song
+change on entering (song selector at +0x3E) and on leaving (+0x4A), once the item's objective boolean/count conditions
+hold.
+
+Song fields (`song_slots_cues.c`, which walks every level DAT item, not only type 6): items with flag 0x80 at 0x34 carry four song indices (u32 at 0x3C, 0x40, 0x44,
+0x48; 0 = silence, 1 = the base song, n >= 2 = `musicSongTable[n - 2]`), and `preloadSceneReferencedSongs` loads
+every song they name. `triggerStageMusicForNamedDatItem` / `switchStageMusicForNamedDatItem` (item name, which 0-3)
+make one of them the level song, with the fade-in seconds at 0x50 and the fade-out seconds at 0x54.
 
 There are A LOT of sub-types for this data type, no idea what any of them are.
 
-Some extra parsing of these items happens in `func_800653B4`
+Items with flag 0x80 at 0x34 get an NPC handler from `setupNpcUpdateFunctions` (main/dat_npc_setup.c). Subtypes `DAT_TYPE_6_HIGH_LOD_BOX` and `DAT_TYPE_6_LOW_LOD_BOX` mark grid cells for the high or low LOD models (`markHighLodCellsInGrid`, `markLowLodCellsInGrid`); the box is position (0x10) plus size (0x28, 0x2C, 0x30).
 
 ### Type 7
 
 Events, or maybe more accurately event triggers (or at least their locations)?
 
-Some extra parsing of these items happens in `func_800AA870` and `func_80046620`
+They are parsed by `parseDatEventTriggers` (mission_overlay/dat_event_triggers.c); items without flag 4 at 0x20 are placed in the spawn grid (`insertDatItemIntoGrid`).
+
+Item types 0x18 and 0x19 are trigger spheres: position at 0x10, radius at 0x1C. Their string of target names
+(`name|name|ply`, offset at 0x58 for 0x18, 0x68 for 0x19, relative to the item) lists who the zone applies to;
+`parseDatEventTriggers` appends the zone index (bit 0x4000 when the word at 0x34 / 0x44 is set: test in XZ only) to
+the u16 zone list at 0x34 of each named item, or to the player's list for `ply`. Type 0x19 also sets flag 4 at 0x4C
+of the item named at its offset 0x80. Each frame `checkDatTriggerZoneCrossings` tests an NPC's list against its
+predicted position and calls `applyDatObjectiveTriggerEffect(item, 1)` on entering a sphere and `(item, 0)` on leaving it.
 
 ### Item Hash Map
 
@@ -224,7 +239,7 @@ enum DAT_SUBTYPE {
     /* 0x0D */ DAT_TYPE_0_GUN_TURRET,
     /* 0x0E */ DAT_TYPE_0_PROBE_DROID,
     /* 0x0F */ DAT_TYPE_0_ATAT,
-    /* 0x10 */ DAT_TYPE_6_MUSIC_RNG,
+    /* 0x10 */ DAT_TYPE_6_MUSIC_RNG, // music zone (musicZoneNpcHandler)
     /* 0x11 */ DAT_TYPE_7_11, // Could be boxes for event activation?
     /* 0x12 */ DAT_TYPE_0_TIE_INTERCEPTOR,
     /* 0x13 */ DAT_TYPE_0_TIE_BOMBER,
@@ -232,8 +247,8 @@ enum DAT_SUBTYPE {
     /* 0x15 */ DAT_UNKNOWN_15,
     /* 0x16 */ DAT_TYPE_6_16,
     /* 0x17 */ DAT_TYPE_7_17, // Could be spheres for event activation?
-    /* 0x18 */ DAT_TYPE_7_18, // Could be timers for event activation?
-    /* 0x19 */ DAT_TYPE_7_19, // ??
+    /* 0x18 */ DAT_TYPE_7_18, // Trigger sphere (see Type 7)
+    /* 0x19 */ DAT_TYPE_7_19, // Trigger sphere with a linked item (see Type 7)
     /* 0x1A */ DAT_TYPE_7_1A, // One of the NONAME entry types
     /* 0x1B */ DAT_TYPE_7_1B, // One of the NONAME entry types
     /* 0x1B */ DAT_TYPE_7_1C, // One of the NONAME entry types

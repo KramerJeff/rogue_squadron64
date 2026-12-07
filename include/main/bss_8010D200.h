@@ -11,9 +11,9 @@ struct FramebufferPartition {
     s32 size;
 };
 
-/* The heap region pair at the start of the main BSS (D_main_bss_8010D208 is the second one). */
-extern struct FramebufferPartition D_main_bss_8010D200[];
+/* The heap region pair at the start of the main BSS (gRebuildHeapFixedRegion is the second one). */
+extern struct FramebufferPartition gBootHeapFixedRegion[];
 /* The boot game config the game was started with (main/boot_threads.c sets it). */
-extern struct game_config *D_main_bss_8010FCB0;
+extern struct game_config *gBootConfigPtr;
 
 #endif

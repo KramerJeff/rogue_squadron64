@@ -1,49 +1,53 @@
+// Level 7, Assault on Kile II (LEVEL_KILEII): objective script.
+// lv7_checkComplexObjectives (every frame) plays the cam_1 / cam_2 / cam_1c, Camera_Shuttle_01 and Wedge_Cam_1
+// camera shots as the three goals (bools 0x61-0x63) complete, and sets mission complete once all three are done.
+// Entry points are the four slots of the level table in objective_tracking.c (lv7_*).
 #include "common.h"
 
 #include "mission_overlay/objective_tracking.h"
 #include "mission_overlay/dat_item_helpers.h"
 #include "mission_overlay/level_objective_handling/lv_7.h"
 
-s32 D_mission_overlay_8010D090;
-s32 D_mission_overlay_8010D094;
-s32 D_mission_overlay_8010D098;
-s32 D_mission_overlay_8010D09C;
-s32 D_mission_overlay_8010D0A0;
+s32 gLv7Cam1Played;
+s32 gLv7Cam1cPlayed;
+s32 gLv7Cam2Played;
+s32 gLv7ShuttleCamPlayed;
+s32 gLv7WedgeCamPlayed;
 
 s32 lv7_checkComplexObjectives(f32 dt) {
-    s32 temp_v0;
-    s32 temp_v0_2;
-    s32 temp_v0_3;
-    s32 temp_v0_4;
-    s32 temp_v0_5;
-    s32 temp_v0_6;
-    s32 temp_v0_7;
-    s32 temp_v0_8;
-    s32 temp_v0_9;
+    s32 done61;
+    s32 done62;
+    s32 done63;
+    s32 wedgeA62;
+    s32 wedgeA63;
+    s32 wedgeB61;
+    s32 wedgeB63;
+    s32 wedgeC61;
+    s32 wedgeC62;
 
-    temp_v0 = getObjectiveBoolean(0x61);
-    if ((temp_v0 == 1) && (getObjectiveBoolean(0x62) == 0) && (getObjectiveBoolean(0x63) == 0) && (D_mission_overlay_8010D098 == 0)) {
-        D_mission_overlay_8010D098 = temp_v0;
-        setHudFlagBit40AndStoreArg("cam_2");
+    done61 = getObjectiveBoolean(0x61);
+    if ((done61 == 1) && (getObjectiveBoolean(0x62) == 0) && (getObjectiveBoolean(0x63) == 0) && (gLv7Cam2Played == 0)) {
+        gLv7Cam2Played = done61;
+        startCutsceneCamera("cam_2");
         setObjectiveBoolean(0x3D, 1U);
         playObjectiveVoiceLine2(0x8AU, 0.5f);
         playObjectiveVoiceLine2(0x11AU, 0.5f);
     }
     if (getObjectiveBoolean(0x61) == 0) {
-        temp_v0_2 = getObjectiveBoolean(0x62);
-        if ((temp_v0_2 == 1) && (getObjectiveBoolean(0x63) == 0) && (D_mission_overlay_8010D090 == 0)) {
-            D_mission_overlay_8010D090 = temp_v0_2;
-            setHudFlagBit40AndStoreArg("cam_1");
+        done62 = getObjectiveBoolean(0x62);
+        if ((done62 == 1) && (getObjectiveBoolean(0x63) == 0) && (gLv7Cam1Played == 0)) {
+            gLv7Cam1Played = done62;
+            startCutsceneCamera("cam_1");
             setObjectiveBoolean(0x40, 1U);
             playObjectiveVoiceLine2(0x2A6U, 0.5f);
             playObjectiveVoiceLine2(0x8BU, 3.0f);
         }
     }
     if ((getObjectiveBoolean(0x61) == 0) && (getObjectiveBoolean(0x62) == 0)) {
-        temp_v0_3 = getObjectiveBoolean(0x63);
-        if ((temp_v0_3 == 1) && (D_mission_overlay_8010D094 == 0)) {
-            D_mission_overlay_8010D094 = temp_v0_3;
-            setHudFlagBit40AndStoreArg("cam_1c");
+        done63 = getObjectiveBoolean(0x63);
+        if ((done63 == 1) && (gLv7Cam1cPlayed == 0)) {
+            gLv7Cam1cPlayed = done63;
+            startCutsceneCamera("cam_1c");
             setObjectiveBoolean(0x43, 1U);
             playObjectiveVoiceLine2(0x2A6U, 0.5f);
             playObjectiveVoiceLine2(0x8AU, 3.0f);
@@ -67,20 +71,20 @@ s32 lv7_checkComplexObjectives(f32 dt) {
         activateObjectiveCompleteFlag(3);
         setObjectiveBoolean(0x7A, 1U);
     }
-    if ((getObjectiveCount(0x28) >= 6) && (getObjectiveCount(0x1E) >= 0xA) && (getObjectiveBoolean(0x6A) == 0) && (D_mission_overlay_8010D09C == 0)) {
-        D_mission_overlay_8010D09C = 1;
+    if ((getObjectiveCount(0x28) >= 6) && (getObjectiveCount(0x1E) >= 0xA) && (getObjectiveBoolean(0x6A) == 0) && (gLv7ShuttleCamPlayed == 0)) {
+        gLv7ShuttleCamPlayed = 1;
         setObjectiveBoolean(0x29, 1U);
-        setHudFlagBit40AndStoreArg("Camera_Shuttle_01");
+        startCutsceneCamera("Camera_Shuttle_01");
         triggerSoundCueByType(3);
     }
     if (getObjectiveCount(0x14) == 0x13) {
-        temp_v0_4 = getObjectiveBoolean(0x62);
-        if (temp_v0_4 == 1) {
-            temp_v0_5 = getObjectiveBoolean(0x63);
-            if ((temp_v0_5 == temp_v0_4) && (D_mission_overlay_8010D0A0 == 0)) {
-                D_mission_overlay_8010D0A0 = temp_v0_5;
+        wedgeA62 = getObjectiveBoolean(0x62);
+        if (wedgeA62 == 1) {
+            wedgeA63 = getObjectiveBoolean(0x63);
+            if ((wedgeA63 == wedgeA62) && (gLv7WedgeCamPlayed == 0)) {
+                gLv7WedgeCamPlayed = wedgeA63;
                 setObjectiveBoolean(0x32, 1U);
-                setHudFlagBit40AndStoreArg("Wedge_Cam_1");
+                startCutsceneCamera("Wedge_Cam_1");
                 playObjectiveVoiceLine2(0x23DU, 0.0f);
                 playObjectiveVoiceLine2(0x155U, 0.5f);
                 playObjectiveVoiceLine2(0x89U, 0.0f);
@@ -90,13 +94,13 @@ s32 lv7_checkComplexObjectives(f32 dt) {
             }
         }
     }
-    temp_v0_6 = getObjectiveBoolean(0x61);
-    if ((temp_v0_6 == 1) && (getObjectiveCount(0x1E) == 8)) {
-        temp_v0_7 = getObjectiveBoolean(0x63);
-        if ((temp_v0_7 == temp_v0_6) && (D_mission_overlay_8010D0A0 == 0)) {
-            D_mission_overlay_8010D0A0 = temp_v0_7;
+    wedgeB61 = getObjectiveBoolean(0x61);
+    if ((wedgeB61 == 1) && (getObjectiveCount(0x1E) == 8)) {
+        wedgeB63 = getObjectiveBoolean(0x63);
+        if ((wedgeB63 == wedgeB61) && (gLv7WedgeCamPlayed == 0)) {
+            gLv7WedgeCamPlayed = wedgeB63;
             setObjectiveBoolean(0x32, 1U);
-            setHudFlagBit40AndStoreArg("Wedge_Cam_1");
+            startCutsceneCamera("Wedge_Cam_1");
             playObjectiveVoiceLine2(0x23DU, 0.0f);
             playObjectiveVoiceLine2(0x155U, 0.5f);
             playObjectiveVoiceLine2(0x89U, 0.0f);
@@ -105,13 +109,13 @@ s32 lv7_checkComplexObjectives(f32 dt) {
             playObjectiveVoiceLine2(0x149U, 0.5f);
         }
     }
-    temp_v0_8 = getObjectiveBoolean(0x61);
-    if (temp_v0_8 == 1) {
-        temp_v0_9 = getObjectiveBoolean(0x62);
-        if ((temp_v0_9 == temp_v0_8) && (getObjectiveCount(0x28) == 4) && (D_mission_overlay_8010D0A0 == 0)) {
-            D_mission_overlay_8010D0A0 = temp_v0_9;
+    wedgeC61 = getObjectiveBoolean(0x61);
+    if (wedgeC61 == 1) {
+        wedgeC62 = getObjectiveBoolean(0x62);
+        if ((wedgeC62 == wedgeC61) && (getObjectiveCount(0x28) == 4) && (gLv7WedgeCamPlayed == 0)) {
+            gLv7WedgeCamPlayed = wedgeC62;
             setObjectiveBoolean(0x32, 1U);
-            setHudFlagBit40AndStoreArg("Wedge_Cam_1");
+            startCutsceneCamera("Wedge_Cam_1");
             playObjectiveVoiceLine2(0x23DU, 0.0f);
             playObjectiveVoiceLine2(0x155U, 0.5f);
             playObjectiveVoiceLine2(0x89U, 0.0f);
@@ -121,22 +125,22 @@ s32 lv7_checkComplexObjectives(f32 dt) {
         }
     }
     if (getObjectiveCount(0x63) >= 3) {
-        setHudEnableBit8();
+        requestMissionComplete();
     }
     return 0;
 }
 
 s32 lv7_initializeObjectTracking(void) {
-    D_mission_overlay_8010D090 = 0;
-    D_mission_overlay_8010D094 = 0;
-    D_mission_overlay_8010D098 = 0;
-    D_mission_overlay_8010D09C = 0;
-    D_mission_overlay_8010D0A0 = 0;
-    setLevelObjectTrackingScalar(7.5f);
+    gLv7Cam1Played = 0;
+    gLv7Cam1cPlayed = 0;
+    gLv7Cam2Played = 0;
+    gLv7ShuttleCamPlayed = 0;
+    gLv7WedgeCamPlayed = 0;
+    setHomingCueTurnRate(7.5f);
     return 0;
 }
 
-s32 lv7_80104A58(void) {
+s32 lv7_handlePlayerRespawn(void) {
     return 0;
 }
 

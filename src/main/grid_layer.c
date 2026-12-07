@@ -1,3 +1,9 @@
+// Animated water surface and animated terrain textures.
+// initWaterFromLevelData reads the water level, wave amplitude and wave speeds from the level .dat's
+// "player_StartPosition" item and marks the terrain tiles that reach the water. updateWaterWaves rebuilds the
+// double-buffered sine-wave heights of a 4x4 template grid (gWaterTerrain, gWaterCells) every frame;
+// applyWaterTileHeights and getWaterCellColors give terrain cells under water those heights and colours.
+// initTerrainTextureAnims / updateTerrainTextureAnims run the frame animations of the level's terrain textures.
 #include "common.h"
 
 #include "main/grid_layer.h"
@@ -8,217 +14,224 @@
 #include "main/bss_80136FD0.h"
 #include "main/bss_80130BD0.h"
 
+/* view of an hmp_tile: the 25 height samples at 0x05 */
 typedef struct {
     u8 pad0[5];
-    u8 bytes[0x19];
+    u8 heights[0x19];
 } GridTileEnt;
 
+/* the four water tiles of one buffer of gWaterTiles */
 typedef struct {
-    GridTileEnt e[4];
+    GridTileEnt tiles[4];
 } GridTileSet;
 
+/* one per-texture entry of gLevelTerrain.tex_pointer */
 typedef struct {
-    u16 v;
-    u16 w;
-} GridCellEnt;
+    u16 texIndex;   /* 0x8000: animated, low bits the current frame; 0x4000: in use by a cell */
+    u16 cacheEntry; /* gTerrainTexCache entry, 0xFFFF for none */
+} TexMapEntry;
 
+/* a grid cell (GridCell in main/grid_cell_mesh.c) as applyWaterTileHeights sees it */
 typedef struct SelCell {
     u8 pad0[0xA];
-    u16 unkA;
-    u16 unkC;
-    u16 unkE;
-    u16 unk10;
-    u16 unk12;
+    u16 normalBlock0;
+    u16 normalBlock1;
+    u16 normalBlock2;
+    u16 normalBlock3;
+    u16 normalBlock4;
     u16 flags;
     u8 pad16[2];
     s16 x;
-    s16 y;
+    s16 z;
     u8 pad1C[0x28];
-    u8 *tile;
+    u8 *heights;
 } SelCell;
 
-/* the four template grid cells at D_main_bss_80137170 (same layout as GridCell in main/grid_cell_mesh.c) */
+/* the four template grid cells at gWaterCells (same layout as GridCell in main/grid_cell_mesh.c) */
 typedef struct {
     u8 pad0[0xA];
-    u16 a;
-    u16 b;
-    u16 c;
-    u16 d;
-    u16 e;
+    u16 normalBlock0;
+    u16 normalBlock1;
+    u16 normalBlock2;
+    u16 normalBlock3;
+    u16 normalBlock4;
     u16 flags;
     u8 pad16[2];
     s16 x;
     s16 z;
     u8 pad1C[2];
-    u16 unk1E;
+    u16 linkNode;
     u8 pad20[0x10];
-    u8 unk30;
+    u8 lod;
     u8 pad31[0x44 - 0x31];
     u8 *heights;
     u8 pad48[0x57 - 0x48];
-    u8 unk57;
+    u8 color0Alpha; /* byte 3 of the first vertex colour */
     u8 pad58[0xB8 - 0x58];
 } GridVariantSrc;
 
 /* "player_StartPosition" item of the level .dat */
 typedef struct {
     u8 pad0[0x60];
-    s32 unk60;
-    s32 unk64;
-    f32 unk68;
-    f32 unk6C;
+    s32 waterHeight;   /* 0x60: gWaterLevel = 0x7F - this; 0 = no water */
+    s32 waveAmplitude; /* 0x64 */
+    f32 waveSpeedX;    /* 0x68 */
+    f32 waveSpeedZ;    /* 0x6C */
 } GridStartPosItem;
 
 typedef struct {
-    u8 b[4];
+    u8 rgba[4];
 } GridColor;
 
+/* a water cell's vertex colours, with the stride of one grid cell */
 typedef struct {
-    GridColor c[46];
+    GridColor colors[46];
 } GridColorSet;
 
+/* a grid cell as getWaterCellColors sees it */
 typedef struct LblCell {
     u8 pad0[0x14];
     u16 flags;
     u8 pad16[2];
     s16 x;
-    s16 y;
+    s16 z;
     u8 pad1C[0x38];
-    GridColor label[25];
+    GridColor colors[25];
 } LblCell;
 
+/* one animated terrain texture */
 typedef struct {
-    u16 *cell;
-    u16 off;
-    u16 cnt;
-    u16 id;
-    f32 pos;
-    f32 w;
-} CraftGridEnt;
+    u16 *record;    /* its record in the list after the texture map */
+    u16 firstFrame; /* texture map index of its first frame */
+    u16 frameCount;
+    u16 texId;      /* the texture map entry it animates */
+    f32 frame;
+    f32 speed;      /* frames per second, 2 by default, at most 8 */
+} TerrainTexAnim;
 
-extern CraftGridEnt D_main_bss_80136FF0[];
-extern u8 D_main_bss_80137130[];
-extern s32 D_main_bss_80137140;
-extern u8 *D_main_bss_80137148[];
-extern u8 D_main_bss_80137151;
-extern s32 D_main_bss_80137168;
-extern GridVariantSrc D_main_bss_80137170[];
-extern GridColorSet D_main_bss_801371C4[];
-extern GridTileSet D_main_bss_801374D0[];
-extern s32 D_main_bss_801375C0;
-extern s32 D_main_8009DEC0;
+extern TerrainTexAnim gTerrainTexAnims[];
+extern u8 gTerrainTexAnimOrder[];
+extern s32 gTerrainTexAnimCount;
+extern u8 *gWaterBlendBufs[];
+extern u8 gWaterBufferIndex;
+extern s32 gWaterBlendCount;
+extern GridVariantSrc gWaterCells[];
+extern GridColorSet gWaterCellColors[];
+extern GridTileSet gWaterTiles[];
+extern s32 gWaterLevel;
+extern s32 gWaterBlendCountMax;
 
-extern f32 D_main_bss_80136FA8;
-extern u8 D_main_bss_80137150;
-extern f32 D_main_bss_80137154;
-extern f32 D_main_bss_80137158;
-extern f32 D_main_bss_8013715C;
-extern f32 D_main_bss_80137160;
-extern f32 D_main_bss_80137164;
-extern u16 D_main_bss_801374B0[16];
-extern f32 D_main_bss_80136FD0[8];
-/* heights of tile 0 and tile 2 of D_main_bss_801374D0[0]; splat names them as their own symbols */
-extern u8 D_main_bss_801374D5[];
-extern u8 D_main_bss_8013750C[];
+extern f32 gWaterWaveAmplitudeWorld;
+extern u8 gWaterEnabled;
+extern f32 gWaterWavePhaseX;
+extern f32 gWaterWavePhaseZ;
+extern f32 gWaterWaveSpeedX;
+extern f32 gWaterWaveSpeedZ;
+extern f32 gWaterWaveAmplitude;
+extern u16 gWaterTileIndices[16];
+extern f32 gWaterWaveSinX[8];
+/* heights of tile 0 and tile 2 of gWaterTiles[0]; splat names them as their own symbols */
+extern u8 gWaterTile0Heights[];
+extern u8 gWaterTile2[];
 
 s32 isCraftAvailableByIdx(s32);
 f32 sinf(f32);
 
-void initGridLayerFromLevelData(struct hmp_context *arg0, s32 arg1) {
-    GridStartPosItem *dat;
+void initWaterFromLevelData(struct hmp_context *terrain, s32 tileCount) {
+    GridStartPosItem *item;
     s32 i;
-    s32 v;
-    struct hmp_tile *p;
-    struct hmp_tile *e;
-    u16 *cp;
+    s32 n;
+    struct hmp_tile *tile;
+    struct hmp_tile *tiles;
+    u16 *entry;
 
-    D_main_bss_80137150 = 0;
-    dat = getLevelDatItemByName("player_StartPosition");
-    if (dat == 0) {
+    gWaterEnabled = 0;
+    item = getLevelDatItemByName("player_StartPosition");
+    if (item == 0) {
         return;
     }
-    v = dat->unk60;
-    if (v == 0) {
+    n = item->waterHeight;
+    if (n == 0) {
         return;
     }
-    D_main_bss_801375C0 = 0x7F - v;
-    e = arg0->tiles;
-    D_main_bss_80137164 = (f32)dat->unk64;
-    D_main_bss_8013715C = dat->unk68;
-    D_main_bss_80137160 = dat->unk6C;
-    D_main_bss_80136FA8 = D_main_bss_80137164 * arg0->unk10 * 0.00390625f;
-    p = e;
-    for (i = 0; i < arg1; i++, p++) {
-        if (!(p->min_height < D_main_bss_801375C0)) {
-            p->flags |= 8;
-            p->min_height = (f32)D_main_bss_801375C0 - D_main_bss_80137164;
+    gWaterLevel = 0x7F - n;
+    tiles = terrain->tiles;
+    gWaterWaveAmplitude = (f32)item->waveAmplitude;
+    gWaterWaveSpeedX = item->waveSpeedX;
+    gWaterWaveSpeedZ = item->waveSpeedZ;
+    gWaterWaveAmplitudeWorld = gWaterWaveAmplitude * terrain->heightScale * 0.00390625f;
+    tile = tiles;
+    for (i = 0; i < tileCount; i++, tile++) {
+        if (!(tile->min_height < gWaterLevel)) {
+            tile->flags |= 8;
+            tile->min_height = (f32)gWaterLevel - gWaterWaveAmplitude;
         } else {
-            if (p->max_height < D_main_bss_801375C0) {
+            if (tile->max_height < gWaterLevel) {
                 continue;
             }
-            p->flags |= 0x10;
+            tile->flags |= 0x10;
         }
-        p->max_height = (f32)D_main_bss_801375C0 + D_main_bss_80137164;
-        D_main_bss_80137150 = 1;
+        tile->max_height = (f32)gWaterLevel + gWaterWaveAmplitude;
+        gWaterEnabled = 1;
     }
     i = 0;
-    e = arg0->tiles;
-    v = 0;
-    if (arg0->width * arg0->height > 0) {
+    tiles = terrain->tiles;
+    n = 0;
+    if (terrain->width * terrain->height > 0) {
         do {
-            cp = (u16 *)(i * 2 + (s32)arg0->tile_indices); /* integer address arithmetic, needed to match */
-            if (e[*cp & 0x1FFF].flags & 0x18) {
-                *cp |= 0x2000;
-                arg0->tile_indices[i] &= 0x3FFF;
-                if (e[arg0->tile_indices[i] & 0x1FFF].flags & 0x10) {
-                    v++;
+            entry = (u16 *)(i * 2 + (s32)terrain->tile_indices); /* integer address arithmetic, needed to match */
+            if (tiles[*entry & 0x1FFF].flags & 0x18) {
+                *entry |= 0x2000;
+                terrain->tile_indices[i] &= 0x3FFF;
+                if (tiles[terrain->tile_indices[i] & 0x1FFF].flags & 0x10) {
+                    n++;
                 }
             }
             i++;
-        } while (i < arg0->width * arg0->height);
+        } while (i < terrain->width * terrain->height);
     }
-    if (v > 0) {
-        D_main_bss_80137148[0] = rs_malloc(v * 25, 0);
-        D_main_bss_80137148[1] = rs_malloc(v * 25, 0);
+    if (n > 0) {
+        gWaterBlendBufs[0] = rs_malloc(n * 25, 0);
+        gWaterBlendBufs[1] = rs_malloc(n * 25, 0);
     }
-    zmemcpy((u8 *)&D_main_bss_80137450, (u8 *)arg0, sizeof(struct hmp_context));
-    D_main_bss_80137450.tile_indices = D_main_bss_801374B0;
-    D_main_bss_80137450.height = 4;
-    D_main_bss_80137450.width = 4;
-    D_main_bss_80137450.tiles = (struct hmp_tile *)D_main_bss_801374D0;
-    D_main_bss_80137450.unk08 = 0;
-    for (v = 0; v < 4; v++) {
-        D_main_bss_80137170[v].x = v % 2 + 1;
-        D_main_bss_80137170[v].z = v / 2 + 1;
-        D_main_bss_80137170[v].unk30 = 0;
-        D_main_bss_80137170[v].e = 0;
-        D_main_bss_80137170[v].d = 0;
-        D_main_bss_80137170[v].c = 0;
-        D_main_bss_80137170[v].b = 0;
-        D_main_bss_80137170[v].a = 0;
-        D_main_bss_80137170[v].flags = 0;
-        D_main_bss_80137170[v].unk1E = 0xFFFF;
+    zmemcpy((u8 *)&gWaterTerrain, (u8 *)terrain, sizeof(struct hmp_context));
+    gWaterTerrain.tile_indices = gWaterTileIndices;
+    gWaterTerrain.height = 4;
+    gWaterTerrain.width = 4;
+    gWaterTerrain.tiles = (struct hmp_tile *)gWaterTiles;
+    gWaterTerrain.cellListHeads = 0;
+    for (n = 0; n < 4; n++) {
+        gWaterCells[n].x = n % 2 + 1;
+        gWaterCells[n].z = n / 2 + 1;
+        gWaterCells[n].lod = 0;
+        gWaterCells[n].normalBlock4 = 0;
+        gWaterCells[n].normalBlock3 = 0;
+        gWaterCells[n].normalBlock2 = 0;
+        gWaterCells[n].normalBlock1 = 0;
+        gWaterCells[n].normalBlock0 = 0;
+        gWaterCells[n].flags = 0;
+        gWaterCells[n].linkNode = 0xFFFF;
     }
-    for (v = 0; v < 4; v++) {
+    for (n = 0; n < 4; n++) {
         for (i = 0; i < 4; i++) {
-            D_main_bss_801374B0[v * 4 + i] = (v + 1) % 2 * 2 + (i + 1) % 2;
+            gWaterTileIndices[n * 4 + i] = (n + 1) % 2 * 2 + (i + 1) % 2;
         }
     }
-    D_main_bss_80137151 = 0;
-    D_main_bss_80137168 = 0;
+    gWaterBufferIndex = 0;
+    gWaterBlendCount = 0;
     {
         f32 z = 0.0f; /* one shared 0.0f; two literal stores do not match */
-        D_main_bss_80137158 = z;
-        D_main_bss_80137154 = z;
+        gWaterWavePhaseZ = z;
+        gWaterWavePhaseX = z;
     }
 }
 
-/* height of wave sample k in this row: sine table value times the row amplitude, around D_main_bss_801375C0 */
-#define WAVE_HEIGHT(k, s) (s32)(D_main_bss_80136FD0[k] * (s) + (f32)D_main_bss_801375C0)
+/* height of wave sample k in this row: sine table value times the row amplitude, around gWaterLevel */
+#define WAVE_HEIGHT(k, s) (s32)(gWaterWaveSinX[k] * (s) + (f32)gWaterLevel)
 
-void updateGridLayerScroll(f32 dt) {
-    f32 ph;
-    f32 s;
+void updateWaterWaves(f32 dt) {
+    f32 phase;
+    f32 rowAmplitude;
     s32 i;
     s32 j;
     u8 *row0;  /* this row of the left tile's heights */
@@ -229,222 +242,228 @@ void updateGridLayerScroll(f32 dt) {
     u8 *bot0;  /* tile 2 */
     u8 *bot1;  /* tile 3 */
 
-    if (D_main_bss_80137150 == 0) {
+    if (gWaterEnabled == 0) {
         return;
     }
-    D_main_bss_80137168 = 0;
-    D_main_bss_80137151 = D_main_bss_80137151 == 0;
-    D_main_bss_80137154 += D_main_bss_8013715C * 3.1415927f * dt;
-    D_main_bss_80137158 += D_main_bss_80137160 * 3.1415927f * dt;
-    ph = D_main_bss_80137154;
+    gWaterBlendCount = 0;
+    gWaterBufferIndex = gWaterBufferIndex == 0;
+    gWaterWavePhaseX += gWaterWaveSpeedX * 3.1415927f * dt;
+    gWaterWavePhaseZ += gWaterWaveSpeedZ * 3.1415927f * dt;
+    phase = gWaterWavePhaseX;
     for (i = 0; i < 8; i++) {
-        D_main_bss_80136FD0[i] = sinf(ph);
-        ph += 0.7853982f;
+        gWaterWaveSinX[i] = sinf(phase);
+        phase += 0.7853982f;
     }
 
     /* top pair of tiles (0 and 1) of the buffer being built */
-    row0 = (D_main_bss_80137151 * 0x78) + D_main_bss_801374D5;
-    top1 = (D_main_bss_80137151 * 0x78) + (D_main_bss_801374D5 + 0x19);
+    row0 = (gWaterBufferIndex * 0x78) + gWaterTile0Heights;
+    top1 = (gWaterBufferIndex * 0x78) + (gWaterTile0Heights + 0x19);
     row1 = top1 + 5;
     h1 = top1 + 8;
     h0 = row0 + 4;
-    ph = D_main_bss_80137158;
+    phase = gWaterWavePhaseZ;
     for (j = 0; j < 5; j++, row0 += 5, row1 += 5) {
-        s = sinf(ph) * D_main_bss_80137164;
-        row0[0] = h1[j * 5 + 1] = WAVE_HEIGHT(0, s);
-        h0[j * 5 - 3] = WAVE_HEIGHT(1, s);
-        h0[j * 5 - 2] = WAVE_HEIGHT(2, s);
-        h0[j * 5 - 1] = WAVE_HEIGHT(3, s);
-        h0[j * 5] = row1[0] = WAVE_HEIGHT(4, s);
-        h1[j * 5 - 2] = WAVE_HEIGHT(5, s);
-        h1[j * 5 - 1] = WAVE_HEIGHT(6, s);
-        h1[j * 5] = WAVE_HEIGHT(7, s);
-        ph += 0.7853982f;
+        rowAmplitude = sinf(phase) * gWaterWaveAmplitude;
+        row0[0] = h1[j * 5 + 1] = WAVE_HEIGHT(0, rowAmplitude);
+        h0[j * 5 - 3] = WAVE_HEIGHT(1, rowAmplitude);
+        h0[j * 5 - 2] = WAVE_HEIGHT(2, rowAmplitude);
+        h0[j * 5 - 1] = WAVE_HEIGHT(3, rowAmplitude);
+        h0[j * 5] = row1[0] = WAVE_HEIGHT(4, rowAmplitude);
+        h1[j * 5 - 2] = WAVE_HEIGHT(5, rowAmplitude);
+        h1[j * 5 - 1] = WAVE_HEIGHT(6, rowAmplitude);
+        h1[j * 5] = WAVE_HEIGHT(7, rowAmplitude);
+        phase += 0.7853982f;
     }
     /* the bottom pair's first row repeats the top pair's last row */
-    ph -= 0.7853982f;
+    phase -= 0.7853982f;
 
     /* bottom pair of tiles (2 and 3) */
-    bot0 = (D_main_bss_80137151 * 0x78) + D_main_bss_8013750C;
+    bot0 = (gWaterBufferIndex * 0x78) + gWaterTile2;
     row0 = bot0 + 5;
-    bot1 = (D_main_bss_80137151 * 0x78) + (D_main_bss_8013750C + 0x1E);
+    bot1 = (gWaterBufferIndex * 0x78) + (gWaterTile2 + 0x1E);
     row1 = bot1 + 5;
     h1 = bot1 + 8;
     h0 = bot0 + 9;
     for (j = 0; j < 5; j++, row0 += 5, row1 += 5) {
-        s = sinf(ph) * D_main_bss_80137164;
-        row0[0] = h1[j * 5 + 1] = WAVE_HEIGHT(0, s);
-        h0[j * 5 - 3] = WAVE_HEIGHT(1, s);
-        h0[j * 5 - 2] = WAVE_HEIGHT(2, s);
-        h0[j * 5 - 1] = WAVE_HEIGHT(3, s);
-        h0[j * 5] = row1[0] = WAVE_HEIGHT(4, s);
-        h1[j * 5 - 2] = WAVE_HEIGHT(5, s);
-        h1[j * 5 - 1] = WAVE_HEIGHT(6, s);
-        h1[j * 5] = WAVE_HEIGHT(7, s);
-        ph += 0.7853982f;
+        rowAmplitude = sinf(phase) * gWaterWaveAmplitude;
+        row0[0] = h1[j * 5 + 1] = WAVE_HEIGHT(0, rowAmplitude);
+        h0[j * 5 - 3] = WAVE_HEIGHT(1, rowAmplitude);
+        h0[j * 5 - 2] = WAVE_HEIGHT(2, rowAmplitude);
+        h0[j * 5 - 1] = WAVE_HEIGHT(3, rowAmplitude);
+        h0[j * 5] = row1[0] = WAVE_HEIGHT(4, rowAmplitude);
+        h1[j * 5 - 2] = WAVE_HEIGHT(5, rowAmplitude);
+        h1[j * 5 - 1] = WAVE_HEIGHT(6, rowAmplitude);
+        h1[j * 5] = WAVE_HEIGHT(7, rowAmplitude);
+        phase += 0.7853982f;
     }
 
-    D_main_bss_80137450.tiles = (struct hmp_tile *)&D_main_bss_801374D0[D_main_bss_80137151];
+    gWaterTerrain.tiles = (struct hmp_tile *)&gWaterTiles[gWaterBufferIndex];
     for (j = 0; j < 4; j++) {
-        D_main_bss_80137170[j].heights = D_main_bss_801374D0[D_main_bss_80137151].e[j].bytes;
-        emitGridCellTileStrip((struct GridCell *)&D_main_bss_80137170[j], &D_main_bss_80137450);
-        emitGridCellTileStripAdjacent((struct GridCell *)&D_main_bss_80137170[j], &D_main_bss_80137450);
-        emitGridCellTileStripDiagonal((struct GridCell *)&D_main_bss_80137170[j], &D_main_bss_80137450);
-        mapCellGeometryToGridSpace((struct GridCell *)&D_main_bss_80137170[j]);
-        D_main_bss_80137170[j].unk57 = 1;
+        gWaterCells[j].heights = gWaterTiles[gWaterBufferIndex].tiles[j].heights;
+        computeGridCellCornerNormals((struct GridCell *)&gWaterCells[j], &gWaterTerrain);
+        computeGridCellHalfNormals((struct GridCell *)&gWaterCells[j], &gWaterTerrain);
+        computeGridCellQuarterNormals((struct GridCell *)&gWaterCells[j], &gWaterTerrain);
+        lightGridCellVertices((struct GridCell *)&gWaterCells[j]);
+        gWaterCells[j].color0Alpha = 1;
     }
 }
 
-void selectGridCellTileVariant(SelCell *arg0, void *arg1, s32 arg2, s32 arg3) {
+/* Cells fully under water (flag 0x40) take the water tile and its normals; cells partly under water (0x80) get a
+   blended copy of their heights in this frame's gWaterBlendBufs: terrain below gWaterLevel, wave height elsewhere. */
+void applyWaterTileHeights(SelCell *cell, void *face, s32 level, s32 flags) {
     s32 i = 0;
-    s32 q;
+    s32 parity;
     u8 *dst;
-    s8 *src;
-    u8 v;
-    u8 *alt;
+    s8 *terrainHeights;
+    u8 height;
+    u8 *waterHeights;
 
-    if (arg0->flags & 0x40) {
-        q = ((arg0->y & 1) * 2) + (arg0->x & 1);
-        arg0->tile = D_main_bss_801374D0[D_main_bss_80137151].e[q].bytes;
-        arg0->unkA = D_main_bss_80137170[q].a;
-        arg0->unkC = D_main_bss_80137170[q].b;
-        arg0->unkE = D_main_bss_80137170[q].c;
-        arg0->unk10 = D_main_bss_80137170[q].d;
-        arg0->unk12 = D_main_bss_80137170[q].e;
+    if (cell->flags & 0x40) {
+        parity = ((cell->z & 1) * 2) + (cell->x & 1);
+        cell->heights = gWaterTiles[gWaterBufferIndex].tiles[parity].heights;
+        cell->normalBlock0 = gWaterCells[parity].normalBlock0;
+        cell->normalBlock1 = gWaterCells[parity].normalBlock1;
+        cell->normalBlock2 = gWaterCells[parity].normalBlock2;
+        cell->normalBlock3 = gWaterCells[parity].normalBlock3;
+        cell->normalBlock4 = gWaterCells[parity].normalBlock4;
         return;
     }
-    dst = D_main_bss_80137148[D_main_bss_80137151] + (D_main_bss_80137168 * 0x19);
-    src = (s8 *)((GridTileEnt *)D_main_bss_80136DC0.tiles)[D_main_bss_80136DC0.tile_indices[arg0->x + (arg0->y * D_main_bss_80136DC0.width)] & 0x1FFF].bytes;
-    alt = D_main_bss_801374D0[D_main_bss_80137151].e[((arg0->y & 1) * 2) + (arg0->x & 1)].bytes;
+    dst = gWaterBlendBufs[gWaterBufferIndex] + (gWaterBlendCount * 0x19);
+    terrainHeights = (s8 *)((GridTileEnt *)gLevelTerrain.tiles)[gLevelTerrain.tile_indices[cell->x + (cell->z * gLevelTerrain.width)] & 0x1FFF].heights;
+    waterHeights = gWaterTiles[gWaterBufferIndex].tiles[((cell->z & 1) * 2) + (cell->x & 1)].heights;
 
     do {
-        u8 *d = dst + i;
-        if (src[i] < D_main_bss_801375C0) {
-            v = src[i];
+        u8 *out = dst + i;
+        if (terrainHeights[i] < gWaterLevel) {
+            height = terrainHeights[i];
         } else {
-            v = alt[i];
+            height = waterHeights[i];
         }
-        *d = v;
+        *out = height;
         i++;
     } while (i < 0x19);
-    arg0->tile = dst;
-    D_main_bss_80137168++;
-    if (D_main_8009DEC0 < D_main_bss_80137168) {
-        D_main_8009DEC0 = D_main_bss_80137168;
+    cell->heights = dst;
+    gWaterBlendCount++;
+    if (gWaterBlendCountMax < gWaterBlendCount) {
+        gWaterBlendCountMax = gWaterBlendCount;
     }
 }
 
-u8 *buildGridCellLabel(LblCell *arg0) {
-    GridColor *src = D_main_bss_801371C4[((arg0->y & 1) * 2) + (arg0->x & 1)].c;
-    s8 *h;
+u8 *getWaterCellColors(LblCell *cell) {
+    GridColor *waterColors = gWaterCellColors[((cell->z & 1) * 2) + (cell->x & 1)].colors;
+    s8 *heights;
     s32 i;
 
-    if (arg0->flags & 0x40) {
-        return (u8 *)src;
+    if (cell->flags & 0x40) {
+        return (u8 *)waterColors;
     }
-    h = (s8 *)((GridTileEnt *)D_main_bss_80136DC0.tiles)[D_main_bss_80136DC0.tile_indices[arg0->x + (arg0->y * D_main_bss_80136DC0.width)] & 0x1FFF].bytes;
+    heights = (s8 *)((GridTileEnt *)gLevelTerrain.tiles)[gLevelTerrain.tile_indices[cell->x + (cell->z * gLevelTerrain.width)] & 0x1FFF].heights;
     for (i = 0; i < 0x19; i++) {
-        if (h[i] >= D_main_bss_801375C0) {
-            arg0->label[i] = src[i];
+        if (heights[i] >= gWaterLevel) {
+            cell->colors[i] = waterColors[i];
         }
     }
-    arg0->label[0].b[3] = 1;
-    return arg0->label[0].b;
+    cell->colors[0].rgba[3] = 1;
+    return cell->colors[0].rgba;
 }
 
-void populateCraftSelectGrid(s32 arg0) {
-    f32 pos = 0.0f;
-    u16 *p;
+/* The animation records follow the texture map: u16 texId, ?, frameCount, ?, speed, ?, then frameCount u16 pairs;
+   a texId of 0xFFFF ends the list. */
+void initTerrainTextureAnims(s32 textureCount) {
+    f32 frame = 0.0f;
+    u16 *rec;
     s32 i;
     s32 j;
-    s16 off;
-    CraftGridEnt *e;
-    f32 w;
-    u8 *q;
+    s16 firstFrame;
+    TerrainTexAnim *anims;
+    f32 speed;
+    u8 *order;
 
     if (isCraftAvailableByIdx(7) != 0) {
-        D_main_bss_80137140 = 0;
+        gTerrainTexAnimCount = 0;
         return;
     }
     i = 15;
-    q = D_main_bss_80137130 + i;
+    order = gTerrainTexAnimOrder + i;
     do {
-        *q-- = i;
+        *order-- = i;
     } while (--i >= 0);
     i = 0;
-    off = arg0 + 3;
-    e = D_main_bss_80136FF0;
-    p = (u16 *)(((u8 *)((GridCellEnt *)D_main_bss_80136DC0.tex_pointer)) + arg0 * 4);
+    firstFrame = textureCount + 3;
+    anims = gTerrainTexAnims;
+    rec = (u16 *)(((u8 *)((TexMapEntry *)gLevelTerrain.tex_pointer)) + textureCount * 4);
     while (1) {
-        if (p[0] == 0xFFFF) break;
-        e[i].cell = p;
-        e[i].pos = pos;
-        w = 2.0f;
-        if (p[4] != 0) w = (f32)p[4];
-        e[i].w = w;
-        if (8.0f < w) e[i].w = 8.0f;
-        e[i].off = off;
-        e[i].cnt = p[2];
-        e[i].id = p[0];
-        *(u16 *)(((u8 *)((GridCellEnt *)D_main_bss_80136DC0.tex_pointer)) + p[0] * 4) = off | 0x8000;
+        if (rec[0] == 0xFFFF) break;
+        anims[i].record = rec;
+        anims[i].frame = frame;
+        speed = 2.0f;
+        if (rec[4] != 0) speed = (f32)rec[4];
+        anims[i].speed = speed;
+        if (8.0f < speed) anims[i].speed = 8.0f;
+        anims[i].firstFrame = firstFrame;
+        anims[i].frameCount = rec[2];
+        anims[i].texId = rec[0];
+        *(u16 *)(((u8 *)((TexMapEntry *)gLevelTerrain.tex_pointer)) + rec[0] * 4) = firstFrame | 0x8000;
         j = 0;
-        if (p[2] != 0) {
+        if (rec[2] != 0) {
             do {
                 /* matching artifact: this operand order (an OR of the +2) is what the target does */
-                *(u16 *)((((j * 4) | 2) + (u8 *)p + 0xC)) = 0xFFFF;
+                *(u16 *)((((j * 4) | 2) + (u8 *)rec + 0xC)) = 0xFFFF;
                 j++;
-            } while (j < p[2]);
+            } while (j < rec[2]);
         }
-        off = off + 3;
-        off = off + j;
-        p = (u16 *)((u8 *)p + (j * 4 + 0xC));
+        firstFrame = firstFrame + 3;
+        firstFrame = firstFrame + j;
+        rec = (u16 *)((u8 *)rec + (j * 4 + 0xC));
         i++;
-        pos += 0.06666667f;
+        frame += 0.06666667f;
         if (i >= 16) break;
     }
-    D_main_bss_80137140 = i;
+    gTerrainTexAnimCount = i;
 }
 
 /* garbage words in the .rodata alignment padding */
-const u32 D_main_8003A608[2] = { 0x1440000C, 0x00AA5006 };
+const u32 rodata_padding_grid_layer[2] = { 0x1440000C, 0x00AA5006 };
 
-void loadGridCellTilesByDistance(f32 arg0) {
-    u8 sel[4];
-    s32 n = 0;
+/* Advances every animation; at most 4 texture map entries that are in use change per frame, and the anims that
+   changed move to the end of gTerrainTexAnimOrder so the others go first next frame. */
+void updateTerrainTextureAnims(f32 dt) {
+    u8 changed[4];
+    s32 changedCount = 0;
     s32 i = 0;
-    s16 v;
-    CraftGridEnt *r;
-    u8 first;
+    s16 frameIndex;
+    TerrainTexAnim *anim;
+    u8 moved;
     s32 j;
 
-    if (D_main_bss_80137140 > 0) {
+    if (gTerrainTexAnimCount > 0) {
         do {
-            r = &D_main_bss_80136FF0[D_main_bss_80137130[i]];
-            r->pos = r->pos + r->w * arg0;
-            v = (r->off + ((s32)r->pos % r->cnt)) | 0x8000;
-            if (n < 4) {
-                if (((GridCellEnt *)D_main_bss_80136DC0.tex_pointer)[r->id].v & 0x4000) {
-                    if ((((GridCellEnt *)D_main_bss_80136DC0.tex_pointer)[r->id].v & ~0x4000) != (u16)v) {
-                        sel[n++] = i;
-                        ((GridCellEnt *)D_main_bss_80136DC0.tex_pointer)[r->id].v = v;
+            anim = &gTerrainTexAnims[gTerrainTexAnimOrder[i]];
+            anim->frame = anim->frame + anim->speed * dt;
+            frameIndex = (anim->firstFrame + ((s32)anim->frame % anim->frameCount)) | 0x8000;
+            if (changedCount < 4) {
+                if (((TexMapEntry *)gLevelTerrain.tex_pointer)[anim->texId].texIndex & 0x4000) {
+                    if ((((TexMapEntry *)gLevelTerrain.tex_pointer)[anim->texId].texIndex & ~0x4000) != (u16)frameIndex) {
+                        changed[changedCount++] = i;
+                        ((TexMapEntry *)gLevelTerrain.tex_pointer)[anim->texId].texIndex = frameIndex;
                     }
                 }
             }
             i++;
-        } while (i < D_main_bss_80137140);
+        } while (i < gTerrainTexAnimCount);
     }
     i = 0;
-    if (n > 0) {
+    if (changedCount > 0) {
         do {
-            first = D_main_bss_80137130[sel[i]];
-            j = sel[i];
-            while (j < D_main_bss_80137140 - 1) {
-                D_main_bss_80137130[j] = D_main_bss_80137130[j + 1];
+            moved = gTerrainTexAnimOrder[changed[i]];
+            j = changed[i];
+            while (j < gTerrainTexAnimCount - 1) {
+                gTerrainTexAnimOrder[j] = gTerrainTexAnimOrder[j + 1];
                 j++;
             }
-            D_main_bss_80137130[j] = first;
+            gTerrainTexAnimOrder[j] = moved;
             i++;
-        } while (i < n);
+        } while (i < changedCount);
     }
 }
 

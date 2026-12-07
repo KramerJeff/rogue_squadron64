@@ -1,3 +1,7 @@
+// Texture assets read from the data blob and registered in the texture table (registerHmtTextureInTable):
+// loadAssetAndIterateSubchunks (a file of several images), loadSpriteSheetTextureFrames (one image cut into
+// frames of equal height) and loadAndRelocateAsset (one image). Each turns the file-relative pixel, palette and
+// name offsets of its texture_entry into pointers first (full_header_image_offset_convert does that alone).
 #include "common.h"
 
 #include "textures.h"
@@ -26,18 +30,18 @@ u16 *loadAssetAndIterateSubchunks(char *assetName, char *prefix, u16 *out, s32 f
     u32 base;
     s32 rem;
 
-    size = get_asset_size_extra(D_main_bss_80137CFC, assetName);
+    size = get_asset_size_extra(gDataManifestSlot, assetName);
     file = rs_malloc(size, 4);
     if (file == NULL) {
         file = rs_malloc(size, 0);
     }
-    size = get_asset_size_simple(D_main_bss_80137CFC, assetName);
+    size = get_asset_size_simple(gDataManifestSlot, assetName);
     hdr = file;
     off = 0;
     count = 0;
-    handle = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, assetName, 0);
-    setupAssetDma(D_main_bss_80138920, NULL, (void *)handle, 0, size, file);
-    teardownAssetDma(D_main_bss_80138920, (void *)handle);
+    handle = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, assetName, 0);
+    setupAssetDma(gMainLoopWorkerId, NULL, (void *)handle, 0, size, file);
+    teardownAssetDma(gMainLoopWorkerId, (void *)handle);
     while (off < (u32)(size - 0x10)) {
         count++;
         off += (hdr->image_size + 7) & ~3;
@@ -106,11 +110,11 @@ void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight
     s32 n;
     s32 row;
 
-    size = get_asset_size_extra(D_main_bss_80137CFC, assetName);
+    size = get_asset_size_extra(gDataManifestSlot, assetName);
     file = rs_malloc(size, 0);
-    handle = findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, assetName, 0);
-    setupAssetDma(D_main_bss_80138920, NULL, (void *)handle, 0, size, file);
-    teardownAssetDma(D_main_bss_80138920, (void *)handle);
+    handle = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, assetName, 0);
+    setupAssetDma(gMainLoopWorkerId, NULL, (void *)handle, 0, size, file);
+    teardownAssetDma(gMainLoopWorkerId, (void *)handle);
     tex = &file->ent;
     base = (u32)tex;
     for (j = 0; j < 8; j++) {
@@ -176,11 +180,11 @@ void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight
 }
 
 void full_header_image_offset_convert(struct texture_entry *texture_entry, u32 file_base_addr) {
-    s32 var_a2;
+    s32 i;
 
-    for (var_a2 = 0; var_a2 < 8; var_a2++) {
-        if (texture_entry->pixel_offsets[var_a2] != NULL) {
-            texture_entry->pixel_offsets[var_a2] += file_base_addr;
+    for (i = 0; i < 8; i++) {
+        if (texture_entry->pixel_offsets[i] != NULL) {
+            texture_entry->pixel_offsets[i] += file_base_addr;
         }
     }
     if (texture_entry->plte_offset != NULL) {
@@ -191,43 +195,43 @@ void full_header_image_offset_convert(struct texture_entry *texture_entry, u32 f
     }
 }
 
-u16 loadAndRelocateAsset(char *arg0, char *arg1, u32 arg2) {
-    u16 temp_s0;
-    s32 var_a0;
+u16 loadAndRelocateAsset(char *assetName, char *textureName, u32 flags) {
+    u16 textureId;
+    s32 i;
     u32 base_addr;
-    struct material_entry sp10;
-    struct full_image_header *temp_v0;
-    struct texture_entry *why;
+    struct material_entry mat;
+    struct full_image_header *file;
+    struct texture_entry *tex;
 
-    temp_v0 = load_asset(arg0);
-    why = &temp_v0->ent;
-    base_addr = (u32)why->pixel_offsets;
-    for(var_a0 = 0; var_a0 < 8; var_a0++) {
-        if (why->pixel_offsets[var_a0] != NULL) {
-            why->pixel_offsets[var_a0] += base_addr;
+    file = load_asset(assetName);
+    tex = &file->ent;
+    base_addr = (u32)tex->pixel_offsets;
+    for(i = 0; i < 8; i++) {
+        if (tex->pixel_offsets[i] != NULL) {
+            tex->pixel_offsets[i] += base_addr;
         }
     }
-    if (why->plte_offset != NULL) {
-        why->plte_offset += base_addr;
+    if (tex->plte_offset != NULL) {
+        tex->plte_offset += base_addr;
     }
-    if (why->texture_name_offset != NULL) {
-        why->texture_name_offset += base_addr;
+    if (tex->texture_name_offset != NULL) {
+        tex->texture_name_offset += base_addr;
     }
-    sp10.material_type = 1;
-    sp10.zero = 0;
-    sp10.alwaysa = 1;
-    sp10.misc_float = 0.2f;
-    sp10.one = 1.0f;
-    temp_v0->ent.flags_type |= arg2;
-    if (arg1 != NULL) {
-        rs_strncpy(sp10.material_name, arg1, 0x10U);
-        temp_v0->ent.texture_name_offset = sp10.material_name;
+    mat.material_type = 1;
+    mat.zero = 0;
+    mat.alwaysa = 1;
+    mat.misc_float = 0.2f;
+    mat.one = 1.0f;
+    file->ent.flags_type |= flags;
+    if (textureName != NULL) {
+        rs_strncpy(mat.material_name, textureName, 0x10U);
+        file->ent.texture_name_offset = mat.material_name;
     } else {
-        rs_strncpy(sp10.material_name, temp_v0->ent.texture_name_offset, 0x10U);
+        rs_strncpy(mat.material_name, file->ent.texture_name_offset, 0x10U);
     }
-    temp_s0 = registerHmtTextureInTable(&sp10, &temp_v0->ent, 0U);
-    rs_free(temp_v0);
-    return temp_s0;
+    textureId = registerHmtTextureInTable(&mat, &file->ent, 0U);
+    rs_free(file);
+    return textureId;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/asset_subchunk_loading", fake_func_800555E8);

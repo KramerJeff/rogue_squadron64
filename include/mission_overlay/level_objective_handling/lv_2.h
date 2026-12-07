@@ -5,26 +5,26 @@
 
 s32  lv2_initializeObjectTracking(void);
 s32  lv2_checkComplexObjectives(f32 dt);
-void func_mission_overlay_801026CC(void);
-void func_mission_overlay_801026EC(void);
-void func_mission_overlay_8010270C(void);
-void func_mission_overlay_8010272C(void);
-void func_mission_overlay_8010274C(void);
-void func_mission_overlay_8010276C(void);
-void func_mission_overlay_8010278C(void);
-void func_mission_overlay_801027AC(void);
-void func_mission_overlay_801027F0(void);
-void func_mission_overlay_80102834(void);
-void func_mission_overlay_80102878(void);
-void func_mission_overlay_801028B0(void);
-void func_mission_overlay_801028F4(void);
-void func_mission_overlay_80102938(void);
-void func_mission_overlay_8010295C(void);
-void func_mission_overlay_8010299C(void);
-void func_mission_overlay_801029C0(void);
-void func_mission_overlay_80102A00(void);
-void func_mission_overlay_80102A24(void);
-s32  lv2_80102A64(void);
+void lv2_playTiesIncomingVoice(void);
+void lv2_playProtectCrewVoiceSite1(void);
+void lv2_playProtectCrewVoiceSite2(void);
+void lv2_playProtectCrewVoiceSite3(void);
+void lv2_playTakeOutTanksVoice1(void);
+void lv2_playTakeOutTanksVoice2(void);
+void lv2_playTakeOutTanksVoice3(void);
+void lv2_playKeepSearchingVoiceSite1(void);
+void lv2_playKeepSearchingVoiceSite2(void);
+void lv2_playKeepSearchingVoiceSite3(void);
+void lv2_announceNonnahUnderAttack1(void);
+void lv2_announceNonnahUnderAttack2(void);
+void lv2_announceNonnahUnderAttack3(void);
+void lv2_queueInboundFightersCamera04(void);
+void lv2_showInboundFightersCamera04(void);
+void lv2_queueInboundFightersCamera05(void);
+void lv2_showInboundFightersCamera05(void);
+void lv2_queueInboundFightersCamera06(void);
+void lv2_showInboundFightersCamera06(void);
+s32  lv2_handlePlayerRespawn(void);
 s32  lv2_calculateFriendliesSaved(void);
 
 #endif

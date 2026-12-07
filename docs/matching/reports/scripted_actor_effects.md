@@ -8,17 +8,17 @@ The count of 11 still in asm includes the `fake_func_800FA248` padding.
 |---|---|---|
 | dispatchEffectByActorType | 41 | plain switch on unk112 |
 | spawnNpcAnchoredEffectSlot | 54 | local `struct UnkSlotEvent5` (u16 x4 + s32) for the slot-5 event |
-| load_model_animation | 59 | needs `extern u8 D_mission_overlay_8010C4A4[]`. The asm uses that symbol, not `D_8010C4A0+4`. The slot is `(void **)(D_..._8010C4A4 - 4 + off)`, and `load_asset` goes into a temp before the store |
+| load_model_animation | 59 | needs `extern u8 gModelAnimationCacheNames[]`. The asm uses that symbol, not `D_8010C4A0+4`. The slot is `(void **)(D_..._8010C4A4 - 4 + off)`, and `load_asset` goes into a temp before the store |
 | syncType1ActorFrameToAnchorIfZeroGate | 80 | 0.5f is a C literal now, so I deleted `INCLUDE_RODATA(D_mission_overlay_800A8F64)`. The 2 trailing garbage/padding words after it (0xAFBF002C, 0xAFBE0028) are kept by a small top-level `__asm__(".section .rodata ...")` at the end of the file. `ang *= 57.29578f; f->unkE4 = ang;` (reusing the variable) was needed |
 | initActorAsType1WithAnchor | 82 | `s->unk104 = 0;` must sit between `s->unk2C = ...` and `s->unk30 = arg3 * s->unk2C;`. That store between them is what produces the target's early swc1 + mov.s reload copy |
 | initActorAsType1 | 133 | same trick as above |
 | initActorAsType4 | 205 | same mov.s pattern: `s->unkE0.f = item->unk1C; s->unkD4.f[0] = ...; ... - s->unkE0.f * 0.5f` (re-read the field after another store) |
-| spawnAndUpdateEffectActors | 462 | 3x3 grid search. Keys: four separate `f32 mN[3]` arrays, not `f32 m[4][4]`; separate temps v0/v2 for the column values; use `(6 - i)` inline, not an `opp` variable (otherwise gcc hoists 6 into an s-reg); `best < threshold` comparisons |
-| buildSineWaveEffectGeometryB | 529 | f32 -> u8 stores into `struct UnkEffectGrid` cells. The averages must be `((f32)a + (f32)b) * 0.5f` |
+| pickObstacleAvoidanceDirection | 462 | 3x3 grid search. Keys: four separate `f32 mN[3]` arrays, not `f32 m[4][4]`; separate temps v0/v2 for the column values; use `(6 - i)` inline, not an `opp` variable (otherwise gcc hoists 6 into an s-reg); `best < threshold` comparisons |
+| fillObstacleGridFromPitchedHit | 529 | f32 -> u8 stores into `struct UnkEffectGrid` cells. The averages must be `((f32)a + (f32)b) * 0.5f` |
 
 ## Drafts (`#if 0 // NON_MATCHING`, all compile when enabled)
 - **resolveScriptedNameTokenList, score 31**: regalloc swaps arg1/str (s1/s2), and case 3 `idx <= 0` becomes blezl instead of blez plus a separate tok++ block. If it ever matches, the jump table and the 180.0f literal come from the compiler, so check .rodata order.
-- **updateNpcEffectIntensity, score 26**: only the shared `slotDispatcherIter(arg0->unk198, 9, &ev)` tail differs. In the target, cases 0x1A and 0x20 set a0/a1 themselves and jump straight to the jal; my `goto dispatch` lands before the argument setup, and direct calls per case either don't merge or merge too much. Learned along the way:
+- **runActorEffectCommand, score 26**: only the shared `slotDispatcherIter(arg0->unk198, 9, &ev)` tail differs. In the target, cases 0x1A and 0x20 set a0/a1 themselves and jump straight to the jal; my `goto dispatch` lands before the argument setup, and direct calls per case either don't merge or merge too much. Learned along the way:
   - the header conditions read through a user-variable copy `c = cmd` (that copy is s1);
   - cases 0x1B and 0x1C read p[2] through a pointer copy inside a static inline (`applyRampCmd`, `applyScaleCmd`);
   - case 0x22 uses copy `c2` for everything after the first test.
@@ -33,16 +33,16 @@ The count of 11 still in asm includes the `fake_func_800FA248` padding.
 
 ## Not attempted
 - checkObjectiveHandles (89): an old hand-worked `#if 0` exists, not in NON_MATCHING format. Skipped per the brief.
-- Over 600, skipped per the brief: renderNpcAnchoredProceduralEffect (743), buildSineWaveEffectGeometryA (819), executeActorType1Effect (888), executeActorType4Effect (1119).
+- Over 600, skipped per the brief: probeActorObstacleGrid (743), fillObstacleGridFromHit (819), executeActorType1Effect (888), executeActorType4Effect (1119).
 
 ## Local structs, externs and prototypes added (all in the .c)
-- Structs: UnkSlotEvent5, UnkScriptToken/Block/Owner/LevelItem/Actor, UnkType1Src, UnkType1Anim (type-1 view of actor+8), UnkType1Frame, UnkType4Item, UnkType4Sub, UnkVec3f, UnkVec4f, UnkNpcFrame (pos/fwd/up/vel, which is what getNpcContextField8 returns), UnkType2Target, UnkType2Sub, UnkOrientState, UnkEffectGrid (scale/threshold + `u8 cells[7][3]` at +0x10; the same layout is the `arg3` of buildSineWaveEffectGeometryA/B and actor+0x50 in spawnAndUpdateEffectActors), UnkEffectCmd/Event/Actor, UnkScriptCursor, union UnkWord.
+- Structs: UnkSlotEvent5, UnkScriptToken/Block/Owner/LevelItem/Actor, UnkType1Src, UnkType1Anim (type-1 view of actor+8), UnkType1Frame, UnkType4Item, UnkType4Sub, UnkVec3f, UnkVec4f, UnkNpcFrame (pos/fwd/up/vel, which is what getNpcFrame returns), UnkType2Target, UnkType2Sub, UnkOrientState, UnkEffectGrid (scale/threshold + `u8 cells[7][3]` at +0x10; the same layout is the `arg3` of fillObstacleGridFromHit/B and actor+0x50 in pickObstacleAvoidanceDirection), UnkEffectCmd/Event/Actor, UnkScriptCursor, union UnkWord.
 - I moved the existing `struct UnkType1RampTarget/UnkType1Ramp` definitions up the file. They are unchanged, just defined before first use.
 - Prototypes are declared locally to match the asm:
   - `u8 returnZero_800F3258(owner*, s32)`. The header `mission_overlay/npc_actor_helpers.h` declares it `(void)`, but callers pass two args and use the result as u8. The header is not included here, so there is no conflict.
-  - `u16 findNpcInScaledBoxRegionExcludingPair(void *, u16, f32, u16, u16, s32)`.
-  - `wrapAngleToCyclicRange(f32, f32, void *, s32)`; `rand` returns u16.
-- Externs: `D_mission_overlay_8010C4A4` (u8[]), `D_mission_overlay_8010C480` (cursor struct), `D_main_bss_80138058`, `D_main_bss_8013957C`.
+  - `u16 findNpcHitAlongVelocityExcluding(void *, u16, f32, u16, u16, s32)`.
+  - `sampleTerrainHeightAtWorldXz(f32, f32, void *, s32)`; `rand` returns u16.
+- Externs: `gModelAnimationCacheNames` (u8[]), `gActorType4NameMsg` (cursor struct), `D_main_bss_80138058`, `gNpcCategoryHeadCollidables`.
 
 ## Reusable tricks
 - A **mov.s copy after a store** (`swc1 fX, off(s)` then `mov.s fY, fX` then an op) comes from re-reading a just-stored field with *another store in between*. For example `s->a = expr; s->b = 0; s->c = k * s->a;` reproduces it.
@@ -68,7 +68,7 @@ Two fixes, the same in both functions:
   components). Writing `pos + vel` gives the right registers but the wrong load order. A stored temporary
   (`d[0] = vel; d[0] = pos + d[0] ...`) adds a store. Reusing `r` or `ang` as the temporary breaks other registers.
 
-### updateNpcEffectIntensity (279): MATCHED
+### runActorEffectCommand (279): MATCHED
 Drop the `goto dispatch` and write `slotDispatcherIter(arg0->unk198, 9, &ev)` in each of cases 0x1A, 0x20 and 0x22.
 Cases 0x1A and 0x20 end with `return 0;`, and case 0x22 ends with `break;`. The break makes 0x22's copy the one
 cross-jumping keeps, which gives the target's "set a0/a1, jump to the jal". Measured: all three `return 0` scored 34,
@@ -104,16 +104,16 @@ Starting from the breadth draft (38), in order:
   These two spreads keep the builtin fabsf.
 One permuter run (score 15 base) was started and then stopped when the hand version matched.
 
-### renderNpcAnchoredProceduralEffect (743 in the queue, 721 in check_func): NEW DRAFT
+### probeActorObstacleGrid (743 in the queue, 721 in check_func): NEW DRAFT
 Full draft at score 51, under the INCLUDE_ASM line. Its local `struct UnkProcEffectSub` / `UnkProcEffectActor` and
-the prototypes for `raycastTerrainAndNpcs`, `mat34CrossRowsAndCopyPos`, `mat3x3InverseInto`, `rotateVec3ByMat3x3`,
-`quatMultiply` and `buildSineWaveEffectGeometryA` sit just above that line. Instruction count, frame (0x1B0),
+the prototypes for `raycastTerrainAndNpcs`, `buildMat34FromFrame`, `mat3x3InverseInto`, `rotateVec3ByMat3x3`,
+`quatMultiply` and `fillObstacleGridFromHit` sit just above that line. Instruction count, frame (0x1B0),
 stack layout, rodata and everything after the loop already match. What still differs is regalloc inside the
 `for (i = 0; i < 3; i++)` loop: the target has normals giv s0, i s3, flags giv s4 (shared with `mode`), dist giv
 s5, &dir s6, &axis s7, &q3 s8. Ours ranks the hoisted &dir/&axis above the flags/dist givs.
 What got it there:
 - The NPC frame is copied whole (`fr = &f; *fr = *ctx;`) after the call, and is read only through `fr`. That is
-  the s2 base. Assigning `fr` before getNpcContextField8 moves the s2 setup.
+  the s2 base. Assigning `fr` before getNpcFrame moves the s2 setup.
 - The loop indexes the arrays (`flags[i]`, `normals[i]`, `dist[i]`), including `&dist[i]` in all three cases.
   CSE folds i = 0 in case 0, which makes case 0 use the spilled giv base registers, as in the target. Explicit
   pointer variables do not.
@@ -136,11 +136,11 @@ All three tier A functions matched. No new inline asm, headers or externs.
   gives the target's separate counter, base pointer and `base+0xD` pointer (the "negative offsets" the old draft
   note described). Indexing `simpleCheckHandles[i]` scored 50. The `unk07 == 1` test reads the count at
   `objectiveCountIndex - 1` (offset 6); the old draft used `unk07 - 1`. The old non-standard draft is deleted.
-- **buildSineWaveEffectGeometryA (776)**: their body, translated by offset onto `struct UnkEffectGrid`
+- **fillObstacleGridFromHit (776)**: their body, translated by offset onto `struct UnkEffectGrid`
   (`o[N]` -> `cells[(N-0x10)/3][(N-0x10)%3]`) in the style of our matched ...GeometryB: one `f32 v[8]`
   (their `a[4]` = v[0..3], `b[4]` = v[4..7]), their `(u32)` casts on the f32 -> u8 stores dropped. First try.
-- **renderNpcAnchoredProceduralEffect (721)**: our score-51 draft plus one idea from theirs. The
-  `if (flags[i] & 1) { rotate; buildSineWaveEffectGeometryB; }` block, previously shared after the inner switch,
+- **probeActorObstacleGrid (721)**: our score-51 draft plus one idea from theirs. The
+  `if (flags[i] & 1) { rotate; fillObstacleGridFromPitchedHit; }` block, previously shared after the inner switch,
   is written in each of cases 0, 1 and 2 before the `break`. The emitted code is the same size (cross-jumping).
 
 Reusable trick: for a pure register-order mismatch, `cc1n64 -dl -dg` (run in a scratch directory on the
@@ -161,7 +161,7 @@ left in asm are `executeActorType4Effect` (a complete draft that is blocked only
 
 ### executeActorType1Effect (858 in check_func, 888 in the queue): MATCHED
 The build-check fork has it as `executeActorType1EffectS` (an `__asm__("executeActorType1Effect")` alias, between
-`updateNpcEffectIntensity` and `executeActorType2Effect`). Ported its body onto this tree's types:
+`runActorEffectCommand` and `executeActorType2Effect`). Ported its body onto this tree's types:
 - `struct UnkType1Src` and `struct UnkType1Anim` moved above the function (they were defined after it) and filled
   in: `UnkType1Src` gains `unk40`..`unk50` and `unkD8`, and `unk2C` is now a `struct UnkType1Event *`
   (`{ f32 time; u16 unk4; u16 cmdIdx; }`, stride 8). `UnkType1Anim` gains `unk4C`, `unk54`..`unk5C`, `unkE4`,
@@ -169,7 +169,7 @@ The build-check fork has it as `executeActorType1EffectS` (an `__asm__("executeA
   `struct UnkType1Src *` (next source), `unk34`/`unk3C` `s32`, `unk104` `f32`, `unkD0` a `struct UnkVec3f`.
   `initActorAsType1` and `initActorAsType1WithAnchor` were adjusted to the new field types (same code, still MATCH).
 - `struct UnkSlotEvent5` moved up; `UnkType1Actor` gains `unk1A4`. New local `struct UnkType1CmdRef` and a
-  `struct UnkType1LevelDat *D_main_bss_801375D8` view (type-7 table at +0x3C).
+  `struct UnkType1LevelDat *gLevelDat` view (type-7 table at +0x3C).
 - The `INCLUDE_RODATA(D_mission_overlay_800A8BB8)` line is gone: it is the `{0, 1, 0}` initializer of the local
   `up` vector, which the compiler now emits.
 - The return type is `s32` (the in-file prototype before `dispatchEffectByActorType` was changed to match).
@@ -179,7 +179,7 @@ The build-check fork has it as `executeActorType1EffectS` (an `__asm__("executeA
 
 ### executeActorType4Effect (1079 in total): NEW DRAFT, code identical, BLOCKED on a stray label
 The fork has no C for it. A full draft is under the `INCLUDE_ASM` line. Its local structs (`UnkType4Event`,
-`UnkType4Cam` + `D_main_bss_80138D1C`, `UnkType4Npc`) sit just above that line. `UnkType4Sub` was filled in
+`UnkType4Cam` + `gPrimaryViewCamera`, `UnkType4Npc`) sit just above that line. `UnkType4Sub` was filled in
 (the `union UnkType4Vec` fields `unk00`/`unk0C`/`unk70`, `unk40`/`unk44`, `unk7C`..`unk96`, `unkE0.a[3]`, `unkF0`,
 `unkF4`..`unk100` as `f32`; `unkEC` is `s16`, read with `lh`). `initActorAsType4` still matches. The file now
 includes `main/craft_npc_spawning.h` and `main/matrix_frame_math.h`.
@@ -194,10 +194,10 @@ The label comes from padding, not from code: `fake_func_80103D08` in
 executeActorType4Effect (it is also listed in `undefined_syms_auto.txt`). No other ROM word refers to 0x800F93B0.
 
 What decided the match (score 220 at first compile, then in order):
-- `renderNpcAnchoredProceduralEffect(arg0, dt)` and `spawnAndUpdateEffectActors(arg0, dt, &a, &b)`. In the
+- `probeActorObstacleGrid(arg0, dt)` and `pickObstacleAvoidanceDirection(arg0, dt, &a, &b)`. In the
   target both get `dt` in `a1` via `mfc1`, so the original callers saw an `f32` second parameter. Both are called
   through a cast function pointer, with a comment (a direct `jal` is still emitted).
-- `dir` (the spawnAndUpdateEffectActors result) is `u32` (`sltiu 8`).
+- `dir` (the pickObstacleAvoidanceDirection result) is `u32` (`sltiu 8`).
 - `vel = &s->unk98` goes in the else branch, not before the `if` (it is the `addiu s8` in the bnez delay slot).
 - The shape dispatch is `if (s->unkEC != 0) switch (s->unkEC) { case 2: ...; case 1: ...; }`. That gives the
   target's `beqz` / `beq 1` / `bne 2` chain with case 2 laid out first. A plain switch with `case 0` gives a
@@ -214,7 +214,7 @@ What decided the match (score 220 at first compile, then in order):
 - The final roll clamp: `if (fabsfAsm(ang) > s->unk24 * dt) { f32 lim = s->unk24 * dt; if (ang < 0.0f) lim = -lim;
   ang = lim; }`.
 - Statement orders found by enumeration: the ground block is `unk0C.f[0], unk0C.f[1], unk0C.f[2], unk24` (10 of 24
-  orders tried), and the prologue is `s = ...; grid = ...; ctx = getNpcContextField8(...)` (6 orders).
+  orders tried), and the prologue is `s = ...; grid = ...; ctx = getNpcFrame(...)` (6 orders).
 - 0.5f is a literal in each use (CSE keeps it in fs2); a `half` variable hoisted its load above the call.
 
 ### Needs from the orchestrator

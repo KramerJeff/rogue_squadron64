@@ -6,11 +6,11 @@ Wrong or implicit shared declarations replaced by the owning header or a matchin
 
 ## Depth pass
 
-### buildDebrisMeshFromCells (923 insns): new draft, score 88
+### jfifReadTile (923 insns): new draft, score 88
 
 The JPEG output stage: decode more MCU rows when the tile runs past the decoded band (zmemcpy of the kept rows,
-`rebuildDebrisCellGeometry` loop), pick the range tables (`range54` for mode 2, `range50` for mode 3, plus the
-`adjust[]` offsets), then convert one `widthAlign x heightAlign` tile into `dst`: mode 4 packs 4-bit grey, mode 5
+`jfifDecodeMcuRow` loop), pick the range tables (`rangeLimit5` for mode 2, `rangeLimit` for mode 3, plus the
+`adjust[]` offsets), then convert one `tileWidth x tileHeight` tile into `dst`: mode 4 packs 4-bit grey, mode 5
 8-bit grey, mode 2 RGBA5551 (flag 8 = point-sampled chroma, flag 0x10 = 10/3/3 averaged chroma, flag 0x80 =
 scaled by `height/scaleDivH`, `width/scaleDivW`), everything else 3-byte RGB with the 8/0x10 choice made per pixel.
 No fork lead (INCLUDE_ASM there too). Arguments are `(JfifState *s, u8 *dst)`; callers in `format_text_elements` pass `void *`.
@@ -47,7 +47,7 @@ What decided the structure (in the order found):
 
 ## Depth pass (2)
 
-Both functions stay drafts. `loadJfifAsset` went from 12 to 5, and `buildDebrisMeshFromCells` from 88 to 25. The file is `OBJECT MATCH`.
+Both functions stay drafts. `loadJfifAsset` went from 12 to 5, and `jfifReadTile` from 88 to 25. The file is `OBJECT MATCH`.
 
 `loadJfifAsset` (12 -> 5):
 - `size` is the hoisted error code. `size = 11;` sits before the `do {`, and the default arm writes `*err = size`.
@@ -58,7 +58,7 @@ Both functions stay drafts. `loadJfifAsset` went from 12 to 5, and `buildDebrisM
   `lw v0,48(s0)`. Eight statement-order and loop-shape variants did not move it (`while`, `for` with ptr/done init,
   `size = 11` at the top of the loop).
 
-`buildDebrisMeshFromCells` (88 -> 25):
+`jfifReadTile` (88 -> 25):
 - Dither blocks 1 and 2: `cb2 = ((v0 << 2) + v0) << 1;` (and the same for `cr2`) instead of `v0 * 10`. The
   accumulator's first set is then the shift expression itself, so sched1 no longer treats it as a "birthing" insn
   (one that gets top priority 0x7f000001 in the backward list scheduler). This moved the pre-schedule order, and
@@ -83,7 +83,7 @@ default error is written as explicit `case 0xD9:`, `case 0xDD:`, `case 0xDC:` an
 `*err = 0xB; goto out;`, and the 0xFE length is computed as `hi = ptr[0] << 8; len = (ptr[1] | hi) - 2;`. The hoisted
 `size = 11` and the identical-arms default are gone.
 
-`buildDebrisMeshFromCells` (still score 25, stopped early because the wave was paused): diagnosed from the
+`jfifReadTile` (still score 25, stopped early because the wave was paused): diagnosed from the
 `.sched`/`.lreg` dumps of block 111 (the generic averaging arm).
 - Reordering the six `u8` loads in the declaration makes no difference: all 36 b/q orders score 25. Combine places each
   load at its use.
@@ -99,7 +99,7 @@ default error is written as explicit `case 0xD9:`, `case 0xDD:`, `case 0xDC:` an
 
 ## Depth pass (4)
 
-`buildDebrisMeshFromCells` (score 25 -> MATCH, 923 insns), no permuter. Two changes, both found from the dumps and
+`jfifReadTile` (score 25 -> MATCH, 923 insns), no permuter. Two changes, both found from the dumps and
 a 0.6 s scratch compile loop (`~/rs64_work/depth16_jfif/`: `xcheck.py` scores a scratch copy against build/ref,
 `var.py` runs a list of text edits, `blk.py` prints one block's sched1 order with the hard regs from `.greg`).
 

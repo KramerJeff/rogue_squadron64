@@ -1,3 +1,7 @@
+// Small model and path helpers. placeOnSplineWithOrientation places an object on a cubic spline at time t and
+// derives its pitch, yaw and banked roll (degrees) from the spline direction; setupActorAnchorTransformType1 and
+// applyDatItemWorldOffset are its callers' entry points. projectModelBoundsToScreen tests a model's bounding box
+// against the view (gUnitCubeCorners / gUnitCubeEdges); quadraticEaseInOut and lerpVec3 are plain math helpers.
 #include "common.h"
 
 #include "main/model_projection_helpers.h"
@@ -11,20 +15,20 @@ typedef struct SplineVec3 {
     f32 z;
 } SplineVec3;
 
-f32 sinfApprox(f32);
-void buildRotationMatrixSlot1(Mat4x3, f32);
+f32 asinfApprox(f32);
+void buildRotationMatrixY(Mat4x3, f32);
 f32 normalize_vector(Vec3f);
 void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
 
-void buildPositionAndCallTransformHelper(void *spline, void *offv, void *outv, void *rotv, f32 arg4, f32 arg5,
+void placeOnSplineWithOrientation(void *spline, void *offv, void *outv, void *rotv, f32 rollGain, f32 unused,
                                          f32 t) {
 #define off ((f32 *)offv)
 #define out ((SplineVec3 *)outv)
 #define rot ((f32 *)rotv)
     SplineVec3 p0;
     SplineVec3 p1;
-    SplineVec3 d;
-    SplineVec3 n;
+    SplineVec3 delta;
+    SplineVec3 unitDir;
     Mat4x3 m;
     f32 prevYaw;
     f32 diff;
@@ -39,34 +43,34 @@ void buildPositionAndCallTransformHelper(void *spline, void *offv, void *outv, v
     p1.x += off[0];
     p1.y += off[1];
     p1.z += off[2];
-    d.x = p1.x - p0.x;
-    d.y = p1.y - p0.y;
-    d.z = p1.z - p0.z;
+    delta.x = p1.x - p0.x;
+    delta.y = p1.y - p0.y;
+    delta.z = p1.z - p0.z;
     *out = p1;
-    n = d;
-    n.y = 0.0f;
-    normalize_vector((f32 *)&n);
-    if (n.x < 0.0f && n.z < 0.0f) {
-        rot[1] = fabsfAsm(sinfApprox(-n.x) * 57.29578f) - 180.0f;
-    } else if (n.x >= 0.0f && n.z < 0.0f) {
-        rot[1] = -fabsfAsm(sinfApprox(n.x) * 57.29578f) - 180.0f;
-    } else if (n.x < 0.0f && n.z >= 0.0f) {
-        rot[1] = -fabsfAsm(sinfApprox(-n.x) * 57.29578f);
+    unitDir = delta;
+    unitDir.y = 0.0f;
+    normalize_vector((f32 *)&unitDir);
+    if (unitDir.x < 0.0f && unitDir.z < 0.0f) {
+        rot[1] = fabsfAsm(asinfApprox(-unitDir.x) * 57.29578f) - 180.0f;
+    } else if (unitDir.x >= 0.0f && unitDir.z < 0.0f) {
+        rot[1] = -fabsfAsm(asinfApprox(unitDir.x) * 57.29578f) - 180.0f;
+    } else if (unitDir.x < 0.0f && unitDir.z >= 0.0f) {
+        rot[1] = -fabsfAsm(asinfApprox(-unitDir.x) * 57.29578f);
     } else {
-        rot[1] = fabsfAsm(sinfApprox(n.x) * 57.29578f);
+        rot[1] = fabsfAsm(asinfApprox(unitDir.x) * 57.29578f);
     }
-    buildRotationMatrixSlot1(m, -rot[1]);
-    transformVec3ByMat34(m, (f32 *)&d, (f32 *)&n);
-    n.x = 0.0f;
-    normalize_vector((f32 *)&n);
-    if (n.y < 0.0f && n.z < 0.0f) {
-        rot[0] = fabsfAsm(sinfApprox(-n.z) * 57.29578f) - 270.0f;
-    } else if (n.y >= 0.0f && n.z < 0.0f) {
-        rot[0] = -fabsfAsm(sinfApprox(-n.z) * 57.29578f) - 90.0f;
-    } else if (n.y < 0.0f && n.z >= 0.0f) {
-        rot[0] = -fabsfAsm(sinfApprox(n.z) * 57.29578f) - 270.0f;
+    buildRotationMatrixY(m, -rot[1]);
+    transformVec3ByMat34(m, (f32 *)&delta, (f32 *)&unitDir);
+    unitDir.x = 0.0f;
+    normalize_vector((f32 *)&unitDir);
+    if (unitDir.y < 0.0f && unitDir.z < 0.0f) {
+        rot[0] = fabsfAsm(asinfApprox(-unitDir.z) * 57.29578f) - 270.0f;
+    } else if (unitDir.y >= 0.0f && unitDir.z < 0.0f) {
+        rot[0] = -fabsfAsm(asinfApprox(-unitDir.z) * 57.29578f) - 90.0f;
+    } else if (unitDir.y < 0.0f && unitDir.z >= 0.0f) {
+        rot[0] = -fabsfAsm(asinfApprox(unitDir.z) * 57.29578f) - 270.0f;
     } else {
-        rot[0] = fabsfAsm(sinfApprox(n.z) * 57.29578f) - 90.0f;
+        rot[0] = fabsfAsm(asinfApprox(unitDir.z) * 57.29578f) - 90.0f;
     }
     diff = rot[1] - prevYaw;
     if (diff > 180.0f) {
@@ -75,7 +79,7 @@ void buildPositionAndCallTransformHelper(void *spline, void *offv, void *outv, v
     if (diff < -180.0f) {
         diff += 360.0f;
     }
-    diff = rot[2] + (diff * arg4);
+    diff = rot[2] + (diff * rollGain);
     rot[2] = diff * 0.9375f;
 #undef off
 #undef out
@@ -87,35 +91,35 @@ typedef struct BoundsView {
     f32 nearZ;
 } BoundsView;
 
-extern Vec3f D_main_8009FC50[8];
-extern u8 D_main_8009FCB0[12][2];
+extern Vec3f gUnitCubeCorners[8];
+extern u8 gUnitCubeEdges[12][2];
 
-u8 projectModelBoundsToScreen(BoundsView *view, void *arg1, f32 *min, f32 *max, u8 mode, s32 arg5) {
+u8 projectModelBoundsToScreen(BoundsView *view, void *modelMtx, f32 *min, f32 *max, u8 mode, s32 unused) {
     Vec3f cube[8];
     Vec3f proj;
     Mat4x3 mat;
     u8 i;
-    u8 c0;
-    u8 c1;
-    f32 *p;
-    f32 *q;
-    f32 *r;
+    u8 outcode0;
+    u8 outcode1;
+    f32 *corner;
+    f32 *edgeB;
+    f32 *edgeA;
     f32 nz;
 
-    mat3x4Multiply((f32 (*)[3])((u8 *)view + 0x2C), (f32 (*)[3])arg1, (f32 (*)[3])mat);
+    mat3x4Multiply((f32 (*)[3])((u8 *)view + 0x2C), (f32 (*)[3])modelMtx, (f32 (*)[3])mat);
     for (i = 0; i < 8; i++) {
-        cube[i][0] = D_main_8009FC50[i][0] < 0.0f ? min[0] : max[0];
-        cube[i][1] = D_main_8009FC50[i][1] < 0.0f ? min[1] : max[1];
-        cube[i][2] = D_main_8009FC50[i][2] < 0.0f ? min[2] : max[2];
-        p = cube[i];
-        transformVec3ByMat34(mat, p, p);
+        cube[i][0] = gUnitCubeCorners[i][0] < 0.0f ? min[0] : max[0];
+        cube[i][1] = gUnitCubeCorners[i][1] < 0.0f ? min[1] : max[1];
+        cube[i][2] = gUnitCubeCorners[i][2] < 0.0f ? min[2] : max[2];
+        corner = cube[i];
+        transformVec3ByMat34(mat, corner, corner);
         if (mode == 0) {
-            if (p[2] == 0.0f) {
+            if (corner[2] == 0.0f) {
                 return 1;
             }
-            proj[0] = p[0] * (1.0f / p[2]);
-            proj[1] = p[1] * (1.0f / p[2]);
-            proj[2] = p[2] * (1.0f / p[2]);
+            proj[0] = corner[0] * (1.0f / corner[2]);
+            proj[1] = corner[1] * (1.0f / corner[2]);
+            proj[2] = corner[2] * (1.0f / corner[2]);
             if (view->nearZ < proj[2] && fabsfAsm(proj[0]) < 1.0f && fabsfAsm(proj[1]) < 1.0f) {
                 return 1;
             }
@@ -124,81 +128,81 @@ u8 projectModelBoundsToScreen(BoundsView *view, void *arg1, f32 *min, f32 *max, 
         cube[i][1] *= 1.3333334f;
     }
     for (i = 0; i < 12; i++) {
-        r = cube[D_main_8009FCB0[i][0]];
-        c1 = 0;
-        c0 = 0;
-        if (r[2] <= view->nearZ && cube[D_main_8009FCB0[i][1]][2] <= view->nearZ) {
+        edgeA = cube[gUnitCubeEdges[i][0]];
+        outcode1 = 0;
+        outcode0 = 0;
+        if (edgeA[2] <= view->nearZ && cube[gUnitCubeEdges[i][1]][2] <= view->nearZ) {
             continue;
         }
-        if (r[0] < -r[2]) {
-            c0 = 1;
+        if (edgeA[0] < -edgeA[2]) {
+            outcode0 = 1;
         }
-        if (r[2] < r[0]) {
-            c0 |= 2;
+        if (edgeA[2] < edgeA[0]) {
+            outcode0 |= 2;
         }
-        if (r[1] < -r[2]) {
-            c0 |= 4;
+        if (edgeA[1] < -edgeA[2]) {
+            outcode0 |= 4;
         }
-        if (r[2] < r[1]) {
-            c0 |= 8;
+        if (edgeA[2] < edgeA[1]) {
+            outcode0 |= 8;
         }
-        q = cube[D_main_8009FCB0[i][1]];
-        if (q[0] < -q[2]) {
-            c1 = 1;
+        edgeB = cube[gUnitCubeEdges[i][1]];
+        if (edgeB[0] < -edgeB[2]) {
+            outcode1 = 1;
         }
-        if (q[2] < q[0]) {
-            c1 |= 2;
+        if (edgeB[2] < edgeB[0]) {
+            outcode1 |= 2;
         }
-        if (q[1] < -q[2]) {
-            c1 |= 4;
+        if (edgeB[1] < -edgeB[2]) {
+            outcode1 |= 4;
         }
-        if (q[2] < q[1]) {
-            c1 |= 8;
+        if (edgeB[2] < edgeB[1]) {
+            outcode1 |= 8;
         }
-        if (!(c0 & c1)) {
+        if (!(outcode0 & outcode1)) {
             return 1;
         }
     }
     return 0;
 }
 
-void applyDatItemWorldOffset(void *arg0, f32 *arg1, f32 *arg2) {
-    evalCubicSplineAtTime(arg0, 0.0f, arg2);
-    arg2[0] += arg1[0];
-    arg2[1] += arg1[1];
-    arg2[2] += arg1[2];
+void applyDatItemWorldOffset(void *spline, f32 *offset, f32 *out) {
+    evalCubicSplineAtTime(spline, 0.0f, out);
+    out[0] += offset[0];
+    out[1] += offset[1];
+    out[2] += offset[2];
 }
 
 struct UnkAnchorTransform {
     u8 pad00[8];
-    s32 unk8;
+    s32 roll;
 };
 
-void setupActorAnchorTransformType1(void *arg0, void *arg1, void *arg2, struct UnkAnchorTransform *arg3, f32 arg4) {
-    buildPositionAndCallTransformHelper(arg0, arg1, arg2, arg3, 1.0f, 1.0f, arg4);
-    arg3->unk8 = 0;
+void setupActorAnchorTransformType1(void *spline, void *offset, void *out, struct UnkAnchorTransform *rot, f32 t) {
+    placeOnSplineWithOrientation(spline, offset, out, rot, 1.0f, 1.0f, t);
+    rot->roll = 0;
 }
 
-f32 quadraticEaseInOut(f32 arg0) {
-    f32 temp_fv1;
+f32 quadraticEaseInOut(f32 t) {
+    f32 inv;
 
-    if (arg0 < 0.0f) {
-        arg0 = 0.0f;
-    } else if (arg0 > 1.0f) {
-        arg0 = 1.0f;
+    if (t < 0.0f) {
+        t = 0.0f;
+    } else if (t > 1.0f) {
+        t = 1.0f;
     }
-    if (!(arg0 <= 0.5f)) {
-        temp_fv1 = 1.0f - arg0;
-        return 1.0f - (2.0f * temp_fv1 * temp_fv1);
+    if (!(t <= 0.5f)) {
+        inv = 1.0f - t;
+        return 1.0f - (2.0f * inv * inv);
     } else {
-        return 2.0f * arg0 * arg0;
+        return 2.0f * t * t;
     }
 }
 
-void lerpVec3(Vec3f arg0, Vec3f arg1, Vec3f arg2, f32 arg3) {
-    arg0[0] = (arg1[0] * (1.0f - arg3)) + (arg2[0] * arg3);
-    arg0[1] = (arg1[1] * (1.0f - arg3)) + (arg2[1] * arg3);
-    arg0[2] = (arg1[2] * (1.0f - arg3)) + (arg2[2] * arg3);
+void lerpVec3(Vec3f out, Vec3f a, Vec3f b, f32 t) {
+    out[0] = (a[0] * (1.0f - t)) + (b[0] * t);
+    out[1] = (a[1] * (1.0f - t)) + (b[1] * t);
+    out[2] = (a[2] * (1.0f - t)) + (b[2] * t);
 }
 
 // DO NOT DELTE ME I'M REQUIRED FOR MATCHING

@@ -1,3 +1,8 @@
+// Turret NPCs (level DAT items 0x0D, 0x1E, 0x28, 0x41, 0x42): the gun turret i_gtu_hi, i_mtu_hi, the megaturret,
+// r_tur and b_ttu. TurretCtx is the per-NPC context and TurretTmpl the DAT record. npcTurretUpdate is the NPC
+// handler: it turns the top and barrel toward the target (aimTurretAtTarget), animates the barrel
+// recoil and plays the dying burst. npcTurretResetState installs the kind's fire callback
+// (fireTurretTwinLasers, fireTurretGuidedShots, fireTurretSingleLaser or fireTurretLasersOrGuidedShots).
 #include "common.h"
 #include "main/npc_cues_emitters.h"
 #include "main/streamed_voices_3d_audio.h"
@@ -19,19 +24,20 @@
 #include "main/dat_file_loading.h"
 #include "main/dat_npc_setup.h"
 
+/* struct TurretCtx as npcTurretResetState sees it (same offsets, raw template pointer). */
 struct NiObj {
     u8 pad0[0x34];
-    u8 *f34;
-    void *f38;
+    u8 *tmpl;
+    void *obj;
     u8 pad3C[0x34];
-    s16 f70;
-    s16 f72;
-    s16 f74;
+    s16 kind;
+    s16 state;
+    s16 barrel;
     u8 pad76[2];
-    f32 f78;
-    f32 f7C;
-    s32 f80;
-    s32 f84;
+    f32 turnRate;
+    f32 recoilT;
+    s32 recoil;
+    s32 timer;
 };
 
 typedef struct {
@@ -41,14 +47,14 @@ typedef struct {
 
 typedef struct {
     s16 a;
-    s16 b;
-    f32 c;
+    s16 npcTypeId;
+    f32 cueTime;
     s32 d;
     s32 e;
     f32 f;
     s8 g;
     u8 pad[0x20 - 0x15];
-} ImpactSlotArgs;
+} ImpactSlotArgs; /* message 0xA to the fired cue: npcTypeId of the shooter, cueTime in seconds */
 
 #include "npc_common.h"
 
@@ -64,15 +70,15 @@ struct TurretTmpl {
         s32 health[4];                     /* 0x6C: per difficulty */
         struct {
             s32 pad;
-            struct UnkObjectiveArgs args;  /* 0x70: objective on death */
+            struct ObjectiveCallArgs args;  /* 0x70: objective on death */
         } objective;
     } u6C;
     s32 unk88;                             /* 0x88 */
     s32 detail;                            /* 0x8C: detail level */
-    s32 unk90;                             /* 0x90: wants a fourth slot */
-    s32 unk94;                             /* 0x94: to func_mission_overlay_800EFDE0 */
-    /* 0x98: per-kind parameters. Per-difficulty values are read at [D_main_bss_80137CE4 + k] and overlap
-       the following words. Kind 1 (spawnNpcDestructionEffect): shots left at [10 + d], twin-barrel flag [11],
+    s32 wantsFourthSlot;                   /* 0x90: take slot[3] */
+    s32 unk94;                             /* 0x94: to updateActorTargetSelection */
+    /* 0x98: per-kind parameters. Per-difficulty values are read at [gMissionDifficulty + k] and overlap
+       the following words. Kind 1 (fireTurretGuidedShots): shots left at [10 + d], twin-barrel flag [11],
        slot cue flag [12], cue time in frames at [13 + d], height limit (f) [14]. */
     union {
         s32 i[0x12];
@@ -93,7 +99,7 @@ union TurretFrame {
 /* The turret NPC context (npcTurretUpdate). */
 struct TurretCtx {
     union TurretFrame frame;               /* 0x00 */
-    struct D_main_bss_801394E8_type *mesh; /* 0x30 */
+    struct MeshInstance *mesh; /* 0x30 */
     struct TurretTmpl *tmpl;               /* 0x34 */
     void *obj;                             /* 0x38 */
     struct meshdef0_inner *mat[3];         /* 0x3C: top, barrel, rohr / barrels */
@@ -118,65 +124,65 @@ struct TurretCtx {
     u8 audioActive;                        /* 0xD2 */
 };
 
-/* The object passed to the initObjectAnimSubstruct callbacks. */
+/* The object passed to the initActorGun callbacks. */
 struct TurretOwner {
     u8 pad0[4];
     struct TurretCtx *ctx;
 };
 
-extern s32 D_main_bss_80137CE4;
-extern u8 D_mission_overlay_8010A5AC[];
-extern char D_mission_overlay_800A69A0[];
+extern s32 gMissionDifficulty;
+extern u8 gTurretShotScale[];
+extern char strTurretAttachA[];
 
 
-void initNpcActorFromSpawnMessage(NiActor *arg0) {
-    struct NiObj *o = arg0->obj;
-    u8 *e;
+void npcTurretResetState(NiActor *self) {
+    struct NiObj *ctx = self->obj;
+    u8 *tmpl;
 
-    if (setNpcHealth(o->f38, o->f34 + 0x6C, o->f34) > 0) {
-        o->f72 = 0;
+    if (setNpcHealth(ctx->obj, ctx->tmpl + 0x6C, ctx->tmpl) > 0) {
+        ctx->state = 0;
     } else {
-        o->f72 = 3;
+        ctx->state = 3;
     }
-    o->f84 = 0;
-    o->f80 = 0;
-    o->f74 = 0;
-    o->f7C = 1.0f;
-    o->f78 = *(f32 *)(D_main_bss_80137CE4 * 4 + o->f34 + 0x9C);
-    initActorMotionParams((struct UnkActorMotion *)o->f38, *(f32 *)(o->f34 + D_main_bss_80137CE4 * 4 + 0x98),
-                          *(f32 *)(o->f34 + D_main_bss_80137CE4 * 4 + 0xA0),
-                          *(f32 *)(o->f34 + D_main_bss_80137CE4 * 4 + 0xA4),
-                          *(f32 *)(o->f34 + D_main_bss_80137CE4 * 4 + 0xA8));
-    setObjectDetailLevel(o->f38, *(s32 *)(o->f34 + 0x8C));
-    switch (o->f70) {
+    ctx->timer = 0;
+    ctx->recoil = 0;
+    ctx->barrel = 0;
+    ctx->recoilT = 1.0f;
+    ctx->turnRate = *(f32 *)(gMissionDifficulty * 4 + ctx->tmpl + 0x9C);
+    initActorTargeting((struct UnkActorMotion *)ctx->obj, *(f32 *)(ctx->tmpl + gMissionDifficulty * 4 + 0x98),
+                          *(f32 *)(ctx->tmpl + gMissionDifficulty * 4 + 0xA0),
+                          *(f32 *)(ctx->tmpl + gMissionDifficulty * 4 + 0xA4),
+                          *(f32 *)(ctx->tmpl + gMissionDifficulty * 4 + 0xA8));
+    setObjectDetailLevel(ctx->obj, *(s32 *)(ctx->tmpl + 0x8C));
+    switch (ctx->kind) {
         case 1:
-            e = o->f34;
-            initObjectAnimSubstruct((u8 *)o->f38, *(f32 *)(e + 0xAC), *(f32 *)(e + 0xB0), *(f32 *)(e + 0xB4),
-                                    *(f32 *)(e + 0xB8), spawnNpcDestructionEffect, 0, 5.0f, 50.0f,
-                                    *(f32 *)(D_main_bss_80137CE4 * 4 + e + 0xBC));
+            tmpl = ctx->tmpl;
+            initActorGun((u8 *)ctx->obj, *(f32 *)(tmpl + 0xAC), *(f32 *)(tmpl + 0xB0), *(f32 *)(tmpl + 0xB4),
+                                    *(f32 *)(tmpl + 0xB8), fireTurretGuidedShots, 0, 5.0f, 50.0f,
+                                    *(f32 *)(gMissionDifficulty * 4 + tmpl + 0xBC));
             break;
         case 3:
-            e = o->f34;
-            initObjectAnimSubstruct((u8 *)o->f38, *(f32 *)(e + 0xAC), *(f32 *)(e + 0xB0), *(f32 *)(e + 0xB4),
-                                    *(f32 *)(e + 0xB8), playNpcAmbientEffect, 0, 10.0f, 15.0f,
-                                    *(f32 *)(D_main_bss_80137CE4 * 4 + e + 0xBC));
+            tmpl = ctx->tmpl;
+            initActorGun((u8 *)ctx->obj, *(f32 *)(tmpl + 0xAC), *(f32 *)(tmpl + 0xB0), *(f32 *)(tmpl + 0xB4),
+                                    *(f32 *)(tmpl + 0xB8), fireTurretSingleLaser, 0, 10.0f, 15.0f,
+                                    *(f32 *)(gMissionDifficulty * 4 + tmpl + 0xBC));
             break;
         case 4:
-            e = o->f34;
-            initObjectAnimSubstruct((u8 *)o->f38, *(f32 *)(e + 0xAC), *(f32 *)(e + 0xB0), *(f32 *)(e + 0xB4),
-                                    *(f32 *)(e + 0xB8), spawnNpcImpactEffectVariant, 0, 10.0f, 50.0f,
-                                    *(f32 *)(D_main_bss_80137CE4 * 4 + e + 0xBC));
+            tmpl = ctx->tmpl;
+            initActorGun((u8 *)ctx->obj, *(f32 *)(tmpl + 0xAC), *(f32 *)(tmpl + 0xB0), *(f32 *)(tmpl + 0xB4),
+                                    *(f32 *)(tmpl + 0xB8), fireTurretLasersOrGuidedShots, 0, 10.0f, 50.0f,
+                                    *(f32 *)(gMissionDifficulty * 4 + tmpl + 0xBC));
             break;
         default:
-            e = o->f34;
-            initObjectAnimSubstruct((u8 *)o->f38, *(f32 *)(e + 0xAC), *(f32 *)(e + 0xB0), *(f32 *)(e + 0xB4),
-                                    *(f32 *)(e + 0xB8), playNpcStateChangeEffect, 0, 10.0f, 15.0f,
-                                    *(f32 *)(D_main_bss_80137CE4 * 4 + e + 0xBC));
+            tmpl = ctx->tmpl;
+            initActorGun((u8 *)ctx->obj, *(f32 *)(tmpl + 0xAC), *(f32 *)(tmpl + 0xB0), *(f32 *)(tmpl + 0xB4),
+                                    *(f32 *)(tmpl + 0xB8), fireTurretTwinLasers, 0, 10.0f, 15.0f,
+                                    *(f32 *)(gMissionDifficulty * 4 + tmpl + 0xBC));
             break;
     }
 }
 
-s32 playNpcStateChangeEffect(u8 *arg0) {
+s32 fireTurretTwinLasers(u8 *self) {
     u8 emitA[0x30];
     u8 emitB[0x30];
     u8 matrix[0x30];
@@ -186,29 +192,29 @@ s32 playNpcStateChangeEffect(u8 *arg0) {
     s32 stateB;
     u8 *npc;
 
-    npc = *(u8 **)(arg0 + 4);
-    lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
-    lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
+    npc = *(u8 **)(self + 4);
+    computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
+    computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
     generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA, 0);
     generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB, 1);
-    stateA = tickProgressChannel(*(void **)(npc + 0x38), emitA, 0, &progressA);
+    stateA = checkGunLineOfFire(*(void **)(npc + 0x38), emitA, 0, &progressA);
     if (stateA == 1) {
-        stateB = tickProgressChannel(*(void **)(npc + 0x38), emitB, 0, &progressB);
+        stateB = checkGunLineOfFire(*(void **)(npc + 0x38), emitB, 0, &progressB);
         if (stateB == stateA) {
-            triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitA, D_mission_overlay_8010A5AC, stateB, 10.0f, progressA);
-            triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitB, D_mission_overlay_8010A5AC, 0, 10.0f, progressB);
+            triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitA, gTurretShotScale, stateB, 10.0f, progressA);
+            triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitB, gTurretShotScale, 0, 10.0f, progressB);
             *(s32 *)(npc + 0x7C) = 0;
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
+            sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
         }
     }
     return 0;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_turret", D_mission_overlay_800A69A0);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_turret", strTurretAttachA);
 
-void spawnByteAnimDebrisWithParam(f32 *, u8);
+void spawnTerrainPointLightColored(f32 *, u8);
 
-s32 spawnNpcDestructionEffect(struct TurretOwner *arg0) {
+s32 fireTurretGuidedShots(struct TurretOwner *self) {
     ImpactSlotArgs args;
     Mat4x3 emitA;
     Mat4x3 emitB;
@@ -224,12 +230,12 @@ s32 spawnNpcDestructionEffect(struct TurretOwner *arg0) {
     s32 idA;
     s32 idB;
 
-    ctx = arg0->ctx;
+    ctx = self->ctx;
     tmpl = ctx->tmpl;
     if (((f32 *)getObjectMeshTransformOrLocal(ctx->obj, (u8 *)emitA))[1] > tmpl->p.f[14] * 0.25f) {
         return 0;
     }
-    shots = &tmpl->p.i[D_main_bss_80137CE4 + 10];
+    shots = &tmpl->p.i[gMissionDifficulty + 10];
     v = *shots;
     result = 0;
     if (v <= 0) {
@@ -247,36 +253,36 @@ s32 spawnNpcDestructionEffect(struct TurretOwner *arg0) {
     }
     args.a = 0;
     idB = 0xFFFF;
-    args.b = getObjectNpcTypeId(ctx->obj);
-    args.c = (f32)(D_main_bss_80137CE4 + tmpl->p.i)[13] * 0.033333335f;
+    args.npcTypeId = getObjectNpcTypeId(ctx->obj);
+    args.cueTime = (f32)(gMissionDifficulty + tmpl->p.i)[13] * 0.033333335f;
     args.d = 0;
     args.e = 0;
     args.f = -1.0f;
     args.g = 2;
-    lookupHmtTextureByName(ctx->mesh, (u8 *)"a_b", 0, emitA[0], matrix, 0);
-    lookupHmtTextureByName(ctx->mesh, (u8 *)"a_b", 1, emitB[0], matrix, 1);
+    computeAttachPointTransform(ctx->mesh, (u8 *)"a_b", 0, emitA[0], matrix, 0);
+    computeAttachPointTransform(ctx->mesh, (u8 *)"a_b", 1, emitB[0], matrix, 1);
     generatePerpEmitDirectionWithJitter(ctx->obj, emitA[0], 0);
     generatePerpEmitDirectionWithJitter(ctx->obj, emitB[0], 1);
     idA = idB;
     if (tmpl->p.i[11] == 0) {
-        if (tickProgressChannel(ctx->obj, emitA[0], 0, &progressA) == 1) {
+        if (checkGunLineOfFire(ctx->obj, emitA[0], 0, &progressA) == 1) {
             idA = triggerCueWithSlotEffect(ctx->obj, 0xB, emitA[0], NULL, 0, 5.0f, progressA);
-            spawnByteAnimDebrisWithParam(emitA[0], 0x80);
+            spawnTerrainPointLightColored(emitA[0], 0x80);
         }
-        if (tickProgressChannel(ctx->obj, emitB[0], 0, &progressB) == 1) {
+        if (checkGunLineOfFire(ctx->obj, emitB[0], 0, &progressB) == 1) {
             idB = triggerCueWithSlotEffect(ctx->obj, 0xB, emitB[0], NULL, 0, 5.0f, progressB);
-            spawnByteAnimDebrisWithParam(emitB[0], 0x80);
+            spawnTerrainPointLightColored(emitB[0], 0x80);
         }
     } else {
         ctx->barrel ^= 1;
         if (ctx->barrel != 0) {
-            if (tickProgressChannel(ctx->obj, emitA[0], 0, &progressA) == 1) {
+            if (checkGunLineOfFire(ctx->obj, emitA[0], 0, &progressA) == 1) {
                 idA = triggerCueWithSlotEffect(ctx->obj, 0xB, emitA[0], NULL, 0, 5.0f, progressA);
-                spawnByteAnimDebrisWithParam(emitA[0], 0x80);
+                spawnTerrainPointLightColored(emitA[0], 0x80);
             }
-        } else if (tickProgressChannel(ctx->obj, emitB[0], 0, &progressB) == 1) {
+        } else if (checkGunLineOfFire(ctx->obj, emitB[0], 0, &progressB) == 1) {
             idA = triggerCueWithSlotEffect(ctx->obj, 0xB, emitB[0], NULL, 0, 5.0f, progressB);
-            spawnByteAnimDebrisWithParam(emitB[0], 0x80);
+            spawnTerrainPointLightColored(emitB[0], 0x80);
         }
     }
     if (tmpl->p.i[12] != 0) {
@@ -288,13 +294,13 @@ s32 spawnNpcDestructionEffect(struct TurretOwner *arg0) {
         }
     }
     if ((u16)idA != 0xFFFF || (u16)idB != 0xFFFF) {
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 19.0f, 0.5f, 0, 0x30,
+        sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 19.0f, 0.5f, 0, 0x30,
                          0x7F, 0x28);
     }
     return result;
 }
 
-s32 spawnNpcImpactEffectVariant(u8 *arg0) {
+s32 fireTurretLasersOrGuidedShots(u8 *self) {
     u8 emitA[0x30];
     u8 emitB[0x30];
     u8 matrix[0x30];
@@ -307,69 +313,69 @@ s32 spawnNpcImpactEffectVariant(u8 *arg0) {
     s32 stateB;
     s32 idA;
     s32 idB;
-    s32 *cnt;
+    s32 *shots;
     s32 v;
 
-    npc = *(u8 **)(arg0 + 4);
+    npc = *(u8 **)(self + 4);
     tmpl = *(u8 **)(npc + 0x34);
     if (*(s32 *)(tmpl + 0xC0) == 0) {
-        lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
-        lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
         generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA, 0);
         generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB, 1);
-        stateA = tickProgressChannel(*(void **)(npc + 0x38), emitA, 0, &progressA) & 0xFF;
+        stateA = checkGunLineOfFire(*(void **)(npc + 0x38), emitA, 0, &progressA) & 0xFF;
         if (stateA != 1) {
             return 0;
         }
-        stateB = tickProgressChannel(*(void **)(npc + 0x38), emitB, 0, &progressB) & 0xFF;
+        stateB = checkGunLineOfFire(*(void **)(npc + 0x38), emitB, 0, &progressB) & 0xFF;
         if (stateB != stateA) {
             return 0;
         }
-        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitA, D_mission_overlay_8010A5AC, stateB, 10.0f, progressA);
-        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitB, D_mission_overlay_8010A5AC, 0, 10.0f, progressB);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
+        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitA, gTurretShotScale, stateB, 10.0f, progressA);
+        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitB, gTurretShotScale, 0, 10.0f, progressB);
+        sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
         return 0;
     } else {
         if (*(f32 *)(getObjectMeshTransformOrLocal(*(void **)(npc + 0x38), emitA) + 4) > *(f32 *)(tmpl + 0xD4) * 0.25f) {
             return 0;
         }
-        cnt = (s32 *)&tmpl[D_main_bss_80137CE4 * 4 + 0xC4];
-        v = *cnt;
+        shots = (s32 *)&tmpl[gMissionDifficulty * 4 + 0xC4];
+        v = *shots;
         if (v <= 0) {
             return 0;
         }
         if (*(s32 *)(tmpl + 0xC8) == 0) {
-            *cnt = v - 2;
+            *shots = v - 2;
         } else {
-            *cnt = v - 1;
+            *shots = v - 1;
         }
         args.a = 0;
         idB = 0xFFFF;
-        args.b = getObjectNpcTypeId(*(struct UnkObjectNpcOwner **)(npc + 0x38));
-        args.c = (f32)*(s32 *)&tmpl[D_main_bss_80137CE4 * 4 + 0xD0] * 0.033333335f;
+        args.npcTypeId = getObjectNpcTypeId(*(struct UnkObjectNpcOwner **)(npc + 0x38));
+        args.cueTime = (f32)*(s32 *)&tmpl[gMissionDifficulty * 4 + 0xD0] * 0.033333335f;
         args.d = 0;
         args.e = 0;
         args.f = -1.0f;
         args.g = 2;
-        lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
-        lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
         generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA, 0);
         generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB, 1);
         idA = idB;
         if (*(s32 *)(tmpl + 0xC8) == 0) {
-            if ((tickProgressChannel(*(void **)(npc + 0x38), emitA, 0, &progressA)) == 1) {
+            if ((checkGunLineOfFire(*(void **)(npc + 0x38), emitA, 0, &progressA)) == 1) {
                 idA = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitA, NULL, 0, 5.0f, progressA);
             }
-            if ((tickProgressChannel(*(void **)(npc + 0x38), emitB, 0, &progressB)) == 1) {
+            if ((checkGunLineOfFire(*(void **)(npc + 0x38), emitB, 0, &progressB)) == 1) {
                 idB = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitB, NULL, 0, 5.0f, progressB);
             }
         } else {
             *(u16 *)(npc + 0x74) ^= 1;
             if (*(u16 *)(npc + 0x74) != 0) {
-                if ((tickProgressChannel(*(void **)(npc + 0x38), emitA, 0, &progressA)) == 1) {
+                if ((checkGunLineOfFire(*(void **)(npc + 0x38), emitA, 0, &progressA)) == 1) {
                     idA = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitA, NULL, 0, 5.0f, progressA);
                 }
-            } else if ((tickProgressChannel(*(void **)(npc + 0x38), emitB, 0, &progressB)) == 1) {
+            } else if ((checkGunLineOfFire(*(void **)(npc + 0x38), emitB, 0, &progressB)) == 1) {
                 idA = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitB, NULL, 0, 5.0f, progressB);
             }
         }
@@ -382,7 +388,7 @@ s32 spawnNpcImpactEffectVariant(u8 *arg0) {
             }
         }
         if ((u16)idA != 0xFFFF || (u16)idB != 0xFFFF) {
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 19.0f, 0.5f, 0, 0x30, 0x7F, 0x28);
+            sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 19.0f, 0.5f, 0, 0x30, 0x7F, 0x28);
         }
     }
     return 0;
@@ -394,9 +400,9 @@ typedef struct {
     f32 down;
 } TurretPitchLimit;
 
-extern TurretVec3 D_mission_overlay_8010A5A0;
-extern f32 D_mission_overlay_8010A5B8[];
-extern TurretPitchLimit D_mission_overlay_8010A5CC[];
+extern TurretVec3 gTurretForwardAxis;
+extern f32 gTurretAimHeightOffsets[];
+extern TurretPitchLimit gTurretPitchLimits[];
 
 
 static inline f32 turretSignedYaw(TurretVec3 *v) {
@@ -405,10 +411,10 @@ static inline f32 turretSignedYaw(TurretVec3 *v) {
     TurretVec3 cur;
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A5A0.v, v->v) /
-                                 (vec3Length(D_mission_overlay_8010A5A0.v) * vec3Length(v->v))) *
+    angle = acosfApprox(vec3Dot(gTurretForwardAxis.v, v->v) /
+                                 (vec3Length(gTurretForwardAxis.v) * vec3Length(v->v))) *
             57.29578f;
-    ref = D_mission_overlay_8010A5A0;
+    ref = gTurretForwardAxis;
     ref.v[1] = 0.0f;
     cur = *v;
     cur.v[1] = 0.0f;
@@ -422,8 +428,8 @@ static inline f32 turretSignedYaw(TurretVec3 *v) {
 static inline f32 turretSignedPitch(TurretVec3 *v) {
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A5A0.v, v->v) /
-                                 (vec3Length(D_mission_overlay_8010A5A0.v) * vec3Length(v->v))) *
+    angle = acosfApprox(vec3Dot(gTurretForwardAxis.v, v->v) /
+                                 (vec3Length(gTurretForwardAxis.v) * vec3Length(v->v))) *
             57.29578f;
     if (v->v[1] <= 0.0f) {
         return angle;
@@ -431,7 +437,7 @@ static inline f32 turretSignedPitch(TurretVec3 *v) {
     return -angle;
 }
 
-void updateNpcOrientationFromMotion(struct TurretCtx *ctx, f32 dt) {
+void aimTurretAtTarget(struct TurretCtx *ctx, f32 dt) {
     TurretVec3 saved;
     Mat4x3 m;
     TurretVec3 dir;
@@ -440,22 +446,22 @@ void updateNpcOrientationFromMotion(struct TurretCtx *ctx, f32 dt) {
     Mat4x3 meshBuf;
     Mat4x3 m2;
     Mat4x3 inv;
-    u8 ok;
-    u8 big;
+    u8 hasLos;
+    u8 turningFast;
     f32 angle;
     f32 limit;
     f32 result;
 
     saved = ctx->frame.row[1];
-    buildRotationMatrixSlot0(m, ctx->pitch);
-    composeRotationMatrixSlot1(m, ctx->yaw + 180.0f);
+    buildRotationMatrixX(m, ctx->pitch);
+    rotateMat34Y(m, ctx->yaw + 180.0f);
     transformVec3ByMat34(m, saved.v, ctx->frame.m[1]);
-    ok = 0;
+    hasLos = 0;
     if (isPendingChildNpcActive(ctx->obj) == 1) {
-        ok = computeActorAnchorDeltaAfterLOS(ctx->obj) == 1;
+        hasLos = computeActorAnchorDeltaAfterLOS(ctx->obj) == 1;
     }
     ctx->frame.row[1] = saved;
-    if (ok == 1) {
+    if (hasLos == 1) {
         TurretVec3 axis;
         f32 quat[4];
         void *target;
@@ -463,23 +469,23 @@ void updateNpcOrientationFromMotion(struct TurretCtx *ctx, f32 dt) {
         target = getObjectMeshTransformOrLocal(ctx->obj, (u8 *)meshBuf);
         /* Two calls (cross-jumped into one): float literals in an argument register become lui immediates. */
         if (ctx->kind != 1) {
-            computeAnchorRelativePositionByDistanceRatio(ctx->frame.m[0], target, 10.0f, rel.v);
+            predictTargetLeadPosition(ctx->frame.m[0], target, 10.0f, rel.v);
         } else {
-            computeAnchorRelativePositionByDistanceRatio(ctx->frame.m[0], target, 5.0f, rel.v);
+            predictTargetLeadPosition(ctx->frame.m[0], target, 5.0f, rel.v);
         }
-        mat34CrossRowsAndCopyPos(m2, ctx->frame.m, 1.0f);
+        buildMat34FromFrame(m2, ctx->frame.m, 1.0f);
         mat3x3InverseInto(inv, m2);
         transformVec3ByMat34(inv, rel.v, local.v);
-        local.v[1] += D_mission_overlay_8010A5B8[ctx->kind] * ctx->scale;
+        local.v[1] += gTurretAimHeightOffsets[ctx->kind] * ctx->scale;
         vec3NormalizeInto(dir.v, local.v);
-        buildRotationMatrixSlot0(m2, ctx->pitch + 180.0f);
-        composeRotationMatrixSlot1(m2, ctx->yaw);
-        transformVec3ByMat34(m2, D_mission_overlay_8010A5A0.v, local.v);
-        angle = constMinusSinfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
+        buildRotationMatrixX(m2, ctx->pitch + 180.0f);
+        rotateMat34Y(m2, ctx->yaw);
+        transformVec3ByMat34(m2, gTurretForwardAxis.v, local.v);
+        angle = acosfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
         if (angle > 0.001f) {
-            big = 0;
+            turningFast = 0;
             if (angle > 10.0f) {
-                big = 1;
+                turningFast = 1;
             }
             limit = ctx->turnRate * (dt * 30.0f);
             if (limit < angle) {
@@ -493,60 +499,60 @@ void updateNpcOrientationFromMotion(struct TurretCtx *ctx, f32 dt) {
             axis.v[0] = dir.v[0];
             axis.v[2] = dir.v[2];
             angle = turretSignedYaw(&axis);
-            buildRotationMatrixSlot1(m2, -angle + 180.0f);
+            buildRotationMatrixY(m2, -angle + 180.0f);
             transformVec3ByMat34(m2, dir.v, axis.v);
             axis.v[0] = 0.0f;
             ctx->yaw = angle + 180.0f;
             result = turretSignedPitch(&axis);
             ctx->pitch = result + 180.0f;
             if (ctx->pitch > 180.0f) {
-                if (D_mission_overlay_8010A5CC[ctx->kind].up < 360.0f - ctx->pitch) {
-                    ctx->pitch = 360.0f - D_mission_overlay_8010A5CC[ctx->kind].up;
+                if (gTurretPitchLimits[ctx->kind].up < 360.0f - ctx->pitch) {
+                    ctx->pitch = 360.0f - gTurretPitchLimits[ctx->kind].up;
                 }
-            } else if (-ctx->pitch < D_mission_overlay_8010A5CC[ctx->kind].down) {
-                ctx->pitch = -D_mission_overlay_8010A5CC[ctx->kind].down;
+            } else if (-ctx->pitch < gTurretPitchLimits[ctx->kind].down) {
+                ctx->pitch = -gTurretPitchLimits[ctx->kind].down;
             }
-            if (big) {
+            if (turningFast) {
                 if (ctx->audioActive == 0) {
                     ctx->audioActive = 1;
                     ctx->soundId = 0x2000;
-                    play3DSoundEventVariant((struct Unk3DAudioNode *)ctx->audio, (struct Unk3DVecCopy *)ctx,
-                                            (struct Unk3DVecCopy *)ctx->frame.m[3], 8.0f, 0.1f, 7, 0x27, 1, 100, 0x28);
+                    sndAddEmitterEx((struct SndEmitter *)ctx->audio, (struct SndFVector *)ctx,
+                                            (struct SndFVector *)ctx->frame.m[3], 8.0f, 0.1f, 7, 0x27, 1, 100, 0x28);
                 }
                 return;
             }
         }
         if (ctx->audioActive == 1) {
             ctx->audioActive = 0;
-            factor5RemoveListNode((struct factor5_list_node *)ctx->audio);
+            sndRemoveEmitter((struct SndEmitterNode *)ctx->audio);
         }
     }
 }
 
-void setupNpcModelForState(struct TurretCtx *npc) {
+void swapTurretToDestroyedModel(struct TurretCtx *npc) {
     struct TurretTmpl *tmpl;
 
-    releaseMeshAsset(npc->mesh);
+    releaseMeshInstance(npc->mesh);
     switch (npc->kind) {
         case 2:
-            npc->mesh = walkMeshdef0List("megaturdst");
+            npc->mesh = instantiateHobObjectByName("megaturdst");
             break;
         case 3:
-            npc->mesh = walkMeshdef0List("r_tur_dst");
+            npc->mesh = instantiateHobObjectByName("r_tur_dst");
             break;
         case 4:
-            npc->mesh = walkMeshdef0List("b_ttu_dst");
+            npc->mesh = instantiateHobObjectByName("b_ttu_dst");
             break;
         default:
-            npc->mesh = walkMeshdef0List("i_gtu_hi_dst");
+            npc->mesh = instantiateHobObjectByName("i_gtu_hi_dst");
             break;
     }
     tmpl = npc->tmpl;
-    initVec4TripletFromArgs(npc->mesh->meshdef0[0].mtx, tmpl->scale[0], tmpl->scale[1], tmpl->scale[2]);
-    composeRotationMatrixSlot0(npc->mesh->meshdef0[0].mtx, tmpl->rot[0]);
-    composeRotationMatrixSlot1(npc->mesh->meshdef0[0].mtx, tmpl->rot[1]);
-    composeRotationMatrixSlot2(npc->mesh->meshdef0[0].mtx, tmpl->rot[2]);
-    addVec3At0x24(npc->mesh->meshdef0[0].mtx, npc->frame.m[0][0], npc->frame.m[0][1], npc->frame.m[0][2]);
+    buildScaleMat34(npc->mesh->meshdef0[0].mtx, tmpl->scale[0], tmpl->scale[1], tmpl->scale[2]);
+    rotateMat34X(npc->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+    rotateMat34Y(npc->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+    rotateMat34Z(npc->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+    translateMat34(npc->mesh->meshdef0[0].mtx, npc->frame.m[0][0], npc->frame.m[0][1], npc->frame.m[0][2]);
 }
 
 /* Message 4. */
@@ -574,7 +580,7 @@ struct TurretTypeMsg {
     u16 type;   /* 0x02 */
 };
 
-extern u8 D_main_bss_801399F8[];
+extern u8 gTurretFireEnabled[];
 
 /* The worker brief's abs.s helper: the target's abs.s results are not rescheduled. */
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -589,8 +595,8 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
         u8 los_;                                              \
                                                               \
         saved_ = (ctx)->frame.row[1];                         \
-        buildRotationMatrixSlot0(m_, (ctx)->pitch);           \
-        composeRotationMatrixSlot1(m_, (ctx)->yaw + 180.0f);  \
+        buildRotationMatrixX(m_, (ctx)->pitch);           \
+        rotateMat34Y(m_, (ctx)->yaw + 180.0f);  \
         transformVec3ByMat34(m_, saved_.v, (ctx)->frame.m[1]); \
         los_ = validateActorTargetLOS((ctx)->obj);            \
         (ctx)->frame.row[1] = saved_;                         \
@@ -599,30 +605,30 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 
 
 static inline void turretBoneBegin(Mat4x3 m, struct meshdef0 *bone) {
-    clearVec4QuadStruct(m);
+    setMat34Identity(m);
     if (bone->flags & 1) {
-        addVec3At0x24(m, -bone->somevector0[0], -bone->somevector0[1], -bone->somevector0[2]);
+        translateMat34(m, -bone->somevector0[0], -bone->somevector0[1], -bone->somevector0[2]);
     }
     if (bone->flags & 2) {
         applyScaleToMat3x4(m, bone->somevector1[0], bone->somevector1[1], bone->somevector1[2]);
     }
     if (bone->flags & 4) {
-        composeQuatToMat3x4(m, bone->somequat0);
+        rotateMat34ByQuat(m, bone->somequat0);
     }
 }
 
 static inline void turretBoneEnd(Mat4x3 m, struct meshdef0 *bone) {
     if ((bone->flags & 9) == 9) {
-        addVec3At0x24(m, bone->somevector2[0] + bone->somevector0[0], bone->somevector2[1] + bone->somevector0[1],
+        translateMat34(m, bone->somevector2[0] + bone->somevector0[0], bone->somevector2[1] + bone->somevector0[1],
                       bone->somevector2[2] + bone->somevector0[2]);
     } else if ((bone->flags & 9) == 8) {
-        addVec3At0x24(m, bone->somevector2[0], bone->somevector2[1], bone->somevector2[2]);
+        translateMat34(m, bone->somevector2[0], bone->somevector2[1], bone->somevector2[2]);
     } else if (bone->flags & 1) {
-        addVec3At0x24(m, bone->somevector0[0], bone->somevector0[1], bone->somevector0[2]);
+        translateMat34(m, bone->somevector0[0], bone->somevector0[1], bone->somevector0[2]);
     }
 }
 
-s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
+s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
     struct TurretCtx *ctx;
     struct TurretDrawMsg *draw;
     f32 step;
@@ -638,13 +644,13 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     s32 n;
     f32 inv;
     f32 dt;
-    f32 a;
-    f32 b;
+    f32 speed;
+    f32 size;
 
-    ctx = self->unk04;
+    ctx = self->ctx;
     switch (msg) {
     case 1:
-        tmpl = arg2;
+        tmpl = payload;
         switch (tmpl->type) {
         default:
         case 0xD:
@@ -664,7 +670,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             break;
         }
         ctx->tmpl = tmpl;
-        health = *(D_main_bss_80137CE4 + tmpl->u6C.health);
+        health = *(gMissionDifficulty + tmpl->u6C.health);
         switch (kind) {
         default:
             if (health > 0) {
@@ -702,24 +708,24 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
             break;
         }
-        ctx->mesh = walkMeshdef0List(name);
+        ctx->mesh = instantiateHobObjectByName(name);
         ctx->frame.m[0][0] = tmpl->pos[0];
         ctx->frame.m[0][1] = tmpl->pos[1];
         ctx->frame.m[0][2] = tmpl->pos[2];
-        composeEulerRotationXYZ(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+        setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
         inv = 1.0f / ctx->mesh->object_entry->afloat;
         ctx->scale = inv * tmpl->scale[0];
-        initVec4TripletFromArgs(ctx->mesh->meshdef0[0].mtx, tmpl->scale[0], tmpl->scale[1], tmpl->scale[2]);
-        composeRotationMatrixSlot0(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
-        composeRotationMatrixSlot1(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
-        composeRotationMatrixSlot2(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
-        addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
-        self->unk08 = ctx;
-        self->unk0C = (u32)ctx->mesh;
+        buildScaleMat34(ctx->mesh->meshdef0[0].mtx, tmpl->scale[0], tmpl->scale[1], tmpl->scale[2]);
+        rotateMat34X(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+        rotateMat34Y(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+        rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+        translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
+        self->frame = ctx;
+        self->mesh = (u32)ctx->mesh;
         if (health > 0) {
-            ctx->slot[0] = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-            ctx->slot[1] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 0x17 : 0x16], self);
+            ctx->slot[0] = linkNpcIntoChain(gNpcCategoryHeads[14], self);
+            ctx->slot[1] = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detail == 1 ? 0x17 : 0x16], self);
             if (kind == 0 || kind >= 3) {
                 n0 = "top_tran";
                 n1 = "barrel_t";
@@ -729,21 +735,21 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 n1 = "barrel_t";
                 n2 = "barrels";
             }
-            ctx->mat[0] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n0, (s32 *)&ctx->bone[0]);
-            ctx->mat[1] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n1, (s32 *)&ctx->bone[1]);
-            ctx->mat[2] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n2, (s32 *)&ctx->bone[2]);
-            ctx->slot[2] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 6 : 8], self);
-            if (tmpl->unk90 != 0) {
-                ctx->slot[3] = popNpcSlotFromTail(D_main_bss_80139560[tmpl->detail == 1 ? 0xD : 0xC], self);
+            ctx->mat[0] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, n0, (s32 *)&ctx->bone[0]);
+            ctx->mat[1] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, n1, (s32 *)&ctx->bone[1]);
+            ctx->mat[2] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, n2, (s32 *)&ctx->bone[2]);
+            ctx->slot[2] = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detail == 1 ? 6 : 8], self);
+            if (tmpl->wantsFourthSlot != 0) {
+                ctx->slot[3] = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detail == 1 ? 0xD : 0xC], self);
             } else {
                 ctx->slot[3] = 0xFFFF;
             }
         } else {
-            popNpcSlotFromTail(D_main_bss_80139560[10], self);
+            linkNpcIntoChain(gNpcCategoryHeads[10], self);
         }
         ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
         ctx->kind = kind;
-        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initNpcActorFromSpawnMessage, NULL);
+        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)npcTurretResetState, NULL);
         ctx->yaw = 0.0f;
         ctx->pitch = 0.0f;
         ctx->outOfRange = 0;
@@ -752,19 +758,19 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     case 2:
         if (ctx->audioActive == 1) {
             ctx->audioActive = 0;
-            factor5RemoveListNode((struct factor5_list_node *)ctx->audio);
+            sndRemoveEmitter((struct SndEmitterNode *)ctx->audio);
         }
         initActorRenderDescriptorIfUninit(ctx->obj, 0, (struct UnkActorRenderDesc *)ctx->tmpl, 0,
                                           &ctx->tmpl->u6C.objective.args);
         clearPendingAndDestroyChildNpc(&ctx->obj);
-        releaseMeshAsset(ctx->mesh);
+        releaseMeshInstance(ctx->mesh);
         return 1;
     case 3:
-        dt = *(f32 *)arg2;
+        dt = *(f32 *)payload;
         ctx->timer -= dt;
         switch (ctx->state) {
         case 0:
-            func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unk94, 6, 10.0f);
+            updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->unk94, 6, 10.0f);
             ctx->state = 1;
             break;
         case 1:
@@ -786,12 +792,12 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 k = 5;
                 break;
             }
-            if (D_main_bss_801399F8[k] == 1) {
-                func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->obj, ctx->tmpl->unk94, 6, dt);
+            if (gTurretFireEnabled[k] == 1) {
+                updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->unk94, 6, dt);
                 ctx->state = 1;
-                updateNpcOrientationFromMotion(ctx, dt);
+                aimTurretAtTarget(ctx, dt);
                 if (TURRET_AIM_HAS_LOS(ctx) != 0) {
-                    applyToObjectSubstructByFlag(ctx->obj, dt, 0.0f, 0);
+                    tickActorGun(ctx->obj, dt, 0.0f, 0);
                 }
             }
             break;
@@ -805,19 +811,19 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 pos.v[1] = ctx->frame.m[0][1] - fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f * 4.0f);
                 pos.v[2] = ctx->frame.m[0][2] + ((rand() & 0x7F) - 64.0f) / 400.0f * 4.0f;
                 spawnRandomScaleEffectDefault(&pos);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 24.0f, 0.5f, 0,
+                sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 24.0f, 0.5f, 0,
                                  0x2A, 0x7F, 0x50);
                 if (--ctx->bursts <= 0) {
                     TurretVec3 at;
                     TurretVec3 vel;
 
-                    spawnNpcType0xAFromTemplate(ctx, ctx->radius * 3.0f);
-                    spawnByteAnimDebrisDefault(ctx->frame.m[0]);
-                    play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 25.0f, 0.8f,
+                    spawnExplosionSprite(ctx, ctx->radius * 3.0f);
+                    spawnTerrainPointLight(ctx->frame.m[0]);
+                    sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 25.0f, 0.8f,
                                      0, 0x26, 0x7F, 0x5A);
                     ctx->state = 3;
-                    setupNpcModelForState(ctx);
-                    self->unk0C = 0;
+                    swapTurretToDestroyedModel(ctx);
+                    self->mesh = 0;
                     unregisterAndFreeNpcSlot(ctx->slot[0], self);
                     /* Written out: an inline random-modulo helper keeps the divisor in a register (div). */
                     if (ctx->kind != 2) {
@@ -826,7 +832,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                         n = (s16)((s16)rand() % 3) + 5;
                     }
                     for (i = 0; i < n; i++) {
-                        composeRandomRotationMatrix(at.v, vel.v, ctx->radius * 0.5f, 0x3C, 0, 0);
+                        randomDirectionInCone(at.v, vel.v, ctx->radius * 0.5f, 0x3C, 0, 0);
                         at.v[0] += ctx->frame.m[0][0];
                         at.v[1] += ctx->frame.m[0][1];
                         at.v[2] += ctx->frame.m[0][2];
@@ -835,21 +841,21 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                            force it into one register, while the target uses $f2 in one branch and $f0 in the
                            other. */
                         if (ctx->kind != 2) {
-                            a = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f);
-                            a += 12.0f;
-                            b = fabsfAsm(((rand() & 0x7F) - 64.0f) / 42.666668f);
-                            b += 2.0f;
-                            spawnDebris1Npc(&at, &vel, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
+                            speed = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f);
+                            speed += 12.0f;
+                            size = fabsfAsm(((rand() & 0x7F) - 64.0f) / 42.666668f);
+                            size += 2.0f;
+                            spawnDebris1Npc(&at, &vel, speed, size, fabsfAsm(((rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
                         } else {
-                            a = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.125f);
-                            a += 18.0f;
+                            speed = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.125f);
+                            speed += 18.0f;
                             /* The loop note keeps the 3.0f add ahead of the next rand() call (it fills that
                                call's delay slot); without it sched1 sinks the add below the call. */
                             do {
-                                b = fabsfAsm(((rand() & 0x7F) - 64.0f) / 25.6f);
-                                b += 3.0f;
+                                size = fabsfAsm(((rand() & 0x7F) - 64.0f) / 25.6f);
+                                size += 3.0f;
                             } while (0);
-                            spawnDebris1Npc(&at, &vel, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f) + 0.5f);
+                            spawnDebris1Npc(&at, &vel, speed, size, fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f) + 0.5f);
                         }
                     }
                 }
@@ -874,13 +880,13 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         if (isNpcWithinActiveReferenceRange(ctx->frame.m[0]) != 0) {
             ctx->outOfRange = 0;
         } else if (++ctx->outOfRange >= 0x15) {
-            destroyNpcSlotByIndex(self->unk16);
+            destroyNpcSlotByIndex(self->slot);
             return 1;
         }
         destroyObjectOwnedNpcSlot(ctx->obj);
         return 1;
     case 4:
-        draw = arg2;
+        draw = payload;
         if (ctx->state != 3) {
             f32 (*m)[3];
             struct meshdef0 *bone;
@@ -888,38 +894,38 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             m = ctx->mat[0]->mtx;
             bone = ctx->bone[0];
             turretBoneBegin(m, bone);
-            composeRotationMatrixSlot1(m, ctx->yaw);
+            rotateMat34Y(m, ctx->yaw);
             turretBoneEnd(m, bone);
             m = ctx->mat[1]->mtx;
             bone = ctx->bone[1];
             turretBoneBegin(m, bone);
-            composeRotationMatrixSlot0(m, ctx->pitch);
+            rotateMat34X(m, ctx->pitch);
             turretBoneEnd(m, bone);
             m = ctx->mat[2]->mtx;
             bone = ctx->bone[2];
             turretBoneBegin(m, bone);
-            addVec3At0x24(m, 0.0f, 0.0f, ctx->recoil * 4.0f);
+            translateMat34(m, 0.0f, 0.0f, ctx->recoil * 4.0f);
             turretBoneEnd(m, bone);
         }
         if (ctx->audioActive != 0) {
-            updateActive3DAudioSource((struct Unk3DAudioSource *)ctx->audio, (struct Unk3DVec *)ctx,
+            sndUpdateEmitter((struct SndEmitterUpdateView *)ctx->audio, (struct Unk3DVec *)ctx,
                                       (struct Unk3DVec *)ctx->frame.m[3], 100);
-            safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)ctx->audio), ctx->soundId);
+            sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)ctx->audio), ctx->soundId);
         }
-        addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
+        submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
         return 1;
     case 5:
         {
-            struct TurretHitMsg *hit = arg2;
+            struct TurretHitMsg *hit = payload;
 
             if (getNpcCurrentHealth(ctx->obj) > 0) {
-                extrapolateNpcPositionForCurrentMode(arg2);
-                play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->frame.m[3], 24.0f, 0.5f, 0,
+                extrapolateNpcPositionForCurrentMode(payload);
+                sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 24.0f, 0.5f, 0,
                                  0x2A, 0x7F, 0x50);
                 if (dealDamageToNpc(ctx->obj, hit->damage) <= 0) {
                     if (ctx->audioActive == 1) {
                         ctx->audioActive = 0;
-                        factor5RemoveListNode((struct factor5_list_node *)ctx->audio);
+                        sndRemoveEmitter((struct SndEmitterNode *)ctx->audio);
                     }
                     ctx->state = 2;
                     ctx->timer = 0.0f;
@@ -932,7 +938,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     if (ctx->slot[3] != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot[3], self);
                     }
-                    popNpcSlotFromTail(D_main_bss_80139560[10], self);
+                    linkNpcIntoChain(gNpcCategoryHeads[10], self);
                     {
                         struct TurretTmpl *t = ctx->tmpl;
 
@@ -952,17 +958,17 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         return 1;
     case 9:
         {
-            struct TurretSetMsg *set = arg2;
+            struct TurretSetMsg *set = payload;
 
             if (set->kind == 8 && getNpcCurrentHealth(ctx->obj) > 0) {
                 unregisterAndFreeNpcSlot(ctx->slot[1], self);
-                ctx->slot[1] = popNpcSlotFromTail(D_main_bss_80139560[set->level == 1 ? 0x17 : 0x16], self);
+                ctx->slot[1] = linkNpcIntoChain(gNpcCategoryHeads[set->level == 1 ? 0x17 : 0x16], self);
                 unregisterAndFreeNpcSlot(ctx->slot[2], self);
-                ctx->slot[2] = popNpcSlotFromTail(D_main_bss_80139560[set->level == 1 ? 7 : 9], self);
+                ctx->slot[2] = linkNpcIntoChain(gNpcCategoryHeads[set->level == 1 ? 7 : 9], self);
                 if (ctx->slot[3] != 0xFFFF) {
                     unregisterAndFreeNpcSlot(ctx->slot[3], self);
-                    if (ctx->tmpl->unk90 != 0) {
-                        ctx->slot[3] = popNpcSlotFromTail(D_main_bss_80139560[set->level == 1 ? 0xD : 0xC], self);
+                    if (ctx->tmpl->wantsFourthSlot != 0) {
+                        ctx->slot[3] = linkNpcIntoChain(gNpcCategoryHeads[set->level == 1 ? 0xD : 0xC], self);
                     }
                 }
                 setObjectDetailLevel(ctx->obj, set->level);
@@ -972,28 +978,28 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         // dispatchSlotAction5IfActive, which reads it as a 12-byte hit message (+4, +8..11 are not set by any
         // message 9 sender). No current sender delivers message 9 to a turret (audit P8-D2-1).
     case 7:
-        dispatchSlotAction5IfActive(self, arg2);
+        dispatchSlotAction5IfActive(self, payload);
         return 1;
     case 11:
-        ((struct TurretTypeMsg *)arg2)->type = ctx->tmpl->type;
+        ((struct TurretTypeMsg *)payload)->type = ctx->tmpl->type;
         return 1;
     }
     return 1;
 }
 
-s32 playNpcAmbientEffect(u8 *arg0) {
+s32 fireTurretSingleLaser(u8 *self) {
     u8 *npc;
     u8 emit[0x30];
     f32 progress;
     u8 state;
 
-    npc = *(u8 **)(arg0 + 4);
-    lookupHmtTextureByName(*(void **)(npc + 0x30), D_mission_overlay_800A69A0, 0, emit, 0, 0);
+    npc = *(u8 **)(self + 4);
+    computeAttachPointTransform(*(void **)(npc + 0x30), strTurretAttachA, 0, emit, 0, 0);
     generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emit, 0);
-    state = tickProgressChannel(*(void **)(npc + 0x38), emit, 0, &progress);
+    state = checkGunLineOfFire(*(void **)(npc + 0x38), emit, 0, &progress);
     if (state == 1) {
-        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0, emit, D_mission_overlay_8010A5AC, state, 10.0f, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 15.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
+        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0, emit, gTurretShotScale, state, 10.0f, progress);
+        sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 15.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
     }
     return 0;
 }

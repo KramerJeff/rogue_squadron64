@@ -15,12 +15,12 @@ s32   isPointXzWithinRangeOfRef(Vec3f, Vec3f);
 
 /* Definitions in main/dat_file_loading.c. */
 struct dat_file_header;
-void parseDatItemCommon(void *item, f32 *pos);
+void insertDatItemIntoGrid(void *item, f32 *pos);
 void * findDatItemInTableByName(struct dat_file_header *hdr, u32 *out, char *name);
 void lookupActivePlayerCraftGridCell(void);
 
-struct D_80130BB8_type;
+struct NpcContext;
 union DatPropMsg;
-s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *, u16, union DatPropMsg *);
+s32 npcStaticPropUpdate(struct NpcContext *, u16, union DatPropMsg *);
 
 #endif

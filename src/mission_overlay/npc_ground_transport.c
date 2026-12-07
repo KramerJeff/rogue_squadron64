@@ -1,3 +1,8 @@
+// The ground transport NPC (level dat types 0x2B reb_transport, 0x2D cargo_v01, 0x2E r_combat): it follows its
+// path, casts a shadow (CraftShadow), bobs, and aims one or two turrets at its target (aimGroundTransportTurrets,
+// updateGroundTransportTurretMatrices) that fire through the fire*TransportGun* callbacks. NpcActor is its context,
+// NpcTmpl its dat item, gGroundTransportTurretDefs / gGroundTransportShadowParams / gGroundTransportGunParams its
+// per-kind tables. Entry points: npcGroundTransportUpdate (the message handler) and resetGroundTransportSpeechTimer.
 #include "common.h"
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
@@ -38,21 +43,21 @@ struct NpcTmpl {
     f32 rot[3];                         /* 0x1C */
     f32 scale[3];                       /* 0x28 */
     u16 unk34[0x1C];                    /* 0x34 */
-    s32 unk6C;                          /* 0x6C: health */
-    struct UnkObjectiveArgs objective;  /* 0x70 */
-    s32 unk88;                          /* 0x88: destroy when out of range */
+    s32 health;                         /* 0x6C */
+    struct ObjectiveCallArgs objective;  /* 0x70 */
+    s32 destroyWhenOutOfRange;          /* 0x88 */
     s32 nameOffset;                     /* 0x8C */
     f32 unk90;                          /* 0x90 */
     f32 unk94;                          /* 0x94 */
     f32 unk98;                          /* 0x98 */
     f32 unk9C;                          /* 0x9C */
     f32 unkA0;                          /* 0xA0 */
-    f32 unkA4;                          /* 0xA4: bobbing amplitude */
-    s32 unkA8;                          /* 0xA8: detail level */
-    s32 unkAC;                          /* 0xAC: wants the fourth slot */
+    f32 bobAmplitude;                   /* 0xA4 */
+    s32 detailLevel;                    /* 0xA8 */
+    s32 wantsFourthSlot;                /* 0xAC */
     s32 unkB0;                          /* 0xB0 */
     s32 unkB4;                          /* 0xB4 */
-    u8 padB8[0xCC - 0xB8];              /* 0xB8: per-difficulty arrays */
+    u8 padB8[0xCC - 0xB8];              /* 0xB8: per-difficulty arrays (0xC0 turret turn rate, 0xDC aim weight) */
     f32 unkCC;
     f32 unkD0;
     f32 unkD4;
@@ -86,159 +91,159 @@ struct NpcNodeXform {
 
 struct NpcActor {
     union NpcFrame frame;                   /* 0x00 */
-    struct D_main_bss_801394E8_type *unk30; /* 0x30: mesh */
-    struct NpcTmpl *unk34;                  /* 0x34 */
-    void *unk38;                            /* 0x38: object */
-    u8 *unk3C[2];                           /* 0x3C: per-limb materials */
-    u8 *unk44[2];                           /* 0x44 */
-    struct NpcNodeXform *unk4C[2];          /* 0x4C */
-    struct NpcNodeXform *unk54[2];          /* 0x54 */
-    f32 unk5C;                              /* 0x5C: radius */
-    f32 unk60;                              /* 0x60: scale */
-    f32 unk64[2];                           /* 0x64: limb yaw */
-    f32 unk6C[2];                           /* 0x6C: limb pitch */
-    u16 unk74;                              /* 0x74: NPC slot ids */
-    u16 unk76;
-    u16 unk78;
-    u16 unk7A;
-    struct CraftNpcCtx *unk7C;              /* 0x7C: path */
-    f32 unk80;                              /* 0x80: bobbing phase */
-    f32 unk84;                              /* 0x84: bobbing speed */
+    struct MeshInstance *mesh;                  /* 0x30 */
+    struct NpcTmpl *tmpl;                   /* 0x34 */
+    void *object;                           /* 0x38 */
+    u8 *yawNodes[2];                        /* 0x3C: turret parts that yaw (mesh nodes) */
+    u8 *barrelNodes[2];                     /* 0x44: barrel parts that pitch and recoil */
+    struct NpcNodeXform *yawNodeDefs[2];    /* 0x4C */
+    struct NpcNodeXform *barrelNodeDefs[2]; /* 0x54 */
+    f32 radius;                             /* 0x5C */
+    f32 scale;                              /* 0x60 */
+    f32 turretYaw[2];                       /* 0x64 */
+    f32 turretPitch[2];                     /* 0x6C */
+    u16 slot74;                             /* 0x74: NPC slot ids */
+    u16 slot76;
+    u16 slot78;
+    u16 slot7A;                             /* 0xFFFF when not wanted */
+    struct CraftShadow *shadow;             /* 0x7C */
+    f32 bobPhase;                           /* 0x80 */
+    f32 bobSpeed;                           /* 0x84 */
     u8 audio[0x44];                         /* 0x88: engine audio node */
     u16 unkCC;                              /* 0xCC */
-    u8 unkCE;                               /* 0xCE: audio active */
-    u8 unkCF;                               /* 0xCF: 0 rebel transport, 1 cargo, 2 combat */
-    s8 unkD0;                               /* 0xD0: out-of-range counter */
-    u8 unkD1;                               /* 0xD1: 0 start, 1 alive, 2 destroyed */
+    u8 engineAudioActive;                   /* 0xCE */
+    u8 kind;                                /* 0xCF: 0 rebel transport, 1 cargo, 2 combat */
+    s8 outOfRangeTicks;                     /* 0xD0 */
+    u8 state;                               /* 0xD1: 0 start, 1 alive, 2 destroyed */
     s16 unkD2;
-    f32 unkD4;
+    f32 turretTurnRate;                     /* 0xD4: degrees per 1/30 s */
     f32 unkD8;
-    f32 unkDC[2];
-    f32 unkE4[2];
+    f32 recoilTime[2];                      /* 0xDC: 0 when the gun fires, back to 1 at 4 per second */
+    f32 recoilAmount[2];                    /* 0xE4: 0 -> 1 -> 0 over recoilTime */
 };
 
 struct NpcOwner {
     u8 pad0[4];
-    struct NpcActor *unk4;
+    struct NpcActor *ctx;
 };
 
 struct NpcCueDef {
-    f32 pos[3];
+    f32 scale[3]; /* shot scale (dispatchCueByCategory) */
     f32 val;
 };
 
-extern s32 D_main_bss_80137CE4;
-extern char D_mission_overlay_800A7E28[];
-extern struct NpcCueDef D_mission_overlay_8010A9C4[];
-extern struct NpcCueDef D_mission_overlay_8010A9F4;
+extern s32 gMissionDifficulty;
+extern char strTransportAttachPointA[];
+extern struct NpcCueDef gGroundTransportGunParams[];
+extern struct NpcCueDef gCombatTransportTwinGunParams;
 
-struct Unk3DAudioNode;
-struct Unk3DVecCopy;
+struct SndEmitter;
+struct SndFVector;
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", D_mission_overlay_800A7DE0);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strRohrTr2Node);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", D_mission_overlay_800A7DEC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strBarrelTNode);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", D_mission_overlay_800A7DF8);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strTopTr2Node);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", D_mission_overlay_800A7E00);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strRohrTraNode);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", D_mission_overlay_800A7E0C);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strTopTranNode);
 
-extern f32 D_mission_overlay_8010AA00;
-s32 npcTickEffectChannelC(struct NpcOwner *arg0, s32 arg1);
-s32 npcTickEffectChannelD(struct NpcOwner *arg0, s32 arg1);
-s32 npcTickEffectChannelE(struct NpcOwner *arg0, s32 arg1);
-s32 playAttachmentMaterialFadeSound(struct NpcOwner *arg0, s32 arg1);
+extern f32 gCombatTransportTwinGunParamsVal;
+s32 fireRebelTransportGun(struct NpcOwner *owner, s32 channel);
+s32 fireCargoTransportGun(struct NpcOwner *owner, s32 channel);
+s32 fireCombatTransportTwinGuns(struct NpcOwner *owner, s32 channel);
+s32 fireCombatTransportGun(struct NpcOwner *owner, s32 channel);
 
-void npcInitFullModel(struct NpcOwner *arg0) {
-    struct NpcActor *actor = arg0->unk4;
-    struct NpcTmpl *tmpl = actor->unk34;
+void initGroundTransportObject(struct NpcOwner *owner) {
+    struct NpcActor *actor = owner->ctx;
+    struct NpcTmpl *tmpl = actor->tmpl;
     s32 j;
     s32 i;
 
-    actor->unkD1 = 0;
+    actor->state = 0;
     for (j = 0; j < 2; j++) {
-        actor->unk64[j] = 0;
-        actor->unk6C[j] = 0;
-        actor->unkDC[j] = 1.0f;
-        actor->unkE4[j] = 0;
+        actor->turretYaw[j] = 0;
+        actor->turretPitch[j] = 0;
+        actor->recoilTime[j] = 1.0f;
+        actor->recoilAmount[j] = 0;
     }
     actor->unkD2 = 0;
-    actor->unkD8 = actor->unk34->unk90;
-    setNpcHealth(actor->unk38, &actor->unk34->unk6C, actor->unk34);
-    setObjectDetailLevel(actor->unk38, actor->unk34->unkA8);
-    i = D_main_bss_80137CE4;
-    actor->unkD4 = ((f32 *)(i + (s32 *)actor->unk34))[0xC0 / 4];
-    initActorMotionParams(actor->unk38, (i + (f32 *)actor->unk34)[0xB8 / 4], (i + (f32 *)actor->unk34)[0xBC / 4],
-                          (i + (f32 *)actor->unk34)[0xC4 / 4], ((f32 *)(i + (s32 *)actor->unk34))[0xC8 / 4]);
-    switch (actor->unkCF) {
+    actor->unkD8 = actor->tmpl->unk90;
+    setNpcHealth(actor->object, &actor->tmpl->health, actor->tmpl);
+    setObjectDetailLevel(actor->object, actor->tmpl->detailLevel);
+    i = gMissionDifficulty;
+    actor->turretTurnRate = ((f32 *)(i + (s32 *)actor->tmpl))[0xC0 / 4];
+    initActorTargeting(actor->object, (i + (f32 *)actor->tmpl)[0xB8 / 4], (i + (f32 *)actor->tmpl)[0xBC / 4],
+                          (i + (f32 *)actor->tmpl)[0xC4 / 4], ((f32 *)(i + (s32 *)actor->tmpl))[0xC8 / 4]);
+    switch (actor->kind) {
     case 0:
-        initObjectAnimSubstruct(actor->unk38, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
-                                npcTickEffectChannelC, 0, D_mission_overlay_8010A9C4[actor->unkCF].val, 15.0f, 0);
+        initActorGun(actor->object, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+                                fireRebelTransportGun, 0, gGroundTransportGunParams[actor->kind].val, 15.0f, 0);
         break;
     case 1:
-        initObjectAnimSubstruct(actor->unk38, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
-                                npcTickEffectChannelD, 0, D_mission_overlay_8010A9C4[actor->unkCF].val, 15.0f, 0);
+        initActorGun(actor->object, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+                                fireCargoTransportGun, 0, gGroundTransportGunParams[actor->kind].val, 15.0f, 0);
         break;
     case 2:
-        initObjectAnimSubstruct(actor->unk38, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
-                                playAttachmentMaterialFadeSound, 0, D_mission_overlay_8010A9C4[actor->unkCF].val,
+        initActorGun(actor->object, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+                                fireCombatTransportGun, 0, gGroundTransportGunParams[actor->kind].val,
                                 15.0f, 0);
-        initObjectAnimSubstruct(actor->unk38, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
-                                npcTickEffectChannelE, 1, D_mission_overlay_8010AA00, 15.0f, 0);
+        initActorGun(actor->object, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+                                fireCombatTransportTwinGuns, 1, gCombatTransportTwinGunParamsVal, 15.0f, 0);
         break;
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", D_mission_overlay_800A7E28);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strTransportAttachPointA);
 
-s32 npcTickEffectChannelC(struct NpcOwner *arg0, s32 arg1) {
-    struct NpcActor *actor = arg0->unk4;
+s32 fireRebelTransportGun(struct NpcOwner *owner, s32 channel) {
+    struct NpcActor *actor = owner->ctx;
     u8 buf[0x30];
     f32 progress;
     f32 weight;
     u8 hit;
 
-    lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A7E28, 0, buf, 0, 0);
-    weight = (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xDC / 4];
+    computeAttachPointTransform(actor->mesh, strTransportAttachPointA, 0, buf, 0, 0);
+    weight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
     if (weight != 0.0f) {
-        resolveNpcAttachmentPos(actor->unk38, buf, D_mission_overlay_8010A9C4[actor->unkCF].val, weight);
+        resolveNpcAttachmentPos(actor->object, buf, gGroundTransportGunParams[actor->kind].val, weight);
     }
-    hit = tickProgressChannel(actor->unk38, buf, 0, &progress);
+    hit = checkGunLineOfFire(actor->object, buf, 0, &progress);
     if (hit == 1) {
-        actor->unkDC[0] = 0.0f;
-        triggerCueWithSlotEffect(actor->unk38, 0, buf, D_mission_overlay_8010A9C4[actor->unkCF].pos, hit,
-                                 D_mission_overlay_8010A9C4[actor->unkCF].val, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 18.0f, 0.5f, 0, 0x48, 0x6E, 0x28);
+        actor->recoilTime[0] = 0.0f;
+        triggerCueWithSlotEffect(actor->object, 0, buf, gGroundTransportGunParams[actor->kind].scale, hit,
+                                 gGroundTransportGunParams[actor->kind].val, progress);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 18.0f, 0.5f, 0, 0x48, 0x6E, 0x28);
     }
     return 0;
 }
 
-s32 npcTickEffectChannelD(struct NpcOwner *arg0, s32 arg1) {
-    struct NpcActor *actor = arg0->unk4;
+s32 fireCargoTransportGun(struct NpcOwner *owner, s32 channel) {
+    struct NpcActor *actor = owner->ctx;
     u8 buf[0x30];
     f32 progress;
     f32 weight;
     u8 hit;
 
-    lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A7E28, 0, buf, 0, 0);
-    weight = (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xDC / 4];
+    computeAttachPointTransform(actor->mesh, strTransportAttachPointA, 0, buf, 0, 0);
+    weight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
     if (weight != 0.0f) {
-        resolveNpcAttachmentPos(actor->unk38, buf, D_mission_overlay_8010A9C4[actor->unkCF].val, weight);
+        resolveNpcAttachmentPos(actor->object, buf, gGroundTransportGunParams[actor->kind].val, weight);
     }
-    hit = tickProgressChannel(actor->unk38, buf, 0, &progress);
+    hit = checkGunLineOfFire(actor->object, buf, 0, &progress);
     if (hit == 1) {
-        actor->unkDC[0] = 0.0f;
-        triggerCueWithSlotEffect(actor->unk38, 2, buf, D_mission_overlay_8010A9C4[actor->unkCF].pos, hit,
-                                 D_mission_overlay_8010A9C4[actor->unkCF].val, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 18.0f, 0.4f, 0, 0x48, 0x6E, 0x28);
+        actor->recoilTime[0] = 0.0f;
+        triggerCueWithSlotEffect(actor->object, 2, buf, gGroundTransportGunParams[actor->kind].scale, hit,
+                                 gGroundTransportGunParams[actor->kind].val, progress);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 18.0f, 0.4f, 0, 0x48, 0x6E, 0x28);
     }
     return 0;
 }
 
-s32 npcTickEffectChannelE(struct NpcOwner *arg0, s32 arg1) {
-    struct NpcActor *actor = arg0->unk4;
+s32 fireCombatTransportTwinGuns(struct NpcOwner *owner, s32 channel) {
+    struct NpcActor *actor = owner->ctx;
     u8 buf0[0x30];
     u8 buf1[0x30];
     u8 mtx[0x30];
@@ -246,69 +251,69 @@ s32 npcTickEffectChannelE(struct NpcOwner *arg0, s32 arg1) {
     f32 weight;
     u8 hit;
 
-    lookupHmtTextureByName(actor->unk30, "a_b", 0, buf0, mtx, 0);
-    lookupHmtTextureByName(actor->unk30, "a_b", 1, buf1, mtx, 1);
-    weight = (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xDC / 4];
+    computeAttachPointTransform(actor->mesh, "a_b", 0, buf0, mtx, 0);
+    computeAttachPointTransform(actor->mesh, "a_b", 1, buf1, mtx, 1);
+    weight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
     if (weight != 0.0f) {
-        resolveNpcAttachmentPos(actor->unk38, buf0, D_mission_overlay_8010A9F4.val, weight);
-        resolveNpcAttachmentPos(actor->unk38, buf1, D_mission_overlay_8010A9F4.val, weight);
+        resolveNpcAttachmentPos(actor->object, buf0, gCombatTransportTwinGunParams.val, weight);
+        resolveNpcAttachmentPos(actor->object, buf1, gCombatTransportTwinGunParams.val, weight);
     }
-    hit = tickProgressChannel(actor->unk38, buf0, 1, &progress);
+    hit = checkGunLineOfFire(actor->object, buf0, 1, &progress);
     if (hit == 1) {
-        actor->unkDC[1] = 0.0f;
-        triggerCueWithSlotEffect(actor->unk38, 0, buf0, D_mission_overlay_8010A9F4.pos, hit,
-                                 D_mission_overlay_8010A9F4.val, progress);
-        triggerCueWithSlotEffect(actor->unk38, 0, buf1, D_mission_overlay_8010A9F4.pos, 0,
-                                 D_mission_overlay_8010A9F4.val, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 18.0f, 0.3f, 0, 0x1D, 0x78, 0x28);
+        actor->recoilTime[1] = 0.0f;
+        triggerCueWithSlotEffect(actor->object, 0, buf0, gCombatTransportTwinGunParams.scale, hit,
+                                 gCombatTransportTwinGunParams.val, progress);
+        triggerCueWithSlotEffect(actor->object, 0, buf1, gCombatTransportTwinGunParams.scale, 0,
+                                 gCombatTransportTwinGunParams.val, progress);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 18.0f, 0.3f, 0, 0x1D, 0x78, 0x28);
     }
     return 0;
 }
 
-s32 playAttachmentMaterialFadeSound(struct NpcOwner *arg0, s32 arg1) {
-    struct NpcActor *actor = arg0->unk4;
+s32 fireCombatTransportGun(struct NpcOwner *owner, s32 channel) {
+    struct NpcActor *actor = owner->ctx;
     u8 buf[0x30];
     f32 progress;
     f32 weight;
     u8 hit;
 
-    lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A7E28, 0, buf, 0, 0);
-    weight = (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xDC / 4];
+    computeAttachPointTransform(actor->mesh, strTransportAttachPointA, 0, buf, 0, 0);
+    weight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
     if (weight != 0.0f) {
-        resolveNpcAttachmentPos(actor->unk38, buf, D_mission_overlay_8010A9C4[actor->unkCF].val, weight);
+        resolveNpcAttachmentPos(actor->object, buf, gGroundTransportGunParams[actor->kind].val, weight);
     }
-    hit = tickProgressChannel(actor->unk38, buf, 0, &progress);
+    hit = checkGunLineOfFire(actor->object, buf, 0, &progress);
     if (hit == 1) {
-        actor->unkDC[0] = 0.0f;
-        triggerCueWithSlotEffect(actor->unk38, 0, buf, D_mission_overlay_8010A9C4[actor->unkCF].pos, hit,
-                                 D_mission_overlay_8010A9C4[actor->unkCF].val, progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 19.0f, 0.5f, 0, 0x48, 0x78, 0x28);
+        actor->recoilTime[0] = 0.0f;
+        triggerCueWithSlotEffect(actor->object, 0, buf, gGroundTransportGunParams[actor->kind].scale, hit,
+                                 gGroundTransportGunParams[actor->kind].val, progress);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 19.0f, 0.5f, 0, 0x48, 0x78, 0x28);
     }
     return 0;
 }
 
 
-void transformCraftDualAnchorsAndApplyMotion(struct NpcActor *actor, f32 dt) {
+void fireGroundTransportGunsWhenVisible(struct NpcActor *actor, f32 dt) {
     s32 i;
     NpcMat saved;
     NpcMat mtx;
 
     for (i = 0; i < 2; i++) {
-        if (isPendingChildNpcActive(actor->unk38) != 1) {
+        if (isPendingChildNpcActive(actor->object) != 1) {
             continue;
         }
         saved = actor->frame.mat;
-        buildRotationMatrixSlot0(&mtx, actor->unk6C[i]);
-        composeRotationMatrixSlot1((f32 (*)[3])&mtx, actor->unk64[i]);
+        buildRotationMatrixX(&mtx, actor->turretPitch[i]);
+        rotateMat34Y((f32 (*)[3])&mtx, actor->turretYaw[i]);
         transformVec3ByMat34(&mtx, saved.m[1], actor->frame.m[1]);
         transformVec3ByMat34(&mtx, saved.m[2], actor->frame.m[2]);
-        if (validateActorTargetLOS(actor->unk38) == 1) {
+        if (validateActorTargetLOS(actor->object) == 1) {
             switch (i) {
             case 0:
-                applyToObjectSubstructByFlag(actor->unk38, dt, 0, 0);
+                tickActorGun(actor->object, dt, 0, 0);
                 break;
             case 1:
-                applyToObjectSubstructByFlag(actor->unk38, dt, 0, 1);
+                tickActorGun(actor->object, dt, 0, 1);
                 break;
             }
         }
@@ -316,34 +321,34 @@ void transformCraftDualAnchorsAndApplyMotion(struct NpcActor *actor, f32 dt) {
     }
 }
 
-/* Per-kind limb table (D_mission_overlay_8010AA04, stride 0x50). */
-struct NpcBobDef {
-    char *unk00[2];   /* 0x00: material names, limb part 1 */
-    char *unk08[2];   /* 0x08: material names, limb part 2 */
-    NpcVec3 unk10[2];
-    f32 unk28[2];
-    f32 unk30[2];
-    f32 unk38[2];
-    f32 unk40[2];
-    f32 unk48[2];
+/* Per-kind turret table (gGroundTransportTurretDefs, stride 0x50). */
+struct NpcTurretDef {
+    char *yawNodeNames[2];    /* 0x00: mesh node names of the parts that yaw */
+    char *barrelNodeNames[2]; /* 0x08: of the barrels (pitch, recoil) */
+    NpcVec3 aimOffset[2];     /* 0x10: added to the target position, times the scale */
+    f32 yawMax[2];            /* 0x28: degrees */
+    f32 yawMin[2];
+    f32 pitchMax[2];
+    f32 pitchMin[2];
+    f32 recoilDistance[2];    /* 0x48 */
 };
 
 struct NpcObjState {
-    u8 node[0x44];       /* 0x00: audio node */
+    u8 node[0x44];       /* 0x00: turret motor audio node */
     u16 unk44;           /* 0x44 */
-    u8 unk46;            /* 0x46: audio active */
-    struct DatNode dat;  /* 0x48 */
+    u8 turretAudioActive; /* 0x46 */
+    struct GlowNode dat;  /* 0x48 */
 };
 
 struct NpcObj {
     u8 pad0[0x1A8];
-    struct NpcObjState *unk1A8;
+    struct NpcObjState *objState;
 };
 
-extern struct NpcBobDef D_mission_overlay_8010AA04[];
-extern NpcVec3 D_mission_overlay_8010A964;
+extern struct NpcTurretDef gGroundTransportTurretDefs[];
+extern NpcVec3 gGroundTransportForwardAxis;
 
-/* The yaw/pitch helpers of tickCraftSplineOrientation (0E0790) and its 0E5080 variant. The yaw inline's locals are
+/* The yaw/pitch helpers of aimTrainEngineGuns (0E0790) and its 0E5080 variant. The yaw inline's locals are
    one stack chunk, so the second branch's locals reuse the first branch's slots. */
 static inline f32 npcSignedYaw(NpcVec3 *v) {
     NpcVec3 cross;
@@ -351,10 +356,10 @@ static inline f32 npcSignedYaw(NpcVec3 *v) {
     NpcVec3 cur;
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A964.v, v->v) /
-                                 (vec3Length(D_mission_overlay_8010A964.v) * vec3Length(v->v))) *
+    angle = acosfApprox(vec3Dot(gGroundTransportForwardAxis.v, v->v) /
+                                 (vec3Length(gGroundTransportForwardAxis.v) * vec3Length(v->v))) *
             57.29578f;
-    ref = D_mission_overlay_8010A964;
+    ref = gGroundTransportForwardAxis;
     ref.v[1] = 0.0f;
     cur = *v;
     cur.v[1] = 0.0f;
@@ -368,8 +373,8 @@ static inline f32 npcSignedYaw(NpcVec3 *v) {
 static inline f32 npcSignedPitch(NpcVec3 *v) {
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A964.v, v->v) /
-                                 (vec3Length(D_mission_overlay_8010A964.v) * vec3Length(v->v))) *
+    angle = acosfApprox(vec3Dot(gGroundTransportForwardAxis.v, v->v) /
+                                 (vec3Length(gGroundTransportForwardAxis.v) * vec3Length(v->v))) *
             57.29578f;
     if (v->v[1] <= 0.0f) {
         return angle;
@@ -377,9 +382,9 @@ static inline f32 npcSignedPitch(NpcVec3 *v) {
     return -angle;
 }
 
-#define BOB_DEF (D_mission_overlay_8010AA04[actor->unkCF])
+#define TURRET_DEF (gGroundTransportTurretDefs[actor->kind])
 
-void tickEnemyCraftWithDestruction(struct NpcActor *actor, f32 dt) {
+void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
     NpcMat m;
     NpcMat inv;
     NpcVec3 dir;
@@ -388,35 +393,35 @@ void tickEnemyCraftWithDestruction(struct NpcActor *actor, f32 dt) {
     struct NpcObjState *st;
     f32 *mesh;
     s32 i;
-    u8 big;
+    u8 startMotorSound;
     f32 angle;
     f32 limit;
 
     for (i = 0; i < 2; i++) {
-        if (isPendingChildNpcActive(actor->unk38) == 1 && computeActorAnchorDeltaAfterLOS(actor->unk38) == 1) {
+        if (isPendingChildNpcActive(actor->object) == 1 && computeActorAnchorDeltaAfterLOS(actor->object) == 1) {
             NpcVec3 axis;
             f32 quat[4];
 
-            mesh = getObjectMeshTransformOrLocal(actor->unk38, meshBuf);
-            mat34CrossRowsAndCopyPos(&m, actor, 1.0f);
+            mesh = getObjectMeshTransformOrLocal(actor->object, meshBuf);
+            buildMat34FromFrame(&m, actor, 1.0f);
             mat3x3InverseInto(inv.m, m.m);
             transformVec3ByMat34(&inv, mesh, local.v);
-            local.v[0] += BOB_DEF.unk10[i].v[0] * actor->unk60;
-            local.v[1] += BOB_DEF.unk10[i].v[1] * actor->unk60;
-            local.v[2] += BOB_DEF.unk10[i].v[2] * actor->unk60;
+            local.v[0] += TURRET_DEF.aimOffset[i].v[0] * actor->scale;
+            local.v[1] += TURRET_DEF.aimOffset[i].v[1] * actor->scale;
+            local.v[2] += TURRET_DEF.aimOffset[i].v[2] * actor->scale;
             vec3NormalizeInto(dir.v, local.v);
-            buildRotationMatrixSlot0(m.m, actor->unk6C[i]);
-            composeRotationMatrixSlot1(m.m, actor->unk64[i]);
-            transformVec3ByMat34(&m, D_mission_overlay_8010A964.v, local.v);
-            angle = constMinusSinfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
+            buildRotationMatrixX(m.m, actor->turretPitch[i]);
+            rotateMat34Y(m.m, actor->turretYaw[i]);
+            transformVec3ByMat34(&m, gGroundTransportForwardAxis.v, local.v);
+            angle = acosfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
             /* if/else with the stop-sound code in each branch (cross-jumping merges them): a goto to a shared
                label keeps this block's locals from being freed, and the frame grows by 0x20. */
             if (angle > 0.001f) {
-                big = 0;
+                startMotorSound = 0;
                 if (angle > 10.0f) {
-                    big = 1;
+                    startMotorSound = 1;
                 }
-                limit = actor->unkD4 * (dt * 30.0f);
+                limit = actor->turretTurnRate * (dt * 30.0f);
                 if (limit < angle) {
                     angle = limit;
                 }
@@ -428,51 +433,51 @@ void tickEnemyCraftWithDestruction(struct NpcActor *actor, f32 dt) {
                 axis.v[0] = dir.v[0];
                 axis.v[2] = dir.v[2];
                 angle = npcSignedYaw(&axis);
-                buildRotationMatrixSlot1(m.m, -angle);
+                buildRotationMatrixY(m.m, -angle);
                 transformVec3ByMat34(&m, dir.v, axis.v);
                 axis.v[0] = 0.0f;
-                actor->unk64[i] = angle;
-                actor->unk6C[i] = npcSignedPitch(&axis);
-                if (BOB_DEF.unk28[i] < actor->unk64[i]) {
-                    actor->unk64[i] = BOB_DEF.unk28[i];
-                    big = 0;
-                } else if (actor->unk64[i] < BOB_DEF.unk30[i]) {
-                    actor->unk64[i] = BOB_DEF.unk30[i];
-                    big = 0;
+                actor->turretYaw[i] = angle;
+                actor->turretPitch[i] = npcSignedPitch(&axis);
+                if (TURRET_DEF.yawMax[i] < actor->turretYaw[i]) {
+                    actor->turretYaw[i] = TURRET_DEF.yawMax[i];
+                    startMotorSound = 0;
+                } else if (actor->turretYaw[i] < TURRET_DEF.yawMin[i]) {
+                    actor->turretYaw[i] = TURRET_DEF.yawMin[i];
+                    startMotorSound = 0;
                 }
-                if (BOB_DEF.unk38[i] < actor->unk6C[i]) {
-                    actor->unk6C[i] = BOB_DEF.unk38[i];
-                    big = 0;
-                } else if (actor->unk6C[i] < BOB_DEF.unk40[i]) {
-                    actor->unk6C[i] = BOB_DEF.unk40[i];
-                    big = 0;
+                if (TURRET_DEF.pitchMax[i] < actor->turretPitch[i]) {
+                    actor->turretPitch[i] = TURRET_DEF.pitchMax[i];
+                    startMotorSound = 0;
+                } else if (actor->turretPitch[i] < TURRET_DEF.pitchMin[i]) {
+                    actor->turretPitch[i] = TURRET_DEF.pitchMin[i];
+                    startMotorSound = 0;
                 }
-                if (big) {
-                    st = ((struct NpcObj *)actor->unk38)->unk1A8;
-                    if (st->unk46 == 0) {
-                        st->unk46 = 1;
+                if (startMotorSound) {
+                    st = ((struct NpcObj *)actor->object)->objState;
+                    if (st->turretAudioActive == 0) {
+                        st->turretAudioActive = 1;
                         st->unk44 = 0x2000;
-                        switch (actor->unkCF) {
+                        switch (actor->kind) {
                         case 0:
-                            play3DSoundEventVariant((struct Unk3DAudioNode *)st, (struct Unk3DVecCopy *)actor,
-                                                    (struct Unk3DVecCopy *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
+                            sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
+                                                    (struct SndFVector *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
                             break;
                         case 1:
-                            play3DSoundEventVariant((struct Unk3DAudioNode *)st, (struct Unk3DVecCopy *)actor,
-                                                    (struct Unk3DVecCopy *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
+                            sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
+                                                    (struct SndFVector *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
                             break;
                         case 2:
-                            play3DSoundEventVariant((struct Unk3DAudioNode *)st, (struct Unk3DVecCopy *)actor,
-                                                    (struct Unk3DVecCopy *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
+                            sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
+                                                    (struct SndFVector *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
                             break;
                         }
                     }
                 }
             } else {
-                st = ((struct NpcObj *)actor->unk38)->unk1A8;
-                if (st->unk46 == 1) {
-                    st->unk46 = 0;
-                    factor5RemoveListNode((void *)st);
+                st = ((struct NpcObj *)actor->object)->objState;
+                if (st->turretAudioActive == 1) {
+                    st->turretAudioActive = 0;
+                    sndRemoveEmitter((void *)st);
                 }
             }
         } else {
@@ -482,37 +487,37 @@ void tickEnemyCraftWithDestruction(struct NpcActor *actor, f32 dt) {
             NpcVec3 flat;
             f32 quat2[4];
 
-            buildRotationMatrixSlot0(m2.m, actor->unk6C[i]);
-            composeRotationMatrixSlot1(m2.m, actor->unk64[i]);
-            transformVec3ByMat34(&m2, D_mission_overlay_8010A964.v, tvec.v);
-            angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A964.v, tvec.v)) * 57.29578f;
+            buildRotationMatrixX(m2.m, actor->turretPitch[i]);
+            rotateMat34Y(m2.m, actor->turretYaw[i]);
+            transformVec3ByMat34(&m2, gGroundTransportForwardAxis.v, tvec.v);
+            angle = acosfApprox(vec3Dot(gGroundTransportForwardAxis.v, tvec.v)) * 57.29578f;
             if (angle > 0.001f) {
                 if (angle > 10.0f) {
-                    st = ((struct NpcObj *)actor->unk38)->unk1A8;
-                    if (st->unk46 == 0) {
-                        st->unk46 = 1;
+                    st = ((struct NpcObj *)actor->object)->objState;
+                    if (st->turretAudioActive == 0) {
+                        st->turretAudioActive = 1;
                         st->unk44 = 0x2000;
-                        switch (actor->unkCF) {
+                        switch (actor->kind) {
                         case 0:
-                            play3DSoundEventVariant((struct Unk3DAudioNode *)st, (struct Unk3DVecCopy *)actor,
-                                                    (struct Unk3DVecCopy *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
+                            sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
+                                                    (struct SndFVector *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
                             break;
                         case 1:
-                            play3DSoundEventVariant((struct Unk3DAudioNode *)st, (struct Unk3DVecCopy *)actor,
-                                                    (struct Unk3DVecCopy *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
+                            sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
+                                                    (struct SndFVector *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
                             break;
                         case 2:
-                            play3DSoundEventVariant((struct Unk3DAudioNode *)st, (struct Unk3DVecCopy *)actor,
-                                                    (struct Unk3DVecCopy *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
+                            sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
+                                                    (struct SndFVector *)actor->frame.m[3], 8.0f, 0.1f, 7, 0x4B, 1, 0x7F, 0x28);
                             break;
                         }
                     }
                 }
-                limit = actor->unkD4 * (dt * 30.0f);
+                limit = actor->turretTurnRate * (dt * 30.0f);
                 if (limit < angle) {
                     angle = limit;
                 }
-                vec3Cross(flat.v, tvec.v, D_mission_overlay_8010A964.v);
+                vec3Cross(flat.v, tvec.v, gGroundTransportForwardAxis.v);
                 normalize_vector(flat.v);
                 quatFromAxisAngle(quat2, flat.v, angle);
                 rotateVec3ByQuat(quat2, tvec.v, rotated.v);
@@ -520,91 +525,91 @@ void tickEnemyCraftWithDestruction(struct NpcActor *actor, f32 dt) {
                 flat.v[0] = rotated.v[0];
                 flat.v[2] = rotated.v[2];
                 angle = npcSignedYaw(&flat);
-                buildRotationMatrixSlot1(m2.m, -angle);
+                buildRotationMatrixY(m2.m, -angle);
                 transformVec3ByMat34(&m2, rotated.v, flat.v);
                 flat.v[0] = 0.0f;
-                actor->unk64[i] = angle;
-                actor->unk6C[i] = npcSignedPitch(&flat);
+                actor->turretYaw[i] = angle;
+                actor->turretPitch[i] = npcSignedPitch(&flat);
             } else {
-                st = ((struct NpcObj *)actor->unk38)->unk1A8;
-                if (st->unk46 == 1) {
-                    st->unk46 = 0;
-                    factor5RemoveListNode((void *)st);
+                st = ((struct NpcObj *)actor->object)->objState;
+                if (st->turretAudioActive == 1) {
+                    st->turretAudioActive = 0;
+                    sndRemoveEmitter((void *)st);
                 }
             }
         }
     }
 }
 
-#undef BOB_DEF
+#undef TURRET_DEF
 
-void func_mission_overlay_800DE4EC(struct NpcActor *actor, f32 dt) {
+void updateGroundTransportTurretMatrices(struct NpcActor *actor, f32 dt) {
     f32 (*mtx)[3];
     struct NpcNodeXform *node;
     s32 i;
 
     for (i = 0; i < 2; i++) {
-        if (actor->unk3C[i] != NULL) {
-            mtx = (f32 (*)[3])(actor->unk3C[i] + 0x1C);
-            node = actor->unk4C[i];
-            clearVec4QuadStruct(mtx);
+        if (actor->yawNodes[i] != NULL) {
+            mtx = (f32 (*)[3])(actor->yawNodes[i] + 0x1C);
+            node = actor->yawNodeDefs[i];
+            setMat34Identity(mtx);
             if (node->flags & 1) {
-                addVec3At0x24(mtx, -node->pivot[0], -node->pivot[1], -node->pivot[2]);
+                translateMat34(mtx, -node->pivot[0], -node->pivot[1], -node->pivot[2]);
             }
             if (node->flags & 2) {
                 applyScaleToMat3x4(mtx, node->scale[0], node->scale[1], node->scale[2]);
             }
             if (node->flags & 4) {
-                composeQuatToMat3x4(mtx, node->rot);
+                rotateMat34ByQuat(mtx, node->rot);
             }
-            composeRotationMatrixSlot1((f32 (*)[3])mtx, actor->unk64[i]);
+            rotateMat34Y((f32 (*)[3])mtx, actor->turretYaw[i]);
             if ((node->flags & 9) == 9) {
-                addVec3At0x24(mtx, node->pos[0] + node->pivot[0], node->pos[1] + node->pivot[1],
+                translateMat34(mtx, node->pos[0] + node->pivot[0], node->pos[1] + node->pivot[1],
                               node->pos[2] + node->pivot[2]);
             } else if ((node->flags & 9) == 8) {
-                addVec3At0x24(mtx, node->pos[0], node->pos[1], node->pos[2]);
+                translateMat34(mtx, node->pos[0], node->pos[1], node->pos[2]);
             } else if (node->flags & 1) {
-                addVec3At0x24(mtx, node->pivot[0], node->pivot[1], node->pivot[2]);
+                translateMat34(mtx, node->pivot[0], node->pivot[1], node->pivot[2]);
             }
         }
-        if (actor->unk44[i] != NULL) {
-            mtx = (f32 (*)[3])(actor->unk44[i] + 0x1C);
-            node = actor->unk54[i];
-            clearVec4QuadStruct(mtx);
+        if (actor->barrelNodes[i] != NULL) {
+            mtx = (f32 (*)[3])(actor->barrelNodes[i] + 0x1C);
+            node = actor->barrelNodeDefs[i];
+            setMat34Identity(mtx);
             if (node->flags & 1) {
-                addVec3At0x24(mtx, -node->pivot[0], -node->pivot[1], -node->pivot[2]);
+                translateMat34(mtx, -node->pivot[0], -node->pivot[1], -node->pivot[2]);
             }
             if (node->flags & 2) {
                 applyScaleToMat3x4(mtx, node->scale[0], node->scale[1], node->scale[2]);
             }
             if (node->flags & 4) {
-                composeQuatToMat3x4(mtx, node->rot);
+                rotateMat34ByQuat(mtx, node->rot);
             }
-            addVec3At0x24(mtx, 0.0f, 0.0f, -actor->unkE4[i] * D_mission_overlay_8010AA04[actor->unkCF].unk48[i]);
-            composeRotationMatrixSlot0(mtx, actor->unk6C[i]);
+            translateMat34(mtx, 0.0f, 0.0f, -actor->recoilAmount[i] * gGroundTransportTurretDefs[actor->kind].recoilDistance[i]);
+            rotateMat34X(mtx, actor->turretPitch[i]);
             if ((node->flags & 9) == 9) {
-                addVec3At0x24(mtx, node->pos[0] + node->pivot[0], node->pos[1] + node->pivot[1],
+                translateMat34(mtx, node->pos[0] + node->pivot[0], node->pos[1] + node->pivot[1],
                               node->pos[2] + node->pivot[2]);
             } else if ((node->flags & 9) == 8) {
-                addVec3At0x24(mtx, node->pos[0], node->pos[1], node->pos[2]);
+                translateMat34(mtx, node->pos[0], node->pos[1], node->pos[2]);
             } else if (node->flags & 1) {
-                addVec3At0x24(mtx, node->pivot[0], node->pivot[1], node->pivot[2]);
+                translateMat34(mtx, node->pivot[0], node->pivot[1], node->pivot[2]);
             }
         }
     }
-    mat34CrossRowsAndCopyPos(actor->unk30->meshdef0[0].mtx, actor, actor->unk60);
+    buildMat34FromFrame(actor->mesh->meshdef0[0].mtx, actor, actor->scale);
 }
 
-/* Path parameters per ground transport kind (D_mission_overlay_8010A970, stride 0x1C). */
+/* Shadow parameters per ground transport kind, for allocateCraftShadow (gGroundTransportShadowParams, stride 0x1C). */
 struct NpcPathDef {
-    f32 unk00; /* 0x00: path unk14 */
-    f32 unk04; /* 0x04: path unk10 */
-    f32 unk08; /* 0x08 */
-    f32 unk0C; /* 0x0C */
-    f32 unk10; /* 0x10: path unk4, scaled */
-    f32 unk14; /* 0x14: path unk18 */
+    f32 unk00; /* 0x00: shadow fadeHeight (0x14) */
+    f32 unk04; /* 0x04: shadow lightShift (0x10) */
+    f32 unk08; /* 0x08: shadow halfLength, scaled */
+    f32 unk0C; /* 0x0C: shadow halfWidth, scaled */
+    f32 unk10; /* 0x10: shadow forwardOffset (0x04), scaled */
+    f32 unk14; /* 0x14: shadow alphaScale (0x18) */
     u16 unk18;
-    u16 unk1A; /* 0x1A */
+    u16 unk1A; /* 0x1A: shadow type */
 };
 
 /* Message 4 (draw). */
@@ -616,10 +621,10 @@ struct NpcDrawMsg {
 
 /* Message 5 (hit). */
 struct NpcHitMsg {
-    u16 unk00;                    /* 0x00: projectile slot */
-    u16 unk02;                    /* 0x02: shooter */
-    u16 unk04;
-    u16 unk06;                    /* 0x06: damage */
+    u16 projectileSlot;            /* 0x00 */
+    u16 shooter;                   /* 0x02 */
+    u16 hitKind;
+    u16 damage;                    /* 0x06 */
 };
 
 /* Message 9: the layout after the first word depends on the sub-kind at 0x18. */
@@ -638,13 +643,13 @@ struct NpcSetMsg {
         u8 unk0A;
     } unk08;                      /* 0x08 */
     u8 pad0B[0x18 - 0xB];
-    u8 unk18;                     /* 0x18 */
+    u8 subKind;                    /* 0x18 */
 };
 
-extern f32 D_mission_overlay_8010A960[];
-extern struct NpcPathDef D_mission_overlay_8010A970[];
-extern f32 D_mission_overlay_8010C0A0;
-void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
+extern f32 gGroundTransportLodDistances[];
+extern struct NpcPathDef gGroundTransportShadowParams[];
+extern f32 gGroundTransportNextHitSpeechTime;
+void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 f32 sinf(f32);
 void zmemcpy(u8 *, u8 *, u32);
 
@@ -655,24 +660,24 @@ static inline void groundTransportBob(struct NpcActor *ctx, f32 dt) {
     f32 off[3];
     f32 out[3];
 
-    ctx->unk80 += dt * ctx->unk84;
-    if (ctx->unk80 > 1.0f) {
-        ctx->unk80 -= 2.0f;
+    ctx->bobPhase += dt * ctx->bobSpeed;
+    if (ctx->bobPhase > 1.0f) {
+        ctx->bobPhase -= 2.0f;
     }
-    mat34CrossRowsAndCopyPos(&m, ctx, 1.0f);
+    buildMat34FromFrame(&m, ctx, 1.0f);
     m.m[3][2] = 0.0f;
     m.m[3][1] = 0.0f;
     m.m[3][0] = 0.0f;
     off[2] = 0.0f;
     off[0] = 0.0f;
-    off[1] = sinf(ctx->unk80 * 3.1415927f) * ctx->unk34->unkA4 * 0.25f;
+    off[1] = sinf(ctx->bobPhase * 3.1415927f) * ctx->tmpl->bobAmplitude * 0.25f;
     transformVec3ByMat34(&m, off, out);
     ctx->frame.m[0][0] += out[0];
     ctx->frame.m[0][1] += out[1];
     ctx->frame.m[0][2] += out[2];
 }
 
-s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
+s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
     struct NpcActor *ctx;
     struct NpcTmpl *tmpl;
     struct NpcObjState *st;
@@ -687,192 +692,192 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) 
     s32 n;
     s32 k;                     /* debris loops; the material loop counter i gets its own register */
 
-    ctx = self->unk04;
+    ctx = self->ctx;
     switch (msg) {
     case 1:
-        tmpl = arg2;
-        ctx->unk34 = arg2;
+        tmpl = data;
+        ctx->tmpl = data;
         meshName = NULL;
         switch (tmpl->type) {
         case 0x2B:
-            ctx->unkCF = 0;
+            ctx->kind = 0;
             meshName = "reb_transport";
             break;
         case 0x2D:
-            ctx->unkCF = 1;
+            ctx->kind = 1;
             meshName = "cargo_v01";
             break;
         case 0x2E:
-            ctx->unkCF = 2;
+            ctx->kind = 2;
             meshName = "r_combat";
             break;
         }
-        ctx->unk30 = walkMeshdef0List(meshName);
-        ctx->unk30->unk04 = D_mission_overlay_8010A960;
+        ctx->mesh = instantiateHobObjectByName(meshName);
+        ctx->mesh->lodDistances = gGroundTransportLodDistances;
         ctx->frame.m[0][0] = tmpl->pos[0];
         ctx->frame.m[0][1] = tmpl->pos[1];
         ctx->frame.m[0][2] = tmpl->pos[2];
-        composeEulerRotationXYZ(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+        setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
-        inv = 1.0f / ctx->unk30->object_entry->afloat;
-        ctx->unk60 = inv * tmpl->scale[0];
-        initVec4TripletFromArgs(ctx->unk30->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1],
+        inv = 1.0f / ctx->mesh->object_entry->afloat;
+        ctx->scale = inv * tmpl->scale[0];
+        buildScaleMat34(ctx->mesh->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1],
                                 inv * tmpl->scale[2]);
-        composeRotationMatrixSlot0(ctx->unk30->meshdef0[0].mtx, tmpl->rot[0]);
-        composeRotationMatrixSlot1(ctx->unk30->meshdef0[0].mtx, tmpl->rot[1]);
-        composeRotationMatrixSlot2(ctx->unk30->meshdef0[0].mtx, tmpl->rot[2]);
-        addVec3At0x24(ctx->unk30->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
-        ctx->unk5C = ctx->unk30->object_entry->afloat_list[2] * ctx->unk60;
-        self->unk08 = ctx;
-        self->unk0C = (u32)ctx->unk30;
-        ctx->unk74 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-        ctx->unk76 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA8 == 1 ? 0x17 : 0x16], self);
-        ctx->unkD0 = 0;
-        ctx->unk80 = ((f32)(rand() & 0x7F) - 64.0f) / 64.064064f;
-        ctx->unk84 = 1.0f;
+        rotateMat34X(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+        rotateMat34Y(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+        rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+        translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
+        ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
+        self->frame = ctx;
+        self->mesh = (u32)ctx->mesh;
+        ctx->slot74 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
+        ctx->slot76 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0x17 : 0x16], self);
+        ctx->outOfRangeTicks = 0;
+        ctx->bobPhase = ((f32)(rand() & 0x7F) - 64.0f) / 64.064064f;
+        ctx->bobSpeed = 1.0f;
         for (i = 0; i < 2; i++) {
-            if (D_mission_overlay_8010AA04[ctx->unkCF].unk00[i] != NULL) {
-                ctx->unk3C[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AA04[ctx->unkCF].unk00[i],
-                                                        (s32 *)&ctx->unk4C[i]);
+            if (gGroundTransportTurretDefs[ctx->kind].yawNodeNames[i] != NULL) {
+                ctx->yawNodes[i] = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, gGroundTransportTurretDefs[ctx->kind].yawNodeNames[i],
+                                                        (s32 *)&ctx->yawNodeDefs[i]);
             } else {
-                ctx->unk3C[i] = NULL;
+                ctx->yawNodes[i] = NULL;
             }
-            if (D_mission_overlay_8010AA04[ctx->unkCF].unk08[i] != NULL) {
-                ctx->unk44[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AA04[ctx->unkCF].unk08[i],
-                                                        (s32 *)&ctx->unk54[i]);
+            if (gGroundTransportTurretDefs[ctx->kind].barrelNodeNames[i] != NULL) {
+                ctx->barrelNodes[i] = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, gGroundTransportTurretDefs[ctx->kind].barrelNodeNames[i],
+                                                        (s32 *)&ctx->barrelNodeDefs[i]);
             } else {
-                ctx->unk44[i] = NULL;
+                ctx->barrelNodes[i] = NULL;
             }
         }
-        ctx->unk78 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA8 == 1 ? 7 : 9], self);
-        if (tmpl->unkAC != 0) {
-            ctx->unk7A = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA8 == 1 ? 0xD : 0xC], self);
+        ctx->slot78 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
+        if (tmpl->wantsFourthSlot != 0) {
+            ctx->slot7A = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
         } else {
-            ctx->unk7A = 0xFFFF;
+            ctx->slot7A = 0xFFFF;
         }
-        createAndInitObject((struct UnkPooledObject **)&ctx->unk38, 0x80, self, (void *)npcInitFullModel, NULL);
-        state = ((struct NpcObj *)ctx->unk38)->unk1A8;
-        state->unk46 = 0;
-        ctx->unkCE = 0;
+        createAndInitObject((struct UnkPooledObject **)&ctx->object, 0x80, self, (void *)initGroundTransportObject, NULL);
+        state = ((struct NpcObj *)ctx->object)->objState;
+        state->turretAudioActive = 0;
+        ctx->engineAudioActive = 0;
         /* Integer add: a char * add puts the operands of the addu the other way round. */
         name = (char *)(tmpl->nameOffset + (s32)tmpl);
         if (*name != '-') {
-            initActorAsType1(ctx->unk38, getLevelDatItemByName(name), ctx->unkD8, ctx->unk34->unk9C, ctx->unk34->unk94,
-                             ctx->unk34->unk98, 0.0f);
-            setType1ActorField40(ctx->unk38, ctx->unk34->unkA0);
-            updateObjectFlags110(ctx->unk38, 0x17, 0);
-            ctx->unkCE = 1;
+            initActorAsType1(ctx->object, getLevelDatItemByName(name), ctx->unkD8, ctx->tmpl->unk9C, ctx->tmpl->unk94,
+                             ctx->tmpl->unk98, 0.0f);
+            setType1ActorHeightOffset(ctx->object, ctx->tmpl->unkA0);
+            updateActorFlags(ctx->object, 0x17, 0);
+            ctx->engineAudioActive = 1;
             ctx->unkCC = 0x2000;
-            switch (ctx->unkCF) {
+            switch (ctx->kind) {
             case 0:
-                play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 5.0f, 0.4f, 0xF, 0x4C, 1,
+                sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 5.0f, 0.4f, 0xF, 0x4C, 1,
                                         0x50, 0);
                 break;
             case 1:
-                play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 5.0f, 0.1f, 0xF, 0x4C, 1,
+                sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 5.0f, 0.1f, 0xF, 0x4C, 1,
                                         0x50, 0);
                 break;
             case 2:
-                play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1,
+                sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1,
                                         0x78, 0);
                 break;
             }
         }
-        ctx->unk7C = allocateAndInitCraftNpcContext(D_mission_overlay_8010A970[ctx->unkCF].unk0C * ctx->unk60,
-                                                    D_mission_overlay_8010A970[ctx->unkCF].unk08 * ctx->unk60,
-                                                    D_mission_overlay_8010A970[ctx->unkCF].unk1A);
-        ctx->unk7C->unk14 = D_mission_overlay_8010A970[ctx->unkCF].unk00;
-        ctx->unk7C->unk4 = D_mission_overlay_8010A970[ctx->unkCF].unk10 * ctx->unk60;
-        ctx->unk7C->unk10 = D_mission_overlay_8010A970[ctx->unkCF].unk04;
-        ctx->unk7C->unk18 = D_mission_overlay_8010A970[ctx->unkCF].unk14;
-        dispatchDatSubtypeByRandomIndex(&state->dat, (void *)ctx->unk30);
+        ctx->shadow = allocateCraftShadow(gGroundTransportShadowParams[ctx->kind].unk0C * ctx->scale,
+                                                    gGroundTransportShadowParams[ctx->kind].unk08 * ctx->scale,
+                                                    gGroundTransportShadowParams[ctx->kind].unk1A);
+        ctx->shadow->fadeHeight = gGroundTransportShadowParams[ctx->kind].unk00;
+        ctx->shadow->forwardOffset = gGroundTransportShadowParams[ctx->kind].unk10 * ctx->scale;
+        ctx->shadow->lightShift = gGroundTransportShadowParams[ctx->kind].unk04;
+        ctx->shadow->alphaScale = gGroundTransportShadowParams[ctx->kind].unk14;
+        createMeshGlows(&state->dat, (void *)ctx->mesh);
         return 1;
     case 2:
-        st = ((struct NpcObj *)ctx->unk38)->unk1A8;
-        if (st->unk46 == 1) {
-            st->unk46 = 0;
-            factor5RemoveListNode((void *)st);
+        st = ((struct NpcObj *)ctx->object)->objState;
+        if (st->turretAudioActive == 1) {
+            st->turretAudioActive = 0;
+            sndRemoveEmitter((void *)st);
         }
-        if (ctx->unkCE == 1) {
-            ctx->unkCE = 0;
-            factor5RemoveListNode((void *)ctx->audio);
+        if (ctx->engineAudioActive == 1) {
+            ctx->engineAudioActive = 0;
+            sndRemoveEmitter((void *)ctx->audio);
         }
-        walkDatTreeAndCollectSubtypes(&st->dat, ctx->unk30);
-        if (ctx->unk7C != NULL) {
-            rs_free(ctx->unk7C);
+        releaseMeshGlows(&st->dat, ctx->mesh);
+        if (ctx->shadow != NULL) {
+            rs_free(ctx->shadow);
         }
-        initActorRenderDescriptorIfUninit(ctx->unk38, getNpcCurrentHealth(ctx->unk38) < 1, (void *)ctx->unk34, 0,
-                                          &ctx->unk34->objective);
-        clearPendingAndDestroyChildNpc(&ctx->unk38);
-        releaseMeshAsset(ctx->unk30);
+        initActorRenderDescriptorIfUninit(ctx->object, getNpcCurrentHealth(ctx->object) < 1, (void *)ctx->tmpl, 0,
+                                          &ctx->tmpl->objective);
+        clearPendingAndDestroyChildNpc(&ctx->object);
+        releaseMeshInstance(ctx->mesh);
         return 1;
     case 3:
-        dt = *(f32 *)arg2;
+        dt = *(f32 *)data;
         step = dt * 4.0f;
-        st = ((struct NpcObj *)ctx->unk38)->unk1A8;
+        st = ((struct NpcObj *)ctx->object)->objState;
         for (j = 0; j < 2; j++) {
-            if (ctx->unkDC[j] < 1.0f) {
-                ctx->unkDC[j] += step;
-                if (ctx->unkDC[j] > 1.0f) {
-                    ctx->unkDC[j] = 1.0f;
-                    ctx->unkE4[j] = 0.0f;
-                } else if (ctx->unkDC[j] < 0.2f) {
-                    ctx->unkE4[j] = ctx->unkDC[j] * 5.0f;
+            if (ctx->recoilTime[j] < 1.0f) {
+                ctx->recoilTime[j] += step;
+                if (ctx->recoilTime[j] > 1.0f) {
+                    ctx->recoilTime[j] = 1.0f;
+                    ctx->recoilAmount[j] = 0.0f;
+                } else if (ctx->recoilTime[j] < 0.2f) {
+                    ctx->recoilAmount[j] = ctx->recoilTime[j] * 5.0f;
                 } else {
-                    ctx->unkE4[j] = 1.0f - (ctx->unkDC[j] - 0.2f) * 1.25f;
+                    ctx->recoilAmount[j] = 1.0f - (ctx->recoilTime[j] - 0.2f) * 1.25f;
                 }
             }
         }
-        switch (ctx->unkD1) {
+        switch (ctx->state) {
         case 0:
-            ctx->unkD1 = 1;
+            ctx->state = 1;
         case 1:
-            func_mission_overlay_800AA6D0((void *)ctx, dt, ctx->unk34->unk34);
-            dispatchEffectByActorType(ctx->unk38, dt);
+            checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->unk34);
+            dispatchEffectByActorType(ctx->object, dt);
             groundTransportBob(ctx, dt);
-            func_mission_overlay_800DE4EC(ctx, dt);
-            func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
-            tickEnemyCraftWithDestruction(ctx, dt);
-            transformCraftDualAnchorsAndApplyMotion(ctx, dt);
+            updateGroundTransportTurretMatrices(ctx, dt);
+            updateActorTargetSelection((struct UnkLosActor *)ctx->object, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
+            aimGroundTransportTurrets(ctx, dt);
+            fireGroundTransportGunsWhenVisible(ctx, dt);
             break;
         case 2:
-            func_mission_overlay_800DE4EC(ctx, dt);
+            updateGroundTransportTurretMatrices(ctx, dt);
             {
                 f32 pos[3];
                 f32 vel[3];
                 NpcMat mat;
 
-                switch (ctx->unkCF) {
+                switch (ctx->kind) {
                 case 0:
                 case 1:
                     n = (rand() & 1) + 2;
                     for (k = 0; k < n; k++) {
-                        composeRandomRotationMatrix(pos, vel, ctx->unk5C * 0.5f, 0x5A, 0, 0);
-                        pos[0] += ctx->frame.m[0][0] + ctx->frame.m[1][0] * ctx->unk5C / 1.5f;
-                        pos[1] += ctx->frame.m[0][1] + ctx->frame.m[1][1] * ctx->unk5C / 1.5f;
-                        pos[2] += ctx->frame.m[0][2] + ctx->frame.m[1][2] * ctx->unk5C / 1.5f;
+                        randomDirectionInCone(pos, vel, ctx->radius * 0.5f, 0x5A, 0, 0);
+                        pos[0] += ctx->frame.m[0][0] + ctx->frame.m[1][0] * ctx->radius / 1.5f;
+                        pos[1] += ctx->frame.m[0][1] + ctx->frame.m[1][1] * ctx->radius / 1.5f;
+                        pos[2] += ctx->frame.m[0][2] + ctx->frame.m[1][2] * ctx->radius / 1.5f;
                         scaleVec3ByRandomRange(vel, 3.0f, 4.0f);
                         spawnDebris1Npc(pos, vel, 30.0f, 0.8f, 0.3f);
-                        composeRandomRotationMatrix(pos, vel, ctx->unk5C * 0.5f, 0x5A, 0, 0);
-                        pos[0] += ctx->frame.m[0][0] - ctx->frame.m[1][0] * ctx->unk5C / 1.5f;
-                        pos[1] += ctx->frame.m[0][1] - ctx->frame.m[1][1] * ctx->unk5C / 1.5f;
-                        pos[2] += ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->unk5C / 1.5f;
+                        randomDirectionInCone(pos, vel, ctx->radius * 0.5f, 0x5A, 0, 0);
+                        pos[0] += ctx->frame.m[0][0] - ctx->frame.m[1][0] * ctx->radius / 1.5f;
+                        pos[1] += ctx->frame.m[0][1] - ctx->frame.m[1][1] * ctx->radius / 1.5f;
+                        pos[2] += ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->radius / 1.5f;
                         scaleVec3ByRandomRange(vel, 3.0f, 4.0f);
                         spawnDebris1Npc(pos, vel, 30.0f, 0.8f, 0.3f);
                     }
                     spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.0f, 0.7f, 1.2f, 0.5f);
                     zmemcpy((u8 *)&mat, (u8 *)ctx, 0x30);
-                    mat.m[3][0] = ctx->unk5C * 0.4f;
-                    mat.m[3][1] = ctx->unk5C * 0.4f;
-                    mat.m[3][2] = ctx->unk5C * 0.9f;
-                    gameStateByteGatedNpcHelper(2, &mat, 0, ctx->unk5C, ctx->unk5C * 1.5f, 0.35f);
-                    spawnSplineWalkerCraft(ctx, D_mission_overlay_8010A970[ctx->unkCF].unk0C * ctx->unk60 * 4.0f,
-                                           D_mission_overlay_8010A970[ctx->unkCF].unk08 * ctx->unk60 * 1.5f, 0xC);
+                    mat.m[3][0] = ctx->radius * 0.4f;
+                    mat.m[3][1] = ctx->radius * 0.4f;
+                    mat.m[3][2] = ctx->radius * 0.9f;
+                    spawnShockwaveAtFrame(2, &mat, 0, ctx->radius, ctx->radius * 1.5f, 0.35f);
+                    spawnStaticShadowNpc(ctx, gGroundTransportShadowParams[ctx->kind].unk0C * ctx->scale * 4.0f,
+                                           gGroundTransportShadowParams[ctx->kind].unk08 * ctx->scale * 1.5f, 0xC);
                     break;
                 default:
                     n = (s16)((s16)rand() % 3) + 3;
                     for (k = 0; k < n; k++) {
-                        composeRandomRotationMatrix(pos, vel, ctx->unk5C * 0.5f, 0x5A, 0, 0);
+                        randomDirectionInCone(pos, vel, ctx->radius * 0.5f, 0x5A, 0, 0);
                         pos[0] += ctx->frame.m[0][0];
                         pos[1] += ctx->frame.m[0][1];
                         pos[2] += ctx->frame.m[0][2];
@@ -881,131 +886,131 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) 
                     }
                     spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.0f, 0.7f, 1.2f, 0.5f);
                     zmemcpy((u8 *)&mat, (u8 *)ctx, 0x30);
-                    mat.m[3][0] = ctx->unk5C * 0.8f;
-                    mat.m[3][1] = ctx->unk5C * 0.4f;
-                    mat.m[3][2] = ctx->unk5C * 0.8f;
-                    gameStateByteGatedNpcHelper(2, &mat, 0, ctx->unk5C, ctx->unk5C * 1.5f, 0.35f);
-                    spawnSplineWalkerCraft(ctx, D_mission_overlay_8010A970[ctx->unkCF].unk0C * ctx->unk60 * 2.5f,
-                                           D_mission_overlay_8010A970[ctx->unkCF].unk08 * ctx->unk60 * 1.5f, 0xC);
+                    mat.m[3][0] = ctx->radius * 0.8f;
+                    mat.m[3][1] = ctx->radius * 0.4f;
+                    mat.m[3][2] = ctx->radius * 0.8f;
+                    spawnShockwaveAtFrame(2, &mat, 0, ctx->radius, ctx->radius * 1.5f, 0.35f);
+                    spawnStaticShadowNpc(ctx, gGroundTransportShadowParams[ctx->kind].unk0C * ctx->scale * 2.5f,
+                                           gGroundTransportShadowParams[ctx->kind].unk08 * ctx->scale * 1.5f, 0xC);
                     break;
                 }
             }
-            spawnNpcType0xAFromTemplate(ctx, ctx->unk5C * 5.0f);
-            switch (ctx->unkCF) {
+            spawnExplosionSprite(ctx, ctx->radius * 5.0f);
+            switch (ctx->kind) {
             case 0:
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
                 break;
             case 1:
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
                 break;
             case 2:
-                play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x22, 0x7D, 0x50);
+                sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x22, 0x7D, 0x50);
                 break;
             }
-            destroyNpcSlotByIndex(self->unk16);
+            destroyNpcSlotByIndex(self->slot);
             return 1;
         }
-        if (isNpcWithinActiveReferenceRange(ctx->frame.m[0]) != 0 || ctx->unk34->unk88 == 0) {
-            ctx->unkD0 = 0;
-        } else if (++ctx->unkD0 >= 0x15) {
-            destroyNpcSlotByIndex(self->unk16);
+        if (isNpcWithinActiveReferenceRange(ctx->frame.m[0]) != 0 || ctx->tmpl->destroyWhenOutOfRange == 0) {
+            ctx->outOfRangeTicks = 0;
+        } else if (++ctx->outOfRangeTicks >= 0x15) {
+            destroyNpcSlotByIndex(self->slot);
             return 1;
         }
-        destroyObjectOwnedNpcSlot(ctx->unk38);
-        if (st->dat.unk00 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat(&st->dat, ctx->unk30, *(f32 *)arg2);
+        destroyObjectOwnedNpcSlot(ctx->object);
+        if (st->dat.glowType != 0xFF) {
+            advanceMeshGlowBlink(&st->dat, ctx->mesh, *(f32 *)data);
         }
         return 1;
     case 4:
         {
-            struct NpcDrawMsg *draw = arg2;
+            struct NpcDrawMsg *draw = data;
 
-            st = ((struct NpcObj *)ctx->unk38)->unk1A8;
-            if (st->unk46 != 0) {
-                updateActive3DAudioSource((void *)st, (void *)ctx, (void *)ctx->frame.m[3], 0x7F);
+            st = ((struct NpcObj *)ctx->object)->objState;
+            if (st->turretAudioActive != 0) {
+                sndUpdateEmitter((void *)st, (void *)ctx, (void *)ctx->frame.m[3], 0x7F);
             }
-            if (ctx->unkCE != 0) {
-                updateActive3DAudioSource((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 0x7F);
+            if (ctx->engineAudioActive != 0) {
+                sndUpdateEmitter((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 0x7F);
             }
-            if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, ctx->unk30, ctx->frame.m[0], ctx->unk5C) != 0 &&
-                st->dat.unk00 != 0xFF) {
-                walkDatTreeAndVisitChildren(&st->dat, (void *)ctx->unk30, arg2);
+            if (submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)data, ctx->mesh, ctx->frame.m[0], ctx->radius) != 0 &&
+                st->dat.glowType != 0xFF) {
+                queueMeshGlowsForDraw(&st->dat, (void *)ctx->mesh, data);
             }
-            if (ctx->unk7C != NULL) {
-                advanceNpcOnCurvedPath(draw->nodes, draw->render, &ctx->frame.basis, ctx->unk7C);
+            if (ctx->shadow != NULL) {
+                updateCraftShadow(draw->nodes, draw->render, &ctx->frame.basis, ctx->shadow);
             }
         }
         return 1;
     case 5:
         {
-            struct NpcHitMsg *hit = arg2;
+            struct NpcHitMsg *hit = data;
 
-            if (getNpcCurrentHealth(ctx->unk38) > 0) {
-                extrapolateNpcPositionForCurrentMode(arg2);
-                switch (ctx->unkCF) {
+            if (getNpcCurrentHealth(ctx->object) > 0) {
+                extrapolateNpcPositionForCurrentMode(data);
+                switch (ctx->kind) {
                 case 0:
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
                     break;
                 case 1:
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
                     break;
                 case 2:
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
                     break;
                 }
-                if (getObjectDetailLevel(ctx->unk38) == 1 && D_main_bss_80130B39 == 0) {
+                if (getObjectDetailLevel(ctx->object) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }
-                if (dealDamageToNpc(ctx->unk38, hit->unk06) <= 0) {
-                    ctx->unkD1 = 2;
-                    unregisterAndFreeNpcSlot(ctx->unk74, self);
-                    unregisterAndFreeNpcSlot(ctx->unk76, self);
-                    unregisterAndFreeNpcSlot(ctx->unk78, self);
-                    if (ctx->unk7A != 0xFFFF) {
-                        unregisterAndFreeNpcSlot(ctx->unk7A, self);
+                if (dealDamageToNpc(ctx->object, hit->damage) <= 0) {
+                    ctx->state = 2;
+                    unregisterAndFreeNpcSlot(ctx->slot74, self);
+                    unregisterAndFreeNpcSlot(ctx->slot76, self);
+                    unregisterAndFreeNpcSlot(ctx->slot78, self);
+                    if (ctx->slot7A != 0xFFFF) {
+                        unregisterAndFreeNpcSlot(ctx->slot7A, self);
                     }
-                    popNpcSlotFromTail(D_main_bss_80139560[10], self);
+                    linkNpcIntoChain(gNpcCategoryHeads[10], self);
                     {
-                        struct NpcTmpl *t = ctx->unk34;
+                        struct NpcTmpl *t = ctx->tmpl;
 
                         datItemSetObjectiveBooleanCount(t->objective.v[2], t->objective.v[3], t->objective.v[0],
-                                                        t->objective.v[1], t->objective.v[4], ctx->unk34->objective.v[5]);
+                                                        t->objective.v[1], t->objective.v[4], ctx->tmpl->objective.v[5]);
                     }
                     tallyMidDetailObject(self);
-                    clearPendingChildNpc(ctx->unk38);
+                    clearPendingChildNpc(ctx->object);
                     setObjectFlagBit4((void *)self);
                     {
-                        struct NpcObjState *s = ((struct NpcObj *)ctx->unk38)->unk1A8;
+                        struct NpcObjState *s = ((struct NpcObj *)ctx->object)->objState;
 
-                        if (s->unk46 == 1) {
-                            s->unk46 = 0;
-                            factor5RemoveListNode((void *)s);
+                        if (s->turretAudioActive == 1) {
+                            s->turretAudioActive = 0;
+                            sndRemoveEmitter((void *)s);
                         }
                     }
-                    if (ctx->unkCE == 1) {
-                        ctx->unkCE = 0;
-                        factor5RemoveListNode((void *)ctx->audio);
+                    if (ctx->engineAudioActive == 1) {
+                        ctx->engineAudioActive = 0;
+                        sndRemoveEmitter((void *)ctx->audio);
                     }
-                } else if (gCurrentLevel != 0x14 && hit->unk02 != 0xFFFF && getObjectDetailLevel(ctx->unk38) == 0 &&
-                           hit->unk02 == getPlayerField2(0) && D_mission_overlay_8010C0A0 < D_main_bss_80130BA4) {
-                    D_mission_overlay_8010C0A0 = D_main_bss_80130BA4 + 20.0f;
+                } else if (gCurrentLevel != 0x14 && hit->shooter != 0xFFFF && getObjectDetailLevel(ctx->object) == 0 &&
+                           hit->shooter == getPlayerNpcSlot(0) && gGroundTransportNextHitSpeechTime < gMissionElapsedTime) {
+                    gGroundTransportNextHitSpeechTime = gMissionElapsedTime + 20.0f;
                     playSpeechClip(0x217, 0x73, 0, 0);
                 }
             }
-            if (hit->unk00 != 0xFFFF) {
-                destroyNpcSlotByIndex(hit->unk00);
+            if (hit->projectileSlot != 0xFFFF) {
+                destroyNpcSlotByIndex(hit->projectileSlot);
             }
         }
         return 1;
     case 9:
         {
-            struct NpcSetMsg *set = arg2;
+            struct NpcSetMsg *set = data;
             /* Read before the case dispatch: the target loads it at the switch head for case 8 only. */
-            void *obj = ctx->unk38;
+            void *obj = ctx->object;
 
-            switch (set->unk18) {
+            switch (set->subKind) {
             case 1:
-                setType1ActorParams(ctx->unk38, set->unk00.asFloat, set->unk08.unk09, set->unk08.unk0A,
+                setType1ActorParams(ctx->object, set->unk00.asFloat, set->unk08.unk09, set->unk08.unk0A,
                                     set->unk08.unk08, set->unk04.asInt);
                 return 1;
             case 2: /* no-op cases: they give the target's case tree */
@@ -1013,32 +1018,32 @@ s32 npcGroundTransportUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) 
                 break;
             case 8:
                 if (getNpcCurrentHealth(obj) > 0) {
-                    unregisterAndFreeNpcSlot(ctx->unk76, self);
-                    ctx->unk76 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
-                    unregisterAndFreeNpcSlot(ctx->unk78, self);
-                    ctx->unk78 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 7 : 9], self);
-                    if (ctx->unk7A != 0xFFFF) {
-                        unregisterAndFreeNpcSlot(ctx->unk7A, self);
-                        if (ctx->unk34->unkAC != 0) {
-                            ctx->unk7A =
-                                popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                    unregisterAndFreeNpcSlot(ctx->slot76, self);
+                    ctx->slot76 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    unregisterAndFreeNpcSlot(ctx->slot78, self);
+                    ctx->slot78 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
+                    if (ctx->slot7A != 0xFFFF) {
+                        unregisterAndFreeNpcSlot(ctx->slot7A, self);
+                        if (ctx->tmpl->wantsFourthSlot != 0) {
+                            ctx->slot7A =
+                                linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
-                    setObjectDetailLevel(ctx->unk38, set->unk00.asInt);
+                    setObjectDetailLevel(ctx->object, set->unk00.asInt);
                 }
                 return 1;
             }
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive(self, arg2);
+        dispatchSlotAction5IfActive(self, data);
         break;
     }
     return 1;
 }
 
-void resetCraftSubsystemGlobal(void) {
-    D_mission_overlay_8010C0A0 = 0.0f;
+void resetGroundTransportSpeechTimer(void) {
+    gGroundTransportNextHitSpeechTime = 0.0f;
 }
 
 void func_mission_overlay_800DFB84(void) {

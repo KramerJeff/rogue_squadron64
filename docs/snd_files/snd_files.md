@@ -7,11 +7,15 @@ There are 4 files with `_SND` suffix:
 - `sdir_SND`
 - `samp_SND`
 
-They are loaded in `func_800663B0` and are further parsed in `func_80097518`.
-They're probably sound related but beyond that I have not idea what to make for them.
+They are loaded in `loadSndFiles` (`main/audio_listener_snd_load.c`) and parsed by `sndPushGroup`
+(`main/snd_file_parsing.c`). They are the data files of Factor 5's MusyX sound library, the game's audio engine:
+`proj_SND` is the project (sound groups), `pool_SND` the pool (macros, curves, keymaps, layers), `sdir_SND` the sample
+directory and `samp_SND` the sample data, which stays in ROM. MusyX `sndPushGroup(prj_data, gid, samples, sdir, pool)`
+registers one group's data; `sndPopGroup` removes the last group pushed. The names below follow the decompiled MusyX
+at [AxioDL/musyx](https://github.com/AxioDL/musyx) (`GROUP_DATA`, `POOL_DATA`, `SDIR_DATA` in `synthdata.h`).
 
 [snd_file_dump.c](snd_file_dump.c) reads each file and kind-of-sort-of annotates each one.
-The interpretation of the files is based on code found in `func_80097518`.
+The interpretation of the files is based on code found in `sndPushGroup`.
 While that interpretation is far from complete, it does a good job describing the "shape" of each file.
 
 ## pool_SND
@@ -28,12 +32,12 @@ When the size of a subsection is `0xFFFFFFFF`, the major section is done.
 The `id`s of these subsections are of interest.
 The top nibble of each `id` is unique for each major section.
 
-| Section | ID style |
-| --- | --- |
-| 0 | 0x0... |
-| 1 | 0xC... |
-| 2 | 0x4... |
-| 3 | 0x8... |
+| Section | ID style | MusyX content |
+| --- | --- | --- |
+| 0 | 0x0... | macros (`POOL_DATA.macroOff`) |
+| 1 | 0xC... | curves (`curveOff`) |
+| 2 | 0x4... | keymaps (`keymapOff`) |
+| 3 | 0x8... | layers (`layerOff`; the entry count is at chunk + 0xA) |
 
 This is notable because ceratin parts of `proj_SND` make reference to these `id`s, so there's some sort of inter-file linkage occuring.
 
@@ -51,6 +55,11 @@ struct proj_section_header {
 }; // size = variable, depends on type
 ```
 
+This is MusyX `GROUP_DATA`: `size` is `nextOff`, `type` 0 is a song group and 1 an SFX group, and the offsets are
+`macroOff`, `sampleOff`, `curveOff`, `keymapOff`, `layerOff`, then for a song group `normpageOff`, `drumpageOff` and
+`midiSetupOff` (the instrument and drum pages and the per-song MIDI setups that `seqPlaySong` searches), and for an
+SFX group the FX table.
+
 If `type` is `0` there are 8 `sub_section_offsets`.
 If its `1` there's 6.
 5 of those segments are common between each `type`.
@@ -67,15 +76,18 @@ An entry of `0xFFFF` indicates that the sub-segment is over.
 
 | proj_SND Sub-Segment | |
 | --- | --- |
-| 0 | pool_SND 0 |
-| 1 | sdir_SND |
-| 2 | pool_SND 1 |
-| 3 | pool_SND 2 |
-| 4 | pool_SND 3 |
+| 0 | pool_SND 0 (macros) |
+| 1 | sdir_SND (samples) |
+| 2 | pool_SND 1 (curves) |
+| 3 | pool_SND 2 (keymaps) |
+| 4 | pool_SND 3 (layers) |
 
 ### Type 0 Special Sub-Segments
 
 #### Type 0 Sub-Segment 5
+
+The instrument page (MusyX `PAGE`, `normpageOff`): the first word is the macro id (high half), priority and max
+voices; `unk05` is the program number that `BuildTransTab` maps to this entry (`unk04` is a MIDI channel, 0xFF for none).
 
 ```cpp
 struct type0_subsegment5_type {
@@ -90,6 +102,8 @@ Section ends when an entire entry (including the padding) is set to `0xFF`
 
 #### Type 0 Sub-Segment 6
 
+The drum page (`drumpageOff`), the same layout, used for MIDI channel 9.
+
 ```cpp
 struct type0_subsegment6_type {
     /* 0x00 */ u32 unk00;
@@ -102,6 +116,9 @@ struct type0_subsegment6_type {
 Section ends when an entire entry (including the padding) is set to `0xFF`
 
 #### Type 0 Sub-Segment 7
+
+A MusyX MIDI setup (`midiSetupOff`, 0x84 bytes each, ended by song id 0xFFFF): the first word is the song id
+(high half); each of the 16 channel entries holds program, volume, panning, reverb and chorus in its bytes 0 to 4.
 
 This segment starts with a word of data whose purpose is unknown.
 After that word there are exactly 16 data entries.
@@ -117,6 +134,9 @@ struct type0_subsegment7_type {
 ### Type 1 Special Sub-Segment
 
 #### Type 1 Sub-Segment 5
+
+This is the MusyX FX table (`FX_DATA` / `FX_TAB`, inserted by `InsertFXTab`): per sound effect its `id`, macro,
+max voices, priority, volume, panning, key (and volume group).
 
 This segment starts with a 2 byte value indicating the number of entries that it has.
 The entries are word aligned, so there's 2 bytes of padding after the entry count.

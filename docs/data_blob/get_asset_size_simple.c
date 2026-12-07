@@ -3,7 +3,7 @@ struct _m2c_stack_get_asset_size_simple {
 };                                                  /* size = 0x28 */
 
 u32 get_asset_size_simple(u32 arg0, u8 *arg1) {
-    struct D_80110A80_entry *var_s1;
+    struct ManifestSegment *var_s1;
     struct manifest_entry *var_v0_2;
     struct manifest_entry *var_v1;
     u32 var_s0;

@@ -1,3 +1,6 @@
+// Objective script for level 1, Rendezvous on Barkhesh (LEVEL_BARKHESH): row 1 of the per-level table in
+// objective_tracking.c. The handlers play the convoy radio chatter; lv1_checkComplexObjectives fails the mission
+// when count 0xD (convoy losses) reaches 5 and succeeds on boolean 6, latching gLv1MissionEnded.
 #include "common.h"
 
 #include "mission_overlay/objective_tracking.h"
@@ -12,28 +15,28 @@ u32 data_pad_lv_1[] = {
     0x46020002,
 };
 
-s32 D_mission_overlay_8010D040;
+s32 gLv1MissionEnded;
 s32 D_mission_overlay_8010D044;
 
 s32 lv1_initializeObjectTracking(void) {
-    D_mission_overlay_8010D040 = 0;
+    gLv1MissionEnded = 0;
     D_mission_overlay_8010D044 = 0;
     D_mission_overlay_8010B6B0 = 1;
     playObjectiveVoiceLine2(0x2FU, 2.0f);
     playObjectiveVoiceLine2(0x100U, 0.0f);
-    addBooleanCountHandleWrapper(func_mission_overlay_80101AD8, 0, 0, 0xD, 2);
-    addBooleanCountHandleWrapper(func_mission_overlay_80101B98, 0, 0, 0xD, 3);
-    addBooleanCountHandleWrapper(func_mission_overlay_80101AF8, 7, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80101B34, 0, 0, 0xA, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80101B54, 0, 0, 0x32, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80101B74, 5, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80101BB8, 0xE, 1, 0, 0);
-    D_mission_overlay_8010D040 = 0;
+    addBooleanCountHandleWrapper(lv1_playWheresOurCoverVoice, 0, 0, 0xD, 2);
+    addBooleanCountHandleWrapper(lv1_playConvoyFailingVoice, 0, 0, 0xD, 3);
+    addBooleanCountHandleWrapper(lv1_announceConvoyStart, 7, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv1_playGoodShootingVoice, 0, 0, 0xA, 1);
+    addBooleanCountHandleWrapper(lv1_playStayWithConvoyVoice, 0, 0, 0x32, 1);
+    addBooleanCountHandleWrapper(lv1_playWatchForFightersVoice, 5, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv1_playGoodShootingAndStayVoices, 0xE, 1, 0, 0);
+    gLv1MissionEnded = 0;
     D_mission_overlay_8010D044 = 0;
     return 0;
 }
 
-void func_mission_overlay_80101AD8(void) {
+void lv1_playWheresOurCoverVoice(void) {
     playObjectiveVoiceLine2(0xBU, 0.0f);
 }
 
@@ -43,41 +46,41 @@ void func_mission_overlay_80101AD8(void) {
 // boundary, so that extra `\0` pushes it over limit and now there needs to be another
 // 15 bytes of padding that shoves everything out of place
 // So instead we have to pull some shenanigans to make things play nice
-// If matching isn't a concern, see the comment in `func_mission_overlay_80101AF8`
+// If matching isn't a concern, see the comment in `lv1_announceConvoyStart`
 const u8 padded_string_lv_1[32] = {
     "MUSICRNG_ConvoyStart\x00\x68\x00\x03\xA8\x48\x00\x00\xB8\x48\x00\x03"
 };
 
-void func_mission_overlay_80101AF8(void) {
+void lv1_announceConvoyStart(void) {
     playObjectiveVoiceLine2(0x4CU, 0.0f);
     playObjectiveVoiceLine2(0x29CU, 3.0f);
-    delegateToLevelStageTick(padded_string_lv_1, 0);
+    playStageMusicForNamedDatItem(padded_string_lv_1, 0);
     // If matching isn't a concern, use this instead of the call above
-    //func_mission_overlay_800C7D60("MUSICRNG_ConvoyStart", 0);
+    //playStageMusicForNamedDatItem("MUSICRNG_ConvoyStart", 0);
 }
 
-void func_mission_overlay_80101B34(void) {
+void lv1_playGoodShootingVoice(void) {
     playObjectiveVoiceLine2(0x21CU, 1.0f);
 }
 
-void func_mission_overlay_80101B54(void) {
+void lv1_playStayWithConvoyVoice(void) {
     playObjectiveVoiceLine2(0x4DU, 0.5f);
 }
 
-void func_mission_overlay_80101B74(void) {
+void lv1_playWatchForFightersVoice(void) {
     playObjectiveVoiceLine2(0x1F8U, 0.3f);
 }
 
-void func_mission_overlay_80101B98(void) {
+void lv1_playConvoyFailingVoice(void) {
     playObjectiveVoiceLine2(0x22CU, 0.5f);
 }
 
-void func_mission_overlay_80101BB8(void) {
+void lv1_playGoodShootingAndStayVoices(void) {
     playObjectiveVoiceLine2(0x21CU, 0.0f);
     playObjectiveVoiceLine2(0x4DU, 2.0f);
 }
 
-s32 lv1_80101BE4(void) {
+s32 lv1_handlePlayerRespawn(void) {
     return 0;
 }
 
@@ -87,18 +90,18 @@ s32 lv1_calculateFriendliesSaved(void) {
 }
 
 s32 lv1_checkComplexObjectives(f32 dt) {
-    s32 temp_v0;
+    s32 bool06;
 
-    if (D_mission_overlay_8010D040 == 0) {
+    if (gLv1MissionEnded == 0) {
         if (getObjectiveCount(0xD) >= 5) {
-            setHudEnableBit4();
+            requestMissionFailed();
             playObjectiveVoiceLine2(0x50U, 1.0f);
-            D_mission_overlay_8010D040 = 1;
+            gLv1MissionEnded = 1;
         }
-        temp_v0 = getObjectiveBoolean(6);
-        if (temp_v0 == 1) {
-            D_mission_overlay_8010D040 = temp_v0;
-            setHudEnableBit8();
+        bool06 = getObjectiveBoolean(6);
+        if (bool06 == 1) {
+            gLv1MissionEnded = bool06;
+            requestMissionComplete();
             activateObjectiveCompleteFlag(1);
         }
     }

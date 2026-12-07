@@ -69,7 +69,8 @@ Game code suggests there are up to 4 such offsets per object, although its uncle
 
 NOTE: if more than 1 `meshdef1_prelude_offsets` is set, all preludes except the first one come AFTER the [header end block](#header-end).
 
-Each of the `unknown_offsets` entries point to slightly different entry types.
+Each of the `unknown_offsets` entries point to slightly different entry types (`namedEntryTables` in `include/hob.h`:
+named nodes, named meshdef1s and attach points, see "Unknown Offsets" below).
 All sections of this have a word (32 bits) of zero's after them, indicating that the section is over.
 In the event that an `unknown` section has no entries, it'll contain just terminating zero-word.
 
@@ -126,6 +127,9 @@ struct unknown_offset0_entry {
 };
 ```
 
+In the game code (`findMeshInstanceNodeByName`, `src/main/mesh_objects.c`) this is a table of named nodes: it compares up to
+9 name bytes and reads the byte at offset 9 as a meshdef0 (node) index into the mesh instance.
+
 ### Unknown Offset Type 1
 
 There is a block of this type at file offset `0xE0` in the annotated HOB file.
@@ -138,6 +142,10 @@ struct unknown_offset1_entry {
     uint32_t zero_word;
 };
 ```
+
+In the game code these are named meshdef1s: `load_hmt_and_hob` passes the list to `meshdef1_offset_convert`, which
+relocates the face groups and vertices of a listed meshdef1 against the copied file instead of the original, and
+`findModelChildNodeByName` (`src/main/mesh_objects.c`) looks an entry up by name.
 
 ### Unknown Offset Type 2
 
@@ -154,6 +162,10 @@ struct unknown_offset2_entry {
 ```
 
 Note the variable size of the entries in this block.
+
+In the game code these are named attach points (`computeNamedAttachPointTransform` and `computeAttachPointTransform` in
+`src/main/mesh_objects.c`): the `flags` byte is the meshdef0 (node) index, and each 9-float block is a position and
+two direction vectors, which the code moves through the node's matrix chain.
 
 ## Header End
 
@@ -187,10 +199,11 @@ struct meshdef0 {
 
 `meshdef0`s can seemingly have a linked list like structure, hence the `next` and `prev` entries.
 
-The `unknown_meshdef0_offset` entries are enigmas at the moment.
-They are definitely meshdef0 offsets, but what puropse they serve is unknown.
-The are commonly used in the game code to handle recursive calls for some functions, but beyond that their purpose is unknown.
-Maybe they're some form of sub-mesh?
+The two `unknown_meshdef0_offset` entries make the meshdef0s a tree (`parent` and `firstChild` in `include/hob.h`).
+`unknown_meshdef0_offset0` is the parent: `computeNamedAttachPointTransform` and `objNodeWorldMatrix` walk it upward,
+multiplying each node's matrix. `unknown_meshdef0_offset1` is the first child: every tree walker in
+`src/main/mesh_objects.c` recurses into it and then follows `next` for the siblings. A loaded mesh instance takes both
+from the prelude entry flags (bits 12-17 and 6-11, a 1-based meshdef0 index).
 
 `meshdef1_offset` is exactly what it sounds like.
 

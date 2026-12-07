@@ -1,3 +1,7 @@
+// Cheat codes: an 8-character code typed in the menus is hashed with rs_crc32 (a CRC-32 with seed 0xFAC5FAC5,
+// table from make_crc32_lut) and looked up in gCheatCodeCrc32Table, whose index is the cheat's bit in
+// gGameSettings.cheatCodeFlags. savedCheatCodeIndices lists the cheats that are kept in the save.
+// Entry points: applyCheatCodeFromInput, isCheatCodeSaved.
 #include "common.h"
 #include "main/main_heap.h"
 
@@ -40,7 +44,8 @@ static u32 gCheatCodeCrc32Table[] = {
     0x3C0EF6F5, // rs_crc32("DEADDACK")
 };
 
-static u8 D_main_800A0F44[] = {
+/* Cheat indices (19 MAESTRO-, 20 DIRECTOR) that serializeSettingsToSaveAndPersist keeps in the save, ended by 0xFF. */
+static u8 savedCheatCodeIndices[] = {
     0x13,
     0x14,
     0xFF,
@@ -59,123 +64,126 @@ static u8 D_main_800A0F44[] = {
 
 // Credit to this match goes to inspectredc
 // https://decomp.me/scratch/PuezA
-u8 applyCheatCodeFromInput(u8 *arg0, u8 arg1, u8 *arg2) {
-    u8 var_s2;
-    u8 var_s4;
-    u8 var_v1;
+/* mode 0 sets the cheat, 1 clears it, anything else only looks it up. Returns 0 for an unknown code, for HALIFAX? (it
+   arms the next code as a Naboo Starfighter code) and for that next code, else 1 when the cheat is now on and 2 when it is off;
+   *outSaveable = 1 when the cheat is one that is kept in the save. */
+u8 applyCheatCodeFromInput(u8 *code, u8 mode, u8 *outSaveable) {
+    u8 found;
+    u8 nowActive;
+    u8 result;
     u32 *crc32LUT;
-    u32 temp_a0;
-    u32 var_a1;
-    u32 var_s0;
+    u32 codeCrc;
+    u32 other;
+    u32 index;
     s32 one;
-    u32 blah;
+    u32 tableCrc;
     u32 byte;
     u8 bit;
     s32 blah2;
     
 
-    var_s4 = 0;
-    var_s2 = 0;
+    nowActive = 0;
+    found = 0;
     crc32LUT = make_crc32_lut();
-    temp_a0 = rs_crc32(crc32LUT, arg0, 8U);
+    codeCrc = rs_crc32(crc32LUT, code, 8U);
     if (CHEAT_IS_ACTIVE(gGameSettings.cheatCodeFlags[0], CHEAT_BIT_HALIFAX)) {
         UNSET_CHEAT_FLAG(gGameSettings.cheatCodeFlags[0], CHEAT_BIT_HALIFAX);
-        gGameSettings.nabooStarfighterCheatHash = load_naboo_starfighter(temp_a0);
+        gGameSettings.nabooStarfighterCheatHash = load_naboo_starfighter(codeCrc);
         // original game bug, kept to match: returns without freeing crc32LUT (1 KiB)
         return 0;
     }
 
-    for (var_s0 = 0; (var_s0 & 0xFF) < NUM_CHEAT_CODES; var_s0++) {
-        blah = gCheatCodeCrc32Table[(var_s0 & 0xFF)];
+    for (index = 0; (index & 0xFF) < NUM_CHEAT_CODES; index++) {
+        tableCrc = gCheatCodeCrc32Table[(index & 0xFF)];
         one = 1;
-        if ((blah == temp_a0) != one) continue;
-        switch (arg1) {
+        if ((tableCrc == codeCrc) != one) continue;
+        switch (mode) {
         case 0:
-            SET_CHEAT_FLAG(gGameSettings.cheatCodeFlags[(var_s0 & 0xFF) / 32], var_s0 % 32);
+            SET_CHEAT_FLAG(gGameSettings.cheatCodeFlags[(index & 0xFF) / 32], index % 32);
             break;
         case 1:
-            UNSET_CHEAT_FLAG(gGameSettings.cheatCodeFlags[(var_s0 & 0xFF) / 32], var_s0 % 32);
+            UNSET_CHEAT_FLAG(gGameSettings.cheatCodeFlags[(index & 0xFF) / 32], index % 32);
             break;
         default:
             break;
         }
-        var_s2 = 1;
-        var_s4 = CHEAT_IS_ACTIVE(gGameSettings.cheatCodeFlags[(var_s0 & 0xFF) / 32], var_s0 % 32);
-        if (CHEAT_IS_ACTIVE(gGameSettings.cheatCodeFlags[(var_s0 & 0xFF) / 32], var_s0 % 32) && ((var_s0 & 0xFF) >= CHEAT_BIT_ICHHELD) && ((var_s0 & 0xFF) <= CHEAT_BIT_FLYDODGE)) {
-            for (var_a1 = CHEAT_BIT_ICHHELD; (var_a1 & 0xFF) <= CHEAT_BIT_FLYDODGE; var_a1++) {
-                UNSET_CHEAT_FLAG(gGameSettings.cheatCodeFlags[(var_a1 & 0xFF) / 32], var_a1 % 32);
+        found = 1;
+        nowActive = CHEAT_IS_ACTIVE(gGameSettings.cheatCodeFlags[(index & 0xFF) / 32], index % 32);
+        if (CHEAT_IS_ACTIVE(gGameSettings.cheatCodeFlags[(index & 0xFF) / 32], index % 32) && ((index & 0xFF) >= CHEAT_BIT_ICHHELD) && ((index & 0xFF) <= CHEAT_BIT_FLYDODGE)) {
+            for (other = CHEAT_BIT_ICHHELD; (other & 0xFF) <= CHEAT_BIT_FLYDODGE; other++) {
+                UNSET_CHEAT_FLAG(gGameSettings.cheatCodeFlags[(other & 0xFF) / 32], other % 32);
             }
-            SET_CHEAT_FLAG(gGameSettings.cheatCodeFlags[(var_s0 & 0xFF) / 32], var_s0 % 32);
+            SET_CHEAT_FLAG(gGameSettings.cheatCodeFlags[(index & 0xFF) / 32], index % 32);
         }
         break;
     }
     rs_free(crc32LUT);
-    *arg2 = 0;
-    if (var_s2) {
-        var_s0 &= 0xFF;
-        if (isCheatCodeIndexAllowed(var_s0)) {
-            *arg2 = 1;
+    *outSaveable = 0;
+    if (found) {
+        index &= 0xFF;
+        if (isCheatCodeSaved(index)) {
+            *outSaveable = 1;
         }
-        if (var_s0 == 4) {
-            var_s2 = 0;
+        if (index == 4) {
+            found = 0;
         }
-        if (var_s2) {
-            var_v1 = 2;
-            if (var_s4) {
-                var_v1 = 1;
+        if (found) {
+            result = 2;
+            if (nowActive) {
+                result = 1;
             }
         } else {
-            var_v1 = 0;
+            result = 0;
         }
     } else {
-        var_v1 = 0;
+        result = 0;
     }
-    return var_v1;
+    return result;
 }
 
-u8 isCheatCodeIndexAllowed(u8 arg0) {
-    u8 var_v1;
+u8 isCheatCodeSaved(u8 cheatIndex) {
+    u8 i;
 
-    for (var_v1 = 0; ; var_v1++) {
-        if (D_main_800A0F44[var_v1] == 0xFF) {
+    for (i = 0; ; i++) {
+        if (savedCheatCodeIndices[i] == 0xFF) {
             return 0;
         }
-        if (D_main_800A0F44[var_v1] == arg0) {
+        if (savedCheatCodeIndices[i] == cheatIndex) {
             return 1;
         }
     }
 }
 
 u32 rs_crc32(u32 *crc32LUT, u8 *input, u32 length) {
-    u32 var_a3;
-    u32 var_t0;
+    u32 i;
+    u32 crc;
 
-    var_t0 = 0xFAC5FAC5;
-    for (var_a3 = 0; var_a3 < length; var_a3++) {
-        var_t0 = crc32LUT[(var_t0 ^ input[var_a3]) & 0xFF] ^ (var_t0 >> 8);
+    crc = 0xFAC5FAC5;
+    for (i = 0; i < length; i++) {
+        crc = crc32LUT[(crc ^ input[i]) & 0xFF] ^ (crc >> 8);
     }
-    return var_t0;
+    return crc;
 }
 
 u32 *make_crc32_lut(void) {
-    u32 var_a0;
-    u32 var_a1;
-    u32 var_v1;
-    u32 *temp_v0;
+    u32 bit;
+    u32 i;
+    u32 value;
+    u32 *table;
 
-    temp_v0 = rs_malloc(0x00000400, 0U);
-    for (var_a1 = 0; var_a1 < 0x100; var_a1++) {
-        var_v1 = var_a1;
-        for (var_a0 = 0; var_a0 < 8; var_a0++) {
-            if ((var_v1 % 2) != 0) {
-                var_v1 = (var_v1 >> 1) ^ 0xEDB88320;
+    table = rs_malloc(0x00000400, 0U);
+    for (i = 0; i < 0x100; i++) {
+        value = i;
+        for (bit = 0; bit < 8; bit++) {
+            if ((value % 2) != 0) {
+                value = (value >> 1) ^ 0xEDB88320;
             } else {
-                var_v1 >>= 1;
+                value >>= 1;
             }
         }
-        temp_v0[var_a1] = var_v1;
+        table[i] = value;
     }
-    return temp_v0;
+    return table;
 }
 
 void noopHandler_800825C0(void) {

@@ -1,3 +1,5 @@
+// The game's own C string helpers on u8 strings: rs_strcpy / rs_strncpy / rs_strcat / rs_strncat,
+// rs_strcmp / rs_strncmp, the ASCII case-insensitive rs_strcasecmp / rs_strncasecmp / rs_tolower, and rs_memset.
 #include "common.h"
 
 #include "compiler/gcc/string.h"
@@ -38,61 +40,61 @@ s32 rs_strcasecmp(u8 *left, u8 *right) {
 }
 
 u8 *rs_strcpy(u8 *dest, u8 *src) {
-    u8 temp_char;
-    u8 *temp_src = src;
-    u8 *temp_dest = dest;
+    u8 c;
+    u8 *s = src;
+    u8 *d = dest;
 
     do {
-        temp_char = *temp_src++;
-        *temp_dest++ = temp_char;
-    } while (temp_char);
+        c = *s++;
+        *d++ = c;
+    } while (c);
     return dest;
 }
 
 u8 *rs_strncpy(u8 *dest, u8 *src, s32 size) {
-    u8 temp_char;
-    u8 *temp_src = src;
-    u8 *temp_dest = dest;
-    u8 *why;
+    u8 c;
+    u8 *s = src;
+    u8 *d = dest;
+    u8 *out;
 
     while (size > 0) {
-        why = temp_dest++;
-        if (*temp_src != 0) {
-            temp_char = *temp_src++;
+        out = d++;
+        if (*s != 0) {
+            c = *s++;
         } else {
-            temp_char = 0;
+            c = 0;
         }
-        *why = temp_char;
+        *out = c;
         size--;
     }
     return dest;
 }
 
 u8 *rs_strcat(u8 *dest, u8 *src) {
-    u8 temp_char;
-    u8 *temp_src = src;
-    u8 *temp_dest = dest;
+    u8 c;
+    u8 *s = src;
+    u8 *d = dest;
 
-    while (*temp_dest != 0) {
-        temp_dest++;
+    while (*d != 0) {
+        d++;
     }
     do {
-        temp_char = *temp_src++;
-        *temp_dest++ = temp_char;
-    } while (temp_char);
+        c = *s++;
+        *d++ = c;
+    } while (c);
     return dest;
 }
 
 // This function is broken, it doesn't actually count the number of bytes that have been copied
 u8 *rs_strncat(u8 *dest, u8 *src, s32 size) {
-    u8 *temp_dest = dest;
+    u8 *d = dest;
 
-    while (*temp_dest != 0) {
-        temp_dest++;
+    while (*d != 0) {
+        d++;
     }
 
     do {
-        *temp_dest++ = *src;
+        *d++ = *src;
     } while ((size > 0) && *src++);
     return dest;
 }
@@ -129,13 +131,13 @@ s32 rs_strcmp(u8 *left, u8 *right) {
 }
 
 s32 rs_strncmp(u8 *left, u8 *right, s32 count) {
-    u32 var_a2;
+    u32 unused0;
     u8 *tempLeft;
     u8 *tempRight;
     u32 leftChar;
     u32 rightChar;
-    u8 temp_a3;
-    u8 temp_v1;
+    u8 unused1;
+    u8 unused2;
 
     tempLeft = left;
     tempRight = right;
@@ -163,45 +165,45 @@ static inline u8 asciiToLower(u32 c) {
     return r;
 }
 
-s32 rs_strncasecmp(u8 *arg0, u8 *arg1, s32 arg2) {
-    u32 left;
-    u16 left2;
+s32 rs_strncasecmp(u8 *left, u8 *right, s32 count) {
+    u32 leftLower;
+    u16 leftLower16;
 
-    for (; arg2 > 0; arg2--) {
-        if (*arg0 == 0 && *arg1 == 0) {
+    for (; count > 0; count--) {
+        if (*left == 0 && *right == 0) {
             return 0;
         }
-        left = asciiToLower(*arg0);
-        if (left > asciiToLower(*arg1)) {
+        leftLower = asciiToLower(*left);
+        if (leftLower > asciiToLower(*right)) {
             return 1;
         }
-        left2 = asciiToLower(*arg0);
-        if (left2 < asciiToLower(*arg1)) {
+        leftLower16 = asciiToLower(*left);
+        if (leftLower16 < asciiToLower(*right)) {
             return -1;
         }
-        arg0++;
-        arg1++;
+        left++;
+        right++;
     }
     return 0;
 }
 
-u8 rs_tolower(u8 arg0) {
+u8 rs_tolower(u8 c) {
     u8 diff;
 
-    diff = arg0 - 0x41;
+    diff = c - 0x41;
     if (diff < 0x1A) {
-        arg0 = arg0 + 0x20;
+        c = c + 0x20;
     } else {
-        arg0 = arg0;
+        c = c;
     }
-    return arg0;
+    return c;
 }
 
 void rs_memset(u8 *dest, u8 value, u32 size) {
-    u32 var_v1;
+    u32 i;
 
-    for (var_v1 = 0; var_v1 < size; var_v1++) {
-        dest[var_v1] = value;
+    for (i = 0; i < size; i++) {
+        dest[i] = value;
     }
 }
 

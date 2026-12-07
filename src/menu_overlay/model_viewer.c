@@ -1,3 +1,8 @@
+// The mission intro crawl (the file name is historical): runIntroCrawl, called from menu_init_and_unlocks.c
+// with the level's crawl id, shows the planet title, the "starwars" logo flying away and the crawl text
+// (built as one quad mesh per glyph by buildIntroCrawlTextMesh), then tilts up for the craft flyby along the
+// "route_%d" splines of frontend/starwars.dat, with the crawl song and 3D engine sounds. Skippable once seen
+// (unlock bit crawlId + 1). Per-craft state is gPostIntroCrawlCraft (struct UnkModelViewerCraft).
 #include "common.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "common_variables.h"
@@ -27,8 +32,8 @@
 
 
 // Interim BSS externs
-extern Mat4x3 D_menu_overlay_800CFFB0;
-extern Mat4x3 D_menu_overlay_800D039C;
+extern Mat4x3 gIntroCrawlListenerMtx;
+extern Mat4x3 gIntroCrawlListenerInvMtx;
 
 /* RO/Data, uncomment when ro/data matching is possible
 s8 *gPostIntroCrawlCraftObjectNames[4][4] = {
@@ -49,36 +54,36 @@ s8 *gPostIntroCrawlHobFiles[4][4] = {
 extern char *gPostIntroCrawlCraftObjectNames[4][4];
 extern char *gPostIntroCrawlHobFiles[4][4];
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", D_menu_overlay_800A78B0);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", strVwing);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", D_menu_overlay_800A78B8);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", strAwing);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", D_menu_overlay_800A78C0);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", strXwing);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", D_menu_overlay_800A78C8);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", strPlCraftsVwing);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", D_menu_overlay_800A78D8);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", strPlCraftsAwing);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", D_menu_overlay_800A78E8);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", strPlCraftsXwing);
 
 struct UnkModelViewerView {
-    struct meshdef0_inner *head; /* draw list */
-    s32 unk04;
-    s32 unk08;
-    s32 unk0C;
-    s32 unk10;
-    s32 unk14;
-    s32 unk18;
-    s32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
+    struct meshdef0_inner *scene; /* the mesh list drawn */
+    s32 lights;
+    s32 lateList;
+    s32 earlyList;
+    s32 width;
+    s32 height;
+    s32 centerX;
+    s32 centerY;
+    f32 fov;
+    f32 nearPlane;
+    f32 farPlane;
 };
 
-extern struct UnkModelViewerView D_menu_overlay_800D0370;
-extern void *D_menu_overlay_800D0360;
-extern void *D_menu_overlay_800D0364;
-extern void *D_menu_overlay_800D03CC;
+extern struct UnkModelViewerView gIntroCrawlCameraSetup;
+extern void *gIntroCrawlUiTable;
+extern void *gIntroCrawlOverlayUiTable;
+extern void *gIntroCrawlDat;
 
 struct UnkModelViewerSndCfg {
     u16 unk00;
@@ -97,24 +102,24 @@ struct UnkModelViewerSndCfg {
 };
 
 struct UnkModelViewerCraft {
-    struct D_main_bss_801394E8_type *unk00;
-    f32 unk04;
-    u8 unk08[0x44]; /* 3D audio source node */
-    u8 unk4C;
+    struct MeshInstance *mesh;
+    f32 routeT;
+    u8 emitter[0x44]; /* MusyX 3D emitter */
+    u8 maxVolume;
     u8 pad4D[3];
-    struct Struct3f unk50;
-    f32 unk5C[3];
-    struct Struct3f unk68;
-    u32 unk74[3];
-    struct Struct3f unk80;
-    void *unk8C;
+    struct Struct3f pos;
+    f32 rot[3];
+    struct Struct3f prevPos;
+    u32 route[3];
+    struct Struct3f routeStart;
+    void *modelInstance;
 }; // size 0x90
 
-extern struct UnkModelViewerCraft D_menu_overlay_800D0120[];
+extern struct UnkModelViewerCraft gPostIntroCrawlCraft[];
 extern u8 gPostIntroCrawlNumCraft[];
-extern struct UnkModelViewerSndCfg D_menu_overlay_800CFFE0;
-extern s32 D_menu_overlay_800D00A8;
-extern u8 D_menu_overlay_800D0020[];
+extern struct UnkModelViewerSndCfg gIntroCrawlSongConfig;
+extern s32 gIntroCrawlSongHandle;
+extern u8 gIntroCrawlListener[];
 
 struct UnkModelViewerDatXform {
     u8 pad00[0x10];
@@ -124,54 +129,54 @@ struct UnkModelViewerDatXform {
 };
 
 struct UnkModelViewerModel {
-    char *unk00;
-    struct D_main_bss_801394E8_type *unk04;
-    struct UnkModelViewerDatXform *unk08;
+    char *name;
+    struct MeshInstance *mesh;
+    struct UnkModelViewerDatXform *datItem;
     struct Struct3f pos;   /* 0x0C */
     struct Struct3f rot;   /* 0x18 */
     struct Struct3f scale; /* 0x24 */
 }; // size 0x30
 
-extern struct UnkModelViewerModel D_menu_overlay_800D00B0[];
-extern u8 D_menu_overlay_800CD4FC[];
+extern struct UnkModelViewerModel gIntroCrawlModels[];
+extern u8 gIntroCrawlCraftLodDistances[];
 
 int sprintf(char *, const char *, ...);
 
 struct UnkMeshListOwner;
 struct UnkModelViewer;
 
-void initModelViewer(void);
-f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page);
-void runModelViewerSoundDemo(u8 craft);
-void updateModelViewerAudioSource(f32 dt, f32 spin, u8 craft);
-void loadModelViewerModels(u8 craft);
-void shutdownModelViewer(void);
-void releaseMeshLinkedList(struct UnkMeshListOwner *arg0);
-void freeModelViewerMeshChain(struct UnkModelViewer *arg0);
-void releaseModelViewerModelAssets(u8 arg0);
+void initIntroCrawl(void);
+f32 buildIntroCrawlTextMesh(u8 crawlId, struct meshdef0_inner *page);
+void startIntroCrawlAudio(u8 crawlId);
+void updateIntroCrawlAudio(f32 dt, f32 spin, u8 crawlId);
+void loadIntroCrawlModels(u8 crawlId);
+void shutdownIntroCrawl(void);
+void releaseMeshLinkedList(struct UnkMeshListOwner *page);
+void freeIntroCrawlTextMesh(struct UnkModelViewer *page);
+void releaseIntroCrawlModels(u8 crawlId);
 
-void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
-f32 advanceWrappingPhaseAccumulator(void);
+void placeOnSplineWithOrientation(void *, void *, void *, void *, f32, f32, f32);
+f32 advanceFrameAndGetDeltaTime(void);
 void allocAnimationPhasePool(s32);
 u16 load_full_header_image(char *);
-s32 pollControllerInputs(void);
+s32 copyPolledControllerPads(void);
 void setNewAndPreviousButtonsPressed(void);
 u32 getControllerNewButtonsPressed(u8);
 s32 isUnlockBitSet(u8);
 void setUnlockBitAndPersist(u8);
-void queueAudioVoiceCmd(u8 arg0, u16 arg1, s32 arg2, u8 arg3);
+void sndSeqVolume(u8 volume, u16 time, s32 seqId, u8 mode);
 
 /* Push a mesh node onto the front of the view's draw list. */
 #define VIEW_PUSH(node)                                                                              \
     do {                                                                                             \
-        if (((node)->next_meshdef0_pointer = (struct meshdef0 *)D_menu_overlay_800D0370.head) != NULL) { \
+        if (((node)->next_meshdef0_pointer = (struct meshdef0 *)gIntroCrawlCameraSetup.scene) != NULL) { \
             (node)->next_meshdef0_pointer->inner.prev_meshdef0_pointer = (struct meshdef0 *)(node);  \
         }                                                                                            \
         (node)->prev_meshdef0_pointer = NULL;                                                        \
-        D_menu_overlay_800D0370.head = (node);                                                       \
+        gIntroCrawlCameraSetup.scene = (node);                                                       \
     } while (0)
 
-void runModelViewerLoop(u8 ctrl, u8 craft) {
+void runIntroCrawl(u8 ctrl, u8 crawlId) {
     char name[0x20];
     struct meshdef0_inner page;
     f32 vec[3];
@@ -187,7 +192,7 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
     f32 speed;
     f32 time;
     f32 timer;
-    struct some_texture_context *textElem;
+    struct TextureContext *textElem;
     f32 dt;
     f32 spin;
     f32 fade;
@@ -202,54 +207,54 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
     u8 res;
     u8 i;
 
-    initModelViewer();
-    sprintf(name, "planet_%d", craft);
+    initIntroCrawl();
+    sprintf(name, "planet_%d", crawlId);
     logoY = -5.0f;
     fogScale = 1.1f;
     fogNear = 15.0f;
     logoZ = 10.6f;
-    textElem = buildScaledFormatTextElement(name, 2, 0x40, 0x20, 0, D_main_bss_80138920);
+    textElem = loadBackdropTextureContext(name, 2, 0x40, 0x20, 0, gMainLoopWorkerId);
     showLogo = 1;
     counter = 0;
     soundPlayed = 0;
     state = 0;
-    setChildPosFromI16Pair(textElem, -320, 150);
+    setTextureContextPos(textElem, -320, 150);
     spin = 0.0f;
-    insertLookupEntry(D_menu_overlay_800D0360, getStructField0xC(textElem), 10);
+    insertLookupEntry(gIntroCrawlUiTable, getTextureContextUiElement(textElem), 10);
     time = 0.0f;
     timer = 0.0f;
     fade = 0.0f;
-    initNpcBookkeepingTables();
+    initMeshObjectTables();
     load_hmt_and_hob("frontend/starwars/starwars", NULL, 0, 0);
-    selectPostCrawlCraft(craft);
-    loadModelViewerModels(craft);
-    runModelViewerSoundDemo(craft);
+    selectPostCrawlCraft(crawlId);
+    loadIntroCrawlModels(crawlId);
+    startIntroCrawlAudio(crawlId);
     allocAnimationPhasePool(4);
     load_full_header_image("frontend/ref_TM");
-    speed = buildModelViewerTextPage(craft, &page) / 28.8f * 1.05f;
+    speed = buildIntroCrawlTextMesh(crawlId, &page) / 28.8f * 1.05f;
     while (TRUE) {
-        dt = advanceWrappingPhaseAccumulator();
-        pollControllerInputs();
+        dt = advanceFrameAndGetDeltaTime();
+        copyPolledControllerPads();
         setNewAndPreviousButtonsPressed();
         done = 0;
         waitForPrevFrameDone();
         frameStartReset();
-        D_menu_overlay_800D0370.head = NULL;
+        gIntroCrawlCameraSetup.scene = NULL;
         time += dt;
-        D_menu_overlay_800D0370.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800D0360);
-        setModelViewerObjectTransform(spin);
-        updateModelViewerAudioSource(dt, spin, craft);
-        VIEW_PUSH(D_menu_overlay_800D00B0[0].unk04->meshdef0);
-        setRenderStateFlagByteOne(1);
-        setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800D0370);
+        gIntroCrawlCameraSetup.lateList = (s32)rebuildActiveDisplayObjectList(gIntroCrawlUiTable);
+        setIntroCrawlListenerMtx(spin);
+        updateIntroCrawlAudio(dt, spin, crawlId);
+        VIEW_PUSH(gIntroCrawlModels[0].mesh->meshdef0);
+        setClearEnabled(1);
+        setupCameraMatrices((struct CameraSetup *)&gIntroCrawlCameraSetup);
         initRenderStateArrays();
-        D_menu_overlay_800D0370.head = NULL;
-        D_menu_overlay_800D0370.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800D0364);
+        gIntroCrawlCameraSetup.scene = NULL;
+        gIntroCrawlCameraSetup.lateList = (s32)rebuildActiveDisplayObjectList(gIntroCrawlOverlayUiTable);
         switch (state) {
         case 0:
-            setVec3At0x24(page.mtx, 0.6f, logoY, 4.2f);
-            composeRotationMatrixSlot0(page.mtx, -72.0f);
-            addVec3At0x24(page.mtx, 0.0f, -0.12f, 0.0f);
+            buildTranslationMat34(page.mtx, 0.6f, logoY, 4.2f);
+            rotateMat34X(page.mtx, -72.0f);
+            translateMat34(page.mtx, 0.0f, -0.12f, 0.0f);
             VIEW_PUSH(&page);
             state = 1;
             /* fallthrough */
@@ -276,9 +281,9 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
                 }
             }
         scroll:
-            setVec3At0x24(page.mtx, 0.2f, logoY, 4.2f);
-            composeRotationMatrixSlot0(page.mtx, -72.0f);
-            addVec3At0x24(page.mtx, 0.0f, -0.12f, 0.0f);
+            buildTranslationMat34(page.mtx, 0.2f, logoY, 4.2f);
+            rotateMat34X(page.mtx, -72.0f);
+            translateMat34(page.mtx, 0.0f, -0.12f, 0.0f);
             VIEW_PUSH(&page);
             break;
         case 3:
@@ -291,7 +296,7 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
             if (spin > 2.1f) {
                 textY = 150.0f - (spin - 2.1f) * 128.0f / 2.9f;
             }
-            setChildPosFromI16Pair(textElem, -320, textY);
+            setTextureContextPos(textElem, -320, textY);
             if (fade == 1.0f) {
                 releaseMeshLinkedList((struct UnkMeshListOwner *)&page);
                 fogScale = 1.5f;
@@ -302,16 +307,16 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
         case 4:
             timer += dt;
             if (timer > 0.3f && !soundPlayed) {
-                bsearchFactor5TableByU16Key(0x25, 0x73, 0x40);
+                sndFXStart(0x25, 0x73, 0x40);
                 soundPlayed = 1;
             }
-            for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
-                D_menu_overlay_800D0120[i].unk04 += dt / 7.0f;
-                mtx = D_menu_overlay_800D0120[i].unk00->meshdef0[0].mtx;
-                if (D_menu_overlay_800D0120[i].unk04 > 0.98f) {
+            for (i = 0; i < gPostIntroCrawlNumCraft[crawlId]; i++) {
+                gPostIntroCrawlCraft[i].routeT += dt / 7.0f;
+                mtx = gPostIntroCrawlCraft[i].mesh->meshdef0[0].mtx;
+                if (gPostIntroCrawlCraft[i].routeT > 0.98f) {
                     done = 1;
                 }
-                t = D_menu_overlay_800D0120[i].unk04;
+                t = gPostIntroCrawlCraft[i].routeT;
                 if (t < 0.0f) {
                     r = 0.0f;
                 } else if (t > 1.0f) {
@@ -323,97 +328,97 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
                     r = t;
                 }
                 t = r;
-                initVec4TripletFromArgs(mtx, 0.0125f, 0.0125f, 0.0125f);
-                buildPositionAndCallTransformHelper(D_menu_overlay_800D0120[i].unk74, &D_menu_overlay_800D0120[i].unk80,
-                                                    &D_menu_overlay_800D0120[i].unk50, D_menu_overlay_800D0120[i].unk5C,
+                buildScaleMat34(mtx, 0.0125f, 0.0125f, 0.0125f);
+                placeOnSplineWithOrientation(gPostIntroCrawlCraft[i].route, &gPostIntroCrawlCraft[i].routeStart,
+                                                    &gPostIntroCrawlCraft[i].pos, gPostIntroCrawlCraft[i].rot,
                                                     4.0f, 0.0125f, t);
-                composeRotationMatrixSlot2(mtx, D_menu_overlay_800D0120[i].unk5C[2]);
-                composeRotationMatrixSlot0(mtx, D_menu_overlay_800D0120[i].unk5C[0]);
-                composeRotationMatrixSlot1(mtx, D_menu_overlay_800D0120[i].unk5C[1]);
-                D_menu_overlay_800D0120[i].unk50.x += 0.625f;
-                D_menu_overlay_800D0120[i].unk50.y += 1.375f;
-                addVec3At0x24(mtx, D_menu_overlay_800D0120[i].unk50.x, D_menu_overlay_800D0120[i].unk50.y,
-                              D_menu_overlay_800D0120[i].unk50.z);
-                addNpcToVisibilityBucket((struct UnkRenderCtx *)&D_menu_overlay_800D0370, D_menu_overlay_800D0120[i].unk00,
-                                         (f32 *)&D_menu_overlay_800D0120[i].unk50,
-                                         D_menu_overlay_800D0120[i].unk00->object_entry->afloat_list[2] * 0.0125f);
+                rotateMat34Z(mtx, gPostIntroCrawlCraft[i].rot[2]);
+                rotateMat34X(mtx, gPostIntroCrawlCraft[i].rot[0]);
+                rotateMat34Y(mtx, gPostIntroCrawlCraft[i].rot[1]);
+                gPostIntroCrawlCraft[i].pos.x += 0.625f;
+                gPostIntroCrawlCraft[i].pos.y += 1.375f;
+                translateMat34(mtx, gPostIntroCrawlCraft[i].pos.x, gPostIntroCrawlCraft[i].pos.y,
+                              gPostIntroCrawlCraft[i].pos.z);
+                submitMeshInstanceIfVisible((struct UnkRenderCtx *)&gIntroCrawlCameraSetup, gPostIntroCrawlCraft[i].mesh,
+                                         (f32 *)&gPostIntroCrawlCraft[i].pos,
+                                         gPostIntroCrawlCraft[i].mesh->object_entry->afloat_list[2] * 0.0125f);
                 vec[0] = 0.0f;
                 vec[1] = spin;
                 vec[2] = 0.0f;
-                updateAnimatedTextureStreaming((struct AnimTexState *)D_menu_overlay_800D0120[i].unk8C, vec, 6.0f);
+                updateCraftEnvMapAndEngineFlicker((struct AnimTexState *)gPostIntroCrawlCraft[i].modelInstance, vec, 6.0f);
             }
             break;
         }
         if (showLogo == 1) {
-            D_menu_overlay_800D00B0[showLogo].pos.z = logoZ;
-            lmtx = D_menu_overlay_800D00B0[1].unk04->meshdef0[0].mtx;
-            initVec4TripletFromArgs(lmtx, D_menu_overlay_800D00B0[showLogo].scale.x * 0.2f, D_menu_overlay_800D00B0[showLogo].scale.y * 0.2f, D_menu_overlay_800D00B0[showLogo].scale.z * 0.2f);
-            composeRotationMatrixSlot0(lmtx, D_menu_overlay_800D00B0[showLogo].rot.x);
-            composeRotationMatrixSlot1(lmtx, D_menu_overlay_800D00B0[showLogo].rot.y);
-            composeRotationMatrixSlot2(lmtx, D_menu_overlay_800D00B0[showLogo].rot.z);
-            addVec3At0x24(lmtx, D_menu_overlay_800D00B0[showLogo].pos.x, D_menu_overlay_800D00B0[showLogo].pos.y, D_menu_overlay_800D00B0[showLogo].pos.z * 0.2f);
-            VIEW_PUSH(D_menu_overlay_800D00B0[1].unk04->meshdef0);
+            gIntroCrawlModels[showLogo].pos.z = logoZ;
+            lmtx = gIntroCrawlModels[1].mesh->meshdef0[0].mtx;
+            buildScaleMat34(lmtx, gIntroCrawlModels[showLogo].scale.x * 0.2f, gIntroCrawlModels[showLogo].scale.y * 0.2f, gIntroCrawlModels[showLogo].scale.z * 0.2f);
+            rotateMat34X(lmtx, gIntroCrawlModels[showLogo].rot.x);
+            rotateMat34Y(lmtx, gIntroCrawlModels[showLogo].rot.y);
+            rotateMat34Z(lmtx, gIntroCrawlModels[showLogo].rot.z);
+            translateMat34(lmtx, gIntroCrawlModels[showLogo].pos.x, gIntroCrawlModels[showLogo].pos.y, gIntroCrawlModels[showLogo].pos.z * 0.2f);
+            VIEW_PUSH(gIntroCrawlModels[1].mesh->meshdef0);
         } else {
             if (++counter == 4) {
-                releaseMeshAsset(D_menu_overlay_800D00B0[1].unk04);
-                D_menu_overlay_800D00B0[1].unk04 = NULL;
+                releaseMeshInstance(gIntroCrawlModels[1].mesh);
+                gIntroCrawlModels[1].mesh = NULL;
             }
             if (counter == 8) {
-                setLookupEntryField5ByKey(D_menu_overlay_800D0360, getStructField0xC(textElem), 1);
+                setLookupEntryActive(gIntroCrawlUiTable, getTextureContextUiElement(textElem), 1);
             }
         }
-        setViewStateBytesAndFadeScale(0, 0, 0, fogNear, fogScale);
-        setRenderStateFlagByteOne(0);
-        setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800D0370);
+        setFogParams(0, 0, 0, fogNear, fogScale);
+        setClearEnabled(0);
+        setupCameraMatrices((struct CameraSetup *)&gIntroCrawlCameraSetup);
         drawFrameProfilerBars();
         submitGfxFrame();
-        skip = isUnlockBitSet(craft + 1);
+        skip = isUnlockBitSet(crawlId + 1);
         res = 0;
         if (skip) {
             res = (getControllerNewButtonsPressed(ctrl) & 0x9000) != 0;
         }
         skip = res;
-        if (accumulateShipThrottleCharge(D_menu_overlay_800D0364, &D_menu_overlay_800D0370, dt)) {
+        if (stepScreenFade(gIntroCrawlOverlayUiTable, &gIntroCrawlCameraSetup, dt)) {
             break;
         }
-        if ((skip || done) && !isPlayerShipActive()) {
-            queueAudioVoiceCmd(0, 300, D_menu_overlay_800D00A8, 1);
-            playSimpleAudioCmd(0, 300, 0xFE);
-            updateTextOverlayLookupEntry(D_menu_overlay_800D0364, &D_menu_overlay_800D0370, 16.0f);
+        if ((skip || done) && !isScreenFadeActive()) {
+            sndSeqVolume(0, 300, gIntroCrawlSongHandle, 1);
+            sndVolume(0, 300, 0xFE);
+            startScreenFade(gIntroCrawlOverlayUiTable, &gIntroCrawlCameraSetup, 16.0f);
         }
     }
-    tickMusyXIfActive();
-    while (!anyAudioSlotActive()) {
+    sndSilence();
+    while (!sndIsIdle()) {
     }
     bufferArbiterProducerScanWait();
-    destroyPlayerShipRecord(D_menu_overlay_800D0364, &D_menu_overlay_800D0370);
-    decrementTextTextureRefcount(textElem);
-    runMusyXTaskWrapper(craft);
-    releaseModelViewerModelAssets(craft);
-    freeModelViewerMeshChain((struct UnkModelViewer *)&page);
-    shutdownModelViewer();
-    setUnlockBitAndPersist(craft + 1);
+    endScreenFade(gIntroCrawlOverlayUiTable, &gIntroCrawlCameraSetup);
+    releaseTextureContextIndex(textElem);
+    runMusyXTaskWrapper(crawlId);
+    releaseIntroCrawlModels(crawlId);
+    freeIntroCrawlTextMesh((struct UnkModelViewer *)&page);
+    shutdownIntroCrawl();
+    setUnlockBitAndPersist(crawlId + 1);
 }
 
 
-void initModelViewer(void) {
-    D_menu_overlay_800D0370.unk10 = 0x280;
-    D_menu_overlay_800D0370.unk14 = 0x12C;
-    D_menu_overlay_800D0370.unk18 = 0x140;
-    D_menu_overlay_800D0370.unk04 = 0;
-    D_menu_overlay_800D0370.unk08 = 0;
-    D_menu_overlay_800D0370.unk0C = 0;
-    D_menu_overlay_800D0370.unk1C = 0x96;
-    D_menu_overlay_800D0370.unk20 = 45.0f;
-    D_menu_overlay_800D0370.unk24 = 0.1171875f;
-    D_menu_overlay_800D0370.unk28 = 78.125f;
+void initIntroCrawl(void) {
+    gIntroCrawlCameraSetup.width = 0x280;
+    gIntroCrawlCameraSetup.height = 0x12C;
+    gIntroCrawlCameraSetup.centerX = 0x140;
+    gIntroCrawlCameraSetup.lights = 0;
+    gIntroCrawlCameraSetup.lateList = 0;
+    gIntroCrawlCameraSetup.earlyList = 0;
+    gIntroCrawlCameraSetup.centerY = 0x96;
+    gIntroCrawlCameraSetup.fov = 45.0f;
+    gIntroCrawlCameraSetup.nearPlane = 0.1171875f;
+    gIntroCrawlCameraSetup.farPlane = 78.125f;
     selectRenderPresetByIndex(0);
-    setViewStateTripletBytes(0, 0, 0);
-    setMissionLevelInitByte(1);
-    D_menu_overlay_800D0360 = allocateSlotTable(8);
-    D_menu_overlay_800D0364 = allocateSlotTable(8);
-    loadCharTextureSet((u32)D_menu_overlay_800D0360, 3, 1, 0x10);
-    D_menu_overlay_800D03CC = loadDatFile("frontend/starwars");
+    setFogColor(0, 0, 0);
+    setFogEnabled(1);
+    gIntroCrawlUiTable = allocateSlotTable(8);
+    gIntroCrawlOverlayUiTable = allocateSlotTable(8);
+    loadFont((u32)gIntroCrawlUiTable, 3, 1, 0x10);
+    gIntroCrawlDat = loadDatFile("frontend/starwars");
 }
 
 /* One glyph quad of the text mesh: a face group with a single textured quad face. */
@@ -440,14 +445,14 @@ struct UnkTextMesh {
 struct UnkCrawlNode;
 struct UnkCrawlLists;
 
-extern struct UnkGlyphFace *D_menu_overlay_800D0110;
+extern struct UnkGlyphFace *gIntroCrawlGlyphFaces;
 extern u8 gIntroCrawlTextId[];
 extern u8 introCrawlYellowColor[4];
 
-void appendNodeToListTail(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1);
-void appendNodeToListHead(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1);
+void appendFaceGroupToList(struct UnkCrawlLists *owner, struct UnkCrawlNode *newNode);
+void appendMeshdef1ToList(struct UnkCrawlLists *owner, struct UnkCrawlNode *newNode);
 
-f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
+f32 buildIntroCrawlTextMesh(u8 crawlId, struct meshdef0_inner *page) {
     struct {
         u8 spaces[16];
         f32 verts[0x200][3];
@@ -485,7 +490,7 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
     s32 k;
     struct rgba *yellow;
 
-    text = getGameOrFrontText(gIntroCrawlTextId[textIdx]);
+    text = getGameOrFrontText(gIntroCrawlTextId[crawlId]);
     count = 0;
     for (i = 0; i < strlen(text); i++) {
         if (text[i] == '\n') {
@@ -495,7 +500,7 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
             count++;
         }
     }
-    D_menu_overlay_800D0110 = rs_malloc(count * sizeof(struct UnkGlyphFace), 0);
+    gIntroCrawlGlyphFaces = rs_malloc(count * sizeof(struct UnkGlyphFace), 0);
     p = text;
     stop = NULL;
     face = 0;
@@ -506,7 +511,7 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
     retry:
         mesh->verts = NULL;
         rs_memset((u8 *)mesh, 0, sizeof(struct meshdef1));
-        mesh->m.unk0C = 0x60009;
+        mesh->m.flags = 0x60009;
         nspaces = 0;
         nverts = 0;
         vbytes = 0;
@@ -532,14 +537,14 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
                     zmemcpy(buf, (u8 *)work.verts, vbytes);
                 }
                 mesh->m.vertex_counts[0] = nverts;
-                clearStructPair2C30(&mesh->m);
+                resetMeshFrameStamp(&mesh->m);
                 // TODO(revisit): dead clamp, see the i = 0 above.
                 if (i > nverts) {
                     i = nverts;
                 }
                 if (nverts != 0) {
                     w = ((f32(*)[3])(vbytes + (s32)mesh->verts))[-4][0] +
-                        findCharEntryByteByKey(3, 0) * 0.015625f * sx;
+                        getGlyphWidth(3, 0) * 0.015625f * sx;
                     if (centered) {
                         gap = (8.7f - w) * 0.5f;
                         for (i = 0; i < nverts; i++) {
@@ -570,7 +575,7 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
                         mesh->verts[i][0] -= 4.35f;
                     }
                 }
-                appendNodeToListHead((struct UnkCrawlLists *)page, (struct UnkCrawlNode *)mesh);
+                appendMeshdef1ToList((struct UnkCrawlLists *)page, (struct UnkCrawlNode *)mesh);
                 y += 1.2f;
                 break;
             }
@@ -594,12 +599,12 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
                 break;
             default:
                 yellow = (struct rgba *)introCrawlYellowColor;
-                alt = findCharEntryAltValueByKey(3, c);
-                tex = findCharEntryValueByKey(3, c);
+                alt = getGlyphTextureIdA(3, c);
+                tex = getGlyphTextureIdS(3, c);
                 if (alt != 0xFFFF) {
                     tex = alt;
                 }
-                g = (struct UnkGlyphFace *)(face * 0x38 + (u32)D_menu_overlay_800D0110); /* integer add: index first in the addu */
+                g = (struct UnkGlyphFace *)(face * 0x38 + (u32)gIntroCrawlGlyphFaces); /* integer add: index first in the addu */
                 g->grp.prev_facegroup = NULL;
                 g->grp.next_facegroup = NULL;
                 f = &g->face;
@@ -634,32 +639,32 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
                         k++;
                     }
                 }
-                appendNodeToListTail((struct UnkCrawlLists *)mesh,
-                                     (struct UnkCrawlNode *)&D_menu_overlay_800D0110[face]);
+                appendFaceGroupToList((struct UnkCrawlLists *)mesh,
+                                     (struct UnkCrawlNode *)&gIntroCrawlGlyphFaces[face]);
                 vbytes += 0x30;
                 nverts += 4;
                 face++;
-                x += findCharEntryByteByKey(3, c) * 0.015625f * sx;
+                x += getGlyphWidth(3, c) * 0.015625f * sx;
                 break;
             }
         }
     } while (c != '\0');
     page->two_floats[0] = 0.0f;
-    clearVec4QuadStruct(page->mtx);
+    setMat34Identity(page->mtx);
     return y;
 }
 
 
 
-/* Same body as setModelViewerObjectTransform below, which is defined too late to be inlined here. */
-static inline f32 *setModelViewerObjectTransformInline(f32 y) {
-    initVec4TripletFromArgs(D_menu_overlay_800CFFB0, 0.625f, 0.625f, 1.0f);
-    addVec3At0x24(D_menu_overlay_800CFFB0, 0.0f, y, 0.0f);
-    mat3x3InverseInto(D_menu_overlay_800D039C, D_menu_overlay_800CFFB0);
-    return &D_menu_overlay_800CFFB0[0][0];
+/* Same body as setIntroCrawlListenerMtx below, which is defined too late to be inlined here. */
+static inline f32 *setIntroCrawlListenerMtxInline(f32 y) {
+    buildScaleMat34(gIntroCrawlListenerMtx, 0.625f, 0.625f, 1.0f);
+    translateMat34(gIntroCrawlListenerMtx, 0.0f, y, 0.0f);
+    mat3x3InverseInto(gIntroCrawlListenerInvMtx, gIntroCrawlListenerMtx);
+    return &gIntroCrawlListenerMtx[0][0];
 }
 
-void runModelViewerSoundDemo(u8 craft) {
+void startIntroCrawlAudio(u8 crawlId) {
     f32 v1[4];
     f32 v2[4];
     f32 v3[4];
@@ -670,62 +675,62 @@ void runModelViewerSoundDemo(u8 craft) {
     u8 i;
 
     rs_memset((u8 *)vel, 0, 0xC);
-    parseLoadedSndSection(2);
-    loadSongAssetByName(D_main_bss_80138920, 2);
-    playSimpleAudioCmd(0x7F, 0x32, 0xFE);
-    playSimpleAudioCmd(0x78, 0x32, 0xFD);
-    D_menu_overlay_800CFFE0.unk00 = 0xA0;
-    D_menu_overlay_800CFFE0.unk1A = 1;
-    D_menu_overlay_800CFFE0.unk12 = 0x78;
-    D_menu_overlay_800CFFE0.unk1B = 0x32;
-    D_menu_overlay_800CFFE0.unk1E = 0x51E;
-    D_menu_overlay_800CFFE0.unk20 = 0xF5C;
-    D_menu_overlay_800CFFE0.unk02 = 0xA0;
-    D_menu_overlay_800CFFE0.unk22 = 0x1999;
-    D_menu_overlay_800CFFE0.unk1C = 1;
-    D_menu_overlay_800CFFE0.unk24 = 0x800;
-    syncMusyXIfActive(&D_menu_overlay_800CFFE0);
-    D_menu_overlay_800D00A8 = playSongById(2, 2, findAudioChannelById(2), 0);
+    pushSndGroup(2);
+    loadSongFileById(gMainLoopWorkerId, 2);
+    sndVolume(0x7F, 0x32, 0xFE);
+    sndVolume(0x78, 0x32, 0xFD);
+    gIntroCrawlSongConfig.unk00 = 0xA0;
+    gIntroCrawlSongConfig.unk1A = 1;
+    gIntroCrawlSongConfig.unk12 = 0x78;
+    gIntroCrawlSongConfig.unk1B = 0x32;
+    gIntroCrawlSongConfig.unk1E = 0x51E;
+    gIntroCrawlSongConfig.unk20 = 0xF5C;
+    gIntroCrawlSongConfig.unk02 = 0xA0;
+    gIntroCrawlSongConfig.unk22 = 0x1999;
+    gIntroCrawlSongConfig.unk1C = 1;
+    gIntroCrawlSongConfig.unk24 = 0x800;
+    syncMusyXIfActive(&gIntroCrawlSongConfig);
+    gIntroCrawlSongHandle = sndSeqPlay(2, 2, findLoadedSongFile(2), 0);
     m = NULL;
-    for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
-        pos = &D_menu_overlay_800D0120[i].unk50;
-        m = setModelViewerObjectTransformInline(0.0f);
-        name = gPostIntroCrawlCraftObjectNames[craft][i];
+    for (i = 0; i < gPostIntroCrawlNumCraft[crawlId]; i++) {
+        pos = &gPostIntroCrawlCraft[i].pos;
+        m = setIntroCrawlListenerMtxInline(0.0f);
+        name = gPostIntroCrawlCraftObjectNames[crawlId][i];
         if (name == NULL) {
             break;
         }
         switch (name[0]) {
         case 'a':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 15, 0, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x78;
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.3f, 15, 15, 0, 0);
+            gPostIntroCrawlCraft[i].maxVolume = 0x78;
             break;
         case 'x':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.5f, 15, 0xE, 0, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x78;
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.5f, 15, 0xE, 0, 0);
+            gPostIntroCrawlCraft[i].maxVolume = 0x78;
             break;
         case 's':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.0f, 15, 0x13, 0x78, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x5A;
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.0f, 15, 0x13, 0x78, 0);
+            gPostIntroCrawlCraft[i].maxVolume = 0x5A;
             break;
         case 'v':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 0x12, 0x78, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x64;
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.3f, 15, 0x12, 0x78, 0);
+            gPostIntroCrawlCraft[i].maxVolume = 0x64;
             break;
         case 'y':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.3f, 15, 0x11, 0x78, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x64;
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.3f, 15, 0x11, 0x78, 0);
+            gPostIntroCrawlCraft[i].maxVolume = 0x64;
             break;
         case 't':
-            play3DSoundEventVariant(D_menu_overlay_800D0120[i].unk08, pos, vel, 21.0f, 0.6f, 15, 7, 1, 0x7F, 0x28);
-            D_menu_overlay_800D0120[i].unk4C = 0x7F;
+            sndAddEmitterEx(gPostIntroCrawlCraft[i].emitter, pos, vel, 21.0f, 0.6f, 15, 7, 1, 0x7F, 0x28);
+            gPostIntroCrawlCraft[i].maxVolume = 0x7F;
             break;
         case 'f':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 12.0f, 0.6f, 15, 0x2E, 0x78, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x78;
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 12.0f, 0.6f, 15, 0x2E, 0x78, 0);
+            gPostIntroCrawlCraft[i].maxVolume = 0x78;
             break;
         case 'k':
-            play3DSoundEvent((struct Unk3DAudioNode *)D_menu_overlay_800D0120[i].unk08, (struct Unk3DVecCopy *)pos, (struct Unk3DVecCopy *)vel, 10.0f, 0.7f, 15, 0x6F, 0x5A, 0);
-            D_menu_overlay_800D0120[i].unk4C = 0x6E;
+            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.7f, 15, 0x6F, 0x5A, 0);
+            gPostIntroCrawlCraft[i].maxVolume = 0x6E;
             break;
         }
     }
@@ -741,13 +746,13 @@ void runModelViewerSoundDemo(u8 craft) {
     v3[0] = -m[1];
     v3[1] = -m[4];
     v3[2] = -m[7];
-    register3DAudioListenerNode(D_menu_overlay_800D0020, v1, v2, v2, v3, 2.0f, 2.0f, 50.0f, 0, 0x7F);
+    sndAddListener(gIntroCrawlListener, v1, v2, v2, v3, 2.0f, 2.0f, 50.0f, 0, 0x7F);
 }
 
-extern f32 D_menu_overlay_800CD508;
-extern struct Struct3f D_menu_overlay_800D0010;
+extern f32 gIntroCrawlCraftVolumeRamp;
+extern struct Struct3f gIntroCrawlListenerPrevPos;
 
-void updateModelViewerAudioSource(f32 dt, f32 spin, u8 craft) {
+void updateIntroCrawlAudio(f32 dt, f32 spin, u8 crawlId) {
     struct Struct3f pos;
     f32 up[3];
     f32 fw[3];
@@ -756,44 +761,44 @@ void updateModelViewerAudioSource(f32 dt, f32 spin, u8 craft) {
     f32 *m;
     u16 i;
 
-    D_menu_overlay_800CD508 = (spin != 0.0f) ? D_menu_overlay_800CD508 + dt / 5.0f : 0.0f;
-    if (1.0f <= D_menu_overlay_800CD508) {
-        D_menu_overlay_800CD508 = 1.0f;
+    gIntroCrawlCraftVolumeRamp = (spin != 0.0f) ? gIntroCrawlCraftVolumeRamp + dt / 5.0f : 0.0f;
+    if (1.0f <= gIntroCrawlCraftVolumeRamp) {
+        gIntroCrawlCraftVolumeRamp = 1.0f;
     }
-    m = setModelViewerObjectTransformInline(spin);
+    m = setIntroCrawlListenerMtxInline(spin);
     pos.x = m[9];
     pos.y = m[10];
     pos.z = m[11];
     if (0.0f < dt) {
-        vel.x = (pos.x - D_menu_overlay_800D0010.x) / dt;
-        vel.y = (pos.y - D_menu_overlay_800D0010.y) / dt;
-        vel.z = (pos.z - D_menu_overlay_800D0010.z) / dt;
+        vel.x = (pos.x - gIntroCrawlListenerPrevPos.x) / dt;
+        vel.y = (pos.y - gIntroCrawlListenerPrevPos.y) / dt;
+        vel.z = (pos.z - gIntroCrawlListenerPrevPos.z) / dt;
     } else {
         vel.x = vel.y = vel.z = 0.0f;
     }
-    D_menu_overlay_800D0010 = pos;
+    gIntroCrawlListenerPrevPos = pos;
     up[0] = m[2];
     up[1] = m[5];
     up[2] = m[8];
     fw[0] = -m[1];
     fw[1] = -m[4];
     fw[2] = -m[7];
-    setMusyX3DProperties(D_menu_overlay_800D0020, &pos, &vel, up, fw, 0x7F);
-    for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
-        struct Struct3f *a = &D_menu_overlay_800D0120[i].unk50;
-        struct Struct3f *b = &D_menu_overlay_800D0120[i].unk68;
+    sndUpdateListener(gIntroCrawlListener, &pos, &vel, up, fw, 0x7F);
+    for (i = 0; i < gPostIntroCrawlNumCraft[crawlId]; i++) {
+        struct Struct3f *a = &gPostIntroCrawlCraft[i].pos;
+        struct Struct3f *b = &gPostIntroCrawlCraft[i].prevPos;
 
         d.x = a->x - b->x;
         d.y = a->y - b->y;
         d.z = a->z - b->z;
-        D_menu_overlay_800D0120[i].unk68 = D_menu_overlay_800D0120[i].unk50;
-        updateActive3DAudioSource(D_menu_overlay_800D0120[i].unk08, a, &d,
-                                  (u8)(u32)(D_menu_overlay_800D0120[i].unk4C * D_menu_overlay_800CD508));
+        gPostIntroCrawlCraft[i].prevPos = gPostIntroCrawlCraft[i].pos;
+        sndUpdateEmitter(gPostIntroCrawlCraft[i].emitter, a, &d,
+                                  (u8)(u32)(gPostIntroCrawlCraft[i].maxVolume * gIntroCrawlCraftVolumeRamp));
     }
 }
 
 
-void loadModelViewerModels(u8 craft) {
+void loadIntroCrawlModels(u8 crawlId) {
     char name[0x40];
     f32 color[3];
     struct UnkModelViewerModel *m;
@@ -802,119 +807,119 @@ void loadModelViewerModels(u8 craft) {
     f32 (*mtx)[3];
     u16 i;
 
-    D_menu_overlay_800D00B0[0].unk00 = "+starwars";
-    D_menu_overlay_800D00B0[1].unk00 = "-starwars_logo";
+    gIntroCrawlModels[0].name = "+starwars";
+    gIntroCrawlModels[1].name = "-starwars_logo";
     for (i = 0; i < 2; i++) {
-        m = &D_menu_overlay_800D00B0[i];
-        m->unk04 = walkMeshdef0List((u8 *)extractTextBeforeFmtChar(m->unk00));
+        m = &gIntroCrawlModels[i];
+        m->mesh = instantiateHobObjectByName((u8 *)extractTextBeforeFmtChar(m->name));
         if (i == 1) {
             color[0] = introCrawlYellowColor[0] * 0.00390625f;
             color[1] = introCrawlYellowColor[1] * 0.00390625f;
             color[2] = introCrawlYellowColor[2] * 0.00390625f;
-            logo = &D_menu_overlay_800D00B0[1]; // needed to match: hoisted into s8 as base + 0x30
-            applyMeshdef1AnimColors(logo->unk04->object_entry->meshdef0->inner.meshdef1_pointer,
+            logo = &gIntroCrawlModels[1]; // needed to match: hoisted into s8 as base + 0x30
+            applyMeshdef1AnimColors(logo->mesh->object_entry->meshdef0->inner.meshdef1_pointer,
                                     color);
         }
-        x = getDatItemByName(D_menu_overlay_800D03CC, m->unk00 + 1);
-        m->unk08 = x;
+        x = getDatItemByName(gIntroCrawlDat, m->name + 1);
+        m->datItem = x;
         m->pos = x->pos;
         m->rot = x->rot;
         m->scale = x->scale;
-        mtx = m->unk04->meshdef0[0].mtx;
-        initVec4TripletFromArgs(mtx, m->scale.x, m->scale.y, m->scale.z);
-        composeRotationMatrixSlot0(mtx, m->rot.x);
-        composeRotationMatrixSlot1(mtx, m->rot.y);
-        composeRotationMatrixSlot2(mtx, m->rot.z);
-        addVec3At0x24(mtx, m->pos.x, m->pos.y, m->pos.z);
+        mtx = m->mesh->meshdef0[0].mtx;
+        buildScaleMat34(mtx, m->scale.x, m->scale.y, m->scale.z);
+        rotateMat34X(mtx, m->rot.x);
+        rotateMat34Y(mtx, m->rot.y);
+        rotateMat34Z(mtx, m->rot.z);
+        translateMat34(mtx, m->pos.x, m->pos.y, m->pos.z);
     }
-    applyFlagsToMeshTreeOrList((struct UnkMeshTree *)D_menu_overlay_800D00B0[0].unk04, NULL, 0x60000, 0);
-    applyFlagsToMeshTreeOrList((struct UnkMeshTree *)D_menu_overlay_800D00B0[1].unk04, NULL, 0x60000, 0);
+    setMeshInstanceFlags((struct UnkMeshTree *)gIntroCrawlModels[0].mesh, NULL, 0x60000, 0);
+    setMeshInstanceFlags((struct UnkMeshTree *)gIntroCrawlModels[1].mesh, NULL, 0x60000, 0);
     for (i = 0; i < 4; i++) {
-        if (gPostIntroCrawlHobFiles[craft][i] == NULL) {
+        if (gPostIntroCrawlHobFiles[crawlId][i] == NULL) {
             break;
         }
-        load_hmt_and_hob(gPostIntroCrawlHobFiles[craft][i], NULL, 1, 0x10000);
+        load_hmt_and_hob(gPostIntroCrawlHobFiles[crawlId][i], NULL, 1, 0x10000);
     }
-    for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
-        D_menu_overlay_800D0120[i].unk00 = walkMeshdef0List((u8 *)gPostIntroCrawlCraftObjectNames[craft][i]);
-        D_menu_overlay_800D0120[i].unk00->unk04 = (void *)D_menu_overlay_800CD4FC;
-        D_menu_overlay_800D0120[i].unk04 = i * -0.05f;
-        D_menu_overlay_800D0120[i].unk8C = allocAndSetupModelInstance(D_menu_overlay_800D0120[i].unk00);
+    for (i = 0; i < gPostIntroCrawlNumCraft[crawlId]; i++) {
+        gPostIntroCrawlCraft[i].mesh = instantiateHobObjectByName((u8 *)gPostIntroCrawlCraftObjectNames[crawlId][i]);
+        gPostIntroCrawlCraft[i].mesh->lodDistances = (void *)gIntroCrawlCraftLodDistances;
+        gPostIntroCrawlCraft[i].routeT = i * -0.05f;
+        gPostIntroCrawlCraft[i].modelInstance = allocAndSetupModelInstance(gPostIntroCrawlCraft[i].mesh);
         sprintf(name, "route_%d", i % 3);
-        x = findDatItemInTableByName(D_menu_overlay_800D03CC, D_menu_overlay_800D0120[i].unk74, name);
-        D_menu_overlay_800D0120[i].unk80 = x->pos;
-        setupActorAnchorTransformType1(D_menu_overlay_800D0120[i].unk74, &D_menu_overlay_800D0120[i].unk80,
-                                       &D_menu_overlay_800D0120[i].unk50,
-                                       (struct UnkAnchorTransform *)D_menu_overlay_800D0120[i].unk5C, 0.0f);
-        D_menu_overlay_800D0120[i].unk68.x = 0.0f;
-        D_menu_overlay_800D0120[i].unk68.y = 0.0f;
-        D_menu_overlay_800D0120[i].unk68.z = 0.0f;
+        x = findDatItemInTableByName(gIntroCrawlDat, gPostIntroCrawlCraft[i].route, name);
+        gPostIntroCrawlCraft[i].routeStart = x->pos;
+        setupActorAnchorTransformType1(gPostIntroCrawlCraft[i].route, &gPostIntroCrawlCraft[i].routeStart,
+                                       &gPostIntroCrawlCraft[i].pos,
+                                       (struct UnkAnchorTransform *)gPostIntroCrawlCraft[i].rot, 0.0f);
+        gPostIntroCrawlCraft[i].prevPos.x = 0.0f;
+        gPostIntroCrawlCraft[i].prevPos.y = 0.0f;
+        gPostIntroCrawlCraft[i].prevPos.z = 0.0f;
     }
 }
 
 /* These six are also referenced by the two tables in .data, so they keep their symbols. */
-extern char D_menu_overlay_800A78B0[];
-extern char D_menu_overlay_800A78B8[];
-extern char D_menu_overlay_800A78C0[];
-extern char D_menu_overlay_800A78C8[];
-extern char D_menu_overlay_800A78D8[];
-extern char D_menu_overlay_800A78E8[];
+extern char strVwing[];
+extern char strAwing[];
+extern char strXwing[];
+extern char strPlCraftsVwing[];
+extern char strPlCraftsAwing[];
+extern char strPlCraftsXwing[];
 
 /* gGameSettings.vehicleId; the assembly uses a separate symbol for this byte. */
-extern u8 D_main_bss_80130B41;
+extern u8 gGameSettingsVehicleId;
 
-void selectPostCrawlCraft(u8 arg0) {
-    u8 var_s0;
-    char *var_a1;
-    char *var_s1;
+void selectPostCrawlCraft(u8 crawlId) {
+    u8 i;
+    char *objectName;
+    char *hobFile;
 
-    switch (D_main_bss_80130B41) {
+    switch (gGameSettingsVehicleId) {
     case CRAFT_XWING:
-        var_s1 = D_menu_overlay_800A78E8;
-        var_a1 = D_menu_overlay_800A78C0;
+        hobFile = strPlCraftsXwing;
+        objectName = strXwing;
         break;
     case CRAFT_YWING:
-        var_s1 = "pl_crafts/ywing";
-        var_a1 = "ywing";
+        hobFile = "pl_crafts/ywing";
+        objectName = "ywing";
         break;
     case CRAFT_AWING:
-        var_s1 = D_menu_overlay_800A78D8;
-        var_a1 = D_menu_overlay_800A78B8;
+        hobFile = strPlCraftsAwing;
+        objectName = strAwing;
         break;
     case CRAFT_VWING:
-        var_s1 = D_menu_overlay_800A78C8;
-        var_a1 = D_menu_overlay_800A78B0;
+        hobFile = strPlCraftsVwing;
+        objectName = strVwing;
         break;
     case CRAFT_SNOWSPEEDER:
-        var_s1 = "pl_crafts/snowspeeder";
-        var_a1 = "snowspeeder";
+        hobFile = "pl_crafts/snowspeeder";
+        objectName = "snowspeeder";
         break;
     case CRAFT_FALCON:
-        var_s1 = "pl_crafts/falcon";
-        var_a1 = "falcon";
+        hobFile = "pl_crafts/falcon";
+        objectName = "falcon";
         break;
     case CRAFT_TIEINTER:
-        var_s1 = "imp_stuff/tieinter";
-        var_a1 = "tie_inter";
+        hobFile = "imp_stuff/tieinter";
+        objectName = "tie_inter";
         break;
     case CRAFT_T16:
-        var_s1 = "pl_crafts/t16";
-        var_a1 = "t16";
+        hobFile = "pl_crafts/t16";
+        objectName = "t16";
         break;
     case CRAFT_KOELSCH:
-        var_s1 = "pl_crafts/koelsch";
-        var_a1 = "koelsch";
+        hobFile = "pl_crafts/koelsch";
+        objectName = "koelsch";
         break;
     default:
         return;
     }
-    gPostIntroCrawlCraftObjectNames[arg0][0] = var_a1;
-    for (var_s0 = 0; var_s0 < 4; var_s0++) {
-        if (gPostIntroCrawlHobFiles[arg0][var_s0] == NULL) {
-            gPostIntroCrawlHobFiles[arg0][var_s0] = var_s1;
+    gPostIntroCrawlCraftObjectNames[crawlId][0] = objectName;
+    for (i = 0; i < 4; i++) {
+        if (gPostIntroCrawlHobFiles[crawlId][i] == NULL) {
+            gPostIntroCrawlHobFiles[crawlId][i] = hobFile;
             break;
         }
-        if (rs_strcmp((u8 *)gPostIntroCrawlHobFiles[arg0][var_s0], (u8 *)var_s1) == 0) {
+        if (rs_strcmp((u8 *)gPostIntroCrawlHobFiles[crawlId][i], (u8 *)hobFile) == 0) {
             break;
         }
     }
@@ -922,23 +927,23 @@ void selectPostCrawlCraft(u8 arg0) {
 
 void rs_free(void *);
 
-void shutdownModelViewer(void) {
-    rs_free(D_menu_overlay_800D03CC);
-    resetPlayerSlotChannelTransform(3);
-    rs_free(D_menu_overlay_800D0364);
-    rs_free(D_menu_overlay_800D0360);
+void shutdownIntroCrawl(void) {
+    rs_free(gIntroCrawlDat);
+    clearFontGlyphTables(3);
+    rs_free(gIntroCrawlOverlayUiTable);
+    rs_free(gIntroCrawlUiTable);
 }
 
 struct UnkMeshListOwner {
     u8 pad00[0x10];
-    struct meshdef1 *unk10;
+    struct meshdef1 *lines;
 };
 
 
-void releaseMeshLinkedList(struct UnkMeshListOwner *arg0) {
+void releaseMeshLinkedList(struct UnkMeshListOwner *page) {
     struct meshdef1 *node;
 
-    for (node = arg0->unk10; node != NULL; node = node->next_meshdef1_pointer) {
+    for (node = page->lines; node != NULL; node = node->next_meshdef1_pointer) {
         enqueueMeshForDeferredRelease(node);
     }
 }
@@ -946,51 +951,51 @@ void releaseMeshLinkedList(struct UnkMeshListOwner *arg0) {
 struct UnkModelViewerMesh {
     struct UnkModelViewerMesh *next;
     u8 pad04[0x58];
-    void *unk5C;
+    void *verts;
 };
 
 struct UnkModelViewer {
     u8 pad00[0x10];
-    struct UnkModelViewerMesh *unk10;
+    struct UnkModelViewerMesh *lines;
 };
 
 
-void freeModelViewerMeshChain(struct UnkModelViewer *arg0) {
-    struct UnkModelViewerMesh *next = arg0->unk10;
+void freeIntroCrawlTextMesh(struct UnkModelViewer *page) {
+    struct UnkModelViewerMesh *next = page->lines;
     struct UnkModelViewerMesh *node;
 
     while (next != NULL) {
         node = next;
         next = node->next;
-        if (node->unk5C != NULL) {
-            rs_free(node->unk5C);
+        if (node->verts != NULL) {
+            rs_free(node->verts);
         }
         rs_free(node);
     }
-    rs_free(D_menu_overlay_800D0110);
+    rs_free(gIntroCrawlGlyphFaces);
 }
 
-void releaseModelViewerModelAssets(u8 arg0) {
+void releaseIntroCrawlModels(u8 crawlId) {
     u8 i;
 
     for (i = 0; i < 2; i++) {
-        if (D_menu_overlay_800D00B0[i].unk04 != NULL) {
-            releaseMeshAsset(D_menu_overlay_800D00B0[i].unk04);
+        if (gIntroCrawlModels[i].mesh != NULL) {
+            releaseMeshInstance(gIntroCrawlModels[i].mesh);
         }
     }
-    for (i = 0; i < gPostIntroCrawlNumCraft[arg0]; i++) {
-        releaseMeshAsset(D_menu_overlay_800D0120[i].unk00);
+    for (i = 0; i < gPostIntroCrawlNumCraft[crawlId]; i++) {
+        releaseMeshInstance(gPostIntroCrawlCraft[i].mesh);
     }
 }
 
-Mat4x3 *setModelViewerObjectTransform(f32 arg0) {
-    initVec4TripletFromArgs(D_menu_overlay_800CFFB0, 0.625f, 0.625f, 1.0f);
-    addVec3At0x24(D_menu_overlay_800CFFB0, 0.0f, arg0, 0.0f);
-    mat3x3InverseInto(D_menu_overlay_800D039C, D_menu_overlay_800CFFB0);
-    return D_menu_overlay_800CFFB0;
+Mat4x3 *setIntroCrawlListenerMtx(f32 y) {
+    buildScaleMat34(gIntroCrawlListenerMtx, 0.625f, 0.625f, 1.0f);
+    translateMat34(gIntroCrawlListenerMtx, 0.0f, y, 0.0f);
+    mat3x3InverseInto(gIntroCrawlListenerInvMtx, gIntroCrawlListenerMtx);
+    return gIntroCrawlListenerMtx;
 }
 
-void runMusyXTaskWrapper(u8 craft) {
+void runMusyXTaskWrapper(u8 crawlId) {
     runMusyXTaskLocked();
 }
 
@@ -1000,40 +1005,40 @@ struct UnkCrawlNode {
 };
 
 struct UnkCrawlLists {
-    u8 unk00[0x10];
-    struct UnkCrawlNode *unk10;
-    u8 unk14[0xC];
-    struct UnkCrawlNode *unk20;
+    u8 pad00[0x10];
+    struct UnkCrawlNode *meshList;
+    u8 pad14[0xC];
+    struct UnkCrawlNode *faceGroupList;
 };
 
-void appendNodeToListTail(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1) {
+void appendFaceGroupToList(struct UnkCrawlLists *owner, struct UnkCrawlNode *newNode) {
     struct UnkCrawlNode *node;
 
-    if (arg0->unk20 == NULL) {
-        arg0->unk20 = arg1;
+    if (owner->faceGroupList == NULL) {
+        owner->faceGroupList = newNode;
         return;
     }
-    node = arg0->unk20;
+    node = owner->faceGroupList;
     while (node->next != NULL) {
         node = node->next;
     }
-    node->next = arg1;
-    arg1->prev = node;
+    node->next = newNode;
+    newNode->prev = node;
 }
 
-void appendNodeToListHead(struct UnkCrawlLists *arg0, struct UnkCrawlNode *arg1) {
+void appendMeshdef1ToList(struct UnkCrawlLists *owner, struct UnkCrawlNode *newNode) {
     struct UnkCrawlNode *node;
 
-    if (arg0->unk10 == NULL) {
-        arg0->unk10 = arg1;
+    if (owner->meshList == NULL) {
+        owner->meshList = newNode;
         return;
     }
-    node = arg0->unk10;
+    node = owner->meshList;
     while (node->next != NULL) {
         node = node->next;
     }
-    node->next = arg1;
-    arg1->prev = node;
+    node->next = newNode;
+    newNode->prev = node;
 }
 
 // DO NOT DELETE ME I AM REQUIRED FOR MATCHING

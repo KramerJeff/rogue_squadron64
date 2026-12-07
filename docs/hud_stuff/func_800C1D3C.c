@@ -50,7 +50,7 @@ extern u8 D_80138926;
 extern s32 D_80138928;
 extern f32 func_800A6620;
 
-void func_800C1D3C(struct func_800C0084_type *arg0, f32 arg1) {
+void func_800C1D3C(struct HudContext *arg0, f32 arg1) {
     f32 temp_fv0;
     f32 temp_fv0_2;
     f32 temp_fv0_3;
@@ -77,8 +77,8 @@ void func_800C1D3C(struct func_800C0084_type *arg0, f32 arg1) {
     struct D_80109DD4_type *var_s0;
     struct D_80109DD4_type *var_s2;
     struct _anonymous *temp_s0;
-    struct func_800C0084_type *var_a1;
-    struct func_800C0084_type *var_v1_2;
+    struct HudContext *var_a1;
+    struct HudContext *var_v1_2;
     u16 *var_a1_2;
     u16 *var_v1;
     u16 temp_v0;
@@ -104,8 +104,8 @@ void func_800C1D3C(struct func_800C0084_type *arg0, f32 arg1) {
             arg0->unk258 = 1U;
             arg0->current_entry = 0;
             arg0->current_menu = 0;
-            arg0->unkD6B = 1;
-            arg0->unkD6C = 0U;
+            arg0->inputLatch = 1;
+            arg0->saveDelay = 0U;
             arg0->mini_hob.mini_meshdef0.unknown_meshdef0_pointer1 = NULL;
             arg0->mini_hob.mini_meshdef0.unknown_meshdef0_pointer0 = NULL;
             arg0->mini_hob.mini_meshdef0.prev_meshdef0_pointer = NULL;
@@ -116,7 +116,7 @@ void func_800C1D3C(struct func_800C0084_type *arg0, f32 arg1) {
             arg0->rest01[0xE] = 0;
             arg0->text_highlight_timer = 0.0f;
             arg0->medal_timer = 0.0f;
-            arg0->unkD78 = 0;
+            arg0->repeatTimer = 0;
             arg0->unkD7C = 0;
             func_8001CAC4(arg0->mini_hob.mini_meshdef0.big_block_o_floats, 0, 0, 0x3F800000);
             arg0->mini_hob.mini_meshdef1.unk0C = 0x02560000;
@@ -247,10 +247,10 @@ block_7:
                 break;
             }
             if (arg0->current_menu == 0) {
-                temp_v0_3 = arg0->unkD6C;
+                temp_v0_3 = arg0->saveDelay;
                 temp_v0_4 = temp_v0_3 - 1;
                 if (temp_v0_3 != 0) {
-                    arg0->unkD6C = temp_v0_4;
+                    arg0->saveDelay = temp_v0_4;
                     if (!(temp_v0_4 & 0xFF)) {
                         func_8006E1BC(2, 1);
                     }
@@ -318,7 +318,7 @@ block_64:
                 }
             }
             arg0->text_highlight_timer += arg1;
-            arg0->unkD78 = (bitwise u32) ((bitwise f32) arg0->unkD78 - arg1);
+            arg0->repeatTimer = (bitwise u32) ((bitwise f32) arg0->repeatTimer - arg1);
             arg0->unkD7C = (bitwise u32) ((bitwise f32) arg0->unkD7C - arg1);
             arg0->medal_timer += arg1 * D_800A6600;
             if (D_80138838 != 0) {
@@ -331,23 +331,23 @@ block_64:
                 D_8010CA1C |= 1;
                 return;
             }
-            if ((func_800C1B64(arg0->rest01[3], 4) & 0xFF) && (arg0->current_menu != 0) && (arg0->unkD6B == 0)) {
+            if ((func_800C1B64(arg0->rest01[3], 4) & 0xFF) && (arg0->current_menu != 0) && (arg0->inputLatch == 0)) {
                 var_s3 = 1;
-                arg0->unkD6B = 1;
+                arg0->inputLatch = 1;
                 arg0->current_menu = 0;
                 arg0->current_entry = 0;
                 arg0->rest02[8] = 0;
                 arg0->objective_highlight_countdown = D_800A6604;
             } else if (!(func_800C1B64(arg0->rest01[3], 6) & 0xFF)) {
                 if (!(func_800C1B64(arg0->rest01[3], 5) & 0xFF)) {
-                    arg0->unkD6B = 0;
+                    arg0->inputLatch = 0;
                 } else {
                     goto block_77;
                 }
             } else {
 block_77:
-                if (arg0->unkD6B == 0) {
-                    arg0->unkD6B = 1;
+                if (arg0->inputLatch == 0) {
+                    arg0->inputLatch = 1;
                     temp_v1_3 = var_s2->flags;
                     if (temp_v1_3 & 0x20) {
                         temp_v1_4 = (s16) var_s2->unk4;
@@ -393,14 +393,14 @@ loop_88:
                         if (temp_v1_3 & 8) {
                             temp_a1_2 = (s16) var_s2->unk4;
                             D_80130B40.unk10 = (s32) (D_80130B40.unk10 ^ (1 << temp_a1_2));
-                            arg0->unkD6C = 3U;
+                            arg0->saveDelay = 3U;
                             if ((s16) var_s2->unk4 == 7) {
                                 func_8006E468((struct D_80130B40_type *)0x00000018, temp_a1_2);
                             }
                         } else if (temp_v1_3 & 2) {
                             D_8010CA1C ^= 1 << (s16) var_s2->unk4;
 block_102:
-                            arg0->unkD6C = 3U;
+                            arg0->saveDelay = 3U;
                         } else if (temp_v1_3 & 0x40) {
                             arg0->unk258 = 2U;
                         }
@@ -454,15 +454,15 @@ block_117:
                     } else {
                         D_80130B40.speechVolume = (s32) (var_fs0 - func_800A6620) | 0x80000000;
                     }
-                    arg0->unkD6C = 3U;
+                    arg0->saveDelay = 3U;
                     func_8006E468(&D_80130B40);
                 }
             }
             if ((func_800C1B64(arg0->rest01[3], 0) & 0xFF) || (((s16) var_s2->unk2 == 0x0032) && (func_800C1B64(arg0->rest01[3], 2) & 0xFF))) {
-                if ((bitwise f32) arg0->unkD78 <= 0.0f) {
+                if ((bitwise f32) arg0->repeatTimer <= 0.0f) {
                     temp_v0_7 = arg0->current_entry - 1;
                     arg0->current_entry = temp_v0_7;
-                    arg0->unkD78 = D_800A6624;
+                    arg0->repeatTimer = D_800A6624;
                     arg0->text_highlight_timer = D_800A6628;
                     if (temp_v0_7 & 0x8000) {
                         arg0->current_entry = var_s3 - 1;
@@ -471,18 +471,18 @@ block_117:
                 }
             } else if (!(func_800C1B64(arg0->rest01[3], 1) & 0xFF)) {
                 if ((s16) var_s2->unk2 != 0x0031) {
-                    arg0->unkD78 = 0;
+                    arg0->repeatTimer = 0;
                 } else if (!(func_800C1B64(arg0->rest01[3], 3) & 0xFF)) {
-                    arg0->unkD78 = 0;
+                    arg0->repeatTimer = 0;
                 } else {
                     goto block_146;
                 }
             } else {
 block_146:
-                if ((bitwise f32) arg0->unkD78 <= 0.0f) {
+                if ((bitwise f32) arg0->repeatTimer <= 0.0f) {
                     temp_v0_8 = arg0->current_entry + 1;
                     arg0->current_entry = temp_v0_8;
-                    arg0->unkD78 = D_800A662C;
+                    arg0->repeatTimer = D_800A662C;
                     arg0->text_highlight_timer = D_800A6630;
                     if ((s16) temp_v0_8 >= var_s3) {
                         arg0->current_entry = 0;

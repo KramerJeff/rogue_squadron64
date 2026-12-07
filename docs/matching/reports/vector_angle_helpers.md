@@ -4,7 +4,7 @@
 
 Source: `MikeSemicolonD/rogue_squadron64`, branch `build-check` (b470215). `OBJECT MATCH`.
 
-Matched with no change beyond `FABSF_VAL` -> `fabsfAsm`: `computeAngleToTargetFromTransform` (188),
+Matched with no change beyond `FABSF_VAL` -> `fabsfAsm`: `extractPosAndAnglesFromTransform` (188),
 `buildOrientationFromPosAndAngles` (87), `stepAngleTowardTarget` (225). `stepAngleTowardTarget` calls
 `floatModulo` three times and discards the result, as the target does.
 

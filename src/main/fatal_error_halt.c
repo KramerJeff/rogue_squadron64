@@ -1,3 +1,5 @@
+// Fatal error halt: fatalErrorHalt formats a string, a number and a second string into osAppNMIBuffer (which
+// survives a reset), then hangs. Nothing in the game calls it. Also getUsableRdramSize (4 MB when the boot config forces it, else osMemSize).
 #include "common.h"
 #include "game_config.h"
 #include "main/bss_8010D200.h"
@@ -5,9 +7,9 @@
 #include "main/fatal_error_halt.h"
 #include "main/string_utils.h"
 
-s32 getResetVectorRegion(s32 **arg0, s32 *arg1) {
-    *arg0 = osAppNMIBuffer;
-    *arg1 = 0x80000400 - (u32)osAppNMIBuffer;
+s32 getAppNmiBufferRegion(s32 **start, s32 *size) {
+    *start = osAppNMIBuffer;
+    *size = 0x80000400 - (u32)osAppNMIBuffer;
     return 1;
 }
 
@@ -18,28 +20,28 @@ const char error_format[16] = {
     "%s\n%d\n%s\n\0\x32\x8C\x80\0\x32\xB4"
 };
 
-void fatalErrorHalt(char *arg0, char* arg1, s32 arg2) {
-    s32 some_size;
-    s32 *some_address;
-    char sp18[0x200];
-    u32 temp_s0;
-    u32 temp_v1;
-    u32 var_a2;
+void fatalErrorHalt(char *text1, char* text2, s32 number) {
+    s32 bufSize;
+    s32 *buf;
+    char text[0x200];
+    u32 len;
+    u32 unused;
+    u32 clearSize;
 
-    temp_s0 = sprintf(sp18, error_format, arg0, arg2, arg1) + 1;
-    getResetVectorRegion(&some_address, &some_size);
-    if (some_size < temp_s0) {
-        var_a2 = some_size;
+    len = sprintf(text, error_format, text1, number, text2) + 1;
+    getAppNmiBufferRegion(&buf, &bufSize);
+    if (bufSize < len) {
+        clearSize = bufSize;
     } else {
-        var_a2 = temp_s0;
+        clearSize = len;
     }
-    rs_memset(some_address, 0U, var_a2);
-    rs_strncpy(some_address, sp18, temp_s0);
+    rs_memset(buf, 0U, clearSize);
+    rs_strncpy(buf, text, len);
     while(1);
 }
 
 s32 getUsableRdramSize(void) {
-    if (D_main_bss_8010FCB0->unk2C.unk18 & 0x2000) {
+    if (gBootConfigPtr->memoryConfig.flags & 0x2000) {
         return 0x400000;
     }
     return osMemSize;

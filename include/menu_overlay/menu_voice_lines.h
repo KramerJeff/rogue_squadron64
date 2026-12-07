@@ -3,11 +3,11 @@
 
 #include "PR/ultratypes.h"
 
-struct UnkVoiceLine;
-u8   tickMultiPartVoiceLine(struct UnkVoiceLine *, f32);
+struct VoiceLineSequence;
+u8   tickMultiPartVoiceLine(struct VoiceLineSequence *, f32);
 
 
-struct UnkVoiceLine *mallocVoiceLineStruct(u16 *, f32, u8);
-void setVoiceLineLoopFlag(u8 *arg0);
+struct VoiceLineSequence *mallocVoiceLineStruct(u16 *, f32, u8);
+void requestVoiceLineFadeOut(u8 *line);
 
 #endif

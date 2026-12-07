@@ -10,46 +10,63 @@ Presumably this is caused by some kind of configuration issue on my end concerni
 
 The functions referenced in that function appear to be some sort update functions for various NPC/prop items in levels.
 
-```cpp
-typedef s32 (*npc_update)(struct D_80130BB8_type *self, s32 arg1, void *arg2);
+## The slot system (`src/main/npc_slots.c`)
 
-// I guess you could call this "NPC context" or something like that
-// The update function takes the entry itself as its first argument, which is interesting
-struct D_80130BB8_type {
+```cpp
+typedef s32 (*npc_update)(struct NpcContext *self, u16 msgId, void *msgData);
+
+// The NPC context. The update function (the NPC's handler) takes the context as its first argument.
+struct NpcContext {
     /* 0x00 */ npc_update update_func;
-    /* 0x04 */ void *unk04;
-    /* 0x08 */ void *unk08;
-    /* 0x0C */ u32   unk0C;
-    /* 0x10 */ u32   unk10;
-    /* 0x14 */ u16   unk14;
-    /* 0x16 */ u16   unk16;
-    /* 0x18 */ u8    unk18;
-    /* 0x19 */ u8    unk19;
-    /* 0x1A */ u8    unk1A;
-    /* 0x1B */ u8    unk1B;
-    /* 0x1C */ u16   unk1C[16];
+    /* 0x04 */ void *ctx;     // per-NPC data: a pooled entry (allocNpcDataBlock) or the handler's own rs_malloc
+    /* 0x08 */ void *frame;   // the NPC's frame (position and axes), read by getNpcFrame and the frame iterators
+    /* 0x0C */ u32   mesh;    // MeshInstance the collision queries test (findSegmentObjectSphereHit)
+    /* 0x10 */ u32   object;  // the mission object (createAndInitObject)
+    /* 0x14 */ u16   flags;   // 1 small data entry, 4 data is rs_malloc'ed, 8 destroy deferred
+    /* 0x16 */ u16   slot;    // the NPC's own slot index
+    /* 0x18 */ u8    dataBlockIndex; // entry number inside its data block
+    /* 0x19 */ u8    priority; // chains are kept sorted by it
+    /* 0x1A */ u8    dispatchDepth; // destroy is deferred while a handler call is running
+    /* 0x1B */ u8    linkCount; // number of slots in linkSlots
+    /* 0x1C */ u16   linkSlots[16]; // every slot node this NPC is linked into
 }; // size = 0x3C
 
-struct D_80130BB0_type {
-    /* 0x00 */ struct D_80130BB8_type *unk00;
-    /* 0x04 */ s16 unk04; // next D_80130BB0 entry index?
-    /* 0x06 */ s16 unk06; // prev D_80130BB0 entry index?
+struct NpcSlotLink {          // one slot node
+    /* 0x00 */ struct NpcContext *npc; // NULL for a chain head
+    /* 0x04 */ u16 next_idx;
+    /* 0x06 */ u16 prev_idx;
 }; // size = 0x8
-
-struct D_80130BB0_type *D_80130BB0; // malloc'd to sizeof(struct D_80130BB0_type) * 0x800
-s16 D_80130BB4;
-// These are initialized in `func_8003FD54`
-struct D_80130BB8_type  *D_80130BB8; // malloc'd to sizeof(struct D_80130BB8_type)  * 0xC0
-struct D_80130BB8_type **D_80130BBC; // malloc'd to sizeof(struct D_80130BB8_type*) * 0xC0
-// These are malloc'd in `func_8003EA4C`, but their type/size is unknown
-// They're linked-list like though, unk44 and unk48 are links to other members in the list
-u32 D_80130BC0;
-u32 D_80130BC4;
-// Count of entries open in D_80130BB8/C (or, I guess, next open slot)
-// I don't think this list gets curated, so is it being treated like a stack?
-u32 D_80130BC8;
 ```
 
-Don't quite know what to make of `D_80130BB0`.
-Seems simlar to a linked-list, although I'm not 100% certain of that.
-`D_80130BB4` is something like the list tail, I think.
+- `gNpcSlotList`: 0x800 slot nodes. `gNpcSlotListTail` is the head of the free nodes.
+- `gNpcContextArray` / `gNpcContextArrayPtrs`: 0xC0 contexts and a stack of free ones, topped by `gNpcNextOpenSlot`.
+  When it runs out, `spawnNpcOfType` destroys the last idle NPC found walking back from slot 1.
+- `gNpcSmallDataBlocks` / `gNpcLargeDataBlocks`: lists of 0x204C-byte blocks holding 64 entries of 0x80 bytes or 32 of
+  0x100 bytes, the per-NPC data (`ctx`). Blocks are kept sorted by free count.
+- A *chain* is a slot node followed by the slots of the NPCs linked behind it. `linkNpcIntoChain(head, npc)` links
+  an NPC into a chain by priority; `slotDispatcherIter(head, msgId, msgData)` calls the handler of every NPC in it.
+  `gNpcCategoryHeads` are the category chains (14 is the collision chain every hittable NPC joins).
+- A *reference*: `createNpcReference(_, npc)` makes a fresh head with only that NPC behind it, and
+  `getNextNpcIndexInChain(ref)` returns the NPC's slot while it lives, 0xFFFF after it is destroyed.
+- Messages: 1 init (spawn template), 2 destroy, 3 tick (`f32 *dt`), 4 draw, 5 hit, 0x1000 return or update the
+  state. `docs/code_audit/phase4/p8_messages.md` lists every message kind.
+
+## Pooled objects and scripted actor movement (`mission_overlay/object_context_pool.c`, `scripted_actor_effects.c`)
+
+- `createAndInitObject` allocates a mission object for an NPC from the object pool (`allocObjectPoolNode`): 0x6C0-byte
+  blocks of four 0x1AC-byte slots on two lists, `gObjectPoolOpenBlocks` and `gObjectPoolFullBlocks`. The NPC context's
+  `object` points at the object; the object holds the NPC's slot at +0x198 (`npcSlot`) and its payload from +0x1AC.
+  `destroyObjectOwnedNpcSlot` destroys the NPC once the object's `finished` flag (+0x1A4) is set.
+- The object's movement type is the byte at +0x112 (`moveType`), run each frame by `dispatchEffectByActorType`:
+  1. Spline path over DAT nodes (`initActorAsType1`): `pathSpeed` with sine ramps (message 9 sub-kind 5,
+     `updateType1AnimRamp`), timed effect commands from the node's event table (`runActorEffectCommand`; command
+     0x1A sends sub-kind 0, 0x1B a speed ramp, 0x20 sub-kind 4, 0x22 sub-kind 1, 0x23 a tilt, 0x4E sub-kind 7 through
+     `gActorType4NameMsg`), wait conditions on objective booleans and counts (`setType1ActorParams`), a random bob
+     and roll (`computeRandomizedOrientationFrame`) and terrain following (flags 4 and 0x10 at +0x110). The next node
+     is chosen by the node's token list (`resolveScriptedNameTokenList`); at the end of the path `finished` is set.
+  2. and 3. Wander inside a sphere (2) or box (3) DAT item, turning back at the edge (`initActorAsType2/3`,
+     `setType2ActorVelocity`, `setType3ActorParams` set the random wander interval, angle and turn rate).
+  4. Chase the player inside a box or sphere area (`initActorAsType4`), steering around obstacles: rays against the
+     terrain and NPCs fill a 7x3 grid of distances (`probeActorObstacleGrid`,
+     `fillObstacleGridFromHit/B`) and `pickObstacleAvoidanceDirection` picks one of eight directions from it (the
+     function names predate this reading). Hitting the ground sends message 9 sub-kind 6.

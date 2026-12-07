@@ -1,3 +1,9 @@
+// Helpers shared by the armed NPC actors (AT-AT, AT-ST, turrets, shuttles, wingmen...). Targeting:
+// updateActorTargetSelection picks a target in a cone and keeps it as the actor's pending target (UnkLosPending at
+// actor+0x114), and validateActorTargetLOS / evaluateTargetTrackingVisibility re-check it. Guns: two fire cycles
+// (UnkAnimTick / UnkAnimSubFull at actor+0x138 and +0x164) set up by initActorGun and ticked by
+// tickActorGun; checkGunLineOfFire checks the line of fire. Also health (setNpcHealth,
+// dealDamageToNpc), detail level, cone/turn math, raycastTerrainAndNpcs and the pipe-delimited name fields.
 #include "common.h"
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
@@ -7,9 +13,9 @@
 #include "main/terrain_sampling.h"
 #include "main/object_collision.h"
 /* The header takes the object as s32 (its callers pass it that way); the definition below uses its real type. */
-#define func_mission_overlay_800EFDE0 func_mission_overlay_800EFDE0_hdr
+#define updateActorTargetSelection updateActorTargetSelection_hdr
 #include "mission_overlay/npc_actor_helpers.h"
-#undef func_mission_overlay_800EFDE0
+#undef updateActorTargetSelection
 #include "main/npc_slots.h"
 #include "main/bss_80139020.h"
 #include "main/random_numbers.h"
@@ -18,19 +24,19 @@
 #include "main/dat_file_loading.h"
 
 struct UnkLosPending {
-    f32 unk00; /* cone cosine */
-    f32 unk04; /* range */
-    f32 unk08; /* alternate cone cosine */
-    f32 unk0C; /* alternate range */
-    f32 unk10; /* retarget timer */
-    char *unk14; /* forced target item name */
-    s8 unk18; /* mode override, 6 = none */
-    s8 unk19; /* fallback mode override, 6 = none */
-    u16 unk1A;
-    u16 unk1C;
-    u16 unk1E;
-    u8 unk20;
-    u8 unk21;
+    f32 coneCos; /* cone cosine */
+    f32 range; /* range */
+    f32 altConeCos; /* alternate cone cosine */
+    f32 altRange; /* alternate range */
+    f32 retargetTimer; /* retarget timer */
+    char *forcedTargetName; /* forced target item name */
+    s8 modeOverride; /* mode override, 6 = none */
+    s8 altModeOverride; /* fallback mode override, 6 = none */
+    u16 targetIdx;
+    u16 targetChain;
+    u16 targetLink;
+    u8 hasTarget;
+    u8 enabled;
     u8 unk22;
     u8 unk23;
 };
@@ -39,48 +45,48 @@ struct UnkLosActor {
     u8 pad000[0x114];
     struct UnkLosPending pending;
     u8 pad138[0x60];
-    u16 unk198;
-    s16 unk19A;
+    u16 npcSlot;
+    s16 detailLevel;
 };
 
 struct UnkTargetDatItem {
     u8 pad00[6];
-    u16 unk06;
+    u16 npcSlot;
 };
 
-extern s32 D_main_bss_80137CE4;
-extern u16 D_main_bss_80139562;
-extern s32 D_mission_overlay_8010B320[];
-extern s32 D_mission_overlay_8010B330[];
+extern s32 gMissionDifficulty;
+extern u16 gNpcCategoryHeadPlayers;
+extern s32 gTargetPlayerChanceByDifficulty[];
+extern s32 gTargetPlayerAltConeChanceByDifficulty[];
 
-u16 getPlayerField2(s32 arg0);
+u16 getPlayerNpcSlot(s32 arg0);
 
-/* func_mission_overlay_800EFDE0 keeps these two results unmasked in a register (no andi after the call), so its
+/* updateActorTargetSelection keeps these two results unmasked in a register (no andi after the call), so its
    original saw them returning s32 rather than the u16 that npc_slots.h declares. */
 #define findActiveNpcInSlotChainS32 ((s32 (*)(u16, struct findActiveNpcInSlotChain_arg1 *))findActiveNpcInSlotChain)
 #define revalidateNpcSlotIteratorS32 ((s32 (*)(struct findActiveNpcInSlotChain_arg1 *))revalidateNpcSlotIterator)
 
 static inline void releasePendingChildInline(struct UnkLosPending *p) {
-    if (p->unk20 == 1 && p->unk1A != 0xFFFF) {
-        if (findActiveNpcInSlotChain(p->unk1C, NULL) != 0xFFFF) {
-            unregisterAndFreeNpcSlot(p->unk1E, getNpcContextByIndex(p->unk1E));
+    if (p->hasTarget == 1 && p->targetIdx != 0xFFFF) {
+        if (findActiveNpcInSlotChain(p->targetChain, NULL) != 0xFFFF) {
+            unregisterAndFreeNpcSlot(p->targetLink, getNpcContextByIndex(p->targetLink));
         }
-        p->unk1A = 0xFFFF;
-        p->unk1E = 0xFFFF;
-        p->unk20 = 0;
+        p->targetIdx = 0xFFFF;
+        p->targetLink = 0xFFFF;
+        p->hasTarget = 0;
     }
 }
 
 static inline s32 attachPendingChildInline(struct UnkLosPending *p, u16 idx) {
     if (idx != 0xFFFF) {
-        p->unk1E = popNpcSlotFromTail(p->unk1C, getNpcContextByIndex(idx));
-        if (p->unk1E != 0xFFFF) {
-            p->unk1A = idx;
-            p->unk20 = 1;
+        p->targetLink = linkNpcIntoChain(p->targetChain, getNpcContextByIndex(idx));
+        if (p->targetLink != 0xFFFF) {
+            p->targetIdx = idx;
+            p->hasTarget = 1;
             return 1;
         }
-        p->unk1A = 0xFFFF;
-        p->unk20 = 0;
+        p->targetIdx = 0xFFFF;
+        p->hasTarget = 0;
     }
     return 0;
 }
@@ -98,51 +104,51 @@ static inline s32 isTargetInConeInline(Mat4x3 from, f32 range, f32 cone, Vec3f t
     return 1;
 }
 
-u8 func_mission_overlay_800EFDE0(struct UnkLosActor *obj, s32 mode, s32 alt, f32 dt) {
+u8 updateActorTargetSelection(struct UnkLosActor *obj, s32 mode, s32 alt, f32 dt) {
     struct findActiveNpcInSlotChain_arg1 iter;
-    u16 ids[8]; /* only 4 used; the frame has room for 8 */
-    f32 d;
+    u16 categories[8]; /* only 4 used; the frame has room for 8 */
+    f32 dist;
     struct UnkLosPending *p = &obj->pending;
     struct UnkTargetDatItem *item;
-    s32 n;
+    s32 categoryCount;
     s32 k;
     s32 idx;
     u16 cur;
     u16 best;
-    f32 bestD;
+    f32 bestDist;
     f32 range;
     f32 cone;
     u8 skipPick;
     u8 picked;
-    s32 tryAlt;
-    s32 useAlt;
+    s32 tryPlayer;
+    s32 useAltCone;
 
-    if (p->unk21 == 0) {
+    if (p->enabled == 0) {
         return 0;
     }
-    p->unk10 -= dt;
-    if (p->unk10 > 0.0f) {
+    p->retargetTimer -= dt;
+    if (p->retargetTimer > 0.0f) {
         return 0;
     }
-    p->unk10 = 1.0f;
-    if (p->unk14 != NULL) {
-        item = getLevelDatItemByName(p->unk14);
-        if (item != NULL && item->unk06 != 0xFFFF && !(getNpcContextByIndex(item->unk06)->unk14 & 0x10)) {
+    p->retargetTimer = 1.0f;
+    if (p->forcedTargetName != NULL) {
+        item = getLevelDatItemByName(p->forcedTargetName);
+        if (item != NULL && item->npcSlot != 0xFFFF && !(getNpcContextByIndex(item->npcSlot)->flags & 0x10)) {
             releasePendingChildInline(p);
-            if (attachPendingChildInline(p, item->unk06) == 1) {
+            if (attachPendingChildInline(p, item->npcSlot) == 1) {
                 return 1;
             }
         }
     }
-    if (p->unk18 != 6) {
-        mode = p->unk18;
+    if (p->modeOverride != 6) {
+        mode = p->modeOverride;
     }
-    if (p->unk19 != 6) {
-        alt = p->unk19;
+    if (p->altModeOverride != 6) {
+        alt = p->altModeOverride;
     }
 retry:
     do {
-        n = 1; // needed to match: the extra loop depth gives n a saved register ahead of obj
+        categoryCount = 1; // needed to match: the extra loop depth gives categoryCount a saved register ahead of obj
     } while (0);
     skipPick = 0;
     picked = 0;
@@ -152,58 +158,58 @@ retry:
         case 7:
             picked = 1;
         case 0:
-            ids[0] = 1;
+            categories[0] = 1;
             skipPick = 1;
             break;
         case 8:
             skipPick = 1;
             picked = 1;
         case 1:
-            if (obj->unk19A == 1) {
-                ids[0] = 9;
+            if (obj->detailLevel == 1) {
+                categories[0] = 9;
             } else {
-                ids[0] = 7;
+                categories[0] = 7;
             }
             break;
         case 9:
             skipPick = 1;
             picked = 1;
         case 2:
-            if (obj->unk19A == 1) {
-                ids[0] = 0;
+            if (obj->detailLevel == 1) {
+                categories[0] = 0;
             } else {
-                ids[0] = 5;
+                categories[0] = 5;
             }
             break;
         case 10:
             skipPick = 1;
             picked = 1;
         case 3:
-            if (obj->unk19A == 1) {
-                ids[0] = 8;
+            if (obj->detailLevel == 1) {
+                categories[0] = 8;
             } else {
-                ids[0] = 6;
+                categories[0] = 6;
             }
             break;
         case 5:
-            if (obj->unk19A == 1) {
-                ids[0] = 12;
+            if (obj->detailLevel == 1) {
+                categories[0] = 12;
             } else {
-                ids[0] = 13;
+                categories[0] = 13;
             }
             break;
         case 4:
-            n = 4;
-            if (obj->unk19A == 1) {
-                ids[0] = 12;
-                ids[2] = 9;
-                ids[1] = 0;
-                ids[3] = 8;
+            categoryCount = 4;
+            if (obj->detailLevel == 1) {
+                categories[0] = 12;
+                categories[2] = 9;
+                categories[1] = 0;
+                categories[3] = 8;
             } else {
-                ids[0] = 13;
-                ids[1] = 5;
-                ids[2] = 7;
-                ids[3] = 6;
+                categories[0] = 13;
+                categories[1] = 5;
+                categories[2] = 7;
+                categories[3] = 6;
             }
             break;
         case 6:
@@ -211,27 +217,27 @@ retry:
             return 0;
     }
     best = 0xFFFF;
-    bestD = 0.0f;
+    bestDist = 0.0f;
     k = 0;
-    if (n != 0) {
+    if (categoryCount != 0) {
         do {
-            for (idx = findActiveNpcInSlotChainS32(D_main_bss_80139560[ids[k]], &iter); (u16)idx != 0xFFFF;
+            for (idx = findActiveNpcInSlotChainS32(gNpcCategoryHeads[categories[k]], &iter); (u16)idx != 0xFFFF;
                  idx = revalidateNpcSlotIteratorS32(&iter)) {
                 cur = idx;
-                if (getNpcContextByIndex(cur)->unk14 & 0x10) {
+                if (getNpcContextByIndex(cur)->flags & 0x10) {
                     break;
                 }
                 if (picked && getNpcDetailLevelByIndex(cur) != 0) {
                     continue;
                 }
-                if (isTargetInConeInline(getNpcContextField8(obj->unk198), p->unk04, p->unk00, getNpcContextField8(cur), &d) == 1) {
-                    if (best == 0xFFFF || d < bestD) {
-                        bestD = d;
+                if (isTargetInConeInline(getNpcFrame(obj->npcSlot), p->range, p->coneCos, getNpcFrame(cur), &dist) == 1) {
+                    if (best == 0xFFFF || dist < bestDist) {
+                        bestDist = dist;
                         best = idx;
                     }
                 }
             }
-        } while (++k < n);
+        } while (++k < categoryCount);
     }
     if (best == 0xFFFF) {
         if (alt != 6) {
@@ -241,35 +247,35 @@ retry:
         }
         mode = alt;
     }
-    if (skipPick == 0 && obj->unk19A == 1) {
-        useAlt = 0;
-        tryAlt = 0;
-        if (best == 0xFFFF || (s16)((s16)rand() % 100) < D_mission_overlay_8010B320[D_main_bss_80137CE4]) {
-            tryAlt = 1;
+    if (skipPick == 0 && obj->detailLevel == 1) {
+        useAltCone = 0;
+        tryPlayer = 0;
+        if (best == 0xFFFF || (s16)((s16)rand() % 100) < gTargetPlayerChanceByDifficulty[gMissionDifficulty]) {
+            tryPlayer = 1;
         }
-        if ((s16)((s16)rand() % 100) < D_mission_overlay_8010B330[D_main_bss_80137CE4]) {
-            tryAlt = 1;
-            range = p->unk0C;
-            cone = p->unk08;
-            useAlt = 1;
+        if ((s16)((s16)rand() % 100) < gTargetPlayerAltConeChanceByDifficulty[gMissionDifficulty]) {
+            tryPlayer = 1;
+            range = p->altRange;
+            cone = p->altConeCos;
+            useAltCone = 1;
         } else {
-            range = p->unk04;
-            cone = p->unk00;
+            range = p->range;
+            cone = p->coneCos;
         }
-        if (tryAlt == 1) {
-            for (idx = findActiveNpcInSlotChainS32(D_main_bss_80139562, &iter); (u16)idx != 0xFFFF;
+        if (tryPlayer == 1) {
+            for (idx = findActiveNpcInSlotChainS32(gNpcCategoryHeadPlayers, &iter); (u16)idx != 0xFFFF;
                  idx = revalidateNpcSlotIteratorS32(&iter)) {
                 cur = idx;
-                if (getNpcContextByIndex(cur)->unk14 & 0x10) {
+                if (getNpcContextByIndex(cur)->flags & 0x10) {
                     break;
                 }
-                if ((u8)isTargetInConeInline(getNpcContextField8(obj->unk198), range, cone, getNpcContextField8(cur), &d) == 1) {
-                    if (useAlt == 1) {
-                        useAlt = 0;
+                if ((u8)isTargetInConeInline(getNpcFrame(obj->npcSlot), range, cone, getNpcFrame(cur), &dist) == 1) {
+                    if (useAltCone == 1) {
+                        useAltCone = 0;
                         best = 0xFFFF;
                     }
-                    if (best == 0xFFFF || d < bestD) {
-                        bestD = d;
+                    if (best == 0xFFFF || dist < bestDist) {
+                        bestDist = dist;
                         best = idx;
                         picked = 1;
                     }
@@ -277,9 +283,9 @@ retry:
             }
         }
     }
-    if (best == getPlayerField2(0) || p->unk23 == 1) {
+    if (best == getPlayerNpcSlot(0) || p->unk23 == 1) {
         p->unk23 = (p->unk23 == 0);
-        p->unk10 = 5.0f;
+        p->retargetTimer = 5.0f;
     }
     p->unk22 = picked;
     releasePendingChildInline(p);
@@ -291,11 +297,11 @@ retry:
 
 struct UnkPendingChildState {
     u8 pad00[0x1A];
-    u16 unk1A;
-    u16 unk1C;
-    u16 unk1E;
-    u8 unk20;
-    u8 unk21;
+    u16 targetIdx;
+    u16 targetChain;
+    u16 targetLink;
+    u8 hasTarget;
+    u8 enabled;
 };
 
 struct UnkPendingChildHolder {
@@ -303,197 +309,197 @@ struct UnkPendingChildHolder {
     struct UnkPendingChildState pending;
 };
 
-u8 isPendingChildNpcActive(struct UnkPendingChildHolder *arg0) {
-    struct UnkPendingChildState *pending = &arg0->pending;
+u8 isPendingChildNpcActive(struct UnkPendingChildHolder *holder) {
+    struct UnkPendingChildState *pending = &holder->pending;
     u16 idx;
     s32 none;
 
-    if (pending->unk21 == 0) {
+    if (pending->enabled == 0) {
         return 0;
     }
-    if (pending->unk20 != 0) {
+    if (pending->hasTarget != 0) {
         none = 0xFFFF;
-        if (pending->unk1C == 0xFFFF) {
+        if (pending->targetChain == 0xFFFF) {
             return 0;
         }
-        if (pending->unk1E == none) {
+        if (pending->targetLink == none) {
             return 0;
         }
-        if (pending->unk1A == none) {
+        if (pending->targetIdx == none) {
             return 0;
         }
-        idx = findActiveNpcInSlotChain(pending->unk1C, NULL);
+        idx = findActiveNpcInSlotChain(pending->targetChain, NULL);
         if (idx != none) {
-            if (!(getNpcContextByIndex(idx)->unk14 & 0x10)) {
+            if (!(getNpcContextByIndex(idx)->flags & 0x10)) {
                 return 1;
             }
         }
-        if (pending->unk20 == 1 && pending->unk1A != none) {
-            if (findActiveNpcInSlotChain(pending->unk1C, NULL) != none) {
-                unregisterAndFreeNpcSlot(pending->unk1E, getNpcContextByIndex(pending->unk1E));
+        if (pending->hasTarget == 1 && pending->targetIdx != none) {
+            if (findActiveNpcInSlotChain(pending->targetChain, NULL) != none) {
+                unregisterAndFreeNpcSlot(pending->targetLink, getNpcContextByIndex(pending->targetLink));
             }
-            pending->unk1A = none;
-            pending->unk1E = none;
-            pending->unk20 = 0;
+            pending->targetIdx = none;
+            pending->targetLink = none;
+            pending->hasTarget = 0;
         }
     }
     return 0;
 }
 
-static inline s32 isVectorWithinConeAndRangeInline(Mat4x3 arg0, f32 arg1, f32 arg2, Vec3f arg3) {
-    Vec3f sp10;
-    f32 temp_fs1_2;
-    f32 temp_fs2;
+static inline s32 isVectorWithinConeAndRangeInline(Mat4x3 frame, f32 range, f32 cone, Vec3f target) {
+    Vec3f delta;
+    f32 cosAngle;
+    f32 distSqXz;
 
-    sp10[0] = arg3[0] - arg0[0][0];
-    sp10[1] = arg3[1] - arg0[0][1];
-    sp10[2] = arg3[2] - arg0[0][2];
-    temp_fs2 = ((sp10[0] * sp10[0]) + (sp10[2] * sp10[2]));
-    if ((arg1 * arg1) < temp_fs2) {
+    delta[0] = target[0] - frame[0][0];
+    delta[1] = target[1] - frame[0][1];
+    delta[2] = target[2] - frame[0][2];
+    distSqXz = ((delta[0] * delta[0]) + (delta[2] * delta[2]));
+    if ((range * range) < distSqXz) {
         return 0;
     }
-    temp_fs1_2 = vec3Dot(arg0[1], sp10) / (vec3Length(arg0[1]) * vec3Length(sp10));
-    if (temp_fs2 < 1.0f && temp_fs1_2 >= 0.0f) {
+    cosAngle = vec3Dot(frame[1], delta) / (vec3Length(frame[1]) * vec3Length(delta));
+    if (distSqXz < 1.0f && cosAngle >= 0.0f) {
         return 1;
     }
-    if (temp_fs1_2 < arg2) {
+    if (cosAngle < cone) {
         return 0;
     }
     return 1;
 }
 
-u8 validateActorTargetLOS(struct UnkLosActor *arg0) {
-    struct UnkLosPending *pending = &arg0->pending;
+u8 validateActorTargetLOS(struct UnkLosActor *actor) {
+    struct UnkLosPending *pending = &actor->pending;
     u16 idx;
     s32 none;
 
-    if (pending->unk21 == 0) {
+    if (pending->enabled == 0) {
         return 0;
     }
-    if (pending->unk20 != 0) {
+    if (pending->hasTarget != 0) {
         none = 0xFFFF;
-        if (pending->unk1C == 0xFFFF) {
+        if (pending->targetChain == 0xFFFF) {
             return 0;
         }
-        if (pending->unk1E == none) {
+        if (pending->targetLink == none) {
             return 0;
         }
-        if (pending->unk1A == none) {
+        if (pending->targetIdx == none) {
             return 0;
         }
-        idx = findActiveNpcInSlotChain(pending->unk1C, NULL);
-        if (idx == none || (getNpcContextByIndex(idx)->unk14 & 0x10)) {
-            if (pending->unk20 == 1 && pending->unk1A != none) {
-                if (findActiveNpcInSlotChain(pending->unk1C, NULL) != none) {
-                    unregisterAndFreeNpcSlot(pending->unk1E, getNpcContextByIndex(pending->unk1E));
+        idx = findActiveNpcInSlotChain(pending->targetChain, NULL);
+        if (idx == none || (getNpcContextByIndex(idx)->flags & 0x10)) {
+            if (pending->hasTarget == 1 && pending->targetIdx != none) {
+                if (findActiveNpcInSlotChain(pending->targetChain, NULL) != none) {
+                    unregisterAndFreeNpcSlot(pending->targetLink, getNpcContextByIndex(pending->targetLink));
                 }
-                pending->unk1A = none;
-                pending->unk1E = none;
-                pending->unk20 = 0;
+                pending->targetIdx = none;
+                pending->targetLink = none;
+                pending->hasTarget = 0;
             }
             return 0;
         }
-        return isVectorWithinConeAndRangeInline(getNpcContextField8(arg0->unk198), pending->unk0C, pending->unk08, getNpcContextField8(idx));
+        return isVectorWithinConeAndRangeInline(getNpcFrame(actor->npcSlot), pending->altRange, pending->altConeCos, getNpcFrame(idx));
     }
     return 0;
 }
 
-u8 computeActorAnchorDeltaAfterLOS(struct UnkLosActor *arg0) {
-    struct UnkLosPending *pending = &arg0->pending;
+u8 computeActorAnchorDeltaAfterLOS(struct UnkLosActor *actor) {
+    struct UnkLosPending *pending = &actor->pending;
     u16 idx;
     s32 none;
 
-    if (pending->unk21 == 0) {
+    if (pending->enabled == 0) {
         return 0;
     }
-    if (pending->unk20 != 0) {
+    if (pending->hasTarget != 0) {
         none = 0xFFFF;
-        if (pending->unk1C == 0xFFFF) {
+        if (pending->targetChain == 0xFFFF) {
             return 0;
         }
-        if (pending->unk1E == none) {
+        if (pending->targetLink == none) {
             return 0;
         }
-        if (pending->unk1A == none) {
+        if (pending->targetIdx == none) {
             return 0;
         }
-        idx = findActiveNpcInSlotChain(pending->unk1C, NULL);
-        if (idx == none || (getNpcContextByIndex(idx)->unk14 & 0x10)) {
-            if (pending->unk20 == 1 && pending->unk1A != none) {
-                if (findActiveNpcInSlotChain(pending->unk1C, NULL) != none) {
-                    unregisterAndFreeNpcSlot(pending->unk1E, getNpcContextByIndex(pending->unk1E));
+        idx = findActiveNpcInSlotChain(pending->targetChain, NULL);
+        if (idx == none || (getNpcContextByIndex(idx)->flags & 0x10)) {
+            if (pending->hasTarget == 1 && pending->targetIdx != none) {
+                if (findActiveNpcInSlotChain(pending->targetChain, NULL) != none) {
+                    unregisterAndFreeNpcSlot(pending->targetLink, getNpcContextByIndex(pending->targetLink));
                 }
-                pending->unk1A = none;
-                pending->unk1E = none;
-                pending->unk20 = 0;
+                pending->targetIdx = none;
+                pending->targetLink = none;
+                pending->hasTarget = 0;
             }
             return 0;
         }
-        return isVectorWithinConeAndRangeInline(getNpcContextField8(arg0->unk198), pending->unk04, arg0->pending.unk00, getNpcContextField8(idx));
+        return isVectorWithinConeAndRangeInline(getNpcFrame(actor->npcSlot), pending->range, actor->pending.coneCos, getNpcFrame(idx));
     }
     return 0;
 }
 
 f32 cosf(f32);
 
-u8 evaluateTargetTrackingVisibility(struct UnkLosActor *arg0, f32 arg1, f32 arg2) {
-    struct UnkLosPending *pending = &arg0->pending;
+u8 evaluateTargetTrackingVisibility(struct UnkLosActor *actor, f32 range, f32 coneDeg) {
+    struct UnkLosPending *pending = &actor->pending;
     u16 idx;
     s32 none;
 
-    if (pending->unk21 == 0) {
+    if (pending->enabled == 0) {
         return 0;
     }
-    if (pending->unk20 != 0) {
+    if (pending->hasTarget != 0) {
         none = 0xFFFF;
-        if (pending->unk1C == 0xFFFF) {
+        if (pending->targetChain == 0xFFFF) {
             return 0;
         }
-        if (pending->unk1E == none) {
+        if (pending->targetLink == none) {
             return 0;
         }
-        if (pending->unk1A == none) {
+        if (pending->targetIdx == none) {
             return 0;
         }
-        idx = findActiveNpcInSlotChain(pending->unk1C, NULL);
-        if (idx == none || (getNpcContextByIndex(idx)->unk14 & 0x10)) {
-            if (pending->unk20 == 1 && pending->unk1A != none) {
-                if (findActiveNpcInSlotChain(pending->unk1C, NULL) != none) {
-                    unregisterAndFreeNpcSlot(pending->unk1E, getNpcContextByIndex(pending->unk1E));
+        idx = findActiveNpcInSlotChain(pending->targetChain, NULL);
+        if (idx == none || (getNpcContextByIndex(idx)->flags & 0x10)) {
+            if (pending->hasTarget == 1 && pending->targetIdx != none) {
+                if (findActiveNpcInSlotChain(pending->targetChain, NULL) != none) {
+                    unregisterAndFreeNpcSlot(pending->targetLink, getNpcContextByIndex(pending->targetLink));
                 }
-                pending->unk1A = none;
-                pending->unk1E = none;
-                pending->unk20 = 0;
+                pending->targetIdx = none;
+                pending->targetLink = none;
+                pending->hasTarget = 0;
             }
             return 0;
         }
-        return isVectorWithinConeAndRangeInline(getNpcContextField8(arg0->unk198), arg1 * 0.25f, cosf(arg2 * 0.017453292f), getNpcContextField8(idx));
+        return isVectorWithinConeAndRangeInline(getNpcFrame(actor->npcSlot), range * 0.25f, cosf(coneDeg * 0.017453292f), getNpcFrame(idx));
     }
     return 0;
 }
 
 struct UnkAnimTick {
-    f32 unk00;
-    f32 unk04;
-    f32 unk08;
-    f32 unk0C;
-    f32 unk10;
+    f32 burstDuration;
+    f32 burstPause;
+    f32 jitter;
+    f32 shotTimer;
+    f32 barrelDelay;
     f32 unk14;
-    s32 (*unk18)(struct D_80130BB8_type *, s32);
-    s16 unk1C;
-    s16 unk1E;
-    f32 unk20;
-    s16 unk24;
+    s32 (*fireCallback)(struct NpcContext *, s32);
+    s16 shotsPerBurst;
+    s16 shotCount;
+    f32 blockDist;
+    s16 rangeX100;
     s16 unk26;
-    s8 unk28;
-    u8 unk29;
-    s8 unk2A;
-    u8 unk2B;
+    s8 barrelIdx;
+    u8 blocked;
+    s8 aimJitter;
+    u8 active;
 };
 
 struct UnkAnimTickOwner {
     u8 pad000[0x198];
-    u16 unk198;
+    u16 npcSlot;
 };
 
 
@@ -501,100 +507,100 @@ f32 fabsf(f32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-void tickObjectAnimSubstruct(struct UnkAnimTickOwner *owner, struct UnkAnimTick *sub, f32 arg2, f32 arg3) {
-    if (sub->unk18 == NULL) {
+void tickGunFireCycle(struct UnkAnimTickOwner *owner, struct UnkAnimTick *sub, f32 dt, f32 unused) {
+    if (sub->fireCallback == NULL) {
         return;
     }
-    sub->unk0C -= arg2;
-    if (!(sub->unk0C <= 0.0f) && !(sub->unk10 > 0.0f)) {
+    sub->shotTimer -= dt;
+    if (!(sub->shotTimer <= 0.0f) && !(sub->barrelDelay > 0.0f)) {
         return;
     }
-    if (sub->unk10 > 0.0f) {
-        sub->unk10 -= arg2;
-        if (sub->unk10 <= 0.0f && sub->unk2B != 0) {
-            sub->unk10 = 0.0f;
-            sub->unk28++;
-            if (sub->unk18(getNpcContextByIndex(owner->unk198), sub->unk28) != 0) {
-                sub->unk18 = NULL;
+    if (sub->barrelDelay > 0.0f) {
+        sub->barrelDelay -= dt;
+        if (sub->barrelDelay <= 0.0f && sub->active != 0) {
+            sub->barrelDelay = 0.0f;
+            sub->barrelIdx++;
+            if (sub->fireCallback(getNpcContextByIndex(owner->npcSlot), sub->barrelIdx) != 0) {
+                sub->fireCallback = NULL;
             }
         }
-    } else if (sub->unk2B != 0) {
-        sub->unk10 = 0.0f;
-        sub->unk28 = 0;
-        if (sub->unk18(getNpcContextByIndex(owner->unk198), 0) != 0) {
-            sub->unk18 = NULL;
+    } else if (sub->active != 0) {
+        sub->barrelDelay = 0.0f;
+        sub->barrelIdx = 0;
+        if (sub->fireCallback(getNpcContextByIndex(owner->npcSlot), 0) != 0) {
+            sub->fireCallback = NULL;
         }
-        if (++sub->unk1E >= sub->unk1C) {
-            if (sub->unk04 != 0.0f) {
-                sub->unk2B = 0;
-                sub->unk0C = sub->unk04;
+        if (++sub->shotCount >= sub->shotsPerBurst) {
+            if (sub->burstPause != 0.0f) {
+                sub->active = 0;
+                sub->shotTimer = sub->burstPause;
                 return;
             }
-            sub->unk1E = 0;
+            sub->shotCount = 0;
         }
-        sub->unk0C = sub->unk00 / sub->unk1C;
-        if (sub->unk08 != 0.0f) {
-            sub->unk0C += fabsfAsm((((s16)rand() & 0x7F) - 64.0f) / (64.0f / sub->unk08));
+        sub->shotTimer = sub->burstDuration / sub->shotsPerBurst;
+        if (sub->jitter != 0.0f) {
+            sub->shotTimer += fabsfAsm((((s16)rand() & 0x7F) - 64.0f) / (64.0f / sub->jitter));
         }
     } else {
-        sub->unk0C = 0.0f;
-        sub->unk2B = 1;
-        sub->unk1E = 0;
-        sub->unk10 = 0.0f;
-        sub->unk28 = 0;
+        sub->shotTimer = 0.0f;
+        sub->active = 1;
+        sub->shotCount = 0;
+        sub->barrelDelay = 0.0f;
+        sub->barrelIdx = 0;
     }
 }
 
 void zmemcpy(u8 *, u8 *, u32);
 
-static inline void *getObjectMeshTransformOrLocalInline(void *arg0, u8 *arg1) {
-    struct D_80130BB8_type *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)arg0)[0x98], NULL));
+static inline void *getObjectMeshTransformOrLocalInline(void *obj, u8 *buf) {
+    struct NpcContext *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)obj)[0x98], NULL));
 
-    if (arg1 == NULL || ctx->unk0C == NULL) {
-        return ctx->unk08;
+    if (buf == NULL || ctx->mesh == NULL) {
+        return ctx->frame;
     }
-    zmemcpy(arg1, (u8 *)ctx->unk08, 0x30);
-    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, (f32 *)arg1);
-    return arg1;
+    zmemcpy(buf, (u8 *)ctx->frame, 0x30);
+    transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, (f32 *)buf);
+    return buf;
 }
 
-static inline f32 computeTurnVectorTowardTargetInline(Mat4x3 arg0, Vec3f arg1, struct Struct3f *arg2) {
-    Vec3f sp10;
-    struct Struct3f sp20;
-    f32 temp_fs0;
+static inline f32 computeTurnVectorTowardTargetInline(Mat4x3 frame, Vec3f target, struct Struct3f *outAxis) {
+    Vec3f delta;
+    struct Struct3f axis;
+    f32 angle;
 
-    sp10[0] = arg1[0] - arg0[0][0];
-    sp10[1] = arg1[1] - arg0[0][1];
-    sp10[2] = arg1[2] - arg0[0][2];
-    temp_fs0 = constMinusSinfApprox(vec3Dot(arg0[1], sp10) / (vec3Length(arg0[1]) * vec3Length(sp10))) * 57.29578f;
-    vec3Cross((f32 *)&sp20, arg0[1], sp10);
-    if (vec3Length((f32 *)&sp20) != 0.0f) {
-        normalize_vector((f32 *)&sp20);
+    delta[0] = target[0] - frame[0][0];
+    delta[1] = target[1] - frame[0][1];
+    delta[2] = target[2] - frame[0][2];
+    angle = acosfApprox(vec3Dot(frame[1], delta) / (vec3Length(frame[1]) * vec3Length(delta))) * 57.29578f;
+    vec3Cross((f32 *)&axis, frame[1], delta);
+    if (vec3Length((f32 *)&axis) != 0.0f) {
+        normalize_vector((f32 *)&axis);
     }
-    *arg2 = sp20;
-    return temp_fs0;
+    *outAxis = axis;
+    return angle;
 }
 
-void resolveNpcAttachmentPos(void *arg0, Mat4x3 arg1, f32 arg2, f32 arg3) {
+void resolveNpcAttachmentPos(void *obj, Mat4x3 frame, f32 speed, f32 maxTurn) {
     Mat4x3 m;
     struct Struct3f v;
     f32 angle;
 
-    computeAnchorRelativePositionByDistanceRatio(arg1[0], getObjectMeshTransformOrLocalInline(arg0, (u8 *)m), arg2, (f32 *)&v);
+    predictTargetLeadPosition(frame[0], getObjectMeshTransformOrLocalInline(obj, (u8 *)m), speed, (f32 *)&v);
     *(struct Struct3f *)m[0] = v;
-    angle = computeTurnVectorTowardTargetInline(arg1, m[0], &v);
+    angle = computeTurnVectorTowardTargetInline(frame, m[0], &v);
     // fabsfAsm, not fabsf: the target loads the 0.1f literal after the abs.s, not up beside the axis struct copy.
     if (fabsfAsm(angle) > 0.1f) {
         Vec4f q;
 
-        if (angle > arg3) {
-            angle = arg3;
-        } else if (angle < -arg3) {
-            angle = -arg3;
+        if (angle > maxTurn) {
+            angle = maxTurn;
+        } else if (angle < -maxTurn) {
+            angle = -maxTurn;
         }
         quatFromAxisAngleSafe(q, (f32 *)&v, angle);
-        rotateVec3ByQuat(q, arg1[1], arg1[1]);
-        rotateVec3ByQuat(q, arg1[2], arg1[2]);
+        rotateVec3ByQuat(q, frame[1], frame[1]);
+        rotateVec3ByQuat(q, frame[2], frame[2]);
     }
 }
 
@@ -635,7 +641,7 @@ struct UnkARVec3 {
 struct UnkViewPointSet {
     s16 count;
     u16 ids[8];
-    f32 unk14;
+    f32 rayLen;
     s16 done;
     f32 curDist;
     f32 dists[8];
@@ -658,7 +664,7 @@ static inline s32 findNextViewPointHit(struct UnkViewPointSet *set, u16 idx) {
     struct UnkViewHit hit;
 
     while (idx != 0xFFFF) {
-        if (findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)getNpcContextByIndex(idx)->unk0C, (struct Struct3f *)&set->origin, set->dir, (struct SegmentSphereHit *)&hit)) {
+        if (findSegmentObjectSphereHit((struct MeshInstance *)getNpcContextByIndex(idx)->mesh, (struct Struct3f *)&set->origin, set->dir, (struct SegmentSphereHit *)&hit)) {
             set->curDist = hit.dist;
             return idx;
         }
@@ -668,29 +674,29 @@ static inline s32 findNextViewPointHit(struct UnkViewPointSet *set, u16 idx) {
     return 0xFFFF;
 }
 
-s32 gatherAndSortNearbyNpcViewPoints(f32 *arg0, u16 arg1, struct UnkViewPointSet *set) {
+s32 gatherAndSortNearbyNpcViewPoints(f32 *ray, u16 chain, struct UnkViewPointSet *set) {
     s32 idx;
 
     set->done = 0;
-    set->origin = *(struct UnkARVec3 *)arg0;
+    set->origin = *(struct UnkARVec3 *)ray;
     set->curDist = 0;
     set->count = 0;
-    set->dir[0] = arg0[3] * set->unk14;
-    set->dir[1] = arg0[4] * set->unk14;
-    set->dir[2] = arg0[5] * set->unk14;
+    set->dir[0] = ray[3] * set->rayLen;
+    set->dir[1] = ray[4] * set->rayLen;
+    set->dir[2] = ray[5] * set->rayLen;
     {
         struct UnkViewHit hit;
 
-        if (sampleTerrainAtNpcPosition((f32 *)&set->origin, set->dir, D_main_bss_80138058, (f32 *)&hit)) {
+        if (raycastTerrain((f32 *)&set->origin, set->dir, D_main_bss_80138058, (f32 *)&hit)) {
         set->dir[0] = hit.pos[0] - ((f32 *)&set->origin)[0];
         set->dir[1] = hit.pos[1] - ((f32 *)&set->origin)[1];
         set->dir[2] = hit.pos[2] - ((f32 *)&set->origin)[2];
-        set->unk14 = hit.scale;
+        set->rayLen = hit.scale;
         }
     }
     {
         // needed to match: going through a void * temporary moves set->count's register from a1 to v1
-        void *t = (void *)findNextViewPointHit(set, findActiveNpcInSlotChain(arg1, &set->iter));
+        void *t = (void *)findNextViewPointHit(set, findActiveNpcInSlotChain(chain, &set->iter));
 
         idx = (s32)t;
     }
@@ -704,7 +710,7 @@ s32 gatherAndSortNearbyNpcViewPoints(f32 *arg0, u16 arg1, struct UnkViewPointSet
 
             j = revalidateNpcSlotIterator(&set->iter);
             while (j != 0xFFFF) {
-                if (findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)getNpcContextByIndex(j)->unk0C, (struct Struct3f *)&set->origin, set->dir, (struct SegmentSphereHit *)&hit)) {
+                if (findSegmentObjectSphereHit((struct MeshInstance *)getNpcContextByIndex(j)->mesh, (struct Struct3f *)&set->origin, set->dir, (struct SegmentSphereHit *)&hit)) {
                     set->curDist = hit.dist;
                     idx = j;
                     goto next;
@@ -745,7 +751,7 @@ s32 acquireNpcTargetsInAimCone(struct UnkAimCone *c) {
     struct findActiveNpcInSlotChain_arg1 iter;
     f32 diff[4];
     f32 dists[32];
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
     f32 *p;
     f32 cosA;
     f32 d2;
@@ -759,19 +765,19 @@ s32 acquireNpcTargetsInAimCone(struct UnkAimCone *c) {
     cosA = cosf(c->angleDeg * 0.017453292f);
     c->ids[0] = 0xFFFF;
     for (; c->slotTypes[i] != 0xFF; i++) {
-        for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[c->slotTypes[i]], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
+        for (idx = findActiveNpcInSlotChain(gNpcCategoryHeads[c->slotTypes[i]], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
             if (idx == c->self) {
                 continue;
             }
             ctx = getNpcContextByIndex(idx);
-            if (c->skipFlagged != 0 && (ctx->unk14 & 0x100)) {
+            if (c->skipFlagged != 0 && (ctx->flags & 0x100)) {
                 continue;
             }
-            if (ctx->unk0C != 0) {
-                transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, (f32 *)diff);
+            if (ctx->mesh != 0) {
+                transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, (f32 *)diff);
                 p = diff;
             } else {
-                p = (f32 *)ctx->unk08;
+                p = (f32 *)ctx->frame;
                 if (p == NULL) {
                     continue;
                 }
@@ -825,78 +831,78 @@ struct UnkProgressOwner {
     struct UnkAnimTick sub0;
     struct UnkAnimTick sub1;
     u8 pad190[8];
-    u16 unk198;
-    s16 unk19A;
+    u16 npcSlot;
+    s16 detailLevel;
 };
 
 struct UnkDetailObj {
     u8 pad000[0x19A];
-    s16 unk19A;
+    s16 detailLevel;
 };
 
-extern u16 D_main_bss_8013957C;
+extern u16 gNpcCategoryHeadCollidables;
 
-static inline s32 getNpcDetailLevelByIndexInline(u16 arg0) {
-    struct D_80130BB8_type *ctx = getNpcContextByIndex(arg0);
-    struct UnkDetailObj *obj = (struct UnkDetailObj *)ctx->unk10;
+static inline s32 getNpcDetailLevelByIndexInline(u16 npcIdx) {
+    struct NpcContext *ctx = getNpcContextByIndex(npcIdx);
+    struct UnkDetailObj *obj = (struct UnkDetailObj *)ctx->object;
 
     if (obj != NULL) {
-        return obj->unk19A;
+        return obj->detailLevel;
     }
-    return 3 - ((ctx->unk14 & 0xFF) >> 6);
+    return 3 - ((ctx->flags & 0xFF) >> 6);
 }
 
-u8 tickProgressChannel(struct UnkProgressOwner *arg0, f32 *arg1, s32 arg2, f32 *arg3) {
+u8 checkGunLineOfFire(struct UnkProgressOwner *owner, f32 *ray, s32 gun, f32 *outDist) {
     struct UnkViewPointSet set;
     f32 range;
-    s32 n;
+    s32 hitCount;
     s32 i;
-    u8 r;
+    u8 blocked;
 
-    switch (arg2) {
+    switch (gun) {
         case 0:
-            range = arg0->sub0.unk24 / 100.0f;
+            range = owner->sub0.rangeX100 / 100.0f;
             break;
         case 1:
-            range = arg0->sub1.unk24 / 100.0f;
+            range = owner->sub1.rangeX100 / 100.0f;
             break;
         default:
-            range = ((struct UnkAnimTick *)arg2)->unk24 / 100.0f;
+            range = ((struct UnkAnimTick *)gun)->rangeX100 / 100.0f;
             break;
     }
-    set.unk14 = range;
-    r = 0;
-    n = gatherAndSortNearbyNpcViewPoints(arg1, D_main_bss_8013957C, &set);
-    if (set.unk14 != range) {
-        r = 1;
-        if (arg3 != NULL) {
-            *arg3 = set.unk14;
+    set.rayLen = range;
+    blocked = 0;
+    hitCount = gatherAndSortNearbyNpcViewPoints(ray, gNpcCategoryHeadCollidables, &set);
+    if (set.rayLen != range) {
+        blocked = 1;
+        if (outDist != NULL) {
+            *outDist = set.rayLen;
         }
-    } else if (arg3 != NULL) {
-        *arg3 = 0.0f;
+    } else if (outDist != NULL) {
+        *outDist = 0.0f;
     }
-    switch (arg2) {
+    switch (gun) {
         case 0:
-            arg0->sub0.unk29 = r;
-            arg0->sub0.unk20 = set.unk14;
+            owner->sub0.blocked = blocked;
+            owner->sub0.blockDist = set.rayLen;
             break;
         case 1:
-            arg0->sub1.unk29 = r;
-            arg0->sub1.unk20 = set.unk14;
+            owner->sub1.blocked = blocked;
+            owner->sub1.blockDist = set.rayLen;
             break;
         default:
-            ((struct UnkAnimTick *)arg2)->unk29 = r;
-            ((struct UnkAnimTick *)arg2)->unk20 = set.unk14;
+            ((struct UnkAnimTick *)gun)->blocked = blocked;
+            ((struct UnkAnimTick *)gun)->blockDist = set.rayLen;
             break;
     }
-    if (n == 0) {
+    if (hitCount == 0) {
         return 1;
     }
-    if (arg0->unk19A == 1) {
-        if (arg0->unk136 == 0) {
-            for (i = 0; i < n; i++) {
-                if (set.ids[i] == arg0->unk198) {
-                    if (i + 1 == n) {
+    if (owner->detailLevel == 1) {
+        if (owner->unk136 == 0) {
+            for (i = 0; i < hitCount; i++) {
+                if (set.ids[i] == owner->npcSlot) {
+                    if (i + 1 == hitCount) {
                         return 1;
                     }
                     continue;
@@ -907,9 +913,9 @@ u8 tickProgressChannel(struct UnkProgressOwner *arg0, f32 *arg1, s32 arg2, f32 *
                 return 1;
             }
         } else {
-            for (i = 0; i < n; i++) {
-                if (set.ids[i] == arg0->unk198) {
-                    if (i + 1 == n) {
+            for (i = 0; i < hitCount; i++) {
+                if (set.ids[i] == owner->npcSlot) {
+                    if (i + 1 == hitCount) {
                         return 1;
                     }
                     continue;
@@ -921,9 +927,9 @@ u8 tickProgressChannel(struct UnkProgressOwner *arg0, f32 *arg1, s32 arg2, f32 *
             }
         }
     } else {
-        for (i = 0; i < n; i++) {
-            if (set.ids[i] == arg0->unk198) {
-                if (i + 1 == n) {
+        for (i = 0; i < hitCount; i++) {
+            if (set.ids[i] == owner->npcSlot) {
+                if (i + 1 == hitCount) {
                     return 1;
                 }
                 continue;
@@ -946,14 +952,14 @@ struct UnkRayHit {
 };
 
 struct UnkNpcGroupEnt { u8 grp; u8 kind; };
-extern struct UnkNpcGroupEnt D_mission_overlay_8010B340[];
+extern struct UnkNpcGroupEnt gRaycastNpcCategoryList[];
 
 f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len, f32 minDist, f32 *outDist,
                           struct UnkARVec3 *outNormal, u8 flags, u8 *outFlags) {
     struct UnkRayHit hit;
     struct findActiveNpcInSlotChain_arg1 iter;
     f32 ray[3];
-    struct D_80130BB8_type *ctx;
+    struct NpcContext *ctx;
     s32 i;
     u16 idx;
     f32 d;
@@ -966,7 +972,7 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
     ray[0] = dir[0] * len;
     ray[1] = dir[1] * len;
     ray[2] = dir[2] * len;
-    if ((flags & 1) && sampleTerrainAtNpcPosition(origin, ray, D_main_bss_80138058, (f32 *)&hit)) {
+    if ((flags & 1) && raycastTerrain(origin, ray, D_main_bss_80138058, (f32 *)&hit)) {
         ray[0] = hit.pos[0] - origin[0];
         ray[1] = hit.pos[1] - origin[1];
         ray[2] = hit.pos[2] - origin[2];
@@ -983,11 +989,11 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
         }
     }
     if (flags & 2) {
-        for (i = 0; D_mission_overlay_8010B340[i].grp != 0xFF; i++) {
-            if (D_mission_overlay_8010B340[i].kind == 0) {
-                for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[D_mission_overlay_8010B340[i].grp], &iter); idx != 0xFFFF && idx != self; idx = revalidateNpcSlotIterator(&iter)) {
+        for (i = 0; gRaycastNpcCategoryList[i].grp != 0xFF; i++) {
+            if (gRaycastNpcCategoryList[i].kind == 0) {
+                for (idx = findActiveNpcInSlotChain(gNpcCategoryHeads[gRaycastNpcCategoryList[i].grp], &iter); idx != 0xFFFF && idx != self; idx = revalidateNpcSlotIterator(&iter)) {
                     ctx = getNpcContextByIndex(idx);
-                    if (ctx->unk0C != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)ctx->unk0C, (struct Struct3f *)origin, ray, (struct SegmentSphereHit *)&hit) && hit.dist < len) {
+                    if (ctx->mesh != 0 && findSegmentObjectSphereHit((struct MeshInstance *)ctx->mesh, (struct Struct3f *)origin, ray, (struct SegmentSphereHit *)&hit) && hit.dist < len) {
                         len = hit.dist;
                         *outIdx = idx;
                         *outFlags |= 2;
@@ -997,13 +1003,13 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
                     }
                 }
             } else {
-                for (idx = findActiveNpcInSlotChain(D_main_bss_80139560[D_mission_overlay_8010B340[i].grp], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
+                for (idx = findActiveNpcInSlotChain(gNpcCategoryHeads[gRaycastNpcCategoryList[i].grp], &iter); idx != 0xFFFF; idx = revalidateNpcSlotIterator(&iter)) {
                     if (idx == self) {
                         break;
                     }
                     ctx = getNpcContextByIndex(idx);
-                    if (ctx->unk0C != 0) {
-                        d = projectPointOntoObjectSphereHit((struct D_main_bss_801394E8_type *)ctx->unk0C, (struct Struct3f *)origin, ray);
+                    if (ctx->mesh != 0) {
+                        d = getSegmentSphereEntryT((struct MeshInstance *)ctx->mesh, (struct Struct3f *)origin, ray);
                         if (0.0f < d && d < len) {
                             len = d;
                             *outIdx = idx;
@@ -1022,7 +1028,7 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
 
 struct UnkActorRenderOwner {
     u8 pad000[0x198];
-    u16 unk198;
+    u16 npcSlot;
     u8 pad19A[2];
     s32 *unk19C;
     s32 *unk1A0;
@@ -1034,43 +1040,43 @@ struct UnkActorRenderOwner {
 
 struct UnkActorRenderDesc {
     u8 pad00[6];
-    u16 unk06;
+    u16 npcSlot;
     u8 pad08[8];
-    struct UnkARVec3 unk10;
+    struct UnkARVec3 pos;
 };
 
 #include "npc_common.h"
 
 
-s32 initActorRenderDescriptorIfUninit(struct UnkActorRenderOwner *arg0, u8 arg1, struct UnkActorRenderDesc *arg2, u8 arg3, struct UnkObjectiveArgs *arg4) {
-    struct UnkObjectiveArgs *args = arg4;
+s32 initActorRenderDescriptorIfUninit(struct UnkActorRenderOwner *owner, u8 destroyed, struct UnkActorRenderDesc *desc, u8 savePos, struct ObjectiveCallArgs *objective) {
+    struct ObjectiveCallArgs *args = objective;
 
-    if (arg0->unk1A4.b[3] == 0) {
-        arg2->unk06 = 0xFFFF;
-        if (arg1 == 0 && !(arg0->unk1A4.word & 0xFF00FF00)) {
-            if (arg3 == 1) {
-                arg2->unk10 = *(struct UnkARVec3 *)getNpcContextField8(arg0->unk198);
+    if (owner->unk1A4.b[3] == 0) {
+        desc->npcSlot = 0xFFFF;
+        if (destroyed == 0 && !(owner->unk1A4.word & 0xFF00FF00)) {
+            if (savePos == 1) {
+                desc->pos = *(struct UnkARVec3 *)getNpcFrame(owner->npcSlot);
             }
-            parseDatItemCommon(arg2, &arg2->unk10);
+            insertDatItemIntoGrid(desc, &desc->pos);
         }
     } else {
-        if (arg2->unk06 == arg0->unk198) {
-            arg2->unk06 = 0xFFFF;
+        if (desc->npcSlot == owner->npcSlot) {
+            desc->npcSlot = 0xFFFF;
         }
-        if (arg1 == 0 && !(arg0->unk1A4.word & 0xFF00FF00)) {
-            if (arg0->unk19C != NULL) {
-                (*arg0->unk19C)--;
+        if (destroyed == 0 && !(owner->unk1A4.word & 0xFF00FF00)) {
+            if (owner->unk19C != NULL) {
+                (*owner->unk19C)--;
             }
         } else {
-            if (arg0->unk19C != NULL) {
-                (*arg0->unk19C)--;
+            if (owner->unk19C != NULL) {
+                (*owner->unk19C)--;
             }
-            if (arg0->unk1A0 != NULL) {
-                (*arg0->unk1A0)++;
+            if (owner->unk1A0 != NULL) {
+                (*owner->unk1A0)++;
             }
         }
     }
-    if (arg0->unk1A4.b[1] != 0 && arg4 != NULL) {
+    if (owner->unk1A4.b[1] != 0 && objective != NULL) {
         datItemSetObjectiveBooleanCount(args->v[0], args->v[1], args->v[2], args->v[3], args->v[4], args->v[5]);
     }
     return 1;
@@ -1078,15 +1084,15 @@ s32 initActorRenderDescriptorIfUninit(struct UnkActorRenderOwner *arg0, u8 arg1,
 
 struct UnkNpcHealth {
     u8 unk000[0x190];
-    s32 unk190;
-    s32 unk194;
+    s32 health;
+    s32 maxHealth;
     u8 unk198[0xF];
-    u8 unk1A7;
+    u8 healthIsLocal;
 };
 
 struct UnkNpcRenderSource {
     u8 pad000[0x198];
-    u16 unk198;
+    u16 npcSlot;
     u8 pad19A[0xD];
     u8 unk1A7;
 };
@@ -1097,178 +1103,178 @@ struct UnkRenderVec3Words {
 
 struct UnkRenderDescriptor {
     u8 pad00[0x10];
-    struct UnkRenderVec3Words unk10;
-    struct UnkRenderVec3Words unk1C;
+    struct UnkRenderVec3Words pos;
+    struct UnkRenderVec3Words rot;
 };
 
 struct UnkNpcHealthStats {
     u8 pad00[0x54];
-    s32 unk54;
+    s32 maxHealth;
 };
 
 
-void initActorRenderDescriptorWithNpcVelocity(struct UnkNpcRenderSource *arg0, struct UnkRenderDescriptor *arg1) {
+void initActorRenderDescriptorWithNpcVelocity(struct UnkNpcRenderSource *src, struct UnkRenderDescriptor *desc) {
     struct UnkRenderVec3Words facing;
     struct UnkRenderVec3Words *pos;
 
-    if (arg0->unk1A7 == 0) {
-        pos = getNpcContextField8(arg0->unk198);
-        computeBillboardFacingVector(pos, &facing);
-        arg1->unk10 = *pos;
-        arg1->unk1C = facing;
+    if (src->unk1A7 == 0) {
+        pos = getNpcFrame(src->npcSlot);
+        computeFrameEulerAngles(pos, &facing);
+        desc->pos = *pos;
+        desc->rot = facing;
     }
 }
 
-s32 setNpcHealth(struct UnkNpcHealth *arg0, s32 *arg1, struct UnkNpcHealthStats *arg2) {
-    struct UnkNpcHealthStats *stats = arg2;
+s32 setNpcHealth(struct UnkNpcHealth *obj, s32 *healthByDifficulty, struct UnkNpcHealthStats *healthStats) {
+    struct UnkNpcHealthStats *stats = healthStats;
 
-    if (arg0->unk1A7 == 0) {
-        arg0->unk190 = (s32)arg1;
-        if (arg2->unk54 == 0x80000000) {
-            arg2->unk54 = arg1[D_main_bss_80137CE4];
+    if (obj->healthIsLocal == 0) {
+        obj->health = (s32)healthByDifficulty;
+        if (healthStats->maxHealth == 0x80000000) {
+            healthStats->maxHealth = healthByDifficulty[gMissionDifficulty];
         }
-        arg0->unk194 = stats->unk54;
+        obj->maxHealth = stats->maxHealth;
     } else {
-        arg0->unk190 = arg1[D_main_bss_80137CE4];
-        arg0->unk194 = arg1[D_main_bss_80137CE4];
+        obj->health = healthByDifficulty[gMissionDifficulty];
+        obj->maxHealth = healthByDifficulty[gMissionDifficulty];
     }
-    return arg1[D_main_bss_80137CE4];
+    return healthByDifficulty[gMissionDifficulty];
 }
 
 
-s32 getNpcCurrentHealth(struct UnkNpcHealth *arg0) {
-    if (arg0->unk1A7 != 0) {
-        return arg0->unk190;
+s32 getNpcCurrentHealth(struct UnkNpcHealth *obj) {
+    if (obj->healthIsLocal != 0) {
+        return obj->health;
     }
-    return ((s32 *)arg0->unk190)[D_main_bss_80137CE4];
+    return ((s32 *)obj->health)[gMissionDifficulty];
 }
 
-s32 dealDamageToNpc(struct UnkNpcHealth *arg0, s32 arg1) {
-    if (arg0->unk1A7 != 0) {
-        return arg0->unk190 -= arg1;
+s32 dealDamageToNpc(struct UnkNpcHealth *obj, s32 damage) {
+    if (obj->healthIsLocal != 0) {
+        return obj->health -= damage;
     }
-    return ((s32 *)arg0->unk190)[D_main_bss_80137CE4] -= arg1;
+    return ((s32 *)obj->health)[gMissionDifficulty] -= damage;
 }
 
-s32 getNpcMissingHealth(struct UnkNpcHealth *arg0) {
-    if (arg0->unk1A7 != 0) {
-        return arg0->unk194 - arg0->unk190;
+s32 getNpcMissingHealth(struct UnkNpcHealth *obj) {
+    if (obj->healthIsLocal != 0) {
+        return obj->maxHealth - obj->health;
     }
-    return arg0->unk194 - ((s32 *)arg0->unk190)[D_main_bss_80137CE4];
+    return obj->maxHealth - ((s32 *)obj->health)[gMissionDifficulty];
 }
 
-f32 getNpcHealthPercentage(struct UnkNpcHealth *arg0) {
-    if (arg0->unk1A7 != 0) {
-        return ((f32)arg0->unk190 / (f32)arg0->unk194) * 100.0f;
+f32 getNpcHealthPercentage(struct UnkNpcHealth *obj) {
+    if (obj->healthIsLocal != 0) {
+        return ((f32)obj->health / (f32)obj->maxHealth) * 100.0f;
     }
-    return ((f32)((s32 *)arg0->unk190)[D_main_bss_80137CE4] / (f32)arg0->unk194) * 100.0f;
+    return ((f32)((s32 *)obj->health)[gMissionDifficulty] / (f32)obj->maxHealth) * 100.0f;
 }
 
-s32 isVectorWithinConeAndRange(Mat4x3 arg0, f32 arg1, f32 arg2, Vec3f arg3) {
-    Vec3f sp10;
-    f32 temp_fs1_2;
-    f32 temp_fs2;
-    s32 var_v0;
+s32 isVectorWithinConeAndRange(Mat4x3 frame, f32 range, f32 cone, Vec3f target) {
+    Vec3f delta;
+    f32 cosAngle;
+    f32 distSqXz;
+    s32 result;
 
-    sp10[0] = arg3[0] - arg0[0][0];
-    sp10[1] = arg3[1] - arg0[0][1];
-    sp10[2] = arg3[2] - arg0[0][2];
-    temp_fs2 = ((sp10[0] * sp10[0]) + (sp10[2] * sp10[2]));
-    if ((arg1 * arg1) < temp_fs2) {
+    delta[0] = target[0] - frame[0][0];
+    delta[1] = target[1] - frame[0][1];
+    delta[2] = target[2] - frame[0][2];
+    distSqXz = ((delta[0] * delta[0]) + (delta[2] * delta[2]));
+    if ((range * range) < distSqXz) {
         return 0;
     }
-    temp_fs1_2 = vec3Dot(arg0[1], sp10) / (vec3Length(arg0[1]) * vec3Length(sp10));
+    cosAngle = vec3Dot(frame[1], delta) / (vec3Length(frame[1]) * vec3Length(delta));
     // I hate that this matches :(
-    if (!(temp_fs2 < 1.0f) || (var_v0 = 1, !(temp_fs1_2 >= 0.0f))) {
-        if (!(temp_fs1_2 < arg2)) {
-            var_v0 = 1;
+    if (!(distSqXz < 1.0f) || (result = 1, !(cosAngle >= 0.0f))) {
+        if (!(cosAngle < cone)) {
+            result = 1;
         } else {
-            var_v0 = 0;
+            result = 0;
         }
     }
-    return var_v0;
+    return result;
 }
 
-s32 isVectorInConeWriteDistance(Mat4x3 arg0, f32 arg1, f32 arg2, Vec3f arg3, f32 *arg4) {
-    Vec3f sp10;
+s32 isVectorInConeWriteDistance(Mat4x3 frame, f32 range, f32 cone, Vec3f target, f32 *outDist) {
+    Vec3f delta;
 
-    sp10[0] = arg3[0] - arg0[0][0];
-    sp10[1] = arg3[1] - arg0[0][1];
-    sp10[2] = arg3[2] - arg0[0][2];
-    if (!((arg1 * arg1) < ((sp10[0] * sp10[0]) + (sp10[2] * sp10[2])))) {
-        if (!((vec3Dot(arg0[1], sp10) / (vec3Length(arg0[1]) * vec3Length(sp10))) < arg2)) {
-            *arg4 = vec3Length(sp10);
+    delta[0] = target[0] - frame[0][0];
+    delta[1] = target[1] - frame[0][1];
+    delta[2] = target[2] - frame[0][2];
+    if (!((range * range) < ((delta[0] * delta[0]) + (delta[2] * delta[2])))) {
+        if (!((vec3Dot(frame[1], delta) / (vec3Length(frame[1]) * vec3Length(delta))) < cone)) {
+            *outDist = vec3Length(delta);
             return 1;
         }
     }
     return 0;
 }
 
-s32 computeTurnAxisTowardTarget(Mat4x3 arg0, f32 arg1, f32 arg2, Vec3f arg3, UNIDENTIFIED_TYPE *arg4, struct Struct3f *arg5) {
-    Vec3f sp10;
-    struct Struct3f sp20;
+s32 computeTurnAxisTowardTarget(Mat4x3 frame, f32 range, f32 cone, Vec3f target, UNIDENTIFIED_TYPE *unused, struct Struct3f *outAxis) {
+    Vec3f delta;
+    struct Struct3f axis;
     f32 *temp_s1;
-    f32 temp_fa0;
+    f32 cosAngle;
     f32 temp_fs0;
     f32 temp_fs1;
     f32 temp_ft0;
     f32 temp_fv0;
 
-    sp10[0] = arg3[0] - arg0[0][0];
-    sp10[1] = arg3[1] - arg0[0][1];
-    sp10[2] = arg3[2] - arg0[0][2];
-    if (((arg1 * arg1) < ((sp10[0] * sp10[0]) + (sp10[2] * sp10[2])))) return 0;
+    delta[0] = target[0] - frame[0][0];
+    delta[1] = target[1] - frame[0][1];
+    delta[2] = target[2] - frame[0][2];
+    if (((range * range) < ((delta[0] * delta[0]) + (delta[2] * delta[2])))) return 0;
 
-    normalize_vector(sp10);
-    temp_fa0 = vec3Dot(arg0[1], sp10) / (vec3Length(arg0[1]) * vec3Length(sp10));
-    if (temp_fa0 < arg2) return 0;
+    normalize_vector(delta);
+    cosAngle = vec3Dot(frame[1], delta) / (vec3Length(frame[1]) * vec3Length(delta));
+    if (cosAngle < cone) return 0;
 
-    constMinusSinfApprox(temp_fa0);
-    vec3Cross(&sp20, arg0[1], sp10);
-    if (vec3Length(&sp20) != 0.0f) {
-        normalize_vector((f32 *)&sp20);
+    acosfApprox(cosAngle);
+    vec3Cross(&axis, frame[1], delta);
+    if (vec3Length(&axis) != 0.0f) {
+        normalize_vector((f32 *)&axis);
     }
-    *arg5 = sp20;
+    *outAxis = axis;
     return 1;
 }
 
-f32 computeTurnVectorTowardTarget(Mat4x3 arg0, Vec3f arg1, struct Struct3f *arg2) {
-    Vec3f sp10;
-    struct Struct3f sp20;
-    f32 temp_fs0;
+f32 computeTurnVectorTowardTarget(Mat4x3 frame, Vec3f target, struct Struct3f *outAxis) {
+    Vec3f delta;
+    struct Struct3f axis;
+    f32 angle;
 
-    sp10[0] = arg1[0] - arg0[0][0];
-    sp10[1] = arg1[1] - arg0[0][1];
-    sp10[2] = arg1[2] - arg0[0][2];
-    temp_fs0 = constMinusSinfApprox(vec3Dot(arg0[1], sp10) / (vec3Length(arg0[1]) * vec3Length(sp10))) * 57.29578f;
-    vec3Cross(&sp20, arg0[1], sp10);
-    if (vec3Length(&sp20) != 0.0f) {
-        normalize_vector((f32 *)&sp20);
+    delta[0] = target[0] - frame[0][0];
+    delta[1] = target[1] - frame[0][1];
+    delta[2] = target[2] - frame[0][2];
+    angle = acosfApprox(vec3Dot(frame[1], delta) / (vec3Length(frame[1]) * vec3Length(delta))) * 57.29578f;
+    vec3Cross(&axis, frame[1], delta);
+    if (vec3Length(&axis) != 0.0f) {
+        normalize_vector((f32 *)&axis);
     }
-    *arg2 = sp20;
-    return temp_fs0;
+    *outAxis = axis;
+    return angle;
 }
 
-f32 computeTurnVectorAndDistanceToTarget(Mat4x3 arg0, Vec3f arg1, struct Struct3f *arg2, f32 *arg3) {
-    Vec3f sp10;
-    struct Struct3f sp20;
-    f32 temp_fs0;
+f32 computeTurnVectorAndDistanceToTarget(Mat4x3 frame, Vec3f target, struct Struct3f *outAxis, f32 *outDist) {
+    Vec3f delta;
+    struct Struct3f axis;
+    f32 angle;
 
-    sp10[0] = arg1[0] - arg0[0][0];
-    sp10[1] = arg1[1] - arg0[0][1];
-    sp10[2] = arg1[2] - arg0[0][2];
-    *arg3 = vec3Length(sp10);
-    temp_fs0 = constMinusSinfApprox(vec3Dot(arg0[1], sp10) / (vec3Length(arg0[1]) * vec3Length(sp10))) * 57.29578f;
-    vec3Cross(&sp20, arg0[1], sp10);
-    if (vec3Length(&sp20) != 0.0f) {
-        normalize_vector((f32 *)&sp20);
+    delta[0] = target[0] - frame[0][0];
+    delta[1] = target[1] - frame[0][1];
+    delta[2] = target[2] - frame[0][2];
+    *outDist = vec3Length(delta);
+    angle = acosfApprox(vec3Dot(frame[1], delta) / (vec3Length(frame[1]) * vec3Length(delta))) * 57.29578f;
+    vec3Cross(&axis, frame[1], delta);
+    if (vec3Length(&axis) != 0.0f) {
+        normalize_vector((f32 *)&axis);
     }
-    *arg2 = sp20;
-    return temp_fs0;
+    *outAxis = axis;
+    return angle;
 }
 
 
-u8 isPointInsideTriggerVolume(void *arg0, f32 arg1) {
+u8 isSphereVisibleInSceneView(void *pos, f32 radius) {
     f32 local[2];
     s32 i;
     struct SceneViewSlot *vol;
@@ -1276,10 +1282,10 @@ u8 isPointInsideTriggerVolume(void *arg0, f32 arg1) {
 
     i = 0;
     out = local;
-    vol = D_main_bss_80138D18;
+    vol = gSceneViewSlots;
     for (; i < 1; i++) {
         if (vol->active != 0) {
-            if (transformVec3ToNpcLocalWithScale(&vol->cam, 0, arg0, arg1, out) != 0) {
+            if (isSphereInViewFrustum(&vol->cam, 0, pos, radius, out) != 0) {
                 return 1;
             }
         }
@@ -1290,72 +1296,72 @@ u8 isPointInsideTriggerVolume(void *arg0, f32 arg1) {
 
 struct UnkNpcDetail {
     u8 unk000[0x198];
-    u16 unk198;
-    s16 unk19A;
+    u16 npcSlot;
+    s16 detailLevel;
 };
 
-s32 getNpcDetailLevelByIndex(u16 arg0) {
-    struct D_80130BB8_type *ctx = getNpcContextByIndex(arg0);
-    struct UnkNpcDetail *obj = (struct UnkNpcDetail *)ctx->unk10;
+s32 getNpcDetailLevelByIndex(u16 npcIdx) {
+    struct NpcContext *ctx = getNpcContextByIndex(npcIdx);
+    struct UnkNpcDetail *obj = (struct UnkNpcDetail *)ctx->object;
 
     if (obj != NULL) {
-        return obj->unk19A;
+        return obj->detailLevel;
     }
-    return 3 - ((ctx->unk14 & 0xFF) >> 6);
+    return 3 - ((ctx->flags & 0xFF) >> 6);
 }
 
-void setObjectDetailLevel(struct UnkNpcDetail *arg0, s32 arg1) {
-    struct D_80130BB8_type *ctx;
+void setObjectDetailLevel(struct UnkNpcDetail *obj, s32 level) {
+    struct NpcContext *ctx;
 
-    arg0->unk19A = arg1;
-    ctx = getNpcContextByIndex(arg0->unk198);
-    ctx->unk14 = (ctx->unk14 & 0xFF3F) | ((3 - arg1) << 6);
+    obj->detailLevel = level;
+    ctx = getNpcContextByIndex(obj->npcSlot);
+    ctx->flags = (ctx->flags & 0xFF3F) | ((3 - level) << 6);
 }
 
-s32 getObjectDetailLevel(struct UnkNpcDetail *arg0) {
-    return arg0->unk19A;
+s32 getObjectDetailLevel(struct UnkNpcDetail *obj) {
+    return obj->detailLevel;
 }
 
 struct UnkActorMotion {
     u8 pad000[0x114];
-    f32 unk114;
-    f32 unk118;
-    f32 unk11C;
-    f32 unk120;
-    f32 unk124;
+    f32 coneCos;
+    f32 range;
+    f32 altConeCos;
+    f32 altRange;
+    f32 retargetTimer;
     u8 pad128[0xD];
-    u8 unk135;
+    u8 targetingEnabled;
     u8 unk136;
     u8 unk137;
 };
 
 f32 cosf(f32);
 
-void initActorMotionParams(struct UnkActorMotion *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4) {
-    f32 t;
+void initActorTargeting(struct UnkActorMotion *obj, f32 coneDeg, f32 range, f32 altConeDeg, f32 altRange) {
+    f32 retargetDelay;
 
-    arg0->unk114 = cosf(arg1 * 0.017453292f);
-    arg0->unk118 = arg2 * 0.25f;
-    arg0->unk11C = cosf(arg3 * 0.017453292f);
-    arg0->unk120 = arg4 * 0.25f;
-    t = (s16)((s16)rand() % 30) * 0.033333335f;
-    arg0->unk136 = 0;
-    arg0->unk137 = 0;
-    arg0->unk135 = 1;
-    arg0->unk124 = t;
+    obj->coneCos = cosf(coneDeg * 0.017453292f);
+    obj->range = range * 0.25f;
+    obj->altConeCos = cosf(altConeDeg * 0.017453292f);
+    obj->altRange = altRange * 0.25f;
+    retargetDelay = (s16)((s16)rand() % 30) * 0.033333335f;
+    obj->unk136 = 0;
+    obj->unk137 = 0;
+    obj->targetingEnabled = 1;
+    obj->retargetTimer = retargetDelay;
 }
 
 void zmemcpy(u8 *, u8 *, u32);
 
-void *getObjectMeshTransformOrLocal(struct UnkNpcRenderSource *arg0, u8 *arg1) {
-    struct D_80130BB8_type *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)arg0)[0x98], NULL));
+void *getObjectMeshTransformOrLocal(struct UnkNpcRenderSource *obj, u8 *buf) {
+    struct NpcContext *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)obj)[0x98], NULL));
 
-    if (arg1 == NULL || ctx->unk0C == NULL) {
-        return ctx->unk08;
+    if (buf == NULL || ctx->mesh == NULL) {
+        return ctx->frame;
     }
-    zmemcpy(arg1, (u8 *)ctx->unk08, 0x30);
-    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, (f32 *)arg1);
-    return arg1;
+    zmemcpy(buf, (u8 *)ctx->frame, 0x30);
+    transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, (f32 *)buf);
+    return buf;
 }
 
 struct UnkObjectNpcOwner {
@@ -1363,16 +1369,16 @@ struct UnkObjectNpcOwner {
     u16 unk130;
 };
 
-u16 getObjectNpcTypeId(struct UnkObjectNpcOwner *arg0) {
-    return findActiveNpcInSlotChain(arg0->unk130, NULL);
+u16 getObjectNpcTypeId(struct UnkObjectNpcOwner *obj) {
+    return findActiveNpcInSlotChain(obj->unk130, NULL);
 }
 
 struct UnkPendingChild {
     u8 pad00[0x1A];
-    u16 unk1A;
-    u16 unk1C;
-    u16 unk1E;
-    u8 unk20;
+    u16 targetIdx;
+    u16 targetChain;
+    u16 targetLink;
+    u8 hasTarget;
 };
 
 struct UnkPendingChildOwner {
@@ -1380,186 +1386,186 @@ struct UnkPendingChildOwner {
     struct UnkPendingChild pending;
 };
 
-void clearPendingChildNpc(struct UnkPendingChildOwner *arg0) {
-    struct UnkPendingChild *pending = &arg0->pending;
+void clearPendingChildNpc(struct UnkPendingChildOwner *owner) {
+    struct UnkPendingChild *pending = &owner->pending;
 
-    if (pending->unk20 == 1 && pending->unk1A != 0xFFFF) {
-        if (findActiveNpcInSlotChain(pending->unk1C, NULL) != 0xFFFF) {
-            unregisterAndFreeNpcSlot(pending->unk1E, getNpcContextByIndex(pending->unk1E));
+    if (pending->hasTarget == 1 && pending->targetIdx != 0xFFFF) {
+        if (findActiveNpcInSlotChain(pending->targetChain, NULL) != 0xFFFF) {
+            unregisterAndFreeNpcSlot(pending->targetLink, getNpcContextByIndex(pending->targetLink));
         }
-        pending->unk1A = 0xFFFF;
-        pending->unk1E = 0xFFFF;
-        pending->unk20 = 0;
+        pending->targetIdx = 0xFFFF;
+        pending->targetLink = 0xFFFF;
+        pending->hasTarget = 0;
     }
 }
 
 struct UnkObjectFlags14 {
     u8 pad00[0x14];
-    u16 unk14;
+    u16 flags;
 };
 
-void setObjectFlagBit4(struct UnkObjectFlags14 *arg0) {
-    arg0->unk14 |= 0x10;
+void setObjectFlagBit4(struct UnkObjectFlags14 *obj) {
+    obj->flags |= 0x10;
 }
 
-void clearObjectFlagBit4(struct UnkObjectFlags14 *arg0) {
-    arg0->unk14 &= ~0x10;
+void clearObjectFlagBit4(struct UnkObjectFlags14 *obj) {
+    obj->flags &= ~0x10;
 }
 
-void computeAnchorRelativePositionByDistanceRatio(Vec3f arg0, Mat4x3 arg1, f32 arg2, Vec3f arg3) {
-    Vec3f sp10;
-    f32 temp_fv0;
-    f32 var_ft0;
+void predictTargetLeadPosition(Vec3f from, Mat4x3 target, f32 speed, Vec3f out) {
+    Vec3f delta;
+    f32 dist;
+    f32 leadTime;
 
-    sp10[0] = arg1[0][0] - arg0[0];
-    sp10[1] = arg1[0][1] - arg0[1];
-    sp10[2] = arg1[0][2] - arg0[2];
-    temp_fv0 = vec3Length(sp10);
-    if (arg2 > 0.0f) {
-        var_ft0 = temp_fv0 / arg2;
+    delta[0] = target[0][0] - from[0];
+    delta[1] = target[0][1] - from[1];
+    delta[2] = target[0][2] - from[2];
+    dist = vec3Length(delta);
+    if (speed > 0.0f) {
+        leadTime = dist / speed;
     } else {
-        var_ft0 = 0.0f;
+        leadTime = 0.0f;
     }
-    arg3[0] = (f32) (arg1[0][0] + (arg1[3][0] * var_ft0));
-    arg3[1] = (f32) (arg1[0][1] + (arg1[3][1] * var_ft0));
-    arg3[2] = (f32) (arg1[0][2] + (arg1[3][2] * var_ft0));
+    out[0] = (f32) (target[0][0] + (target[3][0] * leadTime));
+    out[1] = (f32) (target[0][1] + (target[3][1] * leadTime));
+    out[2] = (f32) (target[0][2] + (target[3][2] * leadTime));
 }
 
 struct UnkAnimSubFull {
-    f32 unk00;
-    f32 unk04;
-    f32 unk08;
-    f32 unk0C;
-    f32 unk10;
+    f32 burstDuration;
+    f32 burstPause;
+    f32 jitter;
+    f32 shotTimer;
+    f32 barrelDelay;
     f32 unk14;
-    void *unk18; /* callback */
-    s16 unk1C;
-    s16 unk1E;
-    s32 unk20;
-    s16 unk24;
+    void *fireCallback; /* callback */
+    s16 shotsPerBurst;
+    s16 shotCount;
+    s32 blockDist;
+    s16 rangeX100;
     s16 unk26;
-    u8 unk28;
-    u8 unk29;
-    s8 unk2A;
-    u8 unk2B;
+    u8 barrelIdx;
+    u8 blocked;
+    s8 aimJitter;
+    u8 active;
 };
 
-static inline void animSubInit(struct UnkAnimSubFull *sub, f32 arg1, f32 arg2, f32 arg3, f32 arg4, void *arg5, f32 arg7, f32 arg8, f32 arg9) {
-    s16 t;
+static inline void animSubInit(struct UnkAnimSubFull *sub, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, f32 arg7, f32 range, f32 aimJitterDeg) {
+    s16 shots;
 
-    sub->unk00 = arg1;
-    sub->unk04 = arg2;
-    t = arg3;
-    sub->unk1C = t;
-    if (t == 0) {
-        sub->unk1C = t + 1;
+    sub->burstDuration = burstDuration;
+    sub->burstPause = burstPause;
+    shots = shotsPerBurst;
+    sub->shotsPerBurst = shots;
+    if (shots == 0) {
+        sub->shotsPerBurst = shots + 1;
     }
-    sub->unk08 = arg4;
-    sub->unk18 = arg5;
-    sub->unk0C = 0.0f;
-    sub->unk2B = 1;
-    sub->unk1E = 0;
-    sub->unk10 = 0;
-    sub->unk28 = 0;
+    sub->jitter = jitter;
+    sub->fireCallback = fireCallback;
+    sub->shotTimer = 0.0f;
+    sub->active = 1;
+    sub->shotCount = 0;
+    sub->barrelDelay = 0;
+    sub->barrelIdx = 0;
     sub->unk14 = 1.0f;
-    sub->unk24 = arg8 * 100.0f;
+    sub->rangeX100 = range * 100.0f;
     sub->unk26 = arg7 * 100.0f;
-    if (arg9 > 45.0f) {
-        arg9 = 45.0f;
+    if (aimJitterDeg > 45.0f) {
+        aimJitterDeg = 45.0f;
     }
-    sub->unk29 = 0;
-    sub->unk20 = 0;
-    sub->unk2A = arg9 * 2.8222222f;
+    sub->blocked = 0;
+    sub->blockDist = 0;
+    sub->aimJitter = aimJitterDeg * 2.8222222f;
 }
 
-void initObjectAnimSubstruct(u8 *arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4, void *arg5, s32 arg6, f32 arg7, f32 arg8, f32 arg9) {
+void initActorGun(u8 *obj, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, s32 gunIdx, f32 arg7, f32 range, f32 aimJitterDeg) {
     struct UnkAnimSubFull *sub;
 
-    if (arg6 == 0) {
-        sub = (struct UnkAnimSubFull *)(arg0 + 0x138);
+    if (gunIdx == 0) {
+        sub = (struct UnkAnimSubFull *)(obj + 0x138);
     } else {
-        sub = (struct UnkAnimSubFull *)(arg0 + 0x164);
+        sub = (struct UnkAnimSubFull *)(obj + 0x164);
     }
-    animSubInit(sub, arg1, arg2, arg3, arg4, arg5, arg7, arg8, arg9);
+    animSubInit(sub, burstDuration, burstPause, shotsPerBurst, jitter, fireCallback, arg7, range, aimJitterDeg);
 }
 
 
-void initAnimSubstructFromParams(struct UnkAnimSubFull *sub, f32 arg1, f32 arg2, f32 arg3, f32 arg4, void *arg5, f32 arg7, f32 arg8, f32 arg9) {
-    s16 t;
+void initGunFireCycle(struct UnkAnimSubFull *sub, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, f32 arg7, f32 range, f32 aimJitterDeg) {
+    s16 shots;
 
-    sub->unk00 = arg1;
-    sub->unk04 = arg2;
-    t = arg3;
-    sub->unk1C = t;
-    if (t == 0) {
-        sub->unk1C = t + 1;
+    sub->burstDuration = burstDuration;
+    sub->burstPause = burstPause;
+    shots = shotsPerBurst;
+    sub->shotsPerBurst = shots;
+    if (shots == 0) {
+        sub->shotsPerBurst = shots + 1;
     }
-    sub->unk08 = arg4;
-    sub->unk18 = arg5;
-    sub->unk0C = 0.0f;
-    sub->unk2B = 1;
-    sub->unk1E = 0;
-    sub->unk10 = 0;
-    sub->unk28 = 0;
+    sub->jitter = jitter;
+    sub->fireCallback = fireCallback;
+    sub->shotTimer = 0.0f;
+    sub->active = 1;
+    sub->shotCount = 0;
+    sub->barrelDelay = 0;
+    sub->barrelIdx = 0;
     sub->unk14 = 1.0f;
-    sub->unk24 = arg8 * 100.0f;
+    sub->rangeX100 = range * 100.0f;
     sub->unk26 = arg7 * 100.0f;
-    if (arg9 > 45.0f) {
-        arg9 = 45.0f;
+    if (aimJitterDeg > 45.0f) {
+        aimJitterDeg = 45.0f;
     }
-    sub->unk29 = 0;
-    sub->unk20 = 0;
-    sub->unk2A = arg9 * 2.8222222f;
+    sub->blocked = 0;
+    sub->blockDist = 0;
+    sub->aimJitter = aimJitterDeg * 2.8222222f;
 }
 
-void applyToObjectSubstructByFlag(u8 *arg0, f32 arg1, f32 arg2, s32 arg3) {
+void tickActorGun(u8 *obj, f32 dt, f32 unused, s32 gunIdx) {
     u8 *sub;
 
-    if (arg3 == 0) {
-        sub = arg0 + 0x138;
+    if (gunIdx == 0) {
+        sub = obj + 0x138;
     } else {
-        sub = arg0 + 0x164;
+        sub = obj + 0x164;
     }
-    tickObjectAnimSubstruct((struct UnkAnimTickOwner *)arg0, (struct UnkAnimTick *)sub, arg1, arg2);
+    tickGunFireCycle((struct UnkAnimTickOwner *)obj, (struct UnkAnimTick *)sub, dt, unused);
 }
 
 struct UnkAnimSubstruct {
     u8 pad00[0x10];
-    f32 unk10;
+    f32 barrelDelay;
     u8 pad14[4];
-    s32 unk18;
+    s32 fireCallback;
     u8 pad1C[0xF];
-    u8 unk2B;
+    u8 active;
 };
 
-void setObjectSubstructF10IfReady(u8 *arg0, f32 arg1, s32 arg2) {
+void setActorGunBarrelDelay(u8 *obj, f32 delay, s32 gunIdx) {
     struct UnkAnimSubstruct *sub;
 
-    if (arg2 == 0) {
-        sub = (struct UnkAnimSubstruct *)(arg0 + 0x138);
+    if (gunIdx == 0) {
+        sub = (struct UnkAnimSubstruct *)(obj + 0x138);
     } else {
-        sub = (struct UnkAnimSubstruct *)(arg0 + 0x164);
+        sub = (struct UnkAnimSubstruct *)(obj + 0x164);
     }
-    if (sub->unk18 != 0 && sub->unk2B != 0) {
-        sub->unk10 = arg1;
+    if (sub->fireCallback != 0 && sub->active != 0) {
+        sub->barrelDelay = delay;
     }
 }
 
-void setAnimSubstructValueIfActive(struct UnkAnimSubstruct *arg0, f32 arg1) {
-    if (arg0->unk18 != 0 && arg0->unk2B != 0) {
-        arg0->unk10 = arg1;
+void setGunBarrelDelay(struct UnkAnimSubstruct *sub, f32 delay) {
+    if (sub->fireCallback != 0 && sub->active != 0) {
+        sub->barrelDelay = delay;
     }
 }
 
 struct UnkEmitter {
     u8 pad000[0x162];
-    s8 unk162;
+    s8 gun0AimJitter;
 };
 
-extern f32 D_mission_overlay_8010C470;
-extern f32 D_mission_overlay_8010C474;
+extern f32 gEmitJitterPitch;
+extern f32 gEmitJitterYaw;
 
-void generatePerpEmitDirectionWithJitter(struct UnkEmitter *arg0, f32 *arg1, u8 arg2) {
+void generatePerpEmitDirectionWithJitter(struct UnkEmitter *obj, f32 *frame, u8 keepJitter) {
     Vec3f axis;
     Vec4f q;
     Vec4f qa;
@@ -1568,17 +1574,17 @@ void generatePerpEmitDirectionWithJitter(struct UnkEmitter *arg0, f32 *arg1, u8 
     f32 *fwd;
     f32 scale;
 
-    if (arg0->unk162 != 0) {
-        up = arg1 + 6;
-        fwd = arg1 + 3;
+    if (obj->gun0AimJitter != 0) {
+        up = frame + 6;
+        fwd = frame + 3;
         vec3Cross(axis, up, fwd);
-        if (arg2 == 0) {
-            scale = arg0->unk162 * 0.35433072f;
-            D_mission_overlay_8010C470 = (((s16)rand() & 0x7F) - 64.0f) / (64.0f / scale);
-            D_mission_overlay_8010C474 = (((s16)rand() & 0x7F) - 64.0f) / (64.0f / scale);
+        if (keepJitter == 0) {
+            scale = obj->gun0AimJitter * 0.35433072f;
+            gEmitJitterPitch = (((s16)rand() & 0x7F) - 64.0f) / (64.0f / scale);
+            gEmitJitterYaw = (((s16)rand() & 0x7F) - 64.0f) / (64.0f / scale);
         }
-        quatFromAxisAngle(qa, axis, D_mission_overlay_8010C470);
-        quatFromAxisAngle(qb, up, D_mission_overlay_8010C474);
+        quatFromAxisAngle(qa, axis, gEmitJitterPitch);
+        quatFromAxisAngle(qb, up, gEmitJitterYaw);
         quatMultiply(qb, qa, q);
         rotateVec3ByQuat(q, fwd, fwd);
         rotateVec3ByQuat(q, up, up);
@@ -1586,27 +1592,27 @@ void generatePerpEmitDirectionWithJitter(struct UnkEmitter *arg0, f32 *arg1, u8 
 }
 
 
-u8 stepAndTickProgressChannel(void *arg0, u8 *arg1, f32 arg2, s32 arg3, f32 *arg4) {
+u8 checkGunLineOfFireAhead(void *owner, u8 *frame, f32 step, s32 gun, f32 *outDist) {
     f32 m[4][3];
 
-    zmemcpy((u8 *)m, arg1, 0x30);
-    m[0][0] += m[1][0] * arg2;
-    m[0][1] += m[1][1] * arg2;
-    m[0][2] += m[1][2] * arg2;
-    return tickProgressChannel(arg0, m[0], arg3, arg4);
+    zmemcpy((u8 *)m, frame, 0x30);
+    m[0][0] += m[1][0] * step;
+    m[0][1] += m[1][1] * step;
+    m[0][2] += m[1][2] * step;
+    return checkGunLineOfFire(owner, m[0], gun, outDist);
 }
 
 struct UnkEffectIntensity {
     u8 pad000[0x14C];
-    f32 unk14C;
+    f32 effectIntensity;
 };
 
-f32 getEffectIntensity(struct UnkEffectIntensity *arg0) {
-    return arg0->unk14C;
+f32 getEffectIntensity(struct UnkEffectIntensity *obj) {
+    return obj->effectIntensity;
 }
 
-s32 setEffectIntensity(struct UnkEffectIntensity *arg0, f32 arg1) {
-    arg0->unk14C = arg1;
+s32 setEffectIntensity(struct UnkEffectIntensity *obj, f32 intensity) {
+    obj->effectIntensity = intensity;
     return 1;
 }
 
@@ -1619,11 +1625,11 @@ struct UnkCueMsg {
 };
 
 
-s32 triggerCueWithSlotEffect(struct UnkNpcRenderSource *arg0, s32 arg1, f32 *arg2, f32 *arg3, u8 arg4, f32 arg5, f32 arg6) {
+s32 triggerCueWithSlotEffect(struct UnkNpcRenderSource *src, s32 cueType, f32 *frame, f32 *scale, u8 arg4, f32 speed, f32 arg6) {
     struct UnkCueMsg msg;
     u16 cue;
 
-    cue = dispatchCueByCategory(arg1, arg0->unk198, arg2, arg3, arg4, arg5, getEffectIntensity((struct UnkEffectIntensity *)arg0));
+    cue = dispatchCueByCategory(cueType, src->npcSlot, frame, scale, arg4, speed, getEffectIntensity((struct UnkEffectIntensity *)src));
     if (arg6 >= 0.0f) {
         msg.unk18 = arg6;
         if (arg6 == 0.0f) {
@@ -1637,28 +1643,28 @@ s32 triggerCueWithSlotEffect(struct UnkNpcRenderSource *arg0, s32 arg1, f32 *arg
     return cue;
 }
 
-s32 copyPipeDelimitedField(char *arg0, s32 arg1, char *arg2) {
+s32 copyPipeDelimitedField(char *src, s32 field, char *dst) {
     s32 count = 0;
 
-    arg0++;
-    while (*arg0 != 0) {
-        if (*arg0 == '|') {
-            arg0++;
+    src++;
+    while (*src != 0) {
+        if (*src == '|') {
+            src++;
             count++;
-        } else if (arg0[1] == 0) {
+        } else if (src[1] == 0) {
             count++;
         }
-        if (count == arg1) {
-            while (*arg0 != 0 && *arg0 != '|') {
-                *arg2++ = *arg0++;
+        if (count == field) {
+            while (*src != 0 && *src != '|') {
+                *dst++ = *src++;
             }
-            *arg2 = 0;
-            if (*arg0 != 0) {
-                return arg1 + 1;
+            *dst = 0;
+            if (*src != 0) {
+                return field + 1;
             }
             return 0;
         }
-        arg0++;
+        src++;
     }
     return 0;
 }
@@ -1691,21 +1697,21 @@ static inline s32 copyPipeFieldInline(char *src, char *dst, s32 n) {
     return 0;
 }
 
-s32 copyRandomPipeDelimitedField(char *arg0, char *arg1) {
-    if (*arg0 != 0) {
-        s32 n = (s16)rand() % *arg0;
-        return copyPipeFieldInline(arg0, arg1, n);
+s32 copyRandomPipeDelimitedField(char *src, char *dst) {
+    if (*src != 0) {
+        s32 n = (s16)rand() % *src;
+        return copyPipeFieldInline(src, dst, n);
     }
-    *arg1 = 0;
+    *dst = 0;
     return 0;
 }
 
-u8 returnZero_800F3258(struct UnkScriptOwner *arg0, s32 arg1) {
+u8 returnZero_800F3258(struct UnkScriptOwner *owner, s32 msg) {
     return 0;
 }
 
-void tallyMidDetailObject(struct D_80130BB8_type *arg0) {
-    if (((arg0->unk14 & 0xFF) >> 6) == 2) {
+void tallyMidDetailObject(struct NpcContext *self) {
+    if (((self->flags & 0xFF) >> 6) == 2) {
         missionStats.enemies_destroyed++;
     }
 }

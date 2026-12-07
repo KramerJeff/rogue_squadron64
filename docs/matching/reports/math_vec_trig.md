@@ -9,18 +9,18 @@ Source: fork `MikeSemicolonD/rogue_squadron64`, branch `build-check` (b470215). 
 
 Their file uses a non-volatile `__asm__("sqrt.s %0, %1" ...)` macro (`SQRTF_PURE`), which the quality bar does not
 allow. As an experiment only (not kept), their code with `volatile` removed from our helper matched
-`sinfApprox`, `normalize_vector` (returning `f32`), `convertMat3x4ToQuat` and `slerpQuaternions`, and left
+`asinfApprox`, `normalize_vector` (returning `f32`), `convertMat3x4ToQuat` and `slerpQuaternions`, and left
 `quatFromAxisAngleSafe` at score 5. So the original was probably a non-volatile inline sqrt. With the allowed
 volatile helper, nothing moves across the asm, so the C has to compute the later values before the call.
 Plain `sqrtf` (a builtin here) is scheduled as a long-latency instruction and was worse in the cases tried
-(`sinfApprox`, `normalize_vector`, `slerpQuaternions`; about equal on the other two).
+(`asinfApprox`, `normalize_vector`, `slerpQuaternions`; about equal on the other two).
 
 If the owner allows a non-volatile variant (for example `sqrtfAsmPure`), `normalize_vector` and
 `convertMat3x4ToQuat` should match straight away with their bodies.
 
 ### Matched
 
-- `sinfApprox`: their body with `sqrtfAsm`; two extra temporaries removed. `x` is assigned only under `!mid`
+- `asinfApprox`: their body with `sqrtfAsm`; two extra temporaries removed. `x` is assigned only under `!mid`
   and read only under the same test, so it is never read unset. `a & b` and `c & d` are deliberate non-short-circuit
   tests.
 - `slerpQuaternions`: with the volatile helper, the first sinf angle must be computed before the sqrt and held in
@@ -49,7 +49,7 @@ is matched, and re-check the callers.
 ### Not attempted
 
 `mat3x3InverseInto` is tier C (register pins and a barrier); the old draft is untouched.
-`transformVec3ToNpcLocalWithScale` is tier B.
+`isSphereInViewFrustum` is tier B.
 
 ## Legitimacy fixes
 
@@ -85,20 +85,20 @@ All three assigned functions stay drafts. Two of them are blocked by the volatil
 - Plain `len = sqrtf(...)` gives 18: CSE puts the temporary into the compare, so `len` needs its own register and
   a `mov.s`. Splitting the sum out gives 19, and `sqrtf(sum)` only inside the condition gives 25.
 
-### transformVec3ToNpcLocalWithScale: new draft, 374 insns, score 54
+### isSphereInViewFrustum: new draft, 374 insns, score 54
 
 - Local struct `NpcViewParams`: s32 `unk10` and `unk14`, f32 `unk20` (FOV in degrees), `unk24` (near clamp),
   `unk28` (far), `Mat4x3 unk2C`.
-- Externs: `D_main_80037844` (cached FOV), `D_main_80037848` (cached cot), `Vec3f D_main_8003784C`,
-  `D_main_bss_8011A838` and `8011A844` as u32 (they convert through double with the 2^32 fix-up), and
-  `D_main_bss_8011A840` f32.
+- Externs: `gCachedFovDegrees` (cached FOV), `gCachedFovCotangent` (cached cot), `Vec3f gUnitDiagonalVec3`,
+  `gScreenWidth` and `8011A844` as u32 (they convert through double with the 2^32 fix-up), and
+  `gViewAspectScale` f32.
 - Rodata: the C version emits `1.0f` itself, so the `INCLUDE_RODATA(D_main_80000984)` line goes. The two
   padding words after it (0x3A20496C, 0x6C656761) become `const u32 rodata_pad_1D000[]` at the end of the file.
   With that, `.rodata` matches.
 - What moved the score (157 -> 54):
   - `r` is the parameter reused (`r *= sqrtf(...)`).
   - `arg0` is used through a cast macro rather than a local copy, which fixes the prologue.
-  - The FOV/cot cache goes through `f32 *cache = &D_main_80037844`, so the address is held in `v0` and the store
+  - The FOV/cot cache goes through `f32 *cache = &gCachedFovDegrees`, so the address is held in `v0` and the store
     goes into the likely slot. It is written `if (== cache) {...} else {...}`, and the same macro is used in both
     branches.
   - The cos and sin angle reuses `s`, which stops `y` and `p[2]` sharing `$f20` with `s`.
@@ -121,7 +121,7 @@ All three assigned functions stay drafts. Two of them are blocked by the volatil
 
 ## Depth pass 2 (2026-12-03)
 
-### transformVec3ToNpcLocalWithScale: score 54 -> 18; OBJECT MATCH with a one-line modern-asn64 fix
+### isSphereInViewFrustum: score 54 -> 18; OBJECT MATCH with a one-line modern-asn64 fix
 
 - Ported the build-check fork's version (`TvCam` -> `NpcViewParams`, `__asm__` bss aliases -> the real
   `D_main_bss_*` externs, its non-volatile `SQRTF_PURE` -> builtin `sqrtf`, which is `sqrt.s` here under
@@ -148,7 +148,7 @@ All three assigned functions stay drafts. Two of them are blocked by the volatil
       prev_mul = new_prev_mul
       prev_fmul = new_prev_fmul
   ```
-  With it, `check_func.py` (patched copy) gives `transformVec3ToNpcLocalWithScale MATCH` and `OBJECT MATCH` for the
+  With it, `check_func.py` (patched copy) gives `isSphereInViewFrustum MATCH` and `OBJECT MATCH` for the
   file, `test_modern_asn64.py` passes (12 tests), and every other `src/**/*.c` still gives `OBJECT MATCH` under the
   patched assembler (159 files; only `cutscene_player` and `font_and_player_anim` failed, both mid-edit by other workers and failing with the
   stock tool too). Suggested test: `"\t.set\tnoreorder\n\tmul.s\t$f0,$f0,$f0\n\tj\tL\n\tmul.s\t$f2,$f6,$f6\n"` ->

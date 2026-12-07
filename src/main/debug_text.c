@@ -1,3 +1,7 @@
+// Debug text overlay: a bitmap font (the "dbg_font" asset of "dbg_data", 21 cells of 8x7 texels per row) drawn with
+// copy-mode texture rectangles. loadDebugAssets loads the font and registers it as a material;
+// setDebugTextCursor / drawDebugTextString queue glyphs (struct glyph_pos, up to 0x800 per frame) at a pixel
+// cursor; flushDebugTextOverlay emits the queued glyphs into the display list and empties the queue.
 #include "common.h"
 #include "main/main_heap.h"
 
@@ -16,15 +20,15 @@ struct glyph_pos {
     u8  glyph;
 };
 
-u8  D_main_bss_80128F20;
+u8  gDebugTextEnabled;
 u8  bss_pad_24D30; // Why is this necessary???
-u16 D_main_bss_80128F22;
-struct glyph_pos D_main_bss_80128F28[0x800];
-s16 D_main_bss_8012BF28;
-u16 D_main_bss_8012BF2A;
-u16 D_main_bss_8012BF2C;
+u16 gDebugFontMaterial;
+struct glyph_pos gDebugTextGlyphs[0x800];
+s16 gDebugTextGlyphCount;
+u16 gDebugTextCursorX;
+u16 gDebugTextCursorY;
 
-char *D_main_80038CF0 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-=()!\"$%&/:.,#\\_;<>";
+char *gDebugFontCharset = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-=()!\"$%&/:.,#\\_;<>";
 
 u32 data_pad_24D30[] = {
     0x8E020034,
@@ -32,10 +36,10 @@ u32 data_pad_24D30[] = {
     0x00A08821,
 };
 
-extern Gfx *D_main_bss_801163D4;
+extern Gfx *gDLChunkEnd;
 
 #define DBG_DL_CHECK(dl)                         \
-    if ((dl) >= D_main_bss_801163D4) {           \
+    if ((dl) >= gDLChunkEnd) {           \
         gSPLine3D((dl), 0, 0, 0);                \
         (dl) = allocateDisplayListBuffer();      \
     }
@@ -46,12 +50,12 @@ Gfx *flushDebugTextOverlay(Gfx *dl) {
     char *s;
     s32 col;
     u8 row;
-    s32 t;
+    s32 cellTop;
 
-    if (D_main_bss_8012BF28 != 0) {
+    if (gDebugTextGlyphCount != 0) {
         DBG_DL_CHECK(dl);
         gDPPipeSync(dl++);
-        dl = findOrCreateMaterial(dl, D_main_bss_8011A444[D_main_bss_80128F22].D_80128F08_index, 2);
+        dl = findOrCreateMaterial(dl, gMaterialSlots[gDebugFontMaterial].textureSlot, 2);
         DBG_DL_CHECK(dl);
         gDPSetRenderMode(dl++, G_RM_NOOP, G_RM_NOOP2);
         DBG_DL_CHECK(dl);
@@ -64,70 +68,70 @@ Gfx *flushDebugTextOverlay(Gfx *dl) {
         gDPSetAlphaCompare(dl++, G_AC_THRESHOLD);
         DBG_DL_CHECK(dl);
         gDPSetBlendColor(dl++, 0, 0, 0, 0);
-        for (i = 0; i < D_main_bss_8012BF28; i++) {
-            c = D_main_bss_80128F28[i].glyph;
+        for (i = 0; i < gDebugTextGlyphCount; i++) {
+            c = gDebugTextGlyphs[i].glyph;
             if ((u32)(c - 'a') < 26) {
                 c -= 0x20;
             }
-            s = strchr(D_main_80038CF0, c);
+            s = strchr(gDebugFontCharset, c);
             if (s != NULL) {
-                c = s - D_main_80038CF0;
+                c = s - gDebugFontCharset;
                 col = (u8)(c % 21);
                 row = c / 21;
-                t = row * 7;
-                if (dl + 1 >= D_main_bss_801163D4) {
+                cellTop = row * 7;
+                if (dl + 1 >= gDLChunkEnd) {
                     gSPLine3D(dl, 0, 0, 0);
                     dl = allocateDisplayListBuffer();
                 }
-                gDPTextureRectangle(dl, D_main_bss_80128F28[i].ulx * 4, D_main_bss_80128F28[i].uly * 4,
-                                    (D_main_bss_80128F28[i].ulx + 7) * 4, (D_main_bss_80128F28[i].uly + 6) * 4,
-                                    G_TX_RENDERTILE, (col * 8) << 5, t << 5, 0x1000, 0x400);
+                gDPTextureRectangle(dl, gDebugTextGlyphs[i].ulx * 4, gDebugTextGlyphs[i].uly * 4,
+                                    (gDebugTextGlyphs[i].ulx + 7) * 4, (gDebugTextGlyphs[i].uly + 6) * 4,
+                                    G_TX_RENDERTILE, (col * 8) << 5, cellTop << 5, 0x1000, 0x400);
                 dl += 2;
             }
         }
-        D_main_bss_8012BF28 = 0;
+        gDebugTextGlyphCount = 0;
     }
-    D_main_bss_8012BF2A = 0x28;
-    D_main_bss_8012BF2C = 0x10;
+    gDebugTextCursorX = 0x28;
+    gDebugTextCursorY = 0x10;
     return dl;
 }
 
-void queueDebugTextGlyph(u16 arg0, u16 arg1, s8 arg2) {
-    if ((D_main_bss_8012BF28 < 0x800) && (D_main_bss_80128F20 != 0)) {
-        D_main_bss_80128F28[D_main_bss_8012BF28].ulx   = arg0;
-        D_main_bss_80128F28[D_main_bss_8012BF28].uly   = arg1;
-        D_main_bss_80128F28[D_main_bss_8012BF28].glyph = arg2;
-        D_main_bss_8012BF28 += 1;
+void queueDebugTextGlyph(u16 x, u16 y, s8 glyph) {
+    if ((gDebugTextGlyphCount < 0x800) && (gDebugTextEnabled != 0)) {
+        gDebugTextGlyphs[gDebugTextGlyphCount].ulx   = x;
+        gDebugTextGlyphs[gDebugTextGlyphCount].uly   = y;
+        gDebugTextGlyphs[gDebugTextGlyphCount].glyph = glyph;
+        gDebugTextGlyphCount += 1;
     }
 }
 
-void setDebugTextCursor(s32 arg0, s32 arg1) {
-    D_main_bss_8012BF2A = ((arg0 << 0x10) >> 0xD) + 0x28;
-    D_main_bss_8012BF2C = ((arg1 << 0x10) >> 0xD) + 0x10;
+void setDebugTextCursor(s32 col, s32 row) {
+    gDebugTextCursorX = ((col << 0x10) >> 0xD) + 0x28;
+    gDebugTextCursorY = ((row << 0x10) >> 0xD) + 0x10;
 }
 
-void drawDebugTextString(u8 *arg0) {
-    while(*arg0) {
-        switch (*arg0) {
+void drawDebugTextString(u8 *str) {
+    while(*str) {
+        switch (*str) {
             case ' ':
-                D_main_bss_8012BF2A += 8;
+                gDebugTextCursorX += 8;
                 break;
             case '\n':
-                D_main_bss_8012BF2A = 0x28;
-                D_main_bss_8012BF2C += 8;
+                gDebugTextCursorX = 0x28;
+                gDebugTextCursorY += 8;
                 break;
             case '\t':
-                D_main_bss_8012BF2A = (((D_main_bss_8012BF2A >> 3) & 0x1FF8) + 8) * 8;
+                gDebugTextCursorX = (((gDebugTextCursorX >> 3) & 0x1FF8) + 8) * 8;
                 break;
             default:
-                queueDebugTextGlyph(D_main_bss_8012BF2A, D_main_bss_8012BF2C, *arg0);
-                D_main_bss_8012BF2A += 8;
+                queueDebugTextGlyph(gDebugTextCursorX, gDebugTextCursorY, *str);
+                gDebugTextCursorX += 8;
                 break;
         }
-        arg0++;
+        str++;
     }
-    D_main_bss_8012BF2A = 0x28;
-    D_main_bss_8012BF2C += 8;
+    gDebugTextCursorX = 0x28;
+    gDebugTextCursorY += 8;
 }
 
 // These are here to enable 100% matching. If that isn't a concern, you make these
@@ -137,41 +141,41 @@ const char dbgfont[]        = {"dbg_font"};
 const char dbgfonttext[]    = {"dbg_fonttex"};
 const char dbgfontmat[0x10] = {"dbg_fontmat\0crun"};
 
-void loadDebugAssets(OSId arg0) {
-    struct material_entry sp18;
-    struct texture_entry sp40;
-    s32 temp_v0;
-    u32 temp_v0_2;
-    struct partial_image_header *temp_s0_2;
-    void *temp_v0_3;
+void loadDebugAssets(OSId threadId) {
+    struct material_entry mat;
+    struct texture_entry tex;
+    s32 manifestIdx;
+    u32 fontSize;
+    struct partial_image_header *font;
+    void *fontRom;
 
-    D_main_bss_80128F20 = 0;
-    D_main_bss_8012BF28 = 0;
-    temp_v0 = findManifestEntryByName(dbgdata);
-    if (temp_v0 != -1) {
-        temp_v0_2 = get_asset_size_extra(temp_v0, dbgfont);
-        temp_s0_2 = rs_malloc(temp_v0_2, 8U);
-        temp_v0_3 = (void *)findAssetAcrossSegments(arg0, NULL, temp_v0, dbgfont, 0U);
-        setupAssetDma(arg0, NULL, temp_v0_3, 0U, temp_v0_2, temp_s0_2);
-        teardownAssetDma(arg0, temp_v0_3);
+    gDebugTextEnabled = 0;
+    gDebugTextGlyphCount = 0;
+    manifestIdx = loadDataBlockManifest(dbgdata);
+    if (manifestIdx != -1) {
+        fontSize = get_asset_size_extra(manifestIdx, dbgfont);
+        font = rs_malloc(fontSize, 8U);
+        fontRom = (void *)findAssetAcrossSegments(threadId, NULL, manifestIdx, dbgfont, 0U);
+        setupAssetDma(threadId, NULL, fontRom, 0U, fontSize, font);
+        teardownAssetDma(threadId, fontRom);
         // This is hacky on my part, but it works and can't really be done any other way
-        sp40.pixel_offsets[0] = (void *)((u32)temp_s0_2 + 0x3C);
-        sp40.plte_offset = (void *)((u32)temp_s0_2 + 0xC);
-        sp40.texture_name_offset = dbgfonttext;
-        sp40.width = temp_s0_2->image_pixel_width;
-        sp40.height = temp_s0_2->image_pixel_height;
-        sp40.one = 1;
-        sp40.flags_type = temp_s0_2->flags_type.as_u8.flags | 0x4000;
-        sp40.transparency_color.r = 0;
-        sp40.transparency_color.g = 0;
-        sp40.transparency_color.b = 0;
-        memcpy(sp18.material_name, dbgfontmat, 0xC);
-        D_main_bss_80128F22 = registerHmtTextureInTable(&sp18, &sp40, 1U);
-        rs_free(temp_s0_2);
-        freeManifestSegmentAssets(temp_v0);
-        D_main_bss_8012BF2A = 0x28;
-        D_main_bss_8012BF2C = 0x10;
-        D_main_bss_80128F20 = 1;
+        tex.pixel_offsets[0] = (void *)((u32)font + 0x3C);
+        tex.plte_offset = (void *)((u32)font + 0xC);
+        tex.texture_name_offset = dbgfonttext;
+        tex.width = font->image_pixel_width;
+        tex.height = font->image_pixel_height;
+        tex.one = 1;
+        tex.flags_type = font->flags_type.as_u8.flags | 0x4000;
+        tex.transparency_color.r = 0;
+        tex.transparency_color.g = 0;
+        tex.transparency_color.b = 0;
+        memcpy(mat.material_name, dbgfontmat, 0xC);
+        gDebugFontMaterial = registerHmtTextureInTable(&mat, &tex, 1U);
+        rs_free(font);
+        freeManifestSegmentAssets(manifestIdx);
+        gDebugTextCursorX = 0x28;
+        gDebugTextCursorY = 0x10;
+        gDebugTextEnabled = 1;
     }
 }
 

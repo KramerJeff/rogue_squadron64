@@ -1,3 +1,9 @@
+// GSM 06.10 full-rate speech decoder (the libgsm design; names follow libgsm: LARc, Nc, bc, Mc, xmaxc, xMc).
+// decodeAndFillVoiceBlock reads one frame from a speech stream's packed-bit ring (with run/silence counts) and
+// decodes it to 160 PCM samples; unpackAndDecodeGsmFrame does the same from a standard 33-byte frame.
+// decodeGsmFrame is Gsm_Decoder; RPE decoding, long-term and short-term synthesis filtering are hand-written
+// assembly in main/9E3D0.s. The decoder state is the start of a voice_pool.c speech stream (VoiceDecodeState).
+// Entry point: decodeAndFillVoiceBlock, called by serviceStreamingVoice in voice_pool.c.
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "PR/os_libc.h"
@@ -5,50 +11,50 @@
 
 typedef struct {
     s16 v0, v1, v2, v3, v4, v5, v6, v7;
-} VoicePanBlock;
+} GsmLarBlock;
 
 typedef struct {
     u8 pad[0x168];
-    VoicePanBlock blocks[2];
-    s16 cur;
-} VoicePanState;
+    GsmLarBlock LARpp[2];
+    s16 j;
+} GsmShortTermState;
 
-void renderVoiceAudioBlock(s32, s32, s32);
-void filterVoiceSampleBlock(s16, s16, u8 *, void *);
-void applyVoiceDelayFilter(s32, s16, s16, void *);
+void synthesizeGsmShortTermPhases(s32, s32, s32);
+void decodeGsmRpe(s16, s16, u8 *, void *);
+void filterGsmLongTermSynthesis(s32, s16, s16, void *);
 
-void computeVoicePanCoefficients(s32 arg0, s16 *arg1, s32 arg2, s32 arg3);
+void filterGsmShortTermSynthesis(s32 S, s16 *LARcr, s32 drp, s32 s);
 
-void computeVoicePanCoefficients(s32 arg0, s16 *arg1, s32 arg2, s32 arg3) {
-    VoicePanState *st = (VoicePanState *)arg0;
-    const VoicePanBlock *in = (const VoicePanBlock *)arg1;
-    VoicePanBlock *out;
+void filterGsmShortTermSynthesis(s32 S, s16 *LARcr, s32 drp, s32 s) {
+    GsmShortTermState *st = (GsmShortTermState *)S;
+    const GsmLarBlock *LARc = (const GsmLarBlock *)LARcr;
+    GsmLarBlock *LARppJ;
 
-    out = &st->blocks[st->cur];
-    out->v0 = (((((in->v0 - 0x20) << 10) * 0x3333) + 0x4000) >> 15) * 2;
-    out->v1 = (((((in->v1 - 0x20) << 10) * 0x3333) + 0x4000) >> 15) * 2;
-    out->v2 = (((((in->v2 << 10) - 0x5000) * 0x3333) + 0x4000) >> 15) * 2;
-    out->v3 = (((((in->v3 << 10) - 0x2C00) * 0x3333) + 0x4000) >> 15) * 2;
-    out->v4 = (((((in->v4 << 10) - 0x20BC) * 0x4B17) + 0x4000) >> 15) * 2;
-    out->v5 = (((((in->v5 << 10) - 0x1200) * 0x4444) + 0x4000) >> 15) * 2;
-    out->v6 = ((((((in->v6 - 4) << 10) + 0x2AA) * 0x7ADE) + 0x4000) >> 15) * 2;
-    out->v7 = (((((in->v7 << 10) - 0x710) * 0x740C) + 0x4000) >> 15) * 2;
-    renderVoiceAudioBlock(arg0, arg2, arg3);
-    st->cur ^= 1;
+    LARppJ = &st->LARpp[st->j];
+    LARppJ->v0 = (((((LARc->v0 - 0x20) << 10) * 0x3333) + 0x4000) >> 15) * 2;
+    LARppJ->v1 = (((((LARc->v1 - 0x20) << 10) * 0x3333) + 0x4000) >> 15) * 2;
+    LARppJ->v2 = (((((LARc->v2 << 10) - 0x5000) * 0x3333) + 0x4000) >> 15) * 2;
+    LARppJ->v3 = (((((LARc->v3 << 10) - 0x2C00) * 0x3333) + 0x4000) >> 15) * 2;
+    LARppJ->v4 = (((((LARc->v4 << 10) - 0x20BC) * 0x4B17) + 0x4000) >> 15) * 2;
+    LARppJ->v5 = (((((LARc->v5 << 10) - 0x1200) * 0x4444) + 0x4000) >> 15) * 2;
+    LARppJ->v6 = ((((((LARc->v6 - 4) << 10) + 0x2AA) * 0x7ADE) + 0x4000) >> 15) * 2;
+    LARppJ->v7 = (((((LARc->v7 << 10) - 0x710) * 0x740C) + 0x4000) >> 15) * 2;
+    synthesizeGsmShortTermPhases(S, drp, s);
+    st->j ^= 1;
 }
 
-inline void updateVoiceChannelParams(s32 arg0, s16 *arg1, s16 *arg2, s16 *arg3, s16 *arg4, s16 *arg5, u8 *arg6, s32 arg7) {
-    u8 buf[0x50];
+inline void decodeGsmFrame(s32 S, s16 *LARcr, s16 *Ncr, s16 *bcr, s16 *Mcr, s16 *xmaxcr, u8 *xMcr, s32 s) {
+    u8 erp[0x50];
     s32 i;
 
-    for (i = 0; i <= 3; i++, arg5++, arg3++, arg2++, arg4++, arg6 += 0x1A) {
-        filterVoiceSampleBlock(*arg5, *arg4, arg6, buf);
-        applyVoiceDelayFilter(arg0, *arg2, *arg3, buf);
+    for (i = 0; i <= 3; i++, xmaxcr++, bcr++, Ncr++, Mcr++, xMcr += 0x1A) {
+        decodeGsmRpe(*xmaxcr, *Mcr, xMcr, erp);
+        filterGsmLongTermSynthesis(S, *Ncr, *bcr, erp);
     }
-    computeVoicePanCoefficients(arg0, arg1, arg0, arg7);
+    filterGsmShortTermSynthesis(S, LARcr, S, s);
 }
 
-s32 updateVoiceChannelParamsLarge(s32 S, u8 *c, s32 s) {
+s32 unpackAndDecodeGsmFrame(s32 S, u8 *c, s32 s) {
     s16 LARc[8], Nc[4], Mc[4], bc[4], xmaxc[4], xmc[13 * 4];
     u8 *p;
     s32 j;
@@ -80,7 +86,7 @@ s32 updateVoiceChannelParamsLarge(s32 S, u8 *c, s32 s) {
         xmc[j * 13 + 11] = (p[11] >> 3) & 7;
         xmc[j * 13 + 12] = p[11] & 7;
     }
-    updateVoiceChannelParams(S, LARc, Nc, bc, Mc, xmaxc, (u8 *)xmc, s);
+    decodeGsmFrame(S, LARc, Nc, bc, Mc, xmaxc, (u8 *)xmc, s);
     return 0;
 }
 
@@ -167,7 +173,7 @@ s32 decodeAndFillVoiceBlock(VoiceDecodeState *S, u8 *out) {
             GET_BITS(xmc[j * 13 + 12], 3);
         }
         S->runLeft--;
-        updateVoiceChannelParams((s32)S, LARc, Nc, bc, Mc, xmaxc, (u8 *)xmc, (s32)out);
+        decodeGsmFrame((s32)S, LARc, Nc, bc, Mc, xmaxc, (u8 *)xmc, (s32)out);
     }
     {
         s32 end = (pos & ~0x1F) + 32;

@@ -1,3 +1,8 @@
+// Water craft NPCs: the assault boat (dat item type 0x3E) and the waveskimmer (0x40). npcWaterCraftUpdate is the
+// message handler and struct CraftActor its state. The craft bobs on the water and leaves a wake trail; each of its
+// two turrets (gWaterCraftTurretDefs) aims at the target (aimWaterCraftTurrets), is posed with recoil
+// (poseWaterCraftTurrets) and fires through the weapon callbacks fireAssaultBoatTwinGun / fireAssaultBoatSingleGun /
+// fireWaveskimmerGuns. npcWaterCraftHandleDestruction is the explosion on death.
 #include "common.h"
 #include "main/npc_cues_emitters.h"
 #include "main/matrix_frame_math.h"
@@ -38,18 +43,18 @@ struct CraftTmpl {
     f32 rot[3];                         /* 0x1C */
     f32 scale[3];                       /* 0x28 */
     u16 unk34[0x1C];                    /* 0x34 */
-    s32 unk6C;                          /* 0x6C: health */
-    struct UnkObjectiveArgs objective;  /* 0x70 */
-    s32 unk88;                          /* 0x88: destroy when out of range */
+    s32 health;                           /* 0x6C */
+    struct ObjectiveCallArgs objective;  /* 0x70 */
+    s32 despawnWhenFar;                          /* 0x88: destroy when out of range */
     s32 nameOffset;                     /* 0x8C */
     f32 unk90;                          /* 0x90 */
     f32 unk94;                          /* 0x94 */
     f32 unk98;                          /* 0x98 */
     f32 unk9C;                          /* 0x9C */
     f32 unkA0;                          /* 0xA0 */
-    f32 unkA4;                          /* 0xA4: bobbing amplitude */
-    s32 unkA8;                          /* 0xA8: detail level */
-    s32 unkAC;                          /* 0xAC */
+    f32 bobAmplitude;                          /* 0xA4 */
+    s32 detailLevel;                          /* 0xA8 */
+    s32 wantsFourthSlot;                          /* 0xAC: take a slot3 */
     s32 unkB0;                          /* 0xB0 */
     s32 unkB4;                          /* 0xB4 */
     u8 padB8[0xCC - 0xB8];              /* 0xB8: per-difficulty arrays */
@@ -86,246 +91,247 @@ struct CraftBone {
 
 struct CraftActor {
     union CraftFrame frame;                /* 0x00 */
-    struct D_main_bss_801394E8_type *unk30; /* 0x30: mesh */
-    struct CraftTmpl *unk34;
-    void *unk38;
-    void *unk3C[2];
-    void *unk44[2];
-    void *unk4C[2];
-    struct CraftBone *unk54[2];
-    struct CraftBone *unk5C[2];
-    struct CraftBone *unk64[2];
-    f32 unk6C;
-    f32 unk70;
-    f32 unk74[2];
-    f32 unk7C[2];
-    f32 unk84;                  /* 0x84: bobbing phase */
-    f32 unk88;                  /* 0x88: bobbing speed */
-    struct CraftNpcCtx *unk8C;  /* 0x8C: wake path */
-    u16 unk90;                  /* 0x90 */
-    u16 unk92;                  /* 0x92 */
-    u16 unk94;                  /* 0x94 */
-    u16 unk96;                  /* 0x96 */
-    s8 unk98;                   /* 0x98: out-of-range counter */
-    u8 unk99;                   /* 0x99: 0 assault boat, 1 waveskimmer */
-    u8 unk9A;                   /* 0x9A: 0 start, 1 alive, 2 destroyed */
+    struct MeshInstance *mesh;      /* 0x30 */
+    struct CraftTmpl *tmpl;
+    void *obj;
+    void *topNodes[2];      /* 0x3C: turret yaw node matrices */
+    void *barrelNodes[2];   /* 0x44: turret pitch node matrices */
+    void *recoilNodes[2];   /* 0x4C */
+    struct CraftBone *topBones[2];
+    struct CraftBone *barrelBones[2];
+    struct CraftBone *recoilBones[2];
+    f32 radius;  /* 0x6C */
+    f32 scale;   /* 0x70 */
+    f32 turretYaw[2];   /* 0x74 */
+    f32 turretPitch[2]; /* 0x7C */
+    f32 bobPhase;                  /* 0x84 */
+    f32 bobSpeed;                  /* 0x88 */
+    struct CraftShadow *shadow;  /* 0x8C: see gWaterCraftShadowParams */
+    u16 slot0;                  /* 0x90 */
+    u16 slot1;                  /* 0x92 */
+    u16 slot2;                  /* 0x94 */
+    u16 slot3;                  /* 0x96 */
+    s8 outOfRange;                   /* 0x98: frames out of range */
+    u8 kind;                   /* 0x99: 0 assault boat, 1 waveskimmer */
+    u8 state;                   /* 0x9A: 0 start, 1 alive, 2 destroyed */
     u8 unk9B;
-    f32 unk9C;
+    f32 turnSpeed; /* 0x9C: turret turn speed */
     f32 unkA0;
-    f32 unkA4[2];
-    f32 unkAC[2];
+    f32 recoilTimer[2];  /* 0xA4: 0 when a gun fires, back up to 1 */
+    f32 recoilOffset[2]; /* 0xAC */
     u8 audio[0x44];             /* 0xB4 */
-    u8 unkF8;                   /* 0xF8: audio active */
+    u8 audioOn;                   /* 0xF8 */
     u8 unkF9;                   /* 0xF9 */
-    f32 unkFC;                  /* 0xFC: wake timer */
-    struct DatNode dat;         /* 0x100 */
+    f32 trailTimer;                  /* 0xFC: wake trail spawn timer */
+    struct GlowNode dat;         /* 0x100 */
 }; // size = 0x138
 
 struct CraftOwner {
     u8 pad0[4];
-    struct CraftActor *unk4;
+    struct CraftActor *actor;
 };
 
 struct CraftCueDef {
-    f32 pos[2][3];
-    f32 val[2];
+    f32 shotScale[2][3];
+    f32 range[2];
 };
 
 struct CraftCueDefB {
-    f32 pos[4];
-    f32 val;
+    f32 shotScale[4];
+    f32 range;
     f32 pad[3];
 };
 
-extern s32 D_main_bss_80137CE4;
-extern char D_mission_overlay_800A82D4[];
-extern struct CraftCueDef D_mission_overlay_8010AFB0[];
-extern struct CraftCueDefB D_mission_overlay_8010AFBC[];
+extern s32 gMissionDifficulty;
+extern char strAttachPointA[];
+extern struct CraftCueDef gWaterCraftGunShotParams[];
+extern struct CraftCueDefB gWaterCraftGun2ShotParams[];
 
 struct UnkActorMotion;
-s32 playDualTextureAttachmentCueB(struct CraftOwner *arg0);
-s32 playAttachmentMaterialSoundSimpleB(struct CraftOwner *arg0);
-s32 playDualTextureAttachmentCueC(struct CraftOwner *arg0);
+s32 fireAssaultBoatTwinGun(struct CraftOwner *owner);
+s32 fireAssaultBoatSingleGun(struct CraftOwner *owner);
+s32 fireWaveskimmerGuns(struct CraftOwner *owner);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A8290);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strGun1Node);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A8298);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strGun2Node);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A82A0);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strRohrTrnNode);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A82AC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strBrrlTrnNode);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A82B8);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strTopTrnNode);
 
-void resetCraftInstanceMotionState(struct CraftOwner *arg0) {
-    struct CraftActor *actor = arg0->unk4;
-    struct CraftTmpl *tmpl = actor->unk34;
-    s32 i;
+void initWaterCraftObject(struct CraftOwner *owner) {
+    struct CraftActor *actor = owner->actor;
+    struct CraftTmpl *tmpl = actor->tmpl;
+    s32 difficulty;
     s32 j;
 
-    actor->unk9A = 0;
+    actor->state = 0;
     for (j = 0; j < 2; j++) {
-        actor->unk74[j] = 0;
-        actor->unk7C[j] = 0;
-        actor->unkA4[j] = 1.0f;
-        actor->unkAC[j] = 0;
+        actor->turretYaw[j] = 0;
+        actor->turretPitch[j] = 0;
+        actor->recoilTimer[j] = 1.0f;
+        actor->recoilOffset[j] = 0;
     }
     actor->unk9B = 0;
-    actor->unkA0 = actor->unk34->unk90;
-    setNpcHealth(actor->unk38, &actor->unk34->unk6C, actor->unk34);
-    setObjectDetailLevel(actor->unk38, actor->unk34->unkA8);
-    i = D_main_bss_80137CE4;
-    actor->unk9C = ((f32 *)(i + (s32 *)actor->unk34))[0xC0 / 4];
-    initActorMotionParams(actor->unk38, (i + (f32 *)actor->unk34)[0xB8 / 4], (i + (f32 *)actor->unk34)[0xBC / 4],
-                          (i + (f32 *)actor->unk34)[0xC4 / 4], ((f32 *)(i + (s32 *)actor->unk34))[0xC8 / 4]);
-    switch (actor->unk99) {
+    actor->unkA0 = actor->tmpl->unk90;
+    setNpcHealth(actor->obj, &actor->tmpl->health, actor->tmpl);
+    setObjectDetailLevel(actor->obj, actor->tmpl->detailLevel);
+    difficulty = gMissionDifficulty;
+    actor->turnSpeed = ((f32 *)(difficulty + (s32 *)actor->tmpl))[0xC0 / 4];
+    initActorTargeting(actor->obj, (difficulty + (f32 *)actor->tmpl)[0xB8 / 4], (difficulty + (f32 *)actor->tmpl)[0xBC / 4],
+                          (difficulty + (f32 *)actor->tmpl)[0xC4 / 4], ((f32 *)(difficulty + (s32 *)actor->tmpl))[0xC8 / 4]);
+    switch (actor->kind) {
     case 0:
-        initObjectAnimSubstruct(actor->unk38, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
-                                playDualTextureAttachmentCueB, 0, D_mission_overlay_8010AFB0[actor->unk99].val[0],
+        initActorGun(actor->obj, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+                                fireAssaultBoatTwinGun, 0, gWaterCraftGunShotParams[actor->kind].range[0],
                                 15.0f, 0);
-        initObjectAnimSubstruct(actor->unk38, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
-                                playAttachmentMaterialSoundSimpleB, 1, D_mission_overlay_8010AFB0[actor->unk99].val[1],
+        initActorGun(actor->obj, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+                                fireAssaultBoatSingleGun, 1, gWaterCraftGunShotParams[actor->kind].range[1],
                                 15.0f, 0);
         break;
     case 1:
-        initObjectAnimSubstruct(actor->unk38, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
-                                playDualTextureAttachmentCueC, 0, D_mission_overlay_8010AFB0[actor->unk99].val[0],
+        initActorGun(actor->obj, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+                                fireWaveskimmerGuns, 0, gWaterCraftGunShotParams[actor->kind].range[0],
                                 15.0f, 0);
         break;
     }
 }
 
-s32 playDualTextureAttachmentCueB(struct CraftOwner *arg0) {
-    struct CraftActor *actor = arg0->unk4;
-    u8 buf0[0x30];
-    u8 buf1[0x30];
+s32 fireAssaultBoatTwinGun(struct CraftOwner *owner) {
+    struct CraftActor *actor = owner->actor;
+    u8 muzzle0[0x30];
+    u8 muzzle1[0x30];
     u8 extra[0x30];
     f32 progress0;
     f32 progress1;
-    f32 weight;
+    f32 aimWeight;
 
-    lookupHmtTextureByName(actor->unk30, "b_c", 0, buf0, extra, 0);
-    lookupHmtTextureByName(actor->unk30, "b_c", 1, buf1, extra, 1);
-    weight = (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xDC / 4];
-    if (weight != 0.0f) {
-        resolveNpcAttachmentPos(actor->unk38, buf0, D_mission_overlay_8010AFB0[actor->unk99].val[0], weight);
-        resolveNpcAttachmentPos(actor->unk38, buf1, D_mission_overlay_8010AFB0[actor->unk99].val[0], weight);
+    computeAttachPointTransform(actor->mesh, "b_c", 0, muzzle0, extra, 0);
+    computeAttachPointTransform(actor->mesh, "b_c", 1, muzzle1, extra, 1);
+    aimWeight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
+    if (aimWeight != 0.0f) {
+        resolveNpcAttachmentPos(actor->obj, muzzle0, gWaterCraftGunShotParams[actor->kind].range[0], aimWeight);
+        resolveNpcAttachmentPos(actor->obj, muzzle1, gWaterCraftGunShotParams[actor->kind].range[0], aimWeight);
     }
-    if (tickProgressChannel(actor->unk38, buf0, 0, &progress0) == 1) {
-        if (tickProgressChannel(actor->unk38, buf1, 0, &progress1) == 1) {
-            actor->unkA4[0] = 0.0f;
-            triggerCueWithSlotEffect(actor->unk38, 2, buf0, D_mission_overlay_8010AFB0[actor->unk99].pos[0], 1,
-                                     D_mission_overlay_8010AFB0[actor->unk99].val[0], progress0);
-            triggerCueWithSlotEffect(actor->unk38, 2, buf1, D_mission_overlay_8010AFB0[actor->unk99].pos[0], 0,
-                                     D_mission_overlay_8010AFB0[actor->unk99].val[0], progress1);
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
+    if (checkGunLineOfFire(actor->obj, muzzle0, 0, &progress0) == 1) {
+        if (checkGunLineOfFire(actor->obj, muzzle1, 0, &progress1) == 1) {
+            actor->recoilTimer[0] = 0.0f;
+            triggerCueWithSlotEffect(actor->obj, 2, muzzle0, gWaterCraftGunShotParams[actor->kind].shotScale[0], 1,
+                                     gWaterCraftGunShotParams[actor->kind].range[0], progress0);
+            triggerCueWithSlotEffect(actor->obj, 2, muzzle1, gWaterCraftGunShotParams[actor->kind].shotScale[0], 0,
+                                     gWaterCraftGunShotParams[actor->kind].range[0], progress1);
+            sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
         }
     }
     return 0;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A82D4);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strAttachPointA);
 
-s32 playAttachmentMaterialSoundSimpleB(struct CraftOwner *arg0) {
-    struct CraftActor *actor = arg0->unk4;
-    u8 buf[0x30];
+s32 fireAssaultBoatSingleGun(struct CraftOwner *owner) {
+    struct CraftActor *actor = owner->actor;
+    u8 muzzle[0x30];
     f32 progress;
-    f32 weight;
+    f32 aimWeight;
 
-    lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A82D4, 0, buf, 0, 0);
-    weight = (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xDC / 4];
-    if (weight != 0.0f) {
-        resolveNpcAttachmentPos(actor->unk38, buf, D_mission_overlay_8010AFB0[actor->unk99].val[1], weight);
+    computeAttachPointTransform(actor->mesh, strAttachPointA, 0, muzzle, 0, 0);
+    aimWeight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
+    if (aimWeight != 0.0f) {
+        resolveNpcAttachmentPos(actor->obj, muzzle, gWaterCraftGunShotParams[actor->kind].range[1], aimWeight);
     }
-    if (tickProgressChannel(actor->unk38, buf, 1, &progress) == 1) {
-        actor->unkA4[1] = 0.0f;
-        triggerCueWithSlotEffect(actor->unk38, 2, buf, D_mission_overlay_8010AFBC[actor->unk99].pos, 1,
-                                 ((f32 *)D_mission_overlay_8010AFBC)[actor->unk99 * 8 + 4], progress);
-        play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
+    if (checkGunLineOfFire(actor->obj, muzzle, 1, &progress) == 1) {
+        actor->recoilTimer[1] = 0.0f;
+        triggerCueWithSlotEffect(actor->obj, 2, muzzle, gWaterCraftGun2ShotParams[actor->kind].shotScale, 1,
+                                 ((f32 *)gWaterCraftGun2ShotParams)[actor->kind * 8 + 4], progress);
+        sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
     }
     return 0;
 }
 
-s32 playDualTextureAttachmentCueC(struct CraftOwner *arg0) {
-    struct CraftActor *actor = arg0->unk4;
-    u8 buf0[0x30];
-    u8 buf1[0x30];
+s32 fireWaveskimmerGuns(struct CraftOwner *owner) {
+    struct CraftActor *actor = owner->actor;
+    u8 muzzle0[0x30];
+    u8 muzzle1[0x30];
     f32 progress0;
     f32 progress1;
-    f32 weight;
+    f32 aimWeight;
 
-    lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A82D4, 0, buf0, 0, 0);
-    lookupHmtTextureByName(actor->unk30, "b", 0, buf1, 0, 0);
-    weight = (D_main_bss_80137CE4 + (f32 *)actor->unk34)[0xDC / 4];
-    if (weight != 0.0f) {
-        resolveNpcAttachmentPos(actor->unk38, buf0, D_mission_overlay_8010AFB0[actor->unk99].val[0], weight);
-        resolveNpcAttachmentPos(actor->unk38, buf1, D_mission_overlay_8010AFB0[actor->unk99].val[1], weight);
+    computeAttachPointTransform(actor->mesh, strAttachPointA, 0, muzzle0, 0, 0);
+    computeAttachPointTransform(actor->mesh, "b", 0, muzzle1, 0, 0);
+    aimWeight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
+    if (aimWeight != 0.0f) {
+        resolveNpcAttachmentPos(actor->obj, muzzle0, gWaterCraftGunShotParams[actor->kind].range[0], aimWeight);
+        resolveNpcAttachmentPos(actor->obj, muzzle1, gWaterCraftGunShotParams[actor->kind].range[1], aimWeight);
     }
-    if (tickProgressChannel(actor->unk38, buf0, 0, &progress0) == 1) {
-        if (tickProgressChannel(actor->unk38, buf1, 0, &progress1) == 1) {
-            actor->unkA4[0] = 0.0f;
-            actor->unkA4[1] = 0.0f;
-            triggerCueWithSlotEffect(actor->unk38, 2, buf0, D_mission_overlay_8010AFB0[actor->unk99].pos[0], 1,
-                                     D_mission_overlay_8010AFB0[actor->unk99].val[0], progress0);
-            triggerCueWithSlotEffect(actor->unk38, 2, buf1, D_mission_overlay_8010AFB0[actor->unk99].pos[1], 0,
-                                     D_mission_overlay_8010AFB0[actor->unk99].val[1], progress1);
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x6E, 0x28);
+    if (checkGunLineOfFire(actor->obj, muzzle0, 0, &progress0) == 1) {
+        if (checkGunLineOfFire(actor->obj, muzzle1, 0, &progress1) == 1) {
+            actor->recoilTimer[0] = 0.0f;
+            actor->recoilTimer[1] = 0.0f;
+            triggerCueWithSlotEffect(actor->obj, 2, muzzle0, gWaterCraftGunShotParams[actor->kind].shotScale[0], 1,
+                                     gWaterCraftGunShotParams[actor->kind].range[0], progress0);
+            triggerCueWithSlotEffect(actor->obj, 2, muzzle1, gWaterCraftGunShotParams[actor->kind].shotScale[1], 0,
+                                     gWaterCraftGunShotParams[actor->kind].range[1], progress1);
+            sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x6E, 0x28);
         }
     }
     return 0;
 }
 
+/* One craft kind's two turrets (gWaterCraftTurretDefs). */
 struct CraftAnchorDef {
-    char *unk0[2];  /* 0x00: material names, looked up into unk3C/unk54 */
-    char *unk8[2];  /* 0x08: unk44/unk5C */
-    char *unk10[2]; /* 0x10: unk4C/unk64 */
-    f32 unk18[2][3];
-    f32 unk30[2];
-    f32 unk38[2];
-    f32 unk40[2];
-    f32 unk48[2];
-    f32 unk50[2];
-    f32 unk58[2];
+    char *topNodeNames[2];    /* 0x00: yaw nodes, found into topNodes/topBones */
+    char *barrelNodeNames[2]; /* 0x08: pitch nodes, barrelNodes/barrelBones */
+    char *recoilNodeNames[2]; /* 0x10: recoilNodes/recoilBones */
+    f32 aimOffset[2][3];      /* 0x18: added to the target direction, times the craft scale */
+    f32 baseAngle[2];         /* 0x30 */
+    f32 yawMax[2];            /* 0x38 */
+    f32 yawMin[2];            /* 0x40 */
+    f32 pitchMax[2];          /* 0x48 */
+    f32 pitchMin[2];          /* 0x50 */
+    f32 recoilDistance[2];    /* 0x58 */
 };
 
-extern struct CraftAnchorDef D_mission_overlay_8010AFF0[];
+extern struct CraftAnchorDef gWaterCraftTurretDefs[];
 
 
-void transformCraftAnchorsApplySubFx2(struct CraftActor *actor, f32 dt) {
+void fireWaterCraftTurretsWhenAimed(struct CraftActor *actor, f32 dt) {
     s32 i;
-    CraftMat saved;
-    CraftMat mtx;
-    u8 hit;
+    CraftMat savedFrame;
+    CraftMat turretMtx;
+    u8 hasLos;
 
     for (i = 0; i < 2; i++) {
-        if (isPendingChildNpcActive(actor->unk38) != 1) {
+        if (isPendingChildNpcActive(actor->obj) != 1) {
             continue;
         }
-        saved = *(CraftMat *)actor;
-        buildRotationMatrixSlot0(&mtx, actor->unk7C[i] + D_mission_overlay_8010AFF0[actor->unk99].unk30[i]);
-        composeRotationMatrixSlot1((f32 (*)[3])&mtx, actor->unk74[i]);
-        transformVec3ByMat34(&mtx, saved.m[1], ((CraftMat *)actor)->m[1]);
-        transformVec3ByMat34(&mtx, saved.m[2], ((CraftMat *)actor)->m[2]);
-        switch (actor->unk99) {
+        savedFrame = *(CraftMat *)actor;
+        buildRotationMatrixX(&turretMtx, actor->turretPitch[i] + gWaterCraftTurretDefs[actor->kind].baseAngle[i]);
+        rotateMat34Y((f32 (*)[3])&turretMtx, actor->turretYaw[i]);
+        transformVec3ByMat34(&turretMtx, savedFrame.m[1], ((CraftMat *)actor)->m[1]);
+        transformVec3ByMat34(&turretMtx, savedFrame.m[2], ((CraftMat *)actor)->m[2]);
+        switch (actor->kind) {
         case 0:
         case 1:
-            hit = validateActorTargetLOS(actor->unk38);
+            hasLos = validateActorTargetLOS(actor->obj);
             break;
         default:
-            *(CraftMat *)actor = saved;
+            *(CraftMat *)actor = savedFrame;
             continue;
         }
-        if (hit == 1) {
+        if (hasLos == 1) {
             switch (i) {
             case 0:
-                applyToObjectSubstructByFlag(actor->unk38, dt, 0, 0);
+                tickActorGun(actor->obj, dt, 0, 0);
                 break;
             case 1:
-                applyToObjectSubstructByFlag(actor->unk38, dt, 0, 1);
+                tickActorGun(actor->obj, dt, 0, 1);
                 break;
             }
         }
-        *(CraftMat *)actor = saved;
+        *(CraftMat *)actor = savedFrame;
     }
 }
 
@@ -333,10 +339,10 @@ typedef struct {
     Vec3f v;
 } SplVec3;
 
-extern SplVec3 D_mission_overlay_8010AF6C;
+extern SplVec3 gWaterCraftForwardAxis;
 
 #define SPL_POS(a) (*(SplVec3 *)((u8 *)(a) + 0xC))
-#define SPL_DEF (D_mission_overlay_8010AFF0[actor->unk99])
+#define SPL_DEF (gWaterCraftTurretDefs[actor->kind])
 
 static inline f32 craftSignedYaw(SplVec3 *v) {
     SplVec3 cross;
@@ -344,10 +350,10 @@ static inline f32 craftSignedYaw(SplVec3 *v) {
     SplVec3 cur;
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010AF6C.v, v->v) /
-                                 (vec3Length(D_mission_overlay_8010AF6C.v) * vec3Length(v->v))) *
+    angle = acosfApprox(vec3Dot(gWaterCraftForwardAxis.v, v->v) /
+                                 (vec3Length(gWaterCraftForwardAxis.v) * vec3Length(v->v))) *
             57.29578f;
-    ref = D_mission_overlay_8010AF6C;
+    ref = gWaterCraftForwardAxis;
     ref.v[1] = 0.0f;
     cur = *v;
     cur.v[1] = 0.0f;
@@ -361,8 +367,8 @@ static inline f32 craftSignedYaw(SplVec3 *v) {
 static inline f32 craftSignedPitch(SplVec3 *v) {
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010AF6C.v, v->v) /
-                                 (vec3Length(D_mission_overlay_8010AF6C.v) * vec3Length(v->v))) *
+    angle = acosfApprox(vec3Dot(gWaterCraftForwardAxis.v, v->v) /
+                                 (vec3Length(gWaterCraftForwardAxis.v) * vec3Length(v->v))) *
             57.29578f;
     if (v->v[1] <= 0.0f) {
         return angle;
@@ -370,43 +376,43 @@ static inline f32 craftSignedPitch(SplVec3 *v) {
     return -angle;
 }
 
-void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
+void aimWaterCraftTurrets(struct CraftActor *actor, f32 dt) {
     CraftMat m;
-    CraftMat inv;
+    CraftMat invFrame;
     SplVec3 dir;
     SplVec3 local;
-    SplVec3 rel;
+    SplVec3 toTarget;
     u8 meshBuf[0x30];
     s32 i;
-    u8 ok;
+    u8 hasTarget;
     f32 angle;
-    f32 limit;
-    f32 result;
+    f32 maxStep;
+    f32 pitch;
 
     for (i = 0; i < 2; i++) {
-        mat34CrossRowsAndCopyPos(&m, actor, 1.0f);
-        mat3x3InverseInto(&inv, &m);
-        if (actor->unk99 != 0) {
-            ok = 0;
-            if (isPendingChildNpcActive(actor->unk38) == 1) {
-                ok = computeActorAnchorDeltaAfterLOS(actor->unk38) == 1;
+        buildMat34FromFrame(&m, actor, 1.0f);
+        mat3x3InverseInto(&invFrame, &m);
+        if (actor->kind != 0) {
+            hasTarget = 0;
+            if (isPendingChildNpcActive(actor->obj) == 1) {
+                hasTarget = computeActorAnchorDeltaAfterLOS(actor->obj) == 1;
             }
         } else {
             switch (i) {
             case 0:
-                ok = 0;
-                if (isPendingChildNpcActive(actor->unk38) == 1) {
-                    ok = computeActorAnchorDeltaAfterLOS(actor->unk38) == 1;
+                hasTarget = 0;
+                if (isPendingChildNpcActive(actor->obj) == 1) {
+                    hasTarget = computeActorAnchorDeltaAfterLOS(actor->obj) == 1;
                 }
                 break;
             case 1:
-                ok = 0;
+                hasTarget = 0;
                 dir = SPL_POS(actor);
                 SPL_POS(actor).v[0] = -SPL_POS(actor).v[0];
                 SPL_POS(actor).v[1] = -SPL_POS(actor).v[1];
                 SPL_POS(actor).v[2] = -SPL_POS(actor).v[2];
-                if (isPendingChildNpcActive(actor->unk38) == i) {
-                    ok = computeActorAnchorDeltaAfterLOS(actor->unk38) == 1;
+                if (isPendingChildNpcActive(actor->obj) == i) {
+                    hasTarget = computeActorAnchorDeltaAfterLOS(actor->obj) == 1;
                 }
                 SPL_POS(actor) = dir;
                 break;
@@ -414,25 +420,25 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
                 continue;
             }
         }
-        if (ok == 1) {
+        if (hasTarget == 1) {
             SplVec3 axis;
             f32 quat[4];
 
-            computeAnchorRelativePositionByDistanceRatio(actor->frame.m[0], (f32 (*)[3])getObjectMeshTransformOrLocal(actor->unk38, meshBuf),
-                                                         D_mission_overlay_8010AFB0[actor->unk99].val[i], rel.v);
-            transformVec3ByMat34(&inv, rel.v, local.v);
-            local.v[0] += SPL_DEF.unk18[i][0] * actor->unk70;
-            local.v[1] += SPL_DEF.unk18[i][1] * actor->unk70;
-            local.v[2] += SPL_DEF.unk18[i][2] * actor->unk70;
+            predictTargetLeadPosition(actor->frame.m[0], (f32 (*)[3])getObjectMeshTransformOrLocal(actor->obj, meshBuf),
+                                                         gWaterCraftGunShotParams[actor->kind].range[i], toTarget.v);
+            transformVec3ByMat34(&invFrame, toTarget.v, local.v);
+            local.v[0] += SPL_DEF.aimOffset[i][0] * actor->scale;
+            local.v[1] += SPL_DEF.aimOffset[i][1] * actor->scale;
+            local.v[2] += SPL_DEF.aimOffset[i][2] * actor->scale;
             vec3NormalizeInto(dir.v, local.v);
-            buildRotationMatrixSlot0(&m, actor->unk7C[i] + SPL_DEF.unk30[i]);
-            composeRotationMatrixSlot1((f32 (*)[3])&m, actor->unk74[i]);
-            transformVec3ByMat34(&m, D_mission_overlay_8010AF6C.v, local.v);
-            angle = constMinusSinfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
+            buildRotationMatrixX(&m, actor->turretPitch[i] + SPL_DEF.baseAngle[i]);
+            rotateMat34Y((f32 (*)[3])&m, actor->turretYaw[i]);
+            transformVec3ByMat34(&m, gWaterCraftForwardAxis.v, local.v);
+            angle = acosfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
             if (angle > 0.001f) {
-                limit = actor->unk9C * (dt * 30.0f);
-                if (limit < angle) {
-                    angle = limit;
+                maxStep = actor->turnSpeed * (dt * 30.0f);
+                if (maxStep < angle) {
+                    angle = maxStep;
                 }
                 vec3Cross(axis.v, local.v, dir.v);
                 normalize_vector(axis.v);
@@ -442,69 +448,69 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
                 axis.v[0] = dir.v[0];
                 axis.v[2] = dir.v[2];
                 angle = craftSignedYaw(&axis);
-                buildRotationMatrixSlot1(&m, -angle + SPL_DEF.unk30[i]);
+                buildRotationMatrixY(&m, -angle + SPL_DEF.baseAngle[i]);
                 transformVec3ByMat34(&m, dir.v, axis.v);
                 axis.v[0] = 0.0f;
-                actor->unk74[i] = angle + SPL_DEF.unk30[i];
-                result = craftSignedPitch(&axis);
-                actor->unk7C[i] = result + SPL_DEF.unk30[i];
-                if (SPL_DEF.unk30[i] == 0.0f) {
-                    if (actor->unk74[i] > SPL_DEF.unk38[i]) {
-                        actor->unk74[i] = SPL_DEF.unk38[i];
-                    } else if (actor->unk74[i] < SPL_DEF.unk40[i]) {
-                        actor->unk74[i] = SPL_DEF.unk40[i];
+                actor->turretYaw[i] = angle + SPL_DEF.baseAngle[i];
+                pitch = craftSignedPitch(&axis);
+                actor->turretPitch[i] = pitch + SPL_DEF.baseAngle[i];
+                if (SPL_DEF.baseAngle[i] == 0.0f) {
+                    if (actor->turretYaw[i] > SPL_DEF.yawMax[i]) {
+                        actor->turretYaw[i] = SPL_DEF.yawMax[i];
+                    } else if (actor->turretYaw[i] < SPL_DEF.yawMin[i]) {
+                        actor->turretYaw[i] = SPL_DEF.yawMin[i];
                     }
-                    if (SPL_DEF.unk48[i] < actor->unk7C[i]) {
-                        actor->unk7C[i] = SPL_DEF.unk48[i];
-                    } else if (actor->unk7C[i] < SPL_DEF.unk50[i]) {
-                        actor->unk7C[i] = SPL_DEF.unk50[i];
+                    if (SPL_DEF.pitchMax[i] < actor->turretPitch[i]) {
+                        actor->turretPitch[i] = SPL_DEF.pitchMax[i];
+                    } else if (actor->turretPitch[i] < SPL_DEF.pitchMin[i]) {
+                        actor->turretPitch[i] = SPL_DEF.pitchMin[i];
                     }
                 } else {
-                    if (actor->unk74[i] > 180.0f) {
-                        if (SPL_DEF.unk38[i] < 360.0f - actor->unk74[i]) {
-                            actor->unk74[i] = 360.0f - SPL_DEF.unk38[i];
+                    if (actor->turretYaw[i] > 180.0f) {
+                        if (SPL_DEF.yawMax[i] < 360.0f - actor->turretYaw[i]) {
+                            actor->turretYaw[i] = 360.0f - SPL_DEF.yawMax[i];
                         }
-                    } else if (SPL_DEF.unk38[i] < actor->unk74[i]) {
-                        actor->unk74[i] = SPL_DEF.unk38[i];
+                    } else if (SPL_DEF.yawMax[i] < actor->turretYaw[i]) {
+                        actor->turretYaw[i] = SPL_DEF.yawMax[i];
                     }
-                    if (actor->unk7C[i] > 180.0f) {
-                        if (SPL_DEF.unk48[i] < 360.0f - actor->unk7C[i]) {
-                            actor->unk7C[i] = 360.0f - SPL_DEF.unk48[i];
+                    if (actor->turretPitch[i] > 180.0f) {
+                        if (SPL_DEF.pitchMax[i] < 360.0f - actor->turretPitch[i]) {
+                            actor->turretPitch[i] = 360.0f - SPL_DEF.pitchMax[i];
                         }
-                    } else if (-actor->unk7C[i] < SPL_DEF.unk50[i]) {
-                        actor->unk7C[i] = -SPL_DEF.unk50[i];
+                    } else if (-actor->turretPitch[i] < SPL_DEF.pitchMin[i]) {
+                        actor->turretPitch[i] = -SPL_DEF.pitchMin[i];
                     }
                 }
             }
         } else {
             CraftMat m2;
             SplVec3 rotated;
-            SplVec3 tvec;
+            SplVec3 restDir;
             SplVec3 flat;
             f32 quat2[4];
 
-            buildRotationMatrixSlot0(&m2, actor->unk7C[i]);
-            composeRotationMatrixSlot1((f32 (*)[3])&m2, actor->unk74[i]);
-            transformVec3ByMat34(&m2, D_mission_overlay_8010AF6C.v, tvec.v);
-            angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010AF6C.v, tvec.v)) * 57.29578f;
+            buildRotationMatrixX(&m2, actor->turretPitch[i]);
+            rotateMat34Y((f32 (*)[3])&m2, actor->turretYaw[i]);
+            transformVec3ByMat34(&m2, gWaterCraftForwardAxis.v, restDir.v);
+            angle = acosfApprox(vec3Dot(gWaterCraftForwardAxis.v, restDir.v)) * 57.29578f;
             if (angle > 0.001f) {
-                limit = actor->unk9C * (dt * 30.0f);
-                if (limit < angle) {
-                    angle = limit;
+                maxStep = actor->turnSpeed * (dt * 30.0f);
+                if (maxStep < angle) {
+                    angle = maxStep;
                 }
-                vec3Cross(flat.v, tvec.v, D_mission_overlay_8010AF6C.v);
+                vec3Cross(flat.v, restDir.v, gWaterCraftForwardAxis.v);
                 normalize_vector(flat.v);
                 quatFromAxisAngle(quat2, flat.v, angle);
-                rotateVec3ByQuat(quat2, tvec.v, rotated.v);
+                rotateVec3ByQuat(quat2, restDir.v, rotated.v);
                 flat.v[1] = 0.0f;
                 flat.v[0] = rotated.v[0];
                 flat.v[2] = rotated.v[2];
                 angle = craftSignedYaw(&flat);
-                buildRotationMatrixSlot1(&m2, -angle);
+                buildRotationMatrixY(&m2, -angle);
                 transformVec3ByMat34(&m2, rotated.v, flat.v);
                 flat.v[0] = 0.0f;
-                actor->unk74[i] = angle;
-                actor->unk7C[i] = craftSignedPitch(&flat);
+                actor->turretYaw[i] = angle;
+                actor->turretPitch[i] = craftSignedPitch(&flat);
             }
         }
     }
@@ -515,67 +521,67 @@ void tickCraftSplineOrientationVariant(struct CraftActor *actor, f32 dt) {
 
 
 static inline void craftBoneBegin(CraftMat *m, struct CraftBone *bone) {
-    clearVec4QuadStruct(m);
+    setMat34Identity(m);
     if (bone->flags & 1) {
-        addVec3At0x24(m, -bone->pivot[0], -bone->pivot[1], -bone->pivot[2]);
+        translateMat34(m, -bone->pivot[0], -bone->pivot[1], -bone->pivot[2]);
     }
     if (bone->flags & 2) {
         applyScaleToMat3x4((f32 (*)[3])m, bone->scale[0], bone->scale[1], bone->scale[2]);
     }
     if (bone->flags & 4) {
-        composeQuatToMat3x4(m, bone->quat);
+        rotateMat34ByQuat(m, bone->quat);
     }
 }
 
 static inline void craftBoneEnd(CraftMat *m, struct CraftBone *bone) {
     if ((bone->flags & 9) == 9) {
-        addVec3At0x24(m, bone->offset[0] + bone->pivot[0], bone->offset[1] + bone->pivot[1],
+        translateMat34(m, bone->offset[0] + bone->pivot[0], bone->offset[1] + bone->pivot[1],
                       bone->offset[2] + bone->pivot[2]);
     } else if ((bone->flags & 9) == 8) {
-        addVec3At0x24(m, bone->offset[0], bone->offset[1], bone->offset[2]);
+        translateMat34(m, bone->offset[0], bone->offset[1], bone->offset[2]);
     } else if (bone->flags & 1) {
-        addVec3At0x24(m, bone->pivot[0], bone->pivot[1], bone->pivot[2]);
+        translateMat34(m, bone->pivot[0], bone->pivot[1], bone->pivot[2]);
     }
 }
 
 /* dt is unused, but npcWaterCraftUpdate passes it (mfc1 a1). */
-void tickStructureWithDestructionAndChildren(struct CraftActor *actor, f32 dt) {
+void poseWaterCraftTurrets(struct CraftActor *actor, f32 dt) {
     CraftMat *m;
     struct CraftBone *bone;
     s32 i;
 
-    mat34CrossRowsAndCopyPos((u8 *)actor->unk30 + 0x28, actor, actor->unk70);
-    if (getNpcCurrentHealth(actor->unk38) > 0) {
+    buildMat34FromFrame((u8 *)actor->mesh + 0x28, actor, actor->scale);
+    if (getNpcCurrentHealth(actor->obj) > 0) {
         for (i = 0; i < 2; i++) {
-            if (actor->unk3C[i] != NULL) {
-                m = (CraftMat *)((u8 *)actor->unk3C[i] + 0x1C);
-                bone = actor->unk54[i];
+            if (actor->topNodes[i] != NULL) {
+                m = (CraftMat *)((u8 *)actor->topNodes[i] + 0x1C);
+                bone = actor->topBones[i];
                 craftBoneBegin(m, bone);
-                composeRotationMatrixSlot1((f32 (*)[3])m, actor->unk74[i]);
+                rotateMat34Y((f32 (*)[3])m, actor->turretYaw[i]);
                 craftBoneEnd(m, bone);
             }
-            if (actor->unk44[i] != NULL) {
-                m = (CraftMat *)((u8 *)actor->unk44[i] + 0x1C);
-                bone = actor->unk5C[i];
+            if (actor->barrelNodes[i] != NULL) {
+                m = (CraftMat *)((u8 *)actor->barrelNodes[i] + 0x1C);
+                bone = actor->barrelBones[i];
                 craftBoneBegin(m, bone);
-                if (actor->unk4C[i] == NULL) {
-                    addVec3At0x24(m, 0.0f, 0.0f, -actor->unkAC[i] * D_mission_overlay_8010AFF0[actor->unk99].unk58[i]);
+                if (actor->recoilNodes[i] == NULL) {
+                    translateMat34(m, 0.0f, 0.0f, -actor->recoilOffset[i] * gWaterCraftTurretDefs[actor->kind].recoilDistance[i]);
                 }
-                composeRotationMatrixSlot0((f32 (*)[3])m, actor->unk7C[i]);
+                rotateMat34X((f32 (*)[3])m, actor->turretPitch[i]);
                 craftBoneEnd(m, bone);
             }
-            if (actor->unk4C[i] != NULL) {
-                m = (CraftMat *)((u8 *)actor->unk4C[i] + 0x1C);
-                bone = actor->unk64[i];
+            if (actor->recoilNodes[i] != NULL) {
+                m = (CraftMat *)((u8 *)actor->recoilNodes[i] + 0x1C);
+                bone = actor->recoilBones[i];
                 craftBoneBegin(m, bone);
-                addVec3At0x24(m, 0.0f, 0.0f, -actor->unkAC[i] * D_mission_overlay_8010AFF0[actor->unk99].unk58[i]);
+                translateMat34(m, 0.0f, 0.0f, -actor->recoilOffset[i] * gWaterCraftTurretDefs[actor->kind].recoilDistance[i]);
                 craftBoneEnd(m, bone);
             }
         }
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", D_mission_overlay_800A8304);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", gWaterCraftExplosionColor);
 
 typedef struct {
     f32 x, y, z;
@@ -585,105 +591,105 @@ typedef struct {
     u8 c[4];
 } CraftColor;
 
-extern CraftColor D_mission_overlay_800A8304;
+extern CraftColor gWaterCraftExplosionColor;
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
-    CraftVec3 at;
-    CraftVec3 dir;
+    CraftVec3 debrisPos;
+    CraftVec3 debrisVel;
     CraftVec3 pos;
-    CraftColor color = D_mission_overlay_800A8304;
-    f32 s;
+    CraftColor color = gWaterCraftExplosionColor;
+    f32 effectScale;
     f32 a;
     f32 b;
     f32 c;
-    f32 t;
-    s32 n;
+    f32 spread;
+    s32 debrisCount;
     s32 i;
 
-    switch (actor->unk99) {
+    switch (actor->kind) {
     case 0:
-        transformMeshPartIntoWorld(actor->unk30, (f32 *)&pos);
-        s = actor->unk70 * 13.333f;
-        spawnNpcType0xAFromTemplate(&pos, actor->unk6C * 2.5f);
-        spawnByteAnimDebrisDefault(actor);
-        switch (actor->unk99) {
+        transformMeshPartIntoWorld(actor->mesh, (f32 *)&pos);
+        effectScale = actor->scale * 13.333f;
+        spawnExplosionSprite(&pos, actor->radius * 2.5f);
+        spawnTerrainPointLight(actor);
+        switch (actor->kind) {
         case 0:
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
             break;
         case 1:
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
             break;
         }
-        n = (s16)((s16)rand() % 3) + 4;
-        for (i = 0; i < n; i++) {
-            composeRandomRotationMatrix(&at, &dir, actor->unk6C * 0.5f, 0x3C, 0, 0);
-            at.x += pos.x;
-            at.y += pos.y;
-            at.z += pos.z;
-            scaleVec3ByRandomRange(&dir, 2.0f, 3.0f);
-            t = ((rand() & 0x7F) - 64.0f) / 12.8f;
-            a = fabsfAsm(t);
+        debrisCount = (s16)((s16)rand() % 3) + 4;
+        for (i = 0; i < debrisCount; i++) {
+            randomDirectionInCone(&debrisPos, &debrisVel, actor->radius * 0.5f, 0x3C, 0, 0);
+            debrisPos.x += pos.x;
+            debrisPos.y += pos.y;
+            debrisPos.z += pos.z;
+            scaleVec3ByRandomRange(&debrisVel, 2.0f, 3.0f);
+            spread = ((rand() & 0x7F) - 64.0f) / 12.8f;
+            a = fabsfAsm(spread);
             a += 12.0f;
-            t = ((rand() & 0x7F) - 64.0f) * 0.015625f;
-            b = fabsfAsm(t);
+            spread = ((rand() & 0x7F) - 64.0f) * 0.015625f;
+            b = fabsfAsm(spread);
             b += 1.0f;
-            t = ((rand() & 0x7F) - 64.0f) / 320.0f;
-            c = fabsfAsm(t);
+            spread = ((rand() & 0x7F) - 64.0f) / 320.0f;
+            c = fabsfAsm(spread);
             c += 0.2f;
-            spawnDebris1Npc(&at, &dir, a, b, c);
+            spawnDebris1Npc(&debrisPos, &debrisVel, a, b, c);
         }
-        spawnWaterSprayDebrisAndBurst(actor, s * 1.5f, s * 2.5f, s * 3.0f, s * 6.0f, 1.0f);
+        spawnWaterSprayDebrisAndBurst(actor, effectScale * 1.5f, effectScale * 2.5f, effectScale * 3.0f, effectScale * 6.0f, 1.0f);
         break;
     case 1:
-        transformMeshPartIntoWorld(actor->unk30, (f32 *)&pos);
-        s = actor->unk70 * 40.0f;
-        spawnNpcType0xAFromTemplate(&pos, actor->unk6C * 2.5f);
-        spawnByteAnimDebrisDefault(actor);
-        switch (actor->unk99) {
+        transformMeshPartIntoWorld(actor->mesh, (f32 *)&pos);
+        effectScale = actor->scale * 40.0f;
+        spawnExplosionSprite(&pos, actor->radius * 2.5f);
+        spawnTerrainPointLight(actor);
+        switch (actor->kind) {
         case 0:
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
             break;
         case 1:
-            play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
+            sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
             break;
         }
-        spawnOrientedNpc(0x8002, &pos, NULL, NULL, s * 0.75f, s * 1.2f, 1.0f, 0.6f);
-        spawnOrientedNpc(0x8001, &pos, NULL, &color, s * 0.5f, s * 0.7f, 1.0f, 0.4f);
-        n = (s16)((s16)rand() % 5) + 10;
-        for (i = 0; i < n; i++) {
-            composeRandomRotationMatrix(&at, &dir, actor->unk6C * 0.5f, 0x3C, 0, 0);
-            at.x += pos.x;
-            at.y += pos.y;
-            at.z += pos.z;
-            scaleVec3ByRandomRange(&dir, 2.0f, 3.0f);
-            t = ((rand() & 0x7F) - 64.0f) / 12.8f;
-            a = fabsfAsm(t);
+        spawnOrientedNpc(0x8002, &pos, NULL, NULL, effectScale * 0.75f, effectScale * 1.2f, 1.0f, 0.6f);
+        spawnOrientedNpc(0x8001, &pos, NULL, &color, effectScale * 0.5f, effectScale * 0.7f, 1.0f, 0.4f);
+        debrisCount = (s16)((s16)rand() % 5) + 10;
+        for (i = 0; i < debrisCount; i++) {
+            randomDirectionInCone(&debrisPos, &debrisVel, actor->radius * 0.5f, 0x3C, 0, 0);
+            debrisPos.x += pos.x;
+            debrisPos.y += pos.y;
+            debrisPos.z += pos.z;
+            scaleVec3ByRandomRange(&debrisVel, 2.0f, 3.0f);
+            spread = ((rand() & 0x7F) - 64.0f) / 12.8f;
+            a = fabsfAsm(spread);
             a += 12.0f;
-            t = ((rand() & 0x7F) - 64.0f) * 0.03125f;
-            b = fabsfAsm(t);
+            spread = ((rand() & 0x7F) - 64.0f) * 0.03125f;
+            b = fabsfAsm(spread);
             b += 2.5f;
-            t = ((rand() & 0x7F) - 64.0f) / 320.0f;
-            c = fabsfAsm(t);
+            spread = ((rand() & 0x7F) - 64.0f) / 320.0f;
+            c = fabsfAsm(spread);
             c += 0.2f;
-            spawnDebris1Npc(&at, &dir, a, b, c);
+            spawnDebris1Npc(&debrisPos, &debrisVel, a, b, c);
         }
-        spawnWaterSprayDebrisAndBurst(actor, s * 4.0f, s * 6.0f, s * 5.0f, s * 10.0f, 2.0f);
+        spawnWaterSprayDebrisAndBurst(actor, effectScale * 4.0f, effectScale * 6.0f, effectScale * 5.0f, effectScale * 10.0f, 2.0f);
         break;
     }
 }
 
-/* Wake path parameters per craft kind (D_mission_overlay_8010AF78, stride 0x1C). */
+/* Shadow parameters per craft kind, for allocateCraftShadow (gWaterCraftShadowParams, stride 0x1C). */
 struct CraftPathDef {
-    f32 unk00; /* 0x00: path unk14; 0 = no path */
-    f32 unk04; /* 0x04: path unk10 */
-    f32 unk08; /* 0x08 */
-    f32 unk0C; /* 0x0C */
-    f32 unk10; /* 0x10: path unk4, scaled */
-    f32 unk14; /* 0x14: path unk18 */
+    f32 unk00; /* 0x00: shadow fadeHeight (0x14); 0 = no shadow */
+    f32 unk04; /* 0x04: shadow lightShift (0x10) */
+    f32 unk08; /* 0x08: shadow halfLength, scaled */
+    f32 unk0C; /* 0x0C: shadow halfWidth, scaled */
+    f32 unk10; /* 0x10: shadow forwardOffset (0x04), scaled */
+    f32 unk14; /* 0x14: shadow alphaScale (0x18) */
     u16 unk18;
-    u16 unk1A; /* 0x1A */
+    u16 unk1A; /* 0x1A: shadow type */
 };
 
 /* Message 4 (draw). */
@@ -695,10 +701,10 @@ struct CraftDrawMsg {
 
 /* Message 5 (hit). */
 struct CraftHitMsg {
-    u16 unk00;                    /* 0x00 */
+    u16 projectileSlot;           /* 0x00 */
     u16 unk02;
     u16 unk04;
-    u16 unk06;                    /* 0x06: damage */
+    u16 damage;                   /* 0x06 */
 };
 
 /* Message 9: the layout after the first word depends on the sub-kind at 0x18. */
@@ -725,355 +731,355 @@ struct CraftSetMsg {
     u8 unk18;                     /* 0x18 */
 };
 
-extern f32 D_mission_overlay_8010AF60[3];
-extern struct CraftPathDef D_mission_overlay_8010AF78[];
-void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
+extern f32 gWaterCraftLodDistances[3];
+extern struct CraftPathDef gWaterCraftShadowParams[];
+void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 f32 sinf(f32);
 
 /* Bobs the craft up and down on the water. An inline: its locals form one stack chunk that the wake
    matrices reuse afterwards. */
 static inline void waterCraftBob(struct CraftActor *ctx, f32 dt) {
-    CraftMat m;
-    f32 off[3];
-    f32 out[3];
+    CraftMat frameMtx;
+    f32 bobOffset[3];
+    f32 worldOffset[3];
 
-    ctx->unk84 += dt * ctx->unk88;
-    if (ctx->unk84 > 1.0f) {
-        ctx->unk84 -= 2.0f;
+    ctx->bobPhase += dt * ctx->bobSpeed;
+    if (ctx->bobPhase > 1.0f) {
+        ctx->bobPhase -= 2.0f;
     }
-    mat34CrossRowsAndCopyPos(&m, ctx, 1.0f);
-    m.m[3][2] = 0.0f;
-    m.m[3][1] = 0.0f;
-    m.m[3][0] = 0.0f;
-    off[2] = 0.0f;
-    off[0] = 0.0f;
-    off[1] = sinf(ctx->unk84 * 3.1415927f) * ctx->unk34->unkA4 * 0.25f;
-    transformVec3ByMat34(&m, off, out);
-    ctx->frame.m[0][0] += out[0];
-    ctx->frame.m[0][1] += out[1];
-    ctx->frame.m[0][2] += out[2];
+    buildMat34FromFrame(&frameMtx, ctx, 1.0f);
+    frameMtx.m[3][2] = 0.0f;
+    frameMtx.m[3][1] = 0.0f;
+    frameMtx.m[3][0] = 0.0f;
+    bobOffset[2] = 0.0f;
+    bobOffset[0] = 0.0f;
+    bobOffset[1] = sinf(ctx->bobPhase * 3.1415927f) * ctx->tmpl->bobAmplitude * 0.25f;
+    transformVec3ByMat34(&frameMtx, bobOffset, worldOffset);
+    ctx->frame.m[0][0] += worldOffset[0];
+    ctx->frame.m[0][1] += worldOffset[1];
+    ctx->frame.m[0][2] += worldOffset[2];
 }
 
-s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
+s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
     struct CraftActor *ctx;
     struct CraftTmpl *tmpl;
     char *meshName;
-    struct D_main_bss_801394E8_type *mesh;
+    struct MeshInstance *mesh;
     char *name;
-    f32 inv;
+    f32 invSize;
     f32 dt;
-    f32 step;
+    f32 recoilStep;
     s32 i;
     s32 j;
-    f32 v[3];
+    f32 trailOffset[3];
 
-    ctx = self->unk04;
+    ctx = self->ctx;
     switch (msg) {
     case 1:
-        tmpl = arg2;
+        tmpl = data;
         meshName = NULL;
         ctx = rs_malloc(0x138, 0);
-        self->unk04 = ctx;
-        ctx->unk34 = tmpl;
+        self->ctx = ctx;
+        ctx->tmpl = tmpl;
         switch (tmpl->type) {
         case 0x3E:
-            ctx->unk99 = 0;
+            ctx->kind = 0;
             meshName = "assault_boat";
             break;
         case 0x40:
-            ctx->unk99 = 1;
+            ctx->kind = 1;
             meshName = "waveskimmer";
             break;
         }
-        ctx->unk30 = walkMeshdef0List(meshName);
+        ctx->mesh = instantiateHobObjectByName(meshName);
         /* Read back through a variable that is also used in message 4: CSE then keeps it as the mesh register
            (v1) and the store goes straight from v0. */
-        mesh = ctx->unk30;
+        mesh = ctx->mesh;
         if (mesh->object_entry->offs.lod_scan[2] == NULL) {
-            mesh->unk04 = &D_mission_overlay_8010AF60[0];
+            mesh->lodDistances = &gWaterCraftLodDistances[0];
         } else {
-            mesh->unk04 = &D_mission_overlay_8010AF60[1];
+            mesh->lodDistances = &gWaterCraftLodDistances[1];
         }
         ctx->frame.m[0][0] = tmpl->pos[0];
         ctx->frame.m[0][1] = tmpl->pos[1];
         ctx->frame.m[0][2] = tmpl->pos[2];
-        composeEulerRotationXYZ(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+        setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
-        inv = 1.0f / ctx->unk30->object_entry->afloat;
-        ctx->unk70 = inv * tmpl->scale[0];
-        initVec4TripletFromArgs(ctx->unk30->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1], inv * tmpl->scale[2]);
-        composeRotationMatrixSlot0(ctx->unk30->meshdef0[0].mtx, tmpl->rot[0]);
-        composeRotationMatrixSlot1(ctx->unk30->meshdef0[0].mtx, tmpl->rot[1]);
-        composeRotationMatrixSlot2(ctx->unk30->meshdef0[0].mtx, tmpl->rot[2]);
-        addVec3At0x24(ctx->unk30->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
-        ctx->unk6C = ctx->unk30->object_entry->afloat_list[2] * ctx->unk70;
-        self->unk08 = ctx;
-        self->unk0C = (u32)ctx->unk30;
-        ctx->unk98 = 0;
-        ctx->unk84 = ((f32)(rand() & 0x7F) - 64.0f) / 64.064064f;
-        ctx->unkFC = 0.0f;
-        ctx->unk88 = 1.0f;
+        invSize = 1.0f / ctx->mesh->object_entry->afloat;
+        ctx->scale = invSize * tmpl->scale[0];
+        buildScaleMat34(ctx->mesh->meshdef0[0].mtx, invSize * tmpl->scale[0], invSize * tmpl->scale[1], invSize * tmpl->scale[2]);
+        rotateMat34X(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+        rotateMat34Y(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+        rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+        translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
+        ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
+        self->frame = ctx;
+        self->mesh = (u32)ctx->mesh;
+        ctx->outOfRange = 0;
+        ctx->bobPhase = ((f32)(rand() & 0x7F) - 64.0f) / 64.064064f;
+        ctx->trailTimer = 0.0f;
+        ctx->bobSpeed = 1.0f;
         for (i = 0; i < 2; i++) {
-            if (D_mission_overlay_8010AFF0[ctx->unk99].unk0[i] != NULL) {
-                ctx->unk3C[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk0[i],
-                                                        (s32 *)&ctx->unk54[i]);
+            if (gWaterCraftTurretDefs[ctx->kind].topNodeNames[i] != NULL) {
+                ctx->topNodes[i] = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, gWaterCraftTurretDefs[ctx->kind].topNodeNames[i],
+                                                        (s32 *)&ctx->topBones[i]);
             } else {
-                ctx->unk3C[i] = NULL;
+                ctx->topNodes[i] = NULL;
             }
-            if (D_mission_overlay_8010AFF0[ctx->unk99].unk8[i] != NULL) {
-                ctx->unk44[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk8[i],
-                                                        (s32 *)&ctx->unk5C[i]);
+            if (gWaterCraftTurretDefs[ctx->kind].barrelNodeNames[i] != NULL) {
+                ctx->barrelNodes[i] = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, gWaterCraftTurretDefs[ctx->kind].barrelNodeNames[i],
+                                                        (s32 *)&ctx->barrelBones[i]);
             } else {
-                ctx->unk44[i] = NULL;
+                ctx->barrelNodes[i] = NULL;
             }
-            if (D_mission_overlay_8010AFF0[ctx->unk99].unk10[i] != NULL) {
-                ctx->unk4C[i] = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, D_mission_overlay_8010AFF0[ctx->unk99].unk10[i],
-                                                        (s32 *)&ctx->unk64[i]);
+            if (gWaterCraftTurretDefs[ctx->kind].recoilNodeNames[i] != NULL) {
+                ctx->recoilNodes[i] = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, gWaterCraftTurretDefs[ctx->kind].recoilNodeNames[i],
+                                                        (s32 *)&ctx->recoilBones[i]);
             } else {
-                ctx->unk4C[i] = NULL;
+                ctx->recoilNodes[i] = NULL;
             }
         }
-        ctx->unk90 = popNpcSlotFromTail(D_main_bss_80139560[14], self);
-        ctx->unk92 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA8 == 1 ? 0x17 : 0x16], self);
-        ctx->unk94 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA8 == 1 ? 7 : 9], self);
-        if (tmpl->unkAC != 0) {
-            ctx->unk96 = popNpcSlotFromTail(D_main_bss_80139560[tmpl->unkA8 == 1 ? 0xD : 0xC], self);
+        ctx->slot0 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
+        ctx->slot1 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0x17 : 0x16], self);
+        ctx->slot2 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
+        if (tmpl->wantsFourthSlot != 0) {
+            ctx->slot3 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
         } else {
-            ctx->unk96 = 0xFFFF;
+            ctx->slot3 = 0xFFFF;
         }
-        createAndInitObject((struct UnkPooledObject **)&ctx->unk38, 0, self, (void *)resetCraftInstanceMotionState, NULL);
-        ctx->unkF8 = 0;
+        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initWaterCraftObject, NULL);
+        ctx->audioOn = 0;
         /* Integer add: a char * add puts the operands of the addu the other way round. */
         name = (char *)(tmpl->nameOffset + (s32)tmpl);
         if (*name != '-') {
-            initActorAsType1(ctx->unk38, getLevelDatItemByName(name), ctx->unkA0, ctx->unk34->unk9C, ctx->unk34->unk94,
-                             ctx->unk34->unk98, 0.0f);
-            updateObjectFlags110(ctx->unk38, 0x14, 0);
-            setType1ActorField40(ctx->unk38, ctx->unk34->unkA0);
-            switch (ctx->unk99) {
+            initActorAsType1(ctx->obj, getLevelDatItemByName(name), ctx->unkA0, ctx->tmpl->unk9C, ctx->tmpl->unk94,
+                             ctx->tmpl->unk98, 0.0f);
+            updateActorFlags(ctx->obj, 0x14, 0);
+            setType1ActorHeightOffset(ctx->obj, ctx->tmpl->unkA0);
+            switch (ctx->kind) {
             case 0:
-                ctx->unkF8 = 1;
+                ctx->audioOn = 1;
                 ctx->unkF9 = 0x78;
-                play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1, 0x78, 0);
+                sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1, 0x78, 0);
                 break;
             case 1:
-                ctx->unkF8 = 1;
+                ctx->audioOn = 1;
                 ctx->unkF9 = 0x78;
-                play3DSoundEventVariant((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1, 0x78, 0);
+                sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1, 0x78, 0);
                 break;
             }
         }
-        if (D_mission_overlay_8010AF78[ctx->unk99].unk00 != 0.0f) {
-            ctx->unk8C = allocateAndInitCraftNpcContext(D_mission_overlay_8010AF78[ctx->unk99].unk0C * ctx->unk70,
-                                                        D_mission_overlay_8010AF78[ctx->unk99].unk08 * ctx->unk70,
-                                                        D_mission_overlay_8010AF78[ctx->unk99].unk1A);
-            ctx->unk8C->unk14 = D_mission_overlay_8010AF78[ctx->unk99].unk00;
-            ctx->unk8C->unk4 = D_mission_overlay_8010AF78[ctx->unk99].unk10 * ctx->unk70;
-            ctx->unk8C->unk10 = D_mission_overlay_8010AF78[ctx->unk99].unk04;
-            ctx->unk8C->unk18 = D_mission_overlay_8010AF78[ctx->unk99].unk14;
+        if (gWaterCraftShadowParams[ctx->kind].unk00 != 0.0f) {
+            ctx->shadow = allocateCraftShadow(gWaterCraftShadowParams[ctx->kind].unk0C * ctx->scale,
+                                                        gWaterCraftShadowParams[ctx->kind].unk08 * ctx->scale,
+                                                        gWaterCraftShadowParams[ctx->kind].unk1A);
+            ctx->shadow->fadeHeight = gWaterCraftShadowParams[ctx->kind].unk00;
+            ctx->shadow->forwardOffset = gWaterCraftShadowParams[ctx->kind].unk10 * ctx->scale;
+            ctx->shadow->lightShift = gWaterCraftShadowParams[ctx->kind].unk04;
+            ctx->shadow->alphaScale = gWaterCraftShadowParams[ctx->kind].unk14;
         } else {
-            ctx->unk8C = NULL;
+            ctx->shadow = NULL;
         }
-        dispatchDatSubtypeByRandomIndex(&ctx->dat, (void *)ctx->unk30);
+        createMeshGlows(&ctx->dat, (void *)ctx->mesh);
         return 1;
     case 2:
-        if (ctx->unkF8 == 1) {
-            ctx->unkF8 = 0;
-            factor5RemoveListNode((void *)ctx->audio);
+        if (ctx->audioOn == 1) {
+            ctx->audioOn = 0;
+            sndRemoveEmitter((void *)ctx->audio);
         }
-        if (ctx->unk8C != NULL) {
-            rs_free(ctx->unk8C);
+        if (ctx->shadow != NULL) {
+            rs_free(ctx->shadow);
         }
-        initActorRenderDescriptorIfUninit(ctx->unk38, getNpcCurrentHealth(ctx->unk38) < 1, (void *)ctx->unk34, 0,
-                                          &ctx->unk34->objective);
-        clearPendingAndDestroyChildNpc(&ctx->unk38);
-        walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->unk30);
-        releaseMeshAsset(ctx->unk30);
+        initActorRenderDescriptorIfUninit(ctx->obj, getNpcCurrentHealth(ctx->obj) < 1, (void *)ctx->tmpl, 0,
+                                          &ctx->tmpl->objective);
+        clearPendingAndDestroyChildNpc(&ctx->obj);
+        releaseMeshGlows(&ctx->dat, ctx->mesh);
+        releaseMeshInstance(ctx->mesh);
         return 1;
     case 3:
-        dt = *(f32 *)arg2;
-        step = dt * 4.0f;
+        dt = *(f32 *)data;
+        recoilStep = dt * 4.0f;
         for (j = 0; j < 2; j++) {
-            if (ctx->unkA4[j] < 1.0f) {
-                ctx->unkA4[j] += step;
-                if (ctx->unkA4[j] > 1.0f) {
-                    ctx->unkA4[j] = 1.0f;
-                    ctx->unkAC[j] = 0.0f;
-                } else if (ctx->unkA4[j] < 0.2f) {
-                    ctx->unkAC[j] = ctx->unkA4[j] * 5.0f;
+            if (ctx->recoilTimer[j] < 1.0f) {
+                ctx->recoilTimer[j] += recoilStep;
+                if (ctx->recoilTimer[j] > 1.0f) {
+                    ctx->recoilTimer[j] = 1.0f;
+                    ctx->recoilOffset[j] = 0.0f;
+                } else if (ctx->recoilTimer[j] < 0.2f) {
+                    ctx->recoilOffset[j] = ctx->recoilTimer[j] * 5.0f;
                 } else {
-                    ctx->unkAC[j] = 1.0f - (ctx->unkA4[j] - 0.2f) * 1.25f;
+                    ctx->recoilOffset[j] = 1.0f - (ctx->recoilTimer[j] - 0.2f) * 1.25f;
                 }
             }
         }
-        switch (ctx->unk9A) {
+        switch (ctx->state) {
         case 0:
-            ctx->unk9A = 1;
+            ctx->state = 1;
         case 1:
-            func_mission_overlay_800AA6D0((void *)ctx, dt, ctx->unk34->unk34);
-            dispatchEffectByActorType(ctx->unk38, dt);
+            checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->unk34);
+            dispatchEffectByActorType(ctx->obj, dt);
             waterCraftBob(ctx, dt);
-            tickStructureWithDestructionAndChildren(ctx, dt);
-            switch (ctx->unk99) {
+            poseWaterCraftTurrets(ctx, dt);
+            switch (ctx->kind) {
             case 0:
-                func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
-                tickCraftSplineOrientationVariant(ctx, dt);
-                transformCraftAnchorsApplySubFx2(ctx, dt);
-                ctx->unkFC -= dt;
-                if (ctx->unkFC <= 0.0f) {
-                    if (gCurrentLevel == 3 && gGameSettings.unk23 == 0) {
-                        ctx->unkFC = 0.2f;
+                updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
+                aimWaterCraftTurrets(ctx, dt);
+                fireWaterCraftTurretsWhenAimed(ctx, dt);
+                ctx->trailTimer -= dt;
+                if (ctx->trailTimer <= 0.0f) {
+                    if (gCurrentLevel == 3 && gGameSettings.expansionPakPresent == 0) {
+                        ctx->trailTimer = 0.2f;
                     } else {
-                        ctx->unkFC = 0.1f;
+                        ctx->trailTimer = 0.1f;
                     }
-                    v[0] = 0.0f;
-                    v[1] = 0.0f;
-                    v[2] = ctx->unk70 / 0.05f * -0.7f;
-                    spawnSpeedGatedTrailEffect(self->unk16, ctx, ctx->unk70 / 0.05f * 0.5f, 8.0f, 50.0f, 1.0f, 0.6f,
-                                               (s32)v, ctx->unk70 / 0.05f * 0.8f);
+                    trailOffset[0] = 0.0f;
+                    trailOffset[1] = 0.0f;
+                    trailOffset[2] = ctx->scale / 0.05f * -0.7f;
+                    spawnSpeedGatedTrailEffect(self->slot, ctx, ctx->scale / 0.05f * 0.5f, 8.0f, 50.0f, 1.0f, 0.6f,
+                                               (s32)trailOffset, ctx->scale / 0.05f * 0.8f);
                 }
                 break;
             case 1:
-                func_mission_overlay_800EFDE0((struct UnkLosActor *)ctx->unk38, ctx->unk34->unkB0, ctx->unk34->unkB4, dt);
-                tickCraftSplineOrientationVariant(ctx, dt);
-                transformCraftAnchorsApplySubFx2(ctx, dt);
-                ctx->unkFC -= dt;
-                if (ctx->unkFC <= 0.0f) {
+                updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
+                aimWaterCraftTurrets(ctx, dt);
+                fireWaterCraftTurretsWhenAimed(ctx, dt);
+                ctx->trailTimer -= dt;
+                if (ctx->trailTimer <= 0.0f) {
                     union CraftFrame m;
                     union CraftFrame m1;
                     Mat4x3 extra;
 
-                    ctx->unkFC = 0.1f;
-                    lookupHmtTextureByName(ctx->unk30, "wk1", 0, m.m[0], extra, 0);
-                    lookupHmtTextureByName(ctx->unk30, "wk1", 1, m1.m[0], extra, 1);
+                    ctx->trailTimer = 0.1f;
+                    computeAttachPointTransform(ctx->mesh, "wk1", 0, m.m[0], extra, 0);
+                    computeAttachPointTransform(ctx->mesh, "wk1", 1, m1.m[0], extra, 1);
                     m.row[3] = ctx->frame.row[3];
                     m1.row[3] = ctx->frame.row[3];
                     m.m[0][1] -= 0.1f;
                     m1.m[0][1] -= 0.1f;
-                    v[0] = ctx->unk70 / 0.0375f * -1.52f;
-                    v[1] = -0.1f;
-                    v[2] = ctx->unk70 / 0.0375f * -0.8f;
-                    spawnSpeedGatedTrailEffect(self->unk16, &m, ctx->unk70 / 0.0375f * 0.35f, 12.0f, 50.0f, 1.0f, 0.6f,
-                                               (s32)v, ctx->unk70 / 0.0375f * 0.8f);
-                    v[0] = ctx->unk70 / 0.0375f * 1.52f;
-                    v[1] = -0.1f;
-                    v[2] = ctx->unk70 / 0.0375f * -0.8f;
-                    spawnSpeedGatedTrailEffect(self->unk16, &m1, ctx->unk70 / 0.0375f * 0.35f, 12.0f, 50.0f, 1.0f, 0.6f,
-                                               (s32)v, ctx->unk70 / 0.0375f * 0.8f);
+                    trailOffset[0] = ctx->scale / 0.0375f * -1.52f;
+                    trailOffset[1] = -0.1f;
+                    trailOffset[2] = ctx->scale / 0.0375f * -0.8f;
+                    spawnSpeedGatedTrailEffect(self->slot, &m, ctx->scale / 0.0375f * 0.35f, 12.0f, 50.0f, 1.0f, 0.6f,
+                                               (s32)trailOffset, ctx->scale / 0.0375f * 0.8f);
+                    trailOffset[0] = ctx->scale / 0.0375f * 1.52f;
+                    trailOffset[1] = -0.1f;
+                    trailOffset[2] = ctx->scale / 0.0375f * -0.8f;
+                    spawnSpeedGatedTrailEffect(self->slot, &m1, ctx->scale / 0.0375f * 0.35f, 12.0f, 50.0f, 1.0f, 0.6f,
+                                               (s32)trailOffset, ctx->scale / 0.0375f * 0.8f);
                 }
                 break;
             }
             break;
         case 2:
             npcWaterCraftHandleDestruction(ctx);
-            destroyNpcSlotByIndex(self->unk16);
+            destroyNpcSlotByIndex(self->slot);
             return 1;
         }
-        if (ctx->unk34->unk88 == 0 || isNpcWithinActiveReferenceRange(ctx->frame.m[0]) != 0) {
-            ctx->unk98 = 0;
-        } else if (++ctx->unk98 >= 0x15) {
-            destroyNpcSlotByIndex(self->unk16);
+        if (ctx->tmpl->despawnWhenFar == 0 || isNpcWithinActiveReferenceRange(ctx->frame.m[0]) != 0) {
+            ctx->outOfRange = 0;
+        } else if (++ctx->outOfRange >= 0x15) {
+            destroyNpcSlotByIndex(self->slot);
             return 1;
         }
-        destroyObjectOwnedNpcSlot(ctx->unk38);
-        if (ctx->dat.unk00 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat(&ctx->dat, ctx->unk30, *(f32 *)arg2);
+        destroyObjectOwnedNpcSlot(ctx->obj);
+        if (ctx->dat.glowType != 0xFF) {
+            advanceMeshGlowBlink(&ctx->dat, ctx->mesh, *(f32 *)data);
         }
         return 1;
     case 4:
         {
-            struct CraftDrawMsg *draw = arg2;
+            struct CraftDrawMsg *draw = data;
 
-            if (ctx->unkF8 != 0) {
-                updateActive3DAudioSource((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], ctx->unkF9);
+            if (ctx->audioOn != 0) {
+                sndUpdateEmitter((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], ctx->unkF9);
             }
-            mesh = ctx->unk30; /* see message 1 */
-            if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, mesh, ctx->frame.m[0], ctx->unk6C) != 0 &&
-                ctx->dat.unk00 != 0xFF) {
-                walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->unk30, arg2);
+            mesh = ctx->mesh; /* see message 1 */
+            if (submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)data, mesh, ctx->frame.m[0], ctx->radius) != 0 &&
+                ctx->dat.glowType != 0xFF) {
+                queueMeshGlowsForDraw(&ctx->dat, (void *)ctx->mesh, data);
             }
-            if (ctx->unk8C != NULL) {
-                advanceNpcOnCurvedPath(draw->nodes, draw->render, &ctx->frame.basis, ctx->unk8C);
+            if (ctx->shadow != NULL) {
+                updateCraftShadow(draw->nodes, draw->render, &ctx->frame.basis, ctx->shadow);
             }
         }
         return 1;
     case 5:
         {
-            struct CraftHitMsg *hit = arg2;
+            struct CraftHitMsg *hit = data;
 
-            if (getNpcCurrentHealth(ctx->unk38) > 0) {
-                extrapolateNpcPositionForCurrentMode(arg2);
-                switch (ctx->unk99) {
+            if (getNpcCurrentHealth(ctx->obj) > 0) {
+                extrapolateNpcPositionForCurrentMode(data);
+                switch (ctx->kind) {
                 case 0:
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
                     break;
                 case 1:
-                    play3DSoundEvent(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.4f, 0, 0x2A, 0x7D, 0x50);
+                    sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.4f, 0, 0x2A, 0x7D, 0x50);
                     break;
                 }
-                if (getObjectDetailLevel(ctx->unk38) == 1 && D_main_bss_80130B39 == 0) {
+                if (getObjectDetailLevel(ctx->obj) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
                 }
-                if (dealDamageToNpc(ctx->unk38, hit->unk06) <= 0) {
-                    ctx->unk9A = 2;
-                    unregisterAndFreeNpcSlot(ctx->unk90, self);
-                    if (ctx->unk96 != 0xFFFF) {
-                        unregisterAndFreeNpcSlot(ctx->unk96, self);
+                if (dealDamageToNpc(ctx->obj, hit->damage) <= 0) {
+                    ctx->state = 2;
+                    unregisterAndFreeNpcSlot(ctx->slot0, self);
+                    if (ctx->slot3 != 0xFFFF) {
+                        unregisterAndFreeNpcSlot(ctx->slot3, self);
                     }
                     {
-                        struct CraftTmpl *t = ctx->unk34;
+                        struct CraftTmpl *t = ctx->tmpl;
                         datItemSetObjectiveBooleanCount(t->objective.v[2], t->objective.v[3], t->objective.v[0],
-                                                        t->objective.v[1], t->objective.v[4], ctx->unk34->objective.v[5]);
+                                                        t->objective.v[1], t->objective.v[4], ctx->tmpl->objective.v[5]);
                     }
                     tallyMidDetailObject(self);
-                    clearPendingChildNpc(ctx->unk38);
+                    clearPendingChildNpc(ctx->obj);
                     setObjectFlagBit4((void *)self);
-                    if (ctx->unkF8 == 1) {
-                        ctx->unkF8 = 0;
-                        factor5RemoveListNode((void *)ctx->audio);
+                    if (ctx->audioOn == 1) {
+                        ctx->audioOn = 0;
+                        sndRemoveEmitter((void *)ctx->audio);
                     }
                 }
             }
-            if (hit->unk00 != 0xFFFF) {
-                destroyNpcSlotByIndex(hit->unk00);
+            if (hit->projectileSlot != 0xFFFF) {
+                destroyNpcSlotByIndex(hit->projectileSlot);
             }
         }
         return 1;
     case 9:
         {
-            struct CraftSetMsg *set = arg2;
+            struct CraftSetMsg *set = data;
 
             switch (set->unk18) {
             case 1:
-                setType1ActorParams(ctx->unk38, set->unk00.asFloat, set->unk08.b.unk09, set->unk08.b.unk0A,
+                setType1ActorParams(ctx->obj, set->unk00.asFloat, set->unk08.b.unk09, set->unk08.b.unk0A,
                                     set->unk08.b.unk08, set->unk04.asInt);
                 return 1;
             case 5:
-                updateType1AnimRamp(ctx->unk38, set->unk04.asFloat, set->unk08.asFloat, set->unk0C, set->unk10);
+                updateType1AnimRamp(ctx->obj, set->unk04.asFloat, set->unk08.asFloat, set->unk0C, set->unk10);
                 return 1;
             case 2: /* no-op cases: five labels make gcc emit the target's jump table */
             case 3:
                 break;
             case 8:
-                if (getNpcCurrentHealth(ctx->unk38) > 0) {
-                    unregisterAndFreeNpcSlot(ctx->unk92, self);
-                    ctx->unk92 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
-                    unregisterAndFreeNpcSlot(ctx->unk94, self);
-                    ctx->unk94 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 7 : 9], self);
-                    if (ctx->unk96 != 0xFFFF) {
-                        unregisterAndFreeNpcSlot(ctx->unk96, self);
-                        if (ctx->unk34->unkAC != 0) {
-                            ctx->unk96 = popNpcSlotFromTail(D_main_bss_80139560[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                if (getNpcCurrentHealth(ctx->obj) > 0) {
+                    unregisterAndFreeNpcSlot(ctx->slot1, self);
+                    ctx->slot1 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    unregisterAndFreeNpcSlot(ctx->slot2, self);
+                    ctx->slot2 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
+                    if (ctx->slot3 != 0xFFFF) {
+                        unregisterAndFreeNpcSlot(ctx->slot3, self);
+                        if (ctx->tmpl->wantsFourthSlot != 0) {
+                            ctx->slot3 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
-                    setObjectDetailLevel(ctx->unk38, set->unk00.asInt);
+                    setObjectDetailLevel(ctx->obj, set->unk00.asInt);
                 }
                 return 1;
             }
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive(self, arg2);
+        dispatchSlotAction5IfActive(self, data);
         break;
     }
     return 1;

@@ -17,19 +17,19 @@ the file's own settings (gcc 2.8.1 `-O2`). Only `fake_func_8006F4AC` is still `I
   `(struct GameSettings *)(D_main_bss_80130B47 - 7)`. Using `gGameSettings` directly gives the same instructions,
   but `check_func.py` reports the relocation name as a difference.
 - The same name-only difference needed `D_main_bss_8013A5D4` (`gSaveDataBody.accounts`), `D_main_bss_8013A669`
-  (`gSaveDataBody.unkA3[6]`), `D_main_bss_80130B4C` (`gGameSettings.unlockAndSettingsFlags[0]`) and
-  `D_main_bss_80130B18` (`gMissionState.activeUnlockFlags`).
+  (`gSaveDataBody.unkA3[6]`), `gGameSettingsFlags0` (`gGameSettings.unlockAndSettingsFlags[0]`) and
+  `gMissionStateActiveUnlockFlags` (`gMissionState.activeUnlockFlags`).
 - `applyAccountUnlocksToSettings`: their `u32` counter truncated with `(u8)` at each use, and a `u8 idx` copy in the
   second loop.
 - `runIdleFramesAndLoadSaveData`: their `goto`s reduced to one `goto reset` into the `if` branch. A single
-  `a == 1 || !b() || c()` condition lays the blocks out differently (score 13). `isControllerStickReady` needs a
+  `a == 1 || !b() || c()` condition lays the blocks out differently (score 13). `isControllerConnected` needs a
   `(u8)` cast.
 - The rodata (two strings, three floats) comes from the C literals. `generateUnlockString` owns its two format strings.
 
 ### Local declarations added
 `struct SaveCheatHashView`, `struct IdleCameraArgs` (0x5C; `Mat4x3` at 0x2C), the `D_main_bss_*` externs, and
-prototypes for `sprintf`, `saveLoadDispatcher` (previously implicit), `initSaveData`, `rs_free`,
-`setFrameLevelStateBytes`, `setupCameraMatrices` and a few functions of this file.
+prototypes for `sprintf`, `writeSaveRecord` (previously implicit), `initSaveData`, `rs_free`,
+`setClearColor`, `setupCameraMatrices` and a few functions of this file.
 
 ### Header fixes that would help (not made)
 - `include/save.h`: `unkAC` should be `u32`. That would remove `SaveCheatHashView` and the `*(u32 *)` casts

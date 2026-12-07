@@ -4,8 +4,8 @@
 
 Compiler: Makefile default. Final: OBJECT MATCH, 10 functions in C, none left in asm.
 
-- loadSongAssetByName (88): MATCH with only name/type translation.
+- loadSongFileById (88): MATCH with only name/type translation.
 - loadSndFiles (66): MATCH. A plain `-1` in the loop gives the two `li` instructions in the wrong order (score 2);
   a named local `none = -1` fixes it. A `for` loop is enough (their version used `do`/`while`).
 - Added includes main/asset_dma_manifest.h, main/lookup_tables_asset_load.h, main/game_settings_save.h; moved the local `UnkAudioChannelEntry` type and a few
-  externs to the top. Local externs: D_main_bss_80138920 (OSId), D_main_bss_80137CFC (s32), sprintf.
+  externs to the top. Local externs: gMainLoopWorkerId (OSId), gDataManifestSlot (s32), sprintf.

@@ -1,117 +1,127 @@
+// MusyX sound-group stack (the group part of MusyX s_data.c). sndPushGroup finds a group in proj_SND and
+// registers its macros, samples, curves, keymaps and layers (pool_SND / sdir_SND / samp_SND) and, for an SFX
+// group (type 1), its FX table; sndPopGroup removes the top group again. seqPlaySong / sndSeqPlay find a song
+// group on the stack and its MIDI setup, then start the song with seqStartPlay (song_sequencer.c).
+// Entry points: dataInitStack, sndPushGroup, sndPopGroup, sndSeqPlay, seqPlaySong.
 #include "common.h"
 
 #include "main/snd_file_parsing.h"
 #include "main/musyx_synth.h"
 
-extern s16 D_main_bss_80152A10;
+extern s16 gSndGroupStackDepth;
 
-void resetSongSubsystemCounter(void) {
-    D_main_bss_80152A10 = 0;
+void dataInitStack(void) {
+    gSndGroupStackDepth = 0;
 }
 
 
-u8 *relocateSndPointer(u8 *);
+u8 *hwTransAddr(u8 *);
 
-static inline u8 *findSndChunkById(u8 *p, u16 id) {
-    while (*(s32 *)p != -1) {
-        if (*(u16 *)(p + 4) == id) {
-            return p;
+// Walks a pool_SND section (size-prefixed chunks, -1 ends it) for the chunk with this id (MusyX GetPoolAddr).
+static inline u8 *findPoolChunkById(u8 *chunk, u16 id) {
+    while (*(s32 *)chunk != -1) {
+        if (*(u16 *)(chunk + 4) == id) {
+            return chunk;
         }
-        p += *(s32 *)p;
+        chunk += *(s32 *)chunk;
     }
     return NULL;
 }
 
-inline void bindMacroIdsToSoundGroup(u16 *arg0, u8 *arg1) {
+inline void InsertCurves(u16 *ref, u8 *pool) {
     u8 *chunk;
 
-    while (*arg0 != 0xFFFF) {
-        chunk = findSndChunkById(arg1 + *(s32 *)(arg1 + 4), *arg0);
+    while (*ref != 0xFFFF) {
+        chunk = findPoolChunkById(pool + *(s32 *)(pool + 4), *ref);
         if (chunk != NULL) {
-            factor5SecondSortedTableInsertValue(*arg0, (s32)(chunk + 8));
+            dataInsertCurve(*ref, (s32)(chunk + 8));
         }
-        arg0++;
+        ref++;
     }
 }
 
-inline void registerSndMacroTable(u16 *arg0, u8 *arg1) {
+inline void InsertKeymaps(u16 *ref, u8 *pool) {
     u8 *chunk;
 
-    while (*arg0 != 0xFFFF) {
-        chunk = findSndChunkById(arg1 + *(s32 *)(arg1 + 8), *arg0);
+    while (*ref != 0xFFFF) {
+        chunk = findPoolChunkById(pool + *(s32 *)(pool + 8), *ref);
         if (chunk != NULL) {
-            factor5SortedTableInsertValue(*arg0, (s32)(chunk + 8));
+            dataInsertKeymap(*ref, (s32)(chunk + 8));
         }
-        arg0++;
+        ref++;
     }
 }
 
-inline void registerSndCurveTable(u16 *arg0, u8 *arg1) {
+inline void InsertLayers(u16 *ref, u8 *pool) {
     u8 *chunk;
 
-    while (*arg0 != 0xFFFF) {
-        chunk = findSndChunkById(arg1 + *(s32 *)(arg1 + 0xC), *arg0);
+    while (*ref != 0xFFFF) {
+        chunk = findPoolChunkById(pool + *(s32 *)(pool + 0xC), *ref);
         if (chunk != NULL) {
-            factor5SortedTableInsertTaggedValue(*arg0, (s32)(chunk + 0xC), *(u16 *)(chunk + 0xA));
+            dataInsertLayer(*ref, (s32)(chunk + 0xC), *(u16 *)(chunk + 0xA));
         }
-        arg0++;
+        ref++;
     }
 }
 
-static inline u8 *findSndSampleById(u8 *table, u16 id, s32 *out, u8 *base) {
-    while (*(u16 *)table != 0xFFFF) {
-        if (*(u16 *)table == id) {
-            *out = (s32)(base + *(s32 *)(table + 4));
-            return table + 8;
+// Walks sdir_SND (0x18-byte entries, id 0xFFFF ends it); *sampleAddr gets the entry's sample offset added to samples.
+static inline u8 *findSdirEntryById(u8 *sdir, u16 id, s32 *sampleAddr, u8 *samples) {
+    while (*(u16 *)sdir != 0xFFFF) {
+        if (*(u16 *)sdir == id) {
+            *sampleAddr = (s32)(samples + *(s32 *)(sdir + 4));
+            return sdir + 8;
         }
-        table += 0x18;
+        sdir += 0x18;
     }
     return NULL;
 }
 
-inline void registerSndSampleTable(u16 *arg0, u8 *arg1, u8 *arg2) {
+inline void InsertSamples(u16 *ref, u8 *samples, u8 *sdir) {
     u8 *entry;
     s32 addr;
 
-    arg1 = relocateSndPointer(arg1);
-    while (*arg0 != 0xFFFF) {
-        entry = findSndSampleById(arg2, *arg0, &addr, arg1);
+    samples = hwTransAddr(samples);
+    while (*ref != 0xFFFF) {
+        entry = findSdirEntryById(sdir, *ref, &addr, samples);
         if (entry != NULL) {
-            factor5SortedTableInsertWidePair(*arg0, (s32)entry, addr);
+            dataInsertSDir(*ref, (s32)entry, addr);
         }
-        arg0++;
+        ref++;
     }
 }
 
-struct UnkSndMidiSetupEntry {
-    u16 unk0;
-    u16 unk2;
-    u8 unk4;
-    u8 unk5;
-    u8 unk6;
-    u8 unk7;
-    u8 unk8;
+// MusyX FX_TAB, padded to 0xC bytes.
+struct SndFxTabEntry {
+    u16 id;
+    u16 macro;
+    u8 maxVoices;
+    u8 priority;
+    u8 volume;
+    u8 panning;
+    u8 key;
     u8 pad9[3];
 };
 
-struct UnkSndMidiSetupTable {
+// MusyX FX_DATA: the FX table of an SFX group.
+struct SndFxData {
     u16 count;
     u8 pad2[2];
-    struct UnkSndMidiSetupEntry entries[1];
+    struct SndFxTabEntry entries[1];
 };
 
 
-inline void applySndMidiSetupRecords(struct UnkSndMidiSetupTable *arg0) {
+inline void InsertFXTab(struct SndFxData *fxData) {
     s32 i;
 
-    for (i = 0; i < arg0->count; i++) {
-        factor5SortedTableInsertVoiceRecord(arg0->entries[i].unk0, arg0->entries[i].unk2, arg0->entries[i].unk7,
-                                            arg0->entries[i].unk6, arg0->entries[i].unk5, arg0->entries[i].unk4,
-                                            arg0->entries[i].unk8);
+    for (i = 0; i < fxData->count; i++) {
+        dataInsertFX(fxData->entries[i].id, fxData->entries[i].macro, fxData->entries[i].panning,
+                                            fxData->entries[i].volume, fxData->entries[i].priority, fxData->entries[i].maxVoices,
+                                            fxData->entries[i].key);
     }
 }
 
-struct UnkSndMidiSetupRecord {
+// The same FX table seen as 0xC-byte records: record i's id is entries[i].id.
+struct SndFxRemoveView {
     u16 count;
     u8 pad2[2];
     u16 id;
@@ -119,107 +129,107 @@ struct UnkSndMidiSetupRecord {
 };
 
 
-inline void releaseSndMidiSetupRecords(struct UnkSndMidiSetupRecord *arg0) {
+inline void RemoveFXTab(struct SndFxRemoveView *fxData) {
     s32 i;
 
-    for (i = 0; i < arg0->count; i++) {
-        factor5SortedTableRemoveVoiceRecord(arg0[i].id);
+    for (i = 0; i < fxData->count; i++) {
+        dataRemoveFX(fxData[i].id);
     }
 }
 
 /* a one-member struct: indexing a plain pointer array strength-reduces differently */
-extern struct SndGroupSlot { u8 *data; } D_main_bss_801529D0[];
+extern struct SndGroupSlot { u8 *data; } gSndGroupStack[];
 
-static inline void insertSndBucketedEntries(u16 *ids, u8 *base) {
+static inline void InsertMacros(u16 *ref, u8 *pool) {
     u8 *chunk;
 
-    while (*ids != 0xFFFF) {
-        chunk = findSndChunkById(base + *(s32 *)base, *ids);
+    while (*ref != 0xFFFF) {
+        chunk = findPoolChunkById(pool + *(s32 *)pool, *ref);
         if (chunk != NULL) {
-            factor5BucketedTableInsertEntry(*ids, (s32)(chunk + 8));
+            dataInsertMacro(*ref, (s32)(chunk + 8));
         }
-        ids++;
+        ref++;
     }
 }
 
-s32 parseSndFiles(u8 *arg0, u16 id, u8 *arg2, u8 *arg3, u8 *base) {
-    u8 *p;
+s32 sndPushGroup(u8 *prjData, u16 gid, u8 *samples, u8 *sdir, u8 *pool) {
+    u8 *group;
 
     if (gMusyXActiveFlag != 0) {
-        p = arg0;
-        while (*(s32 *)p != -1) {
-            if (*(u16 *)(p + 4) == id) {
-                D_main_bss_801529D0[D_main_bss_80152A10].data = p;
-                insertSndBucketedEntries((u16 *)(*(s32 *)(p + 8) + (s32)p + 8), base);
-                registerSndSampleTable((u16 *)(*(s32 *)(p + 0xC) + (s32)p + 8), arg2, arg3);
-                bindMacroIdsToSoundGroup((u16 *)(*(s32 *)(p + 0x10) + (s32)p + 8), base);
-                registerSndMacroTable((u16 *)(*(s32 *)(p + 0x14) + (s32)p + 8), base);
-                registerSndCurveTable((u16 *)(*(s32 *)(p + 0x18) + (s32)p + 8), base);
-                if (*(u16 *)(p + 6) == 1) {
-                    applySndMidiSetupRecords((struct UnkSndMidiSetupTable *)(*(s32 *)(p + 0x1C) + (s32)p + 8));
+        group = prjData;
+        while (*(s32 *)group != -1) {
+            if (*(u16 *)(group + 4) == gid) {
+                gSndGroupStack[gSndGroupStackDepth].data = group;
+                InsertMacros((u16 *)(*(s32 *)(group + 8) + (s32)group + 8), pool);
+                InsertSamples((u16 *)(*(s32 *)(group + 0xC) + (s32)group + 8), samples, sdir);
+                InsertCurves((u16 *)(*(s32 *)(group + 0x10) + (s32)group + 8), pool);
+                InsertKeymaps((u16 *)(*(s32 *)(group + 0x14) + (s32)group + 8), pool);
+                InsertLayers((u16 *)(*(s32 *)(group + 0x18) + (s32)group + 8), pool);
+                if (*(u16 *)(group + 6) == 1) {
+                    InsertFXTab((struct SndFxData *)(*(s32 *)(group + 0x1C) + (s32)group + 8));
                 }
-                D_main_bss_80152A10++;
+                gSndGroupStackDepth++;
                 return 1;
             }
-            p += *(s32 *)p;
+            group += *(s32 *)group;
         }
     }
     return 0;
 }
 
 
-static inline void removeSndBucketedEntries(u16 *ids) {
-    while (*ids != 0xFFFF) {
-        factor5BucketedTableRemoveEntry(*ids);
-        ids++;
+static inline void RemoveMacros(u16 *ref) {
+    while (*ref != 0xFFFF) {
+        dataRemoveMacro(*ref);
+        ref++;
     }
 }
 
-static inline void removeSndSampleEntries(u16 *ids) {
-    while (*ids != 0xFFFF) {
-        factor5SortedTableRemoveWidePair(*ids);
-        ids++;
+static inline void RemoveSamples(u16 *ref) {
+    while (*ref != 0xFFFF) {
+        dataRemoveSDir(*ref);
+        ref++;
     }
 }
 
-static inline void removeSndMacroIdBindings(u16 *ids) {
-    while (*ids != 0xFFFF) {
-        factor5SecondSortedTableRemoveValue(*ids);
-        ids++;
+static inline void RemoveCurves(u16 *ref) {
+    while (*ref != 0xFFFF) {
+        dataRemoveCurve(*ref);
+        ref++;
     }
 }
 
-static inline void removeSndMacroEntries(u16 *ids) {
-    while (*ids != 0xFFFF) {
-        factor5SortedTableRemoveValue(*ids);
-        ids++;
+static inline void RemoveKeymaps(u16 *ref) {
+    while (*ref != 0xFFFF) {
+        dataRemoveKeymap(*ref);
+        ref++;
     }
 }
 
-static inline void removeSndCurveEntries(u16 *ids) {
-    while (*ids != 0xFFFF) {
-        factor5SortedTableRemoveTaggedValue(*ids);
-        ids++;
+static inline void RemoveLayers(u16 *ref) {
+    while (*ref != 0xFFFF) {
+        dataRemoveLayer(*ref);
+        ref++;
     }
 }
 
-s32 unloadLastSndFileGroup(void) {
-    u8 *e;
-    s16 n;
-    s32 offset;
+s32 sndPopGroup(void) {
+    u8 *group;
+    s16 depth;
+    s32 macroOff;
 
-    if (gMusyXActiveFlag != 0 && D_main_bss_80152A10 != 0) {
-        n = D_main_bss_80152A10 - 1;
-        e = D_main_bss_801529D0[n].data;
-        offset = *(s32 *)(e + 8);
-        D_main_bss_80152A10 = n;
-        removeSndBucketedEntries((u16 *)(offset + (s32)e + 8));
-        removeSndSampleEntries((u16 *)(*(s32 *)(e + 0xC) + (s32)e + 8));
-        removeSndMacroIdBindings((u16 *)(*(s32 *)(e + 0x10) + (s32)e + 8));
-        removeSndMacroEntries((u16 *)(*(s32 *)(e + 0x14) + (s32)e + 8));
-        removeSndCurveEntries((u16 *)(*(s32 *)(e + 0x18) + (s32)e + 8));
-        if (*(u16 *)(e + 6) == 1) {
-            releaseSndMidiSetupRecords((struct UnkSndMidiSetupRecord *)(*(s32 *)(e + 0x1C) + (s32)e + 8));
+    if (gMusyXActiveFlag != 0 && gSndGroupStackDepth != 0) {
+        depth = gSndGroupStackDepth - 1;
+        group = gSndGroupStack[depth].data;
+        macroOff = *(s32 *)(group + 8);
+        gSndGroupStackDepth = depth;
+        RemoveMacros((u16 *)(macroOff + (s32)group + 8));
+        RemoveSamples((u16 *)(*(s32 *)(group + 0xC) + (s32)group + 8));
+        RemoveCurves((u16 *)(*(s32 *)(group + 0x10) + (s32)group + 8));
+        RemoveKeymaps((u16 *)(*(s32 *)(group + 0x14) + (s32)group + 8));
+        RemoveLayers((u16 *)(*(s32 *)(group + 0x18) + (s32)group + 8));
+        if (*(u16 *)(group + 6) == 1) {
+            RemoveFXTab((struct SndFxRemoveView *)(*(s32 *)(group + 0x1C) + (s32)group + 8));
         }
         return 1;
     }
@@ -232,42 +242,42 @@ s32 returnZeroAudioStub(void) {
 
 struct SNG_file_header;
 struct SongStartOpts;
-s32 startSongSequence(u8 *, u8 *, u8 *, struct SNG_file_header *, struct SongStartOpts *);
-void factor5MutexAcquire(void);
-void factor5MutexRelease(void);
+s32 seqStartPlay(u8 *, u8 *, u8 *, struct SNG_file_header *, struct SongStartOpts *);
+void hwDisableIrq(void);
+void hwEnableIrq(void);
 
-inline s32 playSongByIdLockCtl(u16 id, u16 songId, struct SNG_file_header *file, struct SongStartOpts *opts, u8 noLock) {
+inline s32 seqPlaySong(u16 gid, u16 sid, struct SNG_file_header *arrFile, struct SongStartOpts *para, u8 irqCall) {
     s32 i;
-    u8 *e;
-    u8 *chan;
-    u8 *tbl0;
-    u8 *tbl1;
+    u8 *group;
+    u8 *midiSetup;
+    u8 *normPage;
+    u8 *drumPage;
     u32 wanted;
-    s32 ret;
+    s32 seqId;
 
     if (gMusyXActiveFlag != 0) {
-        for (i = 0; i < D_main_bss_80152A10; i++) {
-            wanted = id; /* matching: this local makes the andi of id get hoisted out of the loop */
-            e = D_main_bss_801529D0[i].data;
-            if (*(u16 *)(e + 4) == wanted) {
-                if (*(u16 *)(e + 6) != 0) {
+        for (i = 0; i < gSndGroupStackDepth; i++) {
+            wanted = gid; /* matching: this local makes the andi of gid get hoisted out of the loop */
+            group = gSndGroupStack[i].data;
+            if (*(u16 *)(group + 4) == wanted) {
+                if (*(u16 *)(group + 6) != 0) {
                     return -1;
                 }
-                chan = e + (*(s32 *)(e + 0x24) + 8);
-                tbl0 = e + (*(s32 *)(e + 0x1C) + 8);
-                tbl1 = e + (*(s32 *)(e + 0x20) + 8);
-                while (*(u16 *)chan != 0xFFFF) {
-                    if (*(u16 *)chan == songId) {
-                        if (noLock) {
-                            ret = startSongSequence(tbl0, tbl1, chan, file, opts);
+                midiSetup = group + (*(s32 *)(group + 0x24) + 8);
+                normPage = group + (*(s32 *)(group + 0x1C) + 8);
+                drumPage = group + (*(s32 *)(group + 0x20) + 8);
+                while (*(u16 *)midiSetup != 0xFFFF) {
+                    if (*(u16 *)midiSetup == sid) {
+                        if (irqCall) {
+                            seqId = seqStartPlay(normPage, drumPage, midiSetup, arrFile, para);
                         } else {
-                            factor5MutexAcquire();
-                            ret = startSongSequence(tbl0, tbl1, chan, file, opts);
-                            factor5MutexRelease();
+                            hwDisableIrq();
+                            seqId = seqStartPlay(normPage, drumPage, midiSetup, arrFile, para);
+                            hwEnableIrq();
                         }
-                        return ret;
+                        return seqId;
                     }
-                    chan += 0x84;
+                    midiSetup += 0x84;
                 }
                 return -1;
             }
@@ -276,8 +286,8 @@ inline s32 playSongByIdLockCtl(u16 id, u16 songId, struct SNG_file_header *file,
     return -1;
 }
 
-s32 playSongById(u16 id, u16 songId, struct SNG_file_header *file, struct SongStartOpts *opts) {
-    return playSongByIdLockCtl(id, songId, file, opts, 0);
+s32 sndSeqPlay(u16 gid, u16 sid, struct SNG_file_header *arrFile, struct SongStartOpts *para) {
+    return seqPlaySong(gid, sid, arrFile, para, 0);
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/snd_file_parsing", fake_func_80097D58);

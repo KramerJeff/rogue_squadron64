@@ -3,8 +3,8 @@
 Final state: `OBJECT MATCH` (21 matched in C, 9 still asm incl. fake_func padding), gcc 2.7.2 -O2 as pinned.
 
 ## Matched this pass (4)
-- swapBufferWithViMode (52), selectAndApplyViMode (55): need separate externs `D_main_bss_8011A862/864/865` (u8)
-  and `D_main_bss_80128CC0/CC2/CD4/CD6` (u16), because the asm relocs name those symbols, not `D_main_bss_8011A860+N`.
+- swapBufferWithViMode (52), selectAndApplyViMode (55): need separate externs `gViAntialiasFlag/864/865` (u8)
+  and `D_main_bss_80128CC0/CC2/CD4/CD6` (u16), because the asm relocs name those symbols, not `gVideoFlags+N`.
   Mode selection written as `mode += 1/2/3` on a base pointer; the else branch must test `!= 0` first.
   swapBufferWithViMode reaches the second vStart through a pointer: `vs = &CC0; CC2 = *vs; vs += 10; CD6 = *vs;
   osViSetMode((OSViMode *)(vs - 0x22));`. The old `#if 0` draft of selectAndApplyViMode was replaced.
@@ -23,7 +23,7 @@ Final state: `OBJECT MATCH` (21 matched in C, 9 still asm incl. fake_func paddin
 Externs for D_main_bss_80128EAA[], EAD, EAE, EAF, EA4[] (s16), E98[], EC0[], ECC[], 8011A890, 8011A408 (queue),
 8011A830, 8011A7E8 (queue), 8011DC64, 8011A89B/89D/89E, 80128D30, 8011A4C0 (u64*), 80128CE0 (u8 msg), 80128CE4,
 gspTask, rspbootTextStart[], findModelAnimKeyframeByPhase[] (used as rspboot text end, so the symbol is probably
-misnamed), prototypes for clearFrameReadyFlag/computeFrameDeltaTime/getTimeSinceLastFrame/emitCombinerStateAndPatch.
+misnamed), prototypes for discardFramebufferHeap/computeFrameDeltaTime/getTimeSinceLastFrame/patchFrameBufferCommands.
 PR/sptask.h is not in include/, so I declared a local `RsOSTask_t`/`RsOSTask` copy of libultra's OSTask.
 
 ## Drafts (all `#if 0` under INCLUDE_ASM)
@@ -35,7 +35,7 @@ PR/sptask.h is not in include/, so I declared a local `RsOSTask_t`/`RsOSTask` co
 - waitForPostSwapAck score 4: only s0 and s1 are swapped (the q = &C9 - 1 pointer and the hoisted constant 1). Tried
   declaration order, where q is computed, and writing out the inline body by hand.
 - postSwapRdpReset score 37: the target keeps `&gspTask.t.data_ptr` in s0, stores data_ptr through it, and later
-  stores `s0 - 0x30` to D_main_bss_80128CE4. Ours always folds to absolute addresses. A `dp` pointer and
+  stores `s0 - 0x30` to gRdpResetTaskMsgTask. Ours always folds to absolute addresses. A `dp` pointer and
   `(dp - 12)` did not help, because cse folds it back. The store order of the OSTask fields differs too.
 - bufferArbiterProducerMark score 51: this is really one struct at 0x80128E98 (fb[3], s16[3] at EA4, st[3] at EAA,
   cnt at EAD, EAE, EAF, EB4.., EC0[3], ECC[3]) that splat split into per-address symbols. The pointer givs off
@@ -67,7 +67,7 @@ change was needed: the arbiter struct is emulated in the file.
   The macros ARB_COUNT / ARB_STATE / ARB_EA4 / ARB_ECC at the top of the file do this for the arbiter.
 - **A for-loop guard is a copy of its exit test.** When the target's guard and bottom test use different forms (one
   via a register, one via the symbol), write an explicit guard (`j = 0; if (j < A) do { ... } while (j < B);`).
-- **Volatile flags.** 0x8011A89C..0x8011A8A0 (scheduler/RDP flags) and D_main_bss_80128D2C / 0x8011A8C8 are volatile
+- **Volatile flags.** 0x8011A89C..0x8011A8A0 (scheduler/RDP flags) and gViCurrentField / 0x8011A8C8 are volatile
   in the original. Evidence: unfilled delay slots (any volatile reference in reorg's scan makes every candidate
   conflict, so `move a0,v0` / `move a2,zero` are not pulled into a beqz/jal slot), reloads of a flag right after a
   test, and the flag store staying ahead of an unrelated load in sched. Declared locally as
@@ -124,34 +124,34 @@ No `__asm__` alias, no macro that indexes off a neighbouring symbol and no point
 into another is left in the file.
 
 ### What became which declaration
-- `FbArbiter D_main_bss_80128E98` (0x80128E98..0x80128ED7): `fb[3]`, `age[3]` (u16), `state[3]`, `count`,
+- `FbArbiter gFbArbiter` (0x80128E98..0x80128ED7): `fb[3]`, `age[3]` (u16), `state[3]`, `count`,
   `shownRetraces` (EAE), `minRetraces` (EAF), `shownStart` (EB0), `lastShownTime`/`lastDpTime`/`lastFrameId`
-  (EB4/EB8/EBC, read by `readBufferSwapState`), `frameId[3]` (EC0), `dpTime[3]` (ECC). Slot states: 0 free,
-  1 drawing, 2 drawn, 3 queued, 4 swap requested, 5 on screen. `D_main_bss_80128ED8` and `D_main_bss_80128EDC` stay
+  (EB4/EB8/EBC, read by `getLastFrameTimes`), `frameId[3]` (EC0), `dpTime[3]` (ECC). Slot states: 0 free,
+  1 drawing, 2 drawn, 3 queued, 4 swap requested, 5 on screen. `gLastRetraceTime` and `gDpDoneTime` stay
   separate variables: they are only ever stored by plain `%lo`, nothing ties them to the struct, and display_list_builder.c reads
   them by name.
 - `SpSchedFlags D_main_bss_8011A89B` (0x8011A89B..0x8011A8A0): `dpDone`, `rspBusy`, `dpNotify`, `gfxSent`,
   `yieldState`, `audioActive`, all `volatile u8` (the evidence from the depth pass holds: every function using them
   matches with plain field accesses on volatile fields).
-- `PostSwapFlags D_main_bss_8011A8C8`: `rdpResetPending`, `ackPending`, not volatile (the set/clear stores are
+- `PostSwapFlags gPostSwapFlags`: `rdpResetPending`, `ackPending`, not volatile (the set/clear stores are
   plain; a volatile field puts the address in a register). `postSwapRdpReset` and the wait loop in
   `waitForPostSwapAck` read `rdpResetPending` through a volatile access (`volatile u8 *` / `*(volatile u8 *)&`),
   which is what the target does: another thread clears it.
-- `ViModeCopy D_main_bss_80128C90`: `union { OSViMode mode; u16 half[0x28]; }`. The game writes the vStart words
+- `ViModeCopy gCurrentViMode`: `union { OSViMode mode; u16 half[0x28]; }`. The game writes the vStart words
   by halves (`half[0x18..0x19]` = `fldRegs[0].vStart`, `half[0x22..0x23]` = `fldRegs[1].vStart`), so a union is
   the one legal way to have both views. The four `CC0/CC2/CD4/CD6` externs are gone.
-- `D_main_bss_80128D50` is `OSViMode[4]` (the table really has four modes, the last one at 0x80128E40).
-- `D_main_bss_80128D2C` is `volatile u8` (the depth pass's two volatile aliases of it are gone).
-- `D_main_bss_8011A862/864/865` are `D_main_bss_8011A860[2]/[4]/[5]` (the header already declares the array).
-- `include/main/bss_801128E0.h`: `D_main_bss_80128C90` and `EB4/EB8/EBC` moved out (only this file used them),
+- `gViModes` is `OSViMode[4]` (the table really has four modes, the last one at 0x80128E40).
+- `gViCurrentField` is `volatile u8` (the depth pass's two volatile aliases of it are gone).
+- `gViAntialiasFlag/864/865` are `gVideoFlags[2]/[4]/[5]` (the header already declares the array).
+- `include/main/bss_801128E0.h`: `gCurrentViMode` and `EB4/EB8/EBC` moved out (only this file used them),
   `D50` sized `[4]`, `D2C` made volatile.
 
 ### Relocations
 46 `reloc_addrs.txt` lines (rom 0x1A4DC..0x1ADA4) name every reference to E9C, EA0, EA4, EAA..EAF, EB4, EC0, ECC
-and ED8 in the then-assembly `viRetraceHandlerThread` and `initVideoSubsystem` as `D_main_bss_80128E98+0xN`. The
+and ED8 in the then-assembly `viRetraceHandlerThread` and `initVideoSubsystem` as `gFbArbiter+0xN`. The
 89B and 860 blocks needed none: no assembly in this file references them. The references to them in display_list_builder's
-assembly (`buildAndRegisterDefaultMaterial`, `setupCameraMatrices`) keep the per-byte names, because display_list_builder.c's C
-and its `buildAndRegisterDefaultMaterial` draft still use those names.
+assembly (`initRenderSubsystem`, `setupCameraMatrices`) keep the per-byte names, because display_list_builder.c's C
+and its `initRenderSubsystem` draft still use those names.
 
 ### Results
 - Every function that matched before still matches, now with plain field accesses. Gone with the aliases: the
@@ -163,7 +163,7 @@ and its `buildAndRegisterDefaultMaterial` draft still use those names.
 - **Newly matched: `viRetraceHandlerThread`** (was a score-2 draft), written with natural `for` loops: the explicit
   guards and the `do { } while (0)` fence are not needed with the real struct.
 - Nothing went back to assembly.
-- Tricks still in the file, all legal C and commented: `selectAndApplyViMode` takes `&D_main_bss_80128C90.mode`
+- Tricks still in the file, all legal C and commented: `selectAndApplyViMode` takes `&gCurrentViMode.mode`
   into a local before the branches (otherwise cse rebuilds the argument from a vStart field address,
   `addiu a0,a0,-50`); `swapBufferWithViMode` walks the vStart halves with a `u16 *` inside `half[]`
   (`vs[1] = vs[0]; vs += 10; vs[1] = vs[0];`, which gives the target's `a0 += 20` and `a0 - 68`); the D34
@@ -174,9 +174,9 @@ and its `buildAndRegisterDefaultMaterial` draft still use those names.
   for `swapBufferWithViMode`, `vs[0]`/`vs[10]` without the increment (5) and `(OSViMode *)(vs - 0x22)` (3).
 
 ### Left for other files
-display_list_builder.c still declares `D_main_bss_8011A8C8`/`8011A8C9` (with a `__asm__` alias of C9), `8011A89D`/`89E`,
+display_list_builder.c still declares `gPostSwapFlags`/`8011A8C9` (with a `__asm__` alias of C9), `8011A89D`/`89E`,
 `80128EAA`/`EAD`/`EAE`/`EAF` as separate `u8` symbols. They link to the per-address labels splat keeps in
-`main_bss.bss.s`, so the ROM is unaffected, but `D_main_bss_8011A8C8` now has two types across files (`u8` there,
+`main_bss.bss.s`, so the ROM is unaffected, but `gPostSwapFlags` now has two types across files (`u8` there,
 `PostSwapFlags` here). Moving `FbArbiter`, `SpSchedFlags` and `PostSwapFlags` to a shared header and converting
 display_list_builder.c is the follow-up.
 
@@ -192,10 +192,10 @@ Arbiter setup (fb[3] from the caller's array, count 2 or 3, minRetraces, lastSho
 optionally the three VI/SP/DP threads, clears the first framebuffer, then builds four `OSViMode`s in a local
 `modes[4]` from `osViModeTable[D_main_800378xx[getViModeType()]]` (10 per-TV-type index tables, four layouts chosen
 by is32bit x interlace), adjusts vStart (as two u16 halves), origin, xScale, width and yScale in a `u16 i` loop,
-copies them to `D_main_bss_80128D50[4]`, picks one like `swapBufferWithViMode` does and sets the special features.
+copies them to `gViModes[4]`, picks one like `swapBufferWithViMode` does and sets the special features.
 Parameters: `(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 flag2..flag8, u8 is32bit, u32 *fbs,
 u8 minRetraces, u8 noThreads)`; flagN = bit N of the callers' flags word (flag3 dither filter, flag4 divot,
-flag5 gamma, flag6 interlace; flag2/7/8 play the roles of `D_main_bss_8011A860[2]/[4]/[5]`). The six u8 params
+flag5 gamma, flag6 interlace; flag2/7/8 play the roles of `gVideoFlags[2]/[4]/[5]`). The six u8 params
 that live in 8-byte frame slots (0x15F..0x187) are spilled pseudos, not locals.
 
 ### Score history (check_func)
@@ -203,7 +203,7 @@ that live in 8-byte frame slots (0x15F..0x187) are spilled pseudos, not locals.
 rs_memset in each arm -> 287 `shift = 0` moved into the else arm (the target's bne delay slot steals it from there)
 -> 246 same vs[0]/vs[1] statement order for both fields -> 182 chained ternary origin -> 178 chained yScale
 -> 173/67 `initFrameSyncQueue` inline -> 17 stack tops as `stack + size` -> 8 size expression written in each arm
-(no shared `size` variable) -> 6 (thread 2 stack back to plain `D_main_bss_8011D498`).
+(no shared `size` variable) -> 6 (thread 2 stack back to plain `gRenderPassBuckets`).
 
 ### Mechanisms (reusable)
 - **gcc 2.7.2 does not cse symbol addresses inside an inlined body.** In the main body `&D_x` goes through
@@ -231,18 +231,18 @@ rs_memset in each arm -> 287 `shift = 0` moved into the else arm (the target's b
 
 ### Needs the orchestrator
 1. `symbol_files/main_overlay.txt`: `D_main_bss_8011A928 = 0x8011A928; // size:0x2000` (VI retrace thread stack;
-   0x8011A920 is the u32 before it). Alternative without a new symbol: use `D_main_bss_8011A920 addend:+0x2008`
-   below and write the stack top as `(u8 *)&D_main_bss_8011A920 + 0x2008` in the draft.
+   0x8011A920 is the u32 before it). Alternative without a new symbol: use `gDpBufBusyTime addend:+0x2008`
+   below and write the stack top as `(u8 *)&gDpBufBusyTime + 0x2008` in the draft.
 2. `reloc_addrs.txt`:
    ```
    rom:0x1ADF0 reloc:MIPS_HI16 symbol:D_main_bss_8011A928 addend:+0x2000
    rom:0x1ADF4 reloc:MIPS_LO16 symbol:D_main_bss_8011A928 addend:+0x2000
-   rom:0x1AE64 reloc:MIPS_HI16 symbol:D_main_bss_8011C928 addend:+0x400
-   rom:0x1AE68 reloc:MIPS_LO16 symbol:D_main_bss_8011C928 addend:+0x400
-   rom:0x1C310 reloc:MIPS_HI16 symbol:D_main_bss_80128D50 addend:+0xF0
-   rom:0x1C314 reloc:MIPS_LO16 symbol:D_main_bss_80128D50 addend:+0xF0
+   rom:0x1AE64 reloc:MIPS_HI16 symbol:dpInterruptThreadStack addend:+0x400
+   rom:0x1AE68 reloc:MIPS_LO16 symbol:dpInterruptThreadStack addend:+0x400
+   rom:0x1C310 reloc:MIPS_HI16 symbol:gViModes addend:+0xF0
+   rom:0x1C314 reloc:MIPS_LO16 symbol:gViModes addend:+0xF0
    ```
-   (the last pair is `&D_main_bss_80128D50[3]`, which splat names `D_main_bss_80128E40`).
+   (the last pair is `&gViModes[3]`, which splat names `D_main_bss_80128E40`).
 3. Re-split, then enable the draft by hand (try_enable_drafts does not handle rodata): remove the `#if 0` wrapper
    and the INCLUDE_ASM line, delete `INCLUDE_RODATA("asm/nonmatchings/main/video_scheduler", D_main_80000808);` (the draft emits
    all seven floats itself) and add the garbage padding word after the last literal at the very end of the file:

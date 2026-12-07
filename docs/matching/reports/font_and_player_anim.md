@@ -3,13 +3,13 @@
 Final state: `OBJECT MATCH` (31 matched in C, 9 still asm incl. fake_func_80064294).
 
 ## Matched this pass (5)
-- resolvePlayerAnimChannelKeyValue (60): returns **s16**, not u16 (ends in `lh`/`lb` with no `andi`). Two
+- getGlyphWidthByTextureId (60): returns **s16**, not u16 (ends in `lh`/`lb` with no `andi`). Two
   separate u16 loop counters were needed (a2 / a0).
-- setPlayerSlotAnimationFlag (76)
-- startPlayerSlotAnimationChannelFlagged (101)
-- startPlayerSlotAnimationChannelExt (164)
-- loadFontAsset (123): old draft said "needs rodata"; it does not. The template struct and strings are named
-  rodata symbols, so `sp50 = D_main_8003B6BC;` (extern struct copy), `extern char D_main_8003B6E0[]` ("___") and
+- setFontText (76)
+- startTypewriterText (101)
+- createTextCrossFade (164)
+- loadFontIcons (123): old draft said "needs rodata"; it does not. The template struct and strings are named
+  rodata symbols, so `sp50 = gFontGlyphMaterialTemplate;` (extern struct copy), `extern char strFontGlyphTexName[]` ("___") and
   `extern char D_main_8003B730[]` ("fonts/%s") give byte-identical code and relocs.
 
 ## Drafts (NON_MATCHING blocks)
@@ -20,18 +20,18 @@ these functions only match if this C file emits its own `.rodata`. The yaml curr
 
 | function | insns | score | what differs |
 |---|---|---|---|
-| loadCharTextureSet | 434 | 2 | .text identical; only the 1.0f literal reloc (D_main_8003B72C) |
-| initPlayerSlotAnimationChannelFull | 152 | 2 | .text identical; only the 1.0f literal (D_main_8003B768) |
-| buildPlayerCraftAssetTemplate | 105 | 2 | .text identical; only the 1.0f literal (D_main_8003B828). Rewritten from the old draft to use extern struct copies of D_main_8003B7C8 / D_main_8003B7F4 |
-| startPlayerSlotAnimationChannel | 172 | 4 | .text identical; only 255.0f literals (D_main_8003B744/748) |
-| advancePlayerAnimationPhase | 94 | 12 | .text identical; only literals (30, 255 x3, and two 2^31 constants from the compiler's float->unsigned conversion) |
-| samplePlayerAnimChannel | 117 | 56 | literals 0.5/1.0, plus FP regalloc (midx in f6 instead of f4) and a temp in v0 instead of a1. Old draft re-ordered: 0.5 is emitted before 1.0, and midy = (1-t) * h, then * 0.5 at the store |
-| measurePlayerSlotTextLayout | 303 | 73 | no floats. Switch layout, cases and the tail alignment loop all match. Regalloc differs: font s0 vs s1, str s2 vs s0, x a1 vs a2. The glyph path has a raw lbu plus an `andi` copy (target indexes unk018 with the raw value and the tables with the andi'd one) |
+| loadFont | 434 | 2 | .text identical; only the 1.0f literal reloc (D_main_8003B72C) |
+| createTypewriterText | 152 | 2 | .text identical; only the 1.0f literal (D_main_8003B768) |
+| createBlankGlyphElement | 105 | 2 | .text identical; only the 1.0f literal (D_main_8003B828). Rewritten from the old draft to use extern struct copies of gBlankGlyphMaterialTemplate / gBlankGlyphTextureTemplate |
+| crossFadeToText | 172 | 4 | .text identical; only 255.0f literals (D_main_8003B744/748) |
+| updateTextCrossFade | 94 | 12 | .text identical; only literals (30, 255 x3, and two 2^31 constants from the compiler's float->unsigned conversion) |
+| scaleFontTextAboutCenter | 117 | 56 | literals 0.5/1.0, plus FP regalloc (midx in f6 instead of f4) and a temp in v0 instead of a1. Old draft re-ordered: 0.5 is emitted before 1.0, and midy = (1-t) * h, then * 0.5 at the store |
+| layoutFontText | 303 | 73 | no floats. Switch layout, cases and the tail alignment loop all match. Regalloc differs: font s0 vs s1, str s2 vs s0, x a1 vs a2. The glyph path has a raw lbu plus an `andi` copy (target indexes unk018 with the raw value and the tables with the andi'd one) |
 
 All 7 drafts compile together when enabled (checked by enabling all at once).
 
 ## Not attempted
-- startPlayerSlotAnimationChannelLooping (533): uses floats heavily (about 23 float literals), so it is blocked by
+- updateTypewriterText (533): uses floats heavily (about 23 float literals), so it is blocked by
   rodata anyway, and its control flow is gnarly (gotos into the middle of the loop). Its m2c output is a usable
   starting point. Field layout is struct AnimChannelFull below (0x30/0x34/0x38 f32, 0x3E u16, 0x44 u16,
   0x46/0x47/0x48, 0x4A+ an xy_offset array).
@@ -39,28 +39,28 @@ All 7 drafts compile together when enabled (checked by enabling all at once).
 ## Orchestrator / yaml
 - To unblock 6 drafts (5 of them already text-identical): make font_and_player_anim.c own its rodata
   (`[0x3C010, .rodata, "main/font_and_player_anim"]`). But the matched C references the rodata's named symbols
-  (D_main_8003B6BC, D_main_8003B6E0, D_main_8003B6E4, D_main_8003B718, D_main_8003B720, D_main_8003B730,
-  D_main_8003B764, D_main_8003B7C8, D_main_8003B7F4) as externs. A migration therefore needs all of 3C010
+  (gFontGlyphMaterialTemplate, strFontGlyphTexName, gFontGlyphTextureTemplate, D_main_8003B718, D_main_8003B720, D_main_8003B730,
+  strEmptyText, gBlankGlyphMaterialTemplate, gBlankGlyphTextureTemplate) as externs. A migration therefore needs all of 3C010
   emitted from C in order: the struct initializers, the strings and the literals in function order. Or it needs
   INCLUDE_RODATA-style pieces between compiler-emitted literals, which is hard to interleave. The draft
   functions plus Looping are the only users of those literals.
 
 ## Local declarations added in font_and_player_anim.c
-- `#define resolvePlayerAnimChannelKeyValue resolvePlayerAnimChannelKeyValue_hdr` around `#include "main/font_and_player_anim.h"`,
-  then `s16 resolvePlayerAnimChannelKeyValue(u16, u16);`. **The header is wrong**: it should return s16.
+- `#define getGlyphWidthByTextureId resolvePlayerAnimChannelKeyValue_hdr` around `#include "main/font_and_player_anim.h"`,
+  then `s16 getGlyphWidthByTextureId(u16, u16);`. **The header is wrong**: it should return s16.
 - Added includes: main/asset_dma_manifest.h, main/192E0.h, main/bss_80130BD0.h. Local `int sprintf(char *, const char *, ...);`.
-- Externs: D_main_8009ED88 (s8[]), D_main_8009ED90 (struct xy_offset[]), D_main_8009ED70, the rodata symbols above.
-- `measurePlayerSlotTextLayout(u16, struct ui_element_mk2 *, u16, char *, s16, s16)` prototype (not in any header).
-- `static inline setPlayerSlotAnimationFlagInline(...)`: an exact copy of setPlayerSlotAnimationFlag's body.
-  The original inlines it into all the startPlayerSlotAnimationChannel* functions and initFull, but it is defined
+- Externs: fontIconAdvances (s8[]), fontIconOffsets (struct xy_offset[]), fontIconTextureNames, the rodata symbols above.
+- `layoutFontText(u16, struct ui_element_mk2 *, u16, char *, s16, s16)` prototype (not in any header).
+- `static inline setPlayerSlotAnimationFlagInline(...)`: an exact copy of setFontText's body.
+  The original inlines it into all the crossFadeToText* functions and initFull, but it is defined
   later in the file, so a static inline copy placed earlier was needed.
-- `static inline buildCharLookupTable(u8)`: the char->glyph table build, inlined in loadCharTextureSet. It takes
+- `static inline buildCharLookupTable(u8)`: the char->glyph table build, inlined in loadFont. It takes
   `(u8)arg1`, which explains the `lbu 0xE1(sp)` read of the spilled u16 argument.
 - `struct AnimPhaseState` (0x18, from Ext) and `struct AnimChannelFull` (0x458, from initFull; starts with a
   struct ui_element). They overlap the existing UnkInitOnceStruct / UnkAnimChannelCount / UnkAnimChannelRef
   structs in the file, which describe the same objects.
 
-## Header field notes (font.h someFontThing)
+## Header field notes (font.h Font)
 - unk014 is read as a byte (`lbu 0x14`): a u8 flag, not a pointer.
 - unk0E8 is read and written as u16 (`lhu`/`sh 0xE8`), not u32. unk100 is read as s16 (`lh`).
 - unk01C is used as s8 (space advance).
@@ -71,7 +71,7 @@ All 7 drafts compile together when enabled (checked by enabling all at once).
 - u16/s16 parameters under register pressure get spilled to the frame (`sh aN,off(sp)`) and narrower reads come
   back as `lbu off+1`. This shows up naturally from plain u16 params, so it needs no special source. Declaring
   the 4th param as u16 rather than s32 fixed the frame layout in Ext.
-- An `(a * 4) * b` vs `b * (a * 4)` operand swap flips the `mult` operand order and the load order (loadCharTextureSet tail).
+- An `(a * 4) * b` vs `b * (a * 4)` operand swap flips the `mult` operand order and the load order (loadFont tail).
 - `v = 0xFF; if (c - 1 < 6) v = 0; else {search}` gives the target branch layout. The if/else form with the
   0xFF assignment inside the else does not.
 - Hoisting order of loop invariants follows first appearance: putting `div = 1U << k;` first in the loop moved
@@ -82,16 +82,16 @@ All 7 drafts compile together when enabled (checked by enabling all at once).
 
 ## Depth pass
 
-### buildPlayerCraftAssetTemplate (105): MATCHED
-- The draft's text was already identical. Its rodata (the two template structs D_main_8003B7C8 /
-  D_main_8003B7F4 and the "ZA_fnt" strings) comes before the function's own 1.0f literal, so the four
+### createBlankGlyphElement (105): MATCHED
+- The draft's text was already identical. Its rodata (the two template structs gBlankGlyphMaterialTemplate /
+  gBlankGlyphTextureTemplate and the "ZA_fnt" strings) comes before the function's own 1.0f literal, so the four
   `INCLUDE_RODATA` lines for 7C8, strZAFnt, 7EC and 7F4 now sit directly above the function (they were at the
   end of the file, which put the compiler's 1.0f before them). The `D_main_8003B828` line is gone (the
   compiler emits that 1.0f), and its trailing padding word 0x19C00016 is emitted by a small `__asm__` block at
   the very end of the file.
 
-### startPlayerSlotAnimationChannelLooping (533): MATCHED (new)
-- `u8 startPlayerSlotAnimationChannelLooping(struct AnimChannelFull *, f32 dt)`: the typewriter/scroll update
+### updateTypewriterText (533): MATCHED (new)
+- `u8 updateTypewriterText(struct AnimChannelFull *, f32 dt)`: the typewriter/scroll update
   of a text channel. With `unk454` set it scrolls the first line away every 0.05 s (returns 3/4, 5 when done);
   otherwise it reveals `unk30 * unk46` glyphs (returns 1, then 2 once all are shown), copies the visible glyph
   positions into `unk4A[]` scaled by `unk38`, tints the channel (x1.2) and the cursor `unk44C` (x1.8), and
@@ -107,7 +107,7 @@ All 7 drafts compile together when enabled (checked by enabling all at once).
 - The last register difference (the loop-invariant copy of the first glyph's y in the second line-count loop)
   was found by the permuter: a `do { } while (0);` before the `goto end` inside that loop. It is commented.
 
-### samplePlayerAnimChannel (117): draft, 56 -> 36
+### scaleFontTextAboutCenter (117): draft, 56 -> 36
 - The literals are fine now that the file owns its rodata. Integer registers match since the permuter's
   rewrite: `midx` is assigned (and dead) before `temp_ft1`, and xpos uses `(var_s3 - var_s4) * 0.5f` in place.
   The dead assignment keeps 0.5f ahead of 1.0f in `.rodata`. `ypos = midy * 0.5f + base.y` fixed the (1 - t)
@@ -116,11 +116,11 @@ All 7 drafts compile together when enabled (checked by enabling all at once).
   int variable, midy without the (1 - t) factor, declaration orders, store order of the scales, xpos operand
   orders, `1.0f; -= arg2`. Two permuter runs (900 s each, the second from this version) found nothing past it.
 
-### measurePlayerSlotTextLayout (303): draft, 73 -> 64
+### layoutFontText (303): draft, 73 -> 64
 - The printable-glyph path is an inline: `static inline s32 placeFontGlyph(font, u16 *ids, pos, s16 x, s16 y,
   u8 c)` (kept above the INCLUDE_ASM). Its `s16 x` parameter gives the target's `sll/sra a1` and the
   `addu a2,a1,v0` return; returning `x + (w + unk008)` (not `(x + w) + unk008`) fixed the add order.
-  `D_main_bss_80139964 < x` became `x > D_main_bss_80139964` (load order).
+  `gTextWrapWidth < x` became `x > gTextWrapWidth` (load order).
 - Left: (1) the target zero-extends the glyph index into a new register (`andi a1,a0,0xff`) *before* the 0xFF
   test and copies `ids` into a3 (`*ids++` in the inline gives that copy but costs an instruction elsewhere);
   that a1 is why x lives in a2 there and in a1 here. (2) font/str/pos are s1/s0/s2 in the target, s0/s2/s1
@@ -132,26 +132,26 @@ All 7 drafts compile together when enabled (checked by enabling all at once).
   `while (1)`/`for` forms of the back-off loop. Not permuted (score is above the permuter's useful range).
 
 ### Orchestrator
-- Nothing is blocked. Optional: `src/menu_overlay/craft_select_menus.c` declares `s32 startPlayerSlotAnimationChannelLooping(void *, f32)`;
+- Nothing is blocked. Optional: `src/menu_overlay/craft_select_menus.c` declares `s32 updateTypewriterText(void *, f32)`;
   the function returns u8 (its caller already masks with 0xFF), and `include/main/font_and_player_anim.h` has no prototype for it.
 
 ## Legitimacy fixes
 
-`findCharEntryByteByKey` returns `s16` (its caller sign-extends from 16 bits). Object match.
+`getGlyphWidth` returns `s16` (its caller sign-extends from 16 bits). Object match.
 
 ## Later pass
-- samplePlayerAnimChannel stays at score 36 (FP regalloc only). A 600 s permuter run gave no real gain; storing xpos
+- scaleFontTextAboutCenter stays at score 36 (FP regalloc only). A 600 s permuter run gave no real gain; storing xpos
   before ypos (69), reusing midx in xpos (44) and reordering midy's operands (36) did not help.
-- measurePlayerSlotTextLayout not improved (64).
+- layoutFontText not improved (64).
 
 ## Permuter batch (2026-12-01)
 
-`samplePlayerAnimChannel`: **MATCH**. Only change: the `ypos` sum is written `unk098[arg1].y + midy * 0.5f`. The
+`scaleFontTextAboutCenter`: **MATCH**. Only change: the `ypos` sum is written `unk098[arg1].y + midy * 0.5f`. The
 candidate also added a no-op `(double)` cast, which is not needed.
 
 ## Depth pass 2 (2026-12-03)
 
-### measurePlayerSlotTextLayout (303): draft, 64 -> 37
+### layoutFontText (303): draft, 64 -> 37
 No fork lead (`build-check-fork` still has it as `INCLUDE_ASM`). Worked from the RTL dumps (cpp + cc1n64
 `-dsLtjflgcSR`). Every instruction, every non-`s` register and the whole tail now match; the only difference left is
 the global allocation of three loop pseudos: str/font/pos are s0/s1/s2 in the target, s2/s0/s1 here.
@@ -172,7 +172,7 @@ What fixed each block:
   `while (1) { ...; if (c == ' ') { *arg3 = '\n'; break; } }`. The store makes loop.c treat the `unk020` load as
   possibly aliased, so it is not hoisted, while the loop stays a real loop (0xFF stays hoisted into fp). A `goto`
   loop also stops the hoist but loses 0xFF's loop-depth weight, so idsBase takes fp instead.
-- **Tail s5/s6**: `d = D_main_bss_80139962 - w;` as its own statement before the `(D_main_bss_80139960 & 2) ? d / 2 : d`
+- **Tail s5/s6**: `d = gTextAlignWidth - w;` as its own statement before the `(gTextLayoutFlags & 2) ? d / 2 : d`
   reverses the two hoisted `lui`s, which flips the near-tied priorities (132 vs 130 insns of life).
 
 What is left: global-alloc priorities from `.lreg` are font 40 refs/159 insns (12578), pos 19/146 (5205),
@@ -189,7 +189,7 @@ from it. `placeFontGlyph` and `glyphAdvance` above the draft are `static inline`
 
 ## Depth pass 3 (wave 16, 2026-12-03)
 
-### measurePlayerSlotTextLayout (303): draft, unchanged at 37
+### layoutFontText (303): draft, unchanged at 37
 Worked from gcc 2.8.1's own `global.c` / `local-alloc.c` / `flow.c` (fetched into
 `~/rs64_work/depth16_61FC0/gcc/`) and the `.lreg`/`.greg` dumps. Result: the target's s0/s1/s2 layout needs the
 global-alloc **priority order str > font > pos**, and the code as it stands cannot give that order with legal C.
@@ -222,9 +222,9 @@ draft is at its floor under the current trick policy.
 
 ## Depth pass 17 (wave 17, 2026-12-03)
 
-### measurePlayerSlotTextLayout (303): **MATCHED** (37 -> 0, file `OBJECT MATCH`)
+### layoutFontText (303): **MATCHED** (37 -> 0, file `OBJECT MATCH`)
 The fix is one plain-C change: the loop walks a local cursor `char *str`, and the copy `str = arg3;` comes **after**
-the first `invokeMenuOverlayHeaderCallback(0)` call (all loop uses of `arg3` renamed to `str`). No dead code, no
+the first `getTextLineStartX(0)` call (all loop uses of `arg3` renamed to `str`). No dead code, no
 trick. The unused `u16 *tbl` local of the draft was dropped (it lives in `placeFontGlyph`).
 
 Why it works (checked in the `.lreg`/`.greg` dumps): the two earlier depth passes only looked at the global-alloc
@@ -246,9 +246,9 @@ Copying a parameter into a working local after the first call is the natural C s
 ## Phase 4 trick cleanup, 2026-12-06
 
 - `D_main_8003B730` ("fonts/%s"), defined in an `__asm__` `.rodata` block and read through an `extern`, is now the
-  literal `"fonts/%s"` in `loadFontAsset`'s `sprintf`. The string is emitted while that function is compiled, which
+  literal `"fonts/%s"` in `loadFontIcons`'s `sprintf`. The string is emitted while that function is compiled, which
   is exactly its old slot (0x320 in the file's `.rodata`). OBJECT MATCH.
-- `startPlayerSlotAnimationChannelLooping`: the permuter's `do { } while (0);` before `goto end` in the second
+- `updateTypewriterText`: the permuter's `do { } while (0);` before `goto end` in the second
   line-count loop is gone. `return ret;` in its place (the `end:` label only does `return ret;`) gives the same
   register choice and matches. Without either, the loop-invariant copy of y0 is lost (score 22). Also tried, no
   match: a `for` loop, swapped compare, `while (1)` with `break`, a goto loop, a do-while with a guard (score 11).

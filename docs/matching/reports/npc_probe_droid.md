@@ -3,8 +3,8 @@
 ## Port from build-check
 
 Source: `MikeSemicolonD/rogue_squadron64`, branch `build-check`, commit b470215. All five functions match
-(gcc 2.8.1 -O2, `OBJECT MATCH`): `initNpcActorVariant` (77), `spawnProbeDroidGroundImpactEffect` (111),
-`initProbeDroidScatterLaunch` (112), `updateProbeDroidHopState` (301), `npcProbeDriod` (1139). The file has no
+(gcc 2.8.1 -O2, `OBJECT MATCH`): `initProbeDroidObject` (77), `fireProbeDroidShot` (111),
+`initProbeDroidScatterLaunch` (112), `updateProbeDroidHopState` (301), `npcProbeDroid` (1139). The file has no
 assembly functions left. The eight string `INCLUDE_RODATA` lines at the end stay: the pointer table in
 `npc_at_at.data` refers to them.
 
@@ -15,7 +15,7 @@ What it took:
 - `D_mission_overlay_800A6B94` is the compiler's constant for `f32 up[3] = { 0.0f, 1.0f, 0.0f };`.
 - One local `Probe` struct (0x11C bytes) replaces their three views of the same actor. The level item (`rec`) is
   still accessed by offset.
-- In `npcProbeDriod`, their pointless duplicate `return 1` blocks were removed, and the `SlotMsg` pointer cast over
+- In `npcProbeDroid`, their pointless duplicate `return 1` blocks were removed, and the `SlotMsg` pointer cast over
   the vector local became a union.
 
 Things that are needed to match (each was tried the plain way first):
@@ -25,7 +25,7 @@ Things that are needed to match (each was tried the plain way first):
   instructions (score 14).
 - `updateProbeDroidHopState`: `lim = fabsfAsm(ang);` before the first comparison, and a local `a` for the new
   `hopStep`.
-- `npcProbeDriod`: a `do { } while (0);` around the first slot-table offset choice; the table is read through byte
+- `npcProbeDroid`: a `do { } while (0);` around the first slot-table offset choice; the table is read through byte
   offsets; separate `m4` / `m6` copies of `arg2`; a separate loop count `n4` for case 4; the reset of
   `soundTimer` to 5.0f written as a raw `*(f32 *)` store (a field store schedules differently).
 - A block-local `SlotMsg` instead of sharing the vector's stack slot does not match.

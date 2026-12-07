@@ -1372,3 +1372,86 @@ and `check_all.sh` (157 files, 0 failing).
 | Old name | New name | Confidence | Functions | Key functions | What is in it |
 |---|---|---|---:|---|---|
 | `1381D0.c` | `cutscene_player.c` | High | 63 | `cinematicLoopBody`, `load_cutscene`, `sampleTrackKey` | cutscene loading, slots, effect dispatch (3,808 lines) |
+
+## Naming waves (2026-12-06)
+
+The naming plan in [`ROADMAP.md`](ROADMAP.md#naming-and-documentation-plan), run on branch `claude/naming`. Each
+wave: workers propose global names read-only (`docs/matching/NAMING_BRIEF.md`, phase 1); the orchestrator reviews,
+applies them with `tools/rename_symbols.py`, re-splits and gates; the same workers then name parameters, locals and
+file-local fields, write top-of-file comments (phase 2) and list wrong existing function names and shared-header
+field names; the orchestrator applies the function names as a second batch and one agent renames the shared-header
+fields. The commit message of each wave lists its global renames.
+
+- **Wave 0.** `tools/rename_symbols.py`, `tools/naming_progress.py`, the naming brief, and 29 of the 30
+  most-referenced globals.
+- **Wave 1, rendering** (16 files, 6 workers). 274 globals, 159 wrong function names (the "effect object" code is
+  the camera system, `font_and_player_anim.c` is fonts and text, the display-list "heap" helpers are chunk
+  allocators), and the fields of `FrameRenderState`, `CameraObject` (was `UnkEffectObject`), `Font` (was
+  `someFontThing`), `MeshInstance` (was `D_main_bss_801394E8_type`), `meshdef1` and `timeSnapshotFiller_arg0`.
+  Lessons: workers find more wrong existing names than `D_*` names, so the brief asks for them in phase 1; two
+  workers gave the same name to different symbols three times, so `merge.py`-style duplicate checks come before
+  `rename_symbols.py`; renaming a shared-header field is safest by renaming it in the header and following the
+  "has no member named" compile errors, which find exactly the uses of that struct.
+- **Wave 2, terrain and level data** (21 files, 6 workers). 171 globals and functions from phase 1, 28 wrong
+  function names from phase 2, and the fields of `hmp_context`, `LevelDat` (was `UnkLevelDat`),
+  `hmp_related_linked_list`, `SegmentSphereHit`, `heapBlockHeader` and `ServiceMessage`, with tags `ManifestSegment`,
+  `AssetHandle`, `AssetRequest`, `HeapFixedRegion`, `DataBlockHeader` and `GlowNode`. Finds: `grid_layer.c` is the
+  level's animated water, `grid_cell_mesh.c` is terrain vertex lighting, `sky_and_walker_effects.c` is the sky, and
+  the "cutscene actor" handler is the terrain renderer. Lesson: phase 1 of the next wave can run (read-only) while
+  this wave's workers are in phase 2; only the applies and gates have to wait for a quiet tree.
+- **Wave 3, NPC system** (41 files, 10 workers). 292 globals and functions from phase 1, 117 wrong function
+  names from phase 2, and the fields of the NPC slot context (`D_80130BB8_type`: `ctx`, `frame`, `mesh`, `object`,
+  `flags`, `slot`...), its slot nodes and iterator, `GlowNode`, `CraftNpcCtx` (the craft shadow) and
+  `inner_player_struct.npcSlot`. Finds: `npc_mounted_animation.c` is music zones, `hangar_display_npc.c` is the
+  cockpit model, `textured_effect_npcs.c` is the World Devastator and its turrets, the "spline walker" handlers
+  are craft shadows, and the "anim substruct" helpers are the NPC gun fire cycle. Lesson: a renamed overlay
+  symbol whose symbol-file entry has no `segment:` attribute keeps its auto name in the split (the shared overlay
+  vram makes splat ignore it), so the link fails; `rename_symbols.py` now adds the attribute.
+- **Wave 4, player crafts, physics, HUD, targeting** (18 files, 7 workers). 237 globals and functions from phase 1,
+  5 wrong function names from phase 2, and the fields of `inner_player_struct` and `player_struct`, the HUD context
+  and cockpit part (tags `HudContext` and `HudCockpitPart`, were `func_800C0084_type`/`_d84_type`), `hud_struct`,
+  `struct Radar` and `demoInput`. The nine crafts share one scheme: `player<Craft>UpdateFlight`, `UpdateWeapons`,
+  `FireBlaster(s)`, and `g<Craft>ShotScale`/`CraftAnimList`/`CockpitBlasterOffsets`. Finds: `unidentified_0E4C70.c`
+  is static structures, `player_hud_tracking.c` is controller input and demo playback, and the rumble patterns.
+  Lessons: per-craft workers each invent a scheme, so unify them at review; symbols that alias fields of
+  `gMissionState`/`gGameSettings` are named `g<Struct><Field>` (applied in wave 6).
+- **Wave 5, audio** (14 files, 5 workers). 516 globals and functions from phase 1, 27 wrong function names from
+  phase 2, and the fields and tags of the song sequencer (`include/sng.h`: `SeqInstance`, `SeqTrack`, `SeqPattern`,
+  `SeqNote` and the SNG file records), the boot audio config (`game_config_0x1C`), the MusyX 3D-audio types
+  (`SndEmitter`, `SndListener`, `SndFVector`), the speech streams and `VoiceLineSequence`. The audio files are
+  Factor 5's MusyX, so most names are the SDK's (`synthHandle`, `macHandleActive`, `hwDisableIrq`, `HandleNotes`,
+  the SYNTH_VOICE fields). Finds: `voice_decode.c` is a GSM 06.10 decoder, `sndInit`'s argument is the voice count
+  (the symbol comments still called it a display mode), `isSpeechBusyOrQueued` returned 1 when idle (now
+  `isSpeechIdle`), and `applyQueuedLevelSong` assigns inside an `if` (possibly an original bug).
+- **Wave 6, menus, hangar, save, controller** (15 files, 5 workers). 449 globals and functions from phase 1,
+  20 wrong function names from phase 2, and the fields of `GameSettings`, the save records (`account_data`,
+  `gSaveDataBody`), the boot config (`videoMode`, `soundConfig`, `memoryConfig`), `some_texture_context`,
+  `ui_element.tileRows` and the tags `RumblePakSlot` and `DropShadow`. Symbols that alias fields of
+  `gMissionState`/`gGameSettings` are named `g<Struct><Field>` (`gGameSettingsMusicVolume`). Finds:
+  `craft_select_menus.c` is the bridge level select, `model_viewer.c` the mission intro crawl,
+  `format_text_elements.c` the backdrop JPEG decode worker, screen fade and drop shadows; several menu struct
+  tags named after crafts were the letter wheel, screen wipe and save slots; the "EEPROM" Mempak path is the
+  Controller Pak and is never selected. Lesson: names the linker map does not have (bytes inside a sized data
+  symbol listed in `undefined_syms_auto.txt`, C statics) are renamed by hand; stage `undefined_syms_auto.txt`
+  before the post-split `git checkout` so the restore keeps the edit.
+- **Wave 7, cinematics, mission flow, objectives** (31 files, 5 workers). 431 globals and functions from phase 1,
+  23 wrong function names from phase 2, and the fields of `LevelObjectiveScript` (was `D_8010A450_type`,
+  `handlePlayerRespawn`), `MissionState.missionResult`, `ServiceMessage`, the rest of the boot config and the
+  service worker record (`ServiceWorker`). Level scripts use `lvN_` functions and `gLv<N>` globals (two of three
+  level workers chose the level index, and `gLvK` keeps level globals apart from the AT-ST NPC's `gAtSt*`); every
+  level's slot-1 function is `lvN_handlePlayerRespawn`. 207 stale symbol-file entries for mission-overlay addresses
+  without a `segment:` attribute (never applied) were deleted. Finds: `cinematic_camera.c` is the snowspeeder tow
+  cable, cutscene "action slots" are the X-wing wing moves, the level 3 special cutscene is the ending with the
+  medal tier and level 0x13 type 2 the boot logos, and mission flow runs from event-request bits
+  (`gMissionEventRequests`) and a mode (`gMissionMode`). Lesson: splat does not apply symbol names in the
+  hand-written entry segment, so `func_entry_80000400`/`8000040C` keep theirs.
+- **Wave 8, leftovers** (5 workers across the whole tree). 150 globals and functions: 63 level-script callbacks
+  named from their voice lines, `zlibVersion`, 60 overlay globals (31 rodata name strings) and 24 main globals;
+  zlib's last parameters take zlib's names. Header fields and tags: `GlowNode`, `CraftShadow` (was `CraftNpcCtx`),
+  `CameraObject`, `SndEmitterNode` (was `factor5_list_node`, MusyX SND_EMITTER), `TextureContext`, hob.h
+  (`parent`/`firstChild`, `material`, `namedEntryTables`), `inner_player_struct`, `GameSettings`, `SaveDataBody`,
+  `NpcContext` (was `D_80130BB8_type`), `NpcSlotLink`, the cutscene file records and others. Left on purpose:
+  rodata constants of functions still in assembly, padding words, write-only globals, and fields whose fix is a
+  type change (packed medals, `hud_struct.unknown_words208`...), listed for later. Finds: several globals are
+  aliases into arrays (`D_menu_overlay_800CD774` is `gHangarCamWatchPositions - 0xC`), `GameSettings.languageSelect`
+  sits at the wrong offset (the code uses 0xA8), and the NPC context member called `path` is the craft shadow.

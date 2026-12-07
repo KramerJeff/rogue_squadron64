@@ -12,7 +12,7 @@ s32 inflate(z_stream *, s32);
 s32 inflateEnd(z_stream *);
 void host_note(const char *what, u32 a, u32 b);
 
-/* The request fields of a D_80111100_type message from its 0x18 field, as processAssetLoadStep views them. */
+/* The request fields of a ServiceMessage message from its 0x18 field, as processAssetLoadStep views them. */
 struct asset_req_view {
     s32 handle;
     u32 offset;
@@ -21,7 +21,7 @@ struct asset_req_view {
 };
 
 static struct manifest_entry gHostEntry;
-static struct D_80111100_type gHostMsg;
+static struct ServiceMessage gHostMsg;
 
 static void zero(void *p, u32 n) {
     u8 *b = p;

@@ -8,7 +8,8 @@ struct MissionState {
     u8  playerRank;              /* 0x01 */
     u8  secondaryWeapon;         /* 0x02 */
     u8  secondaryWeaponMax;      /* 0x03 */
-    u8  unk4;                    /* 0x04 */
+    u8  missionResult;           /* 0x04 0 quit, 1 complete, 2 failed, 3 game over, 4/5 demo ended;
+                                  * also reached as the alias symbol gMissionStateResult (0x80130B14) */
     u8  completedObjectiveFlags; /* 0x05 If a flag is 1, the objective is complete and will be colored green */
     u8  hiddenObjectiveFlags;    /* 0x06 If a flag is 1, the objective IS NOT displayed */
     u8  numMissionObjectives;    /* 0x07 */
@@ -17,8 +18,8 @@ struct MissionState {
     u32 activeUnlockFlags;       /* 0x08 */
     u8  medalPerLevel[0x13];     /* 0x0C really ought to be enum MEDAL_TYPE, but enums are sized too big */
     u8  maxUnlockedLevel;        /* 0x1F  really ought to be enum Level, but enums are sized too big */
-    u8  unk20;                   /* 0x20 */
-    u8  unk21;                   /* 0x21 */
+    u8  showLegalScreen;         /* 0x20 main_game_loop runs the legal screen (menu screen 9) first */
+    u8  pilotLoaded;             /* 0x21 a pilot account is loaded or created (skips the intro cinematic) */
     u8  unk22;                   /* 0x22 */
     u8  unk23;                   /* 0x23 */
     u8  accountNumber;           /* 0x24 */

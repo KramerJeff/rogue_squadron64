@@ -1,3 +1,9 @@
+// HOB/HMT model objects and their mesh instances. load_hmt_and_hob loads a model's textures/materials and its HOB
+// objects, relocates them and registers each object by name (hobObjectListItems, hashed in hobObjectHashMap).
+// A mesh instance (struct MeshInstance: object, node tree, meshdef1 list) comes from instantiateHobObjectByName
+// (the 96-entry gMeshInstancePool or the heap), instantiateNamedMeshInstance or createMeshInstanceFromSource.
+// Per frame, submitMeshInstanceIfVisible / selectMeshLodAndSubmitForRender cull an instance, pick its LOD
+// (rebuildMeshInstanceNodesInline) and link it into the render list. Also: named node and attach-point lookups.
 #include "common.h"
 
 #include "main/main_heap.h"
@@ -29,49 +35,49 @@ extern u16 hobObjectHashMap[25];
 
 struct UnkMeshExcludeEntry {
     struct meshdef1 *mesh;
-    u32 unk4;
-    u32 unk8;
+    u32 name0; // the entry's 8-byte name, as UnkModelChildNode reads it
+    u32 name4;
 };
 
-f32 D_main_8009ECB0[] = {
+f32 gDefaultMeshLodDistances[] = {
     19.5f,
     32.0f,
     100.0f,
     200.0f,
 };
 
-extern u16 D_main_bss_80139494; // hobObjectListItems[0x5F].nextIndex
-extern u16 D_main_bss_801394E2;
-extern u16 D_main_bss_801394E4;
-extern u8 D_main_801394F0[0x60];
-extern u8 D_main_bss_80139550;
-extern s32 D_main_bss_80139554;
-extern u16 D_main_bss_8013A490;
-extern u8 D_main_8013A498[];
+extern u16 hobObjectListTailNextIndex; // hobObjectListItems[0x5F].nextIndex
+extern u16 gVisibilityBucketEvenCount;
+extern u16 gVisibilityBucketOddCount;
+extern u8 gMeshInstancePoolFreeList[0x60];
+extern u8 gMeshInstancePoolFreeCount;
+extern s32 gMeshInstancePoolUsedCount;
+extern u16 gMeshInstanceIdFreeTop;
+extern u8 gMeshInstanceIdFreeList[];
 
-void initNpcBookkeepingTables(void) {
+void initMeshObjectTables(void) {
     s32 i;
 
     for (i = 0; i < 0x60; i++) {
         hobObjectListItems[i].nextIndex = i + 1;
     }
-    D_main_bss_80139494 = 0xFFFF;
+    hobObjectListTailNextIndex = 0xFFFF;
     for (i = 0; i < 25; i++) {
         hobObjectHashMap[i] = 0xFFFF;
     }
     for (i = 0; i < 0x80; i++) {
-        D_main_8013A498[i] = i + 1;
+        gMeshInstanceIdFreeList[i] = i + 1;
     }
-    D_main_bss_8013A490 = 0x7F;
+    gMeshInstanceIdFreeTop = 0x7F;
     numHobObjectsLoaded = 0;
-    D_main_bss_801394E4 = 0;
-    D_main_bss_801394E2 = 0;
-    D_main_bss_801394E8 = rs_malloc(0x4380, 0);
+    gVisibilityBucketOddCount = 0;
+    gVisibilityBucketEvenCount = 0;
+    gMeshInstancePool = rs_malloc(0x4380, 0);
     for (i = 0; i < 0x60; i++) {
-        D_main_801394F0[i] = i;
+        gMeshInstancePoolFreeList[i] = i;
     }
-    D_main_bss_80139550 = 0x60;
-    D_main_bss_80139554 = 0;
+    gMeshInstancePoolFreeCount = 0x60;
+    gMeshInstancePoolUsedCount = 0;
 }
 
 struct HmtTextureSection {
@@ -98,11 +104,11 @@ int sprintf(char *, const char *, ...);
 s32 get_manifest_entry_type(u32, u8 *);
 s32 get_asset_size_extra(s32, char *);
 void decrypt_ns_hmt(u8 *, s32, u32);
-void processMeshTreeExcludingList(struct meshdef0 *arg0, struct UnkMeshExcludeEntry *arg1);
-extern s32 D_main_bss_80137CFC;
-extern OSId D_main_bss_80138920;
-extern s16 D_main_bss_8013805C;
-extern u32 D_main_bss_80130B68;
+void processMeshTreeExcludingList(struct meshdef0 *node, struct UnkMeshExcludeEntry *excl);
+extern s32 gDataManifestSlot;
+extern OSId gMainLoopWorkerId;
+extern s16 gHighResTextureVariant;
+extern u32 gGameSettingsNabooStarfighterCheatHash;
 
 void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     char path[0x50];
@@ -130,7 +136,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     s32 lod;
 
     tex = NULL;
-    variant = D_main_bss_8013805C;
+    variant = gHighResTextureVariant;
     copyMode = flags & 1;
     sprintf(path, "%s_HMT", name);
     if (variant > 0) {
@@ -140,21 +146,21 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
             }
         }
         *slash = variant + '0';
-        if (get_manifest_entry_type(D_main_bss_80137CFC, (u8 *)path) != 1) {
+        if (get_manifest_entry_type(gDataManifestSlot, (u8 *)path) != 1) {
             sprintf(path, "%s_HMT", name);
             variant = 0;
         }
     }
-    size = get_asset_size_extra(D_main_bss_80137CFC, path);
+    size = get_asset_size_extra(gDataManifestSlot, path);
     hmt = rs_malloc(size, 4);
     if (hmt == NULL) {
         hmt = rs_malloc(size, 0);
     }
-    handle = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, path, 0);
-    setupAssetDma(D_main_bss_80138920, NULL, handle, 0, size, hmt);
-    teardownAssetDma(D_main_bss_80138920, handle);
+    handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
+    setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, hmt);
+    teardownAssetDma(gMainLoopWorkerId, handle);
     if (rs_strcmp((u8 *)name, (u8 *)"pl_crafts/koelsch") == 0) {
-        decrypt_ns_hmt((u8 *)hmt, size, D_main_bss_80130B68);
+        decrypt_ns_hmt((u8 *)hmt, size, gGameSettingsNabooStarfighterCheatHash);
         animColors = NULL;
     }
     if (hmt->textures != NULL) {
@@ -197,15 +203,15 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
         if (variant > 0) {
             *slash = variant + '0';
         }
-        size = get_asset_size_extra(D_main_bss_80137CFC, path);
+        size = get_asset_size_extra(gDataManifestSlot, path);
         hob = rs_malloc(size, copyMode ? 4 : 16);
         if (hob == NULL) {
             hob = rs_malloc(size, 16);
         }
         base = origBase = (u8 *)hob;
-        handle = (void *)findAssetAcrossSegments(D_main_bss_80138920, NULL, D_main_bss_80137CFC, path, 0);
-        setupAssetDma(D_main_bss_80138920, NULL, handle, 0, size, hob);
-        teardownAssetDma(D_main_bss_80138920, handle);
+        handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
+        setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, hob);
+        teardownAssetDma(gMainLoopWorkerId, handle);
         if (copyMode) {
             orig = hob;
             hob = rs_malloc(orig->size + 4, 16);
@@ -216,10 +222,10 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
         for (i = 0; i < hob->object_count; i++) {
             hob->objects[i].ashort = 1;
             hob->objects[i].bshort = 0;
-            *(u32 *)&hob->objects[i].afloat_list[0] = D_main_bss_8013889C;
-            hob->objects[i].offs.hdr.unknown_offsets[0] = hob->objects[i].offs.hdr.unknown_offsets[0] + (u32)base;
-            excl = (struct UnkMeshExcludeEntry *)(hob->objects[i].offs.hdr.unknown_offsets[1] + (u32)base);
-            hob->objects[i].offs.hdr.unknown_offsets[1] = (u32)excl;
+            *(u32 *)&hob->objects[i].afloat_list[0] = gFrameCounter;
+            hob->objects[i].offs.hdr.namedEntryTables[0] = hob->objects[i].offs.hdr.namedEntryTables[0] + (u32)base;
+            excl = (struct UnkMeshExcludeEntry *)(hob->objects[i].offs.hdr.namedEntryTables[1] + (u32)base);
+            hob->objects[i].offs.hdr.namedEntryTables[1] = (u32)excl;
             if (excl->mesh != NULL) {
                 struct UnkMeshExcludeEntry *e = excl;
                 do {
@@ -227,7 +233,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
                     e++;
                 } while (e->mesh != NULL);
             }
-            hob->objects[i].offs.hdr.unknown_offsets[2] = hob->objects[i].offs.hdr.unknown_offsets[2] + (u32)base;
+            hob->objects[i].offs.hdr.namedEntryTables[2] = hob->objects[i].offs.hdr.namedEntryTables[2] + (u32)base;
             hob->objects[i].header_end_offset = hob->objects[i].header_end_offset + (u32)base;
             if (hob->objects[i].meshdef0 != NULL) {
                 hob->objects[i].meshdef0 = (struct meshdef0 *)((u8 *)hob->objects[i].meshdef0 + (u32)base);
@@ -257,7 +263,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
                                     applyMeshdef1AnimColors((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], animColors);
                                 }
                                 if (matFlags != 0) {
-                                    walkListAndUpdateFlagsAt0xC((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], matFlags, 0);
+                                    setMeshdef1ListFlags((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], matFlags, 0);
                                 }
                             }
                             k++;
@@ -267,13 +273,13 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
             }
             meshdef0_offset_convert(hob->objects[i].meshdef0, (u32)base, (u32)origBase, (u32)remap, (u32)excl);
             if (matFlags != 0) {
-                applyFlagsToMeshdef1List(hob->objects[i].meshdef0, matFlags, 0);
+                setMeshTreeFlags(hob->objects[i].meshdef0, matFlags, 0);
             }
             if (animColors != NULL) {
                 walkMeshdef0TreeApplyAnimColors(hob->objects[i].meshdef0, animColors);
             }
             if (hob->objects[i].offs.hdr.meshdef1_prelude_offsets[1] != NULL) {
-                applyFlagsToMeshdef1List(hob->objects[i].meshdef0, 0x10000, 0);
+                setMeshTreeFlags(hob->objects[i].meshdef0, 0x10000, 0);
             }
             if (copyMode) {
                 n0 = hob->objects[i].meshdef0;
@@ -293,8 +299,8 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
                                 m1 = m1->next_meshdef1_pointer;
                             } while (m1 != NULL);
                         }
-                        if (n0->inner.unknown_meshdef0_pointer1 != NULL) {
-                            processMeshTreeExcludingList(n0->inner.unknown_meshdef0_pointer1, excl);
+                        if (n0->inner.firstChild != NULL) {
+                            processMeshTreeExcludingList(n0->inner.firstChild, excl);
                         }
                         n0 = n0->inner.next_meshdef0_pointer;
                     } while (n0 != NULL);
@@ -340,8 +346,8 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     }
 }
 
-u8 isHobObjectLoaded(char *arg0) {
-    u8 *name = (u8 *)arg0;
+u8 isHobObjectLoaded(char *nameStr) {
+    u8 *name = (u8 *)nameStr;
     u8 *p;
     u8 *e;
     s32 sum;
@@ -368,8 +374,8 @@ u8 isHobObjectLoaded(char *arg0) {
     return idx != 0xFFFF;
 }
 
-struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name) {
-    struct D_main_bss_801394E8_type *inst;
+struct MeshInstance *instantiateHobObjectByName(u8 *name) {
+    struct MeshInstance *inst;
     struct meshdef0_prelude *p0;
     struct meshdef0_inner *n0;
     struct meshdef0 *src;
@@ -404,24 +410,24 @@ struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name) {
     if (idx != 0xFFFF) {
         p0 = hobObjectListItems[idx].object_entry->meshdef0_prelude_offset;
         offs = hobObjectListItems[idx].object_entry->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly;
-        if ((hobObjectListItems[idx].object_entry->ashort & 1) && D_main_bss_80139550 != 0) {
-            inst = &D_main_bss_801394E8[D_main_801394F0[--D_main_bss_80139550]];
-            inst->unk08 = 4;
-            D_main_bss_80139554++;
+        if ((hobObjectListItems[idx].object_entry->ashort & 1) && gMeshInstancePoolFreeCount != 0) {
+            inst = &gMeshInstancePool[gMeshInstancePoolFreeList[--gMeshInstancePoolFreeCount]];
+            inst->flags = 4;
+            gMeshInstancePoolUsedCount++;
         } else {
             inst = rs_malloc(p0->meshdef0_count * 0x4C + 0xC + p0->meshdef1_count * 0x5C, 0);
-            inst->unk08 = 0;
+            inst->flags = 0;
         }
         hobObjectListItems[idx].object_entry->bshort++;
         inst->object_entry = hobObjectListItems[idx].object_entry;
-        inst->unk04 = NULL;
-        inst->unk0A = 0;
-        inst->unk0B = 0;
+        inst->lodDistances = NULL;
+        inst->currentLod = 0;
+        inst->id = 0;
         n0 = inst->meshdef0;
         m = (struct meshdef1 *)&n0[p0->meshdef0_count];
         for (idx = 0; idx < p0->meshdef1_count; idx++) {
-            m[idx].unk0C = 4;
-            clearStructPair2C30(&m[idx]);
+            m[idx].flags = 4;
+            resetMeshFrameStamp(&m[idx]);
         }
         four = 4; // needed to match: a call-crossing pseudo that gets no register, so reload rematerializes 4 in t2
         for (i = 0; i < p0->meshdef0_count; i++) {
@@ -437,14 +443,14 @@ struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name) {
                 n0[i].prev_meshdef0_pointer = NULL;
             }
             if (flags & 0x3F000) {
-                n0[i].unknown_meshdef0_pointer0 = (struct meshdef0 *)&n0[((flags >> 12) & 0x3F) - 1];
+                n0[i].parent = (struct meshdef0 *)&n0[((flags >> 12) & 0x3F) - 1];
             } else {
-                n0[i].unknown_meshdef0_pointer0 = NULL;
+                n0[i].parent = NULL;
             }
             if (flags & 0xFC0) {
-                n0[i].unknown_meshdef0_pointer1 = (struct meshdef0 *)&n0[((flags >> 6) & 0x3F) - 1];
+                n0[i].firstChild = (struct meshdef0 *)&n0[((flags >> 6) & 0x3F) - 1];
             } else {
-                n0[i].unknown_meshdef0_pointer1 = NULL;
+                n0[i].firstChild = NULL;
             }
             src = p0->ents[i].meshdef0_offset;
             *(u32 *)&n0[i].two_floats[0] = *(u32 *)&src->inner.two_floats[0];
@@ -461,8 +467,8 @@ struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name) {
                 m->next_meshdef1_pointer = tmp;
                 m->prev_meshdef1_pointer = prev;
                 prev = m;
-                m->unk08 = *offs;
-                m->unk0C = four;
+                m->sourceMesh = *offs;
+                m->flags = four;
                 m++;
                 offs++;
                 if (*offs != 0) {
@@ -478,8 +484,8 @@ struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name) {
     return NULL;
 }
 
-struct D_main_bss_801394E8_type *instantiateNamedMeshInstance(u8 *name) {
-    struct D_main_bss_801394E8_type *inst;
+struct MeshInstance *instantiateNamedMeshInstance(u8 *name) {
+    struct MeshInstance *inst;
     struct meshdef1 *src;
     struct meshdef1 *m;
     struct object_entry *oe;
@@ -512,12 +518,12 @@ struct D_main_bss_801394E8_type *instantiateNamedMeshInstance(u8 *name) {
         m = inst->meshdef1;
         zmemcpy((u8 *)m, (u8 *)src, ((u32 *)src)[-1]);
         oe = hobObjectListItems[idx].object_entry;
-        inst->unk08 = 0x1001;
-        inst->unk04 = NULL;
-        inst->unk0A = 0;
-        inst->unk0B = 0;
-        inst->meshdef0[0].unknown_meshdef0_pointer1 = NULL;
-        inst->meshdef0[0].unknown_meshdef0_pointer0 = NULL;
+        inst->flags = 0x1001;
+        inst->lodDistances = NULL;
+        inst->currentLod = 0;
+        inst->id = 0;
+        inst->meshdef0[0].firstChild = NULL;
+        inst->meshdef0[0].parent = NULL;
         inst->meshdef0[0].next_meshdef0_pointer = NULL;
         inst->meshdef0[0].prev_meshdef0_pointer = NULL;
         inst->meshdef0[0].meshdef1_pointer = m;
@@ -525,62 +531,62 @@ struct D_main_bss_801394E8_type *instantiateNamedMeshInstance(u8 *name) {
         inst->meshdef1[0].prev_meshdef1_pointer = NULL;
         inst->meshdef1[0].next_meshdef1_pointer = NULL;
         inst->object_entry = oe;
-        inst->meshdef1[0].unk0C &= ~8;
+        inst->meshdef1[0].flags &= ~8;
         inst->meshdef1[0].facegroup_pointer = (u8 *)inst + ((u8 *)inst->meshdef1[0].facegroup_pointer - (u8 *)src + 0x58);
         inst->meshdef1[0].facegroup_pointer->face_offset = (u8 *)inst + ((u8 *)inst->meshdef1[0].facegroup_pointer->face_offset - (u8 *)src + 0x58);
-        clearStructPair2C30(m);
+        resetMeshFrameStamp(m);
         return inst;
     }
     return NULL;
 }
 
-void applyRgbaTintToMeshVertices(struct D_main_bss_801394E8_type *arg0, struct rgba *arg1) {
-    s32 temp_a1;
-    s32 temp_a2;
-    s32 temp_t2;
-    s32 temp_t3;
-    struct face *var_t0;
-    struct face *var_t5;
-    struct facegroup *temp_v0;
-    u32 temp_v1;
-    s32 var_t4;
-    struct rgba *temp_a0;
-    struct rgba *temp_v1_2;
+void applyRgbaTintToMeshVertices(struct MeshInstance *inst, struct rgba *tint) {
+    s32 scaleA;
+    s32 scaleB;
+    s32 scaleG;
+    s32 scaleR;
+    struct face *curFace;
+    struct face *srcFace;
+    struct facegroup *fg;
+    u32 offset;
+    s32 n;
+    struct rgba *srcColor;
+    struct rgba *dstColor;
 
-    temp_v0 = arg0->meshdef0[0].meshdef1_pointer->facegroup_pointer;
-    var_t0 = temp_v0->face_offset;
-    var_t5 = arg0->object_entry->meshdef0->inner.meshdef1_pointer->facegroup_pointer->face_offset;
-    temp_t3 = (arg1->r << 8) / 255;
-    temp_t2 = (arg1->g << 8) / 255;
-    temp_a2 = (arg1->b << 8) / 255;
-    temp_a1 = (arg1->a << 8) / 255;
-    for (var_t4 = temp_v0->face_count; var_t4 > 0; var_t4--) {
-        temp_v1 = (var_t0->stuffed_data & 0x3F000) >> 0xA;
-        temp_a0 = (struct rgba *)((u32) var_t5 + temp_v1);
-        temp_v1_2 = (struct rgba *)((u32) var_t0 + temp_v1);
-        temp_v1_2[0].r = (temp_a0[0].r * temp_t3) >> 8;
-        temp_v1_2[0].g = (temp_a0[0].g * temp_t2) >> 8;
-        temp_v1_2[0].b = (temp_a0[0].b * temp_a2) >> 8;
-        temp_v1_2[0].a = (temp_a0[0].a * temp_a1) >> 8;
-        if (var_t0->flags & 0x10) {
-            temp_v1_2[1].r = (temp_a0[1].r * temp_t3) >> 8;
-            temp_v1_2[1].g = (temp_a0[1].g * temp_t2) >> 8;
-            temp_v1_2[1].b = (temp_a0[1].b * temp_a2) >> 8;
-            temp_v1_2[1].a = (temp_a0[1].a * temp_a1) >> 8;
-            temp_v1_2[2].r = (temp_a0[2].r * temp_t3) >> 8;
-            temp_v1_2[2].g = (temp_a0[2].g * temp_t2) >> 8;
-            temp_v1_2[2].b = (temp_a0[2].b * temp_a2) >> 8;
-            temp_v1_2[2].a = (temp_a0[2].a * temp_a1) >> 8;
-            if (var_t0->flags & 8) {
-                temp_v1_2[3].r = (temp_a0[0].r * temp_t3) >> 8;
-                temp_v1_2[3].g = (temp_a0[0].g * temp_t2) >> 8;
-                temp_v1_2[3].b = (temp_a0[0].b * temp_a2) >> 8;
-                temp_v1_2[3].a = (temp_a0[0].a * temp_a1) >> 8;
+    fg = inst->meshdef0[0].meshdef1_pointer->facegroup_pointer;
+    curFace = fg->face_offset;
+    srcFace = inst->object_entry->meshdef0->inner.meshdef1_pointer->facegroup_pointer->face_offset;
+    scaleR = (tint->r << 8) / 255;
+    scaleG = (tint->g << 8) / 255;
+    scaleB = (tint->b << 8) / 255;
+    scaleA = (tint->a << 8) / 255;
+    for (n = fg->face_count; n > 0; n--) {
+        offset = (curFace->stuffed_data & 0x3F000) >> 0xA;
+        srcColor = (struct rgba *)((u32) srcFace + offset);
+        dstColor = (struct rgba *)((u32) curFace + offset);
+        dstColor[0].r = (srcColor[0].r * scaleR) >> 8;
+        dstColor[0].g = (srcColor[0].g * scaleG) >> 8;
+        dstColor[0].b = (srcColor[0].b * scaleB) >> 8;
+        dstColor[0].a = (srcColor[0].a * scaleA) >> 8;
+        if (curFace->flags & 0x10) {
+            dstColor[1].r = (srcColor[1].r * scaleR) >> 8;
+            dstColor[1].g = (srcColor[1].g * scaleG) >> 8;
+            dstColor[1].b = (srcColor[1].b * scaleB) >> 8;
+            dstColor[1].a = (srcColor[1].a * scaleA) >> 8;
+            dstColor[2].r = (srcColor[2].r * scaleR) >> 8;
+            dstColor[2].g = (srcColor[2].g * scaleG) >> 8;
+            dstColor[2].b = (srcColor[2].b * scaleB) >> 8;
+            dstColor[2].a = (srcColor[2].a * scaleA) >> 8;
+            if (curFace->flags & 8) {
+                dstColor[3].r = (srcColor[0].r * scaleR) >> 8;
+                dstColor[3].g = (srcColor[0].g * scaleG) >> 8;
+                dstColor[3].b = (srcColor[0].b * scaleB) >> 8;
+                dstColor[3].a = (srcColor[0].a * scaleA) >> 8;
             }
         }
-        temp_v1 = (var_t0->stuffed_data & 0x3F000000) >> 0x16;
-        var_t0 = (struct face *)((u32) var_t0 + temp_v1);
-        var_t5 = (struct face *)((u32) var_t5 + temp_v1);
+        offset = (curFace->stuffed_data & 0x3F000000) >> 0x16;
+        curFace = (struct face *)((u32) curFace + offset);
+        srcFace = (struct face *)((u32) srcFace + offset);
     }
 }
 
@@ -600,9 +606,9 @@ static inline void releaseFlaggedObjectMeshes(struct object_entry *e) {
         offs = (struct meshdef1 **)prelude->meshdef1_offsets_mostly;
         for (n = prelude->meshdef0_count; n > 0; n--) {
             while ((m = *offs) != NULL) {
-                if (m->unk0C & 0x10) {
+                if (m->flags & 0x10) {
                     enqueueMeshForDeferredRelease(m);
-                    m->unk0C |= 8;
+                    m->flags |= 8;
                 }
                 offs++;
             }
@@ -611,38 +617,38 @@ static inline void releaseFlaggedObjectMeshes(struct object_entry *e) {
     }
 }
 
-void releaseMeshAsset(struct D_main_bss_801394E8_type *arg0) {
-    struct object_entry *e = arg0->object_entry;
+void releaseMeshInstance(struct MeshInstance *inst) {
+    struct object_entry *e = inst->object_entry;
 
-    if (!(arg0->unk08 & 0x1000)) {
+    if (!(inst->flags & 0x1000)) {
         if (--e->bshort == 0) {
             releaseFlaggedObjectMeshes(e);
         }
     }
-    if (arg0->unk0B != 0) {
-        D_main_8013A498[++D_main_bss_8013A490] = arg0->unk0B;
+    if (inst->id != 0) {
+        gMeshInstanceIdFreeList[++gMeshInstanceIdFreeTop] = inst->id;
     }
-    if (arg0->unk08 & 0x80) {
-        D_main_bss_801394E2--;
+    if (inst->flags & 0x80) {
+        gVisibilityBucketEvenCount--;
     }
-    if (arg0->unk08 & 0x100) {
-        D_main_bss_801394E4--;
+    if (inst->flags & 0x100) {
+        gVisibilityBucketOddCount--;
     }
-    if (arg0->unk08 & 4) {
-        D_main_801394F0[D_main_bss_80139550++] = ((u32)arg0 - (u32)D_main_bss_801394E8) / sizeof(struct D_main_bss_801394E8_type);
-        D_main_bss_80139554--;
+    if (inst->flags & 4) {
+        gMeshInstancePoolFreeList[gMeshInstancePoolFreeCount++] = ((u32)inst - (u32)gMeshInstancePool) / sizeof(struct MeshInstance);
+        gMeshInstancePoolUsedCount--;
         return;
     }
-    if ((*(u32 *)&arg0->unk08 & 0x10010000) != 0x10000) {
-        rs_free(arg0);
+    if ((*(u32 *)&inst->flags & 0x10010000) != 0x10000) {
+        rs_free(inst);
     }
 }
 
-void releaseFlaggedMeshInstanceMeshes(struct D_main_bss_801394E8_type *arg0) {
+void releaseFlaggedMeshInstanceMeshes(struct MeshInstance *inst) {
     s32 i;
     u32 idx;
 
-    if (arg0 == NULL) {
+    if (inst == NULL) {
         for (i = 0; i < 25; i++) {
             for (idx = hobObjectHashMap[i]; idx != 0xFFFF; idx = hobObjectListItems[idx].nextIndex) {
                 if (!(hobObjectListItems[idx].object_entry->ashort & 2)) {
@@ -651,7 +657,7 @@ void releaseFlaggedMeshInstanceMeshes(struct D_main_bss_801394E8_type *arg0) {
             }
         }
     } else {
-        releaseFlaggedObjectMeshes(arg0->object_entry);
+        releaseFlaggedObjectMeshes(inst->object_entry);
     }
 }
 
@@ -688,7 +694,7 @@ struct object_entry *getHobObjectByName(u8 *name) {
 struct UnkRenderCtx {
     struct meshdef0_inner *head; /* 0x00 */
     u8 pad04[0x24];
-    f32 unk28;                   /* 0x28 */
+    f32 farDistance;                   /* 0x28 */
 };
 
 
@@ -702,7 +708,7 @@ struct UnkRenderCtx {
 // loop with a for, a do/while or a while outer loop (23, 27, 32), m taken as n + count (32). Second look the same
 // day: plain C gives count 7 weighted refs where the target order needs about 21, so a macro wrapper, count reuse,
 // a `pre` local, index/pointer-walk loops and a separate next pointer all stay at 23-34 (permuter: only count++/--).
-static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_type *arg0, s32 arg1) {
+static inline void rebuildMeshInstanceNodesInline(struct MeshInstance *inst, s32 lod) {
     void *tmp;
     u32 *offs;
     struct meshdef1 *m;
@@ -712,22 +718,22 @@ static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_typ
     s32 count;
     s32 more;
 
-    tmp = arg0->object_entry->offs.lod_scan[arg1];
+    tmp = inst->object_entry->offs.lod_scan[lod];
     if (tmp == NULL) {
         return;
     }
-    if (arg0->object_entry->meshdef0_prelude_offset->meshdef1_count < ((struct meshdef1_prelude *)tmp)->meshdef1_count) {
+    if (inst->object_entry->meshdef0_prelude_offset->meshdef1_count < ((struct meshdef1_prelude *)tmp)->meshdef1_count) {
         return;
     }
     offs = ((struct meshdef1_prelude *)tmp)->meshdef1_offsets_mostly;
     do { do { do {
-        count = arg0->object_entry->meshdef0_prelude_offset->meshdef0_count;
+        count = inst->object_entry->meshdef0_prelude_offset->meshdef0_count;
     } while (0); } while (0); } while (0);
     i = 0; // between the two nests, so it stays after the count load as in the target
     do { do {
-        m = (struct meshdef1 *)&arg0->meshdef0[count]; // a third level would rank selectMesh's arg1 above e
+        m = (struct meshdef1 *)&inst->meshdef0[count]; // a third level would rank selectMesh's inst above e
     } while (0); } while (0);
-    n = arg0->meshdef0;
+    n = inst->meshdef0;
     if (count != 0) { // with a for loop, combine moves i = 0 down to the exit test, past the nests
         do {
             do { do {
@@ -743,7 +749,7 @@ static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_typ
                 m->next_meshdef1_pointer = tmp;
                 m->prev_meshdef1_pointer = prev;
                 prev = m;
-                m->unk08 = *offs;
+                m->sourceMesh = *offs;
                 m++; // m++ before offs++ puts m += 92 ahead of the *offs load, as in the target
                 offs++;
                 if (*offs != 0) {
@@ -760,163 +766,163 @@ static inline void rebuildMeshInstanceNodesInline(struct D_main_bss_801394E8_typ
             } while (0); } while (0); } while (0);
         } while (more);
     }
-    count = arg1;
-    arg0->unk0A = count;
+    count = lod;
+    inst->currentLod = count;
 }
 
-extern u8 D_main_bss_80130B39;
+extern u8 gCinematicActive;
 
-s32 addNpcToVisibilityBucket(struct UnkRenderCtx *arg0, struct D_main_bss_801394E8_type *arg1, Vec3f arg2, f32 arg3) {
+s32 submitMeshInstanceIfVisible(struct UnkRenderCtx *ctx, struct MeshInstance *inst, Vec3f pos, f32 radius) {
     struct object_entry *e;
     struct meshdef0_inner *head;
     f32 dist;
     f32 *lods;
     s32 lod;
 
-    e = arg1->object_entry;
+    e = inst->object_entry;
     lod = -1;
-    if (arg1->unk0B != 0 && !(arg1->unk08 & 0x20)) {
-        D_main_8013A498[++D_main_bss_8013A490] = arg1->unk0B;
-        arg1->unk0B = 0;
+    if (inst->id != 0 && !(inst->flags & 0x20)) {
+        gMeshInstanceIdFreeList[++gMeshInstanceIdFreeTop] = inst->id;
+        inst->id = 0;
     }
-    if (D_main_bss_80130B39 == 0) {
-        if (D_main_bss_8013889C & 1) {
-            if (arg1->unk08 & 0x80) {
+    if (gCinematicActive == 0) {
+        if (gFrameCounter & 1) {
+            if (inst->flags & 0x80) {
                 goto check;
             }
-            if (!(arg1->unk08 & 0x180)) {
-                if (D_main_bss_801394E2 < D_main_bss_801394E4) {
-                    arg1->unk08 |= 0x80;
-                    D_main_bss_801394E2++;
+            if (!(inst->flags & 0x180)) {
+                if (gVisibilityBucketEvenCount < gVisibilityBucketOddCount) {
+                    inst->flags |= 0x80;
+                    gVisibilityBucketEvenCount++;
                 } else {
-                    arg1->unk08 |= 0x100;
-                    D_main_bss_801394E4++;
+                    inst->flags |= 0x100;
+                    gVisibilityBucketOddCount++;
                 }
             }
-            if (!transformVec3ToNpcLocalWithScale(arg0, 0, arg2, arg3, &dist)) {
-                arg1->unk08 &= ~0x200;
+            if (!isSphereInViewFrustum(ctx, 0, pos, radius, &dist)) {
+                inst->flags &= ~0x200;
                 return 0;
             }
             lod = 0;
-            arg1->unk08 |= 0x200;
+            inst->flags |= 0x200;
         } else {
-            if (arg1->unk08 & 0x100) {
+            if (inst->flags & 0x100) {
                 goto check;
             }
-            if (!(arg1->unk08 & 0x180)) {
-                if (D_main_bss_801394E2 < D_main_bss_801394E4) {
-                    arg1->unk08 |= 0x80;
-                    D_main_bss_801394E2++;
+            if (!(inst->flags & 0x180)) {
+                if (gVisibilityBucketEvenCount < gVisibilityBucketOddCount) {
+                    inst->flags |= 0x80;
+                    gVisibilityBucketEvenCount++;
                 } else {
-                    arg1->unk08 |= 0x100;
-                    D_main_bss_801394E4++;
+                    inst->flags |= 0x100;
+                    gVisibilityBucketOddCount++;
                 }
             }
-            if (!transformVec3ToNpcLocalWithScale(arg0, 0, arg2, arg3, &dist)) {
-                arg1->unk08 &= ~0x200;
+            if (!isSphereInViewFrustum(ctx, 0, pos, radius, &dist)) {
+                inst->flags &= ~0x200;
                 return 0;
             }
             lod = 0;
-            arg1->unk08 |= 0x200;
+            inst->flags |= 0x200;
         }
-    } else if (transformVec3ToNpcLocalWithScale(arg0, 0, arg2, arg3, &dist)) {
-        arg1->unk08 |= 0x200;
+    } else if (isSphereInViewFrustum(ctx, 0, pos, radius, &dist)) {
+        inst->flags |= 0x200;
     } else {
-        arg1->unk08 &= ~0x200;
+        inst->flags &= ~0x200;
     }
 check:
-    if (!(arg1->unk08 & 0x200)) {
+    if (!(inst->flags & 0x200)) {
         return 0;
     }
     if (e->offs.hdr.meshdef1_prelude_offsets[1] != NULL && lod == 0) {
-        lods = (f32 *)arg1->unk04;
+        lods = (f32 *)inst->lodDistances;
         if (lods == NULL) {
-            lods = D_main_8009ECB0;
+            lods = gDefaultMeshLodDistances;
         }
-        // Original bug: at lod == 3 the target reads object_entry+0x28 (index 4, i.e. offs.hdr.unknown_offsets[0], which
+        // Original bug: at lod == 3 the target reads object_entry+0x28 (index 4, i.e. offs.hdr.namedEntryTables[0], which
         // load_hmt_and_hob always relocates, so it is non-null) and can select lod 4. See the 56F50 report.
         for (; lod < 4; lod++) {
             if (e->offs.lod_scan[lod + 1] == NULL || dist < lods[lod]) {
                 break;
             }
         }
-        if (lod != arg1->unk0A) {
-            rebuildMeshInstanceNodesInline(arg1, lod);
+        if (lod != inst->currentLod) {
+            rebuildMeshInstanceNodesInline(inst, lod);
         }
     }
-    if ((*(u32 *)&arg1->unk08 & 0x8FF00) == 0x80000 && *(u32 *)&e->afloat_list[0] <= D_main_bss_8013889C) {
-        *(u32 *)&e->afloat_list[0] = D_main_bss_8013889C + 1;
+    if ((*(u32 *)&inst->flags & 0x8FF00) == 0x80000 && *(u32 *)&e->afloat_list[0] <= gFrameCounter) {
+        *(u32 *)&e->afloat_list[0] = gFrameCounter + 1;
         e->ashort ^= 0x10;
         if (e->ashort & 0x10) {
-            applyFlagsToMeshdef1List(e->meshdef0, 0x120, 0x100000);
+            setMeshTreeFlags(e->meshdef0, 0x120, 0x100000);
         } else {
-            applyFlagsToMeshdef1List(e->meshdef0, 0xA0, 0x100000);
+            setMeshTreeFlags(e->meshdef0, 0xA0, 0x100000);
         }
     }
-    head = arg0->head;
-    arg1->meshdef0[0].next_meshdef0_pointer = (struct meshdef0 *)head;
+    head = ctx->head;
+    inst->meshdef0[0].next_meshdef0_pointer = (struct meshdef0 *)head;
     if (head != NULL) {
-        head->prev_meshdef0_pointer = (struct meshdef0 *)&arg1->meshdef0[0];
+        head->prev_meshdef0_pointer = (struct meshdef0 *)&inst->meshdef0[0];
     }
-    arg1->meshdef0[0].prev_meshdef0_pointer = NULL;
-    arg0->head = &arg1->meshdef0[0];
+    inst->meshdef0[0].prev_meshdef0_pointer = NULL;
+    ctx->head = &inst->meshdef0[0];
     return 1;
 }
 
-s32 selectMeshLodAndSubmitForRender(struct UnkRenderCtx *arg0, struct D_main_bss_801394E8_type *arg1, Mat4x3 arg2, f32 arg3, f32 arg4) {
+s32 selectMeshLodAndSubmitForRender(struct UnkRenderCtx *ctx, struct MeshInstance *inst, Mat4x3 mtx, f32 scale, f32 extraScale) {
     struct object_entry *e;
     struct meshdef0_inner *head;
     f32 dist;
     f32 *lods;
     s32 lod;
 
-    e = arg1->object_entry;
-    if (arg1->unk0B != 0 && !(arg1->unk08 & 0x20)) {
-        D_main_8013A498[++D_main_bss_8013A490] = arg1->unk0B;
-        arg1->unk0B = 0;
+    e = inst->object_entry;
+    if (inst->id != 0 && !(inst->flags & 0x20)) {
+        gMeshInstanceIdFreeList[++gMeshInstanceIdFreeTop] = inst->id;
+        inst->id = 0;
     }
-    if (transformVec3ToNpcLocalWithScale(arg0, 0, arg2, e->afloat_list[2] * (arg3 + arg4), &dist)) {
+    if (isSphereInViewFrustum(ctx, 0, mtx, e->afloat_list[2] * (scale + extraScale), &dist)) {
         if (e->offs.hdr.meshdef1_prelude_offsets[1] != NULL) {
-            lods = (f32 *)arg1->unk04;
+            lods = (f32 *)inst->lodDistances;
             lod = 0;
             if (lods == NULL) {
-                lods = D_main_8009ECB0;
+                lods = gDefaultMeshLodDistances;
             }
-            for (; lod < 4; lod++) { // same index-4 read as in addNpcToVisibilityBucket
+            for (; lod < 4; lod++) { // same index-4 read as in submitMeshInstanceIfVisible
                 if (e->offs.lod_scan[lod + 1] == NULL || dist < lods[lod]) {
                     break;
                 }
             }
-            if (lod != arg1->unk0A) {
-                rebuildMeshInstanceNodesInline(arg1, lod);
+            if (lod != inst->currentLod) {
+                rebuildMeshInstanceNodesInline(inst, lod);
             }
         }
-        if ((*(u32 *)&arg1->unk08 & 0x8FF00) == 0x80000 && *(u32 *)&e->afloat_list[0] <= D_main_bss_8013889C) {
-            *(u32 *)&e->afloat_list[0] = D_main_bss_8013889C + 1;
+        if ((*(u32 *)&inst->flags & 0x8FF00) == 0x80000 && *(u32 *)&e->afloat_list[0] <= gFrameCounter) {
+            *(u32 *)&e->afloat_list[0] = gFrameCounter + 1;
             e->ashort ^= 0x10;
             if (e->ashort & 0x10) {
-                applyFlagsToMeshdef1List(e->meshdef0, 0x120, 0x100000);
+                setMeshTreeFlags(e->meshdef0, 0x120, 0x100000);
             } else {
-                applyFlagsToMeshdef1List(e->meshdef0, 0xA0, 0x100000);
+                setMeshTreeFlags(e->meshdef0, 0xA0, 0x100000);
             }
         }
-        dist = dist / arg0->unk28;
+        dist = dist / ctx->farDistance;
         if (dist > 1.0f) {
-            dist = arg4;
+            dist = extraScale;
         } else {
-            dist = dist * arg4;
+            dist = dist * extraScale;
         }
-        mat34CrossRowsAndCopyPos(arg1->meshdef0[0].mtx, arg2, arg3 + dist);
-        head = arg0->head;
-        arg1->meshdef0[0].next_meshdef0_pointer = (struct meshdef0 *)head;
+        buildMat34FromFrame(inst->meshdef0[0].mtx, mtx, scale + dist);
+        head = ctx->head;
+        inst->meshdef0[0].next_meshdef0_pointer = (struct meshdef0 *)head;
         if (head != NULL) {
-            head->prev_meshdef0_pointer = (struct meshdef0 *)&arg1->meshdef0[0];
+            head->prev_meshdef0_pointer = (struct meshdef0 *)&inst->meshdef0[0];
         }
-        arg1->meshdef0[0].prev_meshdef0_pointer = NULL;
-        arg0->head = &arg1->meshdef0[0];
+        inst->meshdef0[0].prev_meshdef0_pointer = NULL;
+        ctx->head = &inst->meshdef0[0];
         return 1;
     }
-    mat34CrossRowsAndCopyPos(arg1->meshdef0[0].mtx, arg2, arg3);
+    buildMat34FromFrame(inst->meshdef0[0].mtx, mtx, scale);
     return 0;
 }
 
@@ -926,8 +932,8 @@ struct UnkHmtTexNode {
     u8 count;
 };
 
-s32 lookupHmtTextureByName(struct D_main_bss_801394E8_type *arg0, u8 *name, s32 idx, f32 *out, Mat4x3 arg4, s32 arg5) {
-    Mat4x3 buf[2];
+s32 computeAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 idx, f32 *out, Mat4x3 nodeMtx, s32 useNodeMtx) {
+    Mat4x3 chainMtx[2];
     struct UnkHmtTexNode *node;
     struct meshdef0_inner *m0;
     f32 *src;
@@ -935,7 +941,7 @@ s32 lookupHmtTextureByName(struct D_main_bss_801394E8_type *arg0, u8 *name, s32 
     f32 *in;
     s32 i;
 
-    node = (struct UnkHmtTexNode *)arg0->object_entry->offs.hdr.unknown_offsets[2];
+    node = (struct UnkHmtTexNode *)inst->object_entry->offs.hdr.namedEntryTables[2];
     while (node->name[0] != 0) {
         for (i = 0; i < 6; i++) {
             if (node->name[i] != name[i] || node->name[i] == 0) {
@@ -948,30 +954,30 @@ s32 lookupHmtTextureByName(struct D_main_bss_801394E8_type *arg0, u8 *name, s32 
             } else {
                 src = (f32 *)((u8 *)node + (node->count - 1) * 36 + 8);
             }
-            if (arg4 != NULL && arg5 != 0) {
-                mtx = (f32 *)arg4;
+            if (nodeMtx != NULL && useNodeMtx != 0) {
+                mtx = (f32 *)nodeMtx;
             } else {
-                m0 = &arg0->meshdef0[node->meshIndex];
-                if (m0->unknown_meshdef0_pointer0 == NULL) {
-                    if (arg4 != NULL) {
-                        mtx = (f32 *)arg4;
+                m0 = &inst->meshdef0[node->meshIndex];
+                if (m0->parent == NULL) {
+                    if (nodeMtx != NULL) {
+                        mtx = (f32 *)nodeMtx;
                         zmemcpy((u8 *)mtx, (u8 *)m0->mtx, 0x30);
                     } else {
                         mtx = (f32 *)m0->mtx;
                     }
                 } else {
                     in = (f32 *)m0->mtx;
-                    m0 = (struct meshdef0_inner *)m0->unknown_meshdef0_pointer0;
+                    m0 = (struct meshdef0_inner *)m0->parent;
                     do {
-                        if (m0->unknown_meshdef0_pointer0 == NULL && arg4 != NULL) {
-                            mtx = (f32 *)arg4;
+                        if (m0->parent == NULL && nodeMtx != NULL) {
+                            mtx = (f32 *)nodeMtx;
                         } else {
                             i++;
-                            mtx = (f32 *)buf[i & 1];
+                            mtx = (f32 *)chainMtx[i & 1];
                         }
                         mat3x4Multiply(m0->mtx, (f32 (*)[3])in, (f32 (*)[3])mtx);
                         in = mtx;
-                        m0 = (struct meshdef0_inner *)m0->unknown_meshdef0_pointer0;
+                        m0 = (struct meshdef0_inner *)m0->parent;
                     } while (m0 != NULL);
                 }
             }
@@ -987,8 +993,8 @@ s32 lookupHmtTextureByName(struct D_main_bss_801394E8_type *arg0, u8 *name, s32 
     return 0;
 }
 
-s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *name, s32 idx, s32 *arg3, f32 *out, Mat4x3 arg5, s32 arg6) {
-    Mat4x3 buf[2];
+s32 computeNamedAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 idx, s32 *entryIndex, f32 *out, Mat4x3 nodeMtx, s32 useNodeMtx) {
+    Mat4x3 chainMtx[2];
     struct UnkHmtTexNode *node;
     struct meshdef0_inner *m0;
     f32 *src;
@@ -997,10 +1003,10 @@ s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *
     s32 i;
     s32 count;
 
-    node = (struct UnkHmtTexNode *)arg0->object_entry->offs.hdr.unknown_offsets[2];
+    node = (struct UnkHmtTexNode *)inst->object_entry->offs.hdr.namedEntryTables[2];
     count = 0;
     if (name == NULL) {
-        for (count = *arg3; count > 0; count--) {
+        for (count = *entryIndex; count > 0; count--) {
             node = (struct UnkHmtTexNode *)((u8 *)node + node->count * 36 + 8);
         }
         // Original game bug, kept to match: i is never set on this path (the target uses $s2 as the caller left
@@ -1020,30 +1026,30 @@ s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *
             } else {
                 src = (f32 *)((u8 *)node + (node->count - 1) * 36 + 8);
             }
-            if (arg5 != NULL && arg6 != 0) {
-                mtx = (f32 *)arg5;
+            if (nodeMtx != NULL && useNodeMtx != 0) {
+                mtx = (f32 *)nodeMtx;
             } else {
-                m0 = &arg0->meshdef0[node->meshIndex];
-                if (m0->unknown_meshdef0_pointer0 == NULL) {
-                    if (arg5 != NULL) {
-                        mtx = (f32 *)arg5;
+                m0 = &inst->meshdef0[node->meshIndex];
+                if (m0->parent == NULL) {
+                    if (nodeMtx != NULL) {
+                        mtx = (f32 *)nodeMtx;
                         zmemcpy((u8 *)mtx, (u8 *)m0->mtx, 0x30);
                     } else {
                         mtx = (f32 *)m0->mtx;
                     }
                 } else {
                     in = (f32 *)m0->mtx;
-                    m0 = (struct meshdef0_inner *)m0->unknown_meshdef0_pointer0;
+                    m0 = (struct meshdef0_inner *)m0->parent;
                     do {
-                        if (m0->unknown_meshdef0_pointer0 == NULL && arg5 != NULL) {
-                            mtx = (f32 *)arg5;
+                        if (m0->parent == NULL && nodeMtx != NULL) {
+                            mtx = (f32 *)nodeMtx;
                         } else {
                             i++;
-                            mtx = (f32 *)buf[i & 1];
+                            mtx = (f32 *)chainMtx[i & 1];
                         }
                         mat3x4Multiply(m0->mtx, (f32 (*)[3])in, (f32 (*)[3])mtx);
                         in = mtx;
-                        m0 = (struct meshdef0_inner *)m0->unknown_meshdef0_pointer0;
+                        m0 = (struct meshdef0_inner *)m0->parent;
                     } while (m0 != NULL);
                 }
             }
@@ -1053,7 +1059,7 @@ s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *
             rotateVec3ByMat3x3((f32 (*)[3])mtx, src + 6, out + 6);
             normalize_vector(out + 6);
             if (name != NULL) {
-                *arg3 = count;
+                *entryIndex = count;
             }
             return 1;
         }
@@ -1063,33 +1069,33 @@ s32 computeNamedAttachPointTransform(struct D_main_bss_801394E8_type *arg0, u8 *
     return 0;
 }
 
-void meshdef1_offset_convert(struct meshdef1 *arg0, u32 arg1, u32 arg2, u32 arg3, u32 arg4) {
-    u16 *materials = (u16 *)arg3;
+void meshdef1_offset_convert(struct meshdef1 *mesh, u32 base, u32 origBase, u32 remapAddr, u32 exclAddr) {
+    u16 *materials = (u16 *)remapAddr;
     s32 i;
     struct facegroup *fg;
     struct face *f;
     u32 j;
     u32 off;
 
-    while (arg0 != NULL) {
-        off = arg2;
-        for (i = 0; ((struct UnkMeshExcludeEntry *)arg4)[i].mesh != NULL; i++) {
-            if (arg0 == ((struct UnkMeshExcludeEntry *)arg4)[i].mesh) {
-                off = arg1;
+    while (mesh != NULL) {
+        off = origBase;
+        for (i = 0; ((struct UnkMeshExcludeEntry *)exclAddr)[i].mesh != NULL; i++) {
+            if (mesh == ((struct UnkMeshExcludeEntry *)exclAddr)[i].mesh) {
+                off = base;
                 break;
             }
         }
-        ((u32 *)arg0)[-1] -= (u32)arg0 - arg1;
-        arg0->unk0C |= 0x100008;
-        if (arg0->next_meshdef1_pointer != NULL) {
-            arg0->next_meshdef1_pointer = (struct meshdef1 *)((u32)arg0->next_meshdef1_pointer + arg1);
+        ((u32 *)mesh)[-1] -= (u32)mesh - base;
+        mesh->flags |= 0x100008;
+        if (mesh->next_meshdef1_pointer != NULL) {
+            mesh->next_meshdef1_pointer = (struct meshdef1 *)((u32)mesh->next_meshdef1_pointer + base);
         }
-        if (arg0->prev_meshdef1_pointer != NULL) {
-            arg0->prev_meshdef1_pointer = (struct meshdef1 *)((u32)arg0->prev_meshdef1_pointer + arg1);
+        if (mesh->prev_meshdef1_pointer != NULL) {
+            mesh->prev_meshdef1_pointer = (struct meshdef1 *)((u32)mesh->prev_meshdef1_pointer + base);
         }
-        if (arg0->facegroup_pointer != NULL) {
-            arg0->facegroup_pointer = (struct facegroup *)((u32)arg0->facegroup_pointer + off);
-            for (fg = arg0->facegroup_pointer; fg != NULL; fg = fg->next_facegroup) {
+        if (mesh->facegroup_pointer != NULL) {
+            mesh->facegroup_pointer = (struct facegroup *)((u32)mesh->facegroup_pointer + off);
+            for (fg = mesh->facegroup_pointer; fg != NULL; fg = fg->next_facegroup) {
                 if (fg->next_facegroup != NULL) {
                     fg->next_facegroup = (struct facegroup *)((u32)fg->next_facegroup + off);
                 }
@@ -1100,63 +1106,63 @@ void meshdef1_offset_convert(struct meshdef1 *arg0, u32 arg1, u32 arg2, u32 arg3
                     fg->face_offset = (struct face *)((u32)fg->face_offset + off);
                     f = fg->face_offset;
                     for (j = 0; j < fg->face_count; j++) {
-                        f->unk08.as_word = materials[f->unk08.as_pair.material_index] << 16;
+                        f->material.as_word = materials[f->material.as_pair.material_index] << 16;
                         f = (struct face *)((u32)f + ((f->stuffed_data & 0x3F000000) >> 0x16));
                     }
                 }
             }
         }
-        if (arg0->vertex_pointers[0] != NULL) {
-            arg0->vertex_pointers[0] = (struct vertex *)((u32)arg0->vertex_pointers[0] + off);
+        if (mesh->vertex_pointers[0] != NULL) {
+            mesh->vertex_pointers[0] = (struct vertex *)((u32)mesh->vertex_pointers[0] + off);
         }
-        if (arg0->vertex_pointers[1] != NULL) {
-            arg0->vertex_pointers[1] = (struct vertex *)((u32)arg0->vertex_pointers[1] + off);
+        if (mesh->vertex_pointers[1] != NULL) {
+            mesh->vertex_pointers[1] = (struct vertex *)((u32)mesh->vertex_pointers[1] + off);
         }
-        arg0 = arg0->next_meshdef1_pointer;
+        mesh = mesh->next_meshdef1_pointer;
     }
 }
 
-void meshdef0_offset_convert(struct meshdef0 *arg0, u32 arg1, u32 arg2, u32 arg3, u32 arg4) {
-    if (arg0 != NULL) {
+void meshdef0_offset_convert(struct meshdef0 *node, u32 base, u32 origBase, u32 remapAddr, u32 exclAddr) {
+    if (node != NULL) {
         do {
-            if (arg0->inner.next_meshdef0_pointer != 0) {
-                arg0->inner.next_meshdef0_pointer = (struct meshdef0 *)((u32)arg0->inner.next_meshdef0_pointer + arg1);
+            if (node->inner.next_meshdef0_pointer != 0) {
+                node->inner.next_meshdef0_pointer = (struct meshdef0 *)((u32)node->inner.next_meshdef0_pointer + base);
             }
-            if (arg0->inner.prev_meshdef0_pointer != 0) {
-                arg0->inner.prev_meshdef0_pointer = (struct meshdef0 *)((u32)arg0->inner.prev_meshdef0_pointer + arg1);
+            if (node->inner.prev_meshdef0_pointer != 0) {
+                node->inner.prev_meshdef0_pointer = (struct meshdef0 *)((u32)node->inner.prev_meshdef0_pointer + base);
             }
-            if (arg0->inner.unknown_meshdef0_pointer0 != 0) {
-                arg0->inner.unknown_meshdef0_pointer0 = (struct meshdef0 *)((u32)arg0->inner.unknown_meshdef0_pointer0 + arg1);
+            if (node->inner.parent != 0) {
+                node->inner.parent = (struct meshdef0 *)((u32)node->inner.parent + base);
             }
-            if (arg0->inner.unknown_meshdef0_pointer1 != 0) {
-                arg0->inner.unknown_meshdef0_pointer1 = (struct meshdef0 *)((u32)arg0->inner.unknown_meshdef0_pointer1 + arg1);
+            if (node->inner.firstChild != 0) {
+                node->inner.firstChild = (struct meshdef0 *)((u32)node->inner.firstChild + base);
             }
-            if (arg0->inner.meshdef1_pointer != 0) {
-                arg0->inner.meshdef1_pointer = (struct meshdef1 *)((u32)arg0->inner.meshdef1_pointer + arg1);
-                meshdef1_offset_convert(arg0->inner.meshdef1_pointer, arg1, arg2, arg3, arg4);
+            if (node->inner.meshdef1_pointer != 0) {
+                node->inner.meshdef1_pointer = (struct meshdef1 *)((u32)node->inner.meshdef1_pointer + base);
+                meshdef1_offset_convert(node->inner.meshdef1_pointer, base, origBase, remapAddr, exclAddr);
             }
-            if (arg0->inner.unknown_meshdef0_pointer1 != 0) {
-                meshdef0_offset_convert(arg0->inner.unknown_meshdef0_pointer1, arg1, arg2, arg3, arg4);
+            if (node->inner.firstChild != 0) {
+                meshdef0_offset_convert(node->inner.firstChild, base, origBase, remapAddr, exclAddr);
             }
-            clearVec4QuadStruct(arg0->inner.mtx);
-            if (arg0->flags & 1) {
-                addVec3At0x24(arg0->inner.mtx, -arg0->somevector0[0], -arg0->somevector0[1], -arg0->somevector0[2]);
+            setMat34Identity(node->inner.mtx);
+            if (node->flags & 1) {
+                translateMat34(node->inner.mtx, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
             }
-            if (arg0->flags & 2) {
-                applyScaleToMat3x4(arg0->inner.mtx, arg0->somevector1[0], arg0->somevector1[1], arg0->somevector1[2]);
+            if (node->flags & 2) {
+                applyScaleToMat3x4(node->inner.mtx, node->somevector1[0], node->somevector1[1], node->somevector1[2]);
             }
-            if (arg0->flags & 4) {
-                composeQuatToMat3x4(arg0->inner.mtx, arg0->somequat0);
+            if (node->flags & 4) {
+                rotateMat34ByQuat(node->inner.mtx, node->somequat0);
             }
-            if ((arg0->flags & 9) == 9) {
-                addVec3At0x24(arg0->inner.mtx, arg0->somevector2[0] + arg0->somevector0[0], arg0->somevector2[1] + arg0->somevector0[1], arg0->somevector2[2] + arg0->somevector0[2]);
-            } else if ((arg0->flags & 9) == 8) {
-                addVec3At0x24(arg0->inner.mtx, arg0->somevector2[0], arg0->somevector2[1], arg0->somevector2[2]);
-            } else if ((arg0->flags & 9) & 1) {
-                addVec3At0x24(arg0->inner.mtx, arg0->somevector0[0], arg0->somevector0[1], arg0->somevector0[2]);
+            if ((node->flags & 9) == 9) {
+                translateMat34(node->inner.mtx, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1], node->somevector2[2] + node->somevector0[2]);
+            } else if ((node->flags & 9) == 8) {
+                translateMat34(node->inner.mtx, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
+            } else if ((node->flags & 9) & 1) {
+                translateMat34(node->inner.mtx, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
             }
-            arg0 = arg0->inner.next_meshdef0_pointer;
-        } while (arg0 != NULL);
+            node = node->inner.next_meshdef0_pointer;
+        } while (node != NULL);
     }
 }
 
@@ -1174,49 +1180,49 @@ void meshdef0_offset_convert(struct meshdef0 *arg0, u32 arg1, u32 arg2, u32 arg3
     x = u8tmp;                         \
 } while(0)
 
-void applyMeshdef1AnimColors(struct meshdef1 *arg0, Vec3f arg1) {
-    u32 var_t2;
-    f32 temp;
-    u8 why;
-    struct rgba *temp_a2;
-    struct face *var_t0;
-    struct facegroup *var_t1;
+void applyMeshdef1AnimColors(struct meshdef1 *mesh, Vec3f colorScale) {
+    u32 faceIdx;
+    f32 scaled;
+    u8 byteVal;
+    struct rgba *colors;
+    struct face *curFace;
+    struct facegroup *fg;
 
-    while (arg0 != NULL) {
-        if (arg0->facegroup_pointer != NULL) {
-            var_t1 = arg0->facegroup_pointer;
+    while (mesh != NULL) {
+        if (mesh->facegroup_pointer != NULL) {
+            fg = mesh->facegroup_pointer;
             do {
-                if (var_t1->face_offset != NULL) {
-                    var_t0 = var_t1->face_offset;
-                    for (var_t2 = 0; var_t2 < var_t1->face_count; var_t2++) {
-                        temp_a2 = (struct rgba *)((u32)var_t0 + (((u32) var_t0->stuffed_data >> 0xC) & 0x3F)*4);
-                        if (var_t0->flags & 0x10) {
-                            clamp(temp_a2[0].r, arg1[0], temp, why);
-                            clamp(temp_a2[0].g, arg1[1], temp, why);
-                            clamp(temp_a2[0].b, arg1[2], temp, why);
-                            clamp(temp_a2[1].r, arg1[0], temp, why);
-                            clamp(temp_a2[1].g, arg1[1], temp, why);
-                            clamp(temp_a2[1].b, arg1[2], temp, why);
-                            clamp(temp_a2[2].r, arg1[0], temp, why);
-                            clamp(temp_a2[2].g, arg1[1], temp, why);
-                            clamp(temp_a2[2].b, arg1[2], temp, why);
-                            if (var_t0->flags & 8) {
-                                clamp(temp_a2[3].r, arg1[0], temp, why);
-                                clamp(temp_a2[3].g, arg1[1], temp, why);
-                                clamp(temp_a2[3].b, arg1[2], temp, why);
+                if (fg->face_offset != NULL) {
+                    curFace = fg->face_offset;
+                    for (faceIdx = 0; faceIdx < fg->face_count; faceIdx++) {
+                        colors = (struct rgba *)((u32)curFace + (((u32) curFace->stuffed_data >> 0xC) & 0x3F)*4);
+                        if (curFace->flags & 0x10) {
+                            clamp(colors[0].r, colorScale[0], scaled, byteVal);
+                            clamp(colors[0].g, colorScale[1], scaled, byteVal);
+                            clamp(colors[0].b, colorScale[2], scaled, byteVal);
+                            clamp(colors[1].r, colorScale[0], scaled, byteVal);
+                            clamp(colors[1].g, colorScale[1], scaled, byteVal);
+                            clamp(colors[1].b, colorScale[2], scaled, byteVal);
+                            clamp(colors[2].r, colorScale[0], scaled, byteVal);
+                            clamp(colors[2].g, colorScale[1], scaled, byteVal);
+                            clamp(colors[2].b, colorScale[2], scaled, byteVal);
+                            if (curFace->flags & 8) {
+                                clamp(colors[3].r, colorScale[0], scaled, byteVal);
+                                clamp(colors[3].g, colorScale[1], scaled, byteVal);
+                                clamp(colors[3].b, colorScale[2], scaled, byteVal);
                             }
                         } else {
-                            clamp(temp_a2[0].r, arg1[0], temp, why);
-                            clamp(temp_a2[0].g, arg1[1], temp, why);
-                            clamp(temp_a2[0].b, arg1[2], temp, why);
+                            clamp(colors[0].r, colorScale[0], scaled, byteVal);
+                            clamp(colors[0].g, colorScale[1], scaled, byteVal);
+                            clamp(colors[0].b, colorScale[2], scaled, byteVal);
                         }
-                        var_t0 = (struct face *)((u32)var_t0 + (((u32) var_t0->stuffed_data >> 0x16) & 0xFC));
+                        curFace = (struct face *)((u32)curFace + (((u32) curFace->stuffed_data >> 0x16) & 0xFC));
                     }
                 }
-                var_t1 = var_t1->next_facegroup;
-            } while (var_t1 != NULL);
+                fg = fg->next_facegroup;
+            } while (fg != NULL);
         }
-        arg0 = arg0->next_meshdef1_pointer;
+        mesh = mesh->next_meshdef1_pointer;
     }
 }
 
@@ -1240,44 +1246,44 @@ void freeAllHobFiles(void) {
     }
 }
 
-struct D_main_bss_801394E8_type *createMeshInstanceFromSource(struct object_entry *arg0, struct D_main_bss_801394E8_type *arg1) {
-    struct D_main_bss_801394E8_type *var_s0;
-    struct meshdef1 *temp_a0;
+struct MeshInstance *createMeshInstanceFromSource(struct object_entry *entry, struct MeshInstance *buffer) {
+    struct MeshInstance *inst;
+    struct meshdef1 *mesh;
 
-    var_s0 = arg1;
-    if (var_s0 == NULL) {
-        var_s0 = rs_malloc(sizeof(struct D_main_bss_801394E8_type), 0U);
+    inst = buffer;
+    if (inst == NULL) {
+        inst = rs_malloc(sizeof(struct MeshInstance), 0U);
     }
-    var_s0->object_entry = arg0;
-    temp_a0 = var_s0->meshdef1;
-    arg0->bshort += 1;
-    var_s0->unk04 = NULL;
-    var_s0->unk08 = 1;
-    var_s0->unk0A = 0;
-    var_s0->unk0B = 0;
-    var_s0->meshdef0[0].unknown_meshdef0_pointer1 = NULL;
-    var_s0->meshdef0[0].unknown_meshdef0_pointer0 = NULL;
-    var_s0->meshdef0[0].next_meshdef0_pointer = NULL;
-    var_s0->meshdef0[0].prev_meshdef0_pointer = NULL;
-    var_s0->meshdef0[0].meshdef1_pointer = temp_a0;
-    var_s0->meshdef0[0].two_floats[0] = 0.0f;
-    var_s0->meshdef1[0].prev_meshdef1_pointer = NULL;
-    var_s0->meshdef1[0].next_meshdef1_pointer = NULL;
-    var_s0->meshdef1[0].unk08 = arg0->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0];
-    var_s0->meshdef1[0].unk0C = 4;
-    clearStructPair2C30(temp_a0);
-    return var_s0;
+    inst->object_entry = entry;
+    mesh = inst->meshdef1;
+    entry->bshort += 1;
+    inst->lodDistances = NULL;
+    inst->flags = 1;
+    inst->currentLod = 0;
+    inst->id = 0;
+    inst->meshdef0[0].firstChild = NULL;
+    inst->meshdef0[0].parent = NULL;
+    inst->meshdef0[0].next_meshdef0_pointer = NULL;
+    inst->meshdef0[0].prev_meshdef0_pointer = NULL;
+    inst->meshdef0[0].meshdef1_pointer = mesh;
+    inst->meshdef0[0].two_floats[0] = 0.0f;
+    inst->meshdef1[0].prev_meshdef1_pointer = NULL;
+    inst->meshdef1[0].next_meshdef1_pointer = NULL;
+    inst->meshdef1[0].sourceMesh = entry->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0];
+    inst->meshdef1[0].flags = 4;
+    resetMeshFrameStamp(mesh);
+    return inst;
 }
 
-void setMeshInstanceLodAndRebuildNodes(struct D_main_bss_801394E8_type *arg0, s32 arg1) {
-    rebuildMeshInstanceNodesInline(arg0, arg1);
+void setMeshInstanceLodAndRebuildNodes(struct MeshInstance *inst, s32 lod) {
+    rebuildMeshInstanceNodesInline(inst, lod);
 }
 
 
-s32 checkAndReturnByteFlagAsU8(void *arg0, s32 arg1, void *arg2, f32 arg3) {
-    f32 local[2];
+s32 isMeshSphereVisible(void *ctx, s32 unused, void *pos, f32 radius) {
+    f32 dist[2];
 
-    return transformVec3ToNpcLocalWithScale(arg0, 0, arg2, arg3, local);
+    return isSphereInViewFrustum(ctx, 0, pos, radius, dist);
 }
 
 struct UnkHmtMaterialName {
@@ -1286,7 +1292,7 @@ struct UnkHmtMaterialName {
 };
 
 struct UnkHmtEntry {
-    s32 unk0;
+    s32 srcNode;
     s32 unk4;
 };
 
@@ -1301,34 +1307,34 @@ struct UnkHmtMaterial {
 
 struct UnkHmtOwnerInner {
     u8 pad00[0x14];
-    struct UnkHmtEntryTable *unk14;
+    struct UnkHmtEntryTable *meshdef0Prelude;
     u8 pad18[0x10];
-    struct UnkHmtMaterialName *unk28;
+    struct UnkHmtMaterialName *nodeNames;
 };
 
 struct UnkHmtOwner {
-    struct UnkHmtOwnerInner *unk0;
+    struct UnkHmtOwnerInner *objectEntry;
     u8 pad4[8];
-    struct UnkHmtMaterial materials[1];
+    struct UnkHmtMaterial nodes[1];
 };
 
-void *lookupHmtMaterialByName(struct UnkHmtOwner *arg0, u8 *arg1, s32 *arg2) {
-    struct UnkHmtMaterialName *e = arg0->unk0->unk28;
+void *findMeshInstanceNodeByName(struct UnkHmtOwner *inst, u8 *name, s32 *outSrcNode) {
+    struct UnkHmtMaterialName *entry = inst->objectEntry->nodeNames;
     s32 i;
 
-    if (e == NULL) {
+    if (entry == NULL) {
         return NULL;
     }
-    for (; e->name[0] != 0; e++) {
+    for (; entry->name[0] != 0; entry++) {
         for (i = 0; i < 9; i++) {
-            if (e->name[i] != arg1[i]) {
+            if (entry->name[i] != name[i]) {
                 break;
             }
-            if (e->name[i] == 0) {
-                if (arg2 != NULL) {
-                    *arg2 = arg0->unk0->unk14->entries[e->index].unk0;
+            if (entry->name[i] == 0) {
+                if (outSrcNode != NULL) {
+                    *outSrcNode = inst->objectEntry->meshdef0Prelude->entries[entry->index].srcNode;
                 }
-                return arg0->materials[e->index].data;
+                return inst->nodes[entry->index].data;
             }
         }
     }
@@ -1337,37 +1343,37 @@ void *lookupHmtMaterialByName(struct UnkHmtOwner *arg0, u8 *arg1, s32 *arg2) {
 
 struct UnkFloatAt34 {
     u8 pad00[0x34];
-    f32 unk34;
+    f32 afloat;
 };
 
-f32 getNpcContextFloatAt34(struct UnkFloatAt34 **arg0) {
-    return (*arg0)->unk34;
+f32 getNpcContextFloatAt34(struct UnkFloatAt34 **inst) {
+    return (*inst)->afloat;
 }
 
 struct UnkModelChildNode {
-    void *unk0;
+    void *mesh;
     u8 name[8];
 };
 
 struct UnkModelChildOwnerInner {
     u8 pad00[0x2C];
-    struct UnkModelChildNode *unk2C;
+    struct UnkModelChildNode *namedMeshes;
 };
 
 struct UnkModelChildOwner {
-    struct UnkModelChildOwnerInner *unk0;
+    struct UnkModelChildOwnerInner *objectEntry;
 };
 
-struct UnkModelChildNode *findModelChildNodeByName(struct UnkModelChildOwner *arg0, u8 *arg1) {
-    struct UnkModelChildNode *node = arg0->unk0->unk2C;
+struct UnkModelChildNode *findModelChildNodeByName(struct UnkModelChildOwner *inst, u8 *name) {
+    struct UnkModelChildNode *node = inst->objectEntry->namedMeshes;
     u32 i;
 
     if (node == NULL) {
         return NULL;
     }
-    while (node->unk0 != NULL) {
+    while (node->mesh != NULL) {
         for (i = 0; i < 7; i++) {
-            if (node->name[i] != arg1[i]) {
+            if (node->name[i] != name[i]) {
                 break;
             }
             if (node->name[i] == 0) {
@@ -1381,85 +1387,85 @@ struct UnkModelChildNode *findModelChildNodeByName(struct UnkModelChildOwner *ar
 
 struct UnkMeshTreeInner {
     u8 pad00[0x10];
-    struct meshdef0 *unk10;
+    struct meshdef0 *meshdef0;
 };
 
 struct UnkMeshTree {
-    struct UnkMeshTreeInner *unk0;
+    struct UnkMeshTreeInner *objectEntry;
 };
 
-void applyFlagsToMeshTreeOrList(struct UnkMeshTree *arg0, struct meshdef1 *arg1, u32 arg2, u32 arg3) {
-    if (arg0 != NULL) {
-        applyFlagsToMeshdef1List(arg0->unk0->unk10, arg2, arg3);
+void setMeshInstanceFlags(struct UnkMeshTree *inst, struct meshdef1 *mesh, u32 setBits, u32 clearBits) {
+    if (inst != NULL) {
+        setMeshTreeFlags(inst->objectEntry->meshdef0, setBits, clearBits);
     } else {
-        walkListAndUpdateFlagsAt0xC(arg1, arg2, arg3);
+        setMeshdef1ListFlags(mesh, setBits, clearBits);
     }
 }
 
-void setMaterialFlagByIdInMeshTree(struct meshdef1 *arg0, u16 arg1, u16 arg2) {
-    s32 temp_a1;
-    struct face *var_v1;
-    struct facegroup *var_a3;
-    s32 var_a0;
+void remapMeshFaceMaterial(struct meshdef1 *mesh, u16 oldMaterial, u16 newMaterial) {
+    s32 unusedTemp;
+    struct face *curFace;
+    struct facegroup *fg;
+    s32 n;
 
-    var_a3 = arg0->facegroup_pointer;
-    while (var_a3 != NULL) {
-        var_v1 = var_a3->face_offset;
-        for (var_a0 = var_a3->face_count; var_a0 > 0; var_a0--) {
-            if ((arg1 == 0xFFFF) || (var_v1->unk08.as_pair.material_index == arg1)) {
-                var_v1->unk08.as_word = var_v1->unk08.as_pair.unk0A | (arg2 << 0x10);
+    fg = mesh->facegroup_pointer;
+    while (fg != NULL) {
+        curFace = fg->face_offset;
+        for (n = fg->face_count; n > 0; n--) {
+            if ((oldMaterial == 0xFFFF) || (curFace->material.as_pair.material_index == oldMaterial)) {
+                curFace->material.as_word = curFace->material.as_pair.unk0A | (newMaterial << 0x10);
             }
-            var_v1 = (struct face *)((u32) var_v1 + ((u32) (var_v1->stuffed_data & 0x3F000000) >> 0x16));
+            curFace = (struct face *)((u32) curFace + ((u32) (curFace->stuffed_data & 0x3F000000) >> 0x16));
         }
-        var_a3 = var_a3->next_facegroup;
+        fg = fg->next_facegroup;
     }
 }
 
 struct UnkSceneObjectMeshOwner {
     u8 unk00[0x10];
-    struct meshdef0 *unk10;
+    struct meshdef0 *meshdef0;
 };
 
-void releaseSceneObjectMeshTree(struct UnkSceneObjectMeshOwner **arg0) {
-    recursivelyReleaseMeshTree((*arg0)->unk10);
+void releaseMeshInstanceTree(struct UnkSceneObjectMeshOwner **inst) {
+    recursivelyReleaseMeshTree((*inst)->meshdef0);
 }
 
-void recursivelyReleaseMeshTree(struct meshdef0 *arg0) {
-    struct meshdef1 *temp_a0;
-    struct meshdef1 *var_s0;
+void recursivelyReleaseMeshTree(struct meshdef0 *node) {
+    struct meshdef1 *first;
+    struct meshdef1 *mesh;
 
-    if (arg0 != NULL) {
+    if (node != NULL) {
         do {
-            temp_a0 = arg0->inner.meshdef1_pointer;
-            if (temp_a0 != NULL) {
-                var_s0 = temp_a0;
+            first = node->inner.meshdef1_pointer;
+            if (first != NULL) {
+                mesh = first;
                 do {
-                    if (var_s0->unk0C & 0x10) {
-                        enqueueMeshForDeferredRelease(var_s0);
-                        var_s0->unk0C |= 8;
+                    if (mesh->flags & 0x10) {
+                        enqueueMeshForDeferredRelease(mesh);
+                        mesh->flags |= 8;
                     }
-                    var_s0 = var_s0->next_meshdef1_pointer;
-                } while (var_s0 != NULL);
+                    mesh = mesh->next_meshdef1_pointer;
+                } while (mesh != NULL);
             }
-            if (arg0->inner.unknown_meshdef0_pointer1 != NULL) {
-                recursivelyReleaseMeshTree(arg0->inner.unknown_meshdef0_pointer1);
+            if (node->inner.firstChild != NULL) {
+                recursivelyReleaseMeshTree(node->inner.firstChild);
             }
-            arg0 = arg0->inner.next_meshdef0_pointer;
-        } while (arg0 != NULL);
+            node = node->inner.next_meshdef0_pointer;
+        } while (node != NULL);
     }
 }
 
-void walkMeshdef0TreeApplyAnimColors(struct meshdef0 *arg0, f32 *arg1) {
-    if (arg0 != NULL) {
+void walkMeshdef0TreeApplyAnimColors(struct meshdef0 *node, f32 *colorScale) {
+    if (node != NULL) {
         do {
-            if (arg0->inner.meshdef1_pointer != NULL) {
-                applyMeshdef1AnimColors(arg0->inner.meshdef1_pointer, arg1);
+            if (node->inner.meshdef1_pointer != NULL) {
+                applyMeshdef1AnimColors(node->inner.meshdef1_pointer, colorScale);
             }
-            if (arg0->inner.unknown_meshdef0_pointer1 != NULL) {
-                walkMeshdef0TreeApplyAnimColors(arg0->inner.unknown_meshdef0_pointer1, arg1);
+            if (node->inner.firstChild != NULL) {
+                walkMeshdef0TreeApplyAnimColors(node->inner.firstChild, colorScale);
             }
-            arg0 = arg0->inner.next_meshdef0_pointer;
-        } while (arg0 != NULL);
+            node = node->inner.next_meshdef0_pointer;
+        } while (node != NULL);
     }
 }
 
@@ -1476,27 +1482,27 @@ struct UnkNameTreeCursor {
 
 struct UnkNameTreeOwnerInner {
     u8 pad00[0x30];
-    struct UnkNameTreeNode *unk30;
+    struct UnkNameTreeNode *attachPoints;
 };
 
 struct UnkNameTreeOwner {
-    struct UnkNameTreeOwnerInner *unk0;
+    struct UnkNameTreeOwnerInner *objectEntry;
 };
 
-s32 findNameTreeEntryIndexByName(struct UnkNameTreeOwner *arg0, u8 *arg1, s32 *arg2) {
-    struct UnkNameTreeNode *node = arg0->unk0->unk30;
+s32 findAttachPointByName(struct UnkNameTreeOwner *inst, u8 *name, s32 *outIndex) {
+    struct UnkNameTreeNode *node = inst->objectEntry->attachPoints;
     s32 idx = 0;
     s32 i;
 
     while (node->name[0] != 0) {
         for (i = 0; i < 6; i++) {
-            if (node->name[i] != arg1[i] || node->name[i] == 0) {
+            if (node->name[i] != name[i] || node->name[i] == 0) {
                 break;
             }
         }
-        if (node->name[i] == arg1[i] && node->name[i] == 0) {
-            if (arg2 != NULL) {
-                *arg2 = idx;
+        if (node->name[i] == name[i] && node->name[i] == 0) {
+            if (outIndex != NULL) {
+                *outIndex = idx;
             }
             return node->count;
         }
@@ -1506,18 +1512,18 @@ s32 findNameTreeEntryIndexByName(struct UnkNameTreeOwner *arg0, u8 *arg1, s32 *a
     return 0;
 }
 
-u8 *findNameTreeEntryNodeByName(struct UnkNameTreeOwner *arg0, u8 *arg1, s32 arg2) {
-    struct UnkNameTreeNode *node = arg0->unk0->unk30;
+u8 *getAttachPointEntry(struct UnkNameTreeOwner *inst, u8 *name, s32 entryIdx) {
+    struct UnkNameTreeNode *node = inst->objectEntry->attachPoints;
     s32 i;
 
     while (node->name[0] != 0) {
         for (i = 0; i < 6; i++) {
-            if (node->name[i] != arg1[i] || node->name[i] == 0) {
+            if (node->name[i] != name[i] || node->name[i] == 0) {
                 break;
             }
         }
-        if (node->name[i] == arg1[i] && node->name[i] == 0) {
-            return (u8 *)node + arg2 * 36 + 8;
+        if (node->name[i] == name[i] && node->name[i] == 0) {
+            return (u8 *)node + entryIdx * 36 + 8;
         }
         node = (struct UnkNameTreeNode *)((u8 *)node + node->count * 36 + 8);
     }
@@ -1525,113 +1531,113 @@ u8 *findNameTreeEntryNodeByName(struct UnkNameTreeOwner *arg0, u8 *arg1, s32 arg
 }
 
 
-u8 readFirstNameTreeEntry(struct UnkNameTreeOwner *arg0, struct UnkNameTreeCursor *arg1) {
+u8 readFirstAttachPoint(struct UnkNameTreeOwner *inst, struct UnkNameTreeCursor *cursor) {
     struct UnkNameTreeNode *node;
 
-    arg1->next = NULL;
-    arg1->name[0] = 0;
-    arg1->count = 0;
-    node = arg0->unk0->unk30;
+    cursor->next = NULL;
+    cursor->name[0] = 0;
+    cursor->count = 0;
+    node = inst->objectEntry->attachPoints;
     if (node == NULL) {
         return 0;
     }
     if (node->name[0] == 0) {
         return 0;
     }
-    rs_strcpy(arg1->name, node->name);
-    arg1->count = node->count;
-    arg1->next = (u8 *)node + node->count * 36 + 8;
+    rs_strcpy(cursor->name, node->name);
+    cursor->count = node->count;
+    cursor->next = (u8 *)node + node->count * 36 + 8;
     return 1;
 }
 
-u8 readFirstNameTreeEntryFromNode(struct UnkNameTreeCursor *arg0) {
-    struct UnkNameTreeNode *node = (struct UnkNameTreeNode *)arg0->next;
+u8 readNextAttachPoint(struct UnkNameTreeCursor *cursor) {
+    struct UnkNameTreeNode *node = (struct UnkNameTreeNode *)cursor->next;
 
     if (node != NULL && node->name[0] != 0) {
-        rs_strcpy(arg0->name, node->name);
-        arg0->count = node->count;
-        arg0->next = (u8 *)node + node->count * 36 + 8;
+        rs_strcpy(cursor->name, node->name);
+        cursor->count = node->count;
+        cursor->next = (u8 *)node + node->count * 36 + 8;
         return 1;
     }
-    arg0->next = NULL;
-    arg0->name[0] = 0;
-    arg0->count = 0;
+    cursor->next = NULL;
+    cursor->name[0] = 0;
+    cursor->count = 0;
     return 0;
 }
 
 struct UnkCleanupMesh {
     u8 pad0[8];
-    u16 unk8;
+    u16 flags;
     u8 padA;
-    u8 unkB;
+    u8 id;
 };
 
 
-void enqueueMeshTypeForCleanup(struct UnkCleanupMesh *arg0) {
-    if (arg0->unkB != 0 && !(arg0->unk8 & 0x20)) {
-        D_main_8013A498[++D_main_bss_8013A490] = arg0->unkB;
-        arg0->unkB = 0;
+void releaseMeshInstanceId(struct UnkCleanupMesh *inst) {
+    if (inst->id != 0 && !(inst->flags & 0x20)) {
+        gMeshInstanceIdFreeList[++gMeshInstanceIdFreeTop] = inst->id;
+        inst->id = 0;
     }
 }
 
-void walkListAndUpdateFlagsAt0xC(struct meshdef1 *arg0, u32 arg1, u32 arg2) {
-    if (arg0 != NULL) {
+void setMeshdef1ListFlags(struct meshdef1 *mesh, u32 setBits, u32 clearBits) {
+    if (mesh != NULL) {
         do {
-            arg0->unk0C = (arg0->unk0C & ~arg2) | arg1;
-            arg0 = arg0->next_meshdef1_pointer;
-        } while (arg0 != NULL);
+            mesh->flags = (mesh->flags & ~clearBits) | setBits;
+            mesh = mesh->next_meshdef1_pointer;
+        } while (mesh != NULL);
     }
 }
 
-void applyFlagsToMeshdef1List(struct meshdef0 *arg0, u32 arg1, u32 arg2) {
-    struct meshdef1 *why;
-    struct meshdef0 *doublewhy;
-    struct meshdef1 *var_v1;
+void setMeshTreeFlags(struct meshdef0 *root, u32 setBits, u32 clearBits) {
+    struct meshdef1 *first;
+    struct meshdef0 *node;
+    struct meshdef1 *mesh;
 
-    doublewhy = arg0;
-    while (doublewhy != NULL) {
-        // Possibly an inlined copy of `walkListAndUpdateFlagsAt0xC`; calling it as a static inline did not match.
-        why = doublewhy->inner.meshdef1_pointer;
-        if (why != NULL) {
-            var_v1 = why;
-            while (var_v1 != NULL) {
-                var_v1->unk0C = ((var_v1->unk0C & ~arg2) | arg1);
-                var_v1 = var_v1->next_meshdef1_pointer;
+    node = root;
+    while (node != NULL) {
+        // Possibly an inlined copy of `setMeshdef1ListFlags`; calling it as a static inline did not match.
+        first = node->inner.meshdef1_pointer;
+        if (first != NULL) {
+            mesh = first;
+            while (mesh != NULL) {
+                mesh->flags = ((mesh->flags & ~clearBits) | setBits);
+                mesh = mesh->next_meshdef1_pointer;
             }
         }
-        if (doublewhy->inner.unknown_meshdef0_pointer1 != NULL) {
-            applyFlagsToMeshdef1List(doublewhy->inner.unknown_meshdef0_pointer1, arg1, arg2);
+        if (node->inner.firstChild != NULL) {
+            setMeshTreeFlags(node->inner.firstChild, setBits, clearBits);
         }
-        doublewhy = doublewhy->inner.next_meshdef0_pointer;
+        node = node->inner.next_meshdef0_pointer;
     }
 }
 
 
-void processMeshTreeExcludingList(struct meshdef0 *arg0, struct UnkMeshExcludeEntry *arg1) {
-    struct meshdef1 *var_s0;
+void processMeshTreeExcludingList(struct meshdef0 *node, struct UnkMeshExcludeEntry *excl) {
+    struct meshdef1 *mesh;
     s32 i;
 
-    if (arg0 != NULL) {
+    if (node != NULL) {
         do {
-            if (arg0->inner.meshdef1_pointer != NULL) {
-                var_s0 = arg0->inner.meshdef1_pointer;
+            if (node->inner.meshdef1_pointer != NULL) {
+                mesh = node->inner.meshdef1_pointer;
                 do {
-                    for (i = 0; arg1[i].mesh != NULL; i++) {
-                        if (var_s0 == arg1[i].mesh) {
+                    for (i = 0; excl[i].mesh != NULL; i++) {
+                        if (mesh == excl[i].mesh) {
                             break;
                         }
                     }
-                    if (arg1[i].mesh == NULL) {
-                        processMeshdef1ForLod(var_s0, 0, 0);
+                    if (excl[i].mesh == NULL) {
+                        processMeshdef1ForLod(mesh, 0, 0);
                     }
-                    var_s0 = var_s0->next_meshdef1_pointer;
-                } while (var_s0 != NULL);
+                    mesh = mesh->next_meshdef1_pointer;
+                } while (mesh != NULL);
             }
-            if (arg0->inner.unknown_meshdef0_pointer1 != NULL) {
-                processMeshTreeExcludingList(arg0->inner.unknown_meshdef0_pointer1, arg1);
+            if (node->inner.firstChild != NULL) {
+                processMeshTreeExcludingList(node->inner.firstChild, excl);
             }
-            arg0 = arg0->inner.next_meshdef0_pointer;
-        } while (arg0 != NULL);
+            node = node->inner.next_meshdef0_pointer;
+        } while (node != NULL);
     }
 }
 

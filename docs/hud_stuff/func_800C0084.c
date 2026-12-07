@@ -12,7 +12,7 @@ s32 func_80005080(s32, u8 *);                       /* extern */
 ? func_8001CA90(s32, ?, ?, ?);                      /* extern */
 ? func_8001CB64(s32, f32, f32, ?);                  /* extern */
 ? func_8003E684(u16, void *);                       /* extern */
-? func_80054EF0(u8 *, ?, struct func_800C0084_type *, ?, s32); /* extern */
+? func_80054EF0(u8 *, ?, struct HudContext *, ?, s32); /* extern */
 ? func_800551D8(u8 *, ? *, ?, u16 *, s32, s32);     /* extern */
 u16 func_800554D8(u8 *, ?, ?);                      /* extern */
 ? load_hmt_and_hob(? *, ?, ?, ?);                      /* extern */
@@ -23,11 +23,11 @@ u32 func_800594F8(u32, ? *);                        /* extern */
 s32 func_8006B3D0(struct hud_sub_struct *);         /* extern */
 s32 func_8006B3E0();                                /* extern */
 s32 func_8006C940(?);                               /* extern */
-? func_800BF790(struct func_800C0084_type *, u32);  /* extern */
+? func_800BF790(struct HudContext *, u32);  /* extern */
 s32 func_800FEEF4();                                /* extern */
 ? sprintf(u8 *, ? *, s32);                          /* extern */
-? func_800BFDC4(struct func_800C0084_type *);       /* static */
-? func_800BFEA0(struct func_800C0084_d84_type *, s32, ?); /* static */
+? func_800BFDC4(struct HudContext *);       /* static */
+? func_800BFEA0(struct HudCockpitPart *, s32, ?); /* static */
 u32 func_800C44D0(u32 *, s32 *);                    /* static */
 ? func_800C5F90(u32, s32);                          /* static */
 ? func_800C6468(u32, u32);                          /* static */
@@ -204,16 +204,16 @@ s32 func_800C0084(void *arg0, s32 arg1, void *arg2) {
     s32 var_v0_9;
     s32 var_v1_7;
     s32 var_v1_8;
-    struct func_800C0084_d84_type *temp_a0_3;
-    struct func_800C0084_d84_type *temp_a0_4;
-    struct func_800C0084_d84_type *temp_fp;
-    struct func_800C0084_d84_type *temp_s6_3;
-    struct func_800C0084_d84_type *temp_s7_2;
-    struct func_800C0084_d84_type *var_a0_8;
-    struct func_800C0084_d84_type *var_v1_9;
-    struct func_800C0084_type *temp_s2;
-    struct func_800C0084_type *temp_v0;
-    struct func_800C0084_type *var_v1_2;
+    struct HudCockpitPart *temp_a0_3;
+    struct HudCockpitPart *temp_a0_4;
+    struct HudCockpitPart *temp_fp;
+    struct HudCockpitPart *temp_s6_3;
+    struct HudCockpitPart *temp_s7_2;
+    struct HudCockpitPart *var_a0_8;
+    struct HudCockpitPart *var_v1_9;
+    struct HudContext *temp_s2;
+    struct HudContext *temp_v0;
+    struct HudContext *var_v1_2;
     struct hud_sub_struct *temp_s0;
     struct hud_sub_struct *temp_s0_2;
     struct hud_sub_struct *temp_s0_5;
@@ -772,10 +772,10 @@ s32 func_800C0084(void *arg0, s32 arg1, void *arg2) {
                 func_800BFEA0(&temp_v0->unkD84[3], func_800C723C(&D_800A63E4), 1);
                 func_800BFEA0(&temp_v0->unkD84[4], func_800C723C(&D_800A63EC), 1);
                 func_800BFEA0(&temp_v0->unkD84[5], func_800C723C(&D_800A63F4), 1);
-                temp_v0->unkF7C = 1;
+                temp_v0->hasCockpit = 1;
             }
         } else {
-            temp_v0->unkF7C = 0;
+            temp_v0->hasCockpit = 0;
         }
         load_hmt_and_hob(&D_800A63FC, 0, 0, 0);
         temp_v0_14 = func_80056EB0(&D_800A6414);
@@ -1002,26 +1002,26 @@ s32 func_800C0084(void *arg0, s32 arg1, void *arg2) {
                         temp_a1_2->unk40 = 0;
                         arg2->unk0->unk8 = (struct hud_sub_struct *) (temp_s2 + (temp_a0_2 + 0x3C));
                     }
-                    if ((temp_s2->unkF7C != 0) && (D_80138D1C->unk4 == 3)) {
+                    if ((temp_s2->hasCockpit != 0) && (D_80138D1C->unk4 == 3)) {
                         switch (var_s3_6) {         /* switch 3 */
                         case 5:                     /* switch 3 */
                             if ((func_8006C940(0) != 4) && (D_80130B10.secondaryWeaponType != 0xFF)) {
                                 temp_v0_18 = var_s0_6->unk48->unk0;
                                 var_a0_8 = temp_s2->unkD84;
                                 if (temp_v0_18 != 0xFFFF) {
-                                    var_a0_8->unk28 = temp_v0_18 << 0x10;
-                                    var_a0_8->unk20 &= ~0x100;
+                                    var_a0_8->materialIndex = temp_v0_18 << 0x10;
+                                    var_a0_8->faceFlags &= ~0x100;
                                     temp_s2->unkDC8 = (unaligned s32) *(var_s1 + temp_s2 + 0x204);
                                     var_s1 -= 4;
                                 } else {
 block_196:
-                                    var_a0_8->unk20 |= 0x100;
+                                    var_a0_8->faceFlags |= 0x100;
                                     goto block_197;
                                 }
                             } else {
                                 var_v1_9 = temp_s2->unkD84;
 block_191:
-                                var_v1_9->unk20 |= 0x100;
+                                var_v1_9->faceFlags |= 0x100;
                                 goto block_197;
                             }
                             break;
@@ -1032,42 +1032,42 @@ block_191:
                                     temp_v0_19 = var_s0_6->unk48->unk0;
                                     temp_a0_3 = &temp_s2->unkD84[1];
                                     if (temp_v0_19 != 0xFFFF) {
-                                        temp_a0_3->unk28 = temp_v0_19 << 0x10;
-                                        temp_a0_3->unk20 &= ~0x100;
+                                        temp_a0_3->materialIndex = temp_v0_19 << 0x10;
+                                        temp_a0_3->faceFlags &= ~0x100;
                                         temp_s2->unkE10 = (unaligned s32) *(temp_a1_3 + 0x204);
                                         var_a1 = var_s1 + temp_s2;
                                     } else {
-                                        temp_a0_3->unk20 |= 0x100;
+                                        temp_a0_3->faceFlags |= 0x100;
                                         var_a1 = var_s1 + temp_s2;
                                     }
                                     temp_v0_20 = var_s0_6->unk48->unk2;
                                     temp_a0_4 = &temp_s2->unkD84[2];
                                     if (temp_v0_20 != 0xFFFF) {
-                                        temp_a0_4->unk28 = temp_v0_20 << 0x10;
-                                        temp_a0_4->unk20 &= ~0x100;
+                                        temp_a0_4->materialIndex = temp_v0_20 << 0x10;
+                                        temp_a0_4->faceFlags &= ~0x100;
                                         temp_s2->unkE58 = (unaligned s32) *(var_a1 + 0x204);
                                     } else {
-                                        temp_a0_4->unk20 |= 0x100;
+                                        temp_a0_4->faceFlags |= 0x100;
                                     }
                                     goto block_185;
                                 }
-                                temp_s7_2->unk20 |= 0x100;
-                                temp_s6_3->unk20 |= 0x100;
+                                temp_s7_2->faceFlags |= 0x100;
+                                temp_s6_3->faceFlags |= 0x100;
                                 temp_v0_21 = var_s0_6->unk48->unk0;
                                 var_a0_8 = &temp_s2->unkD84[3];
                                 if (temp_v0_21 != 0xFFFF) {
-                                    var_a0_8->unk28 = temp_v0_21 << 0x10;
-                                    var_a0_8->unk20 &= ~0x100;
+                                    var_a0_8->materialIndex = temp_v0_21 << 0x10;
+                                    var_a0_8->faceFlags &= ~0x100;
                                     temp_s2->unkEA0 = (unaligned s32) *(temp_a1_3 + 0x204);
                                     var_s1 -= 4;
                                 } else {
                                     goto block_196;
                                 }
                             } else {
-                                temp_s7_2->unk20 |= 0x100;
-                                temp_s6_3->unk20 |= 0x100;
+                                temp_s7_2->faceFlags |= 0x100;
+                                temp_s6_3->faceFlags |= 0x100;
 block_185:
-                                temp_fp->unk20 |= 0x100;
+                                temp_fp->faceFlags |= 0x100;
                                 goto block_197;
                             }
                             break;
@@ -1076,8 +1076,8 @@ block_185:
                                 temp_v0_22 = var_s0_6->unk48->unk0;
                                 var_a0_8 = &temp_s2->unkD84[6];
                                 if (temp_v0_22 != 0xFFFF) {
-                                    var_a0_8->unk28 = temp_v0_22 << 0x10;
-                                    var_a0_8->unk20 &= ~0x100;
+                                    var_a0_8->materialIndex = temp_v0_22 << 0x10;
+                                    var_a0_8->faceFlags &= ~0x100;
                                     temp_s2->unkF78 = (unaligned s32) *(var_s1 + temp_s2 + 0x204);
                                     var_s1 -= 4;
                                 } else {
@@ -1092,8 +1092,8 @@ block_185:
                             temp_v0_23 = var_s0_6->unk48->unk0;
                             var_a0_8 = &temp_s2->unkD84[4];
                             if (temp_v0_23 != 0xFFFF) {
-                                var_a0_8->unk28 = temp_v0_23 << 0x10;
-                                var_a0_8->unk20 &= ~0x100;
+                                var_a0_8->materialIndex = temp_v0_23 << 0x10;
+                                var_a0_8->faceFlags &= ~0x100;
                                 temp_s2->unkEE8 = (unaligned s32) *(var_s1 + temp_s2 + 0x204);
                                 var_s1 -= 4;
                             } else {
@@ -1104,8 +1104,8 @@ block_185:
                             temp_v0_24 = var_s0_6->unk48->unk0;
                             var_a0_8 = &temp_s2->unkD84[5];
                             if (temp_v0_24 != 0xFFFF) {
-                                var_a0_8->unk28 = temp_v0_24 << 0x10;
-                                var_a0_8->unk20 &= ~0x100;
+                                var_a0_8->materialIndex = temp_v0_24 << 0x10;
+                                var_a0_8->faceFlags &= ~0x100;
                                 temp_s2->unkF30 = (unaligned s32) *(var_s1 + temp_s2 + 0x204);
                                 var_s1 -= 4;
                             } else {

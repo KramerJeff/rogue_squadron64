@@ -9,8 +9,8 @@ what was done, and how, is in [`HISTORY.md`](HISTORY.md). How to match a functio
 ## Where it stands (2026-12-06, branch `claude/code-audit-2`)
 
 - **3 of the 2,216 functions in the C files are left in assembly** (1,124 instructions), all near-miss drafts
-  that dedicated passes could not close: `despawnCutsceneNpcSlot` (`cutscene_player.c`, score 8),
-  `mat3x3InverseInto` (`math_vec_trig.c`, 12) and `tickAudioChannel` (`musyx_synth.c`, 58). Their notes are in the per-file reports
+  that dedicated passes could not close: `destroyCutsceneEntryEmitter` (`cutscene_player.c`, score 8),
+  `mat3x3InverseInto` (`math_vec_trig.c`, 12) and `macHandleActive` (`musyx_synth.c`, 58). Their notes are in the per-file reports
   under [`matching/reports/`](matching/reports/).
 - Every C file matches and the ROM hash matches. The README's progress table has the per-segment numbers.
 - Both code audits are done; [`code_audit/ISSUES.md`](code_audit/ISSUES.md) lists what is still open.
@@ -39,7 +39,7 @@ In rough order of value.
      World Devastator children outliving it, the menu format worker's reply race, heap exhaustion in the object
      pool). Each row says what to measure.
    - Section 6: the declaration mismatches. All three classes are done (2026-12-06) except two kept copies
-     (`load_hmt_and_hob` in `hangar_scene.c`, `D_main_bss_80130B58[]` in `attached_sound_emitter.c`), listed in
+     (`load_hmt_and_hob` in `hangar_scene.c`, `gGameSettingsCheatCodeFlags[]` in `attached_sound_emitter.c`), listed in
      [`code_audit/declaration_mismatches.md`](code_audit/declaration_mismatches.md). The method is "A declaration
      wave" in [`matching/HANDOFF.md`](matching/HANDOFF.md). Call sites that still pass a differently typed pointer
      without a cast warn under `-W`; that belongs with section 7.
@@ -65,20 +65,38 @@ run beside the ISSUES work, but not at the same time as anything else that edits
 
 ### Where it stands
 
-Measured on 2026-12-06 from `build/tyler.elf` and `src/`:
+Measured with `python3 tools/naming_progress.py` (it counts the `D_*` names in the linker map, so its numbers
+differ from the first estimate written with this plan):
 
-| What | Count |
-|---|---:|
-| Data and bss symbols in the ROM | 3,053 |
-| ... still named `D_*` | 2,737 |
-| ... of those referenced from C | 1,797 |
-| Functions still named `func_*` (referenced from C) | 233 |
-| `unkXX` struct fields (headers / `.c` files) | 562 / 18,375 |
-| `argN` parameters in `.c` files | 12,034 |
+| What | Before wave 0 | After wave 8 |
+|---|---:|---:|
+| Data symbols still named `D_*` (linker map) | 2,168 | 506 |
+| ... of those referenced from `src/` or `include/` | 1,766 | 106 |
+| Functions still named `func_*` (referenced from C) | 237 | 6 |
+| `unkXX` struct fields (headers) | 616 | 115 |
+| `unkXX` struct fields (`.c` files) | 20,207 | 2,940 |
+| `argN` parameters in `.c` files | 12,034 | 87 |
 
-The most-referenced globals are `D_main_bss_80136DC0` (the level's HMP terrain header, 309 uses),
-`D_main_bss_80139560` (236), `D_main_bss_8011DC58` (212), `D_main_bss_8011A870` (the frame render state, 183) and
-`D_main_bss_80137CE4` (180). A few dozen globals cover most of the uses.
+`naming_progress.py --top 40` lists the most-referenced `D_*` globals left, and `--files <c files>` the `D_*` and
+`func_*` names those files own (the file that defines a function, else the file that uses a global most). Wave 0
+named 29 of the 30 most-referenced globals (`gLevelTerrain`, `gNpcCategoryHeads`, `gDisplayListHead`,
+`gFrameRenderState`, `gMissionDifficulty`...); `D_main_bss_80138058`, a dummy argument nothing reads, stays.
+
+All nine waves were done on 2026-12-06/07 (`HISTORY.md`, "Naming waves"; how to run one: `matching/HANDOFF.md`, "A
+naming wave"). What is left is mostly what names cannot fix:
+
+- **Not names but code or types.** Fields that need a type change (packed medals in `account_data` 0x06-0x0A,
+  `SeqInstance.unk110[6]`, `hud_struct.unknown_words208`, `CutsceneEntry.unk0BC`, the `CraftShadow` mesh blocks as real
+  embedded structs); symbols that are aliases into arrays (`D_menu_overlay_800CD774` is `gHangarCamWatchPositions -
+  0xC`, `D_cinematic_overlay_800B09C4` is `&gCutsceneRenderLists[1]`, the overlapping preset-mode tables at
+  `0x8003775C`/`0x8003776C`); `GameSettings.languageSelect` at the wrong offset (the code uses 0xA8) and
+  `inner_player_struct.cockpitNpcSlot` really at 0x28E; the unused stale `D_main_bss_801375D8_type` in `dat.h`.
+- **File names** older than what the files turned out to be (README, "Code architecture"): `cinematic_camera`
+  (tow cable), `unidentified_0E4C70` (static structures), `hangar_display_npc` (cockpit model),
+  `npc_mounted_animation` (music zones), `textured_effect_npcs` (World Devastator), `craft_select_menus` (bridge
+  level select), `model_viewer` (intro crawl), `player_hud_tracking` (controller input and demo playback).
+- **Left on purpose:** rodata constants of functions still in assembly, padding words, write-only globals, the
+  hand-written entry segment's two names, and the `unkXX` that nothing reads.
 
 ### Conventions
 
@@ -103,19 +121,19 @@ Only the orchestrating session applies renames, one batch at a time, with no wor
 1. **Symbol file:** add or change the entry `newName = 0xADDRESS; // was D_...` in `symbol_files/<segment>.txt`.
 2. **Source:** replace the old name with the new one, whole words only, in `src/`, `include/`,
    `provisional.ld`, `reloc_addrs.txt` and `docs/` (except `HISTORY.md`, which keeps the names of its time).
-   A small script (`tools/rename_symbols.py old=new ...`, to write in wave 0) does this and refuses a name that
+   `tools/rename_symbols.py old=new ...` (or `--file`) does steps 1 and 2 and refuses a name that
    already exists.
 3. **Re-split** (`splat split roguesquadron.yaml`; restore `roguesquadron.ld` and `undefined_syms_auto.txt`), then
    delete `build/src` and `build/asm` so no stale objects survive.
 4. **Gate:** `make`, sha1 (a pure rename never changes a byte), `check_func.py --snapshot`, `check_all.sh` with 0
-   failing, `check_drafts.py`. Relocation names change, so the snapshot must follow the hash check.
+   failing, `audit.py decls`. Relocation names change, so the snapshot must follow the hash check.
 
 Struct fields, parameters and locals need no symbol file: they are plain C edits, checked with `check_func.py` per
 file (`OBJECT MATCH`; names never change code).
 
 ### Who does what
 
-- **Workers propose, the orchestrator applies.** A worker gets one subsystem (a list of files) and works read-only:
+- **Workers propose, the orchestrator applies** ([`matching/NAMING_BRIEF.md`](matching/NAMING_BRIEF.md) is the worker brief). A worker gets one subsystem (a list of files) and works read-only:
   for each `D_*` global and `func_*` function the subsystem owns, it reads every use and returns a table
   `old | new | one line of evidence`, plus names for the struct fields of that subsystem's types. The orchestrator
   reviews the tables (collisions, conventions, weak evidence), applies the globals in one batch per wave, then lets

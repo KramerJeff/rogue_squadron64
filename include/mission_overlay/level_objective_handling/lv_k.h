@@ -4,11 +4,11 @@
 #include "PR/ultratypes.h"
 
 s32  lvk_checkComplexObjectives(f32 dt);
-void func_mission_overlay_80109558(void);
-void func_mission_overlay_80109574(void);
+void lvk_signalMissionWon(void);
+void lvk_signalMissionFailed(void);
 s32  lvk_initializeObjectTracking(void);
-s32  lvk_801095CC(void);
+s32  lvk_handlePlayerRespawn(void);
 s32  lvk_calculateFriendliesSaved(void);
-void func_mission_overlay_801095DC(void);
+void lvk_setBooleans10To24(void);
 
 #endif

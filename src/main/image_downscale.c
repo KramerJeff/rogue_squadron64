@@ -1,34 +1,39 @@
+// Halves an RGB888 texture in place with a 2x2 box filter. downscaleImageHalfResBoxFilter (called from
+// mesh_objects.c on an HOB texture entry, seen here as struct HalfImg: pixel pointer, width, height, format flags)
+// handles only format type 3 (RGB, 3 bytes a texel) without the 0x8000 alpha flag.
+// sampleRgbBoxFilter2x2AtSubpixel averages the four texels around a source position. Border texels are copied
+// unclamped, inner ones saturate at 0xFF.
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "main/main_heap.h"
 #include "main/192E0.h"
 #include "main/image_downscale.h"
 
-void sampleRgbBoxFilter2x2AtSubpixel(u16 *arg0, u8 *arg1, s32 arg2, f32 arg3, f32 arg4) {
-    s32 y0 = (s32)(arg4 + 0.0f) * arg2;
-    s32 x0 = (s32)(arg3 + 0.0f);
-    s32 x1 = (s32)(arg3 + 0.5f);
-    s32 y1 = (s32)(arg4 + 0.5f) * arg2;
+void sampleRgbBoxFilter2x2AtSubpixel(u16 *rgb, u8 *src, s32 width, f32 x, f32 y) {
+    s32 y0 = (s32)(y + 0.0f) * width;
+    s32 x0 = (s32)(x + 0.0f);
+    s32 x1 = (s32)(x + 0.5f);
+    s32 y1 = (s32)(y + 0.5f) * width;
     s32 o;
     o = (x0 + y0) * 3;
-    arg0[0] = arg1[o];
-    arg0[1] = arg1[o + 1];
-    arg0[2] = arg1[o + 2];
+    rgb[0] = src[o];
+    rgb[1] = src[o + 1];
+    rgb[2] = src[o + 2];
     o = (x1 + y0) * 3;
-    arg0[0] += arg1[o];
-    arg0[1] += arg1[o + 1];
-    arg0[2] += arg1[o + 2];
+    rgb[0] += src[o];
+    rgb[1] += src[o + 1];
+    rgb[2] += src[o + 2];
     o = (x0 + y1) * 3;
-    arg0[0] += arg1[o];
-    arg0[1] += arg1[o + 1];
-    arg0[2] += arg1[o + 2];
+    rgb[0] += src[o];
+    rgb[1] += src[o + 1];
+    rgb[2] += src[o + 2];
     o = (x1 + y1) * 3;
-    arg0[0] += arg1[o];
-    arg0[1] += arg1[o + 1];
-    arg0[2] += arg1[o + 2];
-    arg0[0] = (arg0[0] + 2) >> 2;
-    arg0[1] = (arg0[1] + 2) >> 2;
-    arg0[2] = (arg0[2] + 2) >> 2;
+    rgb[0] += src[o];
+    rgb[1] += src[o + 1];
+    rgb[2] += src[o + 2];
+    rgb[0] = (rgb[0] + 2) >> 2;
+    rgb[1] = (rgb[1] + 2) >> 2;
+    rgb[2] = (rgb[2] + 2) >> 2;
 }
 
 

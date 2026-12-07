@@ -1,3 +1,9 @@
+// Craft environment mapping and engine flicker. computeEnvMapUvs writes per-vertex UVs from the eye-to-vertex
+// direction (canopy "wnd_a", chrome "crm_a/b", medals); load_full_header_image loads the "ref_TM" env-map texture.
+// struct AnimTexState is the per-craft state: setupCraftEnvMapAndEngineNodes finds the nodes by craft model name,
+// updateCraftEnvMapAndEngineFlicker refreshes the UVs and jitters the "eng_a/b" engine nodes by speed.
+// Entry points: attachedMeshOverlayNpcHandler (NPC handler spawned by every player craft),
+// allocAndSetupModelInstance and updateCraftEnvMapAndEngineFlicker (menus, hangar, cutscenes).
 #include "common.h"
 
 #include "main/resource_tracking.h"
@@ -31,46 +37,46 @@ struct OverlayMeshModel {
     s16 (*normals)[4];            /* 0x28 */
 };
 
-extern u16 D_main_bss_80137AB0[16];
-extern u16 D_main_bss_80137AD0[16];
-extern struct Struct3f D_main_bss_80137AF0[16];
-extern struct Struct3f D_main_bss_80137BB0[16];
+extern u16 gEnvMapNormalCacheIds[16];
+extern u16 gEnvMapViewDirCacheIds[16];
+extern struct Struct3f gEnvMapNormalCache[16];
+extern struct Struct3f gEnvMapViewDirCache[16];
 
 
-void trackResourceListWithMappingTables(struct OverlayMeshModel *model, f32 *mtx, f32 *eye) {
+void computeEnvMapUvs(struct OverlayMeshModel *model, f32 *mtx, f32 *eye) {
     struct Struct3f v;
     s32 i;
-    s32 n;
+    s32 faceCount;
     u32 *face;
     u16 *normalIdx;
     u16 *positionIdx;
     u16 *uv;
-    s32 k;
-    u32 word;
+    s32 vertex;
+    u32 faceInfo;
     u32 idx;
     s16 *src;
     struct Struct3f *out;
 
     for (i = 0; i < 16; i++) {
-        D_main_bss_80137AD0[i] = 0xFFFF;
-        D_main_bss_80137AB0[i] = 0xFFFF;
+        gEnvMapViewDirCacheIds[i] = 0xFFFF;
+        gEnvMapNormalCacheIds[i] = 0xFFFF;
     }
-    n = model->mesh->faceCount;
+    faceCount = model->mesh->faceCount;
     face = model->mesh->faces;
-    for (; n > 0; n--) {
-        word = face[1];
-        k = 2;
-        normalIdx = (u16 *)((u8 *)face + ((word & 0xFC0) >> 4));
-        positionIdx = (u16 *)((u8 *)face + ((word >> 16) & 0xFC));
-        uv = (u16 *)((u8 *)face + ((word & 0x3F) << 2));
+    for (; faceCount > 0; faceCount--) {
+        faceInfo = face[1];
+        vertex = 2;
+        normalIdx = (u16 *)((u8 *)face + ((faceInfo & 0xFC0) >> 4));
+        positionIdx = (u16 *)((u8 *)face + ((faceInfo >> 16) & 0xFC));
+        uv = (u16 *)((u8 *)face + ((faceInfo & 0x3F) << 2));
         if (face[0] & 8) {
-            k = 3;
+            vertex = 3;
         }
-        for (; k >= 0; k--) {
+        for (; vertex >= 0; vertex--) {
             idx = *normalIdx++;
-            out = &D_main_bss_80137AF0[idx & 0xF];
-            if (D_main_bss_80137AB0[idx & 0xF] != idx) {
-                D_main_bss_80137AB0[idx & 0xF] = idx;
+            out = &gEnvMapNormalCache[idx & 0xF];
+            if (gEnvMapNormalCacheIds[idx & 0xF] != idx) {
+                gEnvMapNormalCacheIds[idx & 0xF] = idx;
                 src = model->normals[idx];
                 v.x = src[0];
                 v.y = src[1];
@@ -79,9 +85,9 @@ void trackResourceListWithMappingTables(struct OverlayMeshModel *model, f32 *mtx
                 normalize_vector((f32 *)out);
             }
             idx = *positionIdx++;
-            out = &D_main_bss_80137BB0[idx & 0xF];
-            if (D_main_bss_80137AD0[idx & 0xF] != idx) {
-                D_main_bss_80137AD0[idx & 0xF] = idx;
+            out = &gEnvMapViewDirCache[idx & 0xF];
+            if (gEnvMapViewDirCacheIds[idx & 0xF] != idx) {
+                gEnvMapViewDirCacheIds[idx & 0xF] = idx;
                 src = model->positions[idx];
                 v.x = src[0] * 0.00390625f;
                 v.y = src[1] * 0.00390625f;
@@ -101,39 +107,39 @@ void trackResourceListWithMappingTables(struct OverlayMeshModel *model, f32 *mtx
 }
 
 struct ListSpacingEntry {
-    u8 unk00[0x4];
-    s16 unk04;
-    u8 unk06[0x2];
+    u8 pad00[0x4];
+    s16 z;          /* 0x04: the z of an s16[4] vertex position */
+    u8 pad06[0x2];
 };
 
 struct AnimTexState {
-    u16 unk00;
-    s16 unk02;
-    f32 *unk04;
-    struct OverlayMeshModel **unk08;
-    struct OverlayMeshModel **unk0C;
-    struct OverlayMeshModel **unk10;
-    struct OverlayMeshModel **unk14[2]; /* 0x14: the "eng_a" and "eng_b" nodes */
-    struct ListSpacingEntry *unk1C[2];  /* 0x1C: a copy of each engine node's positions */
+    u16 parentSlot;                           /* 0x00: NPC slot index of the craft */
+    s16 craftType;                            /* 0x02: 0 awing .. 8 koelsch, -1 unknown */
+    f32 *model;                               /* 0x04: the craft model (matrix at +10, position at +19) */
+    struct OverlayMeshModel **canopyNode;     /* 0x08: "wnd_a" */
+    struct OverlayMeshModel **chromeNodeA;    /* 0x0C: "crm_a" */
+    struct OverlayMeshModel **chromeNodeB;    /* 0x10: "crm_b" */
+    struct OverlayMeshModel **engineNodes[2]; /* 0x14: the "eng_a" and "eng_b" nodes */
+    struct ListSpacingEntry *engineRestPositions[2]; /* 0x1C: a copy of each engine node's positions */
     s16 unk24[2];
     u8 pad28[4];
-    f32 unk2C;
-    f32 unk30;
+    f32 flickerSpeedMin;                      /* 0x2C */
+    f32 flickerSpeedMax;                      /* 0x30 */
 };
 
-extern u8 D_main_bss_80130B3A;
+extern u8 gMenuOverlayActive;
 
-void dispatchOverlaySetupByParentAssetName(s32, struct AnimTexState *, u16);
-void updateAnimatedTextureStreaming(struct AnimTexState *, f32 *, f32);
+void setupCraftEnvMapAndEngineNodes(s32, struct AnimTexState *, u16);
+void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *, f32 *, f32);
 
-extern u16 D_main_bss_80137C70;
+extern u16 gEnvMapTextureId;
 
-void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self, u16 unused) {
+void setupCraftEnvMapAndEngineNodes(s32 model, struct AnimTexState *self, u16 unused) {
     char buf[16];
     s16 type;
     s32 i;
     char *name;
-    struct OverlayMeshModel **n;
+    struct OverlayMeshModel **node;
 
     name = *(char **)model;
     if (rs_strcmp((u8 *)name, (u8 *)"awing") != 0) {
@@ -173,84 +179,84 @@ void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self,
     } else {
         type = 0;
     }
-    self->unk02 = type;
+    self->craftType = type;
     if (type < 0) {
         return;
     }
-    self->unk04 = (f32 *)model;
-    n = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)"wnd_a");
-    self->unk08 = n;
-    if (n != NULL) {
-        (*n)->flags &= ~8;
-        setMaterialFlagByIdInMeshTree((void *)*self->unk08, 0xFFFF, D_main_bss_80137C70);
+    self->model = (f32 *)model;
+    node = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)"wnd_a");
+    self->canopyNode = node;
+    if (node != NULL) {
+        (*node)->flags &= ~8;
+        remapMeshFaceMaterial((void *)*self->canopyNode, 0xFFFF, gEnvMapTextureId);
     }
-    self->unk0C = NULL;
-    self->unk10 = NULL;
+    self->chromeNodeA = NULL;
+    self->chromeNodeB = NULL;
     for (i = 0; i < 2; i++) {
-        self->unk1C[i] = rs_malloc(0x80, 0);
+        self->engineRestPositions[i] = rs_malloc(0x80, 0);
         sprintf(buf, "eng_%c", i + 'a');
-        n = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)buf);
-        self->unk14[i] = n;
+        node = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)buf);
+        self->engineNodes[i] = node;
         /* the flag is cleared in each arm; one store after the if gives the loop counter and the
            unk24 walker swapped saved registers (score 7) */
-        if (n != NULL) {
-            (*n)->flags &= ~8;
-            zmemcpy((u8 *)self->unk1C[i], (u8 *)(*self->unk14[i])->positions, 0x80);
+        if (node != NULL) {
+            (*node)->flags &= ~8;
+            zmemcpy((u8 *)self->engineRestPositions[i], (u8 *)(*self->engineNodes[i])->positions, 0x80);
             self->unk24[i] = 0;
         } else {
             self->unk24[i] = 0;
         }
     }
-    switch (self->unk02) {
+    switch (self->craftType) {
     case 0:
-        self->unk2C = 3.0f;
-        self->unk30 = 5.625f;
+        self->flickerSpeedMin = 3.0f;
+        self->flickerSpeedMax = 5.625f;
         break;
     case 1:
-        self->unk2C = 3.0f;
-        self->unk30 = 4.5f;
+        self->flickerSpeedMin = 3.0f;
+        self->flickerSpeedMax = 4.5f;
         break;
     case 2:
-        self->unk2C = 1.875f;
-        self->unk30 = 3.75f;
+        self->flickerSpeedMin = 1.875f;
+        self->flickerSpeedMax = 3.75f;
         break;
     case 3:
-        self->unk2C = 2.25f;
-        self->unk30 = 3.375f;
+        self->flickerSpeedMin = 2.25f;
+        self->flickerSpeedMax = 3.375f;
         break;
     case 4:
-        self->unk2C = 2.625f;
-        self->unk30 = 3.5625f;
+        self->flickerSpeedMin = 2.625f;
+        self->flickerSpeedMax = 3.5625f;
         break;
     case 5:
-        self->unk2C = 2.25f;
-        self->unk30 = 5.625f;
+        self->flickerSpeedMin = 2.25f;
+        self->flickerSpeedMax = 5.625f;
         break;
     case 6:
-        self->unk2C = 2.625f;
-        self->unk30 = 4.5f;
+        self->flickerSpeedMin = 2.625f;
+        self->flickerSpeedMax = 4.5f;
         break;
     case 8:
-        n = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)"crm_a");
-        self->unk0C = n;
-        if (n != NULL) {
-            (*n)->flags &= ~8;
+        node = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)"crm_a");
+        self->chromeNodeA = node;
+        if (node != NULL) {
+            (*node)->flags &= ~8;
         }
-        n = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)"crm_b");
-        self->unk10 = n;
-        if (n != NULL) {
-            (*n)->flags &= ~8;
+        node = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)"crm_b");
+        self->chromeNodeB = node;
+        if (node != NULL) {
+            (*node)->flags &= ~8;
         }
         /* fallthrough */
     case 7:
-        self->unk2C = 2.25f;
-        self->unk30 = 6.0f;
+        self->flickerSpeedMin = 2.25f;
+        self->flickerSpeedMax = 6.0f;
         break;
     }
 }
 
 
-void updateAnimatedTextureStreaming(struct AnimTexState *self, f32 *eye, f32 speed) {
+void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *self, f32 *eye, f32 speed) {
     f32 t;
     u16 frames;
     struct Struct3f v;
@@ -260,57 +266,57 @@ void updateAnimatedTextureStreaming(struct AnimTexState *self, f32 *eye, f32 spe
     u16 value;
     s32 modulus;
 
-    t = (speed + 0.5 - self->unk2C) / (self->unk30 - self->unk2C);
+    t = (speed + 0.5 - self->flickerSpeedMin) / (self->flickerSpeedMax - self->flickerSpeedMin);
     if (t < 0.0f) {
         t = 0.0f;
     }
     frames = (u32)(t * 1024.0f + 1.0f);
-    if (self->unk08 != NULL) {
-        trackResourceListWithMappingTables(*self->unk08, self->unk04 + 10, eye);
+    if (self->canopyNode != NULL) {
+        computeEnvMapUvs(*self->canopyNode, self->model + 10, eye);
     }
-    if (self->unk0C != NULL) {
-        if (D_main_bss_80130B3A != 0) {
-            v.x = eye[0] - self->unk04[19];
-            v.y = eye[1] - self->unk04[20];
-            v.z = eye[2] - self->unk04[21];
-            v.x = self->unk04[19] + v.x * 0.7f;
-            v.y = self->unk04[20] + v.y * 0.7f;
-            v.z = self->unk04[21] + v.z * 0.7f;
+    if (self->chromeNodeA != NULL) {
+        if (gMenuOverlayActive != 0) {
+            v.x = eye[0] - self->model[19];
+            v.y = eye[1] - self->model[20];
+            v.z = eye[2] - self->model[21];
+            v.x = self->model[19] + v.x * 0.7f;
+            v.y = self->model[20] + v.y * 0.7f;
+            v.z = self->model[21] + v.z * 0.7f;
         } else {
             v = *(struct Struct3f *)eye;
         }
-        trackResourceListWithMappingTables(*self->unk0C, self->unk04 + 10, (f32 *)&v);
-        if (self->unk10 != NULL) {
-            trackResourceListWithMappingTables(*self->unk10, self->unk04 + 10, (f32 *)&v);
+        computeEnvMapUvs(*self->chromeNodeA, self->model + 10, (f32 *)&v);
+        if (self->chromeNodeB != NULL) {
+            computeEnvMapUvs(*self->chromeNodeB, self->model + 10, (f32 *)&v);
         }
     }
-    if (D_main_bss_8013889C & 1) {
-        if (self->unk14[0] != NULL) {
-            src = self->unk1C[0];
+    if (gFrameCounter & 1) {
+        if (self->engineNodes[0] != NULL) {
+            src = self->engineRestPositions[0];
             modulus = frames;
             p = src;
-            value = src->unk04;
-            dst = (struct ListSpacingEntry *)(*self->unk14[0])->positions;
+            value = src->z;
+            dst = (struct ListSpacingEntry *)(*self->engineNodes[0])->positions;
             do {
                 p++;
-                dst->unk04 = value - (s16)rand() % modulus;
-                value = p->unk04;
+                dst->z = value - (s16)rand() % modulus;
+                value = p->z;
                 dst++;
-            } while (p->unk04 - src->unk04 < 0x10);
+            } while (p->z - src->z < 0x10);
         }
     } else {
-        if (self->unk14[1] != NULL) {
-            src = self->unk1C[1];
+        if (self->engineNodes[1] != NULL) {
+            src = self->engineRestPositions[1];
             modulus = frames;
             p = src;
-            value = src->unk04;
-            dst = (struct ListSpacingEntry *)(*self->unk14[1])->positions;
+            value = src->z;
+            dst = (struct ListSpacingEntry *)(*self->engineNodes[1])->positions;
             do {
                 p++;
-                dst->unk04 = value - (s16)rand() % modulus;
-                value = p->unk04;
+                dst->z = value - (s16)rand() % modulus;
+                value = p->z;
                 dst++;
-            } while (p->unk04 - src->unk04 < 0x10);
+            } while (p->z - src->z < 0x10);
         }
     }
 }
@@ -320,49 +326,49 @@ extern u16 D_main_bss_80139594;
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-s32 attachedMeshOverlayNpcHandler(struct D_80130BB8_type *self, u16 message, void *arg2) {
+s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *payload) {
     f32 eye[3];
     f32 len;
     u8 *vel;
     u8 *model;
-    u16 *data;
+    u16 *state;
     s32 i;
 
-    data = (u16 *)self->unk04;
+    state = (u16 *)self->ctx;
     switch (message) {
     case 1:
-        *data = *(u16 *)arg2;
-        model = (u8 *)getNpcContextByIndex(*data)->unk0C;
+        *state = *(u16 *)payload;
+        model = (u8 *)getNpcContextByIndex(*state)->mesh;
         if (model == NULL) {
-            destroyNpcSlotByIndex(self->unk16);
+            destroyNpcSlotByIndex(self->slot);
             return 1;
         }
-        dispatchOverlaySetupByParentAssetName((s32)model, (struct AnimTexState *)data, *data);
+        setupCraftEnvMapAndEngineNodes((s32)model, (struct AnimTexState *)state, *state);
         *(char **)(model + 4) = D_main_8009EBD0;
-        popNpcSlotFromTail(D_main_bss_80139594, self);
+        linkNpcIntoChain(D_main_bss_80139594, self);
         return 1;
     case 2:
         for (i = 0; i < 2; i++) {
-            rs_free(((void **)((u8 *)data + 0x1C))[i]);
+            rs_free(((void **)((u8 *)state + 0x1C))[i]);
         }
         return 1;
     case 4:
-        model = (u8 *)getNpcContextByIndex(*data)->unk0C;
+        model = (u8 *)getNpcContextByIndex(*state)->mesh;
         if (model != NULL) {
-            vel = getNpcContextField8(*data);
+            vel = getNpcFrame(*state);
             len = sqrtfAsm(*(f32 *)(vel + 0x24) * *(f32 *)(vel + 0x24) + *(f32 *)(vel + 0x28) * *(f32 *)(vel + 0x28) +
                            *(f32 *)(vel + 0x2C) * *(f32 *)(vel + 0x2C));
-            eye[0] = *(f32 *)((u8 *)D_main_bss_80138D1C + 0x4C);
-            eye[1] = *(f32 *)((u8 *)D_main_bss_80138D1C + 0x50);
-            eye[2] = *(f32 *)((u8 *)D_main_bss_80138D1C + 0x54);
-            updateAnimatedTextureStreaming((struct AnimTexState *)data, eye, len);
+            eye[0] = *(f32 *)((u8 *)gPrimaryViewCamera + 0x4C);
+            eye[1] = *(f32 *)((u8 *)gPrimaryViewCamera + 0x50);
+            eye[2] = *(f32 *)((u8 *)gPrimaryViewCamera + 0x54);
+            updateCraftEnvMapAndEngineFlicker((struct AnimTexState *)state, eye, len);
         }
         return 1;
     }
     return 1;
 }
 
-extern u16 D_main_bss_80137C70;
+extern u16 gEnvMapTextureId;
 
 u16 load_full_header_image(char *name) {
     struct material_entry mat;
@@ -370,11 +376,11 @@ u16 load_full_header_image(char *name) {
     struct full_image_header *image;
     s32 handle;
 
-    size = get_asset_size_extra(D_main_bss_80137CFC, name);
+    size = get_asset_size_extra(gDataManifestSlot, name);
     image = rs_malloc(size, 0);
-    handle = findAssetAcrossSegments(D_main_bss_80138920, 0, D_main_bss_80137CFC, name, 0);
-    setupAssetDma(D_main_bss_80138920, 0, (void *)handle, 0, size, image);
-    teardownAssetDma(D_main_bss_80138920, (void *)handle);
+    handle = findAssetAcrossSegments(gMainLoopWorkerId, 0, gDataManifestSlot, name, 0);
+    setupAssetDma(gMainLoopWorkerId, 0, (void *)handle, 0, size, image);
+    teardownAssetDma(gMainLoopWorkerId, (void *)handle);
     full_header_image_offset_convert(&image->ent, (u32)&image->ent);
     mat.material_type = 1;
     mat.zero = 0;
@@ -382,46 +388,46 @@ u16 load_full_header_image(char *name) {
     mat.misc_float = 0.2f;
     mat.one = 1.0f;
     image->ent.flags_type |= 0x300;
-    D_main_bss_80137C70 = registerHmtTextureInTable(&mat, &image->ent, 1);
+    gEnvMapTextureId = registerHmtTextureInTable(&mat, &image->ent, 1);
     rs_free(image);
-    return D_main_bss_80137C70;
+    return gEnvMapTextureId;
 }
 
 void *allocAndSetupModelInstance(void *model) {
     void *inst = rs_malloc(0x34, 0);
 
     if (inst != NULL) {
-        dispatchOverlaySetupByParentAssetName((s32)model, (struct AnimTexState *)inst, 0xFFFF);
+        setupCraftEnvMapAndEngineNodes((s32)model, (struct AnimTexState *)inst, 0xFFFF);
     }
     return inst;
 }
 
-void randomizeListEntrySpacing(struct ListSpacingEntry *entries, struct ListSpacingEntry *src, u16 range) {
-    u16 value = src->unk04;
+void jitterEngineNodeDepths(struct ListSpacingEntry *entries, struct ListSpacingEntry *src, u16 range) {
+    u16 value = src->z;
     s32 modulus = range; /* matching: copy order sets the order of the register saves */
     struct ListSpacingEntry *p = src;
     struct ListSpacingEntry *dst = entries;
 
     do {
         p++;
-        dst->unk04 = value - (s16)rand() % modulus;
-        value = p->unk04;
+        dst->z = value - (s16)rand() % modulus;
+        value = p->z;
         dst++;
-    } while (p->unk04 - src->unk04 < 0x10);
+    } while (p->z - src->z < 0x10);
 }
 
 struct UnkListEntryOwner {
-    u8 unk00[0x1C];
-    void *unk1C[2];
+    u8 pad00[0x1C];
+    void *engineRestPositions[2]; /* 0x1C: as in struct AnimTexState */
 };
 
 void rs_free(void *);
 
-void freeListEntryPointers(struct UnkListEntryOwner *arg0) {
+void freeListEntryPointers(struct UnkListEntryOwner *owner) {
     s32 i;
 
     for (i = 0; i < 2; i++) {
-        rs_free(arg0->unk1C[i]);
+        rs_free(owner->engineRestPositions[i]);
     }
 }
 

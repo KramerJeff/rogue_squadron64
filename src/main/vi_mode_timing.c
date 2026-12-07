@@ -1,3 +1,6 @@
+// VI mode type and frame timing helpers: the TV type (NTSC 0, PAL 1, MPAL 2) taken from osTvType, the
+// frame period in milliseconds for it, and a millisecond timer between calls.
+// Entry points: setViModeType, getViModeType, getViModePeriod, computeElapsedMillis, getOsResetType.
 #include "common.h"
 
 #include "PR/os.h"
@@ -7,7 +10,7 @@
 
 u8 rsViModeType;
 
-u32 D_main_80037620 = 0;
+u32 gElapsedMillisPrevTime = 0;
 u32 data_pad_03290[] = {
     0x156AFFF5,
     0x3C020001,
@@ -15,28 +18,28 @@ u32 data_pad_03290[] = {
 };
 
 u32 computeElapsedMillis(void) {
-    u32 temp_s0_2;
-    u32 temp_s0;
-    u32 temp_v1;
-    u64 temp_ret;
+    u32 elapsed;
+    u32 prevTime;
+    u32 now;
+    u64 nanos;
 
-    temp_s0 = D_main_80037620;
-    temp_v1 = osGetTime();
-    temp_s0_2 = temp_v1 - temp_s0;
-    D_main_80037620 = temp_v1;
-    temp_ret = __udivdi3((u64)temp_s0_2 * 1000000000, osClockRate);
-    return __udivdi3(temp_ret, 1000);
+    prevTime = gElapsedMillisPrevTime;
+    now = osGetTime();
+    elapsed = now - prevTime;
+    gElapsedMillisPrevTime = now;
+    nanos = __udivdi3((u64)elapsed * 1000000000, osClockRate);
+    return __udivdi3(nanos, 1000);
 }
 
 f32 getViModePeriod(void) {
-    f32 var_fv0;
+    f32 periodMs;
 
     if (rsViModeType == 1) {
-        var_fv0 = 20.0f;
+        periodMs = 20.0f;
     } else {
-        var_fv0 = 16.666666f;
+        periodMs = 16.666666f;
     }
-    return var_fv0;
+    return periodMs;
 }
 
 // DO NOT DELETE ME I'M REQUIRED FOR MATCHING
@@ -50,7 +53,7 @@ u8 getViModeType(void) {
 }
 
 void setViModeType(void) {
-    u32 var_v0;
+    u32 unused;
 
     switch (osTvType) {
         case OS_TV_PAL:

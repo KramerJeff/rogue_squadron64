@@ -1,3 +1,8 @@
+// Small sprite effects spawned as NPCs (category 10): randomly scaled explosion flashes, ion explosions and smoke
+// puffs. Each one is a ColorFxCtx (a sprite node with position, colour, size and animation frame) that the NPC
+// message 4 links into the view's sprite bucket. Entry points: loadExplosionTextures (loads the explosion, ion and
+// smoke frames and builds the per-level smoke colour ramps), spawnExplosionSprite,
+// spawnRandomScaleColoredEffectFromCaller and spawnSmokePuff.
 #include "common.h"
 #include "game_settings.h"
 #include "main/bss_80130B10.h"
@@ -21,86 +26,86 @@ typedef struct {
 typedef struct ColorFxCtx {
     struct ColorFxCtx *next;
     struct ColorFxCtx *prev;
-    s16 f8;
-    s16 fA;
-    s16 fC;
+    s16 relX; /* position minus the view origin, in 1/256 units */
+    s16 relY;
+    s16 relZ;
     u8 padE[2];
-    u16 f10;
-    u16 f12;
+    u16 flags;
+    u16 textureId;
     u8 pad14[8];
     u32 f1C;
-    f32 f20;
-    f32 f24;
+    f32 scaleX;
+    f32 scaleY;
     u8 pad28[4];
-    u8 c2C;
-    u8 c2D;
-    u8 c2E;
-    u8 c2F;
-    f32 f30;
-    f32 f34;
-    f32 f38;
-    f32 f3C;
-    f32 f40;
-    f32 f44;
-    f32 f48;
-    f32 f4C;
-    u8 f50;
+    u8 r;
+    u8 g;
+    u8 b;
+    u8 a;
+    f32 posX;
+    f32 posY;
+    f32 posZ;
+    f32 frame; /* animation frame, 20 per second */
+    f32 age;   /* seconds since spawn */
+    f32 alpha;
+    f32 size;
+    f32 sizeRate; /* size change per second */
+    u8 variant;   /* 0: ion explosion frames, 1: second ion explosion frames */
 } ColorFxCtx;
 
 typedef struct {
     f32 *pos;
     u8 *color;
-    f32 f8;
-    f32 fC;
-    u8 f10;
+    f32 scale;
+    f32 finalScale;
+    u8 variant;
 } ColorFxParams;
 
 typedef struct {
-    s32 f0;
+    s32 view;
     u8 pad4[0x14];
-    f32 f18;
-    f32 f1C;
-    f32 f20;
+    f32 originX;
+    f32 originY;
+    f32 originZ;
     u8 pad24[0x24];
     struct {
         u8 pad[0x20];
         ColorFxCtx *head;
-    } *f48;
+    } *bucket;
 } ColorFxUpdate;
 
 typedef struct {
     f32 *pos;
     u8 pad4[4];
-    f32 f8;
+    f32 scale;
 } ScaledEffectParams;
 
 typedef struct {
     f32 *pos;
-    f32 f4;
+    f32 scale;
     u8 *color;
 } MinimalEffectParams;
 
-extern u16 D_main_bss_80139898[];
+extern u16 gExplosionHiTextures[];
 
 // Matching trick: reading the byte through a struct member makes gcc 2.8 treat the load as in-struct (MEM_IN_STRUCT),
 // so it is not scheduled above the preceding u16 store through the NPC context.
-extern u16 D_main_bss_8013990C[];
+extern u16 gSmokeExplosionTextures[];
 
-s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
-    ColorFxCtx *c = (ColorFxCtx *)npc->unk04;
+s32 randomlyScaledEffectNpcHandler(struct NpcContext *npc, u16 cmd, void *arg) {
+    ColorFxCtx *fx = (ColorFxCtx *)npc->ctx;
 
     switch (cmd) {
     case 1: {
-        ScaledEffectParams *p = arg;
-        f32 s;
+        ScaledEffectParams *params = arg;
+        f32 scale;
 
-        c->f10 = 0x100;
-        c->f10 |= rand() & 0x1C00;
-        s = (((f32)(rand() & 0xFF) / 255.0f) + 2.5f) * (p->f8 * 0.25f);
-        c->f20 = c->f24 = s;
-        *(ColorFxVec3 *)&c->f30 = *(ColorFxVec3 *)p->pos;
-        c->f3C = 0.0f;
-        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
+        fx->flags = 0x100;
+        fx->flags |= rand() & 0x1C00;
+        scale = (((f32)(rand() & 0xFF) / 255.0f) + 2.5f) * (params->scale * 0.25f);
+        fx->scaleX = fx->scaleY = scale;
+        *(ColorFxVec3 *)&fx->posX = *(ColorFxVec3 *)params->pos;
+        fx->frame = 0.0f;
+        linkNpcIntoChain(gNpcCategoryHeads[10], npc);
         return 1;
     }
     case 2:
@@ -108,34 +113,34 @@ s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *a
     case 3: {
         f32 *dt = arg;
 
-        c->f3C = c->f3C + *dt * 20.0f;
-        if ((s32)c->f3C >= 0x14) {
-            destroyNpcSlotByIndex(npc->unk16);
+        fx->frame = fx->frame + *dt * 20.0f;
+        if ((s32)fx->frame >= 0x14) {
+            destroyNpcSlotByIndex(npc->slot);
         }
         break;
     }
     case 4: {
-        ColorFxUpdate *q = arg;
+        ColorFxUpdate *vis = arg;
 
-        if (transformVec3ToNpcLocalWithScale((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
-            u16 *tb = (u16 *)D_main_bss_80139870;
-            c->f12 = tb[(s32)c->f3C];
-            if (gGameSettings.unk23 != 0) {
-                f32 t = c->f3C;
-                s32 k = (s32)t;
-                if (k < 0x13 && t - (f32)k > 0.5f) {
-                    c->f12 = D_main_bss_80139898[k];
+        if (isSphereInViewFrustum((void *)vis->view, 0, &fx->posX, 1.0f, 0)) {
+            u16 *frames = (u16 *)gExplosionTextures;
+            fx->textureId = frames[(s32)fx->frame];
+            if (gGameSettings.expansionPakPresent != 0) {
+                f32 frame = fx->frame;
+                s32 frameIndex = (s32)frame;
+                if (frameIndex < 0x13 && frame - (f32)frameIndex > 0.5f) {
+                    fx->textureId = gExplosionHiTextures[frameIndex];
                 }
             }
-            c->f8 = (s32)((c->f30 - q->f18) * 256.0f);
-            c->fA = (s32)((c->f34 - q->f1C) * 256.0f);
-            c->fC = (s32)((c->f38 - q->f20) * 256.0f);
-            c->next = q->f48->head;
-            if (c->next != 0) {
-                c->next->prev = c;
+            fx->relX = (s32)((fx->posX - vis->originX) * 256.0f);
+            fx->relY = (s32)((fx->posY - vis->originY) * 256.0f);
+            fx->relZ = (s32)((fx->posZ - vis->originZ) * 256.0f);
+            fx->next = vis->bucket->head;
+            if (fx->next != 0) {
+                fx->next->prev = fx;
             }
-            c->prev = 0;
-            q->f48->head = c;
+            fx->prev = 0;
+            vis->bucket->head = fx;
         }
         break;
     }
@@ -143,44 +148,44 @@ s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *a
     return 1;
 }
 
-s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
-    ColorFxCtx *c = (ColorFxCtx *)npc->unk04;
+s32 ionExplosionNpcHandler(struct NpcContext *npc, u16 cmd, void *arg) {
+    ColorFxCtx *fx = (ColorFxCtx *)npc->ctx;
 
     switch (cmd) {
     case 1: {
-        ColorFxParams *p = arg;
-        f32 s;
+        ColorFxParams *params = arg;
+        f32 scale;
 
-        c->f10 = 0x300;
-        c->f10 |= rand() & 0x1C00;
-        c->c2E = 0xFF;
-        c->c2D = 0xFF;
-        c->c2C = 0xFF;
-        c->c2F = 0xFF;
-        c->f44 = 255.0f;
-        c->f50 = p->f10;
-        switch (c->f50) {
+        fx->flags = 0x300;
+        fx->flags |= rand() & 0x1C00;
+        fx->b = 0xFF;
+        fx->g = 0xFF;
+        fx->r = 0xFF;
+        fx->a = 0xFF;
+        fx->alpha = 255.0f;
+        fx->variant = params->variant;
+        switch (fx->variant) {
         case 0:
         default:
-            c->f12 = D_main_bss_80139900[0];
+            fx->textureId = gIonExplosionTextures[0];
             break;
         case 1:
-            c->f12 = D_main_bss_80139910[0];
+            fx->textureId = gIonExplosion2Textures[0];
             break;
         }
-        s = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.00390625f) + 0.625f) * p->f8;
-        c->f48 = s;
-        c->f4C = p->fC * 0.875f - c->f48;
-        c->f20 = c->f24 = c->f48;
-        if (p->color != 0) {
-            c->c2C = p->color[0];
-            c->c2D = p->color[1];
-            c->c2E = p->color[2];
+        scale = (fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.00390625f) + 0.625f) * params->scale;
+        fx->size = scale;
+        fx->sizeRate = params->finalScale * 0.875f - fx->size;
+        fx->scaleX = fx->scaleY = fx->size;
+        if (params->color != 0) {
+            fx->r = params->color[0];
+            fx->g = params->color[1];
+            fx->b = params->color[2];
         }
-        *(ColorFxVec3 *)&c->f30 = *(ColorFxVec3 *)p->pos;
-        c->f3C = 0.0f;
-        c->f40 = 0.0f;
-        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
+        *(ColorFxVec3 *)&fx->posX = *(ColorFxVec3 *)params->pos;
+        fx->frame = 0.0f;
+        fx->age = 0.0f;
+        linkNpcIntoChain(gNpcCategoryHeads[10], npc);
         return 1;
     }
     case 2:
@@ -188,33 +193,33 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
     case 3: {
         f32 *dt = arg;
 
-        c->f40 = c->f40 + *dt;
+        fx->age = fx->age + *dt;
 
-        switch (c->f50) {
+        switch (fx->variant) {
         case 0:
         default:
-            c->f3C = c->f3C + *dt * 20.0f;
-            c->f48 = c->f48 + c->f4C * *dt;
-            c->f20 = c->f24 = c->f48;
-            if (c->f40 >= 0.5f) {
-                c->f44 = c->f44 - *dt * 512.0f;
-                if (c->f44 > 0.0f) {
-                    c->c2F = (u32)c->f44;
+            fx->frame = fx->frame + *dt * 20.0f;
+            fx->size = fx->size + fx->sizeRate * *dt;
+            fx->scaleX = fx->scaleY = fx->size;
+            if (fx->age >= 0.5f) {
+                fx->alpha = fx->alpha - *dt * 512.0f;
+                if (fx->alpha > 0.0f) {
+                    fx->a = (u32)fx->alpha;
                 } else {
-                    destroyNpcSlotByIndex(npc->unk16);
+                    destroyNpcSlotByIndex(npc->slot);
                     return 1;
                 }
             }
             break;
         case 1:
-            c->f3C = 2.0f * (c->f40 * 8.0f);
-            c->f44 = 255.0f - 2.0f * (c->f40 * 255.0f);
-            c->f48 = c->f48 + 2.0f * (c->f4C * *dt);
-            c->f20 = c->f24 = c->f48;
-            if (c->f40 <= 0.5f) {
-                c->c2F = (u32)c->f44;
+            fx->frame = 2.0f * (fx->age * 8.0f);
+            fx->alpha = 255.0f - 2.0f * (fx->age * 255.0f);
+            fx->size = fx->size + 2.0f * (fx->sizeRate * *dt);
+            fx->scaleX = fx->scaleY = fx->size;
+            if (fx->age <= 0.5f) {
+                fx->a = (u32)fx->alpha;
             } else {
-                destroyNpcSlotByIndex(npc->unk16);
+                destroyNpcSlotByIndex(npc->slot);
                 return 1;
             }
             break;
@@ -222,31 +227,31 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
         break;
     }
     case 4: {
-        ColorFxUpdate *q = arg;
+        ColorFxUpdate *vis = arg;
 
-        if (transformVec3ToNpcLocalWithScale((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
-            switch (c->f50) {
+        if (isSphereInViewFrustum((void *)vis->view, 0, &fx->posX, 1.0f, 0)) {
+            switch (fx->variant) {
             case 0:
             default: {
-                u16 *tb = D_main_bss_80139900;
-                c->f12 = tb[(s32)c->f3C % 6];
+                u16 *frames = gIonExplosionTextures;
+                fx->textureId = frames[(s32)fx->frame % 6];
                 break;
             }
             case 1: {
-                u16 *tb = D_main_bss_80139910;
-                c->f12 = tb[(s32)c->f3C % 8];
+                u16 *frames = gIonExplosion2Textures;
+                fx->textureId = frames[(s32)fx->frame % 8];
                 break;
             }
             }
-            c->f8 = (s32)((c->f30 - q->f18) * 256.0f);
-            c->fA = (s32)((c->f34 - q->f1C) * 256.0f);
-            c->fC = (s32)((c->f38 - q->f20) * 256.0f);
-            c->next = q->f48->head;
-            if (c->next != 0) {
-                c->next->prev = c;
+            fx->relX = (s32)((fx->posX - vis->originX) * 256.0f);
+            fx->relY = (s32)((fx->posY - vis->originY) * 256.0f);
+            fx->relZ = (s32)((fx->posZ - vis->originZ) * 256.0f);
+            fx->next = vis->bucket->head;
+            if (fx->next != 0) {
+                fx->next->prev = fx;
             }
-            c->prev = 0;
-            q->f48->head = c;
+            fx->prev = 0;
+            vis->bucket->head = fx;
         }
         break;
     }
@@ -254,29 +259,29 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
     return 1;
 }
 
-s32 minimalRandomNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
-    ColorFxCtx *c = (ColorFxCtx *)npc->unk04;
+s32 smokePuffNpcHandler(struct NpcContext *npc, u16 cmd, void *arg) {
+    ColorFxCtx *fx = (ColorFxCtx *)npc->ctx;
 
     switch (cmd) {
     case 1: {
-        MinimalEffectParams *p = arg;
-        f32 s;
+        MinimalEffectParams *params = arg;
+        f32 scale;
 
-        c->f10 = 0x300;
-        c->f10 |= rand() & 0x1C00;
-        c->f1C = 0;
-        c->c2C = p->color[0];
-        c->c2D = p->color[1];
-        c->c2E = p->color[2];
-        c->f44 = (f32)p->color[3];
-        c->c2F = (u32)c->f44;
-        c->f12 = D_main_bss_8013990C[0];
-        s = (((f32)(rand() & 0xFF) / 255.0f) + 2.5f) * (p->f4 * 0.25f);
-        c->f20 = c->f24 = s;
-        *(ColorFxVec3 *)&c->f30 = *(ColorFxVec3 *)p->pos;
-        c->f3C = 0.0f;
-        c->f40 = 0.0f;
-        popNpcSlotFromTail(D_main_bss_80139560[10], npc);
+        fx->flags = 0x300;
+        fx->flags |= rand() & 0x1C00;
+        fx->f1C = 0;
+        fx->r = params->color[0];
+        fx->g = params->color[1];
+        fx->b = params->color[2];
+        fx->alpha = (f32)params->color[3];
+        fx->a = (u32)fx->alpha;
+        fx->textureId = gSmokeExplosionTextures[0];
+        scale = (((f32)(rand() & 0xFF) / 255.0f) + 2.5f) * (params->scale * 0.25f);
+        fx->scaleX = fx->scaleY = scale;
+        *(ColorFxVec3 *)&fx->posX = *(ColorFxVec3 *)params->pos;
+        fx->frame = 0.0f;
+        fx->age = 0.0f;
+        linkNpcIntoChain(gNpcCategoryHeads[10], npc);
         return 1;
     }
     case 2:
@@ -284,31 +289,31 @@ s32 minimalRandomNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
     case 3: {
         f32 *dt = arg;
 
-        c->f40 = c->f40 + *dt;
-        c->f44 = c->f44 - *dt * 512.0f;
-        c->f20 = c->f20 * 1.1f;
-        c->f24 = c->f24 * 1.1f;
-        c->f34 = c->f34 - *dt;
-        if (c->f44 > 0.0f) {
-            c->c2F = (u32)c->f44;
+        fx->age = fx->age + *dt;
+        fx->alpha = fx->alpha - *dt * 512.0f;
+        fx->scaleX = fx->scaleX * 1.1f;
+        fx->scaleY = fx->scaleY * 1.1f;
+        fx->posY = fx->posY - *dt;
+        if (fx->alpha > 0.0f) {
+            fx->a = (u32)fx->alpha;
         } else {
-            destroyNpcSlotByIndex(npc->unk16);
+            destroyNpcSlotByIndex(npc->slot);
         }
         break;
     }
     case 4: {
-        ColorFxUpdate *q = arg;
+        ColorFxUpdate *vis = arg;
 
-        if (transformVec3ToNpcLocalWithScale((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
-            c->f8 = (s32)((c->f30 - q->f18) * 256.0f);
-            c->fA = (s32)((c->f34 - q->f1C) * 256.0f);
-            c->fC = (s32)((c->f38 - q->f20) * 256.0f);
-            c->next = q->f48->head;
-            if (c->next != 0) {
-                c->next->prev = c;
+        if (isSphereInViewFrustum((void *)vis->view, 0, &fx->posX, 1.0f, 0)) {
+            fx->relX = (s32)((fx->posX - vis->originX) * 256.0f);
+            fx->relY = (s32)((fx->posY - vis->originY) * 256.0f);
+            fx->relZ = (s32)((fx->posZ - vis->originZ) * 256.0f);
+            fx->next = vis->bucket->head;
+            if (fx->next != 0) {
+                fx->next->prev = fx;
             }
-            c->prev = 0;
-            q->f48->head = c;
+            fx->prev = 0;
+            vis->bucket->head = fx;
         }
         break;
     }
@@ -319,119 +324,119 @@ s32 minimalRandomNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
 extern s32 isCraftAvailableByIdx(s32);
 
 void loadExplosionTextures(void) {
-    u8 *pal;
+    u8 *palette;
     s32 i;
-    u8 t;
+    u8 blue;
 
-    if (gGameSettings.unk23 == 0) {
-        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)D_main_bss_80139870, 0, isCraftAvailableByIdx(5) ? 0 : 3);
+    if (gGameSettings.expansionPakPresent == 0) {
+        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)gExplosionTextures, 0, isCraftAvailableByIdx(5) ? 0 : 3);
     } else {
-        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)D_main_bss_80139870, 0, 0);
-        loadAssetAndIterateSubchunks("explo2hi_IMGS", "explh_tex", D_main_bss_80139898, 0, 0);
+        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)gExplosionTextures, 0, 0);
+        loadAssetAndIterateSubchunks("explo2hi_IMGS", "explh_tex", gExplosionHiTextures, 0, 0);
     }
-    loadAssetAndIterateSubchunks("ionexp_IMGS", "iexplo_tx", D_main_bss_80139900, 0, 0);
-    loadAssetAndIterateSubchunks("ionex2_IMGS", "iexpl2_tx", D_main_bss_80139910, 0, 0);
-    loadAssetAndIterateSubchunks("smkexp_IMGS", "sexplo_tx", D_main_bss_8013990C, 0, 0);
-    pal = load_asset("smkexp_PAL");
+    loadAssetAndIterateSubchunks("ionexp_IMGS", "iexplo_tx", gIonExplosionTextures, 0, 0);
+    loadAssetAndIterateSubchunks("ionex2_IMGS", "iexpl2_tx", gIonExplosion2Textures, 0, 0);
+    loadAssetAndIterateSubchunks("smkexp_IMGS", "sexplo_tx", gSmokeExplosionTextures, 0, 0);
+    palette = load_asset("smkexp_PAL");
     for (i = 0; i < 16; i++) {
-        D_main_bss_80139920[i][0] = pal[gCurrentLevel * 4 + 0];
-        D_main_bss_80139920[i][1] = pal[gCurrentLevel * 4 + 1];
-        t = pal[gCurrentLevel * 4 + 2];
-        D_main_bss_80139920[i][3] = -1 - i * 16;
-        D_main_bss_80139920[i][2] = t;
-        D_main_bss_801398C0[i][0] = pal[gCurrentLevel * 4 + 0x80];
-        D_main_bss_801398C0[i][1] = pal[gCurrentLevel * 4 + 0x81];
-        t = pal[gCurrentLevel * 4 + 0x82];
-        D_main_bss_801398C0[i][3] = -1 - i * 16;
-        D_main_bss_801398C0[i][2] = t;
+        gSmokeColorRamp[i][0] = palette[gCurrentLevel * 4 + 0];
+        gSmokeColorRamp[i][1] = palette[gCurrentLevel * 4 + 1];
+        blue = palette[gCurrentLevel * 4 + 2];
+        gSmokeColorRamp[i][3] = -1 - i * 16;
+        gSmokeColorRamp[i][2] = blue;
+        gSmokeColorRampAlt[i][0] = palette[gCurrentLevel * 4 + 0x80];
+        gSmokeColorRampAlt[i][1] = palette[gCurrentLevel * 4 + 0x81];
+        blue = palette[gCurrentLevel * 4 + 0x82];
+        gSmokeColorRampAlt[i][3] = -1 - i * 16;
+        gSmokeColorRampAlt[i][2] = blue;
     }
-    rs_free(pal);
+    rs_free(palette);
 }
 
 struct UnkScaledEffectTemplate {
-    void *unk0; /* position */
+    void *pos;
     s32 unk4;
-    f32 unk8;
+    f32 scale;
     f32 unkC;
     u8 pad10[8];
 };
 
-s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *, u16, void *);
+s32 randomlyScaledEffectNpcHandler(struct NpcContext *, u16, void *);
 
-void spawnRandomScaleEffectDefault(void *arg0) {
+void spawnRandomScaleEffectDefault(void *pos) {
     struct UnkScaledEffectTemplate tmpl;
 
-    tmpl.unk0 = arg0;
-    tmpl.unk8 = 1.0f;
+    tmpl.pos = pos;
+    tmpl.scale = 1.0f;
     spawnNpcOfType(randomlyScaledEffectNpcHandler, &tmpl, 1, 10);
 }
 
-void spawnNpcType0xAFromTemplate(void *arg0, f32 arg1) {
+void spawnExplosionSprite(void *pos, f32 scale) {
     struct UnkScaledEffectTemplate tmpl;
 
-    tmpl.unk0 = arg0;
-    tmpl.unk8 = arg1;
-    tmpl.unkC = arg1;
+    tmpl.pos = pos;
+    tmpl.scale = scale;
+    tmpl.unkC = scale;
     spawnNpcOfType(randomlyScaledEffectNpcHandler, &tmpl, 1, 10);
 }
 
 
 struct UnkColoredEffectTemplateF {
-    s32 unk0;
-    s32 unk4;
-    f32 unk8;
-    f32 unkC;
-    u8 unk10;
+    s32 pos;
+    s32 color;
+    f32 scale;
+    f32 finalScale;
+    u8 variant;
     u8 pad11[7];
 };
 
-void spawnRandomScaleColoredEffectAltVariant(s32 arg0, f32 arg1) {
+void spawnRandomScaleColoredEffectAltVariant(s32 pos, f32 scale) {
     struct UnkColoredEffectTemplateF tmpl;
 
-    tmpl.unk0 = arg0;
-    tmpl.unk10 = 0;
-    tmpl.unk4 = 0;
-    tmpl.unk8 = arg1 * 0.4f;
-    tmpl.unkC = arg1 * 0.85f;
-    spawnNpcOfType(randomlyScaledColoredEffectNpcHandler, &tmpl, 1, 10);
+    tmpl.pos = pos;
+    tmpl.variant = 0;
+    tmpl.color = 0;
+    tmpl.scale = scale * 0.4f;
+    tmpl.finalScale = scale * 0.85f;
+    spawnNpcOfType(ionExplosionNpcHandler, &tmpl, 1, 10);
 }
 
 struct UnkColoredEffectTemplate {
-    void *unk0;
-    u8 *unk4;
-    f32 unk8;
-    f32 unkC;
-    u8 unk10;
+    void *pos;
+    u8 *color;
+    f32 scale;
+    f32 finalScale;
+    u8 variant;
     u8 pad11[7];
 };
 
-void spawnRandomScaleColoredEffectFromCaller(void *arg0, f32 arg1, f32 arg2, u8 *arg3) {
+void spawnRandomScaleColoredEffectFromCaller(void *pos, f32 scale, f32 finalScale, u8 *color) {
     struct UnkColoredEffectTemplate tmpl;
 
-    tmpl.unk0 = arg0;
-    tmpl.unk8 = arg1;
-    tmpl.unkC = arg2;
-    tmpl.unk4 = arg3;
-    tmpl.unk10 = 1;
-    spawnNpcOfType(randomlyScaledColoredEffectNpcHandler, &tmpl, 1, 10);
+    tmpl.pos = pos;
+    tmpl.scale = scale;
+    tmpl.finalScale = finalScale;
+    tmpl.color = color;
+    tmpl.variant = 1;
+    spawnNpcOfType(ionExplosionNpcHandler, &tmpl, 1, 10);
 }
 
 struct UnkMinimalRandomTemplate {
-    f32 *unk0;
-    f32 unk4;
-    void *unk8;
+    f32 *pos;
+    f32 scale;
+    void *color;
     u8 padC[4];
 };
 
-s32 minimalRandomNpcHandler(struct D_80130BB8_type *, u16, void *);
+s32 smokePuffNpcHandler(struct NpcContext *, u16, void *);
 
-void spawnMinimalRandomNpc(f32 *arg0, f32 arg1, void *arg2) {
+void spawnSmokePuff(f32 *pos, f32 scale, void *color) {
     struct UnkMinimalRandomTemplate tmpl;
 
-    tmpl.unk0 = arg0;
-    tmpl.unk4 = arg1;
-    tmpl.unk8 = arg2;
-    spawnNpcOfType(minimalRandomNpcHandler, &tmpl, 1, 10);
+    tmpl.pos = pos;
+    tmpl.scale = scale;
+    tmpl.color = color;
+    spawnNpcOfType(smokePuffNpcHandler, &tmpl, 1, 10);
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/random_effect_npcs", fake_func_800613B8);

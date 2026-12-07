@@ -2,14 +2,14 @@
 
 ## Port from build-check
 
-Matched `triggerFalconEngineEffect` (92), `spawnFalconEngineParticles` (138), `playerFalconUpdate` (266).
+Matched `playerFalconFireBlasters` (92), `playerFalconUpdateWeapons` (138), `playerFalconUpdate` (266).
 
 - Aliased array types replaced by local view structs over `D_main_bss_80137DBC[][0x2A0]` (`FalconEngPlayer`, `FalconSpawnPlayer`, `FalconUpdPlayer`, `FalconUpdCam`).
-- `playerFalconUpdate` uses `struct D_80130BB8_type`, `D_main_bss_80139560[1]`/`[14]`, and the header prototype of `refreshPlayerSecondaryWeaponHud` (their extra `& 0xFF` is not needed).
+- `playerFalconUpdate` uses `struct D_80130BB8_type`, `gNpcCategoryHeads[1]`/`[14]`, and the header prototype of `refreshPlayerSecondaryWeaponHud` (their extra `& 0xFF` is not needed).
 - It needs a second local copy of `arg2` (`spawnArgs`) for the `playerFalconInit` argument; without it the frame shrinks (seen on the identical T16 handler).
-- `triggerFalconEngineEffect` needs the cue-name table address in its own local before adding the index.
-- Pad input uses `D_main_bss_80130B88[].button`; key masks use `union ControllerSettings` (`fire_blasters`, `(u8)fire_secondary`, `fire_mode`).
-- Not tried: the tier B and C functions. The `integrateFalconFlightPhysics` draft is unchanged.
+- `playerFalconFireBlasters` needs the cue-name table address in its own local before adding the index.
+- Pad input uses `gPolledControllerPads[].button`; key masks use `union ControllerSettings` (`fire_blasters`, `(u8)fire_secondary`, `fire_mode`).
+- Not tried: the tier B and C functions. The `playerFalconStepTurretAngle` draft is unchanged.
 
 ## Legitimacy fixes
 
@@ -38,12 +38,12 @@ rom:0xBC78C reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 
 ## Second pass
 
-Matched `integrateFalconFlightPhysics` (54), `bindFalconSubmodelMaterials` (151). `playerFalconInit` (140) is a draft at score 32.
+Matched `playerFalconStepTurretAngle` (54), `playerFalconInitTurrets` (151). `playerFalconInit` (140) is a draft at score 32.
 
-- `integrateFalconFlightPhysics`: `d = arg1 - arg0` computed once (reused by `fabsfAsm(d)` and the `d > 180` test); the two step values are a nested ternary inside `arg0 += arg2 * (...)`; the 0.35 early exit is `else { arg0 = arg1; }` followed by one `return arg0;` (the target's `bc1fl mov.s` joins the shared return). Uses the approved `fabsfAsm`. The two garbage rodata padding words are a `const u32 rodata_pad_0BAFF0[2]` at the end of the file.
-- `bindFalconSubmodelMaterials`: the two material-chain loops are one `static inline foldMaterialChain(p, mat, m)` called twice (`clearVec4QuadStruct(m)`, then for each list node up to the sentinel `object + 0xC`: copy `m` to a stack `FalconMat` struct and `mat3x4Multiply(node->mtx, tmp, m)`). Written inline in the function the s3/s4 registers came out swapped. Local `FalconState` (the 0xC4-byte state block malloc'd by `playerFalconUpdate`) and `FalconMat`/`FalconVec` wrappers (struct copy of 0x30 bytes / 3 floats) are defined at the top of the file. The vec3 copy is a struct copy of `somevector0`; the zero branch needs a `f32 zero` local to get `mtc1` + `swc1`.
+- `playerFalconStepTurretAngle`: `d = arg1 - arg0` computed once (reused by `fabsfAsm(d)` and the `d > 180` test); the two step values are a nested ternary inside `arg0 += arg2 * (...)`; the 0.35 early exit is `else { arg0 = arg1; }` followed by one `return arg0;` (the target's `bc1fl mov.s` joins the shared return). Uses the approved `fabsfAsm`. The two garbage rodata padding words are a `const u32 rodata_pad_0BAFF0[2]` at the end of the file.
+- `playerFalconInitTurrets`: the two material-chain loops are one `static inline foldMaterialChain(p, mat, m)` called twice (`setMat34Identity(m)`, then for each list node up to the sentinel `object + 0xC`: copy `m` to a stack `FalconMat` struct and `mat3x4Multiply(node->mtx, tmp, m)`). Written inline in the function the s3/s4 registers came out swapped. Local `FalconState` (the 0xC4-byte state block malloc'd by `playerFalconUpdate`) and `FalconMat`/`FalconVec` wrappers (struct copy of 0x30 bytes / 3 floats) are defined at the top of the file. The vec3 copy is a struct copy of `somevector0`; the zero branch needs a `f32 zero` local to get `mtc1` + `swc1`.
 - `playerFalconInit`: draft under `INCLUDE_ASM`. All 140 instructions match in kind; the remaining differences are float register numbering and rodata order. The target loads 1.0f (`state->one`), 20.0f, 5.0f and 0.5f next to their stores (reusing `$f8`) while hoisting every other constant above the stores. Moving the source statements for these four only changes which stores are scheduled early; one ordering (the four moved to just before `blaster_to_fire = 0`) gives a matching rodata but score 53. Not permuted.
-- Header notes: `playerFalconInit`/`bindFalconSubmodelMaterials` are not in `player_falcon.h`; local `lookupHmtMaterialByName(void *, char *, s32 *)` is declared locally (three other files declare it three different ways; a header in `main/mesh_objects.h` would be right). `clearVec4QuadStruct`/`mat3x4Multiply` are declared locally although `main/math_vec_trig.h`/`main/192E0.h` have them (not included to avoid touching other includes).
+- Header notes: `playerFalconInit`/`playerFalconInitTurrets` are not in `player_falcon.h`; local `findMeshInstanceNodeByName(void *, char *, s32 *)` is declared locally (three other files declare it three different ways; a header in `main/mesh_objects.h` would be right). `setMat34Identity`/`mat3x4Multiply` are declared locally although `main/math_vec_trig.h`/`main/192E0.h` have them (not included to avoid touching other includes).
 
 ## Depth pass 2 (2026-11-29)
 
@@ -56,13 +56,13 @@ up. The source order that reproduces this (checked against the `-da` dumps: `.sc
 `state->one = 1.0f` right after `unk0CC[8] = 3.0f` (it is also the store the integer zero stores cannot cross),
 `unk0CC[27] = 20.0f` moved to just before `unk0CC[34] = 40.0f` (one insn between the `2.0f` and `40.0f` uses
 makes 40's life one longer, so it ranks after the 2.0 group), everything else in field order. Commented in the C.
-The draft needed `playerFalconInit(FalconState *, ...)` and a `bindFalconSubmodelMaterials` prototype; the two
+The draft needed `playerFalconInit(FalconState *, ...)` and a `playerFalconInitTurrets` prototype; the two
 callers in `playerFalconUpdate` cast `state`.
 
-### computeFalconFlightTransform: NEW DRAFT (248) score 3
+### playerFalconUpdateFlight: NEW DRAFT (248) score 3
 
-Same family as computeT16Transform (player_t16), computeTieInterceptorTransform (player_tie_interceptor), playWeaponFireSound (player_xwing)
-and buildNabooSubmodelTransform (player_naboo_starfighter). Two findings that fix the saved-register problem all those drafts have:
+Same family as playerT16UpdateFlight (player_t16), playerTieInterceptorUpdateFlight (player_tie_interceptor), playerXwingUpdateFlight (player_xwing)
+and playerNabooStarfighterUpdateFlight (player_naboo_starfighter). Two findings that fix the saved-register problem all those drafts have:
 - The lone second `countTrailingZeros16(...)` and the "dead" `k = 0.65625f / k = 0.0f` loads are what is left of
   `thr = D_8010BEA8[idx][countTrailingZeros16(...)]; if (k < thr) k = thr;` (a max). `k` is reassigned before the
   final call, so flow deletes `k = thr`, jump2 then deletes the empty branch and its compare and load, leaving the
@@ -73,21 +73,21 @@ and buildNabooSubmodelTransform (player_naboo_starfighter). Two findings that fi
 Left: `tmp = state->one * 5.625f` gets `one` in $f2 and the constant in $f0 (target the reverse; the result is
 $f2 in both). Tried: `5.625f * one`, `tmp = 5.625f; tmp *= one` (registers right, but the constant load then
 comes before the `one` load: score 2 with an `f32 one` local, kept out because it is no better), a separate
-variable for the clamp. The same $f0/$f2 swap is the last difference in buildNabooSubmodelTransform (its `6.0f`
+variable for the clamp. The same $f0/$f2 swap is the last difference in playerNabooStarfighterUpdateFlight (its `6.0f`
 clamp) and in the T16 draft ("one mul operand order"), so it is probably one more construct in the shared source.
 Permuter: one 900 s run in this form found nothing better (an earlier, aborted run was on the older
-bea/`p->unk0CC || k` version and is in `~/permuter_runs/computeFalconFlightTransform.old1`).
+bea/`p->unk0CC || k` version and is in `~/permuter_runs/playerFalconUpdateFlight.old1`).
 
-### playerFalconMainUpdate: NEW DRAFT (527) score 26
+### playerFalconAimTurrets: NEW DRAFT (527) score 26
 
 Complete. `FalconState` now has `u16 unk28[2]; Mat4x3 m[2]; Vec3f v[2]; f32 aimYaw[2], yaw[2], aimPitch[2],
-pitch[2]` (same offsets; bindFalconSubmodelMaterials still matches) so the loop's three pointer givs (s0/s2/s3 +
+pitch[2]` (same offsets; playerFalconInitTurrets still matches) so the loop's three pointer givs (s0/s2/s3 +
 the 0x2C+0x30i offset in s5) come out as in the target. Loop over `u32 i < 2`: `acquireLockOnTarget(&p->posX,
 target, s->unk28[i], 18, 0.89, 12.5, i + 1)` (local prototype with `void *`/`f32 *` for player_awing's local structs),
 `mat3x4Multiply(object + 0x28, s->m[i], m)`, inverse, transform, aim yaw/pitch from two normalizes, then two
 inlined angle steps; after the loop four `buildFalconSubmodelMatrix` calls (static inline; quat before rotation,
 Slot1/Slot0 chosen by a constant argument). `p` lives in its stack home (all s-regs are used), as in the target.
-The step is a separate `static inline stepFalconAngle` (integrateFalconFlightPhysics is defined later in the file
+The step is a separate `static inline stepFalconAngle` (playerFalconStepTurretAngle is defined later in the file
 and its ternary shape gives one shared multiply; the target has `arg0 += arg2 * 70` / `* -70` in separate arms).
 Left (the only difference, in both inlined steps): with the nested if/else the target's jump2 cross-jump merges
 the first arm's `+70` copy into the else arm's copy (`bc1f` to it, `j` to the -70 copy); ours keeps both +70
@@ -97,14 +97,14 @@ arms. Not permuted.
 
 ### Declarations added
 
-`acquireLockOnTarget`, `mat3x3InverseInto`, `transformVec3ByMat34`, `normalize_vector`, `constMinusSinfApprox`,
-`addVec3At0x24`, `applyScaleToMat3x4`, `composeRotationMatrixSlot0/1`, `composeQuatToMat3x4` (local prototypes,
-types as in `main/math_vec_trig.h`/`main/192E0.h`), `D_main_bss_8013800C` (0x2A0-stride view), `updatePlayerCraftPhysics`,
-`computeBootConfigScaledVec4`.
+`acquireLockOnTarget`, `mat3x3InverseInto`, `transformVec3ByMat34`, `normalize_vector`, `acosfApprox`,
+`translateMat34`, `applyScaleToMat3x4`, `rotateMat34X/1`, `rotateMat34ByQuat` (local prototypes,
+types as in `main/math_vec_trig.h`/`main/192E0.h`), `gPlayerCraftMatrices` (0x2A0-stride view), `updatePlayerCraftPhysics`,
+`setCameraFollowDistances`.
 
 ## Depth pass (2026-11-30)
 
-### computeFalconFlightTransform: MATCHED (248)
+### playerFalconUpdateFlight: MATCHED (248)
 The 5.625 clamp is `thr = state->one; tmp = 5.625f; tmp *= thr;` (reusing the existing `thr` and `tmp` locals).
 Mechanism (from the `-dS`/`-dl`/`-dg` dumps): sched1 boosts a ready insn whose destination pseudo is set exactly
 once, so with `tmp = state->one * 5.625f` both loads are boosted, stay in source order, the constant has the
@@ -114,7 +114,7 @@ for the T16 6.0 clamp (coordinator lead), arrived after this match. Tried on the
 `one` local (block-local, or also set in the 3.0 block), `k`/`thr` holding 5.625 (score 2: registers right, load
 order wrong), ternary/inline clamp forms.
 
-### playerFalconMainUpdate: draft, score 26 -> 14
+### playerFalconAimTurrets: draft, score 26 -> 14
 Root cause of the angle-step difference, from the `-dg`/`-dJ` dumps: jump2 cross-jumps each arm's `j wrap` first
 against the code that falls into the wrap label. With the arms followed directly by the wrap code, the -70 arm (A)
 matches the last arm (D) completely, but the +70 arms then match only D's final `add.s` (1 insn is enough for the
@@ -128,7 +128,7 @@ that end, so the target seems to have the else after the wrap for this step, but
 Tried: wrap after the if (15), returns in the arms/else (30-53), else-first, an explicit `else goto end` / `goto end`
 after the wrap, two different helpers for yaw and pitch (18), ternary forms (the fold distributes `arg2 * (c ? k1 :
 k2)` into the arms, 32). Permuter: one 900 s run on the old form (nothing below base), one on this form (nothing).
-Note: the ternary `integrateFalconFlightPhysics` at the end of the file is probably the out-of-line copy of the
+Note: the ternary `playerFalconStepTurretAngle` at the end of the file is probably the out-of-line copy of the
 same helper; making it a non-static inline (deferred output) changes its codegen (23) and puts
 `rodata_pad_0BAFF0` before its literals, so it stays a separate function.
 
@@ -136,7 +136,7 @@ Both files are `OBJECT MATCH`; the draft compiles when enabled (14). Nothing nee
 
 ## Depth pass (2026-11-30, wave 4)
 
-### playerFalconMainUpdate: UNCHANGED, score 14
+### playerFalconAimTurrets: UNCHANGED, score 14
 - Read the jump2 dumps (`-dgJ`). With the else block after the wrap (the layout the target's pitch step has:
   wrap, `j end`, else, end), the -70 arm A cross-jumps fully with the arm D that falls into the wrap label, and
   the two +70 arms B and C each match only D's final `add.s` (a one-insn fall-through match is accepted), so each
@@ -152,7 +152,7 @@ Both files are `OBJECT MATCH`; the draft compiles when enabled (14). Nothing nee
 
 ## Depth pass (2026-12-03)
 
-### playerFalconMainUpdate: MATCHED (527)
+### playerFalconAimTurrets: MATCHED (527)
 - The fix is the step's shape, taken from the build-check fork's `PF_STEP` macro: each arm assigns a temporary
   (`s = arg2 * -70.0f;` / `s = arg2 * 70.0f;`) and one shared `arg0 += s;` follows the arms, before the wrap. The
   else (`arg0 = arg1;`) goes after the wrap in plain if/else form, with no `goto`. One `stepFalconAngle` is used for

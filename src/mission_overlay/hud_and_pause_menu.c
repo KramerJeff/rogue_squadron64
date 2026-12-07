@@ -1,3 +1,9 @@
+// The in-mission HUD and the pause menu. spawnHudNpc creates one NPC whose handler, handleHUD, owns a 0xF80-byte
+// context (local view struct HudState; hud.h's HudContext): the lives count, health indicator, secondary
+// weapon count/symbol/ring, radar outline and player id elements, the cockpit display parts, the screen-wipe fade
+// and the pause screen. Messages: 1 build, 2 free, 3 update (updatePauseMenu runs the pause state machine and
+// input), 4 link into the render lists (drawPauseMenu lays out the menu and the rotating medal), 5 start the fade
+// (startHudScreenFade), 12 reset the lives display (resetHudLivesAndRadar).
 #include "common.h"
 
 #include "PR/gu.h"
@@ -35,11 +41,11 @@
 #include "mission_overlay/radar_display.h"
 #include "mission_overlay/hud_targeting.h"
 
-u16 D_mission_overlay_8010BFD0;
+u16 gHudNpcSlot;
 u16 bss_pad0_0C0390;
 u32 bss_pad1_0C0390;
-struct rgba D_mission_overlay_8010BFD8;
-f32 D_mission_overlay_8010BFDC;
+struct rgba gHudFadeColor;
+f32 gHudOpacity;
 
 // Interim Data externs
 // One table of 6 entries at 0x80109CFC; updateHudHealthIndicator blends entry [n] into [n + 1]:
@@ -51,93 +57,93 @@ f32 D_mission_overlay_8010BFDC;
 extern struct healthIndicatorColors advancedShieldColors[6];
 extern u8 missionObjectiveTextIds[0x14][4];
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A6250);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvKoelsch);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A6260);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvT16);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A626C);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvIntercept);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A627C);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvFalcon);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A628C);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvSpdr);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A6298);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvVwing);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A62A4);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvAwing);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A62B0);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvYwing);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A62BC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvXwing);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A62C8);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strWeaponBomb);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A62D0);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strWeaponTorp);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A62D8);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strWeaponClust);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", D_mission_overlay_800A62E0);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strWeaponMissl);
 
-void updateHudHealthIndicator(struct func_800C0084_type *arg0, f32 arg1) {
-    f32 temp_fa0;
-    f32 temp_fv0;
-    f32 temp_fv1;
-    f32 var_fs0;
+void updateHudHealthIndicator(struct HudContext *hud, f32 dt) {
+    f32 pulse;
+    f32 health;
+    f32 shieldTimer;
+    f32 blend;
     f32 flashPhase;
     f32 flashPulse;
-    s32 temp_ft2;
-    struct healthIndicatorColors *var_a1;
+    s32 band;
+    struct healthIndicatorColors *colors;
 
-    temp_fv0 = getPlayerHealthPercentage(arg0->unk234);
-    if (temp_fv0 < 0.25f) {
-        var_fs0 = (0.25f - temp_fv0) * 4.0f;
-        var_a1 = &advancedShieldColors[3];
+    health = getPlayerHealthPercentage(hud->player);
+    if (health < 0.25f) {
+        blend = (0.25f - health) * 4.0f;
+        colors = &advancedShieldColors[3];
     } else {
-        temp_fv1 = gPlayers[arg0->unk234].inner.advancedShieldTimer;
-        if (temp_fv1 > 0.0f) {
-            var_a1 = &advancedShieldColors[0];
-            arg0->playerHealthPercentage = temp_fv0;
-            var_fs0 = 1.0f - temp_fv1;
+        shieldTimer = gPlayers[hud->player].inner.advancedShieldTimer;
+        if (shieldTimer > 0.0f) {
+            colors = &advancedShieldColors[0];
+            hud->playerHealthPercentage = health;
+            blend = 1.0f - shieldTimer;
         } else {
-            var_fs0 = (1.0f - temp_fv0) * 4.0f;
-            temp_ft2 = (s32) var_fs0;
-            var_a1 = &advancedShieldColors[1 + temp_ft2];
-            var_fs0 -= (f32) temp_ft2;
+            blend = (1.0f - health) * 4.0f;
+            band = (s32) blend;
+            colors = &advancedShieldColors[1 + band];
+            blend -= (f32) band;
         }
     }
-    if (temp_fv0 < arg0->playerHealthPercentage) {
-        arg0->unk23C = 1.0f;
+    if (health < hud->playerHealthPercentage) {
+        hud->damageFlashTimer = 1.0f;
     }
-    arg0->playerHealthPercentage = temp_fv0;
-    arg0->upperHealthIndicatorColor.r = var_a1->upper.r + ((var_a1[1].upper.r - var_a1->upper.r) * var_fs0);
-    arg0->upperHealthIndicatorColor.g = var_a1->upper.g + ((var_a1[1].upper.g - var_a1->upper.g) * var_fs0);
-    arg0->upperHealthIndicatorColor.b = var_a1->upper.b + ((var_a1[1].upper.b - var_a1->upper.b) * var_fs0);
-    arg0->upperHealthIndicatorColor.a = 0xB9;
-    arg0->lowerHealthIndicatorColor.r = var_a1->lower.r + ((var_a1[1].lower.r - var_a1->lower.r) * var_fs0);
-    arg0->lowerHealthIndicatorColor.g = var_a1->lower.g + ((var_a1[1].lower.g - var_a1->lower.g) * var_fs0);
-    arg0->lowerHealthIndicatorColor.b = var_a1->lower.b + ((var_a1[1].lower.b - var_a1->lower.b) * var_fs0);
-    arg0->lowerHealthIndicatorColor.a = 0x5C;
-    if (temp_fv0 < 0.25f) {
-        temp_fa0 = (cosf(2.0f * (arg0->unk238 * 3.1415927f)) + 1.0f) * 0.5f;
-        arg0->upperHealthIndicatorColor.a *= temp_fa0;
-        var_fs0 = (2.0f * var_fs0) * arg1;
-        arg0->unk238 += (var_fs0) + arg1;
+    hud->playerHealthPercentage = health;
+    hud->upperHealthIndicatorColor.r = colors->upper.r + ((colors[1].upper.r - colors->upper.r) * blend);
+    hud->upperHealthIndicatorColor.g = colors->upper.g + ((colors[1].upper.g - colors->upper.g) * blend);
+    hud->upperHealthIndicatorColor.b = colors->upper.b + ((colors[1].upper.b - colors->upper.b) * blend);
+    hud->upperHealthIndicatorColor.a = 0xB9;
+    hud->lowerHealthIndicatorColor.r = colors->lower.r + ((colors[1].lower.r - colors->lower.r) * blend);
+    hud->lowerHealthIndicatorColor.g = colors->lower.g + ((colors[1].lower.g - colors->lower.g) * blend);
+    hud->lowerHealthIndicatorColor.b = colors->lower.b + ((colors[1].lower.b - colors->lower.b) * blend);
+    hud->lowerHealthIndicatorColor.a = 0x5C;
+    if (health < 0.25f) {
+        pulse = (cosf(2.0f * (hud->lowHealthFlashPhase * 3.1415927f)) + 1.0f) * 0.5f;
+        hud->upperHealthIndicatorColor.a *= pulse;
+        blend = (2.0f * blend) * dt;
+        hud->lowHealthFlashPhase += (blend) + dt;
     }
-    if (arg0->unk23C > 0.0f) {
-        var_fs0 = (sinf((2.0f * (2.0f * arg0->unk23C * 3.1415927f)) - 1.5707964f) + 1.0f) * 0.5f;
-        arg0->upperHealthIndicatorColor.r += (0xFF - arg0->upperHealthIndicatorColor.r) * var_fs0;
-        arg0->upperHealthIndicatorColor.g += (0xFF - arg0->upperHealthIndicatorColor.g) * var_fs0;
-        arg0->upperHealthIndicatorColor.b += (0xFF - arg0->upperHealthIndicatorColor.b) * var_fs0;
-        flashPhase = (2.0f * arg0->unk23C);
+    if (hud->damageFlashTimer > 0.0f) {
+        blend = (sinf((2.0f * (2.0f * hud->damageFlashTimer * 3.1415927f)) - 1.5707964f) + 1.0f) * 0.5f;
+        hud->upperHealthIndicatorColor.r += (0xFF - hud->upperHealthIndicatorColor.r) * blend;
+        hud->upperHealthIndicatorColor.g += (0xFF - hud->upperHealthIndicatorColor.g) * blend;
+        hud->upperHealthIndicatorColor.b += (0xFF - hud->upperHealthIndicatorColor.b) * blend;
+        flashPhase = (2.0f * hud->damageFlashTimer);
         flashPulse = (cosf(2.0f * (flashPhase * 3.1415927f)) + 1.0f);
-        arg0->upperHealthIndicatorColor.a *= (flashPulse * 0.5f);
-        arg0->unk23C -= arg1;
-        if (arg0->unk23C < 0.0f) {
-            arg0->unk23C = 0.0f;
+        hud->upperHealthIndicatorColor.a *= (flashPulse * 0.5f);
+        hud->damageFlashTimer -= dt;
+        if (hud->damageFlashTimer < 0.0f) {
+            hud->damageFlashTimer = 0.0f;
         }
     }
 }
 
-void setHudSecondaryWeaponInfo(struct func_800C0084_type *arg0) {
+void setHudSecondaryWeaponInfo(struct HudContext *hud) {
     u8 secondaryWeaponLevel;
     u8 secondaryWeaponType;
 
@@ -179,8 +185,8 @@ void setHudSecondaryWeaponInfo(struct func_800C0084_type *arg0) {
         secondaryWeaponLevel = SECONDARY_WEAPON_LEVEL_NORMAL;
         break;
     }
-    arg0->secondaryWeaponType  = secondaryWeaponType;
-    arg0->secondaryWeaponLevel = secondaryWeaponLevel;
+    hud->secondaryWeaponType  = secondaryWeaponType;
+    hud->secondaryWeaponLevel = secondaryWeaponLevel;
 }
 
 typedef struct {
@@ -190,64 +196,64 @@ typedef struct {
     s16 w;
 } HudPt;
 
-void findHudElementExtremes(u8 *out, u8 **objp, s32 flag) {
-    HudPt *base;
-    u32 idx;
+void initCockpitPartFace(u8 *part, u8 **nodePtr, s32 flag) {
+    HudPt *verts;
+    u32 corner;
     u32 i;
-    s32 f;
+    s32 flags;
 
-    *(s32 *)(*objp + 0xC) &= ~8;
-    *(s32 *)(*objp + 0xC) |= 0x20000;
-    *(s32 *)(out + 0x20) = 0xC;
-    *(s32 *)(out + 0x24) = 0x0A0C9005;
-    *(s32 *)(out + 0x28) = 0;
-    base = *(HudPt **)(*objp + 0x24);
+    *(s32 *)(*nodePtr + 0xC) &= ~8;
+    *(s32 *)(*nodePtr + 0xC) |= 0x20000;
+    *(s32 *)(part + 0x20) = 0xC;
+    *(s32 *)(part + 0x24) = 0x0A0C9005;
+    *(s32 *)(part + 0x28) = 0;
+    verts = *(HudPt **)(*nodePtr + 0x24);
 
-    idx = 0;
+    corner = 0;
     for (i = 1; i < 4; i++) {
-        if (base[i].x <= base[idx].x && base[i].y <= base[idx].y) {
-            idx = i;
+        if (verts[i].x <= verts[corner].x && verts[i].y <= verts[corner].y) {
+            corner = i;
         }
     }
-    *(u16 *)(out + 0x2C) = idx;
+    *(u16 *)(part + 0x2C) = corner;
 
-    idx = 0;
+    corner = 0;
     for (i = 1; i < 4; i++) {
-        if (base[i].x >= base[idx].x && base[i].y <= base[idx].y) {
-            idx = i;
+        if (verts[i].x >= verts[corner].x && verts[i].y <= verts[corner].y) {
+            corner = i;
         }
     }
-    *(u16 *)(out + 0x2E) = idx;
+    *(u16 *)(part + 0x2E) = corner;
 
-    idx = 0;
+    corner = 0;
     for (i = 1; i < 4; i++) {
-        if (base[i].x >= base[idx].x && base[i].y >= base[idx].y) {
-            idx = i;
+        if (verts[i].x >= verts[corner].x && verts[i].y >= verts[corner].y) {
+            corner = i;
         }
     }
-    *(u16 *)(out + 0x30) = idx;
+    *(u16 *)(part + 0x30) = corner;
 
-    idx = 0;
+    corner = 0;
     for (i = 1; i < 4; i++) {
-        if (base[i].x <= base[idx].x && base[i].y >= base[idx].y) {
-            idx = i;
+        if (verts[i].x <= verts[corner].x && verts[i].y >= verts[corner].y) {
+            corner = i;
         }
     }
-    f = *(s32 *)(out + 0x20);
-    *(u16 *)(out + 0x32) = idx;
-    *(u16 *)(out + 0x34) = 0;
-    *(u16 *)(out + 0x36) = 0;
-    *(u16 *)(out + 0x38) = 0x1000;
-    *(u16 *)(out + 0x3A) = 0;
-    *(u16 *)(out + 0x3C) = 0x1000;
-    *(u16 *)(out + 0x3E) = 0x1000;
-    *(u16 *)(out + 0x40) = 0;
-    *(u16 *)(out + 0x42) = 0x1000;
-    *(s32 *)(out + 0x20) = f | 0x180;
+    flags = *(s32 *)(part + 0x20);
+    *(u16 *)(part + 0x32) = corner;
+    *(u16 *)(part + 0x34) = 0;
+    *(u16 *)(part + 0x36) = 0;
+    *(u16 *)(part + 0x38) = 0x1000;
+    *(u16 *)(part + 0x3A) = 0;
+    *(u16 *)(part + 0x3C) = 0x1000;
+    *(u16 *)(part + 0x3E) = 0x1000;
+    *(u16 *)(part + 0x40) = 0;
+    *(u16 *)(part + 0x42) = 0x1000;
+    *(s32 *)(part + 0x20) = flags | 0x180;
     if (flag & 0xFF) {
-        *(s32 *)(out + 0x20) = f | 0x182;
+        *(s32 *)(part + 0x20) = flags | 0x182;
     }
-    *(u8 **)(*(u8 **)(*objp + 0x20) + 8) = out + 0x20;
+    *(u8 **)(*(u8 **)(*nodePtr + 0x20) + 8) = part + 0x20;
 }
 
 
@@ -290,18 +296,18 @@ struct PauseRenderCtx {
     /* 0x10 */ struct meshdef0_inner **overlayList;
 };
 
-/* One of the seven cockpit display parts (HUD + 0xD84, stride 0x48); see findHudElementExtremes. */
-struct UnkRenderTargetObject {
+/* One of the seven cockpit display parts (HUD + 0xD84, stride 0x48); see initCockpitPartFace. */
+struct CockpitPartView {
     u8 pad00[0x20];
-    u32 unk20;
+    u32 faceFlags;
     u8 pad24[4];
-    s32 unk28;
+    s32 materialIndex;
     u8 pad2C[0x18];
-    struct rgba unk44;
+    struct rgba color;
 };
 
 /*
- * The HUD object (hud.h's struct func_800C0084_type, 0xF80 bytes), as handleHUD uses it. Several hud.h fields have
+ * The HUD object (hud.h's struct HudContext, 0xF80 bytes), as handleHUD uses it. Several hud.h fields have
  * the wrong type or are buried in rest01/rest02, so this is a local view with hud.h's names where they agree.
  */
 struct HudState {
@@ -317,17 +323,17 @@ struct HudState {
     /* 0x22C */ struct meshdef0_inner *radarMesh;
     /* 0x230 */ struct Radar *radar;
     /* 0x234 */ s32 player;
-    /* 0x238 */ f32 unk238;
-    /* 0x23C */ f32 unk23C;
+    /* 0x238 */ f32 lowHealthFlashPhase;
+    /* 0x23C */ f32 damageFlashTimer;
     /* 0x240 */ f32 playerHealthPercentage;
     /* 0x244 */ f32 unk244;
     /* 0x248 */ f32 fadeRate;
     /* 0x24C */ f32 fade;
-    /* 0x250 */ struct D_main_bss_801394E8_type *medal;
+    /* 0x250 */ struct MeshInstance *medal;
     /* 0x254 */ void *medalModel;
     /* 0x258 */ u8 dimState;
     /* 0x259 */ u8 pad259[0xD84 - 0x259];
-    /* 0xD84 */ struct UnkRenderTargetObject cockpit[7];
+    /* 0xD84 */ struct CockpitPartView cockpit[7];
     /* 0xF7C */ u8 hasCockpit;
     /* 0xF7D */ u8 secondaryWeaponType;
     /* 0xF7E */ u8 secondaryWeaponLevel;
@@ -335,58 +341,58 @@ struct HudState {
 }; // size = 0xF80
 
 
-extern s16 D_main_bss_80137D00;
-// D_main_bss_80139560[11] (the NPC slot pool, see symbol_files). Read as an array element: as a plain scalar the
+extern s16 gHudHighResVariant;
+// gNpcCategoryHeads[11] (the NPC slot pool, see symbol_files). Read as an array element: as a plain scalar the
 // load is scheduled above the preceding texture-id store.
-extern u16 D_main_bss_80139576[];
+extern u16 gNpcCategoryHeadHud[];
 extern char *gPlayerCraftAssetPaths[];
 extern char *gSecondaryWeaponAssetPaths[];
 extern struct rgba secondaryWeaponRingColors[];
 extern struct rgba secondaryWeaponSymbolColors[];
-void *findNamedEntryInCurrentObject(char *);
-struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *);
+void *findCockpitModelNode(char *);
+struct MeshInstance *instantiateHobObjectByName(u8 *);
 struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx);
 void renderRadarMinimap(struct Radar *radar);
 void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight, u16 *out, s32 maxFrames, s32 flags);
 struct PauseScreenHud;
-void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt);
-void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud *s);
+void updatePauseMenu(struct PauseScreenHud *s, f32 dt);
+void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s);
 int sprintf(char *, const char *, ...);
 
 /*
- * handleHUD expands setRenderObjectTargetOrClear and probeNumberedAssetFilename (defined at the end of the file)
+ * handleHUD expands setCockpitPartTexture and probeNumberedAssetFilename (defined at the end of the file)
  * inline. These are the same bodies as static inline copies, since gcc can only inline a function defined before
  * the call. (Making the originals `inline` here instead would move their out-of-line copies after
  * fake_func_800C41AC.)
  */
-static inline void setRenderObjectTargetOrClearInline(struct UnkRenderTargetObject *arg0, u16 arg1,
-                                                      struct rgba *arg2) {
-    if (arg1 != 0xFFFF) {
-        arg0->unk28 = arg1 << 16;
-        arg0->unk20 &= ~0x100;
-        arg0->unk44 = *arg2;
+static inline void setRenderObjectTargetOrClearInline(struct CockpitPartView *part, u16 texId,
+                                                      struct rgba *color) {
+    if (texId != 0xFFFF) {
+        part->materialIndex = texId << 16;
+        part->faceFlags &= ~0x100;
+        part->color = *color;
     } else {
-        arg0->unk20 |= 0x100;
+        part->faceFlags |= 0x100;
     }
 }
 
-static inline s32 probeNumberedAssetFilenameInline(char *arg0, char *arg1, s32 arg2) {
-    s32 var_a0;
-    char *var_s0;
-    char temp_s2;
+static inline s32 probeNumberedAssetFilenameInline(char *path, char *basePath, s32 variant) {
+    s32 i;
+    char *fileName;
+    char savedChar;
 
-    if (arg1 != NULL) {
-        rs_strcpy(arg0, arg1);
+    if (basePath != NULL) {
+        rs_strcpy(path, basePath);
     }
-    var_a0 = 0;
-    var_s0 = arg0;
-    for (; arg0[var_a0] != '\0'; var_a0++) {
-        if (arg0[var_a0] == '/') var_s0 = &arg0[var_a0 + 1];
+    i = 0;
+    fileName = path;
+    for (; path[i] != '\0'; i++) {
+        if (path[i] == '/') fileName = &path[i + 1];
     }
-    temp_s2 = *var_s0;
-    *var_s0 = arg2 + '0';
-    if (get_manifest_entry_type(D_main_bss_80137CFC, arg0) != 1) {
-        *var_s0 = temp_s2;
+    savedChar = *fileName;
+    *fileName = variant + '0';
+    if (get_manifest_entry_type(gDataManifestSlot, path) != 1) {
+        *fileName = savedChar;
         return 0;
     }
     return 1;
@@ -402,8 +408,8 @@ static inline s32 probeNumberedAssetFilenameInline(char *arg0, char *arg1, s32 a
 static inline void initHudElement(struct HudState *hud, s32 idx, u16 *tex, struct xy_offset *xy, s16 x, s16 y,
                                   f32 scale, s32 fl) {
     struct PauseMenuElem *e = &hud->elems[idx];
-    f32 sx = getBootConfigField12() / 320.0f;
-    f32 sy = getBootConfigField14() / 224.0f;
+    f32 sx = getScreenWidth() / 320.0f;
+    f32 sy = getScreenHeight() / 224.0f;
     s32 hasXy;
 
     e->next = e->prev = NULL;
@@ -432,9 +438,9 @@ static inline void initHudElement(struct HudState *hud, s32 idx, u16 *tex, struc
  * into the render lists (arg2 = render context), 5 starts the fade (arg2 = &rate), 12 resets the lives display.
  * hud_and_pause_menu.h declares msg as s32 while npc_update passes a u16; the (u16) cast gives the target's andi.
  */
-s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
+s32 handleHUD(struct NpcContext *self, u16 msg, UNIDENTIFIED_TYPE *payload) {
     char buf[24];
-    struct HudState *hud = (struct HudState *)self->unk04;
+    struct HudState *hud = (struct HudState *)self->ctx;
     char *name;
     s32 i; // one variable for every probe result, the radar loop, the weapon count and the draw loop (s3)
 
@@ -444,13 +450,13 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         s32 y;
 
         hud = rs_malloc(0xF80, 0);
-        self->unk04 = (UNIDENTIFIED_TYPE *)hud;
+        self->ctx = (UNIDENTIFIED_TYPE *)hud;
         initHudElement(hud, 0, &hud->barTexIds[1], NULL, 0, 0, 1.0f, 0);
         hud->elems[0].flags |= 0x2400003;
-        D_mission_overlay_8010BFD8.r = D_mission_overlay_8010BFD8.g = D_mission_overlay_8010BFD8.b =
-            D_mission_overlay_8010BFD8.a = 0;
+        gHudFadeColor.r = gHudFadeColor.g = gHudFadeColor.b =
+            gHudFadeColor.a = 0;
         hud->fadeRate = hud->fade = 0.0f;
-        i = probeNumberedAssetFilenameInline(buf, "ov/radar", D_main_bss_80137D00);
+        i = probeNumberedAssetFilenameInline(buf, "ov/radar", gHudHighResVariant);
         loadAssetAndIterateSubchunks(buf, NULL, hud->texIds, 0, 0);
         if (i) {
             initHudElement(hud, 7, &hud->texIds[0], hud->radarXy, 76, -104, 1.0f, 1);
@@ -467,7 +473,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         hud->colors[7].b = 0;
         hud->elems[7].flags |= 0x2400003;
         initHudElement(hud, 8, &hud->texIds[4], NULL, 106, -73, 1.0f, 0);
-        if (D_main_bss_80130B50 & 1) {
+        if (gGameSettingsFlags1 & 1) {
             hud->elems[8].xpos = 177.0f;
         }
         hud->texIds[4] = loadAndRelocateAsset("ov/ov_player_id", NULL, 0);
@@ -476,16 +482,16 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         hud->colors[8].b = 0xC;
         hud->elems[8].flags |= 0x2400003;
         hud->radar = initializeRadar(&hud->radarMesh, &mtx);
-        initVec4TripletFromArgs(*mtx, 0.13f, 0.13f, 0.2f);
-        addVec3At0x24(*mtx, 0.55f, -0.372f, 0.9f);
+        buildScaleMat34(*mtx, 0.13f, 0.13f, 0.2f);
+        translateMat34(*mtx, 0.55f, -0.372f, 0.9f);
         rs_strcpy((u8 *)buf, (u8 *)gPlayerCraftAssetPaths[getPlayerVehicleId(0)]);
-        i = probeNumberedAssetFilenameInline(buf, NULL, D_main_bss_80137D00);
+        i = probeNumberedAssetFilenameInline(buf, NULL, gHudHighResVariant);
         hud->texIds[7] = loadAndRelocateAsset(buf, NULL, 0);
         initHudElement(hud, 2, &hud->texIds[7], NULL, -140, -100, 1.0f, i != 0);
         hud->elems[2].flags |= 0x2400003;
         initHudElement(hud, 3, &hud->texIds[7], NULL, -142, -102, 1.125f, i != 0);
         hud->elems[3].flags |= 0x2400003;
-        i = probeNumberedAssetFilenameInline(buf, "ov/ov_font", D_main_bss_80137D00);
+        i = probeNumberedAssetFilenameInline(buf, "ov/ov_font", gHudHighResVariant);
         loadSpriteSheetTextureFrames(buf, "o_fn", i ? 20 : 10, hud->fontTexIds, 1000, 0);
         initHudElement(hud, 1, hud->fontTexIds, NULL, -128, -88, 1.0f, i != 0);
         hud->colors[1].a = 0x64;
@@ -501,9 +507,9 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         hud->countXy[0].y = 0;
         hud->elems[4].flags |= 0x2400003;
         initHudElement(hud, 5, &hud->texIds[8], NULL, -140, 70, 1.0f, 0);
-        setHudSecondaryWeaponInfo((struct func_800C0084_type *)hud);
+        setHudSecondaryWeaponInfo((struct HudContext *)hud);
         sprintf(buf, "ov/ov_2_%s", gSecondaryWeaponAssetPaths[hud->secondaryWeaponType]);
-        if (probeNumberedAssetFilenameInline(buf, NULL, D_main_bss_80137D00)) {
+        if (probeNumberedAssetFilenameInline(buf, NULL, gHudHighResVariant)) {
             hud->elems[5].xscale = hud->elems[5].yscale = 1.0f;
         }
         hud->texIds[8] = loadAndRelocateAsset(buf, NULL, 0);
@@ -511,28 +517,28 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         hud->colors[5] = secondaryWeaponSymbolColors[hud->secondaryWeaponLevel];
         initHudElement(hud, 6, &hud->texIds[9], NULL, -140, 70, 1.0f, 0);
         sprintf(buf, "ov/ov_2_lv%c", hud->secondaryWeaponLevel + '1');
-        if (probeNumberedAssetFilenameInline(buf, NULL, D_main_bss_80137D00)) {
+        if (probeNumberedAssetFilenameInline(buf, NULL, gHudHighResVariant)) {
             hud->elems[6].xscale = hud->elems[6].yscale = 1.0f;
         }
         hud->texIds[9] = loadAndRelocateAsset(buf, NULL, 0);
         hud->elems[6].flags |= 0x2400003;
         hud->colors[6] = secondaryWeaponRingColors[hud->secondaryWeaponLevel];
         hud->livesCountTimer = 0;
-        hud->unk238 = 0.0f;
+        hud->lowHealthFlashPhase = 0.0f;
         hud->unk244 = 1.0f;
         {
-            void *p = findNamedEntryInCurrentObject("ckp_sy");
+            void *p = findCockpitModelNode("ckp_sy");
 
             if (p != NULL) {
-                findHudElementExtremes((u8 *)&hud->cockpit[0], p, 1);
-                p = findNamedEntryInCurrentObject("ckp_kr");
+                initCockpitPartFace((u8 *)&hud->cockpit[0], p, 1);
+                p = findCockpitModelNode("ckp_kr");
                 if (p != NULL) {
-                    findHudElementExtremes((u8 *)&hud->cockpit[6], p, 1);
-                    findHudElementExtremes((u8 *)&hud->cockpit[1], findNamedEntryInCurrentObject("ckp_n0"), 1);
-                    findHudElementExtremes((u8 *)&hud->cockpit[2], findNamedEntryInCurrentObject("ckp_n1"), 1);
-                    findHudElementExtremes((u8 *)&hud->cockpit[3], findNamedEntryInCurrentObject("ckp_n3"), 1);
-                    findHudElementExtremes((u8 *)&hud->cockpit[4], findNamedEntryInCurrentObject("ckp_li"), 1);
-                    findHudElementExtremes((u8 *)&hud->cockpit[5], findNamedEntryInCurrentObject("ckp_sh"), 1);
+                    initCockpitPartFace((u8 *)&hud->cockpit[6], p, 1);
+                    initCockpitPartFace((u8 *)&hud->cockpit[1], findCockpitModelNode("ckp_n0"), 1);
+                    initCockpitPartFace((u8 *)&hud->cockpit[2], findCockpitModelNode("ckp_n1"), 1);
+                    initCockpitPartFace((u8 *)&hud->cockpit[3], findCockpitModelNode("ckp_n3"), 1);
+                    initCockpitPartFace((u8 *)&hud->cockpit[4], findCockpitModelNode("ckp_li"), 1);
+                    initCockpitPartFace((u8 *)&hud->cockpit[5], findCockpitModelNode("ckp_sh"), 1);
                     hud->hasCockpit = 1;
                 }
             } else {
@@ -540,51 +546,51 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
             }
         }
         load_hmt_and_hob("gnrc_stuff/r_logo_ref", NULL, 0, 0);
-        hud->medal = walkMeshdef0List((u8 *)"r_logo_ref");
+        hud->medal = instantiateHobObjectByName((u8 *)"r_logo_ref");
         name = "gnrc_stuff/r_logo"; // dead store: its string is in the target's .rodata here
-        applyFlagsToMeshTreeOrList((struct UnkMeshTree *)hud->medal, NULL, 0x30440000, 0x100008);
-        if (D_main_bss_80130B50 & 1) {
-            applyFlagsToMeshTreeOrList((struct UnkMeshTree *)hud->medal, NULL, 0x10420000, 0x31C00000);
+        setMeshInstanceFlags((struct UnkMeshTree *)hud->medal, NULL, 0x30440000, 0x100008);
+        if (gGameSettingsFlags1 & 1) {
+            setMeshInstanceFlags((struct UnkMeshTree *)hud->medal, NULL, 0x10420000, 0x31C00000);
         }
         hud->medalModel = findModelChildNodeByName(hud->medal, (u8 *)"wnd_a");
         hud->dimState = 0;
         hud->barTexIds[0] = loadAndRelocateAsset("ov/ov_wb", NULL, 0);
         hud->barTexIds[1] = loadAndRelocateAsset("ov/ov_wp", NULL, 0);
         name = ""; // dead store: its string is in the target's .rodata here
-        D_mission_overlay_8010BFDC = 1.0f;
-        popNpcSlotFromTail(D_main_bss_80139576[0], self);
+        gHudOpacity = 1.0f;
+        linkNpcIntoChain(gNpcCategoryHeadHud[0], self);
         hud->player = 0;
         break;
     }
     case 12:
         hud->elems[1].texIds = &hud->fontTexIds[((s8 *)gMissionState.numLives)[0]];
         hud->livesCountTimer = 0;
-        hud->unk238 = 0.0f;
-        hud->unk23C = 0.0f;
+        hud->lowHealthFlashPhase = 0.0f;
+        hud->damageFlashTimer = 0.0f;
         hud->playerHealthPercentage = 0.0f;
         break;
     case 5:
         hud->fade = 1.0f;
-        hud->fadeRate = *(f32 *)arg2;
+        hud->fadeRate = *(f32 *)payload;
         hud->unkF7F = rand() & 1;
         break;
     case 2:
-        releaseMeshAsset(hud->medal);
+        releaseMeshInstance(hud->medal);
         rs_free(hud->radar);
         break;
     case 3: {
-        f32 *dt = (f32 *)arg2;
+        f32 *dt = (f32 *)payload;
         u16 step = *dt * 256.0f; // u16: the target converts into v1 and copies to a1
 
-        if (D_mission_overlay_8010CA1C & 0x180) {
-            D_mission_overlay_8010BFDC -= *dt * 2.0f;
-            if (D_mission_overlay_8010BFDC < 0.0f) {
-                D_mission_overlay_8010BFDC = 0.0f;
+        if (gMissionFlags & 0x180) {
+            gHudOpacity -= *dt * 2.0f;
+            if (gHudOpacity < 0.0f) {
+                gHudOpacity = 0.0f;
             }
         } else {
-            D_mission_overlay_8010BFDC += *dt * 2.0f;
-            if (D_mission_overlay_8010BFDC > 1.0f) {
-                D_mission_overlay_8010BFDC = 1.0f;
+            gHudOpacity += *dt * 2.0f;
+            if (gHudOpacity > 1.0f) {
+                gHudOpacity = 1.0f;
             }
         }
         if (hud->livesCountTimer < 0xFFFF) {
@@ -605,9 +611,9 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                 }
             }
         }
-        updateHudHealthIndicator((struct func_800C0084_type *)hud, *dt);
-        initOrUpdatePauseScreenDim((struct PauseScreenHud *)hud, *dt);
-        i = getHudSecondaryWeponCount();
+        updateHudHealthIndicator((struct HudContext *)hud, *dt);
+        updatePauseMenu((struct PauseScreenHud *)hud, *dt);
+        i = getHudSecondaryWeaponCount();
         if (i >= 100) {
             i = 99;
         }
@@ -616,29 +622,29 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         hud->elems[4].texIds = (i < 10) ? &hud->texIds[0xB] : &hud->texIds[0xA];
         // the assignment inside the test gives the target's reload plus andi
         if ((hud->elems[4].count = (i < 10) ? 1 : 2) == 1) {
-            hud->elems[4].xpos = getBootConfigField12() * -127.0f / 320.0f;
-        } else if (D_main_bss_80130B50 & 1) {
-            hud->elems[4].xpos = getBootConfigField12() * -129.0f / 320.0f;
+            hud->elems[4].xpos = getScreenWidth() * -127.0f / 320.0f;
+        } else if (gGameSettingsFlags1 & 1) {
+            hud->elems[4].xpos = getScreenWidth() * -129.0f / 320.0f;
         } else {
-            hud->elems[4].xpos = getBootConfigField12() * -131.0f / 320.0f;
+            hud->elems[4].xpos = getScreenWidth() * -131.0f / 320.0f;
         }
-        accumulateClampedFloatField(hud->radar, *dt);
+        advanceRadarArcFadeTimer(hud->radar, *dt);
         if (hud->fade > 0.0f) {
             hud->fade -= hud->fadeRate * *dt;
             if (hud->fade <= 0.0f) {
-                hud->fade = (D_mission_overlay_8010BFD8.a != 0) ? 0.001f : 0.0f;
+                hud->fade = (gHudFadeColor.a != 0) ? 0.001f : 0.0f;
             }
         }
         break;
     }
     case 4: {
-        struct PauseRenderCtx *ctx = (struct PauseRenderCtx *)arg2;
+        struct PauseRenderCtx *ctx = (struct PauseRenderCtx *)payload;
         s32 drawn = 0;
         s32 idx;
 
         if (gCurrentLevel != 0x14) {
             renderRadarMinimap(hud->radar);
-            if (D_main_bss_80138D1C->unk04 == 3 && (D_main_bss_80130B4C & 0x10) && getDisplayItemStateByte(hud->radar)) {
+            if (gPrimaryViewCamera->viewMode == 3 && (gGameSettingsFlags0 & 0x10) && hasCockpitRadarPanel(hud->radar)) {
                 struct meshdef0_inner *m = hud->radarMesh;
 
                 if ((m->next_meshdef0_pointer = (struct meshdef0 *)*ctx->meshList) != NULL) {
@@ -648,8 +654,8 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                 drawn = 1;
                 *ctx->meshList = m;
             }
-            if (!(D_mission_overlay_8010CA1C & 0x180) || !(D_mission_overlay_8010BFDC <= 0.0f) ||
-                D_main_bss_80138D1C->unk04 == 3) {
+            if (!(gMissionFlags & 0x180) || !(gHudOpacity <= 0.0f) ||
+                gPrimaryViewCamera->viewMode == 3) {
                 if (!drawn) {
                     struct meshdef0_inner *m = hud->radarMesh;
 
@@ -707,7 +713,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                         hud->elems[i].rgba.r = hud->colors[i].r;
                         hud->elems[i].rgba.g = hud->colors[i].g;
                         hud->elems[i].rgba.b = hud->colors[i].b;
-                        hud->elems[i].rgba.a = hud->colors[i].a * D_mission_overlay_8010BFDC;
+                        hud->elems[i].rgba.a = hud->colors[i].a * gHudOpacity;
                         head = ctx->ui->uiHead;
                         hud->elems[idx].next = head;
                         if (head != NULL) {
@@ -716,7 +722,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                         hud->elems[idx].prev = NULL;
                         ctx->ui->uiHead = &hud->elems[idx];
                     }
-                    if (hud->hasCockpit && D_main_bss_80138D1C->unk04 == 3) {
+                    if (hud->hasCockpit && gPrimaryViewCamera->viewMode == 3) {
                         switch (i) {
                         case 5:
                             if (getPlayerVehicleId(0) != 4 && gMissionState.secondaryWeapon != 0xFF) {
@@ -768,19 +774,19 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
             }
         }
         if (hud->dimState != 0) {
-            runPauseMenuStateMachine(ctx, (struct PauseScreenHud *)hud);
+            drawPauseMenu(ctx, (struct PauseScreenHud *)hud);
         }
         if (hud->fade > 0.0f) {
             struct PauseMenuElem *head;
             s32 w;
 
-            hud->elems[0].rgba = D_mission_overlay_8010BFD8;
+            hud->elems[0].rgba = gHudFadeColor;
             hud->elems[0].rgba.a = 0xFF;
             hud->elems[0].xpos = -ctx->ui->width / 2;
             hud->elems[0].ypos = -ctx->ui->height / 2;
             w = ctx->ui->width;
             hud->elems[0].xpos =
-                w / 2 - w * ((D_mission_overlay_8010BFD8.a == 0) ? hud->fade : 1.0f - hud->fade);
+                w / 2 - w * ((gHudFadeColor.a == 0) ? hud->fade : 1.0f - hud->fade);
             hud->elems[0].texIds = (hud->elems[0].xpos <= -ctx->ui->width / 2 + 1) ? &hud->barTexIds[0]
                                                                                      : &hud->barTexIds[1];
             hud->elems[0].xscale = ctx->ui->width / 14.0f;
@@ -801,40 +807,40 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
 
 // Matching this function needed a fix in tools/modern-asn64.py: a cop1 compare followed by a branch label and then a
 // bc1t/bc1f needs the asn64 hazard nop, which gcc does not emit there (commit 05c9860). The C itself is plain.
-s32 evalPauseMenuInputMode(s32 arg0, s32 arg1) {
-    s32 var_a2;
+s32 evalPauseMenuInputMode(s32 controller, s32 input) {
+    s32 pressed;
 
-    var_a2 = 0;
-    switch (arg1) {
+    pressed = 0;
+    switch (input) {
     case 0:
-        var_a2 = (D_main_bss_80130B88[arg0].button & U_JPAD) | (D_mission_overlay_8010BDD8[arg0][1] > 0.4f);
+        pressed = (gPolledControllerPads[controller].button & U_JPAD) | (gStickNormalized[controller][1] > 0.4f);
         break;
     case 1:
-        var_a2 = (D_main_bss_80130B88[arg0].button & D_JPAD) | (D_mission_overlay_8010BDD8[arg0][1] < -0.4f);
+        pressed = (gPolledControllerPads[controller].button & D_JPAD) | (gStickNormalized[controller][1] < -0.4f);
         break;
     case 2:
-        var_a2 = (D_main_bss_80130B88[arg0].button & L_JPAD) | (D_mission_overlay_8010BDD8[arg0][0] < -0.4f);
+        pressed = (gPolledControllerPads[controller].button & L_JPAD) | (gStickNormalized[controller][0] < -0.4f);
         break;
     case 3:
-        var_a2 = (D_main_bss_80130B88[arg0].button & R_JPAD) | (D_mission_overlay_8010BDD8[arg0][0] > 0.4f);
+        pressed = (gPolledControllerPads[controller].button & R_JPAD) | (gStickNormalized[controller][0] > 0.4f);
         break;
     case 4:
-        var_a2 = D_main_bss_80130B88[arg0].button & B_BUTTON;
+        pressed = gPolledControllerPads[controller].button & B_BUTTON;
         break;
     case 5:
-        var_a2 = D_main_bss_80130B88[arg0].button & START_BUTTON;
+        pressed = gPolledControllerPads[controller].button & START_BUTTON;
         break;
     case 6:
-        var_a2 = D_main_bss_80130B88[arg0].button & A_BUTTON;
+        pressed = gPolledControllerPads[controller].button & A_BUTTON;
         break;
     }
-    return var_a2 != 0;
+    return pressed != 0;
 }
 
 /*
- * The pause screen state lives in the HUD object, struct func_800C0084_type (include/hud.h). Several of that
+ * The pause screen state lives in the HUD object, struct HudContext (include/hud.h). Several of that
  * header's fields used here have the wrong width or type (0x258..0x260 are inside rest01, 0x7BC..0x7C5 inside
- * rest02, current_entry is signed, unkD6C is a u8, unkD78/unkD7C are floats), so this function uses a local view
+ * rest02, current_entry is signed, saveDelay is a u8, repeatTimer/unkD7C are floats), so this function uses a local view
  * of the same object, with the hud.h names where they agree.
  */
 struct PauseMenuEntry {
@@ -868,7 +874,7 @@ struct PauseScreenHud {
     /* 0x260 */ f32 dimPhase;
     /* 0x264 */ struct PauseMenuElem menu_elements[16];
     /* 0x564 */ u16 menu_texture_ids[0x12C];
-    /* 0x7BC */ u16 savedBFA8[4];
+    /* 0x7BC */ u16 savedPressOnlyMasks[4];
     /* 0x7C4 */ u8 objectiveSpeechIdx;
     /* 0x7C5 */ u8 objectiveSpoken;
     /* 0x7C6 */ struct xy_offset menu_xy[0x12C];
@@ -914,15 +920,15 @@ struct PauseScreenHud {
     /* 0xD80 */ f32 objective_highlight_countdown;
 };
 
-extern u8 D_mission_overlay_8010C9F1;
-extern u8 D_mission_overlay_80109D80[];
-extern u8 D_main_bss_80130B60;  // gGameSettings.musicVolume
-extern u8 D_main_bss_80130B61;  // gGameSettings.soundFxVolume
-extern u8 D_main_bss_80130B62;  // gGameSettings.speechVolume
-extern u8 D_main_bss_80130B14;
-extern s32 D_main_bss_80138898;
-extern s32 D_main_bss_80138928;
-extern u8 D_main_bss_80138838;
+extern u8 gPauseRaisedMissionFlag100;
+extern u8 missionObjectiveSpeechIds[];
+extern u8 gGameSettingsMusicVolume;  // gGameSettings.musicVolume
+extern u8 gGameSettingsSoundFxVolume;  // gGameSettings.soundFxVolume
+extern u8 gGameSettingsSpeechVolume;  // gGameSettings.speechVolume
+extern u8 gMissionStateResult;
+extern s32 gSceneViSetFlags;
+extern s32 gSceneViClearFlags;
+extern u8 gDebugFreeCameraActive;
 extern u8 D_main_bss_80138926;
 extern struct PauseMenuEntry pauseMenuMissionObjectives[];
 extern struct PauseMenuEntry pauseMenuGameSettings[];
@@ -930,7 +936,7 @@ extern struct PauseMenuEntry pauseMenuAudioSettings[];
 extern struct PauseMenuEntry pauseMenuAbortLevel[];
 s32 getSpeechPlaybackElapsedTime(f32 *arg0);
 
-void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
+void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
     struct PauseMenuEntry *cur;
     struct PauseMenuEntry *p;
     s32 cnt;
@@ -940,7 +946,7 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
         struct meshdef1 *mesh1;
         f32 zero;
 
-        if (D_mission_overlay_8010CA20 != 5) {
+        if (gMissionMode != 5) {
             return;
         }
         mesh1 = &s->mini_meshdef1;
@@ -962,19 +968,19 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
         s->medal_timer = zero;
         s->repeatTimer = zero;
         s->unkD7C = zero;
-        setVec3At0x24(s->mini_meshdef0.mtx, zero, zero, 1.0f);
-        s->mini_meshdef1.unk0C = 0x02560000;
+        buildTranslationMat34(s->mini_meshdef0.mtx, zero, zero, 1.0f);
+        s->mini_meshdef1.flags = 0x02560000;
         s->mini_meshdef1.vertex_counts[0] = 4;
         s->mini_meshdef1.facegroup_pointer = (struct facegroup *)&s->facegroup;
         s->mini_meshdef1.prev_meshdef1_pointer = NULL;
         s->mini_meshdef1.next_meshdef1_pointer = NULL;
-        s->mini_meshdef1.unk08 = 0;
+        s->mini_meshdef1.sourceMesh = 0;
         s->mini_meshdef1.some_float = zero;
         s->mini_meshdef1.unk10 = 0;
         s->mini_meshdef1.vertex_counts[1] = 0;
         s->mini_meshdef1.vertex_pointers[0] = (struct vertex *)s->vertices;
         s->mini_meshdef1.vertex_pointers[1] = NULL;
-        clearStructPair2C30(mesh1);
+        resetMeshFrameStamp(mesh1);
         s->facegroup.face_offset = &s->face;
         s->facegroup.face_count = 1;
         s->face.flags = 8;
@@ -1003,21 +1009,21 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
         s->vertices[1].z = 0;
         s->vertices[0].z = 0;
         s->face.flags |= 2;
-        musyxSetSequenceParamLocked(0x18, 0xA);
-        musyxSetSequenceParamLocked(0x17, 0xA);
-        playSimpleAudioCmd(0x7F, 0, 0xA);
+        sndFXAssignVolGroup2FXId(0x18, 0xA);
+        sndFXAssignVolGroup2FXId(0x17, 0xA);
+        sndVolume(0x7F, 0, 0xA);
         s->objectiveSpeechIdx = 0;
         s->objective_highlight_countdown = 8.0f;
         for (i = 0; i < 4; i++) {
-            s->savedBFA8[i] = D_mission_overlay_8010BFA8[i];
-            D_mission_overlay_8010BFA8[i] = 0;
+            s->savedPressOnlyMasks[i] = gPressOnlyButtonMask[i];
+            gPressOnlyButtonMask[i] = 0;
         }
-        if (!(D_main_bss_80130B50 & 1)) {
-            D_main_bss_80138898 = (D_main_bss_80138898 & ~0x11) | 4;
-            D_main_bss_80138928 = (D_main_bss_80138928 | 0x11) & ~4;
+        if (!(gGameSettingsFlags1 & 1)) {
+            gSceneViSetFlags = (gSceneViSetFlags & ~0x11) | 4;
+            gSceneViClearFlags = (gSceneViClearFlags | 0x11) & ~4;
         } else {
-            D_main_bss_80138898 |= 0xC;
-            D_main_bss_80138928 |= ~0xC;
+            gSceneViSetFlags |= 0xC;
+            gSceneViClearFlags |= ~0xC;
         }
     }
     s->dimPhase = s->dimPhase + dt * 0.25f * 3.1415927f;
@@ -1035,22 +1041,22 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
         s->dimFade = f;
         if (f <= 0.0f) {
             s->dimState = 0;
-            D_mission_overlay_8010C9E0 |= 0x20;
-            musyxSetSequenceParamLocked(0x18, 0xFE);
-            musyxSetSequenceParamLocked(0x17, 0xFE);
+            gMissionEventRequests |= 0x20;
+            sndFXAssignVolGroup2FXId(0x18, 0xFE);
+            sndFXAssignVolGroup2FXId(0x17, 0xFE);
             for (i = 0; i < 4; i++) {
-                D_mission_overlay_8010BFA8[i] = s->savedBFA8[i];
+                gPressOnlyButtonMask[i] = s->savedPressOnlyMasks[i];
             }
-            if (!(D_main_bss_80130B50 & 1)) {
-                D_main_bss_80138898 &= ~0x15;
-                D_main_bss_80138928 |= 0x15;
+            if (!(gGameSettingsFlags1 & 1)) {
+                gSceneViSetFlags &= ~0x15;
+                gSceneViClearFlags |= 0x15;
             } else {
-                D_main_bss_80138898 &= ~0xC;
-                D_main_bss_80138928 |= 0xC;
+                gSceneViSetFlags &= ~0xC;
+                gSceneViClearFlags |= 0xC;
             }
         }
-        if (D_mission_overlay_8010C9F1 != 0 && (D_mission_overlay_8010CA1C & 0x100) && s->dimFade < 0.5f) {
-            D_mission_overlay_8010CA1C &= ~0x100;
+        if (gPauseRaisedMissionFlag100 != 0 && (gMissionFlags & 0x100) && s->dimFade < 0.5f) {
+            gMissionFlags &= ~0x100;
         }
         return;
     }
@@ -1086,12 +1092,12 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
             }
         }
     }
-    if (!(D_main_bss_80130B50 & 8) && s->current_menu == 0 && getSpeechPlaybackElapsedTime(NULL) < 0) {
+    if (!(gGameSettingsFlags1 & 8) && s->current_menu == 0 && getSpeechPlaybackElapsedTime(NULL) < 0) {
         f32 f = s->objective_highlight_countdown - dt;
         s->objective_highlight_countdown = f;
         if (f <= 0.0f) {
             s32 idx = s->objectiveSpeechIdx;
-            u8 *tb = D_mission_overlay_80109D80;
+            u8 *tb = missionObjectiveSpeechIds;
             u8 *e = &tb[idx + gCurrentLevel * 4];
             if (*e != 0xFF && !((gMissionState.hiddenObjectiveFlags >> idx) & 1) &&
                 !((gMissionState.completedObjectiveFlags >> idx) & 1)) {
@@ -1112,13 +1118,13 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
     s->repeatTimer = s->repeatTimer - dt;
     s->unkD7C = s->unkD7C - dt;
     s->medal_timer = s->medal_timer + dt * 0.75f;
-    if (D_main_bss_80138838 != 0) {
-        D_main_bss_80138898 &= ~0x1D;
-        D_main_bss_80138928 |= 0x1D;
+    if (gDebugFreeCameraActive != 0) {
+        gSceneViSetFlags &= ~0x1D;
+        gSceneViClearFlags |= 0x1D;
         if (D_main_bss_80138926 != 0) {
-            D_mission_overlay_8010CA1C &= ~1;
+            gMissionFlags &= ~1;
         } else {
-            D_mission_overlay_8010CA1C |= 1;
+            gMissionFlags |= 1;
         }
         return;
     }
@@ -1163,8 +1169,8 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
                 s->objectiveSpeechIdx = 0;
                 s->objective_highlight_countdown = 8.0f;
             } else if (fl & 0x80) {
-                D_main_bss_80130B14 = 0;
-                D_mission_overlay_8010C9E0 |= 1;
+                gMissionStateResult = 0;
+                gMissionEventRequests |= 1;
             } else if (fl & 4) {
                 gGameSettings.unlockAndSettingsFlags[s->player] ^= 1 << cur->arg;
                 s->saveDelay = 3;
@@ -1175,12 +1181,12 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
                     applyVolumeSettingsToMixer();
                 }
             } else if (fl & 2) {
-                D_mission_overlay_8010CA1C ^= 1 << cur->arg;
+                gMissionFlags ^= 1 << cur->arg;
                 s->saveDelay = 3;
             } else if (fl & 0x40) {
                 s->dimState = 2;
             }
-            bsearchFactor5TableByU16Key(0x18, 0x5F, 0x40);
+            sndFXStart(0x18, 0x5F, 0x40);
         }
     } else {
         s->inputLatch = 0;
@@ -1191,11 +1197,11 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
         u8 v;
 
         if (cur->arg == 0) {
-            v = D_main_bss_80130B60;
+            v = gGameSettingsMusicVolume;
         } else if (cur->arg == 1) {
-            v = D_main_bss_80130B61;
+            v = gGameSettingsSoundFxVolume;
         } else {
-            v = D_main_bss_80130B62;
+            v = gGameSettingsSpeechVolume;
         }
         vol = v;
         if ((u8)evalPauseMenuInputMode(s->player, 2)) {
@@ -1235,7 +1241,7 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
             if (t < 0) {
                 s->current_entry = cnt - 1;
             }
-            bsearchFactor5TableByU16Key(0x17, 0x5F, 0x40);
+            sndFXStart(0x17, 0x5F, 0x40);
         }
     } else if ((u8)evalPauseMenuInputMode(s->player, 1) ||
                (cur->action == 0x31 && (u8)evalPauseMenuInputMode(s->player, 3))) {
@@ -1249,17 +1255,17 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
             if (t >= cnt) {
                 s->current_entry = 0;
             }
-            bsearchFactor5TableByU16Key(0x17, 0x5F, 0x40);
+            sndFXStart(0x17, 0x5F, 0x40);
         }
     } else {
         s->repeatTimer = 0.0f;
     }
     if (gGameSettings.unlockAndSettingsFlags[s->player] & 8) {
-        D_mission_overlay_8010CA1C &= ~0x80;
+        gMissionFlags &= ~0x80;
     } else {
-        D_mission_overlay_8010CA1C |= 0x80;
+        gMissionFlags |= 0x80;
     }
-    if (D_mission_overlay_8010CA20 != 5) {
+    if (gMissionMode != 5) {
         s->dimState = 2;
     }
 }
@@ -1269,15 +1275,15 @@ struct PauseLight {
     /* 0x70 */ Vec3f dir;
 };
 
-extern struct PauseLight D_mission_overlay_80109F24;
-extern u16 D_main_bss_80139014;
-extern u8 D_main_bss_80130B15; // gMissionState.completedObjectiveFlags
-extern u8 D_main_bss_80130B16; // gMissionState.hiddenObjectiveFlags
+extern struct PauseLight gPauseMedalLights;
+extern u16 gSubtitleFontId;
+extern u8 gMissionStateCompletedObjectiveFlags; // gMissionState.completedObjectiveFlags
+extern u8 gMissionStateHiddenObjectiveFlags; // gMissionState.hiddenObjectiveFlags
 // Defined in main/font_and_player_anim.c; no header declares it yet.
-void measurePlayerSlotTextLayout(u16, struct ui_element_mk2 *, u16, char *, s16, s16);
+void layoutFontText(u16, struct ui_element_mk2 *, u16, char *, s16, s16);
 int sprintf(char *, const char *, ...);
 
-void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
+void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
     char buf[80];
     Mat4x3 frame;
     Vec3f rot;
@@ -1298,10 +1304,10 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
     s32 wrap = 27; // a variable, not a literal: the target compares against 27 rematerialised in t8
     u16 fl;
 
-    if (D_main_bss_80138838 != 0) {
+    if (gDebugFreeCameraActive != 0) {
         return;
     }
-    if (D_main_bss_80130B62 == 0) {
+    if (gGameSettingsSpeechVolume == 0) {
         pauseMenuAudioSettings[17].flags = (pauseMenuAudioSettings[17].flags & 0x1FFE) | 0x4000;
     } else {
         pauseMenuAudioSettings[17].flags = (pauseMenuAudioSettings[17].flags & 0x1FFF) | 0x4001;
@@ -1343,15 +1349,15 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
         elem->rgba.b = 0;
         elem->rgba.a = 0xFF;
         if (lineH == 0) {
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, "A\nA", 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, "A\nA", 0, 0);
             lineH = elem->xy[elem->count - 1].y;
         }
         if (onOffW == 0) {
             sprintf(buf, "%sA", getGameOrFrontText(0x2C));
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             onOffW = elem->xy[elem->count - 1].x;
             sprintf(buf, "%sA", getGameOrFrontText(0x2D));
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             if (onOffW < elem->xy[elem->count - 1].x) {
                 onOffW = elem->xy[elem->count - 1].x;
             }
@@ -1387,7 +1393,7 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
         fl = menu->flags;
         if (fl & 0x10) {
             if (missionObjectiveTextIds[gCurrentLevel][menu->action] == 0 ||
-                ((D_main_bss_80130B16 >> menu->action) & 1)) {
+                ((gMissionStateHiddenObjectiveFlags >> menu->action) & 1)) {
                 n--;
                 continue;
             }
@@ -1424,13 +1430,13 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
             buf[k++] = '\n';
             buf[k] = 'A';
             buf[k + 1] = '\0';
-            if ((D_main_bss_80130B15 >> menu->action) & 1) {
+            if ((gMissionStateCompletedObjectiveFlags >> menu->action) & 1) {
                 buf[0] = '$';
                 elem->rgba.r = 0x46;
                 elem->rgba.g = 0xE1;
                 elem->rgba.b = 0x46;
             }
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->ypos = y;
             elem->count -= 2;
             for (k = 0; k <= elem->count; k++) {
@@ -1450,7 +1456,7 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
             } else if (fl & 8) {
                 tmp = gGameSettings.unlockAndSettingsFlags[1] & (1 << menu->arg);
             } else if (fl & 2) {
-                tmp = D_mission_overlay_8010CA1C & (1 << menu->arg);
+                tmp = gMissionFlags & (1 << menu->arg);
             } else {
                 tmp = 1;
             }
@@ -1461,23 +1467,23 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
                 tmp = 0;
             }
             sprintf(buf, "%s  A", getGameOrFrontText(menu->action));
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             if (maxw < elem->xy[elem->count - 1].x + onOffW) {
                 maxw = elem->xy[elem->count - 1].x + onOffW;
             }
             sprintf(buf, "%s\n%sAAA", getGameOrFrontText(menu->action), getGameOrFrontText(tmp ? 0x2C : 0x2D));
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->ypos = y;
             elem->count -= 2;
         } else if (fl & 0x400) {
             sprintf(buf, "%sAA\nA%sAA", getGameOrFrontText(0x36), getGameOrFrontText(0x37));
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->ypos = y;
             elem->count -= 2;
             y -= elem->xy[elem->count + 1].y;
         } else if (fl & 0x800) {
             sprintf(buf, "O\nAA");
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             *elem->texIds = s->barTexId;
             elem->ypos = y;
             if (menu->arg == 0) {
@@ -1512,12 +1518,12 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
             elem->count -= 2;
         } else {
             sprintf(buf, "%sA\nA", getGameOrFrontText(menu->action));
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->count -= 2;
             if (menu->action == 0x31) {
-                elem->xpos = -(getBootConfigField12() * 50) / 320;
+                elem->xpos = -(getScreenWidth() * 50) / 320;
             } else if (menu->action == 0x32) {
-                elem->xpos = getBootConfigField12() * 50 / 320 - elem->xy[elem->count].x;
+                elem->xpos = getScreenWidth() * 50 / 320 - elem->xy[elem->count].x;
             } else {
                 elem->xpos = -elem->xy[elem->count].x / 2;
             }
@@ -1618,13 +1624,13 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
         f32 (*m)[3];
         struct meshdef0_inner *mesh;
 
-        extractOrthonormalFrameFromStruct(frame, D_main_bss_80138D18[0].camera->unk28.m);
+        extractFrameFromMat34(frame, gSceneViewSlots[0].camera->mtx.m);
         frame[0][0] += frame[1][0];
         frame[0][1] += frame[1][1];
         frame[0][2] += frame[1][2];
-        mat34CrossRowsAndCopyPos(s->mini_meshdef0.mtx, frame, 1.0f);
-        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)D_main_bss_80138D18[0].camera->unk28.m, 0x30);
-        addVec3At0x24(s->mini_meshdef0.mtx, s->mini_meshdef0.mtx[0][2], s->mini_meshdef0.mtx[1][2],
+        buildMat34FromFrame(s->mini_meshdef0.mtx, frame, 1.0f);
+        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)gSceneViewSlots[0].camera->mtx.m, 0x30);
+        translateMat34(s->mini_meshdef0.mtx, s->mini_meshdef0.mtx[0][2], s->mini_meshdef0.mtx[1][2],
                       s->mini_meshdef0.mtx[2][2]);
         f1 = 2.0f * s->dimFade;
         if (f1 > 1.0f) {
@@ -1644,12 +1650,12 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
             // needed to match: through a temporary, the light's lui lands in sinf's delay slot, not bc1f's
             {
                 f32 t = sinf(s->dimPhase);
-                D_mission_overlay_80109F24.dir[0] = t;
+                gPauseMedalLights.dir[0] = t;
             }
             n = 0; // n doubles as the flip flag (the target keeps it in n's register, s6)
-            D_mission_overlay_80109F24.dir[1] = cosf(s->dimPhase);
-            D_mission_overlay_80109F24.dir[2] = 0.0f;
-            normalize_vector(D_mission_overlay_80109F24.dir);
+            gPauseMedalLights.dir[1] = cosf(s->dimPhase);
+            gPauseMedalLights.dir[2] = 0.0f;
+            normalize_vector(gPauseMedalLights.dir);
             if (f2 > 90.0f && f2 < 270.0f) {
                 n = 1;
             }
@@ -1663,22 +1669,22 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
             rot[2] = 0.0f;
             m = s->medal->mesh.mtx;
             mesh = &s->medal->mesh;
-            initVec4TripletFromArgs(m, f1, f1, f1);
-            composeRotationMatrixSlot0(m, rot[0]);
+            buildScaleMat34(m, f1, f1, f1);
+            rotateMat34X(m, rot[0]);
             // needed to match: mesh->mtx (not m) loads a0 before the conditional, as the target does
-            composeRotationMatrixSlot1(mesh->mtx, rot[1] + (n ? 0.0f : 180.0f));
-            addVec3At0x24(mesh->mtx, 0.0f, 0.0f, 1.0f);
+            rotateMat34Y(mesh->mtx, rot[1] + (n ? 0.0f : 180.0f));
+            translateMat34(mesh->mtx, 0.0f, 0.0f, 1.0f);
             if ((s->medal->mesh.next_meshdef0_pointer = (struct meshdef0 *)*ctx->overlayList) != NULL) {
                 s->medal->mesh.next_meshdef0_pointer->inner.prev_meshdef0_pointer = (struct meshdef0 *)&s->medal->mesh;
             }
             *ctx->overlayList = &s->medal->mesh;
             s->medal->mesh.prev_meshdef0_pointer = NULL;
             if (s->medalModel != NULL) {
-                (*s->medalModel)->light = &D_mission_overlay_80109F24;
+                (*s->medalModel)->light = &gPauseMedalLights;
                 rot[0] = cosf(s->medal_timer * 30.0f * 1.1f * 3.1415927f / 180.0f) * 0.1f;
                 rot[1] = sinf(s->medal_timer * 30.0f * 1.3f * 3.1415927f / 180.0f) * 0.1f;
                 rot[2] = sinf(s->medal_timer * 30.0f * 3.1415927f / 180.0f) * 0.1f - 0.0f; // target subtracts 0.0f
-                trackResourceListWithMappingTables((struct OverlayMeshModel *)*s->medalModel,
+                computeEnvMapUvs((struct OverlayMeshModel *)*s->medalModel,
                                                    (f32 *)s->medal->mesh.mtx, rot);
             }
             ctx->ui->unk04 = NULL;
@@ -1687,63 +1693,63 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
 }
 
 void spawnHudNpc(void) {
-    s32 var_a0;
+    s32 i;
     s32 var_v0;
-    u32 var_a1;
+    u32 objectiveCount;
 
-    var_a1 = 0;
-    for (var_a0 = 0; var_a0 < 4; var_a0++) {
-        if (missionObjectiveTextIds[gCurrentLevel][var_a0] != 0) var_a1++;
+    objectiveCount = 0;
+    for (i = 0; i < 4; i++) {
+        if (missionObjectiveTextIds[gCurrentLevel][i] != 0) objectiveCount++;
     }
-    gMissionState.numMissionObjectives = var_a1;
-    D_mission_overlay_8010BFD0 = spawnNpcOfType((npc_update)handleHUD, NULL, 4U, 0x64U);
+    gMissionState.numMissionObjectives = objectiveCount;
+    gHudNpcSlot = spawnNpcOfType((npc_update)handleHUD, NULL, 4U, 0x64U);
 }
 
-void broadcastSceneShutdownAndCleanup(void) {
-    slotDispatcherIter(D_mission_overlay_8010BFD0, 0xC, NULL);
-    getAvailableShipsForLevel();
+void resetHudLivesAndRadar(void) {
+    slotDispatcherIter(gHudNpcSlot, 0xC, NULL);
+    recenterRadarOnPlayerCraft();
 }
 
-void broadcastSceneEventWithPayload(struct rgba *arg0, f32 arg1) {
-    D_mission_overlay_8010BFD8 = *arg0;
-    slotDispatcherIter(D_mission_overlay_8010BFD0, 5, (UNIDENTIFIED_TYPE *)&arg1);
+void startHudScreenFade(struct rgba *color, f32 rate) {
+    gHudFadeColor = *color;
+    slotDispatcherIter(gHudNpcSlot, 5, (UNIDENTIFIED_TYPE *)&rate);
 }
 
-void setRenderObjectTargetOrClear(struct UnkRenderTargetObject *arg0, u16 arg1, struct rgba *arg2) {
-    if (arg1 != 0xFFFF) {
-        arg0->unk28 = arg1 << 16;
-        arg0->unk20 &= ~0x100;
-        arg0->unk44 = *arg2;
+void setCockpitPartTexture(struct CockpitPartView *part, u16 texId, struct rgba *color) {
+    if (texId != 0xFFFF) {
+        part->materialIndex = texId << 16;
+        part->faceFlags &= ~0x100;
+        part->color = *color;
     } else {
-        arg0->unk20 |= 0x100;
+        part->faceFlags |= 0x100;
     }
 }
 
-f32 getPlayerHealthPercentage(s32 arg0) {
-    if ((gPlayers[arg0].inner.currentHealth <= 0.0f)) {
+f32 getPlayerHealthPercentage(s32 player) {
+    if ((gPlayers[player].inner.currentHealth <= 0.0f)) {
         return 0.0f;
     } else {
-        return gPlayers[arg0].inner.currentHealth / gPlayers[arg0].inner.maxHealth;
+        return gPlayers[player].inner.currentHealth / gPlayers[player].inner.maxHealth;
     } 
 }
 
-s32 probeNumberedAssetFilename(char *arg0, char *arg1, s32 arg2) {
-    s32 var_a0;
-    char *var_s0;
-    char temp_s2;
+s32 probeNumberedAssetFilename(char *path, char *basePath, s32 variant) {
+    s32 i;
+    char *fileName;
+    char savedChar;
 
-    if (arg1 != NULL) {
-        rs_strcpy(arg0, arg1);
+    if (basePath != NULL) {
+        rs_strcpy(path, basePath);
     }
-    var_a0 = 0;
-    var_s0 = arg0;
-    for (; arg0[var_a0] != '\0'; var_a0++) {
-        if (arg0[var_a0] == '/') var_s0 = &arg0[var_a0 + 1];
+    i = 0;
+    fileName = path;
+    for (; path[i] != '\0'; i++) {
+        if (path[i] == '/') fileName = &path[i + 1];
     }
-    temp_s2 = *var_s0;
-    *var_s0 = arg2 + '0';
-    if (get_manifest_entry_type(D_main_bss_80137CFC, arg0) != 1) {
-        *var_s0 = temp_s2;
+    savedChar = *fileName;
+    *fileName = variant + '0';
+    if (get_manifest_entry_type(gDataManifestSlot, path) != 1) {
+        *fileName = savedChar;
         return 0;
     }
     return 1;
@@ -1751,7 +1757,7 @@ s32 probeNumberedAssetFilename(char *arg0, char *arg1, s32 arg2) {
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/hud_and_pause_menu", fake_func_800C41AC);
 
-// Garbage words in the .rodata alignment padding after runPauseMenuStateMachine's last literal (1.3f).
+// Garbage words in the .rodata alignment padding after drawPauseMenu's last literal (1.3f).
 __asm__(".section .rodata\n"
         ".word 0xA3C20000\n"
         ".word 0x93C20000\n"

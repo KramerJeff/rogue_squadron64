@@ -2,48 +2,48 @@
 
 Source: fork `MikeSemicolonD/rogue_squadron64`, branch `build-check`, commit b470215. File ends in `OBJECT MATCH`.
 
-- `allocAndInitParticlePool` (55) and `randomBurstNpcHandlerVariant` (366): matched with their body. `rand` is declared
+- `allocAndInitParticlePool` (55) and `particleEmitterNpcHandler` (366): matched with their body. `rand` is declared
   `u16` in `main/random_numbers.h`; each signed use is cast `(s16)rand()`. In case 4 the copy `a2 = arg2` is required (without it
   the function is one instruction short and two saved registers swap).
-- `initNpcContextFromTransform` (76): matched. The float constants must go through named locals loaded before the
+- `initEmitterTemplate` (76): matched. The float constants must go through named locals loaded before the
   stores; plain literals in the stores score 33. The compiler now emits all six literals, so the
   `INCLUDE_RODATA(D_main_8003A4C4)` line is gone and the two padding words are a `const u32` array at the end of the file
   (replaces their file-level `.word` asm).
-- `spawnNpcFormationWithRandomOrientation` (506, tier B): matched without their two aliases (the second view of
-  `D_main_bss_80130BD4` was not needed). `arg1` is NULL-checked for the x term only; y and z read it either way, as in
+- `spawnEmitterParticle` (506, tier B): matched without their two aliases (the second view of
+  `gParticleFreeHead` was not needed). `arg1` is NULL-checked for the x term only; y and z read it either way, as in
   the target.
-- Not attempted: `spawnRandomBurstNpc`, `computeNpcGroupCentroidAndCull` (still asm in their tree).
+- Not attempted: `spawnRandomBurstNpc`, `updateEmitterParticles` (still asm in their tree).
 - Local types: `PartCell`, `BurstV3w`, `BurstNode`, `BurstNpc`, `SfW4`, `SfV3`, `NpcV3w`, `NpcCtxInit`.
 
 ## Legitimacy fixes
 
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
-`spawnNpcFormationWithRandomOrientation`: not a reachable NULL dereference. Its only caller (`randomBurstNpcHandlerVariant`; the only `jal` in the asm) passes `&s->f150`. Comment updated. Object match.
+`spawnEmitterParticle`: not a reachable NULL dereference. Its only caller (`particleEmitterNpcHandler`; the only `jal` in the asm) passes `&s->f150`. Comment updated. Object match.
 
 ## Audit fixes, 2026-11-29
 
-B7 (`spawnNpcFormationWithRandomOrientation` reads `arg1[1]`, `arg1[2]` from `&s->f150`): `BurstNpc.f150/f154/f158`
+B7 (`spawnEmitterParticle` reads `arg1[1]`, `arg1[2]` from `&s->f150`): `BurstNpc.f150/f154/f158`
 are now one `f32 f150[3]` (the x, y, z offset added to each spawned particle), the callee's `arg1` is `f32 *`
 (prototype updated) and the caller passes `s->f150`. The original's x-only NULL check is kept as in the target; it
 is unreachable since the only caller passes a non-null pointer. Object match.
 
-## Session: spawnRandomBurstNpc and computeNpcGroupCentroidAndCull (drafts)
+## Session: spawnRandomBurstNpc and updateEmitterParticles (drafts)
 
-- `spawnRandomBurstNpc` (139 insns): draft, score 8. It is the inlined body of `initNpcContextFromTransform` (non-NULL
+- `spawnRandomBurstNpc` (139 insns): draft, score 8. It is the inlined body of `initEmitterTemplate` (non-NULL
   `tf` path) followed by the caller's own stores into the same stack struct, which explains the two views (`a1` and
   `sp`) in the target. The draft uses a `static inline initCtxInl` plus `NpcCtxInit` (typedefs moved above it) and a local
-  `BurstSpawnerState` for `D_main_bss_80130BE0`. Only scheduling differs: `li a2,4` is two slots early, the
-  `D_main_bss_80137E72` `lui` / `li 0xFFFF` land late, and the `sw w64` to the stack copy is one store late. A 110-way
+  `BurstSpawnerState` for `gBurstEmitterAttractor`. Only scheduling differs: `li a2,4` is two slots early, the
+  `gPlayerNpcSlot` `lui` / `li 0xFFFF` land late, and the `sw w64` to the stack copy is one store late. A 110-way
   permutation of statement order (w64/w68 positions) got 31 -> 8; moving the key load, u32 key and nested ifs did not help.
   The draft's helper sits inside the `#if 0` block.
-- `computeNpcGroupCentroidAndCull` (484 insns): complete hand draft, score 333. Structure matches the target (group
+- `updateEmitterParticles` (484 insns): complete hand draft, score 333. Structure matches the target (group
   centroid pass, per-particle life/free-list unlink, child attraction loop, integration, frame advance, node link).
   Differences: `dt` lives in `$f30` instead of the stack slot `0x9C(sp)`, `sqrtf_recomp` is a call (target is inline `sqrt.s`),
-  the child loop does not keep `p.f4/ctx.f4/c.f0...` in fs0-fs5 (target CSEs them), and `D_main_bss_80130BD4` is declared
+  the child loop does not keep `p.f4/ctx.f4/c.f0...` in fs0-fs5 (target CSEs them), and `gParticleFreeHead` is declared
   `s16` while the target loads it as `lhu` (draft casts to `u16`). The unaligned `lwl/lwr` copy of the colour word is written
   as a plain `u32` copy (draft only).
-- Header/symbol fixes outside the file: none required. `D_main_bss_80130BE0` and `D_main_bss_80137E72` have no header
+- Header/symbol fixes outside the file: none required. `gBurstEmitterAttractor` and `gPlayerNpcSlot` have no header
   declaration; the draft declares them locally.
 
 ## Depth pass (2026-12-03)
@@ -51,7 +51,7 @@ is unreachable since the only caller passes a non-null pointer. Object match.
 Worked from `cc1n64 -dsLtjflgcSR` dumps (`.sched`, `.sched2`, `.lreg`) plus small statement-order sweep scripts.
 File ends in `OBJECT MATCH`: 12 functions in C, `spawnRandomBurstNpc` still a draft.
 
-### computeNpcGroupCentroidAndCull (484) - MATCHED (was draft, score 333)
+### updateEmitterParticles (484) - MATCHED (was draft, score 333)
 What moved it, in order:
 - Child-attraction loop rewritten with named locals for `part`/`ctx`/`kid` x, y, z, and the approved volatile
   `sqrtfAsm` in place of the `sqrtf_recomp` call (333 -> 189). Once the target's fs0-fs5 values exist as locals,
@@ -79,7 +79,7 @@ What moved it, in order:
   target's way (2 -> 0).
 
 ### spawnRandomBurstNpc (139) - draft, score 8 -> 4
-- The tail is an inlined copy of `assignNpcTargetAndPosition(id, D_main_bss_80137E72, NULL, 0.0f)`: `npc = NULL`
+- The tail is an inlined copy of `attachEmitterToNpc(id, gPlayerNpcSlot, NULL, 0.0f)`: `npc = NULL`
   is its `ctx = NULL`, and `sw zero,0x15C` is its `unk15C = arg3`. The draft now uses a `static inline` copy,
   `assignTargetInl`. The score is the same as the open-coded tail, but the structure is the real one.
 - Statement-order sweeps (a script that moves single lines and keeps any improvement): moving `tmpl.f0 = 5.0f;` to
@@ -94,12 +94,12 @@ What moved it, in order:
   - `s32`/`u32` id and an `s32` id with the u16 inline: extra `andi`, or no change.
   - A `u32` or `s32` inline parameter: 18-22 (extra `andi` for the u16 callees).
   - Reusing `arg0` as the id; calling through an `s32`-returning cast: no change.
-  - An `s32` inline parameter plus `s32`-parameter casts on `slotDispatcherIter`/`findFreeNpcSlotByKey`: score 6.
+  - An `s32` inline parameter plus `s32`-parameter casts on `slotDispatcherIter`/`createNpcReference`: score 6.
     This one fixes the register (the zero-extend moves to the argument evaluation), but `li s1` and the `lhu` land
     in the wrong place. It is also a hack.
-  - The matched `initNpcContextFromTransform` store order as the inline body: 26.
+  - The matched `initEmitterTemplate` store order as the inline body: 26.
 - The two struct types for the inline (`UnkTargetVec3Words`, `UnkNpcTargetCtx`) moved above the draft, out of the
-  `#if 0`, because `assignNpcTargetAndPosition` uses them.
+  `#if 0`, because `attachEmitterToNpc` uses them.
 
 Nothing outside the file needs to change.
 
@@ -118,14 +118,14 @@ What the dumps showed (gcc 2.8.1 sched1 runs backwards; among equal priorities t
   `const` formals, `id = 0xFFFF` outside the `if` (changes the CFG, 29), `return` form of the condition.
 - An `s32` inline `arg0` puts the zero-extend at argument binding, before the `lui` (fixes v0), but the two callees'
   u16 prototypes then add a second `andi` in a later block that combine cannot see (18). Calling them through
-  unprototyped casts `((s32 (*)())slotDispatcherIter)(...)`, `((u16 (*)())findFreeNpcSlotByKey)(...)` removes it
+  unprototyped casts `((s32 (*)())slotDispatcherIter)(...)`, `((u16 (*)())createNpcReference)(...)` removes it
   (6; the earlier pass's "s32-parameter casts" result).
-- The remaining 6 was the `lhu` of `D_main_bss_80137E72` moving above the last stores in sched2: as a plain scalar
+- The remaining 6 was the `lhu` of `gPlayerNpcSlot` moving above the last stores in sched2: as a plain scalar
   at a fixed address it does not depend on the struct stores through `v1` (only on the QImode `sb`), and its sched2
   priority (4) is below the float stores (5). Reading it through the approved cast
-  `((struct { u16 v; } *)&D_main_bss_80137E72)->v` makes it in_struct, so it depends on the stores and stays last,
+  `((struct { u16 v; } *)&gPlayerNpcSlot)->v` makes it in_struct, so it depends on the stores and stays last,
   with `andi s2,a1` going to the `beq` delay slot as in the target. Score 2. (The same cast on the u16-inline draft
-  stays at 4.) `D_main_bss_80137E72` is 0xB6 bytes into the bss block that starts at `D_main_bss_80137DBC`, so a
+  stays at 4.) `gPlayerNpcSlot` is 0xB6 bytes into the bss block that starts at `D_main_bss_80137DBC`, so a
   struct field is plausible.
 - Left: `li s1,0xffff` and `lui v0` swapped. In the target `li s1` lands right after `andi s0`, before the float
   loads, which sched2 only does if sched1 put it at the top of the block, i.e. the `0xFFFF` constant was NOT a
@@ -154,15 +154,15 @@ What the dumps showed (`cc1n64 -dS`, gcc 2.8.1 `sched.c` source in `~/rs64_work/
   2. an empty `if (id == 0xFFFF) { }` anywhere after the spawn call (cse keeps its zero-extend and constant and the
      inline's compares reuse them),
   3. the one kept: the key's address in a pointer local initialised at the top of the function,
-     `u16 *key = &D_main_bss_80137E72;`, read at the call through the struct view `((struct { u16 v; } *)key)->v`.
+     `u16 *key = &gPlayerNpcSlot;`, read at the call through the struct view `((struct { u16 v; } *)key)->v`.
      The decomp-permuter (one run, -j 2, about 12 minutes) found this shape on the old s32 draft; it carries over to
      the real-typed version. Initialising `key` just before the spawn call instead gives 4, a plain `*key` gives 6
      (the in_struct view is still what keeps the `lhu` below the stores, as in wave 16).
-- Legitimacy: the wave 16 hacks are all gone. The inline copy takes `u16 arg0` like `assignNpcTargetAndPosition`,
+- Legitimacy: the wave 16 hacks are all gone. The inline copy takes `u16 arg0` like `attachEmitterToNpc`,
   and both callees are called through their real `main/npc_slots.h` prototypes (no unprototyped casts). The s32 arg0
   and the casts only steered codegen; they are not real type fixes. What remains is a pointer local and the approved
   struct-view cast; no dead code.
-- Also tried without gain: inline-local sentinel `u16 slot = 0xFFFF` reused for the `findFreeNpcSlotByKey` result
+- Also tried without gain: inline-local sentinel `u16 slot = 0xFFFF` reused for the `createNpcReference` result
   (non-birth, score 4, the `li` lands by priority instead of luid); a dead caller local `none = 0xFFFF` (deleted, 4);
   `s32`/`u32` caller id (combine still moves the zero-extend to the compare, 4).
 

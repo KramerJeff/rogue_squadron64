@@ -1,3 +1,5 @@
+// The game RNG: a 32-bit multiplicative generator (seed *= 0xA8351D63, 15 bits returned from bit 6). setRngSeed
+// reseeds it: mainGameLoop with 1 at boot, initMission with 1 before a demo mission.
 #include "common.h"
 
 #include "main/random_numbers.h"

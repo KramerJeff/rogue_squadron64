@@ -22,14 +22,14 @@ struct face {
     //     u32 texture_coordiante_offset : 6; // multiply by 4 to get the actual offset
     // } stuffed_data;               /* 0x04 */
     u32 stuffed_data;
-    // I hate this, but its required to match `setMaterialFlagByIdInMeshTree`
+    // I hate this, but its required to match `remapMeshFaceMaterial`
     union {
         struct {
             u16 material_index;      /* 0x08 */
             u16 unk0A;               /* 0x0A */
         } as_pair;
         u32 as_word;                 /* 0x08 */
-    } unk08;                         /* 0x08 */
+    } material;                      /* 0x08 */
     u16 vertex_indices[1];        /* 0x?? A tri has 3 vertices, while a quad has 4. There may be 2 sets of vertices */
     struct rgba vertex_colors[1]; /* 0x?? These may not be present at all, there can be 3 or 4 entries, see flags */
     u32 texture_coordinates[1];   /* 0x?? These may not be present at all, there can be 3 or 4 entries, see flags */
@@ -45,8 +45,8 @@ struct facegroup {
 struct meshdef0_inner {
     struct meshdef0 *next_meshdef0_pointer;     /* 0x00 */
     struct meshdef0 *prev_meshdef0_pointer;     /* 0x04 */
-    struct meshdef0 *unknown_meshdef0_pointer0; /* 0x08 */
-    struct meshdef0 *unknown_meshdef0_pointer1; /* 0x0C */
+    struct meshdef0 *parent;                    /* 0x08 */
+    struct meshdef0 *firstChild;                /* 0x0C */
     struct meshdef1 *meshdef1_pointer;          /* 0x10 */
     f32 two_floats[2];                          /* 0x14 */
     Mat4x3 mtx;                                 /* 0x1C */
@@ -64,8 +64,8 @@ struct meshdef0 {
 struct meshdef1 {
     struct meshdef1 *next_meshdef1_pointer; /* 0x00 */
     struct meshdef1 *prev_meshdef1_pointer; /* 0x04 */
-    u32 unk08;                              /* 0x08 */
-    u32 unk0C;                              /* 0x0C */
+    u32 sourceMesh;                         /* 0x08 */
+    u32 flags;                              /* 0x0C */
     u32 unk10;                              /* 0x10 */
     u32 vertex_counts[2];                   /* 0x14 */
     f32 some_float;                         /* 0x1C */
@@ -99,7 +99,7 @@ struct object_entry {
     union {
         struct {
             struct meshdef1_prelude *meshdef1_prelude_offsets[4]; /* 0x18 */
-            u32 unknown_offsets[3];                               /* 0x28 */
+            u32 namedEntryTables[3];                              /* 0x28 */
         } hdr;
         struct meshdef1_prelude *lod_scan[5]; /* 0x18: the LOD walk reads one past the four preludes */
     } offs;

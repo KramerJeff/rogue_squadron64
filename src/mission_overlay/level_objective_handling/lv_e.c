@@ -1,41 +1,47 @@
+// Objective script for level 0x0E, Moff Seerdon's Revenge on Thyferra (LEVEL_THYFERRA).
+// lve_checkComplexObjectives does all the work: fail on civilian (count 0x1F) or bacta container (count 0x1E)
+// losses, derived objective booleans, and a queue of one-shot voice lines gated by gLvEDialogueBusy and
+// objective timer 7, ending with Moff Seerdon's arrival and his lines as his health drops.
+// Locals named booleanNN hold getObjectiveBoolean(0xNN). Entry points: the four lve_* table functions.
+
 #include "common.h"
 
 #include "mission_overlay/objective_tracking.h"
 #include "mission_overlay/dat_item_helpers.h"
 #include "mission_overlay/level_objective_handling/lv_e.h"
 
-s32 D_mission_overlay_8010D160;
-s32 D_mission_overlay_8010D164;
-s32 D_mission_overlay_8010D168;
-s32 D_mission_overlay_8010D16C;
-s32 D_mission_overlay_8010D170;
-s32 D_mission_overlay_8010D174;
-s32 D_mission_overlay_8010D178;
-s32 D_mission_overlay_8010D17C;
-s32 D_mission_overlay_8010D180;
-s32 D_mission_overlay_8010D184;
-s32 D_mission_overlay_8010D188;
-s32 D_mission_overlay_8010D18C;
-s32 D_mission_overlay_8010D190;
-s32 D_mission_overlay_8010D194;
-s32 D_mission_overlay_8010D198;
+s32 gLvEDialogueBusy;
+s32 gLvEIntroLinePlayed;
+s32 gLvEClusterSeekerLinePlayed;
+s32 gLvEBactaLoss2LinePlayed;
+s32 gLvEBactaLoss7LinePlayed;
+s32 gLvEBactaLoss10LinePlayed;
+s32 gLvECivilianLossLinePlayed;
+s32 gLvESeerdonArrivalPlayed;
+s32 gLvESeerdonTauntPlayed;
+s32 gLvESeerdonHealthLine1Played;
+s32 gLvESeerdonHealthLine2Played;
+s32 gLvESeerdonHealthLine3Played;
+s32 gLvESeerdonHealthLine4Played;
+s32 gLvESeerdonHealthLine5Played;
+s32 gLvEObjective3Completed;
 
 s32 lve_initializeObjectTracking(void) {
-    D_mission_overlay_8010D160 = 0;
-    D_mission_overlay_8010D164 = 0;
-    D_mission_overlay_8010D168 = 0;
-    D_mission_overlay_8010D16C = 0;
-    D_mission_overlay_8010D170 = 0;
-    D_mission_overlay_8010D174 = 0;
-    D_mission_overlay_8010D178 = 0;
-    D_mission_overlay_8010D17C = 0;
-    D_mission_overlay_8010D180 = 0;
-    D_mission_overlay_8010D184 = 0;
-    D_mission_overlay_8010D188 = 0;
-    D_mission_overlay_8010D18C = 0;
-    D_mission_overlay_8010D190 = 0;
-    D_mission_overlay_8010D194 = 0;
-    D_mission_overlay_8010D198 = 0;
+    gLvEDialogueBusy = 0;
+    gLvEIntroLinePlayed = 0;
+    gLvEClusterSeekerLinePlayed = 0;
+    gLvEBactaLoss2LinePlayed = 0;
+    gLvEBactaLoss7LinePlayed = 0;
+    gLvEBactaLoss10LinePlayed = 0;
+    gLvECivilianLossLinePlayed = 0;
+    gLvESeerdonArrivalPlayed = 0;
+    gLvESeerdonTauntPlayed = 0;
+    gLvESeerdonHealthLine1Played = 0;
+    gLvESeerdonHealthLine2Played = 0;
+    gLvESeerdonHealthLine3Played = 0;
+    gLvESeerdonHealthLine4Played = 0;
+    gLvESeerdonHealthLine5Played = 0;
+    gLvEObjective3Completed = 0;
     setObjectiveBoolean(0x15, 1U);
     setObjectiveBoolean(0x16, 1U);
     setObjectiveBoolean(0x17, 1U);
@@ -66,46 +72,46 @@ s32 lve_initializeObjectTracking(void) {
     setObjectiveBoolean(0x5C, 1U);
     setObjectiveBoolean(0x5D, 1U);
     setObjectiveTimer(7, 4.0f);
-    setLevelObjectTrackingScalar(7.5f);
+    setHomingCueTurnRate(7.5f);
     return 0;
 }
 
 s32 lve_checkComplexObjectives(f32 dt) {
     f32 temp_fs0;
     f32 var_a1;
-    s32 temp_v0;
-    s32 temp_v0_2;
-    s32 temp_v0_3;
-    s32 temp_v0_4;
-    s32 temp_v0_5;
+    s32 boolean1A;
+    s32 boolean1;
+    s32 boolean3;
+    s32 clusterSeekersFound;
+    s32 seerdonArrived;
     u32 var_a0;
 
     if (getObjectiveCount(0x1F) >= 5) {
-        setHudEnableBit4();
+        requestMissionFailed();
         playObjectiveVoiceLine2(0x17C, 0.3f);
         return 0;
     }
     if (getObjectiveCount(0x1E) >= 0xD) {
-        setHudEnableBit4();
+        requestMissionFailed();
         playObjectiveVoiceLine2(0x17D, 0.3f);
         return 0;
     }
     if (getObjectiveBoolean(0x66) == 1) {
         activateObjectiveCompleteFlag(4);
-        setHudEnableBit8();
+        requestMissionComplete();
         playObjectiveVoiceLine2(0x1E1, 0.3f);
         return 0;
     }
-    if ((getObjectiveCount(0xA) >= 0x1A) && (getObjectiveCount(0x1D) >= 0xE) && (D_mission_overlay_8010D198 == 0)) {
-        D_mission_overlay_8010D198 = 1;
+    if ((getObjectiveCount(0xA) >= 0x1A) && (getObjectiveCount(0x1D) >= 0xE) && (gLvEObjective3Completed == 0)) {
+        gLvEObjective3Completed = 1;
         activateObjectiveCompleteFlag(3);
     }
     if ((getObjectiveCount(0xA) >= 0x1A) && (getObjectiveBoolean(0x1A) == 0)) {
         setObjectiveBoolean(0x1A, 1U);
     }
-    temp_v0 = getObjectiveBoolean(0x1A);
-    if (temp_v0 == 1) {
-        if ((getObjectiveBoolean(0x6C) == temp_v0) && (getObjectiveBoolean(0x33) == 0)) {
+    boolean1A = getObjectiveBoolean(0x1A);
+    if (boolean1A == 1) {
+        if ((getObjectiveBoolean(0x6C) == boolean1A) && (getObjectiveBoolean(0x33) == 0)) {
             setObjectiveBoolean(0x33, 1U);
         }
         if ((getObjectiveBoolean(0xD) == 1) && (getObjectiveBoolean(0x34) == 0)) {
@@ -118,12 +124,12 @@ s32 lve_checkComplexObjectives(f32 dt) {
             setObjectiveBoolean(0x36, 1U);
         }
     }
-    temp_v0_2 = getObjectiveBoolean(1);
-    if ((temp_v0_2 == 1) && (getObjectiveBoolean(2) == temp_v0_2) && (getObjectiveBoolean(0x43) == 0)) {
+    boolean1 = getObjectiveBoolean(1);
+    if ((boolean1 == 1) && (getObjectiveBoolean(2) == boolean1) && (getObjectiveBoolean(0x43) == 0)) {
         setObjectiveBoolean(0x43, 1U);
     }
-    temp_v0_3 = getObjectiveBoolean(3);
-    if ((temp_v0_3 == 1) && (getObjectiveBoolean(0x55) == temp_v0_3) && (getObjectiveBoolean(0x44) == 0)) {
+    boolean3 = getObjectiveBoolean(3);
+    if ((boolean3 == 1) && (getObjectiveBoolean(0x55) == boolean3) && (getObjectiveBoolean(0x44) == 0)) {
         setObjectiveBoolean(0x44, 1U);
     }
     if ((getObjectiveBoolean(4) == 1) && (getObjectiveBoolean(0x45) == 0)) {
@@ -159,101 +165,101 @@ s32 lve_checkComplexObjectives(f32 dt) {
     if ((getObjectiveCount(0xE) == 3) && (getObjectiveBoolean(0x4F) == 0)) {
         setObjectiveBoolean(0x4F, 1U);
     }
-    if ((D_mission_overlay_8010D160 == 1) && (getObjectiveTimer(7) >= 6.0f)) {
-        D_mission_overlay_8010D160 = 0;
+    if ((gLvEDialogueBusy == 1) && (getObjectiveTimer(7) >= 6.0f)) {
+        gLvEDialogueBusy = 0;
     }
-    if (D_mission_overlay_8010D160 == 0) {
-        if (D_mission_overlay_8010D164 == 0) {
-            D_mission_overlay_8010D164 = 1;
-            D_mission_overlay_8010D160 = 1;
+    if (gLvEDialogueBusy == 0) {
+        if (gLvEIntroLinePlayed == 0) {
+            gLvEIntroLinePlayed = 1;
+            gLvEDialogueBusy = 1;
             setObjectiveTimer(7, 4.0f);
             playObjectiveVoiceLine2(0x100, 0.3f);
             return 0;
         }
-        temp_v0_4 = getObjectiveBoolean(0xF);
-        if ((temp_v0_4 == 1) && (D_mission_overlay_8010D168 == 0)) {
-            D_mission_overlay_8010D168 = temp_v0_4;
-            D_mission_overlay_8010D160 = temp_v0_4;
+        clusterSeekersFound = getObjectiveBoolean(0xF);
+        if ((clusterSeekersFound == 1) && (gLvEClusterSeekerLinePlayed == 0)) {
+            gLvEClusterSeekerLinePlayed = clusterSeekersFound;
+            gLvEDialogueBusy = clusterSeekersFound;
             setObjectiveTimer(7, 3.0f);
             playObjectiveVoiceLine2(0x29B, 0.3f);
             return 0;
         }
-        if ((getObjectiveCount(0x1E) == 2) && (D_mission_overlay_8010D16C == 0)) {
-            D_mission_overlay_8010D16C = 1;
-            D_mission_overlay_8010D160 = 1;
+        if ((getObjectiveCount(0x1E) == 2) && (gLvEBactaLoss2LinePlayed == 0)) {
+            gLvEBactaLoss2LinePlayed = 1;
+            gLvEDialogueBusy = 1;
             setObjectiveTimer(7, 0.0f);
             playObjectiveVoiceLine2(0x2AA, 0.3f);
             return 0;
         }
-        if ((getObjectiveCount(0x1E) == 7) && (D_mission_overlay_8010D170 == 0)) {
-            D_mission_overlay_8010D170 = 1;
-            D_mission_overlay_8010D160 = 1;
+        if ((getObjectiveCount(0x1E) == 7) && (gLvEBactaLoss7LinePlayed == 0)) {
+            gLvEBactaLoss7LinePlayed = 1;
+            gLvEDialogueBusy = 1;
             setObjectiveTimer(7, 0.0f);
             playObjectiveVoiceLine2(0x2A9, 0.3f);
             return 0;
         }
-        if ((getObjectiveCount(0x1E) == 0xA) && (D_mission_overlay_8010D174 == 0)) {
-            D_mission_overlay_8010D174 = 1;
-            D_mission_overlay_8010D160 = 1;
+        if ((getObjectiveCount(0x1E) == 0xA) && (gLvEBactaLoss10LinePlayed == 0)) {
+            gLvEBactaLoss10LinePlayed = 1;
+            gLvEDialogueBusy = 1;
             setObjectiveTimer(7, 0.0f);
             playObjectiveVoiceLine2(0x2A8, 0.3f);
             return 0;
         }
-        if ((getObjectiveCount(0x1F) >= 2) && (D_mission_overlay_8010D178 == 0)) {
-            D_mission_overlay_8010D178 = 1;
-            D_mission_overlay_8010D160 = 1;
+        if ((getObjectiveCount(0x1F) >= 2) && (gLvECivilianLossLinePlayed == 0)) {
+            gLvECivilianLossLinePlayed = 1;
+            gLvEDialogueBusy = 1;
             setObjectiveTimer(7, 0.0f);
             playObjectiveVoiceLine2(0x179, 0.3f);
             return 0;
         }
-        if ((getObjectiveCount(0xA) >= 0x1A) && (getObjectiveCount(0x1D) >= 0xE) && (getObjectiveCount(0x14) >= 4) && (getObjectiveBoolean(0x65) == 0) && (D_mission_overlay_8010D17C == 0)) {
-            D_mission_overlay_8010D17C = 1;
-            D_mission_overlay_8010D160 = 1;
+        if ((getObjectiveCount(0xA) >= 0x1A) && (getObjectiveCount(0x1D) >= 0xE) && (getObjectiveCount(0x14) >= 4) && (getObjectiveBoolean(0x65) == 0) && (gLvESeerdonArrivalPlayed == 0)) {
+            gLvESeerdonArrivalPlayed = 1;
+            gLvEDialogueBusy = 1;
             activateObjectiveCompleteFlag(1);
             activateObjectiveCompleteFlag(2);
             setObjectiveBoolean(0x65, 1U);
-            setHudFlagBit40AndStoreArg("MOFF_SEERDON_CAMERA");
+            startCutsceneCamera("MOFF_SEERDON_CAMERA");
             setObjectiveTimer(7, 0.0f);
             playObjectiveVoiceLine2(0x1D7U, 0.3f);
             triggerSoundCueByType(4);
-            delegateToLevelStageTick("MUSICRNG_LevelSettings", 1);
+            playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 1);
             return 0;
         }
-        temp_v0_5 = getObjectiveBoolean(0x65);
-        if ((temp_v0_5 == 1) && (D_mission_overlay_8010D180 == 0)) {
-            D_mission_overlay_8010D180 = temp_v0_5;
-            D_mission_overlay_8010D160 = temp_v0_5;
+        seerdonArrived = getObjectiveBoolean(0x65);
+        if ((seerdonArrived == 1) && (gLvESeerdonTauntPlayed == 0)) {
+            gLvESeerdonTauntPlayed = seerdonArrived;
+            gLvEDialogueBusy = seerdonArrived;
             setObjectiveTimer(7, 0.0f);
             playObjectiveVoiceLine2(0x17AU, 0.3f);
             playObjectiveVoiceLine2(0x1D8, 0.3f);
         } else {
-            if ((getDatItemHealth("MOFF_SEERDON") < 0x3EA) && (D_mission_overlay_8010D184 == 0)) {
-                D_mission_overlay_8010D184 = 1;
-                D_mission_overlay_8010D160 = 1;
+            if ((getDatItemHealth("MOFF_SEERDON") < 0x3EA) && (gLvESeerdonHealthLine1Played == 0)) {
+                gLvESeerdonHealthLine1Played = 1;
+                gLvEDialogueBusy = 1;
                 setObjectiveTimer(7, 0.0f);
                 playObjectiveVoiceLine2(0x1D9, 0.3f);
             }
-            else if ((getDatItemHealth("MOFF_SEERDON") < 0x322) && (D_mission_overlay_8010D188 == 0)) {
-                D_mission_overlay_8010D188 = 1;
-                D_mission_overlay_8010D160 = 1;
+            else if ((getDatItemHealth("MOFF_SEERDON") < 0x322) && (gLvESeerdonHealthLine2Played == 0)) {
+                gLvESeerdonHealthLine2Played = 1;
+                gLvEDialogueBusy = 1;
                 setObjectiveTimer(7, 0.0f);
                 playObjectiveVoiceLine2(0x1DA, 0.3f);
             }
-            else if ((getDatItemHealth("MOFF_SEERDON") < 0x25A) && (D_mission_overlay_8010D18C == 0)) {
-                D_mission_overlay_8010D18C = 1;
-                D_mission_overlay_8010D160 = 1;
+            else if ((getDatItemHealth("MOFF_SEERDON") < 0x25A) && (gLvESeerdonHealthLine3Played == 0)) {
+                gLvESeerdonHealthLine3Played = 1;
+                gLvEDialogueBusy = 1;
                 setObjectiveTimer(7, 0.0f);
                 playObjectiveVoiceLine2(0x1DC, 0.3f);
             }
-            else if ((getDatItemHealth("MOFF_SEERDON") < 0x192) && (D_mission_overlay_8010D190 == 0)) {
-                D_mission_overlay_8010D190 = 1;
-                D_mission_overlay_8010D160 = 1;
+            else if ((getDatItemHealth("MOFF_SEERDON") < 0x192) && (gLvESeerdonHealthLine4Played == 0)) {
+                gLvESeerdonHealthLine4Played = 1;
+                gLvEDialogueBusy = 1;
                 setObjectiveTimer(7, 0.0f);
                 playObjectiveVoiceLine2(0x1DE, 0.3f);
             }
-            else if ((getDatItemHealth("MOFF_SEERDON") < 0xCA) && (D_mission_overlay_8010D194 == 0)) {
-                D_mission_overlay_8010D194 = 1;
-                D_mission_overlay_8010D160 = 1;
+            else if ((getDatItemHealth("MOFF_SEERDON") < 0xCA) && (gLvESeerdonHealthLine5Played == 0)) {
+                gLvESeerdonHealthLine5Played = 1;
+                gLvEDialogueBusy = 1;
                 setObjectiveTimer(7, 0.0f);
                 playObjectiveVoiceLine2(0x1DD, 0.3f);
             }
@@ -262,7 +268,7 @@ s32 lve_checkComplexObjectives(f32 dt) {
     return 0;
 }
 
-s32 lve_80107E58(void) {
+s32 lve_handlePlayerRespawn(void) {
     return 0;
 }
 

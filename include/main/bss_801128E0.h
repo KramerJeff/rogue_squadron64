@@ -5,7 +5,7 @@
 #include "PR/mbi.h"
 #include "PR/sptask.h"
 #include "PR/ultratypes.h"
-#include "main/display_list_builder.h" /* struct D_main_bss_8011D498_type */
+#include "main/display_list_builder.h" /* struct RenderPassBuckets */
 
 // Commented out variables are fake
 
@@ -24,8 +24,8 @@ typedef struct {
     /* 0x1C */ s32 lastShownTime;  /* time the previous frame was on screen, -1 before the first one */
     /* 0x20 */ s32 lastDpTime;     /* its RDP time */
     /* 0x24 */ s32 lastFrameId;    /* its frame counter */
-    /* 0x28 */ u32 frameId[3];     /* D_main_bss_8011A890 when the slot was allocated */
-    /* 0x34 */ u32 dpTime[3];      /* RDP time (D_main_bss_80128D34) of the frame drawn into the slot */
+    /* 0x28 */ u32 frameId[3];     /* gFrameRenderStateFrameCounter when the slot was allocated */
+    /* 0x34 */ u32 dpTime[3];      /* RDP time (gGfxTaskDpTime) of the frame drawn into the slot */
 } FbArbiter;
 
 /* RSP/RDP scheduler flags, 0x8011A89B..0x8011A8A0.  One struct in the original (the asm derives the
@@ -34,17 +34,17 @@ typedef struct {
 typedef struct {
     /* 0x0 */ volatile u8 dpDone;      /* cleared by the DP interrupt */
     /* 0x1 */ volatile u8 rspBusy;     /* a task is running on the RSP */
-    /* 0x2 */ volatile u8 dpNotify;    /* signal D_main_8011A7E8 on the next DP interrupt */
+    /* 0x2 */ volatile u8 dpNotify;    /* signal gDpDoneMesgQueue on the next DP interrupt */
     /* 0x3 */ volatile u8 gfxSent;     /* set when postSwapRdpReset sends the gfx task */
     /* 0x4 */ volatile u8 yieldState;  /* 0 gfx done, 1 gfx yielded, 2 audio ran alone */
     /* 0x5 */ volatile u8 audioActive; /* an audio task is pending or running */
 } SpSchedFlags;
 
 /* 0x8011A89A: one byte followed by the scheduler flags, one struct in the original.
-   buildAndRegisterDefaultMaterial stores dpDone with a direct `sb %lo(sym+1)`, which gcc 2.7.2 only emits for a
+   initRenderSubsystem stores dpDone with a direct `sb %lo(sym+1)`, which gcc 2.7.2 only emits for a
    volatile field at a nonzero offset (at offset 0 of a symbol it forces the address into a register). */
 typedef struct {
-    /* 0x0 */ u8 unk0;           /* set by waitForPrevFrameDone, cleared by bufferArbiterProducerScanWait */
+    /* 0x0 */ u8 frameInProgress; /* set by waitForPrevFrameDone, cleared by bufferArbiterProducerScanWait */
     /* 0x1 */ SpSchedFlags sched;
 } SpSchedState;
 
@@ -55,9 +55,9 @@ struct FogRgb {
 /* The frame render state, 0x8011A870..0x8011A8BB: one object in the original. The target reaches some fields as
    offsets from another field's address (the fog colour as 8B8 - 0x45), which only happens within one symbol. */
 struct FrameRenderState {
-    /* 0x00 */ u8 unk00;               /* setRenderStateFlagByteOne; also read as a word with 01..03 */
-    /* 0x01 */ u8 unk01;               /* setRenderStateFlagByteTwo: emitFrameRdpInitDl clearDepth */
-    /* 0x02 */ u8 unk02;               /* setRenderStateFlagByteThree: emitFrameRdpInitDl clearColor */
+    /* 0x00 */ u8 clearEnabled;        /* setClearEnabled; also read as a word with 01..03 */
+    /* 0x01 */ u8 clearDepth;          /* setClearDepth: emitFrameClearDl clearDepth */
+    /* 0x02 */ u8 clearColorEnabled;   /* setClearColorEnabled: emitFrameClearDl clearColor */
     /* 0x03 */ struct FogRgb fog;      /* fog colour */
     /* 0x06 */ u8 pad06[2];
     /* 0x08 */ f32 fogNear;            /* fog start distance */
@@ -76,7 +76,7 @@ struct FrameRenderState {
     /* 0x1F */ u8 pad1F;
     /* 0x20 */ u32 frameCounter;       /* 8011A890: frames submitted */
     /* 0x24 */ s32 renderFrame;        /* 8011A894: stamp of the frame being built, never 0 */
-    /* 0x28 */ u8 unk28;               /* 8011A898: setMissionLevelInitByte */
+    /* 0x28 */ u8 fogEnabled;          /* 8011A898: setFogEnabled */
     /* 0x29 */ u8 frameIndex;          /* 8011A899: which of the two display list sets is built */
     /* 0x2A */ SpSchedState sched;     /* 8011A89A */
     /* 0x31 */ u8 pad31[3];
@@ -85,7 +85,7 @@ struct FrameRenderState {
     /* 0x46 */ u8 pad46[2];
     /* 0x48 */ u32 bucketCount;        /* 8011A8B8: face depth buckets, (nMats + 1) * 2 */
 }; // size 0x4C
-extern struct FrameRenderState D_main_bss_8011A870;
+extern struct FrameRenderState gFrameRenderState;
 
 /* Post-swap flags, 0x8011A8C8, set together by setPostSwapPendingFlags.  The VI thread clears
    rdpResetPending, so the two functions that wait on it read it with a volatile access; the plain
@@ -107,48 +107,48 @@ typedef union {
 #define VI_VSTART1_LO 0x23
 #define VI_FLDREGS_HALVES (sizeof(OSViFieldRegs) / 2)
 
-extern u8          D_main_bss_801143B0[0x2000]; // video thread stack
-extern s32         D_main_bss_801163D8[9];      // framebuffer partition addresses (partitionFramebufferMemory)
-extern OSMesgQueue D_main_8011A420;
-extern u8         *D_main_bss_8011A7D0;
-extern u8         *D_main_bss_8011A7D8;
-extern OSMesgQueue D_main_bss_8011A800;
-extern OSMesgQueue D_main_bss_8011A818;
-extern u32         D_main_bss_8011A838;
-extern u32         D_main_bss_8011A83C;
-extern s16         D_main_bss_8011A848;
-extern u8         *D_main_bss_8011A850;
-extern u8         *D_main_bss_8011A854;
-extern u8          D_main_bss_8011A860[];
-extern PostSwapFlags D_main_bss_8011A8C8;
-extern s32         D_main_bss_8011A900;
-extern s32         D_main_bss_8011A904;
-extern u16         D_main_bss_8011A910;
-extern u32         D_main_bss_8011A914;
+extern u8          gVideoThreadStack[0x2000]; // video thread stack
+extern s32         gVideoBufferAddresses[9];      // framebuffer partition addresses (partitionFramebufferMemory)
+extern OSMesgQueue gSpSchedMesgQueue;
+extern u8         *gTlutArenaLow;
+extern u8         *gTextureArenaNext;
+extern OSMesgQueue gAudioTaskDoneMesgQueue;
+extern OSMesgQueue gGfxTaskDoneMesgQueue;
+extern u32         gScreenWidth;
+extern u32         gScreenHeight;
+extern s16         gFramebufferBpp;
+extern u8         *gTextureArenaStart;
+extern u8         *gTextureArenaEnd;
+extern u8          gVideoFlags[];
+extern PostSwapFlags gPostSwapFlags;
+extern s32         gPrevFrameRetraceTime;
+extern s32         gFrameRetraceDelta;
+extern u16         gViewportY1;
+extern u32         gCpuFrameTime;
 extern u32         D_main_bss_8011A918;
-extern u32         D_main_bss_8011A920;
-extern u32         D_main_bss_8011DC4C;
-extern Gfx        *D_main_bss_8011DC50;
-extern u32         D_main_bss_8011DC54;
-extern Gfx        *D_main_bss_8011DC58;
-extern s32         D_main_bss_80128E90;
-extern s32         D_main_bss_80128E94;
-extern OSViMode    D_main_bss_80128D50[4];   // the four VI modes swapBufferWithViMode chooses from
-extern OSMesgQueue D_main_bss_80128D10;
-extern ViModeCopy  D_main_bss_80128C90;      // the current VI mode
-extern OSMesgQueue D_main_bss_80128CF0;
-extern volatile u8 D_main_bss_80128D2C;      // VI field being shown (osViGetCurrentField)
-extern u32         D_main_bss_80128D34;
-extern FbArbiter   D_main_bss_80128E98;      // 0x80128E98..0x80128ED7
-extern s32         D_main_bss_80128ED8;
-extern u32         D_main_bss_80128EDC;
-extern u32         D_main_bss_80128EE0;
+extern u32         gDpBufBusyTime;
+extern u32         gDpTmemBusyTime;
+extern Gfx        *gFrameDLChunkLink;
+extern u32         gDpPipeBusyTime;
+extern Gfx        *gDisplayListHead;
+extern s32         gPendingViSetFlags;
+extern s32         gPendingViClearFlags;
+extern OSViMode    gViModes[4];   // the four VI modes swapBufferWithViMode chooses from
+extern OSMesgQueue gFbArbiterLockMesgQueue;
+extern ViModeCopy  gCurrentViMode;      // the current VI mode
+extern OSMesgQueue gRetraceWaitMesgQueue;
+extern volatile u8 gViCurrentField;      // VI field being shown (osViGetCurrentField)
+extern u32         gGfxTaskDpTime;
+extern FbArbiter   gFbArbiter;      // 0x80128E98..0x80128ED7
+extern s32         gLastRetraceTime;
+extern u32         gDpDoneTime;
+extern u32         gRspGfxTime;
 
-extern s32 D_main_bss_8011A844;
+extern s32 gDisplayFullHeight;
 extern OSTask gspTask; /* the graphics task handed to the scheduler */
 
-extern void *D_main_bss_801143AC;
-extern void *D_main_bss_801163B4;
-extern struct D_main_bss_8011D498_type D_main_bss_8011D498[4]; /* top of it is the SP task scheduler thread stack */
+extern void *gMaterialNames;
+extern void *gMaterialParamsTable;
+extern struct RenderPassBuckets gRenderPassBuckets[4]; /* top of it is the SP task scheduler thread stack */
 
 #endif
