@@ -169,8 +169,8 @@ in parallel with the sched1 dump analysis).
 
 `check_func.py`: 21 matched in C, 1 still asm, 0 not matching, OBJECT MATCH.
 
-- The `u16[]` alias of `D_main_bss_80139870` in `shockwaveNpcHandler` is gone: the file now declares it once as
-  `extern u16 D_main_bss_80139870[]` (explosion texture ids). A `((u16 *)D_main_bss_80139870)[i]` cast at the use does
+- The `u16[]` alias of `gExplosionTextures` in `shockwaveNpcHandler` is gone: the file now declares it once as
+  `extern u16 gExplosionTextures[]` (explosion texture ids). A `((u16 *)gExplosionTextures)[i]` cast at the use does
   not match (+6 insns): the two `remapMeshFaceMaterial` arms are no longer cross-jumped, so the element type
   has to be in the declaration.
 - `queueMeshGlowsForDraw`: the `do {} while (0)` around the list push was not needed; removed.

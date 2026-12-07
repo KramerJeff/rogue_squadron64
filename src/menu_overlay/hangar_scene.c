@@ -1808,7 +1808,7 @@ struct HmtNodeTransform {
     Vec3f pos;   /* 0x78 */
 };
 
-// Same code as composeInterpolatedNodeMatricesAlt in cinematic_overlay/cutscene_player.c
+// Same code as rotateWingNodes in cinematic_overlay/cutscene_player.c
 void composeInterpolatedNodeMatrices(u8 *nodeA, u8 *nodeB, s32 xformA, s32 xformB, f32 angle) {
     f32 (*mtx)[3];
     struct HmtNodeTransform *node;

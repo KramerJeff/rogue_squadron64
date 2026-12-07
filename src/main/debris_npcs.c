@@ -84,7 +84,7 @@ u16 spawnDebrisSmokeEmitter(u16 attachSlot, void *origin, f32 arg2, f32 arg3, f3
     f32 zero;
 
     initEmitterTemplate(&tmpl, origin, 0);
-    tmpl.unk64 = D_main_bss_80139870;
+    tmpl.unk64 = gExplosionTextures;
     tmpl.unk6C = 11;
     tmpl.unk6E = 0x1E00;
     tmpl.unk6D = 0x10;
@@ -395,7 +395,7 @@ s32 shockwaveNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             s->color.a = s->life * 255.0f;
             applyRgbaTintToMeshVertices(s->mesh, &s->color);
             if ((s->flags & 0xFF) == 2) {
-                u16 *tex = (u16 *)D_main_bss_80139870;
+                u16 *tex = (u16 *)gExplosionTextures;
                 remapMeshFaceMaterial(s->mesh->unk58, 0xFFFF,
                                               tex[(s32)((1.0f - s->life) * 20.0f)]);
             } else if ((s->flags & 0xFF) == 3) {

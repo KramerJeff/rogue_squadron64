@@ -41,15 +41,15 @@ void ensureFramebufferHeap(void) {
     struct heapBlockHeader *base;
     struct HeapFixedRegion region;
 
-    if (gFramebufferHeap == NULL && gFrameRenderState.sched.unk0 == 0 && !(D_main_bss_8010FCB0->memoryConfig.unk18 & 0x80)) {
+    if (gFramebufferHeap == NULL && gFrameRenderState.sched.unk0 == 0 && !(gBootConfigPtr->memoryConfig.flags & 0x80)) {
         base = (struct heapBlockHeader *)acquireFreeBufferSlot();
-        if (D_main_bss_8010FCB0->memoryConfig.unk18 & 0x200) {
+        if (gBootConfigPtr->memoryConfig.flags & 0x200) {
             buildHeapFreeList(&gFramebufferHeap, 0, NULL, base, (struct heapBlockHeader *)((u32)base + computeFramebufferByteSize()), 1);
         } else {
             u32 *end; // matching artifact: reading the global directly changes the code
 
             region.dataAddress = (u32)base + computeFramebufferByteSize();
-            end = (u32 *)&D_main_bss_801163D8[3];
+            end = (u32 *)&gVideoBufferAddresses[3];
             region.dataSize = *end - region.dataAddress;
             if (region.dataSize == 0) {
                 buildHeapFreeList(&gFramebufferHeap, 0, NULL, base, (struct heapBlockHeader *)((u32)base + computeFramebufferByteSize()), 1);

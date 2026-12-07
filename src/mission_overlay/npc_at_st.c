@@ -1600,7 +1600,7 @@ s32 playerAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 tmpl.unk20 = 0.0f;
                 tmpl.unk28 = 0.0f;
                 pl->headDebrisSlot = spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&tmpl, (struct UnkHeavyMechSource *)self, "atst_hed");
-                D_mission_overlay_8010C9E0 |= 2;
+                gMissionEventRequests |= 2;
             }
         }
         if (args->unk00 != 0xFFFF) {

@@ -1,17 +1,21 @@
+// Service workers: game threads that each own a message queue (struct ServiceWorker, linked in gServiceWorkerList).
+// registerServiceWorker allocates the record, queue buffer and stack in one heap block and creates the thread;
+// workers are then addressed by id: startServiceWorker, recvServiceMessage, sendServiceMessage(AwaitReply),
+// postMessageToServiceWorker, stopServiceWorker / restartServiceWorker and unregisterServiceWorker.
 #include "common.h"
 
 #include "main/overlay_loading.h"
 #include "main/service_workers.h"
 #include "main/main_heap.h"
 
-struct D_801128D0_type *D_main_801128D0;
+struct ServiceWorker *gServiceWorkerList;
 u32 gServiceWorkerNextId;
-u16 D_main_801128D8;
+u16 gServiceMessageSerial;
 
 s32 initServiceRegistry(void) {
-    D_main_801128D0 = NULL;
+    gServiceWorkerList = NULL;
     gServiceWorkerNextId = 0;
-    D_main_801128D8 = 0;
+    gServiceMessageSerial = 0;
     return 1;
 }
 
@@ -19,212 +23,212 @@ s32 returnTrueServiceStub(void) {
     return 1;
 }
 
-OSId registerServiceWorker(u16 arg0, s32 arg1, u8 arg2, void (*arg3)(OSId *)) {
+OSId registerServiceWorker(u16 mesgCount, s32 stackSize, u8 priority, void (*entry)(OSId *)) {
     s32 size;
-    struct D_801128D0_type *w;
-    struct D_801128D0_type *p;
-    u32 *e;
+    struct ServiceWorker *w;
+    struct ServiceWorker *p;
+    u32 *guard;
 
     /* size is built in two steps through t: needed for the target's instruction order */
     {
-        s32 t = ((u32)(arg1 + 0x20) >> 3) * 8;
-        size = arg0 * 4;
+        s32 t = ((u32)(stackSize + 0x20) >> 3) * 8;
+        size = mesgCount * 4;
         t += 0x1F0;
         size += t;
     }
     w = rs_malloc(size, 0x81);
-    w->unk005 = 1;
-    w->threadStackSize = ((u32)(arg1 + 7) >> 3) * 8;
-    w->threadStackPointer = (u32 *)(((u32)((u8 *)w + size - 8) >> 3) * 8);
-    w->mesg = (OSMesg *)((u8 *)w + 0x1F0);
+    w->state = 1;
+    w->stackSize = ((u32)(stackSize + 7) >> 3) * 8;
+    w->stackTop = (u32 *)(((u32)((u8 *)w + size - 8) >> 3) * 8);
+    w->mesgBuf = (OSMesg *)((u8 *)w + 0x1F0);
     w->next = NULL;
-    w->entry = (void (*)(void *))arg3;
-    w->mesgCount = arg0;
-    w->theadId = ++gServiceWorkerNextId;
-    w->threadStackEnd = e = (u32 *)((u8 *)w->threadStackPointer - w->threadStackSize);
-    w->threadPrio = arg2;
-    *e = 0xCDCDCDCD;
-    w->threadStackEnd[1] = 0xCDCDCDCD;
+    w->entry = (void (*)(void *))entry;
+    w->mesgCount = mesgCount;
+    w->threadId = ++gServiceWorkerNextId;
+    w->stackBottom = guard = (u32 *)((u8 *)w->stackTop - w->stackSize);
+    w->threadPrio = priority;
+    *guard = 0xCDCDCDCD;
+    w->stackBottom[1] = 0xCDCDCDCD;
     if (w->mesgCount != 0) {
-        osCreateMesgQueue(&w->mq, w->mesg, w->mesgCount);
+        osCreateMesgQueue(&w->mq, w->mesgBuf, w->mesgCount);
     }
-    osCreateThread(&w->thread, w->theadId, w->entry, w, w->threadStackPointer, w->threadPrio);
-    if (D_main_801128D0 == NULL) {
-        D_main_801128D0 = w;
+    osCreateThread(&w->thread, w->threadId, w->entry, w, w->stackTop, w->threadPrio);
+    if (gServiceWorkerList == NULL) {
+        gServiceWorkerList = w;
     } else {
-        p = D_main_801128D0;
+        p = gServiceWorkerList;
         while (p->next != NULL) {
             p = p->next;
         }
         p->next = w;
     }
-    return w->theadId;
+    return w->threadId;
 }
 
-s32 startServiceWorker(OSId arg0) {
-    struct D_801128D0_type *var_a0;
+s32 startServiceWorker(OSId id) {
+    struct ServiceWorker *w;
 
-    var_a0 = D_main_801128D0;
-    while (var_a0 != NULL) {
-        if (var_a0->theadId == arg0) break;
-        var_a0 = var_a0->next;
+    w = gServiceWorkerList;
+    while (w != NULL) {
+        if (w->threadId == id) break;
+        w = w->next;
     }
-    var_a0->unk005 = 2;
-    osStartThread(&var_a0->thread);
+    w->state = 2;
+    osStartThread(&w->thread);
     return 1;
 }
 
-s32 checkServiceWorkerStackGuard(OSId arg0) {
-    struct D_801128D0_type *var_a0;
+s32 checkServiceWorkerStackGuard(OSId id) {
+    struct ServiceWorker *w;
 
-    var_a0 = D_main_801128D0;
-    while (var_a0 != NULL) {
-        if (var_a0->theadId == arg0) break;
-        var_a0 = var_a0->next;
+    w = gServiceWorkerList;
+    while (w != NULL) {
+        if (w->threadId == id) break;
+        w = w->next;
     }
-    if ((var_a0->threadStackEnd[0] != 0xCDCDCDCD) || (var_a0->threadStackEnd[1] != 0xCDCDCDCD)) {
+    if ((w->stackBottom[0] != 0xCDCDCDCD) || (w->stackBottom[1] != 0xCDCDCDCD)) {
         return 0;
     } else {
         return 1;
     }
 }
 
-s32 peekServiceMessage(OSId arg0) {
-    struct D_801128D0_type *var_a0;
+s32 peekServiceMessage(OSId id) {
+    struct ServiceWorker *w;
 
-    var_a0 = D_main_801128D0;
-    while (var_a0 != NULL) {
-        if (var_a0->theadId == arg0) break;
-        var_a0 = var_a0->next;
+    w = gServiceWorkerList;
+    while (w != NULL) {
+        if (w->threadId == id) break;
+        w = w->next;
     }
-    if (osRecvMesg(&var_a0->mq, var_a0->mesg2, 0) == 0) {
-        osJamMesg(&var_a0->mq, var_a0->mesg2, 0);
+    if (osRecvMesg(&w->mq, w->recvBuf, 0) == 0) {
+        osJamMesg(&w->mq, w->recvBuf, 0);
         return 1;
     } else {
         return 0;
     }
 }
 
-OSMesg tryRecvServiceMessage(OSId arg0) {
-    struct D_801128D0_type *var_s0;
+OSMesg tryRecvServiceMessage(OSId id) {
+    struct ServiceWorker *w;
 
-    var_s0 = D_main_801128D0;
-    while (var_s0 != NULL) {
-        if (var_s0->theadId == arg0) break;
-        var_s0 = var_s0->next;
+    w = gServiceWorkerList;
+    while (w != NULL) {
+        if (w->threadId == id) break;
+        w = w->next;
     }
-    if (osRecvMesg(&var_s0->mq, var_s0->mesg2, 0) != -1) {
-        return var_s0->mesg2[0];
+    if (osRecvMesg(&w->mq, w->recvBuf, 0) != -1) {
+        return w->recvBuf[0];
     } else {
         return NULL;
     }
 }
 
-OSMesg recvServiceMessage(OSId arg0) {
-    struct D_801128D0_type *var_s0;
+OSMesg recvServiceMessage(OSId id) {
+    struct ServiceWorker *w;
 
-    var_s0 = D_main_801128D0;
-    while (var_s0 != NULL) {
-        if (var_s0->theadId == arg0) break;
-        var_s0 = var_s0->next;
+    w = gServiceWorkerList;
+    while (w != NULL) {
+        if (w->threadId == id) break;
+        w = w->next;
     }
-    osRecvMesg(&var_s0->mq, var_s0->mesg2, 1);
-    return var_s0->mesg2[0];
+    osRecvMesg(&w->mq, w->recvBuf, 1);
+    return w->recvBuf[0];
 }
 
-s32 sendServiceMessage(OSId arg0, OSId arg1, struct ServiceMessage *arg2, s32 arg3) {
-    OSMesgQueue *var_a0;
-    s32 var_v0;
-    struct D_801128D0_type *var_a1;
-    struct D_801128D0_type *var_s0;
-    u16 temp_a0;
+s32 sendServiceMessage(OSId from, OSId to, struct ServiceMessage *msg, s32 block) {
+    OSMesgQueue *unusedQueue;
+    s32 unusedRet;
+    struct ServiceWorker *src;
+    struct ServiceWorker *dst;
+    u16 unusedSerial;
 
-    var_s0 = D_main_801128D0;
-    while (var_s0 != NULL) {
-        if (var_s0->theadId == arg1) break;
-        var_s0 = var_s0->next;
+    dst = gServiceWorkerList;
+    while (dst != NULL) {
+        if (dst->threadId == to) break;
+        dst = dst->next;
     }
-    var_a1 = D_main_801128D0;
-    while (var_a1 != NULL) {
-        if (var_a1->theadId == arg0) break;
-        var_a1 = var_a1->next;
+    src = gServiceWorkerList;
+    while (src != NULL) {
+        if (src->threadId == from) break;
+        src = src->next;
     }
-    arg2->unk04 = 0;
-    arg2->unk08 = &var_a1->mq;
-    arg2->unk02 = D_main_801128D8++;
+    msg->sendFlags = 0;
+    msg->replyQueue = &src->mq;
+    msg->serial = gServiceMessageSerial++;
     while (1) {
-        if (osSendMesg(&var_s0->mq, arg2, 0) != -1) break;
-        if (!(arg3 & 1)) return 0;
+        if (osSendMesg(&dst->mq, msg, 0) != -1) break;
+        if (!(block & 1)) return 0;
     }
     return 1;
 }
 
-struct blah {
+struct ServiceStopMessage {
     u32 unk0;
-    u8  unk4;
-    OSMesgQueue * unk8;
+    u8  flags;
+    OSMesgQueue *replyQueue;
 };
 
 // This function appears to be unused, so for matching purposes the argument type
 // is mostly immaterial
 // Howerver, I would assume its type is whatever `gServiceWorkerMesgBuf` is
-s32 signalServiceWorkerStop(struct blah *arg0) {
-    arg0->unk4 |= 0x40;
-    osJamMesg(arg0->unk8, arg0, 1);
+s32 signalServiceWorkerStop(struct ServiceStopMessage *msg) {
+    msg->flags |= 0x40;
+    osJamMesg(msg->replyQueue, msg, 1);
     return 1;
 }
 
-s32 postMessageToServiceWorker(OSId arg0, OSMesg arg1) {
-    struct D_801128D0_type *var_a0;
+s32 postMessageToServiceWorker(OSId id, OSMesg mesg) {
+    struct ServiceWorker *w;
 
-    var_a0 = D_main_801128D0;
-    while (var_a0 != NULL) {
-        if (var_a0->theadId == arg0) break;
-        var_a0 = var_a0->next;
+    w = gServiceWorkerList;
+    while (w != NULL) {
+        if (w->threadId == id) break;
+        w = w->next;
     }
-    osSendMesg(&var_a0->mq, arg1, 1);
+    osSendMesg(&w->mq, mesg, 1);
     return 1;
 }
 
-s32 unregisterServiceWorker(OSId arg0) {
-    struct D_801128D0_type *var_s0;
-    struct D_801128D0_type *var_s1;
+s32 unregisterServiceWorker(OSId id) {
+    struct ServiceWorker *w;
+    struct ServiceWorker *prev;
 
-    var_s0 = D_main_801128D0;
-    var_s1 = var_s0;
-    while (var_s0 != NULL) {
-        if (var_s0->theadId == arg0) break;
-        var_s1 = var_s0;
-        var_s0 = var_s0->next;
+    w = gServiceWorkerList;
+    prev = w;
+    while (w != NULL) {
+        if (w->threadId == id) break;
+        prev = w;
+        w = w->next;
     }
-    var_s0->unk005 = 0;
-    osDestroyThread(&var_s0->thread);
-    if (var_s0 == D_main_801128D0) {
-        D_main_801128D0 = var_s0->next;
+    w->state = 0;
+    osDestroyThread(&w->thread);
+    if (w == gServiceWorkerList) {
+        gServiceWorkerList = w->next;
     } else {
-        var_s1->next = var_s0->next;
+        prev->next = w->next;
     }
-    rs_free(var_s0);
+    rs_free(w);
     return 1;
 }
 
 s32 sendServiceMessageAwaitReply(OSId from, OSId to, struct ServiceMessage *msg, s32 block) {
-    struct D_801128D0_type *dst;
-    struct D_801128D0_type *src;
+    struct ServiceWorker *dst;
+    struct ServiceWorker *src;
 
-    dst = D_main_801128D0;
+    dst = gServiceWorkerList;
     while (dst != NULL) {
-        if (dst->theadId == to) break;
+        if (dst->threadId == to) break;
         dst = dst->next;
     }
-    src = D_main_801128D0;
+    src = gServiceWorkerList;
     while (src != NULL) {
-        if (src->theadId == from) break;
+        if (src->threadId == from) break;
         src = src->next;
     }
-    msg->unk04 = 0x80;
-    msg->unk08 = &src->mq;
-    msg->unk02 = D_main_801128D8++;
+    msg->sendFlags = 0x80;
+    msg->replyQueue = &src->mq;
+    msg->serial = gServiceMessageSerial++;
 loop_send:
     if (osSendMesg(&dst->mq, msg, 0) == -1) {
         if (block & 1) {
@@ -233,23 +237,23 @@ loop_send:
         return 0;
     }
     while (1) {
-        osRecvMesg(&src->mq, src->mesg2, 1);
-        if (((struct ServiceMessage *)src->mesg2[0])->unk02 == msg->unk02) break;
-        osSendMesg(&src->mq, src->mesg2, 1);
+        osRecvMesg(&src->mq, src->recvBuf, 1);
+        if (((struct ServiceMessage *)src->recvBuf[0])->serial == msg->serial) break;
+        osSendMesg(&src->mq, src->recvBuf, 1);
     }
     return 1;
 }
 
-s32 setServiceWorkerPriority(OSId arg0, u8 arg1) {
-    struct D_801128D0_type *var_a0;
+s32 setServiceWorkerPriority(OSId id, u8 priority) {
+    struct ServiceWorker *w;
 
-    var_a0 = D_main_801128D0;
-    while (var_a0 != NULL) {
-        if (var_a0->theadId == arg0) break;
-        var_a0 = var_a0->next;
+    w = gServiceWorkerList;
+    while (w != NULL) {
+        if (w->threadId == id) break;
+        w = w->next;
     }
-    var_a0->threadPrio = arg1;
-    osSetThreadPri(&var_a0->thread, arg1);
+    w->threadPrio = priority;
+    osSetThreadPri(&w->thread, priority);
     return 1;
 }
 
@@ -258,34 +262,34 @@ s32 yieldThreadRet1(OSId unused) {
     return 1;
 }
 
-s32 stopServiceWorker(OSId arg0) {
-    struct D_801128D0_type *var_a0;
+s32 stopServiceWorker(OSId id) {
+    struct ServiceWorker *w;
 
-    var_a0 = D_main_801128D0;
-    while (var_a0 != NULL) {
-        if (var_a0->theadId == arg0) break;
-        var_a0 = var_a0->next;
+    w = gServiceWorkerList;
+    while (w != NULL) {
+        if (w->threadId == id) break;
+        w = w->next;
     }
-    var_a0->unk005 = 4;
-    osStopThread(&var_a0->thread);
+    w->state = 4;
+    osStopThread(&w->thread);
     return 1;
 }
 
-s32 restartServiceWorker(OSId arg0) {
-    struct D_801128D0_type *var_a0;
+s32 restartServiceWorker(OSId id) {
+    struct ServiceWorker *w;
 
-    var_a0 = D_main_801128D0;
-    while (var_a0 != NULL) {
-        if (var_a0->theadId == arg0) break;
-        var_a0 = var_a0->next;
+    w = gServiceWorkerList;
+    while (w != NULL) {
+        if (w->threadId == id) break;
+        w = w->next;
     }
-    var_a0->unk005 = 2;
-    osStartThread(&var_a0->thread);
+    w->state = 2;
+    osStartThread(&w->thread);
     return 1;
 }
 
-u32 getServiceMessagePayload(struct ServiceMessage *arg0) {
-    return arg0->result;
+u32 getServiceMessagePayload(struct ServiceMessage *msg) {
+    return msg->result;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/service_workers", fake_func_80007378);

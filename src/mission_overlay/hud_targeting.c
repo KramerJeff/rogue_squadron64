@@ -783,7 +783,7 @@ struct HudFloat2 {
 
 extern struct HudByte2 lockMarkerPixelAnchors[];
 extern struct HudFloat2 lockMarkerOffsets[];
-u8 isCameraTransitionIdle(void);
+u8 isTowCableDetached(void);
 f32 cosf(f32);
 f32 sinf(f32);
 
@@ -830,7 +830,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         return;
     }
     h = (struct HudInstance *)&gTargetingHuds[idx];
-    if (h->crosshairOnOff && getPlayerVehicleId(0) == CRAFT_SNOWSPEEDER && !isCameraTransitionIdle()) {
+    if (h->crosshairOnOff && getPlayerVehicleId(0) == CRAFT_SNOWSPEEDER && !isTowCableDetached()) {
         return;
     }
     scaleX = (f32)(*cam)->width / 320.0f;

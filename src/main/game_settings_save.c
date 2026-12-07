@@ -71,10 +71,10 @@ void resetSettingsClearSaveAndReload(void);
 s32 loadSaveDataIfNotLoaded(void);
 
 extern u8 D_main_bss_8013A5B1;
-extern u8 D_main_bss_80130B38;
+extern u8 gEndingCutsceneActive;
 extern u8 gCinematicActive;
 extern u8 gMenuOverlayActive;
-extern u8 D_main_bss_80130BA0;
+extern u8 gCutsceneIsExtro;
 extern s32 gDataManifestSlot;
 
 void runIdleFramesAndLoadSaveData(void) {
@@ -124,8 +124,8 @@ void runIdleFramesAndLoadSaveData(void) {
     freeManifestSegmentAssets(gDataManifestSlot);
     gMenuOverlayActive = 0;
     gCinematicActive = 0;
-    D_main_bss_80130BA0 = 0;
-    D_main_bss_80130B38 = 0;
+    gCutsceneIsExtro = 0;
+    gEndingCutsceneActive = 0;
     gMissionState.unk20 = 1;
     gMissionState.unk21 = 0;
     do {

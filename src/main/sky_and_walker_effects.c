@@ -108,7 +108,7 @@ struct SkyNpc {
     struct SkyState *walker;
 };
 
-extern u8 D_main_bss_80130B38;
+extern u8 gEndingCutsceneActive;
 
 void *rs_malloc(u32, u16);
 void rs_free(void *);
@@ -531,8 +531,8 @@ void loadSkyHorizonHob(struct SkyState *walker) {
                 hf->stuffed_data = 0x090C5000;
                 hf->material = 0;
                 hf->flags |= 0x80;
-                hf->colors[0] = D_main_bss_80136E18;
-                hf->colors[1] = D_main_bss_80136E18;
+                hf->colors[0] = gLevelClearColor;
+                hf->colors[1] = gLevelClearColor;
                 hf->colors[2] = color;
                 hf->colors[3] = color;
                 hf->indices[0] = j * 4 + 3;
@@ -661,8 +661,8 @@ void addSkyHorizonScreenRects(struct SkyDrawCtx *ctx, struct SkyState *walker, f
     s32 xa;
     s32 xb;
 
-    marginY = (u16)(getBootConfigField14() / 30);
-    marginX = (u16)(getBootConfigField12() / 20);
+    marginY = (u16)(getScreenHeight() / 30);
+    marginX = (u16)(getScreenWidth() / 20);
     /* f1: radius, then half the field of view; f2: horizontal length, then the cotangent */
     f1 = sqrtfAsm(walker->meshMaxX * walker->meshMaxX + walker->meshMaxY * walker->meshMaxY) * walker->scale;
     dir[0] = view[3];
@@ -905,7 +905,7 @@ s32 skyNpcHandler(struct SkyNpc *npc, u16 action, u8 **args) {
             if (i == 0x13) {
                 i = 0;
             }
-            if (D_main_bss_80130B38 != 0) {
+            if (gEndingCutsceneActive != 0) {
                 i = 0x11;
             }
         }
@@ -927,7 +927,7 @@ s32 skyNpcHandler(struct SkyNpc *npc, u16 action, u8 **args) {
         load_hmt_and_hob(path, 0, isCraftAvailableByIdx(0) != 0 ? 2 : 0, 0);
         walker->mesh = (u8 *)instantiateHobObjectByName("sky");
         loadSkyHorizonHob(walker);
-        if (gCinematicActive != 0 && D_main_bss_80130B38 != 0) {
+        if (gCinematicActive != 0 && gEndingCutsceneActive != 0) {
             walker->horizonY = 7.0f;
             walker->pitchDivisor = 1.5f;
         } else {

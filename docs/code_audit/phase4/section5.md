@@ -10,7 +10,7 @@ in the repository.
 |---|---|
 | [s5threads](#p2a-and-p5c-s5threads) | P2a (`freeTerrainTextureCache`, `shutdownBackdropDecodeWorker`), P5c (`tickSpeechSubsystem`) |
 | [s5nulls](#p3b-and-p14-s5nulls) | P3b (`applyMeshDLPatches`), P14 (`spawnChildNpcWithTransform`) |
-| [s5cuts](#p6b-s5cuts) | P6b (`cutsceneDispatchSlotsByFlag`) |
+| [s5cuts](#p6b-s5cuts) | P6b (`buildCutsceneSceneGraph`) |
 | [s5data](#p9-p12-p13-p15-s5data) | P9, P12, P13, P15 |
 | [s5slots](#p10-stale-npc-slot-ids-with-p8-d2-3-and-p8-d2-5-s5slots) | P10, P8-D2-3, P8-D2-5 |
 | [s5assets](#p11-spawn-reads-that-depend-on-asset-data-s5assets) | P11 |
@@ -55,13 +55,13 @@ flight?
 `freeTerrainTextureCache` has one caller, `teardownLevelTerrain` (`terrain_grid_raster.c`, under
 `gCurrentLevel != 10`). That function has two callers:
 
-1. `endMissionCleanup` (`mission_flow.c:823`). It runs after `func_mission_overlay_800FA6A4` (the mission loop)
+1. `endMissionCleanup` (`mission_flow.c:823`). It runs after `runMissionLoop` (the mission loop)
    returns. The loop's last frame sends HUD requests during its render dispatch, then calls `submitGfxFrame`. The
    loop then exits and calls `bufferArbiterProducerScanWait()` (`mission_flow.c:477`). In `endMissionCleanup`,
    `freeTxtFile` makes one synchronous `teardownAssetDma` before the teardown; `silenceAndFreeSndData` is a spin and
    does not block.
 2. `cinematicShutdownAudioAndAssets` (`cutscene_player.c:3640`). The cutscene loop also loads grid cells and
-   renders each frame, then calls `bufferArbiterProducerScanWait()` (`:353`), `cinematicDeactivator`,
+   renders each frame, then calls `bufferArbiterProducerScanWait()` (`:353`), `removeCutsceneFadeOut`,
    `silenceAndFreeSndData` (spin), and then the teardown.
 
 #### Why it is not reached
@@ -160,7 +160,7 @@ that means the **single** stream slot `gSpeechSlots[0].unk0` is not 0: state 1 (
   due (`gSpeechQueueTimer <= 0`), the very next game tick tries to enqueue. The next tick is 2-3 retraces later
   at 20-30 fps, and the slot is still in state 3.
 - **A stop like that happens before the next clip is queued:**
-  - `fadeOutSpeechAndLockQueue`, reached through `setHudEnableBit4` / `setHudEnableBit8` (`objective_tracking.c:349,
+  - `fadeOutSpeechAndLockQueue`, reached through `requestMissionFailed` / `requestMissionComplete` (`objective_tracking.c:349,
     356`) and `fadeOutSpeechForDatItem` (`dat_item_helpers.c:218`). It resets the queue, sets `C8C = 1` (only
     0x40-flagged clips are accepted after that) and `C7C = 1.0`. `tickSpeechSubsystem` then fades the voice over
     0.5 s and stops it at `:383`.
@@ -171,7 +171,7 @@ that means the **single** stream slot `gSpeechSlots[0].unk0` is not 0: state 1 (
   when `C8F == 0 && (flags & 6)`. A 0.5 s wait (about 30 retraces) lets the slot free, so no failure. `C8F` is
   already 1 while any ducking line (flags 2, 3 or `0x43`) is waiting or playing: it is set at `:362` and cleared
   only 0.25 s after the queue empties and the voice ends (`:372-377`). So the failing case is: an objective or
-  ducking line is still playing 0.5 s after a level script calls `setHudEnableBit4/8` and then queues a
+  ducking line is still playing 0.5 s after a level script calls `requestMissionFailed/8` and then queues a
   `playObjectiveVoiceLine1` (`0x43`, delay 0) or a `playObjectiveVoiceLine2(..., 0.0f)` (`0x43`).
 
   Shipped sites with that exact pattern include:
@@ -209,7 +209,7 @@ that means the **single** stream slot `gSpeechSlots[0].unk0` is not 0: state 1 (
 #### Verdict: **Original game bug, reached**
 
 It is reached when an objective (ducking) voice line is still playing when a level script calls
-`setHudEnableBit4/8` and queues a zero-delay objective line (`lv_4.c:73-74` and the other sites above). The fade
+`requestMissionFailed/8` and queues a zero-delay objective line (`lv_4.c:73-74` and the other sites above). The fade
 stops the old voice with the slot left in state 3 for 5 retraces. The next tick's `enqueueSpeechClip` fails, the
 new line is not played, and its subtitle is keyed to handle 0, the bss word at 0x80139B7C, so it never starts.
 
@@ -302,7 +302,7 @@ So `processSceneNode`'s `lod->flags & 0x40000000` test is never true in the ship
 list is ever drawn by `renderLitMeshFaceGroup`.
 
 **The meshes `renderLitMeshFaceGroup` does draw.** There are exactly four sprite meshes with bit 30, all stored as
-the literal `0x49000000` with `unk08` (the lod pointer) set to 0: `D_cinematic_overlay_800B0A50`
+the literal `0x49000000` with `unk08` (the lod pointer) set to 0: `gCutsceneRootMesh`
 (`cutscene_player.c:624`), `D_menu_overlay_800CFE90` (`menu_screens.c:6565`), the per-NPC `s->mesh` of the
 particle handler at `explosion_effects.c:1095-1098`, and `cam->unkE8` in `mission_flow.c:411` (`unkF4` is its
 `unk0C`). The two globals are rewritten to `0x49000000` every time they are set up; nothing else writes `unk0C` of
@@ -372,11 +372,11 @@ caller above.
 
 ## P6b (s5cuts)
 
-### P6b: `cutsceneDispatchSlotsByFlag`, `src/cinematic_overlay/cutscene_player.c`
+### P6b: `buildCutsceneSceneGraph`, `src/cinematic_overlay/cutscene_player.c`
 
 #### Question
 
-Each frame `cutsceneDispatchSlotsByFlag` rebuilds the cutscene scene tree. The reset loop clears the node of every
+Each frame `buildCutsceneSceneGraph` rebuilds the cutscene scene tree. The reset loop clears the node of every
 entry: for a 0x80 (hob) entry it clears `prev`/`next`/`parent` of `HOB_NODE(i)` (`unk050 + 0xC`), for any other
 entry all four words of `ENTRY_NODE(i)` (`gCutsceneEntries[i].unk004..unk010`). The link loop then attaches each
 entry whose parent field (`flags & 0x3F`) is not 0x3F with
@@ -451,7 +451,7 @@ no bound. `idx` is `objectiveSpeechIdx`, always 0-3 (set to 0, then `(idx + 1) %
 
 Every reference is in C (no function in `asm/nonmatchings` names it). Two writers:
 
-- `func_mission_overlay_800FA250` (`mission_flow.c:164`), the mission init: `gCurrentLevel = gGameSettings.currentLevel`.
+- `initMission` (`mission_flow.c:164`), the mission init: `gCurrentLevel = gGameSettings.currentLevel`.
   `main_game_loop.c` calls it on both paths that start a mission (the normal path and the AT-ST cheat path).
 - `cinematicLoopBody` (`cutscene_player.c:191`). The cinematic overlay shares vram with the mission overlay, so this
   cannot run while the pause HUD runs, and the mission init overwrites it anyway.
@@ -721,7 +721,7 @@ dead. Suggested comment at the `struct ProbeQueryMsg q;` in `findProbeNpcHit`:
 `spawnParticleEmitter` / `spawnNpcOfType(particleEmitterNpcHandler, ...)` in the same call
 (`debris_npcs.c:107`, `explosion_effects.c:496/550/604/681/1785`, `textured_effect_npcs.c:1452/1493`,
 `npc_train_car.c:1171-1185`, `npc_wingman.c:506/532/557`, `cutscene_player.c:2882`), or through an anchor that is
-re-checked every frame (`tickCutsceneNpcSlots`: `getNextNpcIndexInChain(unk0B8)` then `setEmitterPosition`;
+re-checked every frame (`updateCutsceneEntryEmitters`: `getNextNpcIndexInChain(unk0B8)` then `setEmitterPosition`;
 the anchor holds only the burst). `resolveNpcContextByIndex` has no callers. The other direction (a stale trail id
 naming a burst) needs the trail to be evicted (see P10); the burst would only store its state pointer into
 `tmpl.unk00`, a per-frame stack template (0x8004045C), which is harmless.

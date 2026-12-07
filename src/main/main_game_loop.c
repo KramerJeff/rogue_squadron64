@@ -1,3 +1,7 @@
+// The game's outer loop (mainGameLoop, the main-loop service worker): title and menus in the menu overlay,
+// cinematics in the cinematic overlay, and each mission in the mission overlay (applyVideoConfig, initMission,
+// runMissionLoop, endMissionCleanup). After a mission it switches on gMissionState.missionResult:
+// 0 quit from the pause menu, 1 complete, 2 failed, 3 game over, 4/5 demo ended.
 #include "common.h"
 #include "common_variables.h"
 
@@ -26,32 +30,32 @@
 #include "main/boot_threads.h"
 
 // Interim BSS externs
-extern u8 D_main_bss_80137CE0;
+extern u8 gMissionFirstAttempt;
 
-void mainGameLoop(s32 *arg0) {
+void mainGameLoop(s32 *self) {
     u8 i;
-    u8 prevMaxLevel;
-    u32 lvl;
-    s32 mode;
-    u32 flags;
-    struct game_config_0x10 *boot;
+    u8 prevMaxUnlockedLevel;
+    u32 menuArg;
+    s32 menuMode;
+    u32 settingsFlags;
+    struct game_config_0x10 *videoMode;
     struct GameSettings *gs;
     struct MissionState *ms;
     s32 m20;
     s32 m800;
 
-    gMainLoopWorkerId = *arg0;
+    gMainLoopWorkerId = *self;
     setProfilerBarsEnabled(0);
     bindControllerPadBuffer(1, gPolledControllerPads);
     initFonts();
     setRngSeed(1);
     loadOverlay(1);
     runIdleFramesAndLoadSaveData();
-    D_main_bss_8013805C = gHudHighResVariant = gGameSettings.unlockAndSettingsFlags[1] % 2;
+    gHighResTextureVariant = gHudHighResVariant = gGameSettings.unlockAndSettingsFlags[1] % 2;
     for (;;) {
         ms = &gMissionState;
         gs = &gGameSettings;
-        boot = &gBootConfig.videoMode;
+        videoMode = &gBootConfig.videoMode;
         m20 = ~0x20;
         gs->unlockAndSettingsFlags[1] &= m20;
         gs->unlockAndSettingsFlags[1] &= ~0x200;
@@ -66,22 +70,22 @@ void mainGameLoop(s32 *arg0) {
                 setUnlockBitAndPersist(5);
             }
         }
-        if (ms->unk21 == 0 && ms->unk4 != 5 && ms->unk4 != 3) {
+        if (ms->unk21 == 0 && ms->missionResult != 5 && ms->missionResult != 3) {
             loadOverlay(2);
             cinematicLoopBody(0x13, 2, 0);
         }
     menuLoop:
-        lvl = (ms->unk22 != 0) * 4;
+        menuArg = (ms->unk22 != 0) * 4;
         loadOverlay(1);
-        mode = 1;
-        if (ms->unk21 != mode) {
-            mode = 2;
+        menuMode = 1;
+        if (ms->unk21 != menuMode) {
+            menuMode = 2;
         }
-        menuOverlayInit(gs, mode, lvl);
-        flags = gs->unlockAndSettingsFlags[1];
-        D_main_bss_8013805C = gHudHighResVariant = flags & 1;
-        if (flags & 0x400) {
-            gs->unlockAndSettingsFlags[1] = flags & ~0x800;
+        menuOverlayInit(gs, menuMode, menuArg);
+        settingsFlags = gs->unlockAndSettingsFlags[1];
+        gHighResTextureVariant = gHudHighResVariant = settingsFlags & 1;
+        if (settingsFlags & 0x400) {
+            gs->unlockAndSettingsFlags[1] = settingsFlags & ~0x800;
             loadOverlay(2);
             for (i = 0; i < 0x10; i++) {
                 gs->vehicleId = dDefaultCraftForLevel[i];
@@ -108,7 +112,7 @@ void mainGameLoop(s32 *arg0) {
         continue;
     idleCycle:
         m800 = ~0x800;
-        gs->unlockAndSettingsFlags[1] = flags & m800 & m20;
+        gs->unlockAndSettingsFlags[1] = settingsFlags & m800 & m20;
         ms->unk21 = 0;
         cycleIdleDemoId();
         goto menuLoop;
@@ -124,43 +128,44 @@ void mainGameLoop(s32 *arg0) {
                 gMissionState.numLives[0] = one;
             }
             applyLevelScreenAndCameraSettings();
-            runVideoFrameTick(boot, (void *)((u8 *)boot + 0x1C), (void *)((u8 *)boot + 0xC));
+            applyVideoConfig(videoMode, (void *)((u8 *)videoMode + 0x1C), (void *)((u8 *)videoMode + 0xC));
             gDataManifestSlot = loadDataBlockManifest("data");
-            func_mission_overlay_800FA250();
-            func_mission_overlay_800FA6A4();
+            initMission();
+            runMissionLoop();
             endMissionCleanup();
             freeManifestSegmentAssets(gDataManifestSlot);
             ms->unk21 = 0;
             gGameSettings.currentLevel = 0;
             goto menuLoop;
         }
-        D_main_bss_80137CE0 = 1;
+        gMissionFirstAttempt = 1;
         for (;;) {
             if (!(gs->unlockAndSettingsFlags[1] & 0x100)) {
                 loadOverlay(2);
                 cinematicLoopBody(gGameSettings.currentLevel, 0, 0);
-                flags = gs->unlockAndSettingsFlags[1];
-                if ((flags & 0x820) == 0x820) {
+                settingsFlags = gs->unlockAndSettingsFlags[1];
+                if ((settingsFlags & 0x820) == 0x820) {
                     goto idleCycle;
                 }
             }
             loadOverlay(0);
             saveSettingsForDemoMission();
             applyLevelScreenAndCameraSettings();
-            runVideoFrameTick(boot, (void *)((u8 *)boot + 0x1C), (void *)((u8 *)boot + 0xC));
+            applyVideoConfig(videoMode, (void *)((u8 *)videoMode + 0x1C), (void *)((u8 *)videoMode + 0xC));
             gDataManifestSlot = loadDataBlockManifest("data");
-            func_mission_overlay_800FA250();
-            func_mission_overlay_800FA6A4();
+            initMission();
+            runMissionLoop();
             endMissionCleanup();
             freeManifestSegmentAssets(gDataManifestSlot);
-            if (ms->unk4 != 4 && ms->unk4 != 5 && ms->unk4 != 1) {
+            if (ms->missionResult != 4 && ms->missionResult != 5 && ms->missionResult != 1) {
                 syncMissionUnlockBitsToSettings();
             }
-            switch (ms->unk4) {
+            // the mission result: 1 complete, 2 failed (retry), 0 quit, 3 game over, 4/5 demo ended
+            switch (ms->missionResult) {
             case 1:
                 loadOverlay(2);
                 cinematicLoopBody(gGameSettings.currentLevel, 1, 0);
-                prevMaxLevel = ms->maxUnlockedLevel;
+                prevMaxUnlockedLevel = ms->maxUnlockedLevel;
                 initializeNumLives();
                 {
                     s32 n = gGameSettings.currentLevel + 1;
@@ -173,7 +178,7 @@ void mainGameLoop(s32 *arg0) {
                 loadOverlay(1);
                 menuOverlayInit(gs, 3, 0);
                 if (gGameSettings.currentLevel < 0x10) {
-                    if ((gGameSettings.currentLevel == 0xF && prevMaxLevel < 0x10) || ms->anyExtraLevelsUnlocked != 0) {
+                    if ((gGameSettings.currentLevel == 0xF && prevMaxUnlockedLevel < 0x10) || ms->anyExtraLevelsUnlocked != 0) {
                         loadOverlay(2);
                         {
                             // Integer address arithmetic, needed to match: medals = gMissionState.medalPerLevel.
@@ -181,20 +186,20 @@ void mainGameLoop(s32 *arg0) {
                             // that to a single-set, single-use pseudo), so it is hoisted after the jump table.
                             u8 *medals = (u8 *)&gMissionState;
                             medals += 0xC;
-                            dispatchCinematicFromMainLoop(medals, 0);
+                            playEndingCutscene(medals, 0);
                         }
                         loadOverlay(1);
                         menuOverlayInit(&gGameSettings, 8, 0);
                         ms->unk22 = 1;
                         ms->unk21 = 0;
-                        ms->unk4 = 3;
+                        ms->missionResult = 3;
                     } else {
                         gGameSettings.currentLevel = gGameSettings.currentLevel + 1;
                     }
                 }
                 goto nextOuter;
             case 2:
-                D_main_bss_80137CE0 = 0;
+                gMissionFirstAttempt = 0;
                 if ((s8)--gMissionState.numLives[0] > 0) {
                     loadOverlay(1);
                     menuOverlayInit(&gGameSettings, 3, 1);
@@ -208,7 +213,7 @@ void mainGameLoop(s32 *arg0) {
             case 3:
             case3:
                 ms->unk21 = 0;
-                ms->unk4 = 3;
+                ms->missionResult = 3;
                 loadOverlay(1);
                 menuOverlayInit(&gGameSettings, 3, 3);
                 ms->unk22 = 1;

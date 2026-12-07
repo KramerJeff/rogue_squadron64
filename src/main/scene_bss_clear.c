@@ -16,10 +16,10 @@ void addOverlayGapToHeap(u8 overlay) {
 
     if (overlay == 2) {
         start = D_800B1EF0;
-        size = (u8 *)D_main_bss_8010D200 - start;
+        size = (u8 *)gBootHeapFixedRegion - start;
     } else if (overlay == 1) {
         start = D_800D03E0;
-        size = (u8 *)D_main_bss_8010D200 - start;
+        size = (u8 *)gBootHeapFixedRegion - start;
     }
     setOverlayGapHeap((struct heapBlockHeader *)start, size);
 }

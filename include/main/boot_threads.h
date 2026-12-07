@@ -11,6 +11,6 @@ void idle_thread_handle(void);
 struct game_config_0x10;
 struct game_config_0x2C;
 struct game_config_0x1C;
-s32  runVideoFrameTick(struct game_config_0x10 *, struct game_config_0x2C *, struct game_config_0x1C *);
+s32  applyVideoConfig(struct game_config_0x10 *, struct game_config_0x2C *, struct game_config_0x1C *);
 
 #endif

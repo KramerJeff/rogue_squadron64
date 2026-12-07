@@ -1434,3 +1434,14 @@ fields. The commit message of each wave lists its global renames.
   Controller Pak and is never selected. Lesson: names the linker map does not have (bytes inside a sized data
   symbol listed in `undefined_syms_auto.txt`, C statics) are renamed by hand; stage `undefined_syms_auto.txt`
   before the post-split `git checkout` so the restore keeps the edit.
+- **Wave 7, cinematics, mission flow, objectives** (31 files, 5 workers). 431 globals and functions from phase 1,
+  23 wrong function names from phase 2, and the fields of `LevelObjectiveScript` (was `D_8010A450_type`,
+  `handlePlayerRespawn`), `MissionState.missionResult`, `ServiceMessage`, the rest of the boot config and the
+  service worker record (`ServiceWorker`). Level scripts use `lvN_` functions and `gLv<N>` globals (two of three
+  level workers chose the level index, and `gLvK` keeps level globals apart from the AT-ST NPC's `gAtSt*`); every
+  level's slot-1 function is `lvN_handlePlayerRespawn`. 207 stale symbol-file entries for mission-overlay addresses
+  without a `segment:` attribute (never applied) were deleted. Finds: `cinematic_camera.c` is the snowspeeder tow
+  cable, cutscene "action slots" are the X-wing wing moves, the level 3 special cutscene is the ending with the
+  medal tier and level 0x13 type 2 the boot logos, and mission flow runs from event-request bits
+  (`gMissionEventRequests`) and a mode (`gMissionMode`). Lesson: splat does not apply symbol names in the
+  hand-written entry segment, so `func_entry_80000400`/`8000040C` keep theirs.

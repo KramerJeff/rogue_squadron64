@@ -108,7 +108,7 @@ typedef union {
 #define VI_FLDREGS_HALVES (sizeof(OSViFieldRegs) / 2)
 
 extern u8          gVideoThreadStack[0x2000]; // video thread stack
-extern s32         D_main_bss_801163D8[9];      // framebuffer partition addresses (partitionFramebufferMemory)
+extern s32         gVideoBufferAddresses[9];      // framebuffer partition addresses (partitionFramebufferMemory)
 extern OSMesgQueue gSpSchedMesgQueue;
 extern u8         *gTlutArenaLow;
 extern u8         *gTextureArenaNext;

@@ -129,7 +129,7 @@ was stopped once the hand fix matched).
   `UnkMaterialTextureEffectSlot.pad10[4]` is now `name[4]` (the 3-letter account name and NUL); nothing else in
   the file used `pad10` of this struct.
 - `computeScaledEnvMapUvs` (223): MATCH as written. It is the same source as
-  `transformAndNormalizeDirectionByMatrix` in `cinematic_overlay/cutscene_player.c`; that function, its `EnvMapMesh` /
+  `computeEnvMapReflectionUvs` in `cinematic_overlay/cutscene_player.c`; that function, its `EnvMapMesh` /
   `EnvMapGroupList` structs and the two cache arrays (here `gMedalNormalCacheIds` u16[64] and
   `gMedalNormalCache` Vec3f[64]) were copied with the names changed.
 - `crossfadeMenuTitle` (221): MATCH. `arg0` is `struct UnkMenuView *` (`unkA4` fade value,
@@ -147,7 +147,7 @@ was stopped once the hand fix matched).
 New in the file: `UnkMenuSceneLight`, `EnvMapGroupList`, `EnvMapMesh` (copies of the cinematic_overlay ones),
 externs `gMedalNormalCacheIds` / `800CFB10`, a forward prototype of `computeScaledEnvMapUvs`, and the
 `setFalconLabelPair` inline. Nothing outside the file needs to change. Possible clean-up for the orchestrator:
-`computeScaledEnvMapUvs` and `cinematic_overlay`'s `transformAndNormalizeDirectionByMatrix` are one function
+`computeScaledEnvMapUvs` and `cinematic_overlay`'s `computeEnvMapReflectionUvs` are one function
 compiled into two overlays, so their structs could live in a shared header.
 
 Note for the orchestrator: the session scratchpad directory is shared between workers. A helper script I wrote
@@ -202,7 +202,7 @@ decides where the statement goes in the source. It is not always "right after th
   - an inline helper for the matrix block;
   - `do { } while (0)` around the matrix calls.
   A small test showed that gcc 2.8.1 hoists even a conditionally set user variable.
-- `drawConcertHallBackdropCraft` (369): the backdrop craft preview. The header part is the same as `initCinematicDispatchSlots`
+- `drawConcertHallBackdropCraft` (369): the backdrop craft preview. The header part is the same as `initCutsceneRenderMsg`
   in `cinematic_overlay/cutscene_player.c`; local copies of its structs are `MenuDispatchCtx` and `MenuListNode`.
   `struct UnkMenuBackdropState` is now typed and moved up: `unk4/unk8/unkC` f32, `unk10` object, `unk14` anim state,
   `unk18` DAT node. `UnkMenuBackdropAsset` is `{path, name, scale, yoff}`, and `initMenuBackdropAndPickRandom` now

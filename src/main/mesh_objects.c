@@ -107,7 +107,7 @@ void decrypt_ns_hmt(u8 *, s32, u32);
 void processMeshTreeExcludingList(struct meshdef0 *node, struct UnkMeshExcludeEntry *excl);
 extern s32 gDataManifestSlot;
 extern OSId gMainLoopWorkerId;
-extern s16 D_main_bss_8013805C;
+extern s16 gHighResTextureVariant;
 extern u32 gGameSettingsNabooStarfighterCheatHash;
 
 void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
@@ -136,7 +136,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     s32 lod;
 
     tex = NULL;
-    variant = D_main_bss_8013805C;
+    variant = gHighResTextureVariant;
     copyMode = flags & 1;
     sprintf(path, "%s_HMT", name);
     if (variant > 0) {

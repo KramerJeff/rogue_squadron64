@@ -86,7 +86,7 @@ register swap about 30 minutes (one `-dg -dl` RTL dump to read the allocation pr
 - Case 1's largest-axis test is `if (scale[1] > scale[0])` (loads scale[1] first), then `scale[2] < scale[1]`,
   `else if (scale[0] < scale[2])`, `else s = scale[0]`.
 - `u8 spawned` in the hit block (the target's `andi s0,0xFF`), `(u8)attachDebrisModelVariant(..)` in message 5 (the
-  target truncates the return value), `u8 r` for the applyNamedEffectParameterDefault / health test in message 1.
+  target truncates the return value), `u8 r` for the getCutsceneDestroyedModel / health test in message 1.
 - The hit-kind switch: case 12 first, then 10/11/13/14, then `default` falling into an explicit `case 8: case 9:
   break;` (needed for the 8..14 table).
 - Debris count: `n = (s16)((s16)rand() % 3) + 4; n *= f;`; the c clamp is a nested ternary; the burst's
@@ -105,7 +105,7 @@ register swap about 30 minutes (one `-dg -dl` RTL dump to read the allocation pr
   worked around with a `(u8)` cast). `updateDestructionDebrisNpc` has no header prototype (main/dat_npc_setup.c declares
   `s32 updateDestructionDebrisNpc();`); it could be `s32 updateDestructionDebrisNpc(struct D_80130BB8_type *, u16,
   union DebrisMsg *)` or take `void *` with the union kept local.
-- Local prototypes: `applyNamedEffectParameterDefault(char *, char *, s32, u8)` (matches its definition in
+- Local prototypes: `getCutsceneDestroyedModel(char *, char *, s32, u8)` (matches its definition in
   cinematic_overlay/cutscene_player.c) and `transformMeshPartIntoWorld(u8 *, void *)` (matches main/object_collision.c); neither has a
   header. `D_main_bss_8013957C` is its own splat symbol (element 14 of `gNpcCategoryHeads`), declared locally as
   `extern u16`.

@@ -11,7 +11,7 @@ Matched `loadExplosionTextures` (119) and `ionExplosionNpcHandler` (291).
 - `loadExplosionTextures` stores byte 3 of each palette entry before byte 2 (through the temporary `t`).
 - The strings now come from the compiler.
 - `randomlyScaledEffectNpcHandler` (156) and `smokePuffNpcHandler` (192) now match. Types moved to the top of the file; `ColorFxCtx` gained `f1C`. Both use `ScaledEffectParams` / `MinimalEffectParams` argument structs.
-- Matching tricks: (1) `u16 *tb = (u16 *)D_main_bss_80139870;` local pointer for the texture table lookup. (2) In `randomlyScaledEffectNpcHandler` the `D_main_bss_80130B63` flag is read through `((struct ExpansionFlagView *)&D_main_bss_80130B63)->flag`: a struct member access is MEM_IN_STRUCT, so the load is not hoisted above the preceding `sh` store through the NPC context (a plain u8 global got hoisted, score 6). (3) In `smokePuffNpcHandler` case 3 the `* 512.0f` statement comes before the two `* 1.1f` ones so the rodata order matches.
+- Matching tricks: (1) `u16 *tb = (u16 *)gExplosionTextures;` local pointer for the texture table lookup. (2) In `randomlyScaledEffectNpcHandler` the `D_main_bss_80130B63` flag is read through `((struct ExpansionFlagView *)&D_main_bss_80130B63)->flag`: a struct member access is MEM_IN_STRUCT, so the load is not hoisted above the preceding `sh` store through the NPC context (a plain u8 global got hoisted, score 6). (3) In `smokePuffNpcHandler` case 3 the `* 512.0f` statement comes before the two `* 1.1f` ones so the rodata order matches.
 
 ## Legitimacy fixes
 

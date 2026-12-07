@@ -597,7 +597,7 @@ u16 spawnDirectionalDebrisBurst(f32 *pos, u16 parent, f32 radius, f32 size, f32 
     tmpl.drag = 0.8f;
     tmpl.unk58 = 1.0f;
     tmpl.unk5C = 0.0f;
-    tmpl.sprites = D_main_bss_80139870;
+    tmpl.sprites = gExplosionTextures;
     tmpl.spriteCount = 0x14;
     tmpl.unk6E = 0x1400;
     tmpl.palette = 0;
@@ -2278,7 +2278,7 @@ struct PgDebrisMsg {
 void setRandomPartLaunch(f32 *);
 int sprintf(char *, const char *, ...);
 f32 quadraticEaseInOut(f32);
-extern u8 D_main_bss_80130BA0;
+extern u8 gCutsceneIsExtro;
 extern u8 gCinematicActive;
 
 /* Rebuilds a joint's matrix from its node: pivot, scale and rotation, then (after the caller's own rotation) the
@@ -2398,7 +2398,7 @@ s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                     (void *)initSpawnedNpcHealthAndDetail, NULL);
             } else {
                 ctx->state = 0;
-                if (D_main_bss_80130BA0 != 0) {
+                if (gCutsceneIsExtro != 0) {
                     struct PgHeavyTmpl ht;
                     char tag[4]; /* the coil's NPC name "cb<n>", filled in but never used */
                     char text[16];

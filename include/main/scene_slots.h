@@ -88,8 +88,8 @@ struct SceneViewCamera {
 
 /* One player view (scene / camera) slot, set up by initSceneViewSlots and rendered by
  * renderSceneViewSlots. The game has one (loops run i < 1; the next symbol is at 0x80138E60). Bytes
- * 0x9C-0x144 are the slot's own mesh node, which func_mission_overlay_800FA6A4 links at the head of the scene list
- * each frame. Separately declared symbols inside it: gPrimaryViewCamera (camera), D_main_bss_80138D20 (cam.scene),
+ * 0x9C-0x144 are the slot's own mesh node, which runMissionLoop links at the head of the scene list
+ * each frame. Separately declared symbols inside it: gPrimaryViewCamera (camera), gPrimaryViewSetup (cam.scene),
  * gPrimaryViewLights (cam.lights). */
 struct SceneViewSlot {
     /* 0x000 */ u8 active; /* nonzero: the slot is rendered; slot 0 holds the mode initSceneViewSlots gets */

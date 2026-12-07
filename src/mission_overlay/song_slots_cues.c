@@ -649,7 +649,7 @@ void updateMusicSwitches(f32 dt) {
         if (!sndSeqGetValid(gMusicCurrentSong.seqId)) {
             gMusicCuePlaying = 0;
             gMusicChangeRequested = gMusicCueFinished = 1;
-            D_mission_overlay_8010C9E0 |= 0x100;
+            gMissionEventRequests |= 0x100;
         }
     }
     if (gMusicCondActive == 1) {
@@ -1091,7 +1091,7 @@ extern u8 gMusicZoneChangePending;
 s32 applyMusicZoneRequest(struct SongRequest *req) {
     s32 songIndex;
 
-    if (D_mission_overlay_8010CA20 != 0) {
+    if (gMissionMode != 0) {
         return 0;
     }
     if (req->entering == 1) {
@@ -1166,7 +1166,7 @@ void triggerStageMusicForNamedDatItem(char *name, s32 which) {
     u16 groupId;
     u16 songId;
 
-    if (D_mission_overlay_8010CA20 != 0) {
+    if (gMissionMode != 0) {
         return;
     }
     item = getLevelDatItemByName(name);

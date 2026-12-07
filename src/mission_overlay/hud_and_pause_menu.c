@@ -408,8 +408,8 @@ static inline s32 probeNumberedAssetFilenameInline(char *path, char *basePath, s
 static inline void initHudElement(struct HudState *hud, s32 idx, u16 *tex, struct xy_offset *xy, s16 x, s16 y,
                                   f32 scale, s32 fl) {
     struct PauseMenuElem *e = &hud->elems[idx];
-    f32 sx = getBootConfigField12() / 320.0f;
-    f32 sy = getBootConfigField14() / 224.0f;
+    f32 sx = getScreenWidth() / 320.0f;
+    f32 sy = getScreenHeight() / 224.0f;
     s32 hasXy;
 
     e->next = e->prev = NULL;
@@ -622,11 +622,11 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *payload)
         hud->elems[4].texIds = (i < 10) ? &hud->texIds[0xB] : &hud->texIds[0xA];
         // the assignment inside the test gives the target's reload plus andi
         if ((hud->elems[4].count = (i < 10) ? 1 : 2) == 1) {
-            hud->elems[4].xpos = getBootConfigField12() * -127.0f / 320.0f;
+            hud->elems[4].xpos = getScreenWidth() * -127.0f / 320.0f;
         } else if (gGameSettingsFlags1 & 1) {
-            hud->elems[4].xpos = getBootConfigField12() * -129.0f / 320.0f;
+            hud->elems[4].xpos = getScreenWidth() * -129.0f / 320.0f;
         } else {
-            hud->elems[4].xpos = getBootConfigField12() * -131.0f / 320.0f;
+            hud->elems[4].xpos = getScreenWidth() * -131.0f / 320.0f;
         }
         advanceRadarArcFadeTimer(hud->radar, *dt);
         if (hud->fade > 0.0f) {
@@ -925,7 +925,7 @@ extern u8 missionObjectiveSpeechIds[];
 extern u8 gGameSettingsMusicVolume;  // gGameSettings.musicVolume
 extern u8 gGameSettingsSoundFxVolume;  // gGameSettings.soundFxVolume
 extern u8 gGameSettingsSpeechVolume;  // gGameSettings.speechVolume
-extern u8 D_main_bss_80130B14;
+extern u8 gMissionStateResult;
 extern s32 gSceneViSetFlags;
 extern s32 gSceneViClearFlags;
 extern u8 D_main_bss_80138838;
@@ -946,7 +946,7 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
         struct meshdef1 *mesh1;
         f32 zero;
 
-        if (D_mission_overlay_8010CA20 != 5) {
+        if (gMissionMode != 5) {
             return;
         }
         mesh1 = &s->mini_meshdef1;
@@ -1041,7 +1041,7 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
         s->dimFade = f;
         if (f <= 0.0f) {
             s->dimState = 0;
-            D_mission_overlay_8010C9E0 |= 0x20;
+            gMissionEventRequests |= 0x20;
             sndFXAssignVolGroup2FXId(0x18, 0xFE);
             sndFXAssignVolGroup2FXId(0x17, 0xFE);
             for (i = 0; i < 4; i++) {
@@ -1169,8 +1169,8 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
                 s->objectiveSpeechIdx = 0;
                 s->objective_highlight_countdown = 8.0f;
             } else if (fl & 0x80) {
-                D_main_bss_80130B14 = 0;
-                D_mission_overlay_8010C9E0 |= 1;
+                gMissionStateResult = 0;
+                gMissionEventRequests |= 1;
             } else if (fl & 4) {
                 gGameSettings.unlockAndSettingsFlags[s->player] ^= 1 << cur->arg;
                 s->saveDelay = 3;
@@ -1265,7 +1265,7 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
     } else {
         gMissionFlags |= 0x80;
     }
-    if (D_mission_overlay_8010CA20 != 5) {
+    if (gMissionMode != 5) {
         s->dimState = 2;
     }
 }
@@ -1521,9 +1521,9 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
             layoutFontText(gSubtitleFontId, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->count -= 2;
             if (menu->action == 0x31) {
-                elem->xpos = -(getBootConfigField12() * 50) / 320;
+                elem->xpos = -(getScreenWidth() * 50) / 320;
             } else if (menu->action == 0x32) {
-                elem->xpos = getBootConfigField12() * 50 / 320 - elem->xy[elem->count].x;
+                elem->xpos = getScreenWidth() * 50 / 320 - elem->xy[elem->count].x;
             } else {
                 elem->xpos = -elem->xy[elem->count].x / 2;
             }

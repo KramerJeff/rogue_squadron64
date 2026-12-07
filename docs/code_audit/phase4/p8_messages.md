@@ -82,7 +82,7 @@ at +0 and nothing else.
 
 | Sender | Target | Arg |
 |---|---|---|
-| func_mission_overlay_800FA6A4 (mission_flow.c 246-428) | lists 3,4,1,10,5,0,6,8,7,9,31,27,28,30,11 | &dt (f32 local) |
+| runMissionLoop (mission_flow.c 246-428) | lists 3,4,1,10,5,0,6,8,7,9,31,27,28,30,11 | &dt (f32 local) |
 | cinematicLoopBody (cutscene_player.c 320-330) | lists 6,8,10,3,4,7,27 | &dt (f32 local) |
 | setupNpcUpdateFunctions / spawnDatStructureNpcByType (dat_npc_setup.c) | own slot after spawn | &dt = 1/30 |
 | spawnWorldDevastatorTurrets, spawnWorldDevastatorVortices (textured_effect_npcs.c ~540-730) | own slot | &rate (f32) |
@@ -100,14 +100,14 @@ No finding.
 ### Kind 4: render / camera pass
 
 **Contract.** Broadcasts pass a 0x4C camera block {void *ptrs[6] @0x00; f32 frame[12] @0x18; void *meshPair
-@0x48} (CamDispatchArgs in mission_flow.c; CinematicDispatchCtx `D_cinematic_overlay_800B0A00` has the same
+@0x48} (CamDispatchArgs in mission_flow.c; CinematicDispatchCtx `gCutsceneRenderMsg` has the same
 layout). Two forwarders pass the block on (terrainRenderNpcHandler → `s->unk104`) or build their own 0x10 block
 for one private handler (updateEmitterParticles).
 
 | Sender | Target | Arg |
 |---|---|---|
-| func_mission_overlay_800FA6A4 | lists 3,4,1,5,0,6,8,7,9,10,26,11 and D_main_bss_80130BA2 | CamDispatchArgs (0x4C, all fields set) |
-| cinematicSlotBatchDispatch (cutscene_player.c 596-642) | 3,4,6,8,10,7 and 80130BA2 | &D_cinematic_overlay_800B0A00 |
+| runMissionLoop | lists 3,4,1,5,0,6,8,7,9,10,26,11 and gTerrainRenderNpcSlot | CamDispatchArgs (0x4C, all fields set) |
+| renderCutsceneNpcs (cutscene_player.c 596-642) | 3,4,6,8,10,7 and 80130BA2 | &gCutsceneRenderMsg |
 | terrainRenderNpcHandler | `s->unk104` (cinematicSplineWalker) | forwards its own arg unchanged |
 | particleEmitterNpcHandler (npc_spawn_groups.c 113-246) | forwards a2 | unchanged |
 | updateEmitterParticles (npc_spawn_groups.c 520-526) | H(part,0x24) particle handler | st[4] = {ctx, part, dt (f32), arg4} |
@@ -418,7 +418,7 @@ Receivers: `npcPowerGeneratorUpdate` (`PgDebrisMsg`: u16@0, pos@4; writes @0), `
 `resolveNpcContextByIndex` (npc_spawn_groups.c:667, 799, 816, 842, 853) then write the state's fields directly:
 +0x4..0xF, +0x134..0x13F (three pointers), +0x140, +0x144..0x14F, +0x15C. All of these are inside the 0x164 block.
 Every caller passes an id returned by `spawnParticleEmitter` / `spawnNpcOfType(randomBurst...)` or the
-next slot after its link anchor (`tickCutsceneNpcSlots`).
+next slot after its link anchor (`updateCutsceneEntryEmitters`).
 
 **(b) "Trail update".** `arg` is a `DebrisMsg` (0x20): pos f32@0..8, radius@0xC, u16 flags@0x10, frames ptr@0x14,
 u8@0x18/0x19, rate@0x1C. `terrainPointLightNpcHandler` NULL-checks `arg` (0x8004C790), reads flags (`lhu 16(s2)`
@@ -670,7 +670,7 @@ Scope: every `spawnNpcOfType` call in `src/mission_overlay/`, plus any direct `s
 Method: C read for sender and handler message-1 path, then checked against `build/tyler.elf` disassembly
 (objdump by symbol). A disassembly sweep of `.mission_overlay` finds exactly **25** `jal spawnNpcOfType`
 sites (18 in the nine player craft handlers, 4 in `choosePlayerCraftAssets`, 1 each in
-`func_mission_overlay_800FA250` (the `initMission`-like function at mission_flow.c:126), `spawnHudNpc` and
+`initMission` (the `initMission`-like function at mission_flow.c:126), `spawnHudNpc` and
 `npcWingmanUpdate`). No mission_overlay code calls `slotDispatcherIter` with message 1: every C call site passes a constant
 3, 4, 5, 6, 9, 10, 11, 12 or 14.
 
@@ -707,7 +707,7 @@ that changes a value was found at any of the 25 sites.
 | `choosePlayerCraftAssets` (mission_flow.c:797) | `cockpitModelNpcHandler` (hangar_display_npc.c:235) | same `pos`, `pos[0] = i` | Msg 1 reads only `lwc1 0(s0)` (0x800C6920); `s0` is reloaded with a constant at 0x800C6924, so no further arg read. |
 | `choosePlayerCraftAssets` level 0x14 path (mission_flow.c:772) | `playerAtStUpdate` (npc_at_st.c:1480) | `pos`, `pos[0] = 0.0f` (0x800FB798 `sw zero,96(sp)`) | Msg 1 body (0x800D2294..0x800D25F4) never reads the saved arg register `s5`; first use is 0x800D2628, in another case. Flag 2 gives `self->unk04` a 0x100 pool block, which msg 1 uses as `pl`. |
 | `choosePlayerCraftAssets` level 0x14 path (mission_flow.c:775) | `cockpitModelNpcHandler` | `pos`, `pos[0] = 0.0f` | As above: reads only the f32 at +0, which is set. |
-| `func_mission_overlay_800FA250` (mission_flow.c:209) | `terrainRenderNpcHandler` (src/main/terrain_grid_raster.c:1074) | NULL | Msg 1 does not read the arg: `s1 = a2` at 0x80044774 is overwritten (0x8004478C) before any use in the msg-1 path; the arg is used only in message 4. |
+| `initMission` (mission_flow.c:209) | `terrainRenderNpcHandler` (src/main/terrain_grid_raster.c:1074) | NULL | Msg 1 does not read the arg: `s1 = a2` at 0x80044774 is overwritten (0x8004478C) before any use in the msg-1 path; the arg is used only in message 4. |
 | `spawnHudNpc` (hud_and_pause_menu.c:1715) | `handleHUD` (hud_and_pause_menu.c:442) | NULL | Msg 1 (0x800C00F8) overwrites `a0` (the copy of the arg made at 0x800C00D8) right away with the malloc size; the arg is used only in messages 3/5 and later. |
 
 Side note (not an arg read, not counted): `attached3DSoundEmitterNpcHandler` loads `c->desc` (`lw s3,76(s1)`,

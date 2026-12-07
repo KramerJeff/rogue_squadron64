@@ -1,26 +1,30 @@
+// Level 9, Prisons of Kessel (LEVEL_KESSEL_PRISON): objective script.
+// lv9_initializeObjectTracking registers the simple-check callbacks (voice lines, the Camera_Gen shot and timed
+// chains of count increments); lv9_checkComplexObjectives handles failure and the Evac_Shuttle health warnings.
+// Entry points are the four slots of the level table in objective_tracking.c (lv9_*).
 #include "common.h"
 
 #include "mission_overlay/objective_tracking.h"
 #include "mission_overlay/dat_item_helpers.h"
 #include "mission_overlay/level_objective_handling/lv_9.h"
 
-s32 D_mission_overlay_8010D0D0;
-s32 D_mission_overlay_8010D0D4;
-s32 D_mission_overlay_8010D0D8;
-s32 D_mission_overlay_8010D0DC;
-s32 D_mission_overlay_8010D0E0;
+s32 gLv9FailureTriggered;
+s32 gLv9EvacShuttleBelow35Warned;
+s32 gLv9EvacShuttleBelow15Warned;
+s32 gLv9EvacShuttleBelow2Warned;
+s32 gLv9FriendliesLost;
 
 s32 lv9_initializeObjectTracking(void) {
-    D_mission_overlay_8010D0D0 = 0;
-    D_mission_overlay_8010D0D4 = 0;
-    D_mission_overlay_8010D0D8 = 0;
-    D_mission_overlay_8010D0DC = 0;
-    D_mission_overlay_8010D0E0 = 0;
+    gLv9FailureTriggered = 0;
+    gLv9EvacShuttleBelow35Warned = 0;
+    gLv9EvacShuttleBelow15Warned = 0;
+    gLv9EvacShuttleBelow2Warned = 0;
+    gLv9FriendliesLost = 0;
     setHomingCueTurnRate(7.5f);
     addBooleanCountHandleWrapper(func_mission_overlay_80105304, 0, 0, 1, 1);
     addBooleanCountHandleWrapper(func_mission_overlay_8010539C, 0, 0, 2, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_801053C8, 0, 0, 3, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_8010549C, 0, 0, 4, 1);
+    addBooleanCountHandleWrapper(lv9_delayGenCameraCheck, 0, 0, 3, 1);
+    addBooleanCountHandleWrapper(lv9_delayObjective2Check, 0, 0, 4, 1);
     addBooleanCountHandleWrapper(func_mission_overlay_8010552C, 7, 1, 0, 0);
     addBooleanCountHandleWrapper(func_mission_overlay_8010556C, 8, 1, 0, 0);
     addBooleanCountHandleWrapper(func_mission_overlay_801055AC, 9, 1, 0, 0);
@@ -39,25 +43,25 @@ s32 lv9_initializeObjectTracking(void) {
 }
 
 s32 lv9_checkComplexObjectives(f32 dt) {
-    if ((D_mission_overlay_8010D0D0 == 0) && (getObjectiveCount(5) > 0)) {
-        D_mission_overlay_8010D0D0 = 1;
-        setHudEnableBit4();
+    if ((gLv9FailureTriggered == 0) && (getObjectiveCount(5) > 0)) {
+        gLv9FailureTriggered = 1;
+        requestMissionFailed();
         playObjectiveVoiceLine2(0x164U, 0.0f);
     }
     if (getObjectiveBoolean(0xD) > 0) {
-        setHudEnableBit8();
+        requestMissionComplete();
         activateObjectiveCompleteFlag(1);
     }
-    if ((getDatItemHealthPercentage("Evac_Shuttle") < 35.0f) && (D_mission_overlay_8010D0D4 == 0)) {
-        D_mission_overlay_8010D0D4 = 1;
+    if ((getDatItemHealthPercentage("Evac_Shuttle") < 35.0f) && (gLv9EvacShuttleBelow35Warned == 0)) {
+        gLv9EvacShuttleBelow35Warned = 1;
         playObjectiveVoiceLine2(0xBU, 0.0f);
     }
-    if ((getDatItemHealthPercentage("Evac_Shuttle") < 15.0f) && (D_mission_overlay_8010D0D8 == 0)) {
-        D_mission_overlay_8010D0D8 = 1;
+    if ((getDatItemHealthPercentage("Evac_Shuttle") < 15.0f) && (gLv9EvacShuttleBelow15Warned == 0)) {
+        gLv9EvacShuttleBelow15Warned = 1;
         playObjectiveVoiceLine2(0x1AU, 0.0f);
     }
-    if ((getDatItemHealthPercentage("Evac_Shuttle") < 2.0f) && (D_mission_overlay_8010D0DC == 0)) {
-        D_mission_overlay_8010D0DC = 1;
+    if ((getDatItemHealthPercentage("Evac_Shuttle") < 2.0f) && (gLv9EvacShuttleBelow2Warned == 0)) {
+        gLv9EvacShuttleBelow2Warned = 1;
         playObjectiveVoiceLine2(0x1CU, 0.0f);
     }
     return 0;
@@ -82,39 +86,39 @@ void func_mission_overlay_8010539C(void) {
     playObjectiveVoiceLine2(0x12U, 0.0f);
 }
 
-void func_mission_overlay_801053C8(void) {
-    addTimerHandleWrapper(func_mission_overlay_801053EC, 1.0f);
+void lv9_delayGenCameraCheck(void) {
+    addTimerHandleWrapper(lv9_tryScheduleGenCamera, 1.0f);
 }
 
-void func_mission_overlay_801053EC(void) {
+void lv9_tryScheduleGenCamera(void) {
     if ((getObjectiveBoolean(2) == 0) && (getObjectiveBoolean(6) == 1)) {
         playObjectiveVoiceLine2(0x13U, 0.5f);
         playObjectiveVoiceLine2(0x252U, 0.0f);
-        addTimerHandleWrapper(func_mission_overlay_80105464, 5.0f);
+        addTimerHandleWrapper(lv9_startGenCamera, 5.0f);
         setObjectiveBoolean(0x21, 0U);
         setObjectiveHiddenFlag(0, 2);
     }
 }
 
-const u8 blah[16] = {
+const u8 lv_9_camera_gen[16] = {
     "Camera_Gen\x00\x20\xC7\xC2\x00\xD8"
 };
 
-void func_mission_overlay_80105464(void) {
+void lv9_startGenCamera(void) {
     setObjectiveBoolean(0x20, 1U);
-    setHudFlagBit40AndStoreArg(blah);
+    startCutsceneCamera(lv_9_camera_gen);
     setObjectiveBoolean(0xE, 1U);
 }
 
-void func_mission_overlay_8010549C(void) {
-    addTimerHandleWrapper(func_mission_overlay_801054C0, 4.0f);
+void lv9_delayObjective2Check(void) {
+    addTimerHandleWrapper(lv9_tryCompleteObjective2, 4.0f);
 }
 
-void func_mission_overlay_801054C0(void) {
-    s32 temp_v0;
+void lv9_tryCompleteObjective2(void) {
+    s32 bool2;
 
-    temp_v0 = getObjectiveBoolean(2);
-    if ((temp_v0 == 1) && (getObjectiveBoolean(6) == temp_v0)) {
+    bool2 = getObjectiveBoolean(2);
+    if ((bool2 == 1) && (getObjectiveBoolean(6) == bool2)) {
         playObjectiveVoiceLine2(0x14U, 0.0f);
         increaseObjectiveCount(6, 1);
         activateObjectiveCompleteFlag(2);
@@ -153,7 +157,7 @@ void func_mission_overlay_80105600(void) {
 }
 
 void func_mission_overlay_80105634(void) {
-    if (D_mission_overlay_8010D0D0 == 0) {
+    if (gLv9FailureTriggered == 0) {
         playObjectiveVoiceLine2(7U, 0.0f);
     }
 }
@@ -286,13 +290,13 @@ void func_mission_overlay_80105AE0(void) {
     setObjectiveBoolean(0x78, 1U);
 }
 
-s32 lv9_80105B00(void) {
+s32 lv9_handlePlayerRespawn(void) {
     return 0;
 }
 
 s32 lv9_calculateFriendliesSaved(void) {
-    D_mission_overlay_8010D0E0 = getObjectiveCount(0x25) + getObjectiveCount(0x26);
-    setFriendliesSaved(0x26 - D_mission_overlay_8010D0E0);
+    gLv9FriendliesLost = getObjectiveCount(0x25) + getObjectiveCount(0x26);
+    setFriendliesSaved(0x26 - gLv9FriendliesLost);
     return 0;
 }
 

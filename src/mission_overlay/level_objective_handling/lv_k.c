@@ -1,31 +1,36 @@
+// Objective script for level 0x14 (LEVEL_ATST).
+// lvk_checkComplexObjectives ends the mission once count 1 reaches 37: a win if count 2 is 15, a loss if
+// boolean 4 is set, each through a delayed lvk_signalMission* timer handler.
+// Entry points are the four lvk_* functions in the per-level table.
+
 #include "common.h"
 
 #include "mission_overlay/objective_tracking.h"
 #include "mission_overlay/dat_item_helpers.h"
 #include "mission_overlay/level_objective_handling/lv_k.h"
 
-s32 D_mission_overlay_8010D1F0;
+s32 gLvKMissionEnded;
 
 const u8 lv_k_musicrng_levelsettings[32] = {
     "MUSICRNG_LevelSettings\x00\x00\x8F\xC2\x00\x24\x94\x43\x00\x00"
 };
 
 s32 lvk_checkComplexObjectives(f32 dt) {
-    s32 temp_v0;
+    s32 boolean4;
 
-    if (D_mission_overlay_8010D1F0 == 0) {
+    if (gLvKMissionEnded == 0) {
         if ((getObjectiveCount(1) == 0x25) && (getObjectiveCount(2) == 0xF)) {
-            D_mission_overlay_8010D1F0 = 1;
+            gLvKMissionEnded = 1;
             playStageMusicForNamedDatItem(lv_k_musicrng_levelsettings, 0);
             triggerSoundCueByType(0);
-            addTimerHandleWrapper(func_mission_overlay_80109558, 5.5f);
+            addTimerHandleWrapper(lvk_signalMissionWon, 5.5f);
         } else if (getObjectiveCount(1) == 0x25) {
-            temp_v0 = getObjectiveBoolean(4);
-            if (temp_v0 == 1) {
-                D_mission_overlay_8010D1F0 = temp_v0;
+            boolean4 = getObjectiveBoolean(4);
+            if (boolean4 == 1) {
+                gLvKMissionEnded = boolean4;
                 playStageMusicForNamedDatItem(lv_k_musicrng_levelsettings, 0);
                 triggerSoundCueByType(1);
-                addTimerHandleWrapper(func_mission_overlay_80109574, 4.5f);
+                addTimerHandleWrapper(lvk_signalMissionFailed, 4.5f);
             }
         }
         if ((getObjectiveBoolean(3) == 0) && (getObjectiveCount(3) > 0)) {
@@ -37,21 +42,21 @@ s32 lvk_checkComplexObjectives(f32 dt) {
     return 0;
 }
 
-void func_mission_overlay_80109558(void) {
-    setHudEnableBit8();
+void lvk_signalMissionWon(void) {
+    requestMissionComplete();
 }
 
-void func_mission_overlay_80109574(void) {
-    setHudEnableBit4();
+void lvk_signalMissionFailed(void) {
+    requestMissionFailed();
 }
 
 s32 lvk_initializeObjectTracking(void) {
-    addBooleanCountHandleWrapper(func_mission_overlay_801095DC, 1, 1, 0, 0);
-    D_mission_overlay_8010D1F0 = 0;
+    addBooleanCountHandleWrapper(lvk_setBooleans10To24, 1, 1, 0, 0);
+    gLvKMissionEnded = 0;
     return 0;
 }
 
-s32 lvk_801095CC(void) {
+s32 lvk_handlePlayerRespawn(void) {
     return 0;
 }
 
@@ -59,11 +64,11 @@ s32 lvk_calculateFriendliesSaved(void) {
     return 0;
 }
 
-void func_mission_overlay_801095DC(void) {
-    s32 var_s0;
+void lvk_setBooleans10To24(void) {
+    s32 i;
 
-    for (var_s0 = 0xA; var_s0 < 0x19; var_s0++) {
-        setObjectiveBoolean(var_s0, 1);
+    for (i = 0xA; i < 0x19; i++) {
+        setObjectiveBoolean(i, 1);
     }
 }
 

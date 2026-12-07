@@ -4055,7 +4055,7 @@ u8 initRenderSubsystem(s16, s16, s16, s16, s16, s32, s32, struct DisplayListBuff
                                    s32, s32, u32, u8, u16, u16);
 void swapBufferWithViMode(void);
 void loadDebugAssets(OSId);
-extern OSId D_main_bss_8010E008;
+extern OSId gBootWorkerId;
 
 // Same body as bufferArbiterProducerScanWait but without the count pointer: inlined into
 // advanceVideoFrame the original reads the arbiter count directly (no free s-register there).
@@ -4114,7 +4114,7 @@ u8 advanceVideoFrame(s16 widthArg, s16 heightArg, u16 topArg, u16 bottomArg, s16
                                         (Gfx **)mtxBufs, (u8 *)textureArena, textureArenaSize,
                                         outBuf, outSize, flags, minRetraces, nMats, lutSize)) {
         if (buildMaterialFreeList()) {
-            loadDebugAssets(D_main_bss_8010E008);
+            loadDebugAssets(gBootWorkerId);
             return 1;
         }
     }

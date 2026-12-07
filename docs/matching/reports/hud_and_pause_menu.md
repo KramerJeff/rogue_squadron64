@@ -33,7 +33,7 @@ the fork's byte offsets were mapped onto real fields. Changes from the fork:
   object (`struct func_800C0084_type`) with hud.h's names where they agree. The mini-hob part uses `Mat4x3` for the
   matrix at 0xC94 and the real `struct meshdef1` from `hob.h` at 0xCC4, so `resetMeshFrameStamp(mesh1)` needs no cast.
   Menu tables are `struct PauseMenuEntry { u16 flags; s16 action; s16 arg; }` (6 bytes).
-- The `__asm__` aliases for `D_mission_overlay_8010CA20` / `8010C9E0`, `buildTranslationMat34`,
+- The `__asm__` aliases for `gMissionMode` / `8010C9E0`, `buildTranslationMat34`,
   `serializeSettingsToSaveAndPersist` and `applyVolumeSettingsToMixer` became the real names, from
   `mission_overlay/mission_flow.h`, `main/math_vec_trig.h` and `main/game_settings_save.h`. Also included: `main/display_list_builder.h`, `main/speech_playback.h`,
   `main/musyx_synth.h` (all with this tree's prototypes; no conflicts, no new warnings).

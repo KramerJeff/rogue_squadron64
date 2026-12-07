@@ -4,7 +4,7 @@
 #include "PR/ultratypes.h"
 
 s32 lvj_initializeObjectTracking(void);
-s32 lvj_80109628(void);
+s32 lvj_handlePlayerRespawn(void);
 s32 lvj_calculateFriendliesSaved(void);
 s32 lvj_checkComplexObjectives(f32 dt);
 

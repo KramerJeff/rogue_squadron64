@@ -1051,7 +1051,7 @@ struct TerrainRenderArg {
 
 s32 getLevelMeshFlagsPrimary(void);
 s32 getLevelMeshFlagsSecondary(void);
-u8 isCameraTransitionIdle(void);
+u8 isTowCableDetached(void);
 s32 requestViFlagsSet(s32);
 s32 requestViFlagsClear(s32);
 extern s32 D_8010CA1C;
@@ -1126,7 +1126,7 @@ s32 terrainRenderNpcHandler(struct D_80130BB8_type *self, u16 msg, void *argp) {
             updateTerrainViewDistance(drawArg->camera);
             far = *(f32 *) (drawArg->camera + 0x28);
             near = far * gFogStartFraction;
-            setFogParams(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b, near, 32.0f / (far - near));
+            setFogParams(gLevelClearColor.r, gLevelClearColor.g, gLevelClearColor.b, near, 32.0f / (far - near));
             setFogEnabled(1);
             checkView = 0;
             if (gCinematicActive != 1) {
@@ -1150,7 +1150,7 @@ s32 terrainRenderNpcHandler(struct D_80130BB8_type *self, u16 msg, void *argp) {
                     terrain->meshFlags &= 0xCFFFFFFF;
                     terrain->nearMeshFlags &= 0xCFFFFFFF;
                 }
-                if (gCinematicActive == 0 && !(gSceneViSetFlags & 1) && !isCameraTransitionIdle()) {
+                if (gCinematicActive == 0 && !(gSceneViSetFlags & 1) && !isTowCableDetached()) {
                     gSceneViSetFlags |= 0x11;
                     gSceneViClearFlags &= ~0x11;
                 }
@@ -1366,8 +1366,8 @@ void loadLevelAssets(s32 maxCells) {
         gFogStartFraction = 0.3f;
     }
     D_main_bss_80136FAC = 5.0f;
-    copyLevelClearColor((u8 *)&D_main_bss_80136E18);
-    setClearColor(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b);
+    copyLevelClearColor((u8 *)&gLevelClearColor);
+    setClearColor(gLevelClearColor.r, gLevelClearColor.g, gLevelClearColor.b);
     setFogEnabled(1);
     upperY = 2.0f;
     gTerrainViewDistUpper = 16.0f;

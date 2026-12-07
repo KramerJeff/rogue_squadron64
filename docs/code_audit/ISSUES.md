@@ -75,7 +75,7 @@ draft that picks a replacement value or behaviour is a choice, not a proven fix.
 
 **Update 2026-12-01 (owner decision):** where the original game has the bug, the C now **reproduces** it, with a
 `// original game bug, kept to match` comment. These nine are now in C and match: `freeTextureDataSlot`,
-`emitEffectParticlesAlongPath`, `startIntroCrawlAudio`, `downscaleImageHalfResBoxFilter`,
+`countTowCableLaps`, `startIntroCrawlAudio`, `downscaleImageHalfResBoxFilter`,
 `spawnInheritedNpcVariantA`, `B` and `C`, `computeNamedAttachPointTransform` and `getSpeechPlaybackElapsedTime`.
 The table below describes the original behaviour that the C now keeps. `attachedShieldNpcHandler` is
 still a draft (score 99).
@@ -83,7 +83,7 @@ still a draft (score 99).
 | Function | File | Draft score | Original problem and reach |
 |---|---|---:|---|
 | `freeTextureDataSlot` | `src/main/texture_loader.c` | 87 | Reads the palette format one entry past a table. **Normal path.** |
-| `emitEffectParticlesAlongPath` | `src/mission_overlay/cinematic_camera.c` | 8 | Unset index. The only caller passes values that avoid it. |
+| `countTowCableLaps` | `src/mission_overlay/cinematic_camera.c` | 8 | Unset index. The only caller passes values that avoid it. |
 | `startIntroCrawlAudio` | `src/menu_overlay/model_viewer.c` | 3 | NULL read if a craft count is 0. The counts are 3, 4, 4, 4. |
 | `downscaleImageHalfResBoxFilter` | `src/main/image_downscale.c` | 1 | Stores unset width and height if `fmt & 0x8000`. 43 ROM textures have that format, but the only caller that downscales (the sky loader) loads only 0x0303 textures (phase 4 host run), so not reached. |
 | `spawnInheritedNpcVariantA` | `src/main/npc_slots.c` | 3 | Sends unset message fields that the receiver reads. |
@@ -102,14 +102,14 @@ does not apply:
 | Function | File | Original problem and reach |
 |---|---|---|
 | `updatePlayerHudFrame` | `src/mission_overlay/hud_targeting.c` | Camera mode 3: if vehicle slot 0 is inactive, `m[9..11]` is read unset (`s5` at `0x800FD5A8`, again at `0x800FDC74`). Probably unreachable (slot 0 is the player's). |
-| `updateCinematicCameraStateMachine` | `src/mission_overlay/cinematic_camera.c` | If all four tracked frames are 1000 or more away, the unset or stale `best` vector moves the trail point (`sp+32` read at `0x800AD9C0`). Rare. Same pattern as `emitEffectParticlesAlongPath`. |
+| `updateTowCable` | `src/mission_overlay/cinematic_camera.c` | If all four tracked frames are 1000 or more away, the unset or stale `best` vector moves the trail point (`sp+32` read at `0x800AD9C0`). Rare. Same pattern as `countTowCableLaps`. |
 | `writePakSaveRecord`, `readPakSaveRecord` | `src/main/save_eeprom_pak.c` | Controller Pak codes 6, 10, 11 leave `result` unset (owner-accepted, 2026-11-30). Unreachable: every caller passes mode 1 (EEPROM). |
 | `writeSaveRecord`, `readSaveRecord` | `src/main/save_eeprom_pak.c` | A mode other than 1 or 2 returns `result` unset (`move v0,s1` at `0x80006900`, `0x80006A74`). Unreachable: the mode is only ever 1 or 2. |
 | `npcTurretUpdate` | `src/mission_overlay/npc_turret.c` | `case 9` has no `break` and falls into `case 7`: `dispatchSlotAction5IfActive` reads the message-9 payload as a 12-byte hit message (unset `+4`, `+8..11`) and may send message 5 (`0x800CA128`). No current sender delivers message 9 to a turret (P8-D2-1). |
 | `updateDestructionDebrisNpc` | `src/main/craft_npc_spawning.c` | `case 9` falls into `case 11` and overwrites bytes 2-7 of the sender's message (inside its object). Not reached by current senders (P8-D2-2). |
 | `findNpcHitAlongVelocity`, `findNpcHitAlongVelocityExcluding` and the inline copies in the audio cue and spray handlers | `src/main/npc_cues_emitters.c` | Every candidate writes its hit into the caller's buffer, so the nearest NPC is sent a farther NPC's hit and part (P8-D1-2). Effects: the AT-AT reads the wrong part name; the coil handler (`npcPowerGeneratorUpdate`) computes `name[7] - '1'` as an index with no range check (always 0-7 in the shipped game: the only "cb_" parts in any model are the one power generator's "cb_trns1".."cb_trns8"); the Word Devastator looks up the wrong part's health. **Likely in normal play** whenever two NPCs on list 14 lie on the segment. |
 | `npcProbeDroid` | `src/mission_overlay/npc_probe_droid.c` | Its message-6 reply writes a byte at `+2` (`sb v0,2(s3)` at `0x800CB8D0`) of senders that pass a 2-byte slot id: stack padding in every sender checked, C-level out-of-object write (P8-D1-1). |
-| `tickSpeechSubsystem` | `src/main/speech_playback.c` | Was P5c. **Reached in normal play:** when a level script stops a playing objective line (`setHudEnableBit4`/`8`) and queues a zero-delay one in the same tick, the single stream slot is still stopping (5 retraces), so `enqueueSpeechClip` fails. The clip is dropped, not retried, and the subtitle is timed against `gSpeechVoiceHandles[-1]` (an unwritten padding word, 0); no crash. Sites: `lv_3.c`, `lv_4.c`, `lv_6.c`, `lv_c.c`, `lv_f.c`, `lv_g.c`. The crash and death lines in `player_craft_physics.c` are dropped the same way when they cut off a voice (`0x80067424`, `0x80067490`). The menu scenario first suspected cannot happen: this runs only in missions and cutscenes. |
+| `tickSpeechSubsystem` | `src/main/speech_playback.c` | Was P5c. **Reached in normal play:** when a level script stops a playing objective line (`requestMissionFailed`/`8`) and queues a zero-delay one in the same tick, the single stream slot is still stopping (5 retraces), so `enqueueSpeechClip` fails. The clip is dropped, not retried, and the subtitle is timed against `gSpeechVoiceHandles[-1]` (an unwritten padding word, 0); no crash. Sites: `lv_3.c`, `lv_4.c`, `lv_6.c`, `lv_c.c`, `lv_f.c`, `lv_g.c`. The crash and death lines in `player_craft_physics.c` are dropped the same way when they cut off a voice (`0x80067424`, `0x80067490`). The menu scenario first suspected cannot happen: this runs only in missions and cutscenes. |
 | `freeTerrainTextureCache` | `src/main/grid_cell_cache.c` | Was P2a. Unregisters the HUD texture worker without waiting for an in-flight `setupAssetDma` reply; a late reply would fault in the event-queue worker (`osSendMesg` to 0x1D0) and hang the main thread. Not reached as far as timing shows: both teardown paths first wait in `bufferArbiterProducerScanWait` (at least one retrace), and the worker's backlog of at most 32 uncompressed 0x820-byte reads takes about 13-15 ms. |
 | `allocObjectPoolNode` | `src/mission_overlay/object_context_pool.c` | (a) **Reached, harmless:** the slot search is `i < 4 - n` (`0x800EC238`), so slot 3 of each 0x6C0-byte block is never used (0x1AC bytes lost per block) and the full-block list `gObjectPoolFullBlocks` is never used. (b) The block-growth `rs_malloc` (`0x800EC258`) is not checked; reach depends on running out of heap mid-level (section 5, A1-pool). |
 | `findProbeNpcHit` (in `deflectCraftFromCollisions`) | `src/mission_overlay/object_orientation_steering.c` | Was P8-D2-3. **Reached, harmless:** debris NPCs do join list 14 (`craft_npc_spawning.c`, `0x8006CE3C`), so every frame the player craft moves, each type-20 building in range (955 records in 18 levels) answers the 4-byte type query with an s32 at +4, one word past `q` (sp+0x474), which nothing reads. |
@@ -201,7 +201,7 @@ function symbols, 3 high and 27 low globals. Each fixed global has one declarati
 (`bss_801128E0.h`, `bss_80130B10.h`, `bss_80130BD0.h`, `bss_80136FD0.h`) or in `effect_objects.h`; local externs are
 gone from 51 files. `D_80000318` is libultra's `osMemSize` (added to `provisional.ld`), `gspTask` is an `OSTask`
 (the local `GspTaskYield` and `RsOSTask` copies are gone), `struct LevelDat` moved into `bss_80136FD0.h` and the
-files that viewed `gLevelDat` as their own pointer type now cast its field `file`, `D_main_bss_80136E18`
+files that viewed `gLevelDat` as their own pointer type now cast its field `file`, `gLevelClearColor`
 is a `struct rgba`, and `terrain_grid_raster.c` uses `gGameSettings.unlockAndSettingsFlags[0]`. Left:
 
 - `gGameSettingsCheatCodeFlags`: `attached_sound_emitter.c` keeps `extern s32 gGameSettingsCheatCodeFlags[];` (AUDIT): as a scalar
@@ -255,7 +255,7 @@ scalar). Each symbol has one declaration, in the header of the file that defines
 - The scene-slot globals are in `main/scene_slots.h`: `gPrimaryViewCamera` is `struct CameraObject *` (the 16
   per-file views are gone or reached through one cast), `gPlayerCraftMatrices` is `struct ScenePlayerMtxSlot[]`,
   `gCrashCameras` is `struct SceneEffectSlot[]`.
-- `D_main_bss_8010FCB0` is `struct game_config *` (fields at `0x44` are `memoryConfig.unk18`); `gSmokeColorRampAlt` and
+- `gBootConfigPtr` is `struct game_config *` (fields at `0x44` are `memoryConfig.flags`); `gSmokeColorRampAlt` and
   `80139920` are `u8[16][4]`, which keeps `loadExplosionTextures` in its natural form.
 - `gCurrentLevel` is `enum Level` everywhere. A `switch` on it compiles as an unsigned range check (`sltiu`), where
   the original used `slti`: three switches read `switch ((s32)gCurrentLevel)`.
@@ -299,7 +299,7 @@ These do not affect the SN compiler that builds the ROM.
   most are `-Wincompatible-pointer-types`, 1,164, and `-Wpointer-sign`, 378).
 - **Tranche 1, done 2026-12-06** (branch `claude/portability`; ROM hash and `check_all.sh` unchanged):
   - Every call now has a declaration in scope (was 37 sites). The owning header is included. New prototypes:
-    `loadEffectModelInstancePool` and `submitCameraTrackedObjectToRender` (`cinematic_camera.h`),
+    `loadTowCableSegments` and `renderTowCable` (`cinematic_camera.h`),
     `fadeOutSpeechForDatItem` (`dat_item_helpers.h`), and `fabsf` (`math_vec_trig.h`, the gcc builtin, as
     `math_vec_trig.c` already declares `fabs`). `craft_select_menus.c` declares `s32 getGlyphTextureIdA(s32, s32)`
     locally: the calls were implicit, and the header's `(u16, u8)` adds masking (C20).
@@ -338,7 +338,7 @@ These do not affect the SN compiler that builds the ROM.
     integer at every other caller), the forwarded words of `advanceVideoFrame`/`initVideoBootWrapper` cast to the
     material builder's pointer types, `spawnDirectionalDebrisBurstAnchored`'s `arg2`/`arg5`, and
     `load_hmt_and_hob(path, (f32 *)nabooStarfighterCheatHash, ...)` in `mission_flow.c`: the original passes the
-    cheat hash word in the `animColors` slot. `submitCameraTrackedObjectToRender` still takes `s32 *` (its caller
+    cheat hash word in the `animColors` slot. `renderTowCable` still takes `s32 *` (its caller
     in `cinematic_camera.c` casts); `struct NpcRenderMsg *` would be its real type.
 - **Next:** the warnings. `-Wincompatible-pointer-types` (1,164) is mostly struct views of one object passed between
   files, and most of it goes away as structs get real names (the naming plan in the roadmap). `findAssetAcrossSegments`
@@ -375,9 +375,9 @@ Recorded so they are not reported again. The tool warns, but the code is safe as
 | `applyMeshDLPatches`, `src/main/display_list_builder.c` (was P3) | Each tag-k ref is recorded immediately before exactly one push onto list k (`openVtxLoad` / `openColLoad`), and all three lists are walked oldest first, so the named list is never NULL when its tag comes up. The opposite case (was P3b) is below. |
 | `drawTextGlyphRect`, `src/main/display_list_builder.c` (was P4) | `allocateDisplayListBuffer` returns the chunk + 8 after writing through it, so it never returns NULL; exhaustion would fault inside `reclaimDisplayListChunk`, unchecked in the original too. |
 | `initSpeechSubsystem` and `tickSpeechSubsystem`, `src/main/speech_playback.c` (was P5a, P5b) | All 6 callers of `initSpeechSubsystem` pass mode 0. `slot->clip` is below 0x2F4 (the table size): `playSpeechClip` checks it and the only `queueSpeechClipWithPriority` caller passes at most 0x2EA. The failed-enqueue case (was P5c) is in section 4 (`tickSpeechSubsystem`). |
-| `cutsceneNodeAddChild` and `cutsceneDispatchSlotsByFlag`, `src/cinematic_overlay/cutscene_player.c` (was P6) | `par` is always `&gCutsceneEntries[k].unk004`; the `unk050` behind `HOB_NODE` is set and dereferenced for every 0x80 entry by the loader. The `.x` vector read is the right address (a 16-byte `struct CinematicVec3`); only the expression is untidy. |
+| `cutsceneNodeAddChild` and `buildCutsceneSceneGraph`, `src/cinematic_overlay/cutscene_player.c` (was P6) | `par` is always `&gCutsceneEntries[k].unk004`; the `unk050` behind `HOB_NODE` is set and dereferenced for every 0x80 entry by the loader. The `.x` vector read is the right address (a 16-byte `struct CinematicVec3`); only the expression is untidy. |
 | `binPolygonIntoTerrainGrid`, `src/main/terrain_grid_raster.c` (was P7) | `gTerrainViewFrustum` is 0x3C bytes, `Vec3f[5]` (map), a centre and four corners; the walk only compares against one past the end. |
-| `cutsceneDispatchSlotsByFlag`, `src/cinematic_overlay/cutscene_player.c` (was P6b) | All 34 loadable cutscene files (495 records) checked: 312 name a parent, none a 0x80 (hob) entry; all 195 hob entries are leaves. Nothing changes the flags at run time, so every node that gets a child is cleared by the per-frame reset. |
+| `buildCutsceneSceneGraph`, `src/cinematic_overlay/cutscene_player.c` (was P6b) | All 34 loadable cutscene files (495 records) checked: 312 name a parent, none a 0x80 (hob) entry; all 195 hob entries are leaves. Nothing changes the flags at run time, so every node that gets a child is cleared by the per-frame reset. |
 | `applyMeshDLPatches`, `src/main/display_list_builder.c` (was P3b) | The commit list holds only HOB mesh instances; bit 30 of `unk0C` (which sends a mesh to `renderLitMeshFaceGroup`) is 0 in all 867 meshdef1 records of the 149 non-empty HOB files and nothing sets it later. The four meshes `renderLitMeshFaceGroup` does draw are sprites never in that list. No 0x40 setter exists. |
 | `spawnChildNpcWithTransform`, `src/main/npc_slots.c` (was P14) | Reached only through the three `spawnInheritedNpcVariant*` wrappers (AT-ST, World Devastator at `textured_effect_npcs.c:710`, AT-AT, power generator). Every parent stores `unk08` before spawning and never clears it; destroying the parent unlinks the child, whose parent check then fails before `par` is read. |
 | `updatePauseMenu`, `src/mission_overlay/hud_and_pause_menu.c` (was P9) | `gCurrentLevel` comes from the level select (0-18), the demo table (0, 5, 7, 10, 11, 17) or the AT-ST cheat (20); index at most 83, the table's last byte. |

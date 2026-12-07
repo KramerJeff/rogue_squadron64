@@ -5,20 +5,20 @@
 
 s32  lvc_initializeObjectTracking(void);
 s32  lvc_checkComplexObjectives(f32);
-void func_mission_overlay_80106E94(f32);
-void func_mission_overlay_80106F80(void);
-void func_mission_overlay_80106FC4(void);
-void func_mission_overlay_80106FF4(void);
-void func_mission_overlay_80107018(void);
-void func_mission_overlay_80107070(void);
-void func_mission_overlay_80107094(void);
-void func_mission_overlay_801070C8(void);
-void func_mission_overlay_801070F0(void);
-void func_mission_overlay_80107124(void);
-void func_mission_overlay_8010715C(void);
-void func_mission_overlay_80107190(void);
-void func_mission_overlay_801071C8(void);
-s32  lvc_801071E8(void);
+void lvc_updateTrainMusic(f32);
+void lvc_playTrainUnderAttackDialogue(void);
+void lvc_playTrainDamagedDialogue(void);
+void lvc_scheduleSeerdonBlockadeCutscene(void);
+void lvc_playSeerdonBlockadeCutscene(void);
+void lvc_scheduleAtStCameraCutscene(void);
+void lvc_playAtStCameraCutscene(void);
+void lvc_scheduleBomberWarningCutscene(void);
+void lvc_playBomberWarningCutscene(void);
+void lvc_playInboundFightersDialogue(void);
+void lvc_stopTrainAndCompleteObjective(void);
+void lvc_playEnemyFightersDialogue(void);
+void lvc_playAdvancedBombsFoundLine(void);
+s32  lvc_handlePlayerRespawn(void);
 s32  lvc_calculateFriendliesSaved(void);
 
 #endif

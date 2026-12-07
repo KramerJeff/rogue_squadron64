@@ -21,7 +21,7 @@ extern u16 gNpcCategoryHeads[0x20];
 extern struct object_entry *gWeaponHobObjects[0xF];
 extern u16 gTieBombSprite;
 
-extern u8 D_main_bss_80139870[];
+extern u8 gExplosionTextures[];
 extern u8 gSmokeColorRampAlt[16][4];
 extern u8 gSmokeColorRamp[16][4];
 

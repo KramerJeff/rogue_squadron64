@@ -304,7 +304,7 @@ python3 tools/permute_drafts.py --seed --time 2400 --parallel 6 -j 2 --only <nam
 
 - It writes nothing into the repo. The last lines of its output list `ZERO` / `better` / `same` per function with
   base and best score; candidates are in `~/permuter_runs/<func>/`. Use `--skip` for drafts already through two
-  passes unless the draft has changed since (`despawnCutsceneNpcSlot` has; it never moved).
+  passes unless the draft has changed since (`destroyCutsceneEntryEmitter` has; it never moved).
 - For each `ZERO`: `python3 tools/permuter_best.py <func>`, carry the change into the draft by hand, switch the draft
   on, `check_func.py`, commit. Minimise the change first: in `initCutsceneAudioChannels` the permuter's second-pass
   edit only matched after an edit from its first pass was taken out again. With `--seed`, the candidate's `diff.txt`

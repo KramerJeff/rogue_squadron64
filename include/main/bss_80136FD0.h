@@ -22,7 +22,7 @@ struct LevelDat {
 
 extern struct hmp_context gWaterTerrain;
 extern s16 gHudHighResVariant;
-extern s16 D_main_bss_8013805C;
+extern s16 gHighResTextureVariant;
 extern u32 gFrameCounter;
 
 extern struct LevelDat gLevelDat;

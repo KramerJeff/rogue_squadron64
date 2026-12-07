@@ -4,17 +4,17 @@
 #include "PR/ultratypes.h"
 
 s32  lvi_checkComplexObjectives(f32 dt);
-void func_mission_overlay_801090CC(void);
-void func_mission_overlay_801090F0(void);
+void lvi_finishOffGenerator(void);
+void lvi_destroyGenerator(void);
 s32  lvi_initializeObjectTracking(void);
-s32  lvi_801091F8(void);
+s32  lvi_handlePlayerRespawn(void);
 s32  lvi_calculateFriendliesSaved(void);
-void func_mission_overlay_80109208(void);
-void func_mission_overlay_8010922C(void);
-void func_mission_overlay_801092E4(void);
-void func_mission_overlay_80109324(void);
-void func_mission_overlay_80109384(void);
-void func_mission_overlay_801093B0(void);
-void func_mission_overlay_801093DC(void);
+void lvi_scheduleAtAtCutscene(void);
+void lvi_playAtAtCutscene(void);
+void lvi_scheduleRogueTenDownCutscene(void);
+void lvi_playRogueTenDownCutscene(void);
+void lvi_playGoodShootingDialogue(void);
+void lvi_playDontGetCockyDialogue(void);
+void lvi_playRogueTenNeedsHelpLine(void);
 
 #endif

@@ -4,15 +4,15 @@
 #include "PR/ultratypes.h"
 
 s32  lvh_initializeObjectTracking(void);
-void func_mission_overlay_80108C98(void);
-void func_mission_overlay_80108D1C(void);
-void func_mission_overlay_80108D6C(void);
-void func_mission_overlay_80108D98(void);
-void func_mission_overlay_80108DC4(void);
-void func_mission_overlay_80108DF0(void);
-void func_mission_overlay_80108E10(void);
-void func_mission_overlay_80108E48(void);
-s32  lvh_80108E68(void);
+void lvh_playFalconArrivalCutscene(void);
+void lvh_playDeathStarApproachDialogue(void);
+void lvh_playWingmanHitDialogue(void);
+void lvh_playMoreFightersDialogue(void);
+void lvh_playIncomingTiesDialogue(void);
+void lvh_playRogueNineLostLine(void);
+void lvh_playStabilizerHitDialogue(void);
+void lvh_playFireTorpedoesLine(void);
+s32  lvh_handlePlayerRespawn(void);
 s32  lvh_calculateFriendliesSaved(void);
 s32  lvh_checkComplexObjectives(f32 dt);
 

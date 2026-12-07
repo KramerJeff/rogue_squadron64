@@ -18,5 +18,5 @@ All 5 tier A functions matched (gcc 2.7.2 -O2, as built); the file has no INCLUD
 - `rebuildMainHeap`: the loop condition reads `*(u16 *)b`. With `b->state` the first load is scheduled
   above the four global stores (score 6).
 
-Local externs added: `D_main_bss_8011A89A`, `D_main_bss_8010FCB0`, `D_main_bss_801163E4`; included `main/video_scheduler.h`
+Local externs added: `D_main_bss_8011A89A`, `gBootConfigPtr`, `D_main_bss_801163E4`; included `main/video_scheduler.h`
 (`acquireFreeBufferSlot` is declared `s32` there; cast at the call).

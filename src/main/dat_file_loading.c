@@ -119,7 +119,7 @@ void insertDatItemIntoGrid(void *item, f32 *pos) {
 
 extern Vec3f gWorldLightColor;
 extern u8 gMenuOverlayActive;
-extern u8 D_main_bss_80130BA0;
+extern u8 gCutsceneIsExtro;
 extern s32 gMissionDifficulty;
 extern s32 gConditionalSpawnCount;
 extern struct DatType0Item **gConditionalSpawnItems;
@@ -185,7 +185,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                         case 0x4B:
                             break;
                         case 0x32:
-                            if (D_main_bss_80130BA0 != 0) {
+                            if (gCutsceneIsExtro != 0) {
                                 item->header.subtype = 0xFFFF;
                             }
                             break;
@@ -623,7 +623,7 @@ void updateActiveGridCellState(Vec3f pos) {
 
 extern s32 D_8010CA1C;
 
-s32 applyNamedEffectParameterDefault(char *name, char *out, s32 arg2, u8 arg3); /* cinematic_overlay/cutscene_player */
+s32 getCutsceneDestroyedModel(char *name, char *out, s32 arg2, u8 arg3); /* cinematic_overlay/cutscene_player */
 
 /* Body of isNpcWithinActiveReferenceRange (defined below), inlined into npcStaticPropUpdate. */
 static inline s32 isNpcWithinActiveReferenceRangeInline(Vec3f pos) {
@@ -636,7 +636,7 @@ static inline s32 isNpcWithinActiveReferenceRangeInline(Vec3f pos) {
             ref = gCameraItemReferencePos;
         }
     } else {
-        ref = (f32 *)getCutsceneRuntimeContext();
+        ref = (f32 *)getCutsceneCameraPos();
     }
     return isPointXzWithinRangeOfRef(ref, pos);
 }
@@ -673,7 +673,7 @@ s32 npcStaticPropUpdate(struct D_80130BB8_type *self, u16 msg, union DatPropMsg 
             item = &arg->item;
             name = arg->item.meshName;
             if (gCinematicActive == 1) {
-                found = applyNamedEffectParameterDefault(name, nameBuf, (s32)arg->item.pos, 0);
+                found = getCutsceneDestroyedModel(name, nameBuf, (s32)arg->item.pos, 0);
                 if (found) {
                     name = nameBuf;
                 }

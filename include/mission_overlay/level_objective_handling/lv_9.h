@@ -7,11 +7,11 @@ s32  lv9_initializeObjectTracking(void);
 s32  lv9_checkComplexObjectives(f32 dt);
 void func_mission_overlay_80105304(void);
 void func_mission_overlay_8010539C(void);
-void func_mission_overlay_801053C8(void);
-void func_mission_overlay_801053EC(void);
-void func_mission_overlay_80105464(void);
-void func_mission_overlay_8010549C(void);
-void func_mission_overlay_801054C0(void);
+void lv9_delayGenCameraCheck(void);
+void lv9_tryScheduleGenCamera(void);
+void lv9_startGenCamera(void);
+void lv9_delayObjective2Check(void);
+void lv9_tryCompleteObjective2(void);
 void func_mission_overlay_8010552C(void);
 void func_mission_overlay_8010556C(void);
 void func_mission_overlay_801055AC(void);
@@ -45,7 +45,7 @@ void func_mission_overlay_80105A70(void);
 void func_mission_overlay_80105AA0(void);
 void func_mission_overlay_80105AC0(void);
 void func_mission_overlay_80105AE0(void);
-s32  lv9_80105B00(void);
+s32  lv9_handlePlayerRespawn(void);
 s32  lv9_calculateFriendliesSaved(void);
 
 #endif

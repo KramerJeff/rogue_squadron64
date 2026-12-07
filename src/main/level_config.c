@@ -359,35 +359,35 @@ struct LevelConfig gLevelConfigTable[] = {
 void applyLevelScreenAndCameraSettings(void) {
     struct LevelConfig *level;
 
-    gBootConfig.memoryConfig.bufferSize04 = gLevelConfigTable[gGameSettings.currentLevel].unk04 << 10;
+    gBootConfig.memoryConfig.dlPoolSize = gLevelConfigTable[gGameSettings.currentLevel].unk04 << 10;
     level = &gLevelConfigTable[gGameSettings.currentLevel]; // the entry pointer after the first store gives the target's register use
-    gBootConfig.memoryConfig.bufferSize0C = level->unk06 << 10;
-    gBootConfig.memoryConfig.bufferSize08 = level->unk08 << 10;
-    gBootConfig.memoryConfig.unk18 = 0;
+    gBootConfig.memoryConfig.textureArenaSize = level->unk06 << 10;
+    gBootConfig.memoryConfig.outBufSize = level->unk08 << 10;
+    gBootConfig.memoryConfig.flags = 0;
     if (gGameSettings.unlockAndSettingsFlags[1] & 1) {
         gBootConfig.videoMode.width = 0x200;
         gBootConfig.videoMode.height = 0x1C0;
-        gBootConfig.memoryConfig.unk18 = 0x40;
-        gBootConfig.videoMode.unk6 = 0x10; // stored at the end of both branches: jump.c merges the two copies and gcc no longer hoists &gBootConfig above the expansionPakPresent test
+        gBootConfig.memoryConfig.flags = 0x40;
+        gBootConfig.videoMode.depth = 0x10; // stored at the end of both branches: jump.c merges the two copies and gcc no longer hoists &gBootConfig above the expansionPakPresent test
     } else {
         gBootConfig.videoMode.width = 0x140;
         gBootConfig.videoMode.height = 0xE0;
-        gBootConfig.memoryConfig.unk18 = 0;
+        gBootConfig.memoryConfig.flags = 0;
         if (gGameSettings.expansionPakPresent == 0) goto L_F4;
-        gBootConfig.videoMode.unk6 = 0x10;
+        gBootConfig.videoMode.depth = 0x10;
     }
     if (gGameSettings.expansionPakPresent != 0) {
-        gBootConfig.memoryConfig.bufferSize08 = 0x40000;
-        gBootConfig.memoryConfig.bufferSize0C = 0x100000;
+        gBootConfig.memoryConfig.outBufSize = 0x40000;
+        gBootConfig.memoryConfig.textureArenaSize = 0x100000;
         gBootConfig.soundConfig.initFlags = 0x40000;
-        gBootConfig.memoryConfig.unk10 = 0x7D0;
-        gBootConfig.memoryConfig.unk12 = 0x7D0;
-        gBootConfig.memoryConfig.bufferSize04 += 0x4B000;
+        gBootConfig.memoryConfig.materialCount = 0x7D0;
+        gBootConfig.memoryConfig.lutSize = 0x7D0;
+        gBootConfig.memoryConfig.dlPoolSize += 0x4B000;
         return;
     }
 L_F4:
     if (isCraftAvailableByIdx(5) == 0) {
-        gBootConfig.memoryConfig.bufferSize0C -= 0xB400;
+        gBootConfig.memoryConfig.textureArenaSize -= 0xB400;
     }
     gBootConfig.soundConfig.initFlags = 0;
     switch (gGameSettings.currentLevel) {
@@ -447,11 +447,11 @@ s32 isCraftAvailableByIdx(s32 craftId) {
     }
 }
 
-u16 getBootConfigField12(void) {
+u16 getScreenWidth(void) {
     return *(u16 *)((u8 *)&gBootConfig + 0x12);
 }
 
-u16 getBootConfigField14(void) {
+u16 getScreenHeight(void) {
     return *(u16 *)((u8 *)&gBootConfig + 0x14);
 }
 

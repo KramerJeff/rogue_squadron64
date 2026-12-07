@@ -229,7 +229,7 @@ void orbitCameraAroundTarget(struct CameraObject *obj, f32 dt) {
 }
 
 extern u8 D_main_bss_80138838;
-extern u8 D_main_bss_80137CF4;
+extern u8 gMissionPaused;
 
 void updateCameraPosition(struct CameraObject *obj, f32 dt) {
     struct UnkEffVec3 v;
@@ -249,7 +249,7 @@ void updateCameraPosition(struct CameraObject *obj, f32 dt) {
     f32 len;
     struct CameraObject *node;
 
-    if (D_main_bss_80137CF4 != 0) {
+    if (gMissionPaused != 0) {
         return;
     }
     if (D_main_bss_80138838 != 0 && obj->motionMode != 4) {
@@ -588,7 +588,7 @@ void updateFreeFlyCamera(struct CameraObject *obj, f32 dt) {
     }
 }
 
-extern u8 D_main_bss_80138925;
+extern u8 gPauseRequested;
 extern u8 D_main_bss_80138926;
 void finishLevelDatCamera(s32, char *);
 
@@ -629,7 +629,7 @@ void updateCameraOrientation(struct SceneViewSlot *node, struct CameraObject *ob
     f32 f;
     struct CameraObject *o;
 
-    if (D_main_bss_80137CF4 != 0) {
+    if (gMissionPaused != 0) {
         return;
     }
     t = obj->transitionTime / obj->transitionDuration;
@@ -648,7 +648,7 @@ void updateCameraOrientation(struct SceneViewSlot *node, struct CameraObject *ob
             obj->timer = 1000.0f;
         }
     }
-    if ((D_main_bss_80138925 != 0 || D_main_bss_80138926 != 0) && D_main_bss_80138838 != 0 && (obj->flags & 0x80)) {
+    if ((gPauseRequested != 0 || D_main_bss_80138926 != 0) && D_main_bss_80138838 != 0 && (obj->flags & 0x80)) {
         updateFreeFlyCamera(obj, dt);
         return;
     }
@@ -1038,7 +1038,7 @@ void applyCameraLookAround(struct CameraObject *obj, f32 dt) {
     if (gSceneViewSlots[obj->playerIndex].camera->viewMode == 3) {
         buildTransformMatrixFromEulerAngles(m.m, obj->lookYaw, obj->lookPitch, obj->mtx.m[3][2]);
         mat3x4Multiply(((struct PlayerMtx *)obj->anchorMtx)->m, m.m, obj->mtx.m);
-    } else if (D_main_bss_80137CF4 == 0) {
+    } else if (gMissionPaused == 0) {
         // The target reads the just-cleared m[3][2] back (once, into an FPR) for both angles.
         z = obj->mtx.m[3][2];
         buildTransformMatrixFromEulerAngles(m.m, obj->lookYaw, z, z);
@@ -1157,10 +1157,10 @@ void setCameraFollowDistances(s32 idx, f32 a, f32 b, void *mtx, f32 scale, f32 d
     s32 i;
     s32 j;
 
-    if (D_main_bss_80138925 != 0 || D_main_bss_80138926 != 0) {
+    if (gPauseRequested != 0 || D_main_bss_80138926 != 0) {
         return;
     }
-    if (D_main_bss_80137CF4 != 0) {
+    if (gMissionPaused != 0) {
         return;
     }
     for (i = 0; i < 6; i++) {
@@ -1260,8 +1260,8 @@ void initSceneViewSlots(void) {
     if (mode == 1) {
         cam = &gSceneViewSlots[0].cam;
         gSceneViewSlots[0].active = mode;
-        cam->width = getBootConfigField12();
-        cam->height = getBootConfigField14();
+        cam->width = getScreenWidth();
+        cam->height = getScreenHeight();
         cam->centerY = (u32)cam->height >> 1;
         cam->centerX = cam->width / 2;
     } else {
@@ -1310,7 +1310,7 @@ void handleCameraViewButtons(void) {
         if (p->inner.unk180.flags & 2) {
             continue;
         }
-        if (D_main_bss_80137CF4 != 0) {
+        if (gMissionPaused != 0) {
             continue;
         }
         if (D_main_bss_80138838 != 0) {
@@ -2337,7 +2337,7 @@ void finishLevelDatCamera(s32 player, char *itemName) {
                 loadPlayerStartPosition(p, 0);
                 break;
             case 0x26:
-                D_main_8009EC10 = name;
+                gCutsceneCameraItemName = name;
                 D_8010C9E0 |= 0x40;
                 return;
             }
@@ -2541,7 +2541,7 @@ void requestCableCam(s32 player) {
         cur = gSceneViewSlots[player].camera;
         if (!(cur->flags & 0x10) || cur->slotIndex == 3) {
             gCableCamActive = 1;
-            D_main_8009EC10 = (char *)gCableCamItemName;
+            gCutsceneCameraItemName = (char *)gCableCamItemName;
             D_8010C9E0 |= 0x40;
         }
     }

@@ -43,9 +43,9 @@ struct ServiceMessage {
         } as_struct;
         u16 as_short;             /* 0x00 */
     } flagtype;                   /* 0x00 */
-    u16 unk02;                    /* 0x02 */
-    u8  unk04;                    /* 0x04 */
-    OSMesgQueue *unk08;           /* 0x08 */
+    u16 serial;                   /* 0x02 matched against gServiceMessageSerial by sendServiceMessageAwaitReply */
+    u8  sendFlags;                /* 0x04 */
+    OSMesgQueue *replyQueue;      /* 0x08 */
     u32 result;                   /* 0x0C */
     struct ServiceMessage *next; /* 0x10 */
     OSId senderId;                /* 0x14 */

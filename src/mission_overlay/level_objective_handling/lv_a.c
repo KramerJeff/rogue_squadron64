@@ -1,3 +1,7 @@
+// Level 10, Battle Above Taloraan (LEVEL_TALORAAN): objective script.
+// lva_initializeObjectTracking registers simple-check callbacks that play voice lines and count completed goals in
+// count 0x63; lva_checkComplexObjectives wins at six goals and fails when count 0x33 reaches ten.
+// Entry points are the four slots of the level table in objective_tracking.c (lva_*).
 #include "common.h"
 
 #include "mission_overlay/objective_tracking.h"
@@ -127,7 +131,7 @@ void func_mission_overlay_801060E0(void) {
     playObjectiveVoiceLine2(0x159U, 0.0f);
 }
 
-s32 lva_80106100(void) {
+s32 lva_handlePlayerRespawn(void) {
     return 0;
 }
 
@@ -138,11 +142,11 @@ s32 lva_calculateFriendliesSaved(void) {
 
 s32 lva_checkComplexObjectives(f32 dt) {
     if (getObjectiveCount(0x63) >= 6) {
-        setHudEnableBit8();
+        requestMissionComplete();
         playObjectiveVoiceLine2(0x21DU, 0.0f);
     }
     if (getObjectiveCount(0x33) >= 0xA) {
-        setHudEnableBit4();
+        requestMissionFailed();
         playObjectiveVoiceLine2(0x55U, 0.0f);
     }
     return 0;

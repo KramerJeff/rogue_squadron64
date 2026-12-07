@@ -621,7 +621,7 @@ u8 initDmaSlots(s32 heapSize, s32 (*unusedCallback)(void)) {
     for (i = 0xF; i >= 0; i--) {
         gAssetHandles[i].inUse = 0;
     }
-    if (((u8 *)D_main_bss_8010FCB0)[0x31] != 0) {
+    if (((u8 *)gBootConfigPtr)[0x31] != 0) {
         gRsHeapRequestedSize = heapSize;
         gRsHeapSize = heapSize;
         if (heapSize != 0) {

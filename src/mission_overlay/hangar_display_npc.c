@@ -209,7 +209,7 @@ extern OSContPad gPolledControllerPads[];
 extern u16 gNpcCategoryHeads[];
 extern union ControllerSettings gControllerBindings[4];
 extern f32 gStickNormalized[4][2];
-extern char *D_mission_overlay_8010A0FC[];
+extern char *playerCraftCockpitHobNames[];
 extern f32 craftCockpitViewOffsets[][3];
 extern f32 craftCockpitModelScales[];
 extern f32 craftCockpitNearPlanes[];
@@ -240,7 +240,7 @@ s32 cockpitModelNpcHandler(struct D_80130BB8_type *self, u16 action, void *data)
         npc = rs_malloc(0x1E8, 0);
         self->ctx = (void *)npc;
         npc->player = (s32)*(f32 *)data;
-        npc->obj = instantiateHobObjectByName(D_mission_overlay_8010A0FC[getPlayerVehicleId(npc->player)]);
+        npc->obj = instantiateHobObjectByName(playerCraftCockpitHobNames[getPlayerVehicleId(npc->player)]);
         setMat34Identity(npc->obj->mtx.m);
         linkNpcIntoChain(gNpcCategoryHeads[10], self);
         setMeshInstanceFlags((void *)npc->obj, 0, 0x10008, 0);

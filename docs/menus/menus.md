@@ -206,7 +206,7 @@ converges to the per-bay values in `hangarBayEyeRouteTimes` / `hangarBayTargetRo
 (`runDebugOptionChooser`: difficulty, controller style, cutscene type), 6 intro crawl, 8 credits, 9 legal screen,
 10 concert hall. 11 and 12 leave the loop (11 goes through the crawl / cutscene path, 12 straight into the
 mission). Before each screen it copies that screen's entry of `menuScreenBootConfigs` (width, height, MusyX
-voices and mix rate, buffer sizes in KiB) into `gBootConfig` and calls `runVideoFrameTick`; `gSavedBootConfig`
+voices and mix rate, buffer sizes in KiB) into `gBootConfig` and calls `applyVideoConfig`; `gSavedBootConfig`
 holds the game's own copy, restored on exit. `gMenuOverlayActive` is 1 for the whole loop.
 
 ## Bridge level select

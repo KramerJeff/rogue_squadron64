@@ -6,40 +6,42 @@
 
 #include "main/bss_80139020.h"
 
-struct D_mission_overlay_8010B6E0_type {
-    Vec3f  unk00; /* 0x00 */
-    f32    unk0C; /* 0x0C */
-    Mat4x3 unk10; /* 0x10 */
-    struct MeshInstance unk40; /* 0x40 */
-    u8     unkF4; /* 0xF4 */
-    u8     unkF5; /* 0xF5 */
-    u8     unkF6; /* 0xF6 */
-    u8     unkF7; /* 0xF7 */
+// One segment of the snowspeeder tow cable (gTowCableSegments, a ring of 60).
+struct TowCableSegment {
+    Vec3f  pos;       /* 0x00: start of the segment */
+    f32    fallSpeed; /* 0x0C: downward speed while the cable falls */
+    Mat4x3 matrix;    /* 0x10: orientation; z axis along the segment, scaled by its length */
+    struct MeshInstance mesh; /* 0x40: instance of the "cable" HOB object */
+    u8     active;    /* 0xF4: segment in use */
+    u8     grounded;  /* 0xF5: segment has landed on the terrain */
+    u8     unkF6;     /* 0xF6 */
+    u8     unkF7;     /* 0xF7 */
 }; // size 0xF8
 
-struct D_mission_overlay_8010B6E8_type {
-    u8     unk00; /* 0x00 */
-    u8     unk01; /* 0x01 */
-    u8     unk02; /* 0x02 */
-    u8     unk03; /* 0x03 */
-    Mat4x3 unk04; /* 0x04 */
-    Vec3f  unk34; /* 0x34 */
-    Vec3f  unk44; /* 0x40 */
-    u32    unk4C; /* 0x4C */
-    u32    unk50; /* 0x50 */
+// gTowCableState: the tow cable state machine.
+struct TowCableState {
+    u8     state;       /* 0x00: 0 idle, 1 fired, 2 paying out, 3 tightening, 4 falling */
+    u8     head;        /* 0x01: newest segment in the ring */
+    u8     count;       /* 0x02: segments in use (up to 60) */
+    u8     hasTarget;   /* 0x03: target was given to fireTowCable */
+    Mat4x3 attachXform; /* 0x04: the speeder's attach-point transform when the cable was fired */
+    Vec3f  target;      /* 0x34 */
+    Vec3f  endPos;      /* 0x40: free end of the cable (computeTowCableEnd) */
+    u32    endFallSpeed; /* 0x4C: read and written as an f32 */
+    u32    attachId;    /* 0x50: gTowCableAttachId, incremented per attach */
 }; // size 0x54(?)
 
-void computeTrackedObjectWorldAnchor(struct D_mission_overlay_8010B6E8_type*);
-void resetEffectSequenceState(void);
-void freeEffectModelInstancePool(void);
-void loadEffectModelInstancePool(void);
-void submitCameraTrackedObjectToRender(s32 *);
-void requestCameraSnapToTrackedAnchor(void);
-void beginCameraTrackedTransition(void);
-u8   isCameraTransitionIdle(void);
-void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt);
-struct CameraXform12;
-struct CameraVec3;
-void beginCameraViewTransition(struct CameraXform12 *xf, struct CameraVec3 *target, u8 *flags);
+void computeTowCableEnd(struct TowCableState*);
+void resetTowCable(void);
+void freeTowCableSegments(void);
+void loadTowCableSegments(void);
+void renderTowCable(s32 *);
+void releaseTowCable(void);
+void tightenTowCable(void);
+u8   isTowCableDetached(void);
+void updateTowCable(f32 *cableOrigin, Mat4x3 *legPoints, f32 dt);
+struct TowCableXform12;
+struct TowCableVec3;
+void fireTowCable(struct TowCableXform12 *xf, struct TowCableVec3 *target, u8 *wrapState);
 
 #endif

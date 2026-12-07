@@ -35,22 +35,22 @@ load_cutscene                       = 0x800A6620; // segment:cinematic_overlay
 // entry, calling cinematicSlotUpdate on each. Used during cinematic to
 // advance per-slot state machines (object position, fade, particle).
 // per-slot cutscene math: reads gCutsceneInfo[0x44] (frame counter), interpolates value/a3, multiplies by a2
-cinematicSlotUpdate                 = 0x800A6904; // segment:cinematic_overlay
+sampleCutsceneTrack                 = 0x800A6904; // segment:cinematic_overlay was cinematicSlotUpdate
 // - cinematic level setup: initNpcBookkeepingTables + scene globals + loadLevelAssets(MEM[0x800B090C+idx*2]); called from cinematicLoopBody
 setupCutsceneLevel                  = 0x800A6CE4; // segment:cinematic_overlay
 // - zeros 4-entry dispatcher table at MEM[0x800B09C0] and builds linked-list-by-pointer at MEM[0x800B0A00..A14]; called once per cinematic from cinematicLoopBody
-initCinematicDispatchSlots          = 0x800A6FC0; // segment:cinematic_overlay
+initCutsceneRenderMsg          = 0x800A6FC0; // segment:cinematic_overlay was initCinematicDispatchSlots
 // calls slotDispatcherIter for each active cinematic slot index (read from 0x80139560)
-cinematicSlotBatchDispatch          = 0x800A70E4; // segment:cinematic_overlay
+renderCutsceneNpcs          = 0x800A70E4; // segment:cinematic_overlay was cinematicSlotBatchDispatch
 // dispatches effect handlers from cinematic loop
-slotEffectHandlerDispatch = 0x800A71B8; // segment:cinematic_overlay
+drawCutsceneFrame = 0x800A71B8; // segment:cinematic_overlay was slotEffectHandlerDispatch
 // - per-frame: for current level (a2 u8 → 0x20-stride entry in slotTable), iterates 4+ action-list fields at +0x1334, +0x1318 etc. Each list entry indexes vec3f_list at slotArr+0x25AC (stride 12) and calls cinematicSlotUpdate(slot, scene+0x20, f20=time, f22). Called from cinematicLoopBody between processCutsceneActions and initCinematicDispatchSlots.
-cutscenePopulateSlotsFromLevelLists = 0x800A73E4; // segment:cinematic_overlay
+updateCutsceneCamera = 0x800A73E4; // segment:cinematic_overlay was cutscenePopulateSlotsFromLevelLists
 // iterates over slot table (idx*76+0x13D8), calls cinematicSlotUpdate on each
-cinematicSlotDispatcher             = 0x800A76B8; // segment:cinematic_overlay
+updateCutsceneEntryTransform             = 0x800A76B8; // segment:cinematic_overlay was cinematicSlotDispatcher
 spawnCutsceneObjectsFromList        = 0x800A7C4C; // segment:cinematic_overlay
 // - per-frame: iterates 0x13C-stride scene NPC slots (count at scene+0x4A, base MEM[0x800B1900]); for each slot reads byte at +0x13F7, selects action source by bit 7 (offset 0x50 vs scene+0x20+0x20), calls cinematicSlotDispatcher. Called from cinematicLoopBody after initCinematicDispatchSlots.
-cutsceneDispatchSlotsByFlag         = 0x800A8420; // segment:cinematic_overlay
+buildCutsceneSceneGraph         = 0x800A8420; // segment:cinematic_overlay was cutsceneDispatchSlotsByFlag
 spawnCutsceneEffectsAndCues         = 0x800A89B0; // segment:cinematic_overlay
 // Scene init / per-level asset loader: zmemcpy's defaults (0x50 bytes from
 // 0x80037560 = gBootConfig area), loads "game_TXT" via findManifestEntryByName,
@@ -59,37 +59,37 @@ spawnCutsceneEffectsAndCues         = 0x800A89B0; // segment:cinematic_overlay
 // 2 callers: bootstrap mission-scene runtime (text + NPCs + sound)
 initCutsceneAudioChannels           = 0x800A959C; // segment:cinematic_overlay
 initCutsceneScene                   = 0x800A98AC; // segment:cinematic_overlay
-initSceneForMission                 = 0x800A9ABC; // segment:cinematic_overlay
-emit3DSoundsForActiveNpcs           = 0x800A9D70; // segment:cinematic_overlay
-updatePositionalAudioSource         = 0x800AA1BC; // segment:cinematic_overlay
-applyCutsceneSlotMaterialOverrides  = 0x800AA4F4; // segment:cinematic_overlay
+initCutsceneVideo                 = 0x800A9ABC; // segment:cinematic_overlay was initSceneForMission
+startCutsceneEntrySounds           = 0x800A9D70; // segment:cinematic_overlay was emit3DSoundsForActiveNpcs
+updateCutsceneAudio         = 0x800AA1BC; // segment:cinematic_overlay was updatePositionalAudioSource
+applyInitialWingAngles  = 0x800AA4F4; // segment:cinematic_overlay was applyCutsceneSlotMaterialOverrides
 // - per-frame from cinematicLoopBody: iterates 16 entries at MEM[0x800B0BC0] (0x14B stride); for each with byte[+0x12]!=0 (active), checks if current time (f12) is within [start_time +0x8, end_time +0xC], dereferences cutscene-entry at gCutsceneEntries[u16 at +0x10]
-tickCutsceneActionSlots             = 0x800AA658; // segment:cinematic_overlay
-applyNamedEffectParameterDefault    = 0x800AA850; // segment:cinematic_overlay
+tickCutsceneWingMoves             = 0x800AA658; // segment:cinematic_overlay was tickCutsceneActionSlots
+getCutsceneDestroyedModel    = 0x800AA850; // segment:cinematic_overlay was applyNamedEffectParameterDefault
 spawnCutsceneDebrisField            = 0x800AAC88; // segment:cinematic_overlay
 // NPC update handler for "i_missile" (incoming missile) per string scan
-npcIncomingMissileUpdate            = 0x800ABD0C; // segment:cinematic_overlay
+tickCutsceneEffectSlots            = 0x800ABD0C; // segment:cinematic_overlay was npcIncomingMissileUpdate
 buildCutsceneGradientBuffers        = 0x800AC574; // segment:cinematic_overlay
-spawnNpcBurstAlongSegment           = 0x800AC75C; // segment:cinematic_overlay
+spawnCutsceneParticleEmitter           = 0x800AC75C; // segment:cinematic_overlay was spawnNpcBurstAlongSegment
 // - iterates cuts_file.unk0058 entries (active count at +0x4E); for sub_type==0x15 stores +0x62 halfword; gated by MEM[0x80130B38] + MEM[0x800B0B1E]; called from load_cutscene
 processCutsceneActions              = 0x800ACE8C; // segment:cinematic_overlay
 // - per-frame screen-scale computation; reads MEM[0x800B0B0C/B2/B6] halfwords and 0x800A5A24/5A28 FP constants. Returns f24=2.0 in hi-res mode, 1.0 in lo-res (per project_cinematic_dual_drive memory)
-computeCutsceneScreenScale          = 0x800AD224; // segment:cinematic_overlay
-tickCutsceneCameraFromTimeline      = 0x800AD690; // segment:cinematic_overlay
-transformAndNormalizeDirectionByMatrix = 0x800ADBF8; // segment:cinematic_overlay
+tickLogoCutscene          = 0x800AD224; // segment:cinematic_overlay was computeCutsceneScreenScale
+tickEndingCutscene      = 0x800AD690; // segment:cinematic_overlay was tickCutsceneCameraFromTimeline
+computeEnvMapReflectionUvs = 0x800ADBF8; // segment:cinematic_overlay was transformAndNormalizeDirectionByMatrix
 // Backdrop asset loader: sprintf "backdrop/<name>" using format strings at
 // 0x800A5B60. Mallocs a 0x38-byte context, memsets to 0, then load_asset's
 // the named backdrop file. Caller-supplied name (a0) selects which backdrop.
 // 5 callers: (name str, ...) → loads "backdrop/<name>"
 loadBackdropAsset                   = 0x800ADF74; // segment:cinematic_overlay
 // cinematic asset loader (mallocs, registerHmtTextureInTable); called by cinematicInitializer
-initCinematicSceneAssets            = 0x800AE518; // segment:cinematic_overlay
+createSolidBackdrop            = 0x800AE518; // segment:cinematic_overlay was initCinematicSceneAssets
 // Cinematic dispatch from main loop. Scans 16-byte slot status array (a0[0..15])
 // for cinematic phase states (categories <3, <2, ==0), sets aggregate state byte
 // at 0x800B0B1E, then conditionally calls cinematicLoopBody. The "should a cinematic
 // run this frame?" gate driving the cutscene system from mainGameLoop.
 // (139L) main-loop child
-dispatchCinematicFromMainLoop       = 0x800AE878; // segment:cinematic_overlay
+playEndingCutscene       = 0x800AE878; // segment:cinematic_overlay was dispatchCinematicFromMainLoop
 // - (level u8, stage u8) → bool: returns 1 if stage in {0, 1} or for special-level cases (Corellia stage 2, Logo stage 2); 0 otherwise
 shouldShowCutsceneForLevelStage     = 0x800AE928; // segment:cinematic_overlay
 // 76-case jump table dispatcher on NPC type id (0..0x4B). Returns the per-type
@@ -98,30 +98,30 @@ shouldShowCutsceneForLevelStage     = 0x800AE928; // segment:cinematic_overlay
 // no side effects).
 // 2 callers: (npc_type_id u8) → const char* or NULL
 getAssetNameForNpcType              = 0x800AE98C; // segment:cinematic_overlay
-getCutsceneRuntimeContext           = 0x800AEA18; // segment:cinematic_overlay
+getCutsceneCameraPos           = 0x800AEA18; // segment:cinematic_overlay was getCutsceneRuntimeContext
 cuts_0058_bubble_sort               = 0x800AEA28; // segment:cinematic_overlay
 // pure jr-ra stub
 noopHandler_800AEB30                = 0x800AEB30; // segment:cinematic_overlay
 // - calls freeTxtFile, freeManifestSegmentAssets(MEM[0x80137CFC]), zmemcpy 0x50B default config to 0x800B0960
 freeCutsceneResources               = 0x800AEB38; // segment:cinematic_overlay
 // - zeros byte[+0x12] + word[0] of each of 16 entries (0x14B stride) at MEM[0x800B0BC0], then calls func_800AA4F4 (cuts_0058 sub_type==0xB processor)
-resetCutsceneActionSlots            = 0x800AEB7C; // segment:cinematic_overlay
-scheduleCutsceneActionSlot          = 0x800AEBD0; // segment:cinematic_overlay
-composeInterpolatedNodeMatricesAlt  = 0x800AEC48; // segment:cinematic_overlay
+resetCutsceneWingMoves            = 0x800AEB7C; // segment:cinematic_overlay was resetCutsceneActionSlots
+scheduleCutsceneWingMove          = 0x800AEBD0; // segment:cinematic_overlay was scheduleCutsceneActionSlot
+rotateWingNodes  = 0x800AEC48; // segment:cinematic_overlay was composeInterpolatedNodeMatricesAlt
 // - per-frame: iterates active scene NPC slots (0x13C stride, count at scene+0x4A, base MEM[0x800B1900]); skips sentinel halfword[+0xB8]==0xFFFF entries; calls getNextSlotNpcTypeId and updates each based on type. Called from cinematicLoopBody after tickCutsceneActionSlots+npcIncomingMissileUpdate.
-tickCutsceneNpcSlots                = 0x800AEE14; // segment:cinematic_overlay
-despawnCutsceneNpcSlot              = 0x800AEF30; // segment:cinematic_overlay
+updateCutsceneEntryEmitters                = 0x800AEE14; // segment:cinematic_overlay was tickCutsceneNpcSlots
+destroyCutsceneEntryEmitter              = 0x800AEF30; // segment:cinematic_overlay was despawnCutsceneNpcSlot
 // - zeros halfword[0] of each of 64 slots (0x30B stride) at MEM[0x800B0D00..0x800B1900]; per-cutscene init from cinematicLoopBody
-initCutsceneSlotTable               = 0x800AEFC8; // segment:cinematic_overlay
+clearCutsceneEffectSlots               = 0x800AEFC8; // segment:cinematic_overlay was initCutsceneSlotTable
 // - finds first slot in MEM[0x800B0D00] table whose halfword[0]==0 and zmemcpy's 0x30B from $a0 into it
-insertCutsceneSlot                  = 0x800AEFF0; // segment:cinematic_overlay
+insertCutsceneEffectSlot                  = 0x800AEFF0; // segment:cinematic_overlay was insertCutsceneSlot
 // - (key:u16) linear search of 94-entry {u16 key, u16 value} table at MEM[0x800AF7B4]; returns value or 0xFFFF
 lookupCutsceneIdMapping             = 0x800AF03C; // segment:cinematic_overlay
 // - (slotIdx u32) — reads halfword at gActiveSlots[slotIdx] (0x80139560 + slotIdx*2), calls findActiveNpcInSlotChain to find each NPC in that chain, and destroyNpcSlotByIndex's it. Loops until chain empty (returns 0xFFFF). Called during cinematic scene transitions to clear NPCs from a slot.
 destroyAllNpcsInSlotChain           = 0x800AF08C; // segment:cinematic_overlay
 // (a0=stateA, a1=stateB) — if (a0==4&&a1==1) OR (a0==7&&a1==0): load_hmt_and_hob("frontend/cut_ywng/cut_ywng") + walkMeshdef0List("cut_ywng"), stores result at MEM_W(0x800B0B18); otherwise clears it
-maybeLoadYwingCutscene              = 0x800AF0EC; // segment:cinematic_overlay
-buildBobbingObjectMatrix            = 0x800AF164; // segment:cinematic_overlay
+loadYwingCockpit              = 0x800AF0EC; // segment:cinematic_overlay was maybeLoadYwingCutscene
+placeYwingCockpit            = 0x800AF164; // segment:cinematic_overlay was buildBobbingObjectMatrix
 // - 2-call wrapper invoked from cinematicLoopBody on cutscene exit: finalizeCurrentSpeechBuffer then func_80045708 (mission-asset teardown that rs_frees 0x80136FC4 + 0x80136DC0+8/+C and conditional cleanup based on MEM[0x80130B70] state).
 cinematicShutdownAudioAndAssets     = 0x800AF260; // segment:cinematic_overlay
 // - byte-comparison helper: (a, b, len) - iterates first len bytes of a and b; returns 1 on first mismatch, 0 if all equal. NOT memcmp (returns boolean, not difference).
@@ -130,16 +130,16 @@ matchKeywordWithPriority            = 0x800AF2C8; // segment:cinematic_overlay
 // per-frame delta-time computer
 cinematicComputeDt                  = 0x800AF360; // segment:cinematic_overlay
 // sets state ptr at 0x800B0934
-cinematicInitializer                = 0x800AF408; // segment:cinematic_overlay
+startCutsceneFadeOut                = 0x800AF408; // segment:cinematic_overlay was cinematicInitializer
 // returns 1 if MEM_W(0x800B0934) != 0 (cinematic state ptr set by cinematicInitializer), else 0
-isCinematicActive                   = 0x800AF540; // segment:cinematic_overlay
+isCutsceneFadeOutStarted                   = 0x800AF540; // segment:cinematic_overlay was isCinematicActive
 // per-frame stage counter advance
-cinematicStageAdvancer              = 0x800AF550; // segment:cinematic_overlay
+advanceCutsceneFadeOut              = 0x800AF550; // segment:cinematic_overlay was cinematicStageAdvancer
 // clears cinematic state
-cinematicDeactivator                = 0x800AF60C; // segment:cinematic_overlay
-getCinematicStateSubObject          = 0x800AF65C; // segment:cinematic_overlay
+removeCutsceneFadeOut                = 0x800AF60C; // segment:cinematic_overlay was cinematicDeactivator
+getBackdropElement          = 0x800AF65C; // segment:cinematic_overlay was getCinematicStateSubObject
 // computes interpolation ratio from byte counter / float threshold
-cinematicInterpRatio                = 0x800AF668; // segment:cinematic_overlay
+getCutsceneFadeVolume                = 0x800AF668; // segment:cinematic_overlay was cinematicInterpRatio
 // ptr to cuts_13D8_active_count entries of struct D_800B1900_type
 gCutsceneEntries                    = 0x800B1900; // segment:cinematic_overlay
 // ptr to currently loaded cuts_file_constant
@@ -159,8 +159,73 @@ gCutsceneIdMappingTable = 0x800AF7B4; // type:u32 size:0x178 segment:cinematic_o
 // type_size:0x5C count:0x20
 gCutsceneAssetPaths     = 0x800AF92C; // type:u32 size:0xB80 segment:cinematic_overlay
 // type_size:0x14 count:0x20
-D_800B04AC              = 0x800B04AC; // type:u32 size:0x280 segment:cinematic_overlay
+cutsceneAssetShadowParams              = 0x800B04AC; // type:u32 size:0x280 segment:cinematic_overlay was D_800B04AC
 // type_size:0xA0 count:0x03
-D_800B072C              = 0x800B072C; // type:u32 size:0x1E0 segment:cinematic_overlay
+cutsceneViSettings              = 0x800B072C; // type:u32 size:0x1E0 segment:cinematic_overlay was D_800B072C
 
 cutsceneTypeStrings = 0x800AF6B0; // type:u32 size:0x0C segment:cinematic_overlay
+
+// Renamed symbols (tools/rename_symbols.py)
+gEndingMedalTier = 0x800B0B1E; // segment:cinematic_overlay was D_cinematic_overlay_800B0B1E
+endingMedalTintColors = 0x800AF6C0; // segment:cinematic_overlay was D_cinematic_overlay_800AF6C0
+gEndingMedalTint = 0x800B0B34; // segment:cinematic_overlay was D_cinematic_overlay_800B0B34
+gEndingMedalScale = 0x800B0B30; // segment:cinematic_overlay was D_cinematic_overlay_800B0B30
+gCutsceneBlankFrames = 0x800B09B0; // segment:cinematic_overlay was D_cinematic_overlay_800B09B0
+gCutsceneRenderLists = 0x800B09C0; // segment:cinematic_overlay was D_cinematic_overlay_800B09C0
+gCutsceneClearRectList = 0x800B09D0; // segment:cinematic_overlay was D_cinematic_overlay_800B09D0
+gCutsceneClearRects = 0x800B09E0; // segment:cinematic_overlay was D_cinematic_overlay_800B09E0
+gCutsceneRenderMsg = 0x800B0A00; // segment:cinematic_overlay was D_cinematic_overlay_800B0A00
+gCutsceneRootMesh = 0x800B0A50; // segment:cinematic_overlay was D_cinematic_overlay_800B0A50
+gCutsceneRootNode = 0x800B0AB0; // segment:cinematic_overlay was D_cinematic_overlay_800B0AB0
+gCutsceneOverlayList = 0x800B0AFC; // segment:cinematic_overlay was D_cinematic_overlay_800B0AFC
+gCutsceneBackdropList = 0x800B0B00; // segment:cinematic_overlay was D_cinematic_overlay_800B0B00
+gCutsceneBackdropNin = 0x800B0B04; // segment:cinematic_overlay was D_cinematic_overlay_800B0B04
+gCutsceneBackdropF5 = 0x800B0B08; // segment:cinematic_overlay was D_cinematic_overlay_800B0B08
+gCutsceneBackdropFactor = 0x800B0B0C; // segment:cinematic_overlay was D_cinematic_overlay_800B0B0C
+gCutsceneBackdropBigCor = 0x800B0B10; // segment:cinematic_overlay was D_cinematic_overlay_800B0B10
+gBackdropTextureSlot = 0x800AF6E4; // segment:cinematic_overlay was D_cinematic_overlay_800AF6E4
+gCutsceneYwingCockpitVisible = 0x800B0B14; // segment:cinematic_overlay was D_cinematic_overlay_800B0B14
+gCutsceneYwingCockpit = 0x800B0B18; // segment:cinematic_overlay was D_cinematic_overlay_800B0B18
+strCutYwngPath = 0x800A5578; // segment:cinematic_overlay was D_cinematic_overlay_800A5578
+strCutYwng = 0x800A5594; // segment:cinematic_overlay was D_cinematic_overlay_800A5594
+gCutsceneEndRequested = 0x800B0B1C; // segment:cinematic_overlay was D_cinematic_overlay_800B0B1C
+gCutsceneDestroyedBuildingCount = 0x800B0B1F; // segment:cinematic_overlay was D_cinematic_overlay_800B0B1F
+gCutsceneNextEvent = 0x800B0B20; // segment:cinematic_overlay was D_cinematic_overlay_800B0B20
+gCutsceneLinearTracks = 0x800B0B22; // segment:cinematic_overlay was D_cinematic_overlay_800B0B22
+gCutsceneUseDestroyedModels = 0x800B0B24; // segment:cinematic_overlay was D_cinematic_overlay_800B0B24
+gCutsceneFrame = 0x800B0B28; // segment:cinematic_overlay was D_cinematic_overlay_800B0B28
+gCutsceneTime = 0x800B0B2C; // segment:cinematic_overlay was D_cinematic_overlay_800B0B2C
+gCutsceneAssetAnims = 0x800B0B40; // segment:cinematic_overlay was D_cinematic_overlay_800B0B40
+gCutsceneWingMoves = 0x800B0BC0; // segment:cinematic_overlay was D_cinematic_overlay_800B0BC0 was gCutsceneActionSlots
+gCutsceneEffectSlots = 0x800B0D00; // segment:cinematic_overlay was D_cinematic_overlay_800B0D00
+gCutsceneCamera = 0x800B1910; // segment:cinematic_overlay was D_cinematic_overlay_800B1910
+gCutsceneCameraMatrix = 0x800B1938; // segment:cinematic_overlay was D_cinematic_overlay_800B1938
+gCutsceneCameraPos = 0x800B0940; // segment:cinematic_overlay was D_cinematic_overlay_800B0940
+gCutsceneCameraPosPtr = 0x800B1A08; // segment:cinematic_overlay was D_cinematic_overlay_800B1A08
+gCutsceneEntryPos = 0x800B0950; // segment:cinematic_overlay was D_cinematic_overlay_800B0950
+gCutsceneSavedBootConfig = 0x800B0960; // segment:cinematic_overlay was D_cinematic_overlay_800B0960
+gCutsceneViewWidth = 0x800B09B2; // segment:cinematic_overlay was D_cinematic_overlay_800B09B2
+gCutsceneViewHeight = 0x800B09B4; // segment:cinematic_overlay was D_cinematic_overlay_800B09B4
+gCutsceneLetterboxHeight = 0x800B09B8; // segment:cinematic_overlay was D_cinematic_overlay_800B09B8
+gCutsceneScreenHeight = 0x800B09B6; // segment:cinematic_overlay was D_cinematic_overlay_800B09B6
+cutsceneLevelMaxGridCells = 0x800B090C; // segment:cinematic_overlay was D_cinematic_overlay_800B090C
+gCutsceneSongHandles = 0x800B1A10; // segment:cinematic_overlay was D_cinematic_overlay_800B1A10
+gCutsceneSfxHandles = 0x800B1A20; // segment:cinematic_overlay was D_cinematic_overlay_800B1A20
+cutsceneSfxIds = 0x800AF6E8; // segment:cinematic_overlay was D_cinematic_overlay_800AF6E8
+gCutsceneSongFadeTime = 0x800AF6BC; // segment:cinematic_overlay was D_cinematic_overlay_800AF6BC
+gCutsceneSongVolume = 0x800B1A30; // segment:cinematic_overlay was D_cinematic_overlay_800B1A30
+gCutsceneListenerPrevPos = 0x800B1A40; // segment:cinematic_overlay was D_cinematic_overlay_800B1A40
+gCutsceneAudioListener = 0x800B1A50; // segment:cinematic_overlay was D_cinematic_overlay_800B1A50
+gCutsceneSparkPalettes = 0x800B1AE0; // segment:cinematic_overlay was D_cinematic_overlay_800B1AE0
+gCutsceneBurstForceField = 0x800B1AF0; // segment:cinematic_overlay was D_cinematic_overlay_800B1AF0
+gCutsceneEnvMapNormalCacheIds = 0x800B1B20; // segment:cinematic_overlay was D_cinematic_overlay_800B1B20
+gCutsceneEnvMapNormalCache = 0x800B1BA0; // segment:cinematic_overlay was D_cinematic_overlay_800B1BA0
+gCutsceneLoadedSongIds = 0x800B1EA0; // segment:cinematic_overlay was D_cinematic_overlay_800B1EA0
+gCutsceneLoadedSongCount = 0x800B1EE4; // segment:cinematic_overlay was D_cinematic_overlay_800B1EE4
+gCutsceneSndSectionCount = 0x800B1EE0; // segment:cinematic_overlay was D_cinematic_overlay_800B1EE0
+gCutsceneFadeOverlay = 0x800B0934; // segment:cinematic_overlay was D_cinematic_overlay_800B0934
+gCutsceneFadeHoldFrames = 0x800B0938; // segment:cinematic_overlay was D_cinematic_overlay_800B0938
+gCutsceneFadeRate = 0x800B1EE8; // segment:cinematic_overlay was D_cinematic_overlay_800B1EE8
+strCutsceneNamePrefixL = 0x800A52B4; // segment:cinematic_overlay was D_cinematic_overlay_800A52B4
+strWngrotA = 0x800A54A8; // segment:cinematic_overlay was D_cinematic_overlay_800A54A8
+strWngrotB = 0x800A54B4; // segment:cinematic_overlay was D_cinematic_overlay_800A54B4

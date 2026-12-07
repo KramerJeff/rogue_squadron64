@@ -706,7 +706,7 @@ void startScreenFade(struct some_ui_list_root *uiTable, struct TextOverlayDims *
         insertLookupEntry(uiTable, (struct ui_element_mk2 *) sprite, 0U);
         setLookupEntryActive(uiTable, (struct ui_element_mk2 *) sprite, 1U);
     }
-    if (!(gBootConfig.memoryConfig.unk18 & 0x80)) {
+    if (!(gBootConfig.memoryConfig.flags & 0x80)) {
         requestViFlagsClear(8);
     }
 }
@@ -753,7 +753,7 @@ void endScreenFade(struct some_ui_list_root *uiTable, UNIDENTIFIED_TYPE *camera)
         removeLookupTableEntry(uiTable, gScreenFadeActive->uiElement);
         gScreenFadeActive = NULL;
         gTextureContextCount -= 1;
-        if (!(gBootConfig.memoryConfig.unk18 & 0x80)) {
+        if (!(gBootConfig.memoryConfig.flags & 0x80)) {
             requestViFlagsSet(8);
         }
     }

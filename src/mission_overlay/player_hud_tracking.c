@@ -91,11 +91,11 @@ void applyDemoPlaybackSettings(void) {
 
 void applyDemoInputToPad(s32 controllerId, struct demoInput *demoInput) {
     if ((demoStep == 0x348) || ((gPolledControllerPads[controllerId].button != 0) && (gPolledControllerPads[controllerId].errno == 1))) {
-        D_mission_overlay_8010C9E0 |= 1;
+        gMissionEventRequests |= 1;
         if (gPolledControllerPads[controllerId].button != 0) {
-            gMissionState.unk4 = 5;
+            gMissionState.missionResult = 5;
         } else {
-            gMissionState.unk4 = 4;
+            gMissionState.missionResult = 4;
         }
     }
     if (demoStep < 0x384) {
@@ -168,7 +168,7 @@ void updateControllerInputs(f32 dt) {
     s32 controller;
     u16 buttons;
 
-    if ((gGameSettingsNoControllerAtBoot != 0) || (D_mission_overlay_8010CA20 == 7)) {
+    if ((gGameSettingsNoControllerAtBoot != 0) || (gMissionMode == 7)) {
         gPolledControllerPads[0].stick_x = 0;
         gPolledControllerPads[0].stick_y = 0;
         gPolledControllerPads[0].button = 0;
@@ -274,7 +274,7 @@ void saveSettingsForDemoMission(void) {
         }
         highRes = gGameSettings.unlockAndSettingsFlags[1] & 1;
         gHudHighResVariant = highRes;
-        D_main_bss_8013805C = highRes;
+        gHighResTextureVariant = highRes;
     }
 }
 

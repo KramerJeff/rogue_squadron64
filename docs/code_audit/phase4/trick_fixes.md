@@ -72,7 +72,7 @@ No header, Makefile, yaml, symbol or reloc file was edited.
 | npc_cues_emitters.c:1011, 1035 | dispatchCueByCategory | duplicated case bodies | justified | checked in build/ref: four separate `jal func_mission_overlay_800EFD6C`, so the repeats are real; comment added |
 | speech_playback.c:200 | enqueueSpeechClip | union alias of `gSpeechRingIndex` | replaced | the existing `extern s16 gSpeechRingIndex` plus `((u8 *)&gSpeechRingIndex)[1]` for the low byte; first try, comment |
 | speech_playback.c:462 | getSpeechPlaybackElapsedTime | original-bug comment | approved, no change | listed in docs/code_audit/ISSUES.md (line 82) |
-| debris_npcs.c:340 | shockwaveNpcHandler | alias `D_main_bss_80139870` as u16[] | replaced | file-local declaration changed from `u8[]` to `u16[]` (one declaration). A `((u16 *)D_main_bss_80139870)[i]` cast at the use does NOT match (+6 insns, the two arms stop cross-jumping) |
+| debris_npcs.c:340 | shockwaveNpcHandler | alias `gExplosionTextures` as u16[] | replaced | file-local declaration changed from `u8[]` to `u16[]` (one declaration). A `((u16 *)gExplosionTextures)[i]` cast at the use does NOT match (+6 insns, the two arms stop cross-jumping) |
 | debris_npcs.c:1065 | queueMeshGlowsForDraw | depth-1 `do {} while (0)` with no comment | replaced (removed) | not needed: OBJECT MATCH without it |
 | debris_npcs.c:185 | npcDebris1Update | volatile cast pair | justified, no change | comment already present |
 | debris_npcs.c:543 | shockwaveNpcHandler (meAttachOwner) | comment on inline written with a load per arm | justified, no change | the arms differ (not identical arms, not dead code), so no `TODO(revisit)`; comment already explains it |
@@ -97,8 +97,8 @@ Kept with a "no legitimate form found" comment: none.
    ROM bytes are the same. These functions are in C, so no `reloc_addrs.txt` line is needed for the build; the change
    needs a full `make` + hash check + `check_func.py --snapshot` to move build/ref to the new names. I left the
    struct-cast form so both files stay OBJECT MATCH against the current build/ref.
-2. **`D_main_bss_80139870` type.** Add `extern u16 D_main_bss_80139870[];` to include/main/random_effect_npcs.h (next
-   to `gIonExplosionTextures[6]`), then drop the local `extern u8 D_main_bss_80139870[];` and the `(u16 *)` casts in
+2. **`gExplosionTextures` type.** Add `extern u16 gExplosionTextures[];` to include/main/random_effect_npcs.h (next
+   to `gIonExplosionTextures[6]`), then drop the local `extern u8 gExplosionTextures[];` and the `(u16 *)` casts in
    src/main/random_effect_npcs.c (:83, :122, :330, :332), src/main/explosion_effects.c (:555; :594 assigns it to an
    s32 field, keep the `(s32)` cast), src/cinematic_overlay/cutscene_player.c (:2669) and src/main/debris_npcs.c (:70).
    Re-check each with `check_func.py`.

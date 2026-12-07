@@ -123,7 +123,7 @@ s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *a
         ColorFxUpdate *vis = arg;
 
         if (isSphereInViewFrustum((void *)vis->view, 0, &fx->posX, 1.0f, 0)) {
-            u16 *frames = (u16 *)D_main_bss_80139870;
+            u16 *frames = (u16 *)gExplosionTextures;
             fx->textureId = frames[(s32)fx->frame];
             if (gGameSettings.expansionPakPresent != 0) {
                 f32 frame = fx->frame;
@@ -329,9 +329,9 @@ void loadExplosionTextures(void) {
     u8 blue;
 
     if (gGameSettings.expansionPakPresent == 0) {
-        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)D_main_bss_80139870, 0, isCraftAvailableByIdx(5) ? 0 : 3);
+        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)gExplosionTextures, 0, isCraftAvailableByIdx(5) ? 0 : 3);
     } else {
-        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)D_main_bss_80139870, 0, 0);
+        loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)gExplosionTextures, 0, 0);
         loadAssetAndIterateSubchunks("explo2hi_IMGS", "explh_tex", gExplosionHiTextures, 0, 0);
     }
     loadAssetAndIterateSubchunks("ionexp_IMGS", "iexplo_tx", gIonExplosionTextures, 0, 0);

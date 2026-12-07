@@ -59,8 +59,8 @@ struct SnowSpeederState {
     s32 legPointIndex; /* 0xF4: nearest leg point when the cable was fired */
     f32 wrapTimer;     /* 0xF8: time since the third lap; past 0.5 event 0xE goes to the AT-AT and the tow ends */
     f32 attachPos[3];  /* 0xFC: speeder position when the cable attached */
-    u8 wrapState[2];   /* 0x108: path state for beginCameraViewTransition / emitEffectParticlesAlongPath */
-    u8 cableLaps;      /* 0x10A: laps around the legs, counted by emitEffectParticlesAlongPath */
+    u8 wrapState[2];   /* 0x108: path state for fireTowCable / countTowCableLaps */
+    u8 cableLaps;      /* 0x10A: laps around the legs, counted by countTowCableLaps */
     u8 pad10B;
     u16 lockTarget;    /* 0x10C: NPC slot from findLockOnTarget, 0xFFFF for none */
     u8 pad10E[2];      /* 0x10E */
@@ -150,7 +150,7 @@ void playerSnowSpeederInit(void *argv, s32 playerIndex, s16 flags) {
     st->topLeftFlap = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "uptrns_l", (s32 *)&st->topLeftFlapNode);
     st->topRightFlap = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "uptrns_r", (s32 *)&st->topRightFlapNode);
     p->unk194 = 4;
-    resetEffectSequenceState();
+    resetTowCable();
     st->cableShotsLeft = 0xFF;
     st->towing = 0;
     st->cableAttached = 0;
@@ -409,7 +409,7 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_snow_speeder", strSnowSp
 struct EffectSlotEvent {
     u16 owner;      /* the speeder's NPC slot (event 0xE) */
     u8 pad02[2];
-    s32 effectPool; /* getEffectModelPoolHandle (event 0xE) */
+    s32 effectPool; /* getTowCableAttachId (event 0xE) */
     u8 pad08[0x10];
     u8 type;        /* 0xC cable attached, 0xD released, 0xE tow finished */
     u8 pad19[7];
@@ -418,8 +418,8 @@ struct EffectSlotEvent {
 extern f32 gSpeechCooldownTimer;
 extern char strSnowSpeederCableAttach[];
 void startPlayerRumblePattern(struct inner_player_struct *, s32);
-s32 emitEffectParticlesAlongPath(f32 *, u8 *, f32 *, f32, u8 *);
-s32 getEffectModelPoolHandle(void);
+s32 countTowCableLaps(f32 *, u8 *, f32 *, f32, u8 *);
+s32 getTowCableAttachId(void);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -458,14 +458,14 @@ void playerSnowSpeederUpdateWeapons(void *argv, f32 dt) {
             if (st->towing != 0) {
                 goto L_B10;
             }
-            if (!isCameraTransitionIdle()) {
+            if (!isTowCableDetached()) {
                 goto L_B04;
             }
             if (st->cableShotsLeft != 0) {
                 if ((st->targetAtAt = findNearestNpcWithinRange(2.5f, &legDist, &st->legPoints, &st->legPointIndex)) == 0xFFFF) {
                     st->cableAttached = 0;
                 } else if (fabsfAsm(st->legPoints[0][1] - p->frame.v.pos[1]) <= 1.5f) {
-                    beginCameraViewTransition(cableOrigin, 0, st->wrapState);
+                    fireTowCable(cableOrigin, 0, st->wrapState);
                     st->towing = 1;
                     st->cableAttached = 1;
                     st->lapSpeechPlayed = 0;
@@ -496,7 +496,7 @@ L_B10:
                 slotDispatcherIter(st->targetAtAt, 9, (void *)&event);
                 startPlayerRumblePattern(p, 0xA);
             }
-            requestCameraSnapToTrackedAnchor();
+            releaseTowCable();
             st->towing = 0;
             st->cableAttached = 0;
             switchToPlayerViewCamera(p->playerIndex, p->viewIndex, 1);
@@ -510,11 +510,11 @@ L_B70:
         updateNpcTrackCameraEye(p->playerIndex, dt);
     }
 L_B90:
-    updateCinematicCameraStateMachine(cableOrigin, st->legPoints, dt);
+    updateTowCable(cableOrigin, st->legPoints, dt);
     if (st->cableAttached == 0) {
         goto L_CF8;
     }
-    if (!(emitEffectParticlesAlongPath(p->frame.v.pos, st->wrapState, (f32 *)st->legPoints, 3.2f, &st->cableLaps) & 0xFF)) {
+    if (!(countTowCableLaps(p->frame.v.pos, st->wrapState, (f32 *)st->legPoints, 3.2f, &st->cableLaps) & 0xFF)) {
         goto L_B10;
     }
     if (fabsfAsm(st->attachPos[1] - p->frame.v.pos[1]) > 2.6f) {
@@ -530,9 +530,9 @@ L_B90:
     if (st->wrapTimer > 0.5f) {
         event.type = 0xE;
         event.owner = p->npcSlot;
-        event.effectPool = getEffectModelPoolHandle();
+        event.effectPool = getTowCableAttachId();
         slotDispatcherIter(st->targetAtAt, 9, (void *)&event);
-        beginCameraTrackedTransition();
+        tightenTowCable();
         st->towing = 0;
         st->cableAttached = 0;
         rand();
@@ -558,7 +558,7 @@ L_CFC:
 struct UnkVehicleSlotState;
 extern struct UnkVehicleSlotState *gSnowSpeederState;
 extern u8 gSnowSpeederCraftAnimList[];
-void advanceCameraTransitionOnCue(s32);
+void dropTowCableOnAtAtFall(s32);
 void playerSnowSpeederUpdateFlight(void *, f32);
 
 
@@ -581,17 +581,17 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 msg, f32 *msgData)
         case 3:
             p = &gPlayers[state->playerIndex].inner;
             computeAttachPointTransform((void *)p->object, strSnowSpeederCableAttach, 0, buf.xf, 0, 0);
-            updateCinematicCameraStateMachine(buf.xf, state->legPoints, msgData[0]);
+            updateTowCable(buf.xf, state->legPoints, msgData[0]);
             tickCraftAnimationSlot(0, msgData[0]);
             return 1;
         case 4:
             p = &gPlayers[state->playerIndex].inner;
             releaseMeshInstanceId((void *)p->object);
-            submitCameraTrackedObjectToRender(msgData);
+            renderTowCable(msgData);
             return 1;
         case 9:
             if (((u8 *)msgData)[0x18] == 0xE) {
-                advanceCameraTransitionOnCue(((s32 *)msgData)[1]);
+                dropTowCableOnAtAtFall(((s32 *)msgData)[1]);
             }
             return 1;
         default:
@@ -622,7 +622,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 msg, f32 *msgData)
         loadPlayerStartPosition(p, NULL);
         playerSnowSpeederInit(state, (s32)spawnArgs[0], hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        loadEffectModelInstancePool();
+        loadTowCableSegments();
         allocateCraftAnimationStateForSlot((u8 *)p, 0, (void *)gSnowSpeederCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
@@ -650,7 +650,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 msg, f32 *msgData)
         releaseMeshInstance((struct MeshInstance *)p->object);
         teardownHudInstancesAndUnbindNpcs();
         freeCraftAnimationSlot(0);
-        freeEffectModelInstancePool();
+        freeTowCableSegments();
         return 1;
     case 3:
         playerSnowSpeederUpdateFlight(state, msgData[0]);
@@ -658,7 +658,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 msg, f32 *msgData)
         return 1;
     case 9:
         if (((u8 *)msgData)[0x18] == 0xE) {
-            advanceCameraTransitionOnCue(((s32 *)msgData)[1]);
+            dropTowCableOnAtAtFall(((s32 *)msgData)[1]);
         }
         return 1;
     case 5:
@@ -679,7 +679,7 @@ s32 playerSnowSpeederUpdate(struct D_80130BB8_type *self, u16 msg, f32 *msgData)
                 }
             }
             updatePlayerHudFrame(0, renderMsg, p->frame.f);
-            submitCameraTrackedObjectToRender(renderMsg);
+            renderTowCable(renderMsg);
         }
         return 1;
     }

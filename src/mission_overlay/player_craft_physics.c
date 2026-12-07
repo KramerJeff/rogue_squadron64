@@ -158,7 +158,7 @@ static inline void startPlayerRumblePatternInline(struct inner_player_struct *cr
     if (gGameSettingsFlags1 & 0x60) {
         return;
     }
-    if (D_mission_overlay_8010CA20 != 0) {
+    if (gMissionMode != 0) {
         return;
     }
     if (patternId < craft->rumblePatternId && isRumbleSlotActive(((u8 *)&craft->playerIndex)[3])) {
@@ -210,7 +210,7 @@ struct UnkPlayerMtx {
     f32 m[0xA8];
 };
 
-extern Vec3f D_main_bss_80137CE8;
+extern Vec3f gLevelCenter;
 extern f32 gFlightLimitMinX;
 extern f32 gFlightLimitMaxX;
 extern f32 gFlightLimitMinZ;
@@ -253,9 +253,9 @@ void steerCraftBackInsideFlightBounds(struct inner_player_struct *craft, f32 dt)
     tilt = fabsfAsm(asinfApprox(vec3Dot(a, (f32 *)&b)) * 57.29578f);
     if (dist > 0.0f) {
         craft->unk180.flags |= 2;
-        a[0] = D_main_bss_80137CE8[0] - pos[0];
-        a[1] = D_main_bss_80137CE8[1] - pos[1];
-        a[2] = D_main_bss_80137CE8[2] - pos[2];
+        a[0] = gLevelCenter[0] - pos[0];
+        a[1] = gLevelCenter[1] - pos[1];
+        a[2] = gLevelCenter[2] - pos[2];
         a[1] = 0.0f;
         normalizeVec3IfNonZero(a);
         b = *(struct UnkVec3f *)craft->frame.v.fwd;
@@ -387,7 +387,7 @@ extern u8 D_main_bss_80138058[];
 void startCraftGroundWashSound(struct inner_player_struct *craft) {
     s32 surface;
 
-    if (craft->groundSoundActive == 0 && D_mission_overlay_8010CA20 == 0 &&
+    if (craft->groundSoundActive == 0 && gMissionMode == 0 &&
         (((struct PlayerCraftFlagsView *)gPlayers)[craft->playerIndex].craftFlags & 1)) {
         craft->groundSoundActive = 1;
         surface = isTerrainCellBlockedAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058);
@@ -455,7 +455,7 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
     u32 i;
 
     rs_memset(buf, 0, 0xC);
-    if (craft->groundSoundActive != 0 && D_mission_overlay_8010CA20 == 0 &&
+    if (craft->groundSoundActive != 0 && gMissionMode == 0 &&
         (((struct PlayerCraftFlagsView *)gPlayers)[craft->playerIndex].craftFlags & 1)) {
         sndUpdateEmitter((struct SndEmitterUpdateView *)&craft->groundSoundNode, (struct Unk3DVec *)craft->frame.v.pos,
                                   (struct Unk3DVec *)craft->frame.v.fwd, 0x7D);
@@ -842,7 +842,7 @@ struct UnkPlayerVec2A0 {
 };
 
 extern struct UnkPlayerVec2A0 gPlayerCraftAngles[];
-extern u8 D_mission_overlay_8010CA18;
+extern u8 gDyingPlayerIndex;
 void scaleVec3ByScalar(Vec3f, f32, Vec3f);
 
 static inline void updateCraftScaledMatrix(struct inner_player_struct *craft) {
@@ -1156,9 +1156,9 @@ void updateCrashedCraft(struct inner_player_struct *craft, f32 dt) {
         if (ground[1] <= craft->frame.v.pos[1]) {
             craft->frame.v.pos[1] = ground[1] - 0.125f;
         }
-        if (D_mission_overlay_8010CA20 == 0) {
-            D_mission_overlay_8010CA18 = ((u8 *)&craft->playerIndex)[3];
-            D_mission_overlay_8010C9E0 |= 2;
+        if (gMissionMode == 0) {
+            gDyingPlayerIndex = ((u8 *)&craft->playerIndex)[3];
+            gMissionEventRequests |= 2;
         }
         return;
     }
@@ -1373,7 +1373,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
     inverted = 0;
     autoLevelRoll = 0;
     damp = 0.0f;
-    if (D_mission_overlay_8010CA20 == 7) {
+    if (gMissionMode == 7) {
         return;
     }
     if (craft->advancedShieldTimer > 0.0f && craft->advancedShieldTimer < 1.0f) {
@@ -2022,7 +2022,7 @@ void startPlayerRumblePattern(struct inner_player_struct *craft, s32 patternId) 
     if (gGameSettingsFlags1 & 0x60) {
         return;
     }
-    if (D_mission_overlay_8010CA20 != 0) {
+    if (gMissionMode != 0) {
         return;
     }
     if (patternId < craft->rumblePatternId && isRumbleSlotActive(((u8 *)&craft->playerIndex)[3])) {

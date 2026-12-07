@@ -45,7 +45,7 @@ void initVoiceSubtitleSystem(void) {
     gActiveSubtitle = rs_malloc(0x20U, 0U);
     gActiveSubtitle->textId = 0xFFFF;
     setSubtitleOverlayScreenPos(0, 0);
-    if (((f32)getBootConfigField14() / getBootConfigField12()) < 0.5f) {
+    if (((f32)getScreenHeight() / getScreenWidth()) < 0.5f) {
         gSubtitleFontId = 0xA;
     } else {
         if (GAME_SETTING_IS_SET(1, GAME_SETTINGS_HIGH_RESOLUTION)) {
@@ -136,7 +136,7 @@ void tickVoiceSubtitleDisplay(f32 dt) {
         return;
     }
     if (gActiveSubtitle->laidOut == 0) {
-        setFontText(gSubtitleFontId, (char *)str, 0, -(getBootConfigField12() * 100) / 320, 10);
+        setFontText(gSubtitleFontId, (char *)str, 0, -(getScreenWidth() * 100) / 320, 10);
         textElem = getFontTextElement(gSubtitleFontId, 0);
         if (textElem->texture_count == 0) {
             gActiveSubtitle->textId = 0xFFFF;
@@ -233,9 +233,9 @@ void tickVoiceSubtitleDisplay(f32 dt) {
 }
 
 void setSubtitleOverlayScreenPos(s16 x, s16 y) {
-    gActiveSubtitle->screenX = ((x + 0x18) * (getBootConfigField12())) / 320;
-    gActiveSubtitle->screenY = (y * getBootConfigField14()) / 224;
-    gActiveSubtitle->wrapWidth = ((getBootConfigField12() * 0x128) / 320) - gActiveSubtitle->screenX;
+    gActiveSubtitle->screenX = ((x + 0x18) * (getScreenWidth())) / 320;
+    gActiveSubtitle->screenY = (y * getScreenHeight()) / 224;
+    gActiveSubtitle->wrapWidth = ((getScreenWidth() * 0x128) / 320) - gActiveSubtitle->screenX;
 }
 
 void freeSubtitleOverlay(void) {

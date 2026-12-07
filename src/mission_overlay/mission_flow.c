@@ -1,3 +1,8 @@
+// One mission, from set-up to teardown: initMission (pools, text, level, crafts, audio), runMissionLoop (the frame
+// loop, until gMissionFlags & 0x40) and endMissionCleanup, all called by mainGameLoop. Each frame the loop runs the
+// handler in missionEventHandlers for each bit set in gMissionEventRequests (pause, resume, player killed, failed,
+// complete, cutscene camera start / end, end mission), then the tick of gMissionMode: 0 play, 1 respawn,
+// 3 complete, 4 failed, 5 paused, 6 exit fade, 7 cutscene camera. Then NPC updates, cameras and rendering.
 #include "common.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "common_types.h"
@@ -12,8 +17,8 @@
 #include "mission_overlay/mission_flow.h"
 
 // BSS stuff, for when its matchable
-// f32 D_mission_overlay_8010C9EC;
-// s32 D_mission_overlay_8010CA20;
+// f32 gMissionModeTimer;
+// s32 gMissionMode;
 
 #include "game_config.h"
 #include "game_settings.h"
@@ -46,29 +51,29 @@
 #include "main/bss_80136FD0.h"
 #include "main/bss_80130BD0.h"
 
-struct D_main_bss_80138268_view {
-    u16 unk0;
-    u16 unk2;
+struct PlayerViewCameraRow {
+    u16 flags;      /* CameraObject.flags */
+    u16 motionMode; /* CameraObject.motionMode */
     u8 pad4[0x70];
-    void *unk74;
+    void *targetMtx; /* CameraObject.targetMtx */
     u8 pad78[0x5D0 - 0x78];
 };
-#define VIEW_80138268 ((struct D_main_bss_80138268_view *)gPlayerViewCameras)
+#define PLAYER_VIEW_CAMERAS ((struct PlayerViewCameraRow *)gPlayerViewCameras)
 
 extern u8 gGameSettingsSpeechVolume;
-extern u16 D_main_bss_80130BA2;
+extern u16 gTerrainRenderNpcSlot;
 extern f32 gMissionElapsedTime;
 extern s32 gMissionDifficulty;
-extern u8 D_main_bss_80137CF4;
+extern u8 gMissionPaused;
 extern u8 D_main_bss_80138838;
 extern u8 D_main_bss_80138839;
 extern u8 D_main_bss_80138890;
 extern u8 D_main_bss_80138924;
-extern u8 D_main_bss_80138925;
+extern u8 gPauseRequested;
 extern u8 D_main_bss_80138927;
-extern s32 D_main_bss_80138D10;
+extern s32 gMissionLoopFrameCount;
 extern f32 D_mission_overlay_8010C9E4;
-extern s32 D_mission_overlay_8010C9E8;
+extern s32 gBlackFramesLeft;
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
 extern f32 gObjectiveTimers[8];
@@ -87,9 +92,9 @@ void loadLevelTextureCache(s32);
 void setSubtitleOverlayScreenPos(s16, s16);
 void choosePlayerCraftAssets(enum PlayerCraft *);
 
-extern u8 D_8009EC44[]; // zero-filled in main data; func_mission_overlay_800FA250 passes it as two vectors
+extern u8 gZeroVector[]; // zero-filled in main data; initMission passes it as two vectors
 
-void func_mission_overlay_800FA250(void) {
+void initMission(void) {
     u8 unused[0x50];
     enum PlayerCraft crafts[2];
     s32 i;
@@ -111,17 +116,17 @@ void func_mission_overlay_800FA250(void) {
     allocAndInitParticlePool();
     resetCraftShadowTextureIds();
     selectRenderPresetByIndex(1);
-    if ((s16)gBootConfig.videoMode.unk6 > 0x10) {
+    if ((s16)gBootConfig.videoMode.depth > 0x10) {
         selectRenderPresetByIndex(0);
         selectSecondaryPresetByIndex(0);
     }
     loadGameOrFrontTxtFile("game_TXT");
     initVoiceSubtitleSystem();
     setSubtitleOverlayScreenPos(gGameSettings.vehicleId == 4 ? 0 : 0x24, -10);
-    D_mission_overlay_8010CA20 = 0;
+    gMissionMode = 0;
     gMissionFlags = 0;
-    D_mission_overlay_8010C9E0 = 0;
-    D_mission_overlay_8010C9E8 = 0;
+    gMissionEventRequests = 0;
+    gBlackFramesLeft = 0;
     gMissionDifficulty = gGameSettings.unk02;
     gCurrentLevel = gGameSettings.currentLevel;
     initPlayerMissionStateFromSettings();
@@ -137,14 +142,14 @@ void func_mission_overlay_800FA250(void) {
     } else {
         gMissionFlags |= 0x80;
     }
-    D_main_bss_80137CF4 = 0;
+    gMissionPaused = 0;
     D_main_bss_80138890 = 0;
-    D_main_bss_80138925 = 0;
+    gPauseRequested = 0;
     D_main_bss_80138838 = 0;
     D_main_bss_80138839 = 0;
     D_main_bss_80138927 = 0;
     D_main_bss_80138924 = 0;
-    D_main_bss_80138D10 = 0;
+    gMissionLoopFrameCount = 0;
     gFrameCounter = 0;
     rs_memset((u8 *)gObjectiveCounts, 0, 0x200);
     rs_memset(gObjectiveBooleans, 0, 0x80);
@@ -164,15 +169,15 @@ void func_mission_overlay_800FA250(void) {
     for (i = 0; i < 1; i++) {
         struct SceneViewSlot *c = &gSceneViewSlots[i];
         if (c->active != 0) {
-            VIEW_80138268[i].unk0 &= ~1;
-            VIEW_80138268[i].unk74 = &gPlayerCraftMatrices[i];
-            initTransformNodeFromVectors(&VIEW_80138268[i], D_8009EC44, D_8009EC44);
-            VIEW_80138268[i].unk2 = 2;
+            PLAYER_VIEW_CAMERAS[i].flags &= ~1;
+            PLAYER_VIEW_CAMERAS[i].targetMtx = &gPlayerCraftMatrices[i];
+            initTransformNodeFromVectors(&PLAYER_VIEW_CAMERAS[i], gZeroVector, gZeroVector);
+            PLAYER_VIEW_CAMERAS[i].motionMode = 2;
         }
     }
     loadWeaponsHobObjects();
     loadLevelAssets(getLevelExpansionMemoryBudget());
-    D_main_bss_80130BA2 = spawnNpcOfType(terrainRenderNpcHandler, NULL, 4, 100);
+    gTerrainRenderNpcSlot = spawnNpcOfType(terrainRenderNpcHandler, NULL, 4, 100);
     for (i = 0; i < 1; i++) {
         crafts[i] = gGameSettings.vehicleId;
     }
@@ -214,13 +219,13 @@ struct CamDispatchArgs {
     f32 frame[12];
     void *meshPair;
 };
-struct MissionTickEntry {
-    u8 id;
-    s32 (*fn)(u8, f32);
+struct MissionEventHandler {
+    u8 id;               /* runs while bit 1 << id of gMissionEventRequests is set */
+    s32 (*handler)(u8, f32); /* nonzero: done, the request bit is cleared */
 };
 
 extern s32 gUseActiveViewSlot;
-extern struct MissionTickEntry D_mission_overlay_8010B350[];
+extern struct MissionEventHandler missionEventHandlers[];
 struct meshdef1;
 s32 copyPolledControllerPads(void);
 void tickVoiceSubtitleDisplay(f32);
@@ -229,27 +234,27 @@ f32 getDemoRecordedTimestep(f32);
 void updateControllerInputs(f32);
 void loadDemoPlayback(s32);
 typedef void (*DtFunc)(f32);
-void func_mission_overlay_800FBBA0(void);
-void func_mission_overlay_800FBBA8(f32);
-void func_mission_overlay_800FBC4C(f32);
-void requestSpeechResponseMode2(void);
-void requestSpeechResponseMode1(void);
-void flashMissionAlertObjectsAndPrint(void);
+void tickMissionModePaused(void);
+void tickMissionModeExitFade(f32);
+void tickMissionModeRespawn(f32);
+void tickMissionModeFailed(void);
+void tickMissionModeComplete(void);
+void tickMissionModePlay(void);
 
-void func_mission_overlay_800FA6A4(void) {
+void runMissionLoop(void) {
     struct TimeSnapshot snap;
     struct CamDispatchArgs args;
     f32 dtArg;
     f32 dt;
     f32 rem;
-    struct MissionTickEntry *e;
+    struct MissionEventHandler *e;
     struct meshdef0 *node;
     s32 j;
     f32 zero;
     struct SceneViewSlot *cam;
     s32 i;
 
-    D_mission_overlay_8010C9E8 = 3;
+    gBlackFramesLeft = 3;
     if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
         loadDemoPlayback(gGameSettings.demoId);
     }
@@ -278,29 +283,30 @@ void func_mission_overlay_800FA6A4(void) {
         dtArg = dt;
         copyPolledControllerPads();
         updateControllerInputs(dt);
-        for (j = 0; D_mission_overlay_8010B350[j].id != 0xFF; j++) {
-            if ((D_mission_overlay_8010C9E0 & (1 << D_mission_overlay_8010B350[j].id)) && D_mission_overlay_8010B350[j].fn(D_mission_overlay_8010B350[j].id, dt) != 0) {
-                D_mission_overlay_8010C9E0 &= ~(1 << D_mission_overlay_8010B350[j].id);
+        for (j = 0; missionEventHandlers[j].id != 0xFF; j++) {
+            if ((gMissionEventRequests & (1 << missionEventHandlers[j].id)) && missionEventHandlers[j].handler(missionEventHandlers[j].id, dt) != 0) {
+                gMissionEventRequests &= ~(1 << missionEventHandlers[j].id);
             }
         }
-        switch (D_mission_overlay_8010CA20) {
+        // the tick of the current mode (2 is unused)
+        switch (gMissionMode) {
             case 5:
-                ((DtFunc)func_mission_overlay_800FBBA0)(dt);
+                ((DtFunc)tickMissionModePaused)(dt);
                 break;
             case 6:
-                func_mission_overlay_800FBBA8(dt);
+                tickMissionModeExitFade(dt);
                 break;
             case 1:
-                func_mission_overlay_800FBC4C(dt);
+                tickMissionModeRespawn(dt);
                 break;
             case 4:
-                ((DtFunc)requestSpeechResponseMode2)(dt);
+                ((DtFunc)tickMissionModeFailed)(dt);
                 break;
             case 3:
-                ((DtFunc)requestSpeechResponseMode1)(dt);
+                ((DtFunc)tickMissionModeComplete)(dt);
                 break;
             case 0:
-                ((DtFunc)flashMissionAlertObjectsAndPrint)(dt);
+                ((DtFunc)tickMissionModePlay)(dt);
                 break;
         }
         if (!(gMissionFlags & 1)) {
@@ -309,7 +315,7 @@ void func_mission_overlay_800FA6A4(void) {
             for (i = 0; i < 8; i++) {
                 gObjectiveTimers[i] += dt;
             }
-            if (D_mission_overlay_8010CA20 == 0) {
+            if (gMissionMode == 0) {
                 checkComplexObjectives(dt);
             }
             slotDispatcherIter(gNpcCategoryHeads[3], 3, &dtArg);
@@ -339,7 +345,7 @@ void func_mission_overlay_800FA6A4(void) {
         updateAudioListenerVelocity(dt);
         startLevelBackgroundMusic(dt);
         lookupActivePlayerCraftGridCell();
-        D_main_bss_80138D10++;
+        gMissionLoopFrameCount++;
         waitForPrevFrameDone();
         frameStartReset();
         clearSceneViewLists();
@@ -384,8 +390,8 @@ void func_mission_overlay_800FA6A4(void) {
                 slotDispatcherIter(gNpcCategoryHeads[10], 4, &args);
                 slotDispatcherIter(gNpcCategoryHeads[26], 4, &args);
                 slotDispatcherIter(gNpcCategoryHeads[11], 4, &args);
-                if (gUseActiveViewSlot == 1 && D_main_bss_80130BA2 != 0xFFFF) {
-                    slotDispatcherIter(D_main_bss_80130BA2, 4, &args);
+                if (gUseActiveViewSlot == 1 && gTerrainRenderNpcSlot != 0xFFFF) {
+                    slotDispatcherIter(gTerrainRenderNpcSlot, 4, &args);
                 }
                 linkHudNodeAndComputeScreenPos((struct subtitle_owner *)&cam->cam);
                 node = cam->cam.scene;
@@ -402,7 +408,7 @@ void func_mission_overlay_800FA6A4(void) {
             tickTextureAnimSlots(dt);
         }
         updateTerrainTextureAnims(dt);
-        if (D_mission_overlay_8010C9E8 > 0) {
+        if (gBlackFramesLeft > 0) {
             setClearColor(0, 0, 0);
             for (i = 0; i < 1; i++) {
                 cam = &gSceneViewSlots[i];
@@ -421,9 +427,9 @@ void func_mission_overlay_800FA6A4(void) {
                     setupCameraMatrices((struct CameraSetup *)&cam->cam);
                 }
             }
-            D_mission_overlay_8010C9E8--;
+            gBlackFramesLeft--;
         } else {
-            setClearColor(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b);
+            setClearColor(gLevelClearColor.r, gLevelClearColor.g, gLevelClearColor.b);
             renderSceneViewSlots();
         }
         gFrameCounter++;
@@ -436,28 +442,28 @@ void func_mission_overlay_800FA6A4(void) {
 
 #include "player.h"
 
-extern u8 D_main_bss_80137CF4;
+extern u8 gMissionPaused;
 extern u8 D_main_bss_80138838;
-extern char D_main_bss_80138840[];
-extern u8 D_main_bss_80138925;
+extern char gDebugPositionText[];
+extern u8 gPauseRequested;
 int sprintf(char *, const char *, ...);
 
-void flashMissionAlertObjectsAndPrint(void) {
+void tickMissionModePlay(void) {
     s32 i;
 
     for (i = 0; i < 1; i++) {
         if (gPlayers[i].isPresent != 0 &&
             (gPolledControllerPads[i].button & gControllerBindings[i].asStruct.pause) &&
-            D_main_bss_80137CF4 == 0 && D_main_bss_80138838 == 0) {
-            D_mission_overlay_8010C9E0 |= 0x10;
-            D_main_bss_80138925 = 1;
+            gMissionPaused == 0 && D_main_bss_80138838 == 0) {
+            gMissionEventRequests |= 0x10;
+            gPauseRequested = 1;
             gPlayers[i].inner.unk294 = 0;
             gPlayers[i].inner.unk298 = 0x1D;
             gPressOnlyButtonMask[i] |= gControllerBindings[i].asStruct.fire_blasters;
         }
     }
     if (gGameSettingsFlags0 & 0x04000000) {
-        sprintf(D_main_bss_80138840, "\nX %.3f Y %.3f Z %.3f\n", gPlayers[0].inner.craftMatrix.m[3][0],
+        sprintf(gDebugPositionText, "\nX %.3f Y %.3f Z %.3f\n", gPlayers[0].inner.craftMatrix.m[3][0],
                 gPlayers[0].inner.craftMatrix.m[3][1], gPlayers[0].inner.craftMatrix.m[3][2]);
     }
 }
@@ -468,24 +474,24 @@ void flashMissionAlertObjectsAndPrint(void) {
 
 extern u8 D_mission_overlay_8010C9F1;
 extern u8 gSpeechMusicDucked;
-extern u8 D_main_bss_80130B14;
-extern u8 D_mission_overlay_8010CA18;
+extern u8 gMissionStateResult;
+extern u8 gDyingPlayerIndex;
 void stopAllRumbleEffects(void);
 s32 clearControllerPakPresence(u8);
 void resetSecondaryWeaponCount(void);
 
-s32 beginMissionEndTransition(void) {
+s32 pauseMission(void) {
     s32 i;
 
     if (countFreeDLChunkBytes() < 15000) {
         return 0;
     }
-    if (D_mission_overlay_8010CA20 != 0) {
+    if (gMissionMode != 0) {
         return 1;
     }
-    D_mission_overlay_8010CA20 = 5;
-    D_main_bss_80137CF4 = 1;
-    D_main_bss_80138925 = 1;
+    gMissionMode = 5;
+    gMissionPaused = 1;
+    gPauseRequested = 1;
     gMissionFlags |= 1;
     D_mission_overlay_8010C9F1 = ((gMissionFlags >> 8) ^ 1) & 1;
     gMissionFlags |= 0x100;
@@ -497,7 +503,7 @@ s32 beginMissionEndTransition(void) {
     for (i = 0; i < 1; i++) {
         if (gPlayers[i].isPresent != 0 &&
             (gPolledControllerPads[i].button & gControllerBindings[i].asStruct.pause) &&
-            D_main_bss_80137CF4 == 0 && D_main_bss_80138838 == 0) {
+            gMissionPaused == 0 && D_main_bss_80138838 == 0) {
             gPlayers[i].inner.unk294 = 0;
             gPlayers[i].inner.unk298 = 0x1D;
             gPressOnlyButtonMask[i] |= gControllerBindings[i].asStruct.fire_blasters;
@@ -506,22 +512,22 @@ s32 beginMissionEndTransition(void) {
     return 1;
 }
 
-s32 endMissionEndTransition(void) {
+s32 resumeMission(void) {
     s32 i;
 
-    if (D_mission_overlay_8010CA20 == 5) {
-        D_mission_overlay_8010CA20 = 0;
+    if (gMissionMode == 5) {
+        gMissionMode = 0;
         gMissionFlags &= ~1;
         if (D_mission_overlay_8010C9F1) {
             gMissionFlags &= ~0x100;
         }
-        D_main_bss_80137CF4 = 0;
-        D_main_bss_80138925 = 0;
+        gMissionPaused = 0;
+        gPauseRequested = 0;
         sndPauseVolume(0x7F, 500, 0xFD);
         sndPauseVolume(0x7F, 500, 0xFE);
         releaseSpeechQueue();
         for (i = 0; i < 1; i++) {
-            if (gPlayers[i].isPresent != 0 && D_main_bss_80137CF4 == 0 && D_main_bss_80138838 == 0) {
+            if (gPlayers[i].isPresent != 0 && gMissionPaused == 0 && D_main_bss_80138838 == 0) {
                 gPressOnlyButtonMask[i] &= ~gControllerBindings[i].asStruct.fire_blasters;
             }
             clearControllerPakPresence(i);
@@ -530,122 +536,122 @@ s32 endMissionEndTransition(void) {
     return 1;
 }
 
-s32 requestMissionTransitionMode(s32 arg0) {
+s32 handlePlayerKilledOrMissionEnd(s32 eventId) {
     struct MissionState *ms;
 
-    if (D_mission_overlay_8010CA20 != 0) {
+    if (gMissionMode != 0) {
         return 0;
     }
-    if (arg0 == 3) {
-        D_mission_overlay_8010CA20 = 3;
-    } else if (arg0 == 2) {
-        D_mission_overlay_8010CA20 = 4;
+    if (eventId == 3) {
+        gMissionMode = 3;
+    } else if (eventId == 2) {
+        gMissionMode = 4;
     } else {
         if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
-            D_mission_overlay_8010C9E0 |= 1;
-            D_main_bss_80130B14 = 4;
+            gMissionEventRequests |= 1;
+            gMissionStateResult = 4;
             return 1;
         }
         resetSecondaryWeaponCount();
         if (gCurrentLevel == 16) {
-            D_mission_overlay_8010C9E0 |= 4;
+            gMissionEventRequests |= 4;
             return 1;
         }
         if (gGameSettings.cheatCodeFlags[0] & 0x400000) {
-            gMissionState.numLives[D_mission_overlay_8010CA18]++;
+            gMissionState.numLives[gDyingPlayerIndex]++;
         }
         ms = &gMissionState;
-        if (--((s8 *)ms->numLives)[D_mission_overlay_8010CA18] == 0) {
-            ms->unk4 = 3;
-            D_mission_overlay_8010C9E0 |= 1;
+        if (--((s8 *)ms->numLives)[gDyingPlayerIndex] == 0) {
+            ms->missionResult = 3;
+            gMissionEventRequests |= 1;
         } else {
             stageSoundCueRequestByIdAndParam(0x1D, 0x37, 0, 1);
-            D_mission_overlay_8010CA20 = 1;
+            gMissionMode = 1;
         }
     }
-    D_mission_overlay_8010C9F0 = 0;
-    D_mission_overlay_8010C9EC = 0.0f;
+    gMissionModeStep = 0;
+    gMissionModeTimer = 0.0f;
     return 1;
 }
 
 struct Vec3Copy {
     f32 v[3];
 };
-struct D_main_bss_80138D20_view {
+struct PrimaryViewSetupView {
     u8 pad0[0x14];
-    s32 unk14;
+    s32 height; /* SceneViewCamera.height */
     u8 pad18[0x8];
-    f32 unk20;
+    f32 fov;    /* SceneViewCamera.fov */
 };
 
 extern s32 gCableCamItemName;
-extern struct D_main_bss_80138D20_view D_main_bss_80138D20;
+extern struct PrimaryViewSetupView gPrimaryViewSetup;
 extern f32 gHudOpacity; // defined f32 in hud_and_pause_menu.c
-extern s32 D_mission_overlay_8010C9E8;
+extern s32 gBlackFramesLeft;
 extern u8 gGameSettingsVehicleId;
-u16 getBootConfigField12(void);
-u16 getBootConfigField14(void);
+u16 getScreenWidth(void);
+u16 getScreenHeight(void);
 void setSubtitleOverlayScreenPos(s16, s16);
 void resetTerrainTextureCacheLists(void);
 void resetTargetingHudStates(void);
 
-s32 setupMissionTransitionScreenOverlay(void) {
-    struct D_main_bss_80138D20_view *view;
-    s32 half;
-    s32 h;
+s32 beginCutsceneCamera(void) {
+    struct PrimaryViewSetupView *view;
+    s32 barHeight;
+    s32 screenWidth;
 
-    if (D_mission_overlay_8010CA20 != 7 && D_mission_overlay_8010CA20 != 0) {
+    if (gMissionMode != 7 && gMissionMode != 0) {
         return 0;
     }
-    if ((s32)D_main_8009EC10 != gCableCamItemName) {
-        *(struct Vec3Copy *)gCameraItemReferencePos = *(struct Vec3Copy *)((u8 *)getLevelDatItemByName(D_main_8009EC10) + 0x10);
+    if ((s32)gCutsceneCameraItemName != gCableCamItemName) {
+        *(struct Vec3Copy *)gCameraItemReferencePos = *(struct Vec3Copy *)((u8 *)getLevelDatItemByName(gCutsceneCameraItemName) + 0x10);
         gMissionFlags |= 8;
         lookupActivePlayerCraftGridCell();
     }
-    startLevelDatCamera(0, D_main_8009EC10);
-    view = &D_main_bss_80138D20;
+    startLevelDatCamera(0, gCutsceneCameraItemName);
+    view = &gPrimaryViewSetup;
     setTerrainViewDistanceScale(1.3176471f);
-    view->unk20 = 49.330357f;
-    view->unk14 = (getBootConfigField14() * 170) / 224;
-    half = (getBootConfigField14() - view->unk14) / 2;
-    h = getBootConfigField12();
-    setScreenColorOverlay(0, 0, (u16)half, h, getBootConfigField14() - (half + 1), 0, 0, 0);
+    view->fov = 49.330357f;
+    view->height = (getScreenHeight() * 170) / 224;
+    barHeight = (getScreenHeight() - view->height) / 2;
+    screenWidth = getScreenWidth();
+    setScreenColorOverlay(0, 0, (u16)barHeight, screenWidth, getScreenHeight() - (barHeight + 1), 0, 0, 0);
     setSubtitleOverlayScreenPos(0, -4);
     gHudOpacity = 0.0f;
-    D_mission_overlay_8010CA20 = 7;
-    D_mission_overlay_8010C9F0 = 0;
-    D_mission_overlay_8010C9EC = 0.0f;
+    gMissionMode = 7;
+    gMissionModeStep = 0;
+    gMissionModeTimer = 0.0f;
     gMissionFlags |= 0x104;
-    D_mission_overlay_8010C9E8 = 3;
+    gBlackFramesLeft = 3;
     resetTerrainTextureCacheLists();
     releaseFlaggedMeshInstanceMeshes(NULL);
     despawnCraftAnimationSlotNpcs(0);
     return 1;
 }
 
-s32 tickMissionTransitionAndTeardown(void) {
-    struct D_main_bss_80138D20_view *view;
+s32 endCutsceneCamera(void) {
+    struct PrimaryViewSetupView *view;
     struct MissionState *ms;
     s32 mode;
 
     if (gPlayer0FlagWord.word & 0x380000) {
         ms = &gMissionState;
-        if (--((s8 *)ms->numLives)[D_mission_overlay_8010CA18] == 0) {
-            ms->unk4 = 3;
-            D_mission_overlay_8010C9E0 |= 1;
+        if (--((s8 *)ms->numLives)[gDyingPlayerIndex] == 0) {
+            ms->missionResult = 3;
+            gMissionEventRequests |= 1;
             return 1;
         }
     }
-    if (D_mission_overlay_8010C9E0 & 0xC) {
+    if (gMissionEventRequests & 0xC) {
         mode = 3;
-        if (D_mission_overlay_8010C9E0 & 4) {
+        if (gMissionEventRequests & 4) {
             mode = 4;
         }
-        D_mission_overlay_8010CA20 = mode;
-        D_mission_overlay_8010C9E0 &= ~4;
-        D_mission_overlay_8010C9E0 &= ~8;
-        D_mission_overlay_8010C9F0 = 0;
-        D_mission_overlay_8010C9EC = 0.0f;
+        gMissionMode = mode;
+        gMissionEventRequests &= ~4;
+        gMissionEventRequests &= ~8;
+        gMissionModeStep = 0;
+        gMissionModeTimer = 0.0f;
         return 1;
     }
     gMissionFlags &= ~8;
@@ -653,50 +659,50 @@ s32 tickMissionTransitionAndTeardown(void) {
     despawnCraftAnimationSlotNpcs(0);
     loadPlayerStartPosition(&gPlayers[0].inner, gPlayers[0].inner.frame.v.pos);
     resetPlayerViewCamerasForCraft(0);
-    view = &D_main_bss_80138D20;
+    view = &gPrimaryViewSetup;
     setTerrainViewDistanceScale(1.0f);
-    view->unk14 = getBootConfigField14();
-    view->unk20 = 65.0f;
+    view->height = getScreenHeight();
+    view->fov = 65.0f;
     disableScreenColorOverlay();
     setSubtitleOverlayScreenPos(gGameSettingsVehicleId == 4 ? 0 : 0x24, -10);
-    D_mission_overlay_8010CA20 = 0;
-    D_mission_overlay_8010C9F0 = 0;
-    D_mission_overlay_8010C9EC = 0.0f;
-    D_mission_overlay_8010C9E8 = 3;
+    gMissionMode = 0;
+    gMissionModeStep = 0;
+    gMissionModeTimer = 0.0f;
+    gBlackFramesLeft = 3;
     gMissionFlags &= ~4;
     gMissionFlags &= ~0x100;
     resetTerrainTextureCacheLists();
     releaseFlaggedMeshInstanceMeshes(NULL);
     if (gPlayers[0].inner.unk180.word & 0x780000) {
         resetSecondaryWeaponCount();
-        D_mission_overlay_8010CA20 = 1;
-        D_mission_overlay_8010C9F0 = 1;
-        D_mission_overlay_8010C9EC = 0.0f;
-        D_mission_overlay_8010C9E0 &= ~2;
+        gMissionMode = 1;
+        gMissionModeStep = 1;
+        gMissionModeTimer = 0.0f;
+        gMissionEventRequests &= ~2;
     }
     return 1;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", D_mission_overlay_800A8FE4);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameKoelsch);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", D_mission_overlay_800A8FEC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameT16);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", D_mission_overlay_800A8FF0);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameTieInter);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", D_mission_overlay_800A8FFC);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameFalcon);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", D_mission_overlay_800A9004);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameSnowspeeder);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", D_mission_overlay_800A9010);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameVwing);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", D_mission_overlay_800A9018);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameAwing);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", D_mission_overlay_800A9020);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameYwing);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", D_mission_overlay_800A9028);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameXwing);
 
-extern f32 D_main_bss_80137CE8[3];
-extern char *D_mission_overlay_8010A0FC[];
+extern f32 gLevelCenter[3];
+extern char *playerCraftCockpitHobNames[];
 extern char *playerCraftHobObjectNames[];
 extern npc_update playerCraftUpdateFunctions[];
 s32 cockpitModelNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2);
@@ -708,16 +714,16 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
     f32 pos[8];
     s32 i;
 
-    D_main_bss_80137CE8[1] = 0.0f;
-    D_main_bss_80137CE8[0] = gLevelTerrain.extentX[0] + (gLevelTerrain.extentX[1] - gLevelTerrain.extentX[0]) * 0.5f;
-    D_main_bss_80137CE8[2] = gLevelTerrain.extentZ[0] + (gLevelTerrain.extentZ[1] - gLevelTerrain.extentZ[0]) * 0.5f;
+    gLevelCenter[1] = 0.0f;
+    gLevelCenter[0] = gLevelTerrain.extentX[0] + (gLevelTerrain.extentX[1] - gLevelTerrain.extentX[0]) * 0.5f;
+    gLevelCenter[2] = gLevelTerrain.extentZ[0] + (gLevelTerrain.extentZ[1] - gLevelTerrain.extentZ[0]) * 0.5f;
     if (gCurrentLevel == 0x14) {
         gPlayers[0].inner.vehicleId = CRAFT_XWING;
         sprintf(path, "imp_stuff/atst_hi");
         load_hmt_and_hob(path, 0, 0, 0);
         pos[0] = 0.0f;
         spawnNpcOfType(playerAtStUpdate, pos, 2, 100);
-        sprintf(path, "pl_crafts/%s", D_mission_overlay_8010A0FC[0]);
+        sprintf(path, "pl_crafts/%s", playerCraftCockpitHobNames[0]);
         load_hmt_and_hob(path, 0, 0, 0);
         gPlayers[0].inner.unk28A = spawnNpcOfType(cockpitModelNpcHandler, pos, 4, 100);
         return;
@@ -738,8 +744,8 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
             }
             pos[0] = i;
             spawnNpcOfType(playerCraftUpdateFunctions[p->inner.vehicleId], pos, 4, 100);
-            if (!isHobObjectLoaded(D_mission_overlay_8010A0FC[p->inner.vehicleId])) {
-                sprintf(path, "pl_crafts/%s", D_mission_overlay_8010A0FC[p->inner.vehicleId]);
+            if (!isHobObjectLoaded(playerCraftCockpitHobNames[p->inner.vehicleId])) {
+                sprintf(path, "pl_crafts/%s", playerCraftCockpitHobNames[p->inner.vehicleId]);
                 load_hmt_and_hob(path, 0, 1, 0x10000);
             }
             p->inner.unk28A = spawnNpcOfType(cockpitModelNpcHandler, pos, 4, 100);
@@ -771,87 +777,87 @@ void endMissionCleanup(void) {
     freeAllObjectContextPoolNodes();
 }
 
-extern u8 D_main_bss_80130B14;
-extern u8 D_mission_overlay_8010CA18;
+extern u8 gMissionStateResult;
+extern u8 gDyingPlayerIndex;
 
-void requestSpeechResponseMode2(void) {
-    if (D_mission_overlay_8010C9F0 == 0 && isSpeechIdle()) {
-        D_main_bss_80130B14 = 2;
-        D_mission_overlay_8010C9E0 |= 1;
-        D_mission_overlay_8010C9F0 += 1;
+void tickMissionModeFailed(void) {
+    if (gMissionModeStep == 0 && isSpeechIdle()) {
+        gMissionStateResult = 2;
+        gMissionEventRequests |= 1;
+        gMissionModeStep += 1;
     }
 }
 
-void requestSpeechResponseMode1(void) {
-    if (D_mission_overlay_8010C9F0 == 0 && isSpeechIdle()) {
-        D_main_bss_80130B14 = 1;
-        D_mission_overlay_8010C9E0 |= 1;
-        D_mission_overlay_8010C9F0 += 1;
+void tickMissionModeComplete(void) {
+    if (gMissionModeStep == 0 && isSpeechIdle()) {
+        gMissionStateResult = 1;
+        gMissionEventRequests |= 1;
+        gMissionModeStep += 1;
     }
 }
 
-void func_mission_overlay_800FBBA0(void) {
+void tickMissionModePaused(void) {
 }
 
 
-void func_mission_overlay_800FBBA8(f32 arg0) {
+void tickMissionModeExitFade(f32 dt) {
     struct rgba color;
 
     rs_memset((u8 *)&color, 0, 4);
     color.a = 0xFF;
-    if (D_mission_overlay_8010C9EC > 0.5f) {
-        if (D_mission_overlay_8010C9EC - arg0 <= 0.5f) {
+    if (gMissionModeTimer > 0.5f) {
+        if (gMissionModeTimer - dt <= 0.5f) {
             startHudScreenFade(&color, 2.0f);
         }
     }
-    D_mission_overlay_8010C9EC -= arg0;
-    if (D_mission_overlay_8010C9EC < 0.0f) {
+    gMissionModeTimer -= dt;
+    if (gMissionModeTimer < 0.0f) {
         gMissionFlags |= 0x40;
     }
 }
 
 void resetMusicZones(void);
 
-void func_mission_overlay_800FBC4C(f32 arg0) {
-    D_mission_overlay_8010C9EC += arg0;
-    if (D_mission_overlay_8010C9F0 == 0 && D_mission_overlay_8010C9EC > 7.0f) {
-        D_mission_overlay_8010C9F0 = 1;
-    } else if (D_mission_overlay_8010C9F0 == 1) {
-        slotDispatcherIter(getPlayerNpcSlot(D_mission_overlay_8010CA18), 0xC, 0);
-        D_mission_overlay_8010C9EC = 0.0f;
-        D_mission_overlay_8010C9F0 = 2;
-    } else if (D_mission_overlay_8010C9F0 == 2) {
-        if (D_mission_overlay_8010C9EC >= 1.0f) {
+void tickMissionModeRespawn(f32 dt) {
+    gMissionModeTimer += dt;
+    if (gMissionModeStep == 0 && gMissionModeTimer > 7.0f) {
+        gMissionModeStep = 1;
+    } else if (gMissionModeStep == 1) {
+        slotDispatcherIter(getPlayerNpcSlot(gDyingPlayerIndex), 0xC, 0);
+        gMissionModeTimer = 0.0f;
+        gMissionModeStep = 2;
+    } else if (gMissionModeStep == 2) {
+        if (gMissionModeTimer >= 1.0f) {
             resetHudLivesAndRadar();
-            func_mission_overlay_800C72E8();
+            runLevelRespawnHook();
             commitStagedSongAndPlay();
             resetMusicZones();
             resetSpeechSubsystem();
             clearSpeechActiveFlags();
-            D_mission_overlay_8010CA20 = 0;
+            gMissionMode = 0;
         }
     }
 }
 
-s32 clearMissionObjectiveFlagsAndEnterPhaseSix(void) {
-    s32 var_a2;
-    union ControllerSettings *var_a1;
+s32 beginMissionExitFade(void) {
+    s32 i;
+    union ControllerSettings *unusedBindings;
 
-    for (var_a2 = 0; var_a2 < 1; var_a2++) {
-        gPressOnlyButtonMask[var_a2] &= ~gControllerBindings[var_a2].asStruct.fire_blasters;
+    for (i = 0; i < 1; i++) {
+        gPressOnlyButtonMask[i] &= ~gControllerBindings[i].asStruct.fire_blasters;
     }
-    if (D_mission_overlay_8010CA20 != 6) {
-        D_mission_overlay_8010CA20 = 6;
+    if (gMissionMode != 6) {
+        gMissionMode = 6;
         sndVolume(0U, 0x3E8U, 0xFFU);
-        D_mission_overlay_8010C9EC = 1.1f;
+        gMissionModeTimer = 1.1f;
     }
     return 1;
 }
 
-s32 advanceMissionObjectiveStageWhenModeOne(void) {
-    if (D_mission_overlay_8010CA20 == 1) {
+s32 advanceRespawnSequence(void) {
+    if (gMissionMode == 1) {
         stopAllMusicWithFade(0.75f);
-        D_mission_overlay_8010C9F0 += 1;
+        gMissionModeStep += 1;
     }
     return 1;
 }

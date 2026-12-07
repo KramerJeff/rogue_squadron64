@@ -66,18 +66,18 @@ struct BootConfigBytes {
 struct MenuModeEntry {
     u16 width;
     u16 height;
-    u16 u4;
-    u16 u6;
+    u16 viTop;
+    u16 viBottom;
     u8  voices;
     u8  maxMusicVoices;
     u8  maxSfxVoices;
     u8  padB;
     u16 mixFrq;
     u16 mixerParam;
-    u16 bufferKb0C;
-    u16 bufferKb04;
-    u16 bufferKb08;
-    u16 bufferFlags;
+    u16 textureArenaKb;
+    u16 dlPoolKb;
+    u16 outBufKb;
+    u16 flags;
     u8  u18;
     u8  pad19;
 };
@@ -90,7 +90,7 @@ void menuOverlayInit(struct GameSettings *settings, u8 startScreen, s32 screenAr
     struct MenuModeEntry *modeEntry;
     struct MenuModeEntry *modeTable;
     u32 flags;
-    u32 bufferKb08;
+    u32 outBufKb;
 
     gMenuOverlayScreen = startScreen;
     gMenuOverlayActive = 1;
@@ -105,27 +105,27 @@ void menuOverlayInit(struct GameSettings *settings, u8 startScreen, s32 screenAr
         modeEntry = (struct MenuModeEntry *)(gMenuOverlayScreen * sizeof(struct MenuModeEntry) + (u32)modeTable);
         gBootConfig.videoMode.width = modeEntry->width;
         gBootConfig.videoMode.height = modeEntry->height;
-        gBootConfig.videoMode.unk6 = 0x10;
-        gBootConfig.memoryConfig.unk14 = modeEntry->u4;
-        gBootConfig.memoryConfig.unk16 = modeEntry->u6;
-        gBootConfig.memoryConfig.bufferSize0C = modeEntry->bufferKb0C << 10;
-        gBootConfig.memoryConfig.bufferSize04 = modeEntry->bufferKb04 << 10;
-        bufferKb08 = modeEntry->bufferKb08;
-        gBootConfig.memoryConfig.bufferSize08 = bufferKb08 << 10;
-        gBootConfig.memoryConfig.unk18 = modeEntry->bufferFlags;
+        gBootConfig.videoMode.depth = 0x10;
+        gBootConfig.memoryConfig.viTop = modeEntry->viTop;
+        gBootConfig.memoryConfig.viBottom = modeEntry->viBottom;
+        gBootConfig.memoryConfig.textureArenaSize = modeEntry->textureArenaKb << 10;
+        gBootConfig.memoryConfig.dlPoolSize = modeEntry->dlPoolKb << 10;
+        outBufKb = modeEntry->outBufKb;
+        gBootConfig.memoryConfig.outBufSize = outBufKb << 10;
+        gBootConfig.memoryConfig.flags = modeEntry->flags;
         gBootConfig.soundConfig.voices = modeEntry->voices;
         gBootConfig.soundConfig.maxMusicVoices = modeEntry->maxMusicVoices;
         ((struct BootConfigBytes *)&gBootConfig)->maxSfxVoices = modeEntry->maxSfxVoices;
         gBootConfig.soundConfig.mixFrq = modeEntry->mixFrq;
         ((struct BootConfigView *)&gBootConfig)->u18 = modeEntry->u18;
         mixerParam = modeEntry->mixerParam; // needed to match: load mixerParam before the 0x400/0x200 stores
-        gBootConfig.memoryConfig.unk10 = 0x400;
-        gBootConfig.memoryConfig.unk12 = 0x200;
+        gBootConfig.memoryConfig.materialCount = 0x400;
+        gBootConfig.memoryConfig.lutSize = 0x200;
         ((struct BootConfigView *)&gBootConfig)->mixerParam = mixerParam;
         if (settings->expansionPakPresent == 1) {
-            gBootConfig.memoryConfig.bufferSize08 = bufferKb08 << 11;
+            gBootConfig.memoryConfig.outBufSize = outBufKb << 11;
         }
-        runVideoFrameTick(&gBootConfig.videoMode, &gBootConfig.memoryConfig, &gBootConfig.soundConfig);
+        applyVideoConfig(&gBootConfig.videoMode, &gBootConfig.memoryConfig, &gBootConfig.soundConfig);
         addOverlayGapToHeap(1);
         gDataManifestSlot = loadDataBlockManifest("data");
         loadSndFiles();

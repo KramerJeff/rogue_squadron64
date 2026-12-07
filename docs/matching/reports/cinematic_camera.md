@@ -2,20 +2,20 @@
 
 ## Port from build-check
 
-Matched: `submitCameraTrackedObjectToRender`, `emitEffectParticlesAlongPath`, `loadEffectModelInstancePool`
-(all on the first try after moving to our struct types). `updateCinematicCameraStateMachine` is tier D.
+Matched: `renderTowCable`, `countTowCableLaps`, `loadTowCableSegments`
+(all on the first try after moving to our struct types). `updateTowCable` is tier D.
 
 - The two strings keep their `INCLUDE_RODATA` lines and are used through `extern`: they come before the rodata of
-  `updateCinematicCameraStateMachine`, which is still asm, so literals would be emitted out of order.
-- `emitEffectParticlesAlongPath`: their `char i` with `(u8)` casts was simplified to `u8 i` (still matches).
+  `updateTowCable`, which is still asm, so literals would be emitted out of order.
+- `countTowCableLaps`: their `char i` with `(u8)` casts was simplified to `u8 i` (still matches).
   `idx` is read unset if all four distances are >= 1000 and `maxDist` >= 1000; the target never sets it either.
-- `submitCameraTrackedObjectToRender` passes `(u8 *)inst + 0x68` (offset 0x28 in `unk40`, inside `meshdef0`) as a
+- `renderTowCable` passes `(u8 *)inst + 0x68` (offset 0x28 in `unk40`, inside `meshdef0`) as a
   matrix. Local views: `gSceneViewSlots` (`cam` pointer at +4), and local prototypes for
   `submitMeshInstanceIfVisible` and `setMeshInstanceFlags`.
 
 ## Legitimacy fixes
 
-- `emitEffectParticlesAlongPath` went back to `INCLUDE_ASM`; the draft below it starts `idx` at 0 (score 8, 132
+- `countTowCableLaps` went back to `INCLUDE_ASM`; the draft below it starts `idx` at 0 (score 8, 132
   instructions against 131).
 - The bug is in the original: `$s1` (`idx`) is written only by `addu $s1, $s0, $zero` at 800ADFD4, in the
   `len < best` arm. It is read by `andi $v0, $s1, 0xFF` at 800AE000, and before that the function only saves it.
@@ -25,16 +25,16 @@ Matched: `submitCameraTrackedObjectToRender`, `emitEffectParticlesAlongPath`, `l
 
 ## Worker pass (depth)
 
-- `emitEffectParticlesAlongPath`: confirmed that the draft matches ONLY with `idx` left unset (drop the `idx = 0`
+- `countTowCableLaps`: confirmed that the draft matches ONLY with `idx` left unset (drop the `idx = 0`
   initialiser: `for (i = 0; i < 4; i++)`): `check_func` printed MATCH, 131 insns. Every legal form adds the extra
   `move s1,s0`, so the file keeps the score-8 draft (idx = 0). The match depends on reading `idx` unset when all four
   points are >= 1000 away and maxDist >= 1000 (original bug; the only caller passes 3.2f). Owner decision.
-- `updateCinematicCameraStateMachine`: new draft, score 60 (593 vs 592 insns, same frame 0xF0 and saved registers).
+- `updateTowCable`: new draft, score 60 (593 vs 592 insns, same frame 0xF0 and saved registers).
   Structure: `switch` on `unk00` (cases 1, 2 -> falls into 3, 4; default returns), then a shared tail loop that
   rebuilds the matrices. Case 3 returns if `arg1 == NULL`; cases 3/4 set `i` (1/0) and `flag` (0/1) for the tail.
   The matrix build (4 copies) is a `static inline buildTrackedPointMatrix` (a non-static inline leaves an extra
   out-of-line function). 12-byte copies are `CamV3` struct assignments (lw/sw). `unk4C` is read as an f32.
-  What helped: `struct ... *st = &D_mission_overlay_8010B6E8` as a local (fixed the prologue and s5/s6 roles),
+  What helped: `struct ... *st = &gTowCableState` as a local (fixed the prologue and s5/s6 roles),
   separate locals per loop (`c`, `idx3`, `idx4`) instead of reusing `j`/`idx`, `arg1[c][0][k]` indexing instead of a
   walking pointer, `scaled = dt * 0.42f` before the `if`.
   Still differs: register names of idx/offset/pointer in the case 4 loop and tail loop, the `li s3,1` branch-likely
@@ -43,11 +43,11 @@ Matched: `submitCameraTrackedObjectToRender`, `emitEffectParticlesAlongPath`, `l
 
 ## Original-bug reproduction (2026-12-01)
 
-`emitEffectParticlesAlongPath`: **MATCH**. `idx` starts unset (the `idx = 0` is gone); the original leaves it unset when all four points are 1000 or more away.
+`countTowCableLaps`: **MATCH**. `idx` starts unset (the `idx = 0` is gone); the original leaves it unset when all four points are 1000 or more away.
 
 ## Depth pass (2026-12-03)
 
-`updateCinematicCameraStateMachine` (593 insns): **MATCH**, from score 60, no permuter and no RTL dumps needed. The
+`updateTowCable` (593 insns): **MATCH**, from score 60, no permuter and no RTL dumps needed. The
 file is `OBJECT MATCH`; only the `fake_func` padding is left in assembly. The build-check fork has this function as
 `INCLUDE_ASM` too, so there was no fork lead. What decided it, in order (score after each step):
 
@@ -62,7 +62,7 @@ file is `OBJECT MATCH`; only the `fake_func` padding is left in assembly. The bu
   `offset + base` everywhere, which comes from a **memory** address: write the test as `D[idx].unkF4` and then take
   `cur = &D[idx]` in a **block-local** pointer inside the `if` (cse reuses the address pseudo, with no `move`). With
   the function-wide `inst` shared by several cases, a `move sN` appeared. The same shape is in the matched
-  `submitCameraTrackedObjectToRender`. Applied in cases 2 and 4.
+  `renderTowCable`. Applied in cases 2 and 4.
 - **One index variable `idx` for all three loops** (case 3, case 4, tail): the target keeps it in `s1` throughout,
   even in case 4 where it dies before the call. (-> 22)
 - **Tail loop:** no pointer local at all; every access is `D[idx].field` (address in a temporary `a0`), and
@@ -77,3 +77,9 @@ file is `OBJECT MATCH`; only the `fake_func` padding is left in assembly. The bu
 ## Vec3f cleanup, 2026-12-06
 
 No change; the only region warning is submitMeshInstanceIfVisible 48 in 12 (line 270), left for the orchestrator.
+
+## Naming wave 7 (2026-12-07)
+
+The file is the snowspeeder tow cable, not a camera (the name stays). Structs `TowCableSegment` (was
+`D_mission_overlay_8010B6E0_type`) and `TowCableState` (was `D_mission_overlay_8010B6E8_type`) in the file's header got
+field names; `TowCableState.endPos` is at 0x40 (the old `unk44` name was off by 4). OBJECT MATCH.

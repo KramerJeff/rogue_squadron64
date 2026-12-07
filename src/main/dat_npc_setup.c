@@ -63,7 +63,7 @@ struct LdDatList {
     struct LdDatItem **items;
 };
 
-extern u8 D_main_bss_801399F8[];
+extern u8 gTurretFireEnabled[];
 extern u8 gDatSubtypeAssetsLoaded[];     /* one "assets loaded" byte per dat subtype */
 extern u8 gShieldAssetsLoaded;       /* gDatSubtypeAssetsLoaded[0x32], shield */
 extern u8 gTrooperAssetsLoaded;       /* [0x3B], trooper */
@@ -87,7 +87,7 @@ s32 load_dat_file_assets(void) {
     f32 phase;
 
     lightColor = NULL;
-    rs_memset(D_main_bss_801399F8, 1, 6);
+    rs_memset(gTurretFireEnabled, 1, 6);
     rs_memset(gDatSubtypeAssetsLoaded, 0, 0x53);
     rs_memset((u8 *)gGroundTroopAnimSlots, 0xFF, 0x10);
     name = NULL;

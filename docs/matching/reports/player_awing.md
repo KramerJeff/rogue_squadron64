@@ -40,7 +40,7 @@ re-split.
 - `playerAwingUpdateFlight` (561): thrust and brake speed control (`p->unk0CC[7..10]`), `updatePlayerCraftPhysics`,
   `setCameraFollowDistances`, then poses four trail nodes with `rotateMat34Y`. It matched on the first
   try with a `static inline poseAwingTrailNode(obj, node, angle)`: the clear / pivot / scale / quat / rotate / pos
-  sequence, the same shape as `composeInterpolatedNodeMatricesAlt` in cinematic_overlay/cutscene_player.
+  sequence, the same shape as `rotateWingNodes` in cinematic_overlay/cutscene_player.
   `gPlayerCraftMatrices` is a local view of stride 0x2A0 (`gPlayers[i].inner.unk250`) so that its relocation name is
   kept.
 - `playerAwingUpdateWeapons` (512): blaster fire (two-shot `fire_mode == 1` or alternating), missile HUD, lock-on

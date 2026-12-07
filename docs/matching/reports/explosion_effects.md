@@ -359,7 +359,7 @@ burst; the NPC destroys itself after both bursts (`debrisDone == 2`).
   rotation. `pgIsAlive` is the `B39 == 0 ? health > 0 : 1` u8 helper.
 - Includes added: mission_overlay/object_context_pool.h, main/dat_file_loading.h, main/dat_npc_setup.h, mission_overlay/slot_action_dispatch.h, npc_common.h.
   Local declarations: findMeshInstanceNodeByName (`u8 *(void *, char *, void *)`, as textured_effect_npcs), setRandomPartLaunch,
-  spawnHeavyMechSubEffect, sprintf, quadraticEaseInOut, `extern u8 D_main_bss_80130BA0 / 80130B39`
+  spawnHeavyMechSubEffect, sprintf, quadraticEaseInOut, `extern u8 gCutsceneIsExtro / 80130B39`
   (common_variables.h clashes with this file's `gCurrentLevel`). Strings and floats are literals; the
   "cb_trns1"/"cb1" copies are `strcpy` (gcc expands them to the lw/lw/lb and lw/sw block moves).
 
@@ -371,7 +371,7 @@ burst; the NPC destroys itself after both bursts (`debrisDone == 2`).
   level): a block local whose address is passed to a call keeps its slot for the rest of the function when its
   block ends in `return`; locals of an inner block that ends normally are freed, merged with adjacent free slots,
   and reused (best fit, split) by later messages. So message 1's `name` sits in the case block (kept, sp+0x28),
-  and its heavy template / unused "cb<n>" tag / sprintf text are declared in the inner `if (D_main_bss_80130BA0)`
+  and its heavy template / unused "cb<n>" tag / sprintf text are declared in the inner `if (gCutsceneIsExtro)`
   block (freed): message 4's scale vector then splits the old template slot (sp+0x38), and message 5's template
   takes the merged rest (sp+0x48, leaving the 8-byte hole at 0x78), with its matrix and tag new at 0x80/0xB0. With
   all three message-1 locals in the case block the frame was 0x38 bigger (score 67); the fork had a padded union.

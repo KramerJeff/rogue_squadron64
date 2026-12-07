@@ -104,7 +104,7 @@ Not tried / not needed: inlines for the projection and the list append (written 
   `lockMarkerOffsets` (five f32 x/y pairs, marker offsets).
 - `static inline setCrosshairRingColor(struct rgba *, u8 on, u8 bomb, u8 seeker, u8 fade, f32 alpha)`, used for the
   outer and inner rings.
-- Local prototypes: `isCameraTransitionIdle` (u8), `transformVec3ByMat34`, `cosf`, `sinf`; `fabsfAsm` (brief form).
+- Local prototypes: `isTowCableDetached` (u8), `transformVec3ByMat34`, `cosf`, `sinf`; `fabsfAsm` (brief form).
 
 ### For the orchestrator
 - The callers (player_snow_speeder, player_xwing, player_awing, player_ywing, player_vwing and others) declare `void updatePlayerHudFrame(s32, void *,

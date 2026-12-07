@@ -9,7 +9,7 @@ what was done, and how, is in [`HISTORY.md`](HISTORY.md). How to match a functio
 ## Where it stands (2026-12-06, branch `claude/code-audit-2`)
 
 - **3 of the 2,216 functions in the C files are left in assembly** (1,124 instructions), all near-miss drafts
-  that dedicated passes could not close: `despawnCutsceneNpcSlot` (`cutscene_player.c`, score 8),
+  that dedicated passes could not close: `destroyCutsceneEntryEmitter` (`cutscene_player.c`, score 8),
   `mat3x3InverseInto` (`math_vec_trig.c`, 12) and `macHandleActive` (`musyx_synth.c`, 58). Their notes are in the per-file reports
   under [`matching/reports/`](matching/reports/).
 - Every C file matches and the ROM hash matches. The README's progress table has the per-segment numbers.
@@ -68,14 +68,14 @@ run beside the ISSUES work, but not at the same time as anything else that edits
 Measured with `python3 tools/naming_progress.py` (it counts the `D_*` names in the linker map, so its numbers
 differ from the first estimate written with this plan):
 
-| What | Before wave 0 | After wave 6 |
+| What | Before wave 0 | After wave 7 |
 |---|---:|---:|
-| Data symbols still named `D_*` (linker map) | 2,168 | 795 |
-| ... of those referenced from `src/` or `include/` | 1,766 | 395 |
-| Functions still named `func_*` (referenced from C) | 237 | 222 |
-| `unkXX` struct fields (headers) | 616 | 284 |
-| `unkXX` struct fields (`.c` files) | 20,207 | 4,890 |
-| `argN` parameters in `.c` files | 12,034 | 642 |
+| Data symbols still named `D_*` (linker map) | 2,168 | 589 |
+| ... of those referenced from `src/` or `include/` | 1,766 | 189 |
+| Functions still named `func_*` (referenced from C) | 237 | 70 |
+| `unkXX` struct fields (headers) | 616 | 205 |
+| `unkXX` struct fields (`.c` files) | 20,207 | 4,044 |
+| `argN` parameters in `.c` files | 12,034 | 102 |
 
 `naming_progress.py --top 40` lists the most-referenced `D_*` globals left, and `--files <c files>` the `D_*` and
 `func_*` names those files own (the file that defines a function, else the file that uses a global most). Wave 0

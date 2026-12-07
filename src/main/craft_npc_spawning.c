@@ -704,7 +704,7 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 extern u16 D_main_bss_8013957C;
 extern s32 gMissionDifficulty;
 extern s32 D_8010CA20;
-s32 applyNamedEffectParameterDefault(char *, char *, s32, u8);
+s32 getCutsceneDestroyedModel(char *, char *, s32, u8);
 
 /* The message argument of updateDestructionDebrisNpc. */
 union DestructionDebrisMsg {
@@ -758,7 +758,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
             }
             ctx->radius = ctx->mesh->object_entry->afloat_list[2] * maxScale;
             if (gCinematicActive != 0) {
-                alreadyDestroyed = applyNamedEffectParameterDefault(arg->tmpl.name, NULL, (s32)arg->tmpl.pos, ctx->params->variant);
+                alreadyDestroyed = getCutsceneDestroyedModel(arg->tmpl.name, NULL, (s32)arg->tmpl.pos, ctx->params->variant);
             } else {
                 alreadyDestroyed = *(gMissionDifficulty + ctx->params->u6C.health) <= 0;
             }

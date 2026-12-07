@@ -8,7 +8,8 @@ struct MissionState {
     u8  playerRank;              /* 0x01 */
     u8  secondaryWeapon;         /* 0x02 */
     u8  secondaryWeaponMax;      /* 0x03 */
-    u8  unk4;                    /* 0x04 */
+    u8  missionResult;           /* 0x04 0 quit, 1 complete, 2 failed, 3 game over, 4/5 demo ended;
+                                  * also reached as the alias symbol gMissionStateResult (0x80130B14) */
     u8  completedObjectiveFlags; /* 0x05 If a flag is 1, the objective is complete and will be colored green */
     u8  hiddenObjectiveFlags;    /* 0x06 If a flag is 1, the objective IS NOT displayed */
     u8  numMissionObjectives;    /* 0x07 */

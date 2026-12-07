@@ -89,7 +89,7 @@ Worked the seven smallest remaining functions. Matched 4, drafted 3.
   `(inner_player_struct *)((u8 *)&gPlayers[0].inner + arg0 * sizeof(struct player_struct))`. A second local for the
   second `getLevelDatItemByName` result is needed (one shared local gives an extra `move`), and the name pointer is
   `item->nameOffset + (s32)item` (an integer add gives `addu v1,v0`, the pointer form swaps the operands).
-  `D_main_8009EC10` is a pointer in the original (`(s32)name` is stored). Tried: `u16`/`s32` type local, declaration order.
+  `gCutsceneCameraItemName` is a pointer in the original (`(s32)name` is stored). Tried: `u16`/`s32` type local, declaration order.
 - `transitionFromDropCamera` (153, score 56): body is `startSceneNodeTransitionInline(arg0, cur, new,
   &gPlayers[arg0].inner.unk250, 1.0f, 1.0f)` after a node setup, as in the target. The slot-5 pointer is the symbol
   `D_main_bss_80138740` (declared `extern struct CameraObject D_main_bss_80138740[][6]`) and the second pointer is
@@ -114,7 +114,7 @@ Worked the seven smallest remaining functions. Matched 4, drafted 3.
   is no longer "argument unused").
 - `include/main/npc_slots.h`: add `u16 revalidateNpcSlotIterator(struct findActiveNpcInSlotChain_arg1 *);` (several files
   declare it locally).
-- `include/main/level_config.h` `getBootConfigField12/14` return `u16`: fine as is.
+- `include/main/level_config.h` `getScreenWidth/14` return `u16`: fine as is.
 - Permuter (500 s, -j 2) on finishLevelDatCamera found nothing better than score 14.
 
 ## Drain pass 2 (2026-11-29)
@@ -164,7 +164,7 @@ Three of the five assigned functions match, one is down to a relocation name, on
     passes it twice (lwc1/mfc1/move in the target).
   - `obj->unk0C` is read at every use, never cached: the target reloads it after each float store to `obj`.
   - New local declarations: `craftCockpitLookLimits` moved above it (with a comment on the a/b/c limits),
-    `D_main_bss_80138838`, a second `extern u8 D_main_bss_80137CF4`, and local prototypes `u8
+    `D_main_bss_80138838`, a second `extern u8 gMissionPaused`, and local prototypes `u8
     getHudSecondaryWeaponCount(void)`, `u8 isBombSightActive(void)`, `f32 getCockpitDisplayTimer(void)` (they
     agree with `include/mission_overlay/hud_targeting.h` and `hangar_display_npc.h`).
 
@@ -275,7 +275,7 @@ ends in `OBJECT MATCH` (33 matched in C, 3 still asm: two drafts and `fake_func_
 `extern s32 D_8010CA1C`, `extern s32 D_8010BEA8[][16]`, `extern struct CameraObject gPlayerCloseViewCameras[][6]`
 (slot 1 of `gPlayerViewCameras` under its own symbol), `s32 countTrailingZeros16(u16)`,
 `void finishLevelDatCamera(s32, char *)` (declared before its first caller), and the
-`D_main_bss_80138838` / `D_main_bss_80137CF4` / `D_main_bss_80138925` / `D_main_bss_80138926` externs moved up to
+`D_main_bss_80138838` / `gMissionPaused` / `gPauseRequested` / `D_main_bss_80138926` externs moved up to
 their first user. No header changes needed.
 
 ### Method notes

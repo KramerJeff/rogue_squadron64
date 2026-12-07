@@ -490,50 +490,12 @@ mcmdReverbSelect                 = 0x8008B8DC; // was seqCmdHandler46
 synthHandle         = 0x8008D960; // was tickAudioSequencerFrame
 
 // Level 3 objective handlers (funcs_44, in cluster with lv3_initializeObjectTracking + lv3_checkComplexObjectives)
-// level-3 mission start: setObjectiveBoolean(0xB, 1), setObjectiveBoolean(0xC, 1), setHudFlagBit40AndStoreArg, plays 7 intro voice lines (0x1E8, 0x1E6, 0x156, 0x8D, 0x1, 0x13D, 0x8E), schedules 4 mission timers (15.0s/16.0s/20.0s/6.0s), setObjectiveBoolean(0x6F, 0). The mission-start initializer for level 3.
-lv3_startMissionAndBriefing   = 0x80102E50;
-// increaseObjectiveCount + setObjectiveBoolean — progress milestone trigger for one of the level-3 objectives.
-lv3_triggerObjectiveProgressA = 0x80102F58;
-// chains multiple playObjectiveVoiceLine2 calls — a scripted dialogue sequence for a level-3 event.
-lv3_runDialogueSequenceA      = 0x8010304C;
-// plays 2 consecutive playObjectiveVoiceLine2 calls — short paired dialogue event for level 3.
-lv3_playPairedDialogueA       = 0x801030B8;
-// schedules multiple addTimerHandleWrapper calls (delayed objective triggers) for level 3.
-lv3_scheduleObjectiveTimers   = 0x80103160;
-// setHudFlagBit40AndStoreArg + increaseObjectiveCount — combined HUD update with objective progress for level 3.
-lv3_updateHudAndProgress      = 0x801031C4;
-// playObjectiveVoiceLine2 + increaseObjectiveCount — dialogue line followed by objective progress.
-lv3_progressWithDialogueA     = 0x801032B4;
-// sister of lv3_playPairedDialogueA — plays 2 voice lines for a different level-3 event.
-lv3_playPairedDialogueB       = 0x801032F0;
-// 2× setObjectiveBoolean — state transition (likely mission-complete or stage transition booleans for level 3).
-lv3_setMissionStateBooleans   = 0x80103384;
-// increaseObjectiveCount + playObjectiveVoiceLine2 — sister of lv3_progressWithDialogueA for a different objective.
-lv3_progressWithDialogueB     = 0x801033EC;
 
 // Level 4 objective handlers
-// voice=3 + setObjectiveBoolean + 2× addTimer + setHudFlagBit40 — major mid-mission event handler for level 4 (dialogue + state change + timer reschedule + HUD update).
-lv4_majorMidMissionEvent = 0x80103AB0;
 
 // Level 5 objective handlers
-// 8× playObjectiveVoiceLine2 + 2× setObjectiveBoolean + addTimer + setHudFlagBit40 + activateObjectiveComplete — level 5 mission-start with full briefing sequence (mirror of lv3_startMissionAndBriefing).
-lv5_startMissionAndBriefing = 0x80103E5C;
-// 3× voice + 2× setObjectiveBoolean — dialogue scripted alongside a state transition for level 5.
-lv5_dialogueWithStateChange = 0x80103FC8;
-// 4× playObjectiveVoiceLine2 — scripted multi-line dialogue sequence for a level-5 event.
-lv5_runDialogueSequenceA    = 0x80104030;
-// voice + setObjectiveBoolean — single dialogue with state-flag update for level 5.
-lv5_dialogueAndBool         = 0x80104080;
 
 // Level 9 objective handlers
-// voice + 10× setObjectiveBoolean — bulk objective-boolean setter for level 9 (likely mission-state-machine transition with many flags).
-lv9_setMissionBooleansMass       = 0x80105304;
-// 2× voice + 3× setObjectiveBoolean + addTimer — significant state transition with dialogue, multi-flag update, and timer schedule for level 9.
-lv9_majorStateTransition         = 0x801053EC;
-// voice + 3× setObjectiveBoolean + increaseObjectiveCount + activateObjectiveComplete — objective complete + progress trigger for level 9.
-lv9_completeAndProgressObjective = 0x801054C0;
-// 2× setObjectiveBoolean + setHudFlagBit40 — HUD update paired with state-flag transition for level 9.
-lv9_updateHudAndStateBools       = 0x80105464;
 
 // Note: Levels 10-20 vtable handlers are already named in the ELF with letter
 // suffixes (lva_=10, lvb_=11, lvc_=12, ..., lvk_=20). See ELF symbols
@@ -541,64 +503,18 @@ lv9_updateHudAndStateBools       = 0x80105464;
 // named `lvN_objectiveSlot1` in mission_overlay.txt.
 
 // Level 0 objective handlers
-// 3× playObjectiveVoiceLine2 — scripted multi-line dialogue sequence for a level-0 event.
-lv0_runDialogueSequenceA = 0x801018EC;
-// increaseObjectiveCount — single objective progress trigger for level 0.
-lv0_objectiveProgress    = 0x80101934;
 
 // Level 1 objective handlers
-// 2× playObjectiveVoiceLine2 — paired dialogue event for level 1.
-lv1_playPairedDialogueA = 0x80101AF8;
-// 2× playObjectiveVoiceLine2 — sister of lv1_playPairedDialogueA for a different level-1 event.
-lv1_playPairedDialogueB = 0x80101BB8;
 
 // More level 4 handlers
-// 2× playObjectiveVoiceLine2 + increaseObjectiveCount — paired dialogue followed by progress tick for level 4.
-lv4_progressWithDialogueA      = 0x801039B0;
-// sister of lv4_progressWithDialogueA — same shape (2 voice + count++) for a different level-4 event.
-lv4_progressWithDialogueB      = 0x80103A00;
-// 2× dealDamagetoDatItem — damage hook hitting two DAT items in sequence for level 4 (likely a destruction trigger).
-lv4_dealMultiDamageEvent       = 0x80103B88;
-// playObjectiveVoiceLine2 + activateObjectiveCompleteFlag — completes a level-4 objective with paired voice line announcement.
-lv4_completeObjectiveWithVoice = 0x80103BBC;
 
 // Level 6 handler
-// 2× playObjectiveVoiceLine2 — paired dialogue event for level 6.
-lv6_playPairedDialogue = 0x8010444C;
 
 // Level 8 handler
-// 2× playObjectiveVoiceLine2 — paired dialogue event for level 8.
-lv8_playPairedDialogue = 0x80104F1C;
 
 // More level 9 handlers
-// 2× playObjectiveVoiceLine2 — paired dialogue event for level 9.
-lv9_playPairedDialogue         = 0x80105660;
-// increaseObjectiveCount + addTimerHandleWrapper — progress objective + reschedule timer pattern. First of a 9-function sister family (0x801056B0..0x80105930) — each handles progress+reschedule for a different level-9 objective/timer slot.
-lv9_progressAndRescheduleTimer = 0x801056B0;
 
 // Final lv3 sweep — multi-primitive handlers (funcs_44)
-// 3× playObjectiveVoiceLine2 — scripted dialogue sequence (member of a 3-function family with lv3_runDialogueSequenceC/D at 0x801027F0/0x80102834).
-lv3_runDialogueSequenceB      = 0x801027AC;
-// 3× playObjectiveVoiceLine2 — sister sequence.
-lv3_runDialogueSequenceC      = 0x801027F0;
-// 3× playObjectiveVoiceLine2 — sister sequence.
-lv3_runDialogueSequenceD      = 0x80102834;
-// 2× playObjectiveVoiceLine2 + setObjectiveBoolean — paired dialogue with state-flag transition. Member of a 3-function family with B/C at 0x801028B0/0x801028F4.
-lv3_dialogueWithStateA        = 0x80102878;
-// 2× voice + 1× setObjectiveBoolean — sister of lv3_dialogueWithStateA.
-lv3_dialogueWithStateB        = 0x801028B0;
-// 2× voice + 1× setObjectiveBoolean — sister of lv3_dialogueWithStateA.
-lv3_dialogueWithStateC        = 0x801028F4;
-// 2× playObjectiveVoiceLine2 + setHudFlagBit40AndStoreArg — paired dialogue with HUD-flag update. Member of a 3-function family with B/C at 0x801029C0/0x80102A24.
-lv3_dialogueWithHudUpdateA    = 0x8010295C;
-// 2× voice + setHudFlagBit40 — sister of lv3_dialogueWithHudUpdateA.
-lv3_dialogueWithHudUpdateB    = 0x801029C0;
-// 2× voice + setHudFlagBit40 — sister of lv3_dialogueWithHudUpdateA.
-lv3_dialogueWithHudUpdateC    = 0x80102A24;
-// playObjectiveVoiceLine2 + setObjectiveBoolean + addTimerHandleWrapper — UNIQUE three-way combo: dialogue + state transition + timer reschedule, distinct from any sister family.
-lv3_dialogueAndStateWithTimer = 0x80103010;
-// 2× setObjectiveBoolean — UNIQUE: only function in lv3 that sets exactly 2 objective flags with no other primitives.
-lv3_setDoubleBoolean          = 0x80103288;
 
 // MusyX micro-handlers (funcs_22) — each manipulates one specific channel struct field; likely called from a dispatcher table separate from the tickAudioChannel inline switch
 // (channel) — reads MEM_W[channel+0x0], shifts left 8 bits, writes back. Advances/manipulates the channel's program-stream state word.
@@ -619,248 +535,30 @@ mcmdSetPitchWheelRange     = 0x80089F0C; // was setChannelKeyOffsetAt6E
 sndBSearch = 0x80085C0C; // was binarySearchWithComparator
 
 // playObjectiveVoiceLine1 wrappers — each is a thin (23-instr) wrapper that calls playObjectiveVoiceLine1 with one hardcoded voice ID. Naming encodes that unique voice ID. Function-pointer-registered as objective hooks; no direct callers in .c output.
-// wrapper: playObjectiveVoiceLine1(0x7)
-sayThanksRogueGroupImClear_v0x7              = 0x80103508;
-// wrapper: playObjectiveVoiceLine1(0xA)
-sayDownLetsKeepUpGood_v0xA                   = 0x80103994;
-// wrapper: playObjectiveVoiceLine1(0xB)
-sayRogueSquadronWheresCover_v0xB             = 0x80103F4C;
-// wrapper: playObjectiveVoiceLine1(0x65)
-sayBaseAlertedSecurityCompromisedAbort_v0x65 = 0x801040F0;
-// wrapper: playObjectiveVoiceLine1(0x150)
-sayGettingLittleCloseScanners_v0x150         = 0x8010447C;
-// wrapper: playObjectiveVoiceLine1(0x296)
-saySirWeveFoundSomeAdvanced_v0x296           = 0x80104498;
-// wrapper: playObjectiveVoiceLine1(0x107)
-sayLockSFoilsAttackPosition_v0x107           = 0x80104EC8;
-// wrapper: playObjectiveVoiceLine1(0xCC)
-sayWatchEnemyFighters_v0xCC                  = 0x80104EE4;
-// wrapper: playObjectiveVoiceLine1(0xE4)
-sayLukeGoingMakeHovertrainEscape_v0xE4       = 0x80104F00;
-// wrapper: playObjectiveVoiceLine1(0x11F)
-sayStickObjectives_v0x11F                    = 0x80105E28;
-// wrapper: playObjectiveVoiceLine1(0x217)
-sayCheckFire_v0x217                          = 0x80105E44;
-// wrapper: playObjectiveVoiceLine1(0xAA) — first of two wrappers playing this voice
-sayCheckFire_v0xAA                           = 0x80105E60;
-// wrapper: playObjectiveVoiceLine1(0xB6)
-sayCantHandleStarfighterBackBase_v0xB6       = 0x80105E7C;
-// wrapper: playObjectiveVoiceLine1(0xC4) — first of two wrappers playing this voice
-saySkywalkerWhatDoing_v0xC4                  = 0x80105E98;
-// wrapper: playObjectiveVoiceLine1(0xAA) — second wrapper playing same voice
-playVoice_0xAA_v2                            = 0x80105EB4;
-// wrapper: playObjectiveVoiceLine1(0xC4) — second wrapper playing same voice
-playVoice_0xC4_v2                            = 0x80106050;
-// wrapper: playObjectiveVoiceLine1(0x21E) — first of two
-sayExcellentWork_v0x21E                      = 0x80105ED0;
-// wrapper: playObjectiveVoiceLine1(0x21D) — first of two
-sayGoodJob_v0x21D                            = 0x80105EF8;
-// wrapper: playObjectiveVoiceLine1(0xE5)
-sayNiceJobSkywalkerImBeginning_v0xE5         = 0x80105F20;
-// wrapper: playObjectiveVoiceLine1(0xB1)
-sayExcellentWork_v0xB1                       = 0x80105F70;
-// wrapper: playObjectiveVoiceLine1(0x21C)
-sayGoodShooting_v0x21C                       = 0x80105FC0;
-// wrapper: playObjectiveVoiceLine1(0x259)
-sayGoodWork_v0x259                           = 0x80105FDC;
-// wrapper: playObjectiveVoiceLine1(0xEC)
-sayCheckFireSkywalkerCivilians_v0xEC         = 0x80105FF8;
-// wrapper: playObjectiveVoiceLine1(0x167)
-sayBlueOnesCivilianLetsCheck_v0x167          = 0x80106034;
-// wrapper: playObjectiveVoiceLine1(0xEA)
-sayRemindsBespinSquadronScoutedOnce_v0xEA    = 0x8010606C;
-// wrapper: playObjectiveVoiceLine1(0x171)
-sayOkayThatsKnowWhatLook_v0x171              = 0x80107338;
-// wrapper: playObjectiveVoiceLine1(0x2F2)
-saySirWeveFoundSomeSeeker_v0x2F2             = 0x80107354;
-// wrapper: playObjectiveVoiceLine1(0x1FC)
-sayWhoaHim_v0x1FC                            = 0x80108388;
-// wrapper: playObjectiveVoiceLine1(0x1EB)
-sayMoreFightersInboundSevenDecimal_v0x1EB    = 0x801083B0;
-// wrapper: playObjectiveVoiceLine1(0x230)
-sayAnotherVictoryRogueSquadron_v0x230        = 0x801083D8;
-// wrapper: playObjectiveVoiceLine1(0x48)
-saySirDevastatorsGettingCloseCity_v0x48      = 0x8010842C;
-// wrapper: playObjectiveVoiceLine1(0x26B)
-saySomeonesCheatingOutThereGonna_v0x26B      = 0x80108488;
 
 // playObjectiveVoiceLine2 wrappers — thin wrappers calling Line2 variant; r5 (second arg) is either 0 or a float scale (1.0f, 0.5f, 2.0f).
 // Voice ID in r4 is the semantic identity. Spans lv1-lv9 across funcs_43-48.
-// wrapper: playObjectiveVoiceLine2(0x21C, 1.0f)
-say2GoodShooting_v0x21C                        = 0x80101B34;
-// wrapper: playObjectiveVoiceLine2(0x4D, 0.5f)
-say2CommanderRieekanImperativeStayWith_v0x4D   = 0x80101B54;
-// wrapper: playObjectiveVoiceLine2(0x1F8, 0.299f)
-say2WatchEnemyFighters_v0x1F8                  = 0x80101B74;
-// wrapper: playObjectiveVoiceLine2(0xA4, 0)
-say2PickingUpMultipleSignalsTies_v0xA4         = 0x801026CC;
-// wrapper: playObjectiveVoiceLine2(0x233, 0)
-say2ThatsTechCenterCrixMadine_v0x233           = 0x801030F0;
-// wrapper: playObjectiveVoiceLine2(0x13C, 0)
-say2TheyreAttackingCity_v0x13C                 = 0x80103110;
-// wrapper: playObjectiveVoiceLine2(0x2F3, 0)
-say2SirWeveFoundSomeAdvanced_v0x2F3            = 0x80103424;
-// wrapper: playObjectiveVoiceLine2(0x29F, 0)
-say2WeveSpottedImperialWalkerApproach_v0x29F   = 0x80103444;
-// wrapper: playObjectiveVoiceLine2(0x126, 0)
-say2UseHarpoonsTowCables_v0x126                = 0x80103464;
-// wrapper: playObjectiveVoiceLine2(0x34, 1.0f)
-say2GoldSquadronsDestroyedGuessImperials_v0x34 = 0x80103A50;
-// wrapper: playObjectiveVoiceLine2(0x28, 0.75f)
-say2GoodWork_v0x28                             = 0x80103A70;
-// wrapper: playObjectiveVoiceLine2(0x32, 2.0f)
-say2GoodJobCapturedSomeImperial_v0x32          = 0x80103BF0;
-// wrapper: playObjectiveVoiceLine2(0xFE, 1.0f)
-say2AccelerateAttackSpeed_v0xFE                = 0x80103C10;
-// wrapper: playObjectiveVoiceLine2(0xB, 1.0f)
-say2RogueSquadronWheresCover_v0xB_f1p0         = 0x80103F68;
-// wrapper: playObjectiveVoiceLine2(0x15D, 1.0f)
-say2IsntGonnaWork_v0x15D                       = 0x80103F88;
-// wrapper: playObjectiveVoiceLine2(0x163, 1.0f)
-say2FoundSomeAdvancedShieldTechnology_v0x163   = 0x801040B0;
-// wrapper: playObjectiveVoiceLine2(0x17, 0)
-say2LastGroupScannedHereCome_v0x17             = 0x801055E0;
-// wrapper: playObjectiveVoiceLine2(0x299, 0)
-say2SirWeveFoundSomeSeeker_v0x299              = 0x80105AC0;
-// wrapper: playObjectiveVoiceLine2(0x293, 0)
-say2WeaponsMalfunction_v0x293                  = 0x80108448;
-// wrapper: playObjectiveVoiceLine2(0x22C, 0.5f)
-say2ConvoysGonnaLastMuchLonger_v0x22C          = 0x80101B98;
-// wrapper: playObjectiveVoiceLine2(0x27, 1.0f)
-say2NiceShot_v0x27                             = 0x80103A90;
-// wrapper: playObjectiveVoiceLine2(0xAF, 1.0f)
-say2GoodShooting_v0xAF                         = 0x80103FA8;
-// wrapper: playObjectiveVoiceLine2(0x2A4, 1.0f)
-say2StayLowAvoidMissileFire_v0x2A4             = 0x801040D0;
-// wrapper: playObjectiveVoiceLine2(0xEE, 1.5f)
-say2TheresLotImperialActivityUp_v0xEE          = 0x80106014;
-// wrapper: playObjectiveVoiceLine2(0x159, 0)
-say2HeresSomethingAdvancedLasers_v0x159        = 0x801060E0;
-// wrapper: playObjectiveVoiceLine2(0x2F2, 2.0f)
-say2SirWeveFoundSomeSeeker_v0x2F2              = 0x80106B78;
-// wrapper: playObjectiveVoiceLine2(0x296, 0)
-say2SirWeveFoundSomeAdvanced_v0x296            = 0x801071C8;
-// wrapper: playObjectiveVoiceLine2(0xBA, 0)
-say2InboundFightersTenThirteen_v0xBA           = 0x80108468;
-// wrapper: playObjectiveVoiceLine2(0x22E, 8.0f)
-say2JustLostRogueNine_v0x22E                   = 0x80108DF0;
-// wrapper: playObjectiveVoiceLine2(0x219, 8.0f)
-say2FireProtonTorpedoes_v0x219                 = 0x80108E48;
 
 // setObjectiveBoolean wrappers — thin wrappers around setObjectiveBoolean(bool_id, value). All set value=1 (TRUE).
-// wrapper: setObjectiveBoolean(0x14, 1)
-setObjBoolTrue_0x14 = 0x80105770;
-// wrapper: setObjectiveBoolean(0x15, 1)
-setObjBoolTrue_0x15 = 0x80105880;
-// wrapper: setObjectiveBoolean(0x16, 1)
-setObjBoolTrue_0x16 = 0x80105990;
-// wrapper: setObjectiveBoolean(0x17, 1)
-setObjBoolTrue_0x17 = 0x80105AA0;
-// wrapper: setObjectiveBoolean(0x1F, 1)
-setObjBoolTrue_0x1F = 0x80103248;
 
 // Paired-dialogue wrappers — 2x playObjectiveVoiceLine2 calls (with different voice IDs).
 // Each pair is semantically unique. Spans lv6-lv9 levels.
-// 2x playObjectiveVoiceLine2(0x244 then 0xEB)
-playPairedDialogue_0x244_0x0EB = 0x80106088;
-// 2x playObjectiveVoiceLine2(0x246 then 0xED)
-playPairedDialogue_0x246_0x0ED = 0x801060B4;
-// 2x playObjectiveVoiceLine2(0xAD then 0x11A)
-playPairedDialogue_0x0AD_0x11A = 0x80106B08;
-// 2x playObjectiveVoiceLine2(0x1F8 then 0x11B)
-playPairedDialogue_0x1F8_0x11B = 0x80106B40;
-// 2x playObjectiveVoiceLine2(0x38 then 0x11A)
-playPairedDialogue_0x038_0x11A = 0x80106FC4;
-// 2x playObjectiveVoiceLine2(0x1E6 then 0x256)
-playPairedDialogue_0x1E6_0x256 = 0x80107124;
-// 2x playObjectiveVoiceLine2(0xAB then 0x11B)
-playPairedDialogue_0x0AB_0x11B = 0x80107190;
-// 2x playObjectiveVoiceLine2(0x93 then 0x96)
-playPairedDialogue_0x093_0x096 = 0x80108D6C;
-// 2x playObjectiveVoiceLine2(0x1EB then 0x1AC)
-playPairedDialogue_0x1EB_0x1AC = 0x80108D98;
-// 2x playObjectiveVoiceLine2(0x246 then 0x11A)
-playPairedDialogue_0x246_0x11A = 0x80108DC4;
-// 2x playObjectiveVoiceLine2(0x1F7 then 0x1F3)
-playPairedDialogue_0x1F7_0x1F3 = 0x80108E10;
-// 2x playObjectiveVoiceLine2(0x21C then 0x13E)
-playPairedDialogue_0x21C_0x13E = 0x80109384;
-// 2x playObjectiveVoiceLine2(0x230 then 0x13A)
-playPairedDialogue_0x230_0x13A = 0x801093B0;
 
 // Scripted multi-line dialogue (3-4 sequential playVoice2 calls).
-// 3x playObjectiveVoiceLine2(0x37, 0x11A, 0xBF)
-runDialogueSeq_037_11A_0BF     = 0x80106F80;
-// 4x playObjectiveVoiceLine2(0x2B4, 0x142, 0x1E6, 0x11A)
-runDialogueSeq_2B4_142_1E6_11A = 0x80108D1C;
 
 // Misc 2-primitive wrappers
 // submitDmaSlot + waitDmaSlotComplete — synchronous DMA helper
 synchronousDmaTransfer  = 0x80005200;
 
 // Other thin wrappers (each is a 23-line wrapper around one named callee with hardcoded constant arg)
-// wrapper: triggerSoundCueByType(5) — fires sound cue type-5 from a specific call site (lv3).
-triggerSoundCue5         = 0x8010322C;
-// wrapper: setHudEnableBit8() with no constant arg — function-pointer-registered hook that sets HUD enable bit 8.
-hookSetHudEnableBit8     = 0x80109558;
-// wrapper: setHudEnableBit4() with no constant arg — function-pointer-registered hook that sets HUD enable bit 4.
-hookSetHudEnableBit4     = 0x80109574;
 // wrapper: destroyNpcSlotByIndex(a0 & 0xFFFF) — masks arg to u16 before forwarding (caller passed a signed value that needs clamping).
 destroyNpcSlotByIndexU16 = 0x80041CEC;
 
 // lv9 progressObjective family — each wrapper calls increaseObjectiveCount(objId) then addTimerHandleWrapper to reschedule. ObjId is the unique identity per wrapper. Companion to already-named lv9_progressAndRescheduleTimer (which handles objId=0x10).
-// increaseObjectiveCount(0x13) + addTimer
-lv9_progressObjective_0x13 = 0x801056E0;
-// increaseObjectiveCount(0x11) + addTimer
-lv9_progressObjective_0x11 = 0x80105710;
-// increaseObjectiveCount(0x12) + addTimer
-lv9_progressObjective_0x12 = 0x80105740;
-// increaseObjectiveCount(0x14) + addTimer
-lv9_progressObjective_0x14 = 0x801057C0;
-// increaseObjectiveCount(0x17) + addTimer
-lv9_progressObjective_0x17 = 0x801057F0;
-// increaseObjectiveCount(0x15) + addTimer
-lv9_progressObjective_0x15 = 0x80105820;
-// increaseObjectiveCount(0x16) + addTimer
-lv9_progressObjective_0x16 = 0x80105850;
-// increaseObjectiveCount(0x18) + addTimer
-lv9_progressObjective_0x18 = 0x801058D0;
-// increaseObjectiveCount(0x1B) + addTimer
-lv9_progressObjective_0x1B = 0x80105900;
-// increaseObjectiveCount(0x19) + addTimer
-lv9_progressObjective_0x19 = 0x80105930;
-// increaseObjectiveCount(0x1A) + addTimer
-lv9_progressObjective_0x1A = 0x80105960;
-// increaseObjectiveCount(0x1C) + addTimer
-lv9_progressObjective_0x1C = 0x801059E0;
-// increaseObjectiveCount(0x1F) + addTimer
-lv9_progressObjective_0x1F = 0x80105A10;
-// increaseObjectiveCount(0x1D) + addTimer
-lv9_progressObjective_0x1D = 0x80105A40;
-// increaseObjectiveCount(0x1E) + addTimer
-lv9_progressObjective_0x1E = 0x80105A70;
 
 // Timer-scheduler wrappers (each calls addTimerHandleWrapper with a hardcoded callback + delay; semantic identity = which callback gets scheduled)
-// wrapper: addTimerHandleWrapper(callback=lv9_majorStateTransition at 0x801053EC, delay=1.0f). Defers the lv9 state transition by 1 second.
-scheduleLv9MajorStateTransition_1s   = 0x801053C8;
-// wrapper: addTimerHandleWrapper(callback=lv9_completeAndProgressObjective at 0x801054C0, delay=4.0f). Defers the lv9 objective-complete trigger by 4 seconds.
-scheduleLv9CompleteAndProgress_4s    = 0x8010549C;
-// wrapper: addTimerHandleWrapper(callback=lv9_progressAndRescheduleTimer at 0x801056B0, delay=1.0f). Kicks off the head of the lv9 progress-timer chain.
-bootstrapLv9ProgressTimerHead        = 0x8010568C;
 
 // lv3 timer-scheduler wrappers (each defers a specific lv3 callback by a fixed delay)
-// wrapper: addTimerHandleWrapper(lv3_dialogueWithHudUpdateA at 0x8010295C, 1.5f)
-scheduleLv3DialogueWithHudA_1_5s = 0x80102938;
-// wrapper: addTimerHandleWrapper(lv3_dialogueWithHudUpdateB at 0x801029C0, 1.5f)
-scheduleLv3DialogueWithHudB_1_5s = 0x8010299C;
-// wrapper: addTimerHandleWrapper(lv3_dialogueWithHudUpdateC at 0x80102A24, 1.5f)
-scheduleLv3DialogueWithHudC_1_5s = 0x80102A00;
-// wrapper: addTimerHandleWrapper(lv3_triggerObjectiveProgressA at 0x80102F58, 3.0f)
-scheduleLv3TriggerProgressA_3s   = 0x80102F34;
-// wrapper: addTimerHandleWrapper(lv3_scheduleObjectiveTimers at 0x80103160, 3.0f)
-scheduleLv3ObjectiveTimers_3s    = 0x8010313C;
-// wrapper: addTimerHandleWrapper(lv3_setMissionStateBooleans at 0x80103384, 3.0f)
-scheduleLv3SetStateBooleans_3s   = 0x80103360;
 // (saveSlotIdx u8) — initializes gMissionState bytes 0..255 to 3 (default lives), then reads save-slot record from 20-byte-stride table at 0x8013A5D4; copies pilot name via rs_strcpy to gGameSettings+0x7, copies status byte at slot+0x4 to gMissionState+0x1, applies packed config bits from slot+0xC into gGameSettings+0xC. Called from menuControllerInput (save-select / new-game flow).
 applySaveSlotToMissionState      = 0x8006DB2C;
 // (meshAsset) — if meshAsset+0xC has "release pending" bit 0x10 set, copies 7 words of metadata (+0x3C, +0x44, +0x48..+0x58) into next slot of the 28-byte-stride per-frame release queue at 0x80112B30 (count u16 at 0x80113230, capacity 64). On success clears flag bits 3+4 of meshAsset+0xC. On overflow (count >= 64) returns silently leaving the pending bit set, so the caller retries next frame — the 64 ceiling is a per-frame work budget, not a total-mesh limit. Called from releaseMeshAsset and 3 sister funcs.
@@ -940,7 +638,7 @@ initVideoBootWrapper = 0x80018468;
 // per-frame video advance — complement of initVideoBootWrapper. Waits frame-ready msg, advances buffer arbiter via bufferArbiterMarkSlotReady + bufferArbiterProducerMark, calls clearPostSwapPendingFlags + swapBufferWithViMode + buildAndRegisterDefaultMaterial (which also writes the active draw fb to MEM_W[0x8011A84C]). Caller chain: runVideoFrameTick → advanceVideoFrame. The fb the SET_COLOR_IMAGE emitter at 0x80009124 reads comes from buildAndRegisterDefaultMaterial's write here.
 advanceVideoFrame    = 0x8001818C;
 // per-frame video dispatch wrapper. Reads 6+ struct args (rect/sprite/material/display-config), repackages them onto the stack for advanceVideoFrame's signature, calls advanceVideoFrame, then if return value & 0xFF is non-zero AND MEM_BU[0x8010D211] is set AND s2+0x4 is non-zero: reads display-config fields and calls reapplyDisplayMode. 4 callers (funcs_0 thread3_video_handle chain, funcs_8 ×2, funcs_27, funcs_34) — shared "advance one frame, apply pending mode change if needed" primitive.
-runVideoFrameTick    = 0x80001354;
+applyVideoConfig    = 0x80001354; // was runVideoFrameTick
 // osViSetMode + osViSwapBuffer (small wrapper called from per-screen video reconfig)
 swapBufferWithViMode = 0x8001BA9C;
 // blocking osRecvMesg on the VI/buffer-arbiter queue at 0x80128CF0, with a visible "waiting" byte flag at MEM_B[0x80037808] set during the wait. After recv, clears the flag and osYieldThread. 3 callers: advanceVideoFrame, bufferArbiterProducerScanWait, initVideoSubsystem.
@@ -1491,78 +1189,6 @@ layercmp          = 0x80086114; // was compareHalfwordAtOffset4_v3
 loadAnimatedTextureFrames                 = 0x800547C0; // was loadAssetIntoNewSlot
 // walks two heap free-lists (heads at MEM[0x8010FF18] and MEM[0x8010FF00]); chunk header halfword+0x0 has bit 0x1=free, bit 0x8=end-marker, +0x4=chunk size, +0x10=next-chunk header. Tracks max size seen, returns it. Called by spawn-context functions (spawnDebris1Npc / spawnOrientedNpc / npcWaterSprayUpdate / gameStateByteGatedNpcHelper) to check if there's enough free heap before allocating. Sits directly before rs_malloc.
 findLargestFreeHeapChunk             = 0x80001A48;
-// wrapper: playObjectiveVoiceLine2(0xB, 0). Single dialogue line in lv1 cluster.
-say2RogueSquadronWheresCover_v0xB_f0 = 0x80101AD8;
-// wrapper: playObjectiveVoiceLine2(0x139, 0). Six compiler-emitted duplicates exist at 0x20 stride for six callsites.
-say2OkayRoguesLetsKeepCrew_v0x139    = 0x801026EC;
-// duplicate of playVoice2_0x139.
-playVoice2_0x139_v2                  = 0x8010270C;
-// duplicate of playVoice2_0x139.
-playVoice2_0x139_v3                  = 0x8010272C;
-// duplicate of playVoice2_0x139.
-playVoice2_0x139_v4                  = 0x8010274C;
-// duplicate of playVoice2_0x139.
-playVoice2_0x139_v5                  = 0x8010276C;
-// duplicate of playVoice2_0x139.
-playVoice2_0x139_v6                  = 0x8010278C;
-// setObjectiveBoolean(0x6, 0). Clears boolean 0x6.
-lv3_clearBoolean_0x6                 = 0x80102FF0;
-// setObjectiveBoolean(0x10, 1). Sets boolean 0x10.
-lv3_setBoolean_0x10                  = 0x80103268;
-// setObjectiveBoolean(0x11, 1). Sets boolean 0x11.
-lv3_setBoolean_0x11                  = 0x80103340;
-// setHudFlagBit40AndStoreArg(D_800A98F4) + playObjectiveVoiceLine2(0x1D1) + triggerSoundCueByType(4). Composite HUD/dialogue/sound handler.
-lv10_dialogueHudAndSoundA            = 0x80107018;
-// setHudFlagBit40AndStoreArg(D_800A9918) + playObjectiveVoiceLine2(0x2CA, 5.0) + triggerSoundCueByType(3). Sister of lv10_dialogueHudAndSoundA.
-lv10_dialogueHudAndSoundB            = 0x80107094;
-// setHudFlagBit40AndStoreArg(D_800A9928) + playObjectiveVoiceLine2(0x2A5) + triggerSoundCueByType(4). Third in family.
-lv10_dialogueHudAndSoundC            = 0x801070F0;
-// 2× playObjectiveVoiceLine2 (voices 0x2AF, 0x2B0, both scale 0). Pair-of-dialogue handler, sister of lv9_playPairedDialogue.
-lv11_playPairedDialogue              = 0x801083F4;
-// Thin wrapper: delegateToLevelStageTick(D_800A9760, 0). Sister of other lvN_dispatchStageTick wrappers.
-lv6_dispatchStageTick                = 0x801044B4;
-// Thin wrapper: addTimerHandleWrapper(lv10_dialogueHudAndSoundA at 0x80107018, 1.5s).
-lv10_scheduleDialogueA               = 0x80106FF4;
-// Thin wrapper: addTimerHandleWrapper(lv10_dialogueHudAndSoundB at 0x80107094, 1.5s).
-lv10_scheduleDialogueB               = 0x80107070;
-// Thin wrapper: addTimerHandleWrapper(lv10_dialogueHudAndSoundC at 0x801070F0, 0.2s).
-lv10_scheduleDialogueC               = 0x801070C8;
-// dealDamagetoDatItem(target=D_800A9694, dmg=0x3A98). Per-level damage event hook.
-lv3_dealDamageHookA                  = 0x8010349C;
-// dealDamagetoDatItem(target=D_800A96CC, dmg=0xD3). Per-level damage event hook (lv4 cluster, immediately before lv4_objectiveSlot1).
-lv4_dealDamageHookA                  = 0x80103C50;
-// dealDamagetoDatItem(target=D_800A96EC, dmg=0xD3). Sister of lv4_dealDamageHookA.
-lv4_dealDamageHookB                  = 0x80103C74;
-// dealDamagetoDatItem(target=D_800A96F8, dmg=0xD3). Third in lv4_dealDamageHook family.
-lv4_dealDamageHookC                  = 0x80103C98;
-// dealDamagetoDatItem(target=D_800A96A4, dmg=0x32C8). Sister of lv3_dealDamageHookA.
-lv3_dealDamageHookB                  = 0x801034C0;
-// duplicate of lv3_dealDamageHookA — compiler-emitted twice for two callsites.
-lv3_dealDamageHookA_v2               = 0x801034E4;
-// 2× playObjectiveVoiceLine2 (voices 0x26D w/scale 1.5, then 0x12 w/scale 0). Paired dialogue.
-lv9_runDialogueSequenceA             = 0x8010539C;
-// 2× voice (0x16, 0x2EB w/2.0) + setObjectiveBoolean(0x79,1) + triggerSoundCueByType(5). Dialogue + state advance.
-lv9_dialogueAndStateA                = 0x8010552C;
-// 2× voice (0x16, 0x2EB w/2.0) + setObjectiveBoolean(0x7A,1) + triggerSoundCueByType(5). Sister of lv9_dialogueAndStateA, different bool id.
-lv9_dialogueAndStateB                = 0x8010556C;
-// voice 0x16 + setObjectiveBoolean(0x7B,1) + triggerSoundCueByType(5). Single-voice variant of lv9_dialogueAndStateA family.
-lv9_dialogueWithStateA               = 0x801055AC;
-// voice 0x18 + setObjectiveBoolean(0x7C,1) + triggerSoundCueByType(7). Sister of lv9_dialogueWithStateA.
-lv9_dialogueWithStateB               = 0x80105600;
-// gated voice: skip if MEM[0x8010D0D0]!=0, else playObjectiveVoiceLine2(7,0). One-shot play-once-on-event.
-lv9_playVoice7IfFlagClear            = 0x80105634;
-// addTimerHandleWrapper(callback=0x801057C0, 1.0s) + playObjectiveVoiceLine2(0x274). Defer-and-speak pattern.
-lv9_scheduleTimerAndDialogueA        = 0x80105790;
-// addTimerHandleWrapper(callback=lv9_progressObjective_0x18 at 0x801058D0, 1.0s) + playObjectiveVoiceLine2(7). Sister of lv9_scheduleTimerAndDialogueA.
-lv9_scheduleTimerAndDialogueB        = 0x801058A0;
-// addTimerHandleWrapper(callback=0x801059E0, 1.0s) + playObjectiveVoiceLine2(7). Third in lv9_scheduleTimerAndDialogue family.
-lv9_scheduleTimerAndDialogueC        = 0x801059B0;
-// setObjectiveBoolean(0x78,1). Single-action boolean setter, sits before lv9_objectiveSlot1.
-lv9_setObjectiveBoolean_0x78         = 0x80105AE0;
-// playObjectiveVoiceLine1(0x21E) + increaseObjectiveCount(0x63, 1). Same pattern as lv3/lv4_progressWithDialogue.
-lv9_progressWithDialogueA            = 0x80105F48;
-// playObjectiveVoiceLine1(0x21D) + increaseObjectiveCount(0x63, 1). Sister of lv9_progressWithDialogueA — same obj id, different voice.
-lv9_progressWithDialogueB            = 0x80105F98;
 
 // Batch 52: asset loader + render state init + table lookup (2026-05-11)
 // Solid utility renames discovered while mapping out HOB subsystem.
@@ -1814,9 +1440,9 @@ resetMeshFrameStamp = 0x8000A85C; // was clearStructPair2C30
 // via these addresses (writers use different addressing). Inferred from
 // gBootConfig usage — likely runtime mode flags (e.g. resolution mode bits).
 // 23 callers: returns *(u16*)(0x80037572) — gBootConfig+0x12
-getBootConfigField12 = 0x8006B3D0;
+getScreenWidth = 0x8006B3D0; // was getBootConfigField12
 // 19 callers: returns *(u16*)(0x80037574) — gBootConfig+0x14
-getBootConfigField14 = 0x8006B3E0;
+getScreenHeight = 0x8006B3E0; // was getBootConfigField14
 
 // func_80017AB0: thin byte setter for 0x8011A870; reverted from setGlobalByte_*
 // (user instructed not to address-encode names) — 20 callers, semantics unclear.
@@ -2861,7 +2487,7 @@ getTotalFreeHeapSize                         = 0x800019CC;
 buildHeapFreeList                            = 0x80001F8C;
 initMainHeap                                 = 0x80002150;
 rebuildMainHeap                       = 0x800022F8; // was coalesceFreeHeapBlocks
-getResetVectorRegion                         = 0x800025B0;
+getAppNmiBufferRegion                         = 0x800025B0; // was getResetVectorRegion
 fatalErrorHalt                               = 0x800025D4;
 getUsableRdramSize                           = 0x80002664;
 computeElapsedMillis                         = 0x80002690;
@@ -2955,12 +2581,6 @@ getFontTextureHeight        = 0x80064154; // was getPlayerSlotEntryBaseShort
 getFontTextHeight = 0x80064178; // was samplePlayerSlotChannelScaledShort
 updateTerrainTextureAnims        = 0x80046484; // was loadGridCellTilesByDistance
 resetTerrainTextureCacheLists        = 0x80048434; // was buildGridCellAdjacencyTable
-lv4_anchorActorsToDatItems         = 0x80103B34;
-lv4_setMissionFlagA                = 0x80103C30;
-lv4_setMissionFlagB                = 0x80103C40;
-lv9_triggerEventOnPlayerProximity  = 0x80104CCC;
-lv9_resetProximityTriggerState     = 0x80104F6C;
-lvb_advanceComplexObjectiveStages  = 0x8010695C;
 
 // === batch11 sweep-3: funcs_4/12/35/1/6/5/49/2/7/48/34
 renderLitTexturedMeshFaces             = 0x8000F624;
@@ -3032,14 +2652,6 @@ acquireFreeBufferSlot                  = 0x8001C07C;
 atan2Approx                            = 0x8001C5F4;
 floatMatrixToFixed                     = 0x8001C984;
 quatToRotationMatrix                   = 0x8001D548;
-dealLightDamageToTrackedTarget         = 0x801090CC;
-dealHeavyDamageToTrackedTarget         = 0x801090F0;
-startObjectiveTimerHandle              = 0x80109208;
-setupMissionStageObjectives            = 0x8010922C;
-startStageTimerAndAdvance              = 0x801092E4;
-triggerObjectiveCompleteWithVoiceLines = 0x80109324;
-triggerObjectiveVoiceLineOnce          = 0x801093DC;
-enableObjectiveBooleanRange            = 0x801095DC;
 readSaveRecord                 = 0x80006934; // was loadOrSaveEepromRecord
 readSaveRecordHeaders             = 0x80006A9C; // was loadOrSaveAllEepromRecords
 checkServiceWorkerStackGuard           = 0x80006DEC;
@@ -3052,12 +2664,6 @@ emitMaterialRenderModeDLAlt            = 0x80023B38;
 queueDebugTextGlyph                    = 0x8002450C;
 setDebugTextCursor                     = 0x80024578;
 drawDebugTextString                    = 0x800245A8;
-lvcTickObjectiveProximityCountdown     = 0x80106E94;
-lvcSpawnItemEffectAndCompleteObjective = 0x8010715C;
-lvfTickObjectiveStageCountdown         = 0x80108260;
-lvgResetObjectiveProgressState         = 0x80108A64;
-lvgAdvanceObjectiveStageAndCue         = 0x80108A70;
-lvhBindObjectiveVoiceLinesAndStart     = 0x80108C98;
 returnZeroStub                         = 0x80000C60;
 spillArgsNoopHandler                   = 0x80004FB0;
 zlibReturnZeroStub                     = 0x800051F8;
@@ -3344,7 +2950,7 @@ HobbiesControllerSettings = 0x8009DE3C; // type:u16 size:0x24
 D_main_8009DE60       = 0x8009DE60; // type:u32
 D_main_8009EBD0       = 0x8009EBD0; // type:f32 size:0x10
 D_main_8009EBE0       = 0x8009EBE0; // size:0x24
-D_8009EC44            = 0x8009EC44; // size:0xC
+gZeroVector            = 0x8009EC44; // size:0xC was D_8009EC44
 // type_size:0x04 count:0x13
 dDefaultCraftForLevel = 0x8009EC50; // type:u32 size:0x4C
 languageData          = 0x8009ECA0; // type:u32
@@ -3430,9 +3036,9 @@ gVideoThread = 0x8010D3D0; // type:OSThread size:0x1B0
 
 D_main_8010D580 = 0x8010D580; // type:OSMesgQueue size:0x18
 D_main_8010DFD0 = 0x8010DFD0; // type:OSMesg      size:0x4
-D_main_8010DDA0 = 0x8010DDA0; // type:OSThread    size:0x1B0
-D_main_8010DFD8 = 0x8010DFD8; // type:OSMesgQueue size:0x18
-D_main_8010D598 = 0x8010D598; // type:OSMesg      size:0x4
+gPreNmiThread = 0x8010DDA0; // type:OSThread    size:0x1B0 was D_main_8010DDA0
+gPreNmiMesgQueue = 0x8010DFD8; // type:OSMesgQueue size:0x18 was D_main_8010DFD8
+gPreNmiMesg = 0x8010D598; // type:OSMesg      size:0x4 was D_main_8010D598
 
 gHeapLockQueue      = 0x8010FEE0; // type:OSMesgQueue  size:0x18 was D_main_8010FEE0
 rsViModeType         = 0x8010FF20; // type:u8
@@ -3509,14 +3115,14 @@ gSaveDataBuffer           = 0x80112724;
 gSaveDataBodySize         = 0x80112728; // type:u32
 gFrameGfxTaskMsg           = 0x80112AE0; // type:OSMesg size:0x04 was D_main_80112AE0
 
-D_main_801128D0      = 0x801128D0; // type:u32
+gServiceWorkerList      = 0x801128D0; // type:u32 was D_main_801128D0
 // - monotonically-increasing unique ID for new service workers (per docs/dma_linked_list)
 gServiceWorkerNextId = 0x801128D4; // type:u32
 // - set but never read (per docs/dma_linked_list)
-D_main_801128D8      = 0x801128D8; // type:u16
+gServiceMessageSerial      = 0x801128D8; // type:u16 was D_main_801128D8
 gDebugTextGlyphs  = 0x80128F28; // type:u16 size:0x800 was D_main_bss_80128F28
 // - framebuffer partition addresses written by partitionFramebufferMemory; s32[9], 0x801163DC..F8 are elements 1-8 (reloc_addrs.txt)
-D_main_bss_801163D8  = 0x801163D8;
+gVideoBufferAddresses  = 0x801163D8; // was D_main_bss_801163D8
 gVtxCacheSlotOfVertex      = 0x801132C0; // size:0x1000 was D_main_801132C0
 gSpSchedMesgQueue      = 0x8011A420; // type:OSMesgQueue size:0x18 was D_main_8011A420
 gDpDoneMesgQueue      = 0x8011A7E8; // type:OSMesgQueue size:0x18 was D_main_8011A7E8
@@ -4332,3 +3938,28 @@ gGameSettingsMusicVolume = 0x80130B60; // was D_main_bss_80130B60
 gGameSettingsSoundFxVolume = 0x80130B61; // was D_main_bss_80130B61
 gGameSettingsSpeechVolume = 0x80130B62; // was D_main_bss_80130B62
 gGameSettingsNabooStarfighterCheatHash = 0x80130B68; // was D_main_bss_80130B68
+
+gEndingCutsceneActive = 0x80130B38; // was D_main_bss_80130B38
+gCutsceneIsExtro = 0x80130BA0; // was D_main_bss_80130BA0
+gTerrainRenderNpcSlot = 0x80130BA2; // was D_main_bss_80130BA2
+gLevelClearColor = 0x80136E18; // was D_main_bss_80136E18
+gExplosionTextures = 0x80139870; // was D_main_bss_80139870
+gBootHeapFixedRegion = 0x8010D200; // was D_main_bss_8010D200
+gRebuildHeapFixedRegion = 0x8010D208; // was D_main_bss_8010D208
+gPreNmiPending = 0x8010D210; // was D_main_bss_8010D210
+gSoundInitialized = 0x8010D211; // was D_main_bss_8010D211 was gBootDisplayModeApplied
+gBootWorkerId = 0x8010E008; // was D_main_bss_8010E008
+gBootConfigPtr = 0x8010FCB0; // was D_main_bss_8010FCB0
+gIdleThreadStackTop = 0x8010FED8; // was D_main_bss_8010FED8
+gPeriodicCallbackState = 0x801128E0; // was D_main_bss_801128E0
+gMissionFirstAttempt = 0x80137CE0; // was D_main_bss_80137CE0
+gHighResTextureVariant = 0x8013805C; // was D_main_bss_8013805C
+gLevelCenter = 0x80137CE8; // was D_main_bss_80137CE8
+gMissionPaused = 0x80137CF4; // was D_main_bss_80137CF4
+gPauseRequested = 0x80138925; // was D_main_bss_80138925
+gDebugPositionText = 0x80138840; // was D_main_bss_80138840
+gMissionLoopFrameCount = 0x80138D10; // was D_main_bss_80138D10
+gPrimaryViewSetup = 0x80138D20; // was D_main_bss_80138D20
+gTurretFireEnabled = 0x801399F8; // was D_main_bss_801399F8
+gCutsceneCameraItemName = 0x8009EC10; // was D_main_8009EC10
+gMissionStateResult = 0x80130B14; // was D_main_bss_80130B14

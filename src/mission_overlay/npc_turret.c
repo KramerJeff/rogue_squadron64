@@ -580,7 +580,7 @@ struct TurretTypeMsg {
     u16 type;   /* 0x02 */
 };
 
-extern u8 D_main_bss_801399F8[];
+extern u8 gTurretFireEnabled[];
 
 /* The worker brief's abs.s helper: the target's abs.s results are not rescheduled. */
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -792,7 +792,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *payload) {
                 k = 5;
                 break;
             }
-            if (D_main_bss_801399F8[k] == 1) {
+            if (gTurretFireEnabled[k] == 1) {
                 updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->unk94, 6, dt);
                 ctx->state = 1;
                 aimTurretAtTarget(ctx, dt);

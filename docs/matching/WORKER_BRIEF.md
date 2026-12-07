@@ -422,7 +422,7 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
 - **Read the `.sched` dump first for a one-pair scheduling diff.** On 2026-12-03 two giant drafts that the permuter
   and long edit lists had not moved (`updateCraftGroundEffectsAndAltitudeLimits` 4, `playerSnowSpeederUpdateFlight` 2) each matched in
   about four minutes from the dump. The `-dS` ready-list trace (`ready list at T-n`) shows why sched1 placed each
-  insn; wave 18 took cases 2/4/5 of `spawnNpcBurstAlongSegment` from 28 diff lines to 0 by statement order alone.
+  insn; wave 18 took cases 2/4/5 of `spawnCutsceneParticleEmitter` from 28 diff lines to 0 by statement order alone.
 - **Work out global-alloc order by hand from `.lreg`**: it prints "Register N used R times across L insns";
   priority is `floor_log2(R) * R / L` with flow's ref counts weighted by loop depth. Merging two variables whose
   lives never overlap adds their refs, splitting a shared one drops it, and plain copies add nothing (they are
@@ -440,13 +440,13 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
     orders in about 1.5 minutes; `applyModelAnimSlotToNodes` (main/model_animation, 99 -> 0) 90 orders of a block of
     5-7 independent assignments.
   - Once field order pins most of a store block, enumerate the leftover orders (720 orders, then a best-first sweep,
-    matched case 6 of `spawnNpcBurstAlongSegment`, cinematic_overlay/cutscene_player, wave 19).
+    matched case 6 of `spawnCutsceneParticleEmitter`, cinematic_overlay/cutscene_player, wave 19).
   - A statement a search keeps at the wrong spot: try it at every position (about 30 compiles) before a longer
-    search (`spawnNpcBurstAlongSegment` case 1, wave 17: 4 diff lines to 0).
+    search (`spawnCutsceneParticleEmitter` case 1, wave 17: 4 diff lines to 0).
   - When the target cross-jumps a shared tail across several switch cases, search their statement orders as one
     group (same order with the constants masked, each move applied to every case): no single case gains until they
     all line up. With a compile under 2 s, scripted hill-climbing plus pairwise-swap sweeps over statement order
-    works even on a 460-insn function (`spawnNpcBurstAlongSegment`: 193 -> 58).
+    works even on a 460-insn function (`spawnCutsceneParticleEmitter`: 193 -> 58).
   - A store order found by moving one statement at a time can stall at a small score, because each single move also
     changes register allocation (sched1 runs before local-alloc). Restart from the struct's natural field order, or
     a matched sibling's order (`spawnCameraConeSparkBurst`, main/explosion_effects: stuck at 2 through two permuter
@@ -527,7 +527,7 @@ Priorities:
 - A constant register set exactly once gets a `REG_EQUIV` note in local-alloc's `update_equiv_regs`, which **doubles
   its `REG_LIVE_LENGTH`** in `.lreg` (13 insns shows as 26), halving its priority. A second set removes the doubling,
   but cse deletes a redundant set on any path it can see, and flow deletes a dead one before counting sets
-  (`despawnCutsceneNpcSlot`, cutscene_player, wave 20: still at score 8, see that report).
+  (`destroyCutsceneEntryEmitter`, cutscene_player, wave 20: still at score 8, see that report).
 - **Global-alloc priorities can tie exactly**, and then the lower pseudo number wins. Swapping the operands of one
   expression (`(row >> vs) * w1 + (col >> hs)`) lengthens a live range by one insn and breaks the tie
   (`jfif_handling`: 122 -> 88; the final match replaced this swap, see the next point).
@@ -1048,7 +1048,7 @@ Addressing:
   `&gTable[idx]` does the reverse (`hud_targeting`).
 - `addu off,base` (offset first) for `&gArr[i]` comes from a memory address cse reuses: test `gArr[i].field` and take
   `T *p = &gArr[i];` in a block-local inside the `if`; pass `&gArr[i]` straight to an inline helper rather than a local
-  copy, since inline arguments expand with EXPAND_SUM (`updateCinematicCameraStateMachine`,
+  copy, since inline arguments expand with EXPAND_SUM (`updateTowCable`,
   mission_overlay/cinematic_camera: 60 -> 0 by hand).
 
 Retyping:
@@ -1168,7 +1168,7 @@ pass `-ferror-limit=0` (the audit does): by default clang stops after 20 errors 
 So that nobody pays for them twice:
 
 - Reasoning about register allocation and scheduling from first principles by hand, without dumps, was tried at
-  length on `despawnCutsceneNpcSlot`, `spawnDistanceScaledDebrisBurst` and `slotEffectHandlerDispatch` and produced
+  length on `destroyCutsceneEntryEmitter`, `spawnDistanceScaledDebrisBurst` and `drawCutsceneFrame` and produced
   no match; the last one fell to the permuter in minutes with two `do { } while (0)` wrappers. Try the cheap
   structural edits and the permuter first; when you do analyse, read the dumps ("Reading the compiler").
 - Running the permuter on a draft that still has a missing or extra instruction. Its score barely moves.

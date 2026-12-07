@@ -48,7 +48,7 @@ ternaries in both orders, an inline min helper (param reassign and local result)
 
 ## Local declarations added (file-local, not in headers)
 `findEntryInSegments` (static inline), `struct svc_reply`, `struct svc_request` + `SVC_REQ`, `struct asset_req`,
-`struct asset_load` + `LOAD_REQ`, `extern char D_main_80000470[]`, `extern u8 *D_main_bss_8010FCB0`,
+`struct asset_load` + `LOAD_REQ`, `extern char D_main_80000470[]`, `extern u8 *gBootConfigPtr`,
 `extern u8 D_B0144340[], D_B0144380[]`, `initRsMallocHeap(void *, s32)`, `mainEventQueueWorker(OSId *)` prototype,
 `dataBlockHeaderSize` (.set absolute), zlib prototypes, `memcpy`, `s32 processAssetLoadStep(u8 *)`.
 

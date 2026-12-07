@@ -15,7 +15,7 @@ Draft is under the `INCLUDE_ASM`. Structure that reproduces the target's hoistin
   labels INSIDE the `if (flags & 0x400) { ... }` body, after its `goto menuLoop`. The mission switch jumps to them.
 - Switch case order in source is 1, 2, 0, 3, 4/5 (case 0 falls into case 3; case 2 jumps to case 3 with `goto case3`).
 - `s32 mode` (not u8) for the `unk21 == 1 ? 1 : 2` argument, otherwise the constant 1 is hoisted into a register.
-- `D_main_bss_8013805C = gHudHighResVariant = gGameSettings.unlockAndSettingsFlags[1] % 2;` for the first statement:
+- `gHighResTextureVariant = gHudHighResVariant = gGameSettings.unlockAndSettingsFlags[1] % 2;` for the first statement:
   `& 1` is narrowed to an `lhu`, `% 2` on the u32 keeps the `lw; andi`.
 - `u8 *cine = gMissionStateMedalPerLevel;` assigned just before the mission loop is what makes gcc hoist the jump table and
   that address (s0 / s1).
@@ -30,7 +30,7 @@ What still differs:
    v0/v1); in the cinematic-loop exit block the target keeps `lw flags` after the two `sb` stores, ours schedules it above.
 
 ### Local declarations added (all inside the draft or as externs near the top)
-`extern u8 D_main_bss_80137CE0; extern u8 gMissionStateMedalPerLevel[];`. Header warning only: `main/game_settings_save.h` uses
+`extern u8 gMissionFirstAttempt; extern u8 gMissionStateMedalPerLevel[];`. Header warning only: `main/game_settings_save.h` uses
 `struct account_data` before declaring it (harmless, just a warning).
 
 ## Depth pass (2026-12-03)
@@ -87,7 +87,7 @@ as two-step address arithmetic in a block-local:
 ```c
 u8 *medals = (u8 *)&gMissionState;
 medals += 0xC;
-dispatchCinematicFromMainLoop(medals, 0);
+playEndingCutscene(medals, 0);
 ```
 
 Why it works (from the `.loop` dumps): in a loop with calls, `scan_loop` substitutes a pseudo that is set once and used

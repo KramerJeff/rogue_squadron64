@@ -343,7 +343,7 @@ void npcWingmanPlaySpeech(u8 *npc, f32 dt, s32 mode) {
     u32 voice;
     f32 zero;
 
-    if (D_mission_overlay_8010CA20 != 0) {
+    if (gMissionMode != 0) {
         return;
     }
     voice = *(u32 *)(*(u8 **)(npc + 0x34) + 0x90);

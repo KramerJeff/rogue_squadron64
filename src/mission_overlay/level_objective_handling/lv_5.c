@@ -1,32 +1,36 @@
+// Objective script for level 5, The Jade Moon (LEVEL_JADEMOON): row 5 of the per-level table in
+// objective_tracking.c. The handlers play the base shield and commando chatter and the shield-down sequence;
+// lv5_checkComplexObjectives fails the mission when count 2 (commando losses) reaches 4 and succeeds when
+// count 4 reaches 9.
 #include "common.h"
 
 #include "mission_overlay/objective_tracking.h"
 #include "mission_overlay/dat_item_helpers.h"
 #include "mission_overlay/level_objective_handling/lv_5.h"
 
-s32 D_mission_overlay_8010D080;
-s32 D_mission_overlay_8010D084;
+s32 gLv5MissionFailed;
+s32 gLv5MissionComplete;
 
 s32 lv5_initializeObjectTracking(void) {
-    D_mission_overlay_8010D080 = 0;
-    D_mission_overlay_8010D084 = 0;
-    addBooleanCountHandleWrapper(func_mission_overlay_80103E5C, 0x23, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80103F4C, 0, 0, 2, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80103F68, 0, 0, 2, 2);
-    addBooleanCountHandleWrapper(func_mission_overlay_80103F88, 0, 0, 2, 3);
-    addBooleanCountHandleWrapper(func_mission_overlay_80103FA8, 0x20, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80103FC8, 4, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80104030, 2, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_80104080, 0x28, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_801040B0, 0x1F, 1, 0, 0);
-    addBooleanCountHandleWrapper(func_mission_overlay_801040D0, 0x33, 1, 0, 0);
+    gLv5MissionFailed = 0;
+    gLv5MissionComplete = 0;
+    addBooleanCountHandleWrapper(lv5_startShieldDownSequence, 0x23, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv5_playCoverCallVoice1, 0, 0, 2, 1);
+    addBooleanCountHandleWrapper(lv5_playCoverCallVoice2, 0, 0, 2, 2);
+    addBooleanCountHandleWrapper(lv5_playNotGonnaWorkVoice, 0, 0, 2, 3);
+    addBooleanCountHandleWrapper(lv5_playGoodShootingVoice, 0x20, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv5_playShieldGeneratorVoice, 4, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv5_playKasanTrapDialogue, 2, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv5_playBaseShieldVoice, 0x28, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv5_playShieldUpgradeVoice, 0x1F, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv5_playStayLowVoice, 0x33, 1, 0, 0);
     return 0;
 }
 
-void func_mission_overlay_80103E5C(void) {
+void lv5_startShieldDownSequence(void) {
     setObjectiveBoolean(0x32, 1U);
     activateObjectiveCompleteFlag(2);
-    setHudFlagBit40AndStoreArg("Camera1");
+    startCutsceneCamera("Camera1");
     playObjectiveVoiceLine2(0xEU, 1.5f);
     playObjectiveVoiceLine2(0xFU, 1.0f);
     playObjectiveVoiceLine2(0x147U, 0.0f);
@@ -38,27 +42,27 @@ void func_mission_overlay_80103E5C(void) {
     setObjectiveBoolean(0x6E, 1U);
     triggerSoundCueByType(0);
     playStageMusicForNamedDatItem("MUSICRNG_LevelDefaults", 0);
-    getAndSetByteAtLevelStateTable(0, 0);
-    addTimerHandleWrapper(func_mission_overlay_801040F0, 10.0f);
+    exchangeTurretFireEnabled(0, 0);
+    addTimerHandleWrapper(lv5_setLevelStateByte0, 10.0f);
 }
 
-void func_mission_overlay_80103F4C(void) {
+void lv5_playCoverCallVoice1(void) {
     playObjectiveVoiceLine1(0xBU);
 }
 
-void func_mission_overlay_80103F68(void) {
+void lv5_playCoverCallVoice2(void) {
     playObjectiveVoiceLine2(0xBU, 1.0f);
 }
 
-void func_mission_overlay_80103F88(void) {
+void lv5_playNotGonnaWorkVoice(void) {
     playObjectiveVoiceLine2(0x15DU, 1.0f);
 }
 
-void func_mission_overlay_80103FA8(void) {
+void lv5_playGoodShootingVoice(void) {
     playObjectiveVoiceLine2(0xAFU, 1.0f);
 }
 
-void func_mission_overlay_80103FC8(void) {
+void lv5_playShieldGeneratorVoice(void) {
     if ((getObjectiveBoolean(0x28) == 1) && (getObjectiveBoolean(0x23) == 0)) {
         playObjectiveVoiceLine2(0xDBU, 0.0f);
         playObjectiveVoiceLine2(0x23BU, 0.0f);
@@ -66,32 +70,32 @@ void func_mission_overlay_80103FC8(void) {
     }
 }
 
-void func_mission_overlay_80104030(void) {
+void lv5_playKasanTrapDialogue(void) {
     playObjectiveVoiceLine2(0x239U, 0.0f);
     playObjectiveVoiceLine2(0x144U, 1.0f);
     playObjectiveVoiceLine2(0x23AU, 0.0f);
     playObjectiveVoiceLine2(0x145U, 0.0f);
 }
 
-void func_mission_overlay_80104080(void) {
+void lv5_playBaseShieldVoice(void) {
     if (getObjectiveBoolean(0x23) == 0) {
         playObjectiveVoiceLine2(0xDU, 1.0f);
     }
 }
 
-void func_mission_overlay_801040B0(void) {
+void lv5_playShieldUpgradeVoice(void) {
     playObjectiveVoiceLine2(0x163U, 1.0f);
 }
 
-void func_mission_overlay_801040D0(void) {
+void lv5_playStayLowVoice(void) {
     playObjectiveVoiceLine2(0x2A4U, 1.0f);
 }
 
-void func_mission_overlay_801040F0(void) {
-    getAndSetByteAtLevelStateTable(0, 1);
+void lv5_setLevelStateByte0(void) {
+    exchangeTurretFireEnabled(0, 1);
 }
 
-s32 lv5_80104110(void) {
+s32 lv5_handlePlayerRespawn(void) {
     return 0;
 }
 
@@ -101,16 +105,16 @@ s32 lv5_calculateFriendliesSaved(void) {
 }
 
 s32 lv5_checkComplexObjectives(f32 dt) {
-    if ((getObjectiveCount(2) >= 4) && (D_mission_overlay_8010D080 == 0)) {
-        D_mission_overlay_8010D080 = 1;
-        setHudEnableBit4();
+    if ((getObjectiveCount(2) >= 4) && (gLv5MissionFailed == 0)) {
+        gLv5MissionFailed = 1;
+        requestMissionFailed();
         playObjectiveVoiceLine2(0x11U, 1.0f);
         playObjectiveVoiceLine2(0xDDU, 1.0f);
         playObjectiveVoiceLine2(0x14BU, 0.5f);
     }
-    if ((getObjectiveCount(4) >= 9) && (D_mission_overlay_8010D084 == 0)) {
-        D_mission_overlay_8010D084 = 1;
-        setHudEnableBit8();
+    if ((getObjectiveCount(4) >= 9) && (gLv5MissionComplete == 0)) {
+        gLv5MissionComplete = 1;
+        requestMissionComplete();
         activateObjectiveCompleteFlag(1);
         activateObjectiveCompleteFlag(3);
     }

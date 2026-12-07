@@ -7,9 +7,9 @@
 #include "player.h"
 #include "main/math_vec_trig.h"
 
-extern u8 D_main_bss_80137CF4;
+extern u8 gMissionPaused;
 extern u8 D_main_bss_80138890;
-extern u8 D_main_bss_80138925;
+extern u8 gPauseRequested;
 extern u8 D_main_bss_80138838;
 extern u8 D_main_bss_80138839;
 extern u8 D_main_bss_80138927;
@@ -25,9 +25,9 @@ void initPlayerStructs(void) {
         gPlayers[i].inner.unk298 = 0;
     }
     gPlayers[0].isPresent = 1;
-    D_main_bss_80137CF4 = 0;
+    gMissionPaused = 0;
     D_main_bss_80138890 = 0;
-    D_main_bss_80138925 = 0;
+    gPauseRequested = 0;
     D_main_bss_80138838 = 0;
     D_main_bss_80138839 = 0;
     D_main_bss_80138927 = 0;

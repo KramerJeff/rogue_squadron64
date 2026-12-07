@@ -1,10 +1,14 @@
+// Objective script for level 0x0D, Raid on Sullust (LEVEL_SULLUST).
+// Two dialogue handlers on counts 0x32 and 0x64; lvd_checkComplexObjectives drops the shield (Camera_01,
+// objective 1) once count 0x32 reaches 12. Entry points are the four lvd_* functions in the per-level table.
+
 #include "common.h"
 
 #include "mission_overlay/objective_tracking.h"
 #include "mission_overlay/dat_item_helpers.h"
 #include "mission_overlay/level_objective_handling/lv_d.h"
 
-s32 D_mission_overlay_8010D150;
+s32 gLvDShieldDownTriggered;
 
 const u8 lv_d_camera_01[] = {
     "Camera_01"
@@ -15,14 +19,14 @@ const u8 lv_d_musicrng_levelsettings[] = {
 };
 
 s32 lvd_initializeObjectTracking(void) {
-    D_mission_overlay_8010D150 = 0;
+    gLvDShieldDownTriggered = 0;
     setHomingCueTurnRate(7.5f);
-    addBooleanCountHandleWrapper(func_mission_overlay_80107338, 0, 0, 0x32, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80107354, 0, 0, 0x64, 1);
+    addBooleanCountHandleWrapper(lvd_playFirstTargetDownLine, 0, 0, 0x32, 1);
+    addBooleanCountHandleWrapper(lvd_playSeekerTorpedoesFoundLine, 0, 0, 0x64, 1);
     return 0;
 }
 
-s32 lvd_80107290(void) {
+s32 lvd_handlePlayerRespawn(void) {
     return 0;
 }
 
@@ -32,11 +36,11 @@ s32 lvd_calculateFriendliesSaved(void) {
 
 s32 lvd_checkComplexObjectives(f32 dt) {
     if (getObjectiveCount(0x3C) > 0) {
-        setHudEnableBit8();
+        requestMissionComplete();
     }
-    if ((getObjectiveCount(0x32) == 0xC) && (D_mission_overlay_8010D150 == 0)) {
-        D_mission_overlay_8010D150 = 1;
-        setHudFlagBit40AndStoreArg(lv_d_camera_01);
+    if ((getObjectiveCount(0x32) == 0xC) && (gLvDShieldDownTriggered == 0)) {
+        gLvDShieldDownTriggered = 1;
+        startCutsceneCamera(lv_d_camera_01);
         activateObjectiveCompleteFlag(1);
         playObjectiveVoiceLine2(0xF5U, 0.0f);
         playObjectiveVoiceLine2(0x172U, 0.5f);
@@ -46,11 +50,11 @@ s32 lvd_checkComplexObjectives(f32 dt) {
     return 0;
 }
 
-void func_mission_overlay_80107338(void) {
+void lvd_playFirstTargetDownLine(void) {
     playObjectiveVoiceLine1(0x171U);
 }
 
-void func_mission_overlay_80107354(void) {
+void lvd_playSeekerTorpedoesFoundLine(void) {
     playObjectiveVoiceLine1(0x2F2U);
 }
 

@@ -1,3 +1,7 @@
+// Objective script for level 6, Imperial Construction Yards (LEVEL_CONST_YARD): row 6 of the per-level table in
+// objective_tracking.c. The handlers play the scanner warnings and upgrade line; lv6_checkComplexObjectives fails
+// the mission when any of counts 0x22-0x27 reaches 1 ("The base is alerted"), and succeeds once count 0x62 reaches 6
+// (scanners out: "they're blind. Now take out those factories") and count 0x32 reaches 4.
 #include "common.h"
 
 #include "mission_overlay/objective_tracking.h"
@@ -8,7 +12,7 @@
 s32 lv6_checkComplexObjectives(f32 dt) {
     if (getObjectiveCount(0x22) == 1) {
         why:
-        setHudEnableBit4();
+        requestMissionFailed();
         playObjectiveVoiceLine1(0x65U);
         return 0;
     }
@@ -31,7 +35,7 @@ s32 lv6_checkComplexObjectives(f32 dt) {
         }
         if ((getObjectiveCount(0x63) == 2) && (getObjectiveBoolean(0xB) == 0)) {
             setObjectiveBoolean(0xB, 1U);
-            setHudEnableBit8();
+            requestMissionComplete();
         }
         return 0;
     }
@@ -44,14 +48,14 @@ const u8 lv_6_string[] = {
 
 s32 lv6_initializeObjectTracking(void) {
     setHomingCueTurnRate(15.0f);
-    addBooleanCountHandleWrapper(func_mission_overlay_8010444C, 0, 0, 0x14, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_8010447C, 0, 0, 0x15, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_80104498, 0, 0, 0xD, 1);
-    addBooleanCountHandleWrapper(func_mission_overlay_801044B4, 0x7F, 1, 0, 0);
+    addBooleanCountHandleWrapper(lv6_playScannersFirstVoice, 0, 0, 0x14, 1);
+    addBooleanCountHandleWrapper(lv6_playNearScannersVoice, 0, 0, 0x15, 1);
+    addBooleanCountHandleWrapper(lv6_playBombUpgradeVoice, 0, 0, 0xD, 1);
+    addBooleanCountHandleWrapper(lv6_playLevelSettingsMusic, 0x7F, 1, 0, 0);
     return 0;
 }
 
-s32 lv6_8010443C(void) {
+s32 lv6_handlePlayerRespawn(void) {
     return 0;
 }
 
@@ -59,20 +63,20 @@ s32 lv6_calculateFriendliesSaved(void) {
     return 0;
 }
 
-void func_mission_overlay_8010444C(void) {
+void lv6_playScannersFirstVoice(void) {
     playObjectiveVoiceLine2(0x63U, 1.0f);
     playObjectiveVoiceLine2(0x101U, 1.6f);
 }
 
-void func_mission_overlay_8010447C(void) {
+void lv6_playNearScannersVoice(void) {
     playObjectiveVoiceLine1(0x150U);
 }
 
-void func_mission_overlay_80104498(void) {
+void lv6_playBombUpgradeVoice(void) {
     playObjectiveVoiceLine1(0x296U);
 }
 
-void func_mission_overlay_801044B4(void) {
+void lv6_playLevelSettingsMusic(void) {
     playStageMusicForNamedDatItem(lv_6_string, 0);
 }
 

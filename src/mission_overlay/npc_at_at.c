@@ -1155,7 +1155,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
             }
             if (ctx->animTime > 1.0f) {
                 if (ctx->linked != 0) {
-                    D_mission_overlay_8010C9E0 |= 0x80;
+                    gMissionEventRequests |= 0x80;
                 }
                 ctx->animTime = 1.0f;
                 ctx->state = 3;
@@ -1166,7 +1166,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                     dealDamageToNpc(ctx->obj, curHealth + 10);
                     npcAtAtHandleDestruction(ctx, 0);
                     ctx->state = 5;
-                    D_mission_overlay_8010C9E0 &= ~0x80;
+                    gMissionEventRequests &= ~0x80;
                     ctx->headTurnSpeed = 1.0f;
                     ctx->destroyed = 1;
                     return 1;
@@ -1199,7 +1199,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
         case 5: {
             ctx->headTurnSpeed -= dt;
             if (ctx->headTurnSpeed <= 0.0f) {
-                D_mission_overlay_8010C9E0 |= 0x80;
+                gMissionEventRequests |= 0x80;
                 ctx->destroyed = 1;
             remove:
                 /* shared by state 3 and the out-of-range test below (the target has one copy, here) */

@@ -36,7 +36,7 @@ aliases and no `__asm__("" :: "r"(x))` barrier (the barrier's job is done by the
   the same pattern as `DebrisState`/`union DebrisMsg` in main/craft_npc_spawning.
 - Local prototypes, each matching its definition: `sprintf`, `parseDatEventTriggers(u8 **, s32)`
   (mission_overlay/dat_event_triggers, no header), `instantiateHobObjectByName(u8 *)` (main/mesh_objects, no header),
-  `applyNamedEffectParameterDefault(char *, char *, s32, u8)` (cinematic_overlay/cutscene_player, no header; the caller
+  `getCutsceneDestroyedModel(char *, char *, s32, u8)` (cinematic_overlay/cutscene_player, no header; the caller
   stores the result in a `u8` as in craft_npc_spawning). New includes: game_settings, levels, hmp, main/main_heap, math_vec_trig, mesh_objects,
   lookup_tables_asset_load, dat_npc_setup, npc_slots, debris_npcs, cinematic_overlay/cutscene_player, npc_common.
 - `isNpcWithinActiveReferenceRange` now returns a `static inline isNpcWithinActiveReferenceRangeInline`, which
@@ -53,7 +53,7 @@ aliases and no `__asm__("" :: "r"(x))` barrier (the barrier's job is done by the
 - **Rounding block**: a function-level `f32 v` computed in both arms, then `mn[0] = v;` after the if; the target
   keeps the last result in a register for the depth computation. Each `4.0f` is its own literal (8 in rodata).
 - **a2/a3 swap (list base vs the hoisted 0xFFFF)**, the reason for the fork's asm barrier: `case 0x32: if
-  (D_main_bss_80130BA0 != 0) subtype = 0xFFFF; break; default: subtype = 0xFFFF;`. The second store adds a
+  (gCutsceneIsExtro != 0) subtype = 0xFFFF; break; default: subtype = 0xFFFF;`. The second store adds a
   reference to the hoisted HImode 0xFFFF pseudo, which raises its global-alloc priority above the list pointer
   (before, the greg dump had the constant at 7 refs over 172 insns against the list's 5 over 89); cross-jumping later merges the two stores, so the code is
   identical to the fall-through form. Found with `cc1n64 -dg/-dl` dumps.

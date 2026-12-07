@@ -7,7 +7,7 @@ Final: `check_func.py` prints OBJECT MATCH. 7 newly matched functions, 1 draft, 
 - fireRebelTransportGun / D, fireCombatTransportGun (81 each): same template as fireTrainEngineGunA in npc_train_car.c. The key detail is that the `u8 hit` from checkGunLineOfFire is passed as arg 5 of triggerCueWithSlotEffect.
 - fireCombatTransportTwinGuns (106): the literal "a_b" comes from the compiler (it was in the function's own .s), and `gCombatTransportTwinGunParams` is a separate extern (a single NpcCueDef).
 - fireGroundTransportGunsWhenVisible (96): a cut-down copy of fireTrainCarGunsWhenVisible in npc_train_car.c (save the matrix struct, rotate, LOS check, switch(i), restore).
-- updateGroundTransportTurretMatrices (200): the same node-transform body as composeInterpolatedNodeMatricesAlt in cinematic_overlay/cutscene_player.c (HmtNodeTransform flags 1/2/4/9/8), written twice: for unk3C/unk4C with rotateMat34Y, and for unk44/unk54 with a bob offset and rotateMat34X.
+- updateGroundTransportTurretMatrices (200): the same node-transform body as rotateWingNodes in cinematic_overlay/cutscene_player.c (HmtNodeTransform flags 1/2/4/9/8), written twice: for unk3C/unk4C with rotateMat34Y, and for unk44/unk54 with a bob offset and rotateMat34X.
 
 ## Draft
 - aimGroundTransportTurrets (583), score 65. It is the two-axis (yaw/pitch) sibling of the aimTrainEngineGuns draft in npc_train_car.c.

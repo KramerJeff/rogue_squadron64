@@ -6,10 +6,10 @@ No breadth-pass report existed for this pilot file; this report starts with the 
 
 Compiler: default gcc 2.8.1 -O2 (no override needed).
 
-### tickCutsceneCameraFromTimeline (346) - MATCHED
+### tickEndingCutscene (346) - MATCHED
 
-- Locals: `Vec3f eye`, `struct ui_element_mk2 *e`, `f32 v`. `D_cinematic_overlay_800AF6C0` is `f32 [][3]`
-  (tint colours indexed by `D_cinematic_overlay_800B0B1E - 1`), `D_cinematic_overlay_800B0B34` is a `struct rgba`.
+- Locals: `Vec3f eye`, `struct ui_element_mk2 *e`, `f32 v`. `endingMedalTintColors` is `f32 [][3]`
+  (tint colours indexed by `gEndingMedalTier - 1`), `gEndingMedalTint` is a `struct rgba`.
 - The two fade ramps use double literals (`1.0 - ((f32)frame - 170.0) / 30.0`): the target converts the u32 frame
   to float via double and does the arithmetic in double.
 - Two things mattered. First, write `xpos` before `ypos`: float literals in this compiler go into `.rodata` in the order
@@ -17,7 +17,7 @@ Compiler: default gcc 2.8.1 -O2 (no override needed).
   the scheduler put the height chain first. Second, `e->rgba.a = D_..0B1E ? (u8)(v * 255.0f) : 0xFF;` has to be a
   ternary (an if/else gives two stores).
 
-### cutsceneDispatchSlotsByFlag (357) - NEW DRAFT, score 10
+### buildCutsceneSceneGraph (357) - NEW DRAFT, score 10
 
 - Builds the cutscene scene graph. Local `struct CutsceneSceneNode { next, prev, parent, child }`. An entry's
   node is `&gCutsceneEntries[i].unk004`; a hob's node is `(u8 *)gCutsceneEntries[i].unk050 + 0xC`. Byte 0x1F of
@@ -46,7 +46,7 @@ Compiler: default gcc 2.8.1 -O2 (no override needed).
   assetIdx/found/n/nLoaded. With these the frame and all spill slots (0x810, 0x811, 0x81F, 0x820, 0x824) come out
   exactly as in the target.
 - `struct CutsceneAssetPath` got real fields: path[0x20], name[0x10] at 0x20, unk30[0xC], anim[0x18] at 0x3C,
-  scale at 0x54, flags (u32) at 0x58 (the low byte becomes `unk003`). `D_800B04AC` is
+  scale at 0x54, flags (u32) at 0x58 (the low byte becomes `unk003`). `cutsceneAssetShadowParams` is
   `{u16; u16 npcType; f32 unk04, unk08, x, z}` (0x14).
 - `bytesDiffer` is inlined twice. It is defined at the end of the file, so the draft uses a `static inline` copy,
   `bytesDifferInline`.
@@ -63,10 +63,10 @@ Compiler: default gcc 2.8.1 -O2 (no override needed).
   separate `np = name` pointer (this does reach life 17, but it adds a pseudo and breaks the name-pointer spill).
   Nothing natural has removed one luid from the inner loop so far.
 
-### spawnNpcBurstAlongSegment (505) - NEW DRAFT, score 186
+### spawnCutsceneParticleEmitter (505) - NEW DRAFT, score 186
 
 - Signature `(u8 slot, u8 type, f32 *pos, f32 *dir)`. The local prototype and the one caller
-  (`applyNamedEffectParameterDefault`, still MATCH) now pass `(f32 *)arg2`.
+  (`getCutsceneDestroyedModel`, still MATCH) now pass `(f32 *)arg2`.
 - Local `struct CutsceneBurstTemplate` (0x80 bytes, the same layout as `UnkBurstVariantTemplate` in main/debris_npcs.c) is
   filled by `initEmitterTemplate` and passed to `spawnParticleEmitter`.
 - The draft is complete and has the right shape: 458 instructions against 460, and the same switch and jump table.
@@ -79,7 +79,7 @@ Compiler: default gcc 2.8.1 -O2 (no override needed).
 - The `.rodata` PROBLEM line this function shows while it is enabled is only the jump-table entries pointing at
   shifted code.
 
-### despawnCutsceneNpcSlot (38) - UNCHANGED, score 8
+### destroyCutsceneEntryEmitter (38) - UNCHANGED, score 8
 
 - Tried: loading `unk0B8` into the temporary before the test, an early return, a `none = 0xFFFF` variable,
   swapped declarations and u32/s32 temporaries. The 0xFFFF constant and the slot id stay swapped (s0/s1). No
@@ -96,7 +96,7 @@ Compiler: default gcc 2.8.1 -O2 (no override needed).
 ### Not attempted
 
 - load_cutscene: blocked on rodata it shares with an assembly function (unchanged).
-- cinematicSlotUpdate, initSceneForMission: already through two permuter passes and not in my list.
+- sampleCutsceneTrack, initCutsceneVideo: already through two permuter passes and not in my list.
 
 ### Notes for the orchestrator
 
@@ -108,9 +108,9 @@ Compiler: default gcc 2.8.1 -O2 (no override needed).
 
 ## Port from build-check
 
-Matched both former drafts, `initCutsceneScene` (132) and `cutsceneDispatchSlotsByFlag` (356). Our drafts were kept as the base; one idea from their version fixed each. Their file-level asm is not needed by either.
+Matched both former drafts, `initCutsceneScene` (132) and `buildCutsceneSceneGraph` (356). Our drafts were kept as the base; one idea from their version fixed each. Their file-level asm is not needed by either.
 
-- `cutsceneDispatchSlotsByFlag`: `cutsceneNodeAddChild` now takes `(node, parent)`, as their inline does. With that argument order the non-hob call is simply `cutsceneNodeAddChild(ENTRY_NODE(i), ENTRY_NODE(parent))` and the `u32 *pp` temporary is gone. This was the whole score-10 difference.
+- `buildCutsceneSceneGraph`: `cutsceneNodeAddChild` now takes `(node, parent)`, as their inline does. With that argument order the non-hob call is simply `cutsceneNodeAddChild(ENTRY_NODE(i), ENTRY_NODE(parent))` and the `u32 *pp` temporary is gone. This was the whole score-10 difference.
 - `initCutsceneScene`: the loop that fills `chain[]` stores through `p = chain` with integer arithmetic, `*(f32 (**)[3])((s32)p + (n << 2))`. That stops loop.c from hoisting `&chain[0]` into a saved register. `p[n]` and `*(n + p)` leave one swapped `addu` (score 1).
 - Header fix still open: `D_cinematic_overlay_800B1900_type.unk058` is used as a `u32` (`ENTRY_U32(i, 0x58)`).
 
@@ -122,7 +122,7 @@ Wrong or implicit shared declarations replaced by the owning header or a matchin
 
 ## Depth pass 2 (d1381d0)
 
-Compiler: default gcc 2.8.1 -O2. Audit P6 applied: `buildBobbingObjectMatrix((f32 *)&D_cinematic_overlay_800B0940, quat)`
+Compiler: default gcc 2.8.1 -O2. Audit P6 applied: `placeYwingCockpit((f32 *)&gCutsceneCameraPos, quat)`
 (object still matches).
 
 ### spawnCutsceneObjectsFromList (501) - MATCHED
@@ -131,18 +131,18 @@ Compiler: default gcc 2.8.1 -O2. Audit P6 applied: `buildBobbingObjectMatrix((f3
   function (most likely the header consolidation in 349a37a: `strlen`/`rs_strcmp` prototypes, or `unk058` becoming
   a u32) changed the loop.c decision on the `'/'` constant.
 
-### initSceneForMission (173) - MATCHED
+### initCutsceneVideo (173) - MATCHED
 
 - Two things were needed. First, the table address is `table + (arg1 * 8 + arg2 * 160)` with
-  `u8 *table = (u8 *)D_800B072C;` assigned before the `D_800B09B6 = h4 + h8 * 2` store. The `[arg2][arg1]` form
+  `u8 *table = (u8 *)cutsceneViSettings;` assigned before the `D_800B09B6 = h4 + h8 * 2` store. The `[arg2][arg1]` form
   sums as `arg2*160 + (arg1*8 + base)`, while the target sums `(arg1*8 + arg2*160) + base` with the base in its own
   register, materialised early. Second, the four stores in the `gGameSettings.unk23` block are wrapped in
   `do { } while (0)` (found by the permuter, 2nd run). That gave the last register pair: the unk6/unk2/unk4 values
   go to a3/t0/a1.
-- `&D_800B072C[0][arg1 + arg2 * 20]` combines the multiply (worse). `D_800B072C[arg2] + arg1` gives the same result
+- `&cutsceneViSettings[0][arg1 + arg2 * 20]` combines the multiply (worse). `cutsceneViSettings[arg2] + arg1` gives the same result
   as `[arg2][arg1]`. Reading the table through an inline `applyVideoMode(mode)` is worse (53).
 
-### cinematicSlotUpdate (248) - MATCHED
+### sampleCutsceneTrack (248) - MATCHED
 
 - The key search and linear sample are a `static inline u16 sampleTrackKey(keys, t, f32 *out)`. It writes `*out` and
   returns the key index. The fast path calls it as `sampleTrackKey(keys, t, out); return;`, and the loop as
@@ -153,7 +153,7 @@ Compiler: default gcc 2.8.1 -O2. Audit P6 applied: `buildBobbingObjectMatrix((f3
 - `-dl/-dg` showed why: local-alloc gave block-local temporaries of the loop tail a0/a1, which pruned the a0/a1
   copy preferences of keys/out in global.c.
 
-### npcIncomingMissileUpdate (538) - MATCHED (new)
+### tickCutsceneEffectSlots (538) - MATCHED (new)
 
 - Signature `(struct CutsceneSceneNode **head, f32 dt)`. Locals in stack order: `Vec3f spawn` (0x28), `pos`
   (0x38), `dir` (0x48), `u8 snd[12]` (0x58), `struct D_cinematic_overlay_800B0D00_type slot` (0x68),
@@ -169,7 +169,7 @@ Compiler: default gcc 2.8.1 -O2. Audit P6 applied: `buildBobbingObjectMatrix((f3
 - case 2: `for (j = 0, spread = 2.0f; j < 3; j++)`. 2.0 is a float variable (it lives in an FPR and is passed via
   mfc1), and it has to be assigned after `j = 0`.
 - case 5 builds a slot and inserts it through `insertCutsceneSlotInline` (a static inline copy of
-  insertCutsceneSlot, which is defined later in the file). The field stores have to be in the order unk02, unk28,
+  insertCutsceneEffectSlot, which is defined later in the file). The field stores have to be in the order unk02, unk28,
   unk00, unk24.
 - The loop is `for (i = 0; i < 0x40; i++) { s = &D_800B0D00[i]; ... }`. With `s++` in the for header, loop.c
   makes a second, biased induction pointer.
@@ -182,13 +182,13 @@ Compiler: default gcc 2.8.1 -O2. Audit P6 applied: `buildBobbingObjectMatrix((f3
   receive. `dtArg` (sp+0x78) is the f32 passed by address to slotDispatcherIter.
 - Header problems found. The extra argument is set explicitly in the target, so these are real parameters:
   - `noopHandler_800AEB30(void)` is called with `gCurrentCutsceneFile`.
-  - `tickCutsceneNpcSlots(file)` is called with `(file, dt)`.
-  - `cinematicDeactivator(root)` is called with `(root, &ctx)`.
+  - `updateCutsceneEntryEmitters(file)` is called with `(file, dt)`.
+  - `removeCutsceneFadeOut(root)` is called with `(root, &ctx)`.
   These three are declared in include/cinematic_overlay/cutscene_player.h. The file works around them by renaming the header
   declarations with `#define name name_hdr` around the include. Orchestrator: add the parameter in the header and
   drop the workaround. These definitions in the file have no header prototype, so they simply gained the unused
-  parameter (all still MATCH): `setupCutsceneLevel(u32, u8)`, `cinematicSlotBatchDispatch(.., u8)`,
-  `tickCutsceneCameraFromTimeline(u32, f32)`, and the three above.
+  parameter (all still MATCH): `setupCutsceneLevel(u32, u8)`, `renderCutsceneNpcs(.., u8)`,
+  `tickEndingCutscene(u32, f32)`, and the three above.
 - New includes for the callees: main/controller_si_polling.h, scene_bss_clear.h, grid_layer.h, dat_file_loading.h, voice_subtitles.h, game_settings_save.h (with a
   `struct account_data;` forward declaration before it, because the header uses the tag in a prototype),
   controller_input.h, common_variables.h, bss_80130B10.h.
@@ -217,21 +217,21 @@ Compiler: default gcc 2.8.1 -O2. Audit P6 applied: `buildBobbingObjectMatrix((f3
   - The populate result goes through `struct CinematicVec3 *slots` before it is stored to D_800B1A08 (from the
     permuter, 26 -> 20).
 - Still differs (20): the high part of D_800B0AFC is rematerialised in v0 where the target uses t1 (at the loop top
-  and before cinematicInitializer). The `-dL` dump shows the loop-top `high` as "move-insn savings 1 not
+  and before startCutsceneFadeOut). The `-dL` dump shows the loop-top `high` as "move-insn savings 1 not
   desirable", and the second use does not count as a match. The reload registers t0/t1 are also swapped in three
   places (the type == 2 test at the bottom, the D_800B1938 address, and the volume restore).
 - Tried without effect: moving the declarations of skip, unlockBit and cutType (cutType first: 71), a ternary for
   the unlock bit, one shared int for both sums (126), and a `u32 lvl = level` copy (166).
 - Four permuter runs used (bases 158, 124, 94, 59), so do not permute again without a structural change.
 
-### despawnCutsceneNpcSlot (38) - UNCHANGED, score 8
+### destroyCutsceneEntryEmitter (38) - UNCHANGED, score 8
 
 - `-dg` shows global.c priorities: the slot id (4 refs over 10 insns) outranks the 0xFFFF constant (4 refs over 26
   insns), so the id gets s0. The target has the reverse.
 - Tried without effect: an inline despawn helper, `(id = ...) != 0xFFFF`, an entry pointer local, and one 15-minute
   permuter run (base 50, never improved).
 
-### spawnNpcBurstAlongSegment (460) - UNCHANGED, score 186 (the draft now scores 193)
+### spawnCutsceneParticleEmitter (460) - UNCHANGED, score 186 (the draft now scores 193)
 
 - The same draft now scores 193 (456 insns) because of changes elsewhere (header and rodata), not because of edits.
   The draft comment is updated.
@@ -246,26 +246,26 @@ Compiler: default gcc 2.8.1 -O2. Audit P6 applied: `buildBobbingObjectMatrix((f3
 
 - include/cinematic_overlay/cutscene_player.h needs these declarations corrected:
   - `noopHandler_800AEB30(struct cuts_file_constant *)`
-  - `tickCutsceneNpcSlots(struct cuts_file_constant *, f32)`
-  - `cinematicDeactivator(struct some_ui_list_root *, void *)`
+  - `updateCutsceneEntryEmitters(struct cuts_file_constant *, f32)`
+  - `removeCutsceneFadeOut(struct some_ui_list_root *, void *)`
   After that, delete the `#define ..._hdr` block around the include in cutscene_player.c.
 - include/main/random_numbers.h declares `u16 rand(void)`. Every caller here sign-extends the result (sll/sra) as if it
-  were s16. npcIncomingMissileUpdate casts it, `(s16)rand()`.
+  were s16. tickCutsceneEffectSlots casts it, `(s16)rand()`.
 
 ## Depth pass (2026-11-30)
 
 ### cinematicLoopBody (552): MATCHED
 - The last difference (score 20: `%hi(D_800B0AFC)` in v0 instead of t1, and t0/t1 swapped in three reloads) is
   fixed by passing the fade time as a ternary in the argument list:
-  `cinematicInitializer(D_800B0AFC, &ctx, D_main_bss_80130B38 != 0 ? 6.0f : 16.0f)` (the `fadeTime` local is
-  gone). The next call already uses the same `D_main_bss_80130B38 ? ... : ...` shape.
+  `startCutsceneFadeOut(D_800B0AFC, &ctx, gEndingCutsceneActive != 0 ? 6.0f : 16.0f)` (the `fadeTime` local is
+  gone). The next call already uses the same `gEndingCutsceneActive ? ... : ...` shape.
 - How it was found: the target's t1 for the high part looked like a spilled pseudo rematerialised by reload. A
   `struct some_ui_list_root **root = &D_800B0AFC` local used in the loop gave t1 and fixed all three t0/t1 swaps
   (score 16, but `lui; addiu; lw 0(t1)`), which confirmed that. The loop dump showed the high part of D_800B0AFC
   as "move-insn savings 2 not desirable" (life 2): threshold * savings * life must reach the loop's 314 insns.
   Changing the argument evaluation around the second use was the cheap thing to try next, and the ternary did it.
 
-### spawnNpcBurstAlongSegment: UNCHANGED, score 193
+### spawnCutsceneParticleEmitter: UNCHANGED, score 193
 - Re-checked: moving `t.unk74` right after `t.unk72` in cases 2/4/5 is still 193. The sched1 dump shows our stores
   stay in source order with the m/constant/C04 loads after the zero stores, while the target hoists those loads
   above the unk74 store (but not above unk72) and keeps `li v1,100/150` last, so the 2/4/5 tails start at
@@ -273,7 +273,7 @@ Compiler: default gcc 2.8.1 -O2. Audit P6 applied: `buildBobbingObjectMatrix((f3
   pseudo with REG_N_SETS == 1 (`adjust_priority`/`birthing_insn_p`); the target's load placement suggests their
   destinations were not single-set temporaries. Not pursued further.
 
-### despawnCutsceneNpcSlot: skipped as instructed.
+### destroyCutsceneEntryEmitter: skipped as instructed.
 
 ## Depth pass (giants, 2026-11-30): spawnCutsceneEffectsAndCues
 
@@ -313,7 +313,7 @@ rom:0x13B88C reloc:MIPS_LO16 symbol:gCutsceneEntries
 ```
 
 What the function does: it walks the cutscene's event list (`file->unk0058[]`, `struct cuts_0058_type`: type, time,
-then four u32 arguments a/b/c/d at 0x08..0x14) from `D_cinematic_overlay_800B0B20` while the event time is not after
+then four u32 arguments a/b/c/d at 0x08..0x14) from `gCutsceneNextEvent` while the event time is not after
 the frame, and dispatches on the type (speech clip, music start/stop through `D_800B1A10[]`, speech handles in
 `D_800B1A20[]`, five particle/debris effects on a cutscene entry, entry enable/disable, weapon cues on a hob's
 keyword nodes "a"/"b"/"a_b"/"c_d", action-slot scheduling, grid scroll bounds, a few globals). The byte and halfword
@@ -385,9 +385,9 @@ types. Score 41 on the first compile, then MATCH after two prototype fixes. Abou
   `INCLUDE_RODATA` lines were (both lines and the two `extern`s are gone). gcc 2.8.1 emits them in place; object
   still matches. Nothing else in the tree names either symbol.
 
-## Depth pass (2026-12-03): despawnCutsceneNpcSlot, spawnNpcBurstAlongSegment
+## Depth pass (2026-12-03): destroyCutsceneEntryEmitter, spawnCutsceneParticleEmitter
 
-### spawnNpcBurstAlongSegment: IMPROVED, score 193 -> 58 (draft, 459 vs 460 insns). Stopped when the owner paused the wave.
+### spawnCutsceneParticleEmitter: IMPROVED, score 193 -> 58 (draft, 459 vs 460 insns). Stopped when the owner paused the wave.
 
 - Case 6 was a real bug: `rand()` is `u16` in the header, so `(s16)(rand() % 3)` did an unsigned modulo (`andi 0xffff`, the
   0xAAAAAAAB magic). The target sign-extends first: `(s16)((s16)rand() % 3)`. 193 -> 101 with the statement orders
@@ -408,7 +408,7 @@ types. Score 41 on the first compile, then MATCH after two prototype fixes. Abou
   multi-set `flags` variable for `0x09000000`, meant to remove the sched1 "birth" priority (+36 insns).
 - Next: keep running `sweep.py` (pairwise swaps, best-first) per case from the draft. No permuter run so far.
 
-### despawnCutsceneNpcSlot: UNCHANGED, score 8
+### destroyCutsceneEntryEmitter: UNCHANGED, score 8
 
 - Small test file with `-dsLtjflgcSR` dumps (`~/rs64_work/depth_1381D0/t.sh`). global.c allocates in the order
   110, 96 (id: 4 refs over 10 insns, priority 0.80), 97 (0xFFFF: 4 refs over 26 insns, 0.31), 93, 87. For s0 to go
@@ -418,9 +418,9 @@ types. Score 41 on the first compile, then MATCH after two prototype fixes. Abou
   One level of `do {} while (0)` can add at most 2 refs to the constant (0.46), which is not enough. Treat it as a
   dead end unless someone finds a source shape that extends the id's live range.
 
-## Depth pass 16 (2026-12-03): spawnNpcBurstAlongSegment, despawnCutsceneNpcSlot
+## Depth pass 16 (2026-12-03): spawnCutsceneParticleEmitter, destroyCutsceneEntryEmitter
 
-### spawnNpcBurstAlongSegment: IMPROVED, score 58 -> 48 (draft, now 460 insns like the target)
+### spawnCutsceneParticleEmitter: IMPROVED, score 58 -> 48 (draft, now 460 insns like the target)
 
 - **The missing instruction.** The target stores `-m[1][k]` into `unk10/14/18` and then stores the product. In the old
   draft case 2/4/5 had `t.unk10 = -m[1][0];` directly followed by `t.unk10 *= 1.75f;`: two adjacent stores to the same
@@ -442,7 +442,7 @@ types. Score 41 on the first compile, then MATCH after two prototype fixes. Abou
   run (15 min, -j 2, base 2260 -> 2110 with a `new_var = 80.0f` set before rand(), not natural; the other candidates
   are store moves that score 50-53 in check_func).
 
-### despawnCutsceneNpcSlot: UNCHANGED, score 8
+### destroyCutsceneEntryEmitter: UNCHANGED, score 8
 
 - Checked again in a small dump harness (`ds.sh`): an inline `killTree(u16 id)` helper, `if ((id = ...) != 0xFFFF)`
   with `if ((next = ...) != 0xFFFF)`, `id = 0xFFFF; e.unk0B8 = id;`, and the early return all give the same RTL and
@@ -452,14 +452,14 @@ types. Score 41 on the first compile, then MATCH after two prototype fixes. Abou
 Lesson for the brief: a `check_func.py` score does not cover float literal values when the relocations agree. In a
 function with many float literals, compare the `.rodata` bytes too before trusting a score or a search.
 
-## Depth pass 17 (2026-12-03): spawnNpcBurstAlongSegment, despawnCutsceneNpcSlot
+## Depth pass 17 (2026-12-03): spawnCutsceneParticleEmitter, destroyCutsceneEntryEmitter
 
 Scratch: `~/rs64_work/depth17_1381D0/` (WSL). `setcase.py` (replace one case body, cases 2/4/5 kept in sync through
 `@A/@B/@K/@L/@N` placeholders), `ext.py` (extract a case body), `mv.py` (one statement at every position), `try.sh`
 (score a list of bodies plus a `.rodata` word check), `reg.py` (score split by case region), `blk.py` (compact per-block
 listing of a `.sched`/`.lreg` dump), `srch2.py` (the depth-16 search, unchanged except the work dir).
 
-### spawnNpcBurstAlongSegment: IMPROVED, score 48 -> 35 (draft, 460 insns, `.rodata` all in place)
+### spawnCutsceneParticleEmitter: IMPROVED, score 48 -> 35 (draft, 460 insns, `.rodata` all in place)
 
 - **Score by case region.** `reg.py` counts diff lines per case. Start: case 1 4, cases 2/4/5 28, case 6 16; 0 and 3
   match. The searches were then run per case, since the case blocks are independent and the gains add up.
@@ -484,7 +484,7 @@ listing of a `.sched`/`.lreg` dump), `srch2.py` (the depth-16 search, unchanged 
   rest stuck at 28 in the group).
 - No permuter run (the three group cases have to move together, which the permuter cannot do).
 
-### despawnCutsceneNpcSlot: UNCHANGED, score 8
+### destroyCutsceneEntryEmitter: UNCHANGED, score 8
 
 - Ported the build-check fork's body as plain C (`u32 i = arg0; u16 slot = ...; s32 next = getNext(slot) & 0xFFFF`):
   the same RTL and the same `.lreg` counts as the draft (slot 4 refs / 10 insns, the 0xFFFF constant 4 / 26), so the
@@ -506,7 +506,7 @@ Lessons for the brief (orchestrator to carry over):
   as its latency allows. So a target that keeps a stored value live past a later `mul.s` of it (fresh FPR for the
   product) has the store statement late in the source, not early.
 
-## Depth pass 18 (2026-12-03): spawnNpcBurstAlongSegment
+## Depth pass 18 (2026-12-03): spawnCutsceneParticleEmitter
 
 Scratch: `~/rs64_work/depth18_1381D0/` (WSL). The depth-17 scripts plus `tmpl.py` (turn a case-2 body into the
 `@A/@B/@K/@L/@N` group template), `mvscan.sh` (one statement at every position, scored per case region), `tg.sh`
@@ -514,7 +514,7 @@ Scratch: `~/rs64_work/depth18_1381D0/` (WSL). The depth-17 scripts plus `tmpl.py
 ready-list trace of one basic block from a `-dS`/`-dR` dump), `ends.py` (block head/end uids), `put.py` (write a
 scratch copy's function back into the repo draft). Best files: `best9.c` (z2), `best6.c` (z4).
 
-### spawnNpcBurstAlongSegment: IMPROVED, score 35 -> 6 (draft, 460 insns, `.rodata` all in place)
+### spawnCutsceneParticleEmitter: IMPROVED, score 35 -> 6 (draft, 460 insns, `.rodata` all in place)
 
 - **Cases 2/4/5 now match** (28 -> 0). All plain statement order, no tricks. What decided it, read from the
   `-dS` ready-list trace (`trace.py`): in sched1 every store of these blocks has the same priority and is placed by
@@ -556,7 +556,7 @@ Lessons for the brief (orchestrator to carry over):
   latency while another store is placed) and stop at the next birth insn; that decides which literals end up in the
   block head, their FPRs and their `.rodata` order.
 
-## Depth pass 19 (2026-12-03): spawnNpcBurstAlongSegment
+## Depth pass 19 (2026-12-03): spawnCutsceneParticleEmitter
 
 Scratch: `~/rs64_work/depth19_1381D0/` (WSL). New there: `ev.py` (one compile gives the case-6 diff count, the total
 score and the `.rodata` word check), `sweep.py` (best-first single-statement moves over a key list, run in a process
@@ -565,7 +565,7 @@ parallel), `show.sh` + `cmp6.py` (side-by-side case-6 listing against `build/ref
 `s1.sh` (the sched1 and sched2 output of the case-6 block from `-dS -dR` dumps, via a fixed `blk.py` that also reads
 `insn:QI`-style headers).
 
-### spawnNpcBurstAlongSegment (460): MATCHED
+### spawnCutsceneParticleEmitter (460): MATCHED
 
 Case 6 was plain statement order. The final order is
 
@@ -607,12 +607,12 @@ Lessons for the brief (orchestrator to carry over):
 - When the store order is fixed by field order, a short enumeration of the remaining statements' order (720 orders,
   8 at a time, about 5 minutes with one compile per order) found the shape the 30-minute random climbs had missed.
 
-## Depth pass 20 (2026-12-03): despawnCutsceneNpcSlot
+## Depth pass 20 (2026-12-03): destroyCutsceneEntryEmitter
 
 Scratch: `~/rs64_work/depth20_1381D0/` (WSL): `ds.sh` (the depth-16 dump harness), `run.sh`/`runall.sh` (compile
 one or more bodies, print the key insns and the s-register priorities from `.lreg`/`.greg` via `pr.py`).
 
-### despawnCutsceneNpcSlot (38): UNCHANGED, score 8
+### destroyCutsceneEntryEmitter (38): UNCHANGED, score 8
 
 New finding: **the 0xFFFF pseudo's live length is doubled by local-alloc, not by its life.** flow and sched1 give it
 13 insns (`.sched`: "register 97 life shortened from 14 to 13"); `.lreg` prints 26. cse puts a `REG_EQUAL
@@ -656,7 +656,7 @@ saved-register swap between a constant and a variable, compute the constant's pr
 only wins with about twice the refs, and a dead store behind a branch does not help (flow deletes it before counting
 `REG_N_SETS`).
 
-## Last-four pass (2026-12-06): load_cutscene, despawnCutsceneNpcSlot
+## Last-four pass (2026-12-06): load_cutscene, destroyCutsceneEntryEmitter
 
 ### load_cutscene (185): MATCHED
 
@@ -667,7 +667,15 @@ and `"pl_crafts/t16"` literals. gcc merges those with the copies `load_cutscene`
 `INCLUDE_RODATA` lines are gone. The draft also used the old name `D_cinematic_overlay_800B1900` for
 `gCutsceneEntries`.
 
-### despawnCutsceneNpcSlot (38): UNCHANGED, score 8
+### destroyCutsceneEntryEmitter (38): UNCHANGED, score 8
 
 No new source shape. Depth pass 20's priority arithmetic still holds. A fresh 15-minute permuter run is logged in
 `HISTORY.md` for this pass.
+
+## Naming wave 7 (2026-12-07)
+
+Header structs renamed: `CutsceneEffectSlot` (was `D_cinematic_overlay_800B0D00_type`) and `CutsceneEntry` (was
+`D_cinematic_overlay_800B1900_type`); the `cuts_*` file structs got field names (`events`, `cameras`, `entries`,
+`entryCount`, `eventCount`, `frameCount`, `duration`, `framesPerSecond`, event `frame`/`param0..3`). The `ENTRY_U32(i, 0x58)`
+cast stays as it was (it is `CutsceneEntry.animSlot`). The stale header prototype `func_cinematic_overlay_800AC75C` (a
+duplicate of `spawnCutsceneParticleEmitter`) is gone. OBJECT MATCH.

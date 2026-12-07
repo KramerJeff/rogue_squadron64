@@ -9,7 +9,7 @@ Final state: 14 functions matched in C, 5 still INCLUDE_ASM (one is `fake_func_8
   `const struct BridgeSecWeaponTextIds bridgeSecondaryWeaponTextIds` (a struct of `u16[10]`, copied into a local by struct assignment, which gives the lwl/lwr copy), then `const char strMenuFmtThreeStrings[] = "%s%s%s"`, then `const char strMenuFmtTwoStrings[20] = "%s%s\0" + 15 junk bytes` (the junk at the end of the file's .rodata).
   The empty string goes through `extern strMenuEmpty`. The asm refers to the unlock flags by the symbol `gGameSettingsFlags0`, so I declared that as a local `extern u32` (it is `gGameSettings.unlockAndSettingsFlags[0]`) and do not use the header macro.
 - updateHangarVoiceLines (98)
-- composeInterpolatedNodeMatrices (115): same code as `composeInterpolatedNodeMatricesAlt` in cinematic_overlay/cutscene_player.c, copied with its `HmtNodeTransform` struct.
+- composeInterpolatedNodeMatrices (115): same code as `rotateWingNodes` in cinematic_overlay/cutscene_player.c, copied with its `HmtNodeTransform` struct.
 - hangarInitializeShipShadowHob (119): uses local `ShadowHob`/`ShadowFace` structs. The face and vertex loops must walk pointers (`face++`, `vert++`, with `vert = hob->unk70` loaded once).
 - runHangarSelectionFrame (274): matched on the first try.
 - updateHangarBays (336). What it needed:

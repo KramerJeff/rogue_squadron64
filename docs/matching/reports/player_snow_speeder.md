@@ -43,10 +43,10 @@ Compiler: default (SN gcc 2.8.1 -O2), no override needed. `check_func.py` follow
 `struct SnowSpeederState` (the 0x120-byte state at `self->unk04`: player index, `unk2C..2F`, `Mat4x3 unk30`, `unkF0`,
 `unkF4`, `unkF8`, `unkFC[3]`, `unk108[2]`, `unk10A`, `unk10C`, `unk110[3]`, `unk11C`; the material pointers/ints at 0x0C-0x28),
 `EffectV3`, `EffectM43`, `EffectSceneSlot`, `EffectSlotEvent`, `fabsfAsm` (approved helper), and local prototypes for
-`findMeshInstanceNodeByName`, `findNearestNpcWithinRange`, `playSpeechClipOncePerChange`, `beginCameraViewTransition`,
-`startPlayerRumblePattern`, `updateCinematicCameraStateMachine`, `emitEffectParticlesAlongPath`,
-`getEffectModelPoolHandle`, `instantiateHobObjectByName`, `handlePlayerCraftHit`, `updatePlayerHudFrame`,
-`attached3DSoundEmitterNpcHandler`, `attachedMeshOverlayNpcHandler`, `advanceCameraTransitionOnCue`,
+`findMeshInstanceNodeByName`, `findNearestNpcWithinRange`, `playSpeechClipOncePerChange`, `fireTowCable`,
+`startPlayerRumblePattern`, `updateTowCable`, `countTowCableLaps`,
+`getTowCableAttachId`, `instantiateHobObjectByName`, `handlePlayerCraftHit`, `updatePlayerHudFrame`,
+`attached3DSoundEmitterNpcHandler`, `attachedMeshOverlayNpcHandler`, `dropTowCableOnAtAtFall`,
 `playerSnowSpeederUpdateFlight`, `accumulateVectorInObjectFrame`. The state struct is the same object that the
 older `UnkVehicleSlotState` view (used by `releaseSnowSpeederTowCable`) describes.
 
@@ -54,8 +54,8 @@ older `UnkVehicleSlotState` view (used by `releaseSnowSpeederTowCable`) describe
 - `include/main/mesh_objects.h`, `computeAttachPointTransform(struct MeshInstance *, u8 *, s32, f32 *, Mat4x3, s32)`:
   callers here pass a Vec3/Mat4x3 buffer for the 4th argument and a `NULL`/Mat4x3 for the 5th; works with casts.
 - Several prototypes used here only exist locally in `.c` files (`findNearestNpcWithinRange` in npc_at_at,
-  `playSpeechClipOncePerChange` in player_craft_physics, `beginCameraViewTransition` / `emitEffectParticlesAlongPath` /
-  `getEffectModelPoolHandle` in cinematic_camera, `startPlayerRumblePattern` in player_craft_physics). Adding them to the owning headers
+  `playSpeechClipOncePerChange` in player_craft_physics, `fireTowCable` / `countTowCableLaps` /
+  `getTowCableAttachId` in cinematic_camera, `startPlayerRumblePattern` in player_craft_physics). Adding them to the owning headers
   would let this file drop its local copies.
 - `playerSnowSpeederFireBlasters` takes a third `f32` argument (unused); no header declares it.
 
