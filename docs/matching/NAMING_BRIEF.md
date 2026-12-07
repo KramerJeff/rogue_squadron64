@@ -26,6 +26,9 @@ what it is from who writes it, who reads it, its type and its units.
   keyword, a libc name, or the stem of a header file in `include/`.
 - libultra, zlib and MusyX symbols take their SDK names (the MusyX names are in `docs/HISTORY.md`, "MusyX wave").
 - Existing named neighbours are the best evidence of style: `gGameSettings`, `playerCraftHobObjectNames`.
+- **Wrong names.** An existing function or global name in your files that the code contradicts (wave 1 found a
+  function named as a heap dequeue that emitted a textured face, and font code named `*PlayerAnim*`) goes in the same table,
+  `oldName = newName | evidence`. Only for a clear contradiction, not for taste.
 
 Do not edit anything in phase 1. Write your table to the file your assignment names, one line per name:
 

@@ -10,7 +10,7 @@ strDbgData         = 0x80000A3C; // type:asciz
 strDbgFont         = 0x80000A48; // type:asciz
 strDbgFonttex      = 0x80000A54; // type:asciz
 strDbgFontmat      = 0x80000A60; // type:asciz size:0xC
-D_main_80038CF0    = 0x80038CF0; // type:char* size:0x4
+gDebugFontCharset    = 0x80038CF0; // type:char* size:0x4 was D_main_80038CF0
 strCableCam        = 0x8003A8C0; // type:asciz
 D_main_8003AD70    = 0x8003AD70; // type:asciz
 strPhTorp          = 0x8003AF60; // type:asciz
@@ -19,27 +19,27 @@ strIMissile        = 0x8003AF74; // type:asciz
 strGreenLaser      = 0x8003AF80; // type:asciz
 strRedLaser        = 0x8003AF8C; // type:asciz
 strLoTx            = 0x8003B404; // type:asciz size:0xC
-D_main_8003B410    = 0x8003B410; // type:asciz
-D_main_8003B414    = 0x8003B414; // type:asciz
+strR    = 0x8003B410; // type:asciz was D_main_8003B410
+strTm    = 0x8003B414; // type:asciz was D_main_8003B414
 strMGold           = 0x8003B418; // type:asciz
 strMSilver         = 0x8003B420; // type:asciz
 strMBronze         = 0x8003B42C; // type:asciz
 strYellowBnt       = 0x8003B438; // type:asciz
 strItalic35        = 0x8003B444; // type:asciz
-D_main_8003B450    = 0x8003B450; // type:asciz
+strItalic35Chars    = 0x8003B450; // type:asciz was D_main_8003B450
 strNormal10        = 0x8003B488; // type:asciz
-D_main_8003B494    = 0x8003B494; // type:asciz
-D_main_8003B4DC    = 0x8003B4DC; // type:asciz
+strNormal10Chars    = 0x8003B494; // type:asciz was D_main_8003B494
+strNormal11Chars    = 0x8003B4DC; // type:asciz was D_main_8003B4DC
 strStarwars50      = 0x8003B514; // type:asciz
-D_main_8003B520    = 0x8003B520; // type:asciz
+strStarwars50Chars    = 0x8003B520; // type:asciz was D_main_8003B520
 strSubtitle8       = 0x8003B588; // type:asciz
-D_main_8003B594    = 0x8003B594; // type:asciz
+strSubtitleChars    = 0x8003B594; // type:asciz was D_main_8003B594
 strSubtitle20      = 0x8003B5D4; // type:asciz
-D_main_8003B5E0    = 0x8003B5E0; // type:asciz
+strSubtitle20Chars    = 0x8003B5E0; // type:asciz was D_main_8003B5E0
 strHatten13        = 0x8003B618; // type:asciz
-D_main_8003B624    = 0x8003B624; // type:asciz
+strHatten13Chars    = 0x8003B624; // type:asciz was D_main_8003B624
 strCredits         = 0x8003B65C; // type:asciz
-D_main_8003B664    = 0x8003B664; // type:asciz
+strCreditsChars    = 0x8003B664; // type:asciz was D_main_8003B664
 strZAFnt           = 0x8003B7DC; // type:asciz
 strImpStuff        = 0x8003B834; // type:asciz
 strGnrcStuff       = 0x8003B8B0; // type:asciz
@@ -308,9 +308,9 @@ highScoreBubbleSort   = 0x8006DD50;
 
 // Heap allocator helpers
 // heap free-list walker (used by rs_malloc/rs_free chain)
-heapWalker          = 0x800079F0;
+releaseFrameDLChunks          = 0x800079F0; // was heapWalker
 // dequeue from heap free-list head
-heapFreeListDequeue = 0x8000CFD4;
+emitTexturedFaceDl = 0x8000CFD4; // was heapFreeListDequeue
 
 // DMA / asset loader subsystem (CONFIRMED via docs/dma_slots/dma_slots.md)
 // initializes 8 DMA slot state + msg queues
@@ -439,9 +439,9 @@ loadTextureToMemory             = 0x8001F954;
 // canonical tile loader: emits the texture-load GBI chain (G_SETTIMG 0xFD/G_LOADTLUT 0xF0/G_SETTILE 0xF5/G_LOADBLOCK 0xF3/G_SETTILESIZE + load/pipe syncs) into the DL buffer. Used by the per-glyph text path (caller func_80021A1C)
 loadTextureTile                 = 0x8001FE74;
 // 6-case jump table mapping texture-format codes 0..5 to RDP G_IM_FMT_* values, preserves upper tile-mode flag bits (0x80-0x8000). Called from texture-descriptor parsers.
-decodeRdpFormatFlags            = 0x8001E978;
+textureFormatToImageType            = 0x8001E978; // was decodeRdpFormatFlags
 // sister to decodeRdpFormatFlags; 6-case jump table mapping texture-size codes (mask 0xF) to RDP G_IM_SIZ_* values, preserves upper bits. Called from loadTextureToMemory.
-decodeRdpSizeFlags              = 0x8001EA50;
+imageTypeToTextureFormat              = 0x8001EA50; // was decodeRdpSizeFlags
 // takes (texIdx); first calls unlinkTextureMaterialList to dispose materials, then locates slot in 36-byte-stride texture LUT at 0x80128F08[texIdx], computes (base+size) tail-extent vs heap top (0x800FA7D8), and shifts trailing texture data down by entry.size to compact. Called from releaseTextureLutEntry.
 freeTextureDataSlot             = 0x8001E7D0;
 // (texIdx u16, format u8) — releases TLUT/palette block for a texture: CI4 format (1) uses 16-color (32-byte) stride, else 256-color (512-byte) stride. Reads ptr from texture LUT (0x80128EFC) by texIdx*4, shifts subsequent TLUT memory at MEM[0x8011A7D0] down to compact. Called from freeTextureDataSlot.
@@ -461,7 +461,7 @@ texPackTlutSlotOrAlloc          = 0x80023514;
 // (slotIdx u16, basePtr, offsetMul u8, fmtCount u8, byteMode u8 [sp+0x33], hasAlpha u8 [sp+0x34]) — direct TLUT dispatcher with no slot mgmt or magic-key check: reads MEM[0x80128EFC + slotIdx*4], adds (basePtr + offsetMul*4) when byteMode is set or (basePtr + offsetMul*3) otherwise, then forwards to packTlutEntriesRgba5551. Hot-path entry used when caller has already resolved the slot.
 texPackTlutAtIndex              = 0x80023678;
 // (val u8) — one-line setter for the profiler-bar debug flag at MEM_B[0x80038CE0]. Read by emitProfilerBarSegment as its early-out gate. The retail ROM ships with the flag at 0 (HUD dormant) but the codepath is intact.
-setProfilerBarGate              = 0x80023D30;
+setProfilerBarsEnabled              = 0x80023D30; // was setProfilerBarGate
 // (dlBuf, microseconds, rowY i16, alpha u8, [sp+0x10]=fillByte u8, [sp+0x14]=zero) — emits one horizontal time-bar into the active display-list buffer as chained RDP commands (0xB500 LOADSYNC, 0xE700 FULLSYNC, 0xB900 SETOTHERMODE_L, 0xF0A4000 SETCONVERT, then TEXRECTs). Converts the µs value via (val*1e9 / MEM_W[0x80039100..04]) / 0x32DCD5, clamps pixel width to 0x140 (320 = NTSC visible). Allocates more DL buffer via allocateDisplayListBuffer when current chunk overflows. Returns updated DL ptr in v0. Gated by debug flag MEM_BU[0x80038CE0] — early-out as no-op when 0. Called 7× from func_8000B6F4 to draw a row-stacked profiler bar overlay.
 emitProfilerBarSegment          = 0x80023D40;
 // per-frame display-list chunk allocator: pops a 0x100-byte buffer from freelist head at MEM_W[0x801173B0] (refills via findAndUnlinkSmallestEntry → walk-and-append if empty). Sets globals: cursor at 0x8012DC58 = chunk+0x8, end-of-chunk at 0x801183D4 = chunk+0x100, active-buf at 0x80124C0 = chunk. Chains via G_NOOP (0x70000000) into prior DL's tail (ptr at 0x8012A4C0), and writes G_DL (0x60000000, 0x80037658) at chunk+0x8 — the static-DL header. Then iterates count at MEM_W[0x80117C00] emitting per-slot LOADSYNC+G_DL preamble jumps from a halfword index table at 0x80124470. Called from initRenderStateArrays (main frame) and func_8000B6F4 (profiler overlay).
@@ -471,7 +471,7 @@ dispatchCueByCategory           = 0x8005E3B0;
 // (outMatrix=a0, ?=a1, f20=a2 float, randomSpread i32=a3, [sp+0x70]=fixedYaw i32, [sp+0x74]=fixedPitch i32) — builds a 3D rotation matrix at outMatrix typically sp+0x10. Picks random roll in [0, randomSpread) via rand_recomp() % a3 (returns 0 if spread==0), passes to buildRotationMatrixSlot0. Picks a second random angle (raw int16) via rand_recomp(), composes via composeRotationMatrixSlot1. Then optionally composes with two fixed angles from stack: fixedYaw via composeRotationMatrixSlot0 (skipped when 0), and fixedPitch via similar (truncated). 35 callers across game — the standard "spawn-direction randomizer" for particles/debris/projectile cones.
 composeRandomRotationMatrix     = 0x8007202C;
 // (playerSlot u16, channelIdx u16, phase f32, ...) — samples a keyframed animation channel from a player slot. a0 indexes gPlayerSlotTable (0x8009FC10) to fetch player ptr. a1 indexes into the channel sub-table at player+0x34 (count u16 at +0x8, key array halfwords at +0xC, value array halfwords at +0x10). Walks all entries finding the bounding (min,max) value pair, computes interpolated result scaled by globals at MEM_W[0x8003B73C..0x8003B740]. Calls func_80063A68 per-iteration (probably the keyframe-fetch helper). Combines with player base offset at player+0x6. 29 callers — primary entry for player-anim sampling during cinematic / scripted scenes.
-samplePlayerAnimChannel         = 0x80061F34;
+scaleFontTextAboutCenter         = 0x80061F34; // was samplePlayerAnimChannel
 // (channel, programPtr=0x80130CC0) — MusyX sequencer command-0x40 handler (decimal 64) dispatched from tickAudioChannel. Pushes one event into the channel's event ring at channel+0xC0 (4-byte entries, max 4 entries gated by counter at channel+0xD0). Each entry: byte+0 = MIDI status (0x80/0x82/0xA0/0xA1/0x83/0x84 selected from 6-entry sub-switch on the program byte's mid nibble), byte+1 = src+0x4, halfword+2 = src+0x0 scaled by a fixed-point quotient. Ring entry counter clamped to <4. Also OR's flag 0x100000 (bit 20) into channel+0x24 if the program byte+0x7 is zero. Companion ring to the other 6 seqCmd handlers (each writes a different ring on the channel).
 seqCmdHandler40                 = 0x8008B33C;
 // (channel, programPtr) — MusyX cmd-0x41 (decimal 65). Writes to the event ring at channel+0xD2, counter at channel+0xE2.
@@ -866,7 +866,7 @@ applySaveSlotToMissionState      = 0x8006DB2C;
 // (meshAsset) — if meshAsset+0xC has "release pending" bit 0x10 set, copies 7 words of metadata (+0x3C, +0x44, +0x48..+0x58) into next slot of the 28-byte-stride per-frame release queue at 0x80112B30 (count u16 at 0x80113230, capacity 64). On success clears flag bits 3+4 of meshAsset+0xC. On overflow (count >= 64) returns silently leaving the pending bit set, so the caller retries next frame — the 64 ceiling is a per-frame work budget, not a total-mesh limit. Called from releaseMeshAsset and 3 sister funcs.
 enqueueMeshForDeferredRelease    = 0x80008350;
 // (meshAsset) — per-frame deferred-ref resolver: requires meshAsset+0xC bits 0x10 AND 0x60 set, then clears bits 0x60 (keeps 0x10). Picks source-list pair based on meshAsset+0x2C bit 31 — either (+0x44/+0x4C) or (+0x48/+0x50). Walks both linked lists; for each ~64-entry batch chunk at meshAsset+0x58 (chained via +0x4), per entry: reads type byte at +0x8>>24, then writes resolved source ptr into entry+0x4 (type 0 → a2 list, type 1 → a1 list). Called per-frame from submitGfxFrame over the active-mesh array at 0x8010E090 (count u16 at 0x8010DFD4), immediately after drainMeshReleaseQueue.
-commitMeshDrawBatchRefs          = 0x80008550;
+applyMeshDLPatches          = 0x80008550; // was commitMeshDrawBatchRefs
 // per-submitGfxFrame: walks the deferred-release queue at 0x80112B30 (count at 0x80113230, capacity 64 × 28 bytes); for each entry traverses its attached resource list and frees each via the chain rooted at MEM[0x801143B0]. Resets count to 0 at end, so each frame starts with an empty queue. Companion to enqueueMeshForDeferredRelease.
 drainMeshReleaseQueue            = 0x8000815C;
 // takes (texIdx u16); walks doubly-linked list at materialListHead[texIdx] (head ptr table at 0x80128F00, stride 4). For each node: calls func_800079A4 (per-node cleanup), unlinks via next/prev (offsets 0x0/0x4), splices into free-list at 0x80128EF8. Called from freeTextureDataSlot.
@@ -916,13 +916,13 @@ pollDmaSlotStep               = 0x80003824;
 // common DAT-item subroutine (called from Type 0 and Type 7 parsers) per docs/dat_files
 parseDatItemCommon            = 0x80046620;
 // walks 0x4C-sized meshdef0 linked list per docs/hob_files
-walkMeshdef0List              = 0x80056EB0;
+instantiateHobObjectByName              = 0x80056EB0; // was walkMeshdef0List
 // loads 4 SND files (pool/proj/sdir/samp) per docs/snd_files
 loadSndFiles                  = 0x800663B0;
 // inner controller-input fetch (called by setNewAndPreviousButtonsPressed) per docs/controller_stuff
 readControllerInputs          = 0x80079F20;
 // parses singlet/triplet/quadlet lists in model_anim_type2 per docs/model_animations
-parseModelAnimType2Entry      = 0x80083468;
+applyModelAnimSlotToNodes      = 0x80083468; // was parseModelAnimType2Entry
 // parses SND file sections (pool/proj/sdir) per docs/snd_files
 parseSndFiles                 = 0x80097518;
 
@@ -1009,7 +1009,7 @@ npcPowerGeneratorHandleDestruction = 0x8007636C;
 // Finally sets state byte at 0x80139960=1, halfwords at +0x962/+0x964 = 0x140.
 // Called from mainGameLoop at game/level start.
 // (90L) main-loop child
-initAllPlayerSlots = 0x80063B58;
+initFonts = 0x80063B58; // was initAllPlayerSlots
 
 // First-order Taylor expansion of a path/position: out = base - neg_velocity * t.
 // Equivalently P(t) ≈ P(0) + P'(0)*t with delta stored as -P'(0) ("approach delta"
@@ -1270,7 +1270,7 @@ allocOrEvictMaterialNode  = 0x8002236C;
 // build the material's render-state GBI chain (SETOTHERMODE_H/L, G_TEXTURE tile-scale, combine/pipe from table 0x80037860[flags*8], tile-size); calls loadTextureTile x2 gated by desc flags &0x1C00, chains DL buffers. Called by findOrCreateMaterial
 emitMaterialRenderStateDL = 0x80021A1C;
 // walk hash bucket for id, match node, zero its expiry/age counter (+0x8) so it survives the next tickTextureMaterialExpiry sweep (the &0x80 gate at 0x801256F8 not fully confirmed)
-resetMaterialExpiryById   = 0x80022164;
+findCachedMaterialNode   = 0x80022164; // was resetMaterialExpiryById
 
 // Batch 37: per-frame screen primitives + post-cinematic save-data load (2026-05-11)
 // Same primitive sequence appears in every "screen" handler in the game —
@@ -1287,7 +1287,7 @@ frameStartReset      = 0x8000A6CC;
 // clears word at 0x8010FEFC to 0 (used by waitForPrevFrameDone)
 clearFrameReadyFlag  = 0x80001880;
 // zeros 12 floats in struct (offsets 0x00-0x2C) — looks like 4x vec3 or 3x vec4 setup
-clearVec4QuadStruct  = 0x8001CA50;
+setMat34Identity  = 0x8001CA50; // was clearVec4QuadStruct
 
 // Post-cinematic save-data loader (called from func_8003DFA0 = scene-init).
 // Runs 32 frames of normal game loop (keeps screen rendered while loading),
@@ -1306,7 +1306,7 @@ runIdleFramesAndLoadSaveData         = 0x8006D900;
 // takes camera/viewport struct, computes aspect ratio, calls guPerspective → guScale → guMtxCatL (result at MEM_W(0x8011DC5C)). Also calls emitFrameRdpInitDl right after the matrix setup to emit the per-frame RDP-state DL prologue.
 setupCameraMatrices = 0x80016C44;
 // 2374-line inline DL-builder for the per-frame RDP setup sequence — emits SETOTHERMODE_L (0xB9), SETOTHERMODE_H (0xBA), SET_COLOR_IMAGE (0xFF), and many more GBI bytes directly via MEM_W writes into the active DL buffer (cursor at MEM_W[0x8011DC58]). Reads the active draw fb from MEM_W[0x8011A84C] (written by buildAndRegisterDefaultMaterial) and embeds it into the SET_COLOR_IMAGE bytes. Only callee is findAndUnlinkSmallestEntry (DL buffer expansion). Sole caller: setupCameraMatrices — runs once per camera/viewport setup. This is THE function that bakes the "current draw fb" into the recompile's DL stream, so any attribution/logo fb-routing question goes through here.
-emitFrameRdpInitDl  = 0x80008D20;
+emitFrameClearDl  = 0x80008D20; // was emitFrameRdpInitDl
 
 // Scene-graph traversal subsystem (named 2026-05-20). Entered from
 // setupCameraMatrices, this is the Performer-style scene-graph walker that
@@ -1329,9 +1329,9 @@ resetGameSettingsAndMissionStats     = 0x8006E53C;
 // These are tiny utility functions called 100+ times across the codebase —
 // renaming them buys big readability gains everywhere.
 // 204 callers: adds 3 floats (a1,a2,a3 interpreted as f32 bits) into struct at a0+0x24, +0x28, +0x2C
-addVec3At0x24             = 0x8001CA90;
+translateMat34             = 0x8001CA90; // was addVec3At0x24
 // sets struct at a0: +0x24/+0x28/+0x2C = (a1,a2,a3); also writes constant from 0x80000880 to +0x00/+0x10/+0x20 and zeros to +0x04/+0x08/+0x0C/+0x14/+0x18/+0x1C
-setVec3At0x24             = 0x8001CAC4;
+buildTranslationMat34             = 0x8001CAC4; // was setVec3At0x24
 // 222 callers: walks gNpcSlotListTail (0x80130BB4) via "next" halfword at slot+0x4 in gNpcContextArray (0x80130BB0); marks freed slot's +0x6 = 0xFFFF
 popNpcSlotFromTail        = 0x8003E684;
 // tiny wrapper: func_80001820(0,0) — clears the deferred-clear-region flag at 0x8010FF00 (counterpart to clearFrameReadyFlag at 0x8010FEFC)
@@ -1407,14 +1407,14 @@ allocateDisplayListBuffer = 0x80007D74;
 // management system. findAndUnlinkSmallestEntry is the best-fit search used
 // when allocateDisplayListBuffer's free list is empty.
 // 110 callers: walks N buckets at *(0x80138F00), per-bucket linked via .next (offset 0); finds entry with smallest .size halfword at +0x8; unlinks it from its doubly-linked list (offsets 0x0/0x4). Used as fallback by allocateDisplayListBuffer.
-findAndUnlinkSmallestEntry    = 0x8002221C;
+evictOldestMaterialNode    = 0x8002221C; // was findAndUnlinkSmallestEntry
 // takes (count1 u16, count2 u16); allocates count1*36-byte buffer at 0x80128F08 (texture LUT — used by getTextureDataByMaterialId), then allocates count1*4-byte index buffer; stores counts at 0x80128EF0/0x80128EF4
 initTextureLUTAndAllocBuffers = 0x8001E230;
 
 // Batch 46: HMT material lookup + quaternion-from-cardinal-axis + slot getter (2026-05-11)
 // More high-confidence math + asset helpers.
 // 76 callers: walks 10-byte-stride name table at *(struct+0x28) matching 9-char a1 string. Returns ptr to data at idx*76+0xC offset within struct (76-byte material entry stride). Used by HMT/HOB asset parsing.
-lookupHmtMaterialByName = 0x80059434;
+findMeshInstanceNodeByName = 0x80059434; // was lookupHmtMaterialByName
 // trivial: returns *(MEM_W(a0+0x0) + 0x34) as float — context's f32 field at offset 0x34
 getNpcContextFloatAt34  = 0x800594E8;
 // a0=out quat, a1=axis_id(0-5), a2=angle. Zeros q.xyz, switches on (axis_id%6): case 0→q.x, 1→q.y, 2→q.z (positives), 3-5 negative directions. Used for axis-aligned rotations.
@@ -1426,7 +1426,7 @@ quatFromCardinalAxis    = 0x8001D038;
 // names in a 36-byte-stride table, materials are 9-byte names in 76-byte stride.
 // Both walk *(a0+0x30) which is the HMT struct's entry-table pointer.
 // 112 callers: walks 6-byte-name table at *(struct+0x30); each entry is 36 bytes (9*4 = u32 count*9 fields). Used for HMT texture entry lookup.
-lookupHmtTextureByName  = 0x80058360;
+computeAttachPointTransform  = 0x80058360; // was lookupHmtTextureByName
 // walks meshdef1 sub-meshes at a0+0x20; for each vertex with flag bit 0x10 set, multiplies u8 color by f32 from a1 array (clamps to 0..255). Used for per-vertex color animation. Selector bits at vertex+0x4 (shifted >>10 & 0xFC) index into a1 array.
 applyMeshdef1AnimColors = 0x80058B40;
 
@@ -1439,28 +1439,28 @@ applyMeshdef1AnimColors = 0x80058B40;
 // "Slot" rather than X/Y/Z since the layouts don't match standard rotation
 // matrices (Row 1 has -sin AND +sin at different offsets — likely game-specific).
 // 22 callers: a0=out 3x3 ptr, a2=angle1, a3=angle2 — calls init→composeY(angle1)→composeZ(angle2), then copies 6 specific elements from stack matrix to a0
-composeEulerRotationXYZ    = 0x80059D78;
+setFrameFromEulerAngles    = 0x80059D78; // was composeEulerRotationXYZ
 // (a0=dest mat, a1=angle) — sin/cos-fills dest matrix at offsets 0x00,0x10..0x20; no mat-mul. Companion init for slot 0.
-buildRotationMatrixSlot0   = 0x8001CC3C;
+buildRotationMatrixX   = 0x8001CC3C; // was buildRotationMatrixSlot0
 // (a0=dest mat, a1=angle) — sin/cos-fills dest matrix offsets differently; no mat-mul. Companion init for slot 1.
-buildRotationMatrixSlot1   = 0x8001CD6C;
+buildRotationMatrixY   = 0x8001CD6C; // was buildRotationMatrixSlot1
 // (a0=dest mat, a1=angle) — sin/cos-fills dest matrix at offsets 0x00/0x04/0x0C/0x10, zeros translation row; constant 0x800008AC (deg-to-rad). Companion init for slot 2.
-buildRotationMatrixSlot2   = 0x8001CE9C;
+buildRotationMatrixZ   = 0x8001CE9C; // was buildRotationMatrixSlot2
 // (a0=dest mat, a1=angle) — builds rotation on stack with constant 0x884, then mat3x4Multiply onto dest
-composeRotationMatrixSlot0 = 0x8001CB9C;
+rotateMat34X = 0x8001CB9C; // was composeRotationMatrixSlot0
 // (a0=dest mat, a1=angle) — same pattern with constant 0x894
-composeRotationMatrixSlot1 = 0x8001CCCC;
+rotateMat34Y = 0x8001CCCC; // was composeRotationMatrixSlot1
 // (a0=dest mat, a1=angle) — same pattern with constant 0x8A4
-composeRotationMatrixSlot2 = 0x8001CDFC;
+rotateMat34Z = 0x8001CDFC; // was composeRotationMatrixSlot2
 
 // Batch 49: Gram-Schmidt orthonormalization + mat3x4 inverse-rotation builder (2026-05-11)
 // More 3D math helpers from the HOB rendering / object orientation system.
 // 31 callers: Gram-Schmidt — given struct at a0 with right vec3 (+0xC) and up vec3 (+0x18): normalize right, compute temp=cross(right,up)/normalized, then up=cross(right,temp). Result: orthonormal {right, ?, up}.
 orthonormalizeFrame         = 0x80059F10;
 // 91 callers: a0=out, a1=in mat3x4, a2=scalar bits. Computes (row1 × row0) for each output element (0x0,0xC,0x18), scales by a2. Then scales 6 matrix elements by a2 (0x4,0x8,0x10,0x14,0x1C,0x20). Copies position (a1+0/4/8 → a0+0x24/0x28/0x2C). Likely builds normal-matrix / inverse-rotation for graphics.
-mat34CrossRowsAndCopyPos    = 0x80059B50;
+buildMat34FromFrame    = 0x80059B50; // was mat34CrossRowsAndCopyPos
 // similar to mat34CrossRowsAndCopyPos but a2=POINTER to scalar (loads via lwc1 0x0(a2) instead of mtc1 a2)
-mat34CrossRowsAndCopyPosPtr = 0x80059C24;
+buildMat34FromFrameScaled3 = 0x80059C24; // was mat34CrossRowsAndCopyPosPtr
 
 // Batch 50: NPC/effect spawner (2026-05-11)
 // spawnNpcOfType is the central allocator for new NPC contexts. It:
@@ -1488,7 +1488,7 @@ compareHalfwordAtOffset4_v2          = 0x80085F54;
 // qsort comparator: identical body to compareHalfwordAtOffset4. Compiler-duplicated for sort routine at 0x80086124 (reads MEM[0x8013AF08]).
 compareHalfwordAtOffset4_v3          = 0x80086114;
 // (a0=assetGroup, a1=assetName) -> slot_idx | 0xFFFF. Resolves name via findTextureByName, runs func_80022F48 to fill a stack descriptor, walks the 16-byte slot table at MEM[0x80137C84]/count MEM[0x80137C80] for a free slot (halfword+0x6 bit 0x8000 set = free), reserves it, rs_malloc's buffer sized via get_asset_size_extra, DMAs the asset into it via findAssetAcrossSegments + setupAssetDma + teardownAssetDma, computes slot+0x4 = segment count. Called by hangarInitialize / initWaterSprayParticles / load_dat_file_assets / npcTrainCarUpdate.
-loadAssetIntoNewSlot                 = 0x800547C0;
+loadAnimatedTextureFrames                 = 0x800547C0; // was loadAssetIntoNewSlot
 // walks two heap free-lists (heads at MEM[0x8010FF18] and MEM[0x8010FF00]); chunk header halfword+0x0 has bit 0x1=free, bit 0x8=end-marker, +0x4=chunk size, +0x10=next-chunk header. Tracks max size seen, returns it. Called by spawn-context functions (spawnDebris1Npc / spawnOrientedNpc / npcWaterSprayUpdate / gameStateByteGatedNpcHelper) to check if there's enough free heap before allocating. Sits directly before rs_malloc.
 findLargestFreeHeapChunk             = 0x80001A48;
 // wrapper: playObjectiveVoiceLine2(0xB, 0). Single dialogue line in lv1 cluster.
@@ -1588,9 +1588,9 @@ destroyTextureLUTs = 0x8001E334;
 // 24 callers: applies 3x3 rotation matrix at a0 (offsets 0x00-0x20, 9 floats) to vec3 at a1, writes to a2. Pure rotation (no translation). Distinct from transformVec3ByMat34.
 rotateVec3ByMat3x3    = 0x800194A4;
 // trivial: returns *(u16*)(*(0x80128F08) + idx*36 + 0x8) — likely texture width or u16 field at +0x8 of texture entry
-getTextureLUTFieldAt8 = 0x80022740;
+getTextureSlotWidth = 0x80022740; // was getTextureLUTFieldAt8
 // trivial: returns *(u16*)(*(0x80128F08) + idx*36 + 0xA) — likely texture height or u16 field at +0xA
-getTextureLUTFieldAtA = 0x80022768;
+getTextureSlotHeight = 0x80022768; // was getTextureLUTFieldAtA
 
 // Batch 56: time/angle wrap helper (2026-05-11)
 // Wraps an input time/angle value into a configured cyclic range.
@@ -1625,7 +1625,7 @@ allocAllInitialNpcSlots            = 0x8005C5D0;
 // populates gMissionState[0] (at 0x80130B10) from gGameSettings (at 0x80130B40): copies secondaryWeapon (byte +0x3 → state +0x2), looks up max via getSecondaryWeaponCount(vehicleId, secondaryWeapon) → state +0x3, zeros bytes +0x5/+0x6/+0x7, then rs_memsets 16 bytes at 0x80130B78 to 0. Called from initMission.
 initPlayerMissionStateFromSettings = 0x8006E9E4;
 // sets init flag at 0x80138260; for player vehicle slot at 0x80138D18 (stride 0x144): zeros byte 0, writes link ptr to parallel data block at 0x80138268+i*0x5D0, copies default vec3f from constants and 16-byte template from MEM[0x8009DEE0]. Sets head ptr at 0x80138894. On first init (flag 0→1), also reads boot-config screen w/h via getBootConfigField12/14 and stores at +0x10/+0x14/+0x18/+0x1C of data block. Called from initMission.
-initPlayerVehicleStateTables       = 0x8004FFA8;
+initSceneViewSlots       = 0x8004FFA8; // was initPlayerVehicleStateTables
 // per-mainGameLoop-frame: reads currentLevel from gGameSettings+0x0, indexes 48-byte-stride table at 0x800A05D0; copies 3 halfwords (offsets +0x4/+0x6/+0x8) shifted <<10 to global block at 0x80037590 (+0x30/+0x34/+0x38). Sets screen w/h based on gGameSettings.flags bit 0 (hi-res = 512×448 at +0x12/+0x14, plus 0x40 at +0x44; lo-res = 320×224, 0 at +0x44 if expansion-pak byte +0x23 is 0).
 applyLevelScreenAndCameraSettings  = 0x8006B000;
 // per-mainGameLoop-frame: copies bits 9..22 (mask 0x007FFE00) of gMissionState+0x8 (at 0x80130B18) into gGameSettings+0xC (at 0x80130B4C), preserving the other bits. Keeps the gGameSettings unlock-flags field in sync with runtime mission progress. Companion to unlockMissleUpgradeOnLevelCompletion which sets specific bits in that same field.
@@ -1665,9 +1665,9 @@ wrapAngleToCyclicRange             = 0x80067D90;
 // Final big math wins. sinfApprox is the game's custom Taylor-series sine,
 // used by rotation builders. rotateVec3ByQuat is the standard q*v*q⁻¹ formula.
 // 65 callers: custom Taylor-series sin(x) — range-reduces against constants at 0x810-0x824, then sum: x - x³/6 + x⁵/120 - x⁷/5040 + x⁹/362880. Constants 0x838=-1/6, 0x83C=1/120, 0x840=-1/5040, 0x844=1/362880.
-sinfApprox           = 0x8001C400;
+asinfApprox           = 0x8001C400; // was sinfApprox
 // 99 callers: returns const_at_0x80000850 - sinfApprox(x) — likely π/2-sin or 1-sin (versine). Wrapper used to compute cosine via co-function identity.
-constMinusSinfApprox = 0x8001C5CC;
+acosfApprox = 0x8001C5CC; // was constMinusSinfApprox
 // 145 callers: rotates vec3 at a1 by quaternion at a0 using formula q*(0,v)*q⁻¹. Writes result to a2. Intermediate q*v computed on stack first then multiplied by conjugate.
 rotateVec3ByQuat     = 0x8001D3C4;
 
@@ -1682,7 +1682,7 @@ play3DSoundEvent = 0x800989D8;
 // Converts a quaternion to a 3x4 affine rotation matrix on stack, then mat3x4Multiplies
 // it onto the passed-in destination matrix.
 // 68 callers: a0=dest mat3x4, a1=quaternion (w,x,y,z at +0/4/8/C). Computes 1/(x²+y²+z²+w²) for normalization, then builds 3x3 rotation matrix: m00=1-2(y²+z²), m01=2(xy-wz), m02=2(xz+wy), etc. Stores to stack, then calls mat3x4Multiply(stack, a0).
-composeQuatToMat3x4 = 0x8001DAEC;
+rotateMat34ByQuat = 0x8001DAEC; // was composeQuatToMat3x4
 
 // Batch 60: safer quaternion-from-axis-angle (2026-05-11)
 // Variant of quatFromAxisAngle (0x8001D240) that handles non-unit axes —
@@ -1696,18 +1696,18 @@ quatFromAxisAngleSafe = 0x8001D144;
 // slot structs (initialized by func_80063B58, marker byte at +0xF8 = 'A','B',...,'L').
 // Each struct has flags at +0x30 and an animation array at +0x34, +0xEC, +0xF0, +0xF4.
 // 68 callers: takes (slot_idx u16, sub_idx u16). Returns *(u32*)(gPlayerSlotTable[idx0]->field_34 + idx1*4) — looks up u32 in slot's array at +0x34
-getPlayerSlotFieldAt34     = 0x80063C3C;
+getFontTextElement     = 0x80063C3C; // was getPlayerSlotFieldAt34
 // 64 callers: sets bit (1<<a2) in gPlayerSlotTable[a0]->flags_at_0x30, snapshots counter byte at +0x1F into +0x84+a2, then sets up animation arrays at +0xEC/+0xF0/+0xF4
-setPlayerSlotAnimationFlag = 0x80063CFC;
+setFontText = 0x80063CFC; // was setPlayerSlotAnimationFlag
 // 71 callers: blends animation keyframe data into player slot's frame buffer at +0x84, sets bit 0x1 of *(a1+0x14) (animating flag), updates current frame byte at +0x2F. Recursively walks track at *(a1+0xC). Uses setLookupEntryField5ByKey.
-activateAnimationKeyframe  = 0x80061C74;
+setFontTextAlpha  = 0x80061C74; // was activateAnimationKeyframe
 
 // Batch 62: HUD enable-bit setters + screen-state gate (2026-05-11)
 
 // Batch 63: player slot entry RGB color setter (2026-05-11)
 // Sets RGB bytes for an animation/object entry within a player slot.
 // 47 callers: (slot_idx u16, sub_idx u16, color_ptr u8*) — looks up gPlayerSlotTable[idx0]->field_34[sub_idx]; writes 3 bytes from color_ptr to entry's +0x2C, +0x2D, +0x2E (RGB)
-setPlayerSlotEntryRGB = 0x80063E54;
+setFontTextColor = 0x80063E54; // was setPlayerSlotEntryRGB
 
 // Batch 64: 3D audio source updater + lookup find-by-key + getter (2026-05-11)
 // More high-call utility functions. updateActive3DAudioSource is the counterpart
@@ -1789,7 +1789,7 @@ findActiveNpcInSlotChain = 0x8003FC28;
 // counter at 0x80138490+ (lui 0x8014 -0x5B70 etc); finally calls rs_free
 // unless the (flags & 0x10010000) == 0x10000 pinning condition holds.
 // 64 callers: (mesh_wrapper) — refcount-decrement + recursive child cleanup + bookkeeping + rs_free
-releaseMeshAsset = 0x8005779C;
+releaseMeshInstance = 0x8005779C; // was releaseMeshAsset
 
 // Object-spawn wrapper for NPC type 0xA via spawnNpcOfType. Template pointer
 // 0x80060690 hardcoded; priority=1, count=0xA. Caller supplies position (a0)
@@ -1807,7 +1807,7 @@ transformMeshPartIntoWorld = 0x8006AC7C;
 // Defensive 2-field clear at struct+0x2C/+0x30; returns 1. Called during
 // mesh-instance/refl-buffer init to reset paired bookkeeping pointers.
 // 21 callers: (struct_ptr) — MEM_W(+0x2C)=0; MEM_W(+0x30)=0; return 1
-clearStructPair2C30 = 0x8000A85C;
+resetMeshFrameStamp = 0x8000A85C; // was clearStructPair2C30
 
 // Boot config halfword accessors. gBootConfig is at 0x80037560 (size 0x50);
 // fields at +0x12 and +0x14 are read by these getters but never written
@@ -1826,7 +1826,7 @@ getBootConfigField14 = 0x8006B3E0;
 // func_8001CB04 (a thin wrapper that calls mat3x4Multiply on this layout).
 // Has a defensive KSEG0 guard added in rogue_squadron.toml.
 // 65 callers: (out_ptr, a1, a2, a3) — sets vec4-triplet with args at word0 and 0.0 elsewhere
-initVec4TripletFromArgs = 0x8001CB64;
+buildScaleMat34 = 0x8001CB64; // was initVec4TripletFromArgs
 
 // Factor 5 audio API entry — gated by MusyX-active flag at 0x800A0F50 and
 // wrapped by factor5MutexAcquire/Release; calls inner func_80096284 (audio
@@ -1897,11 +1897,11 @@ getTextureTlutEntry = 0x8002333C;
 // node->+0x0 = next), updating each node's +0xC word: new = (old & ~clear) | set.
 // Used to apply flag changes across all members of a per-system list.
 // (list_head, set_mask, clear_mask) — iterates next-pointer-list, RMW each node's +0xC
-walkListAndUpdateFlagsAt0xC     = 0x800599C0;
+setMeshdef1ListFlags     = 0x800599C0; // was walkListAndUpdateFlagsAt0xC
 // (meshdef0_head, set_mask, clear_mask) — for each meshdef0, walks its meshdef1 sub-list at +0x10 and RMWs each meshdef1's +0xC flags
-applyFlagsToMeshdef1List        = 0x800599EC;
+setMeshTreeFlags        = 0x800599EC; // was applyFlagsToMeshdef1List
 // (parent_or_null, fallback_list, set, clear) — if parent: walks parent->mesh tree via applyFlagsToMeshdef1List; else walks fallback flat list via walkListAndUpdateFlagsAt0xC. Common NPC visibility update path (23+ callers).
-applyFlagsToMeshTreeOrList      = 0x8005955C;
+setMeshInstanceFlags      = 0x8005955C; // was applyFlagsToMeshTreeOrList
 // (meshdef0_head, a1_arr) — recursive: applyMeshdef1AnimColors on each meshdef0->+0x10 sublist, then recurse into meshdef0->+0xC subtree
 walkMeshdef0TreeApplyAnimColors = 0x800596C4;
 
@@ -1911,7 +1911,7 @@ walkMeshdef0TreeApplyAnimColors = 0x800596C4;
 // and clears mesh->+0xB. Defers actual cleanup to a later pass that drains
 // the queue. Lightweight version of releaseMeshAsset's per-frame queueing path.
 // 15 callers: (mesh_ptr) — queue mesh's type tag for deferred cleanup
-enqueueMeshTypeForCleanup = 0x80059970;
+releaseMeshInstanceId = 0x80059970; // was enqueueMeshTypeForCleanup
 
 // Lookup in audio-channel-id table at 0x8013A000 (16 entries, 8B each).
 // For each entry: if entry+0x0 == a0, return entry+0x4. Else return 0.
@@ -1942,7 +1942,7 @@ floatToInt = 0x80007510;
 // func_800159B4". Long function (~250 lines of MIPS) that builds the DL for a
 // subtitle line and emits it via the gfx queue.
 // (subtitle struct) — builds + emits subtitle DL, sets color via D_8011DC58
-drawSubtitleText  = 0x800159B4;
+drawGlyphGrid  = 0x800159B4; // was drawSubtitleText
 // per-glyph TEXRECT emitter; off-screen x/y cull then quad. Only caller: drawSubtitleText
 drawTextGlyphRect = 0x80015708;
 
@@ -1972,14 +1972,14 @@ freeManifestSegmentAssets = 0x80004994;
 // at 0x801394E2/0x801394E4 (used by addNpcToVisibilityBucket / func_80057C8C),
 // rs_malloc's 0x4380B scratch at 0x801394E8, fills indices 0..0x5F downward.
 // resets NPC free-list + visibility buckets + per-frame scratch buffer
-initNpcBookkeepingTables = 0x80056350;
+initMeshObjectTables = 0x80056350; // was initNpcBookkeepingTables
 
 // 43+ callers (all NPC update handlers): takes (npc_self, ?, ?, sortKey_float)
 // and adds NPC to whichever of two render buckets (A=bit 0x80, B=bit 0x100)
 // has the lower current count. Increments the chosen bucket's counter at
 // 0x801394E2/0x801394E4. Used for per-frame NPC visibility-list dispatch.
 // load-balanced enqueue into 1 of 2 NPC render buckets
-addNpcToVisibilityBucket = 0x80057C8C;
+submitMeshInstanceIfVisible = 0x80057C8C; // was addNpcToVisibilityBucket
 
 
 // Batch 77 (2026-05-11): asset-loader wrappers identified by the string
@@ -2007,7 +2007,7 @@ loadSongAssetByName = 0x8006657C;
 // Font asset loader: sprintf "fonts/%s" → load_asset + registerHmtTextureInTable
 // Loads a named font HMT and registers its textures.
 // 4 callers: (font_name str) → load "fonts/<name>"
-loadFontAsset = 0x80061A88;
+loadFontIcons = 0x80061A88; // was loadFontAsset
 
 // Player-craft shadow textures loader: loads "pl_crafts/shadows_TM" via
 // load_asset, registers via registerHmtTextureInTable. The shared shadow
@@ -2023,7 +2023,7 @@ npcDebris1Update         = 0x8006F6A0;
 // (npc_ctx, ...) → calls spawnNpcOfType(npcDebris1Update=0x8006F6A0, sp+0x10, 1, 0xF, ...); 26 callers (debris spawn helper)
 spawnDebris1Npc          = 0x80072384;
 // (texLutIdx u16) — clears D_8011A444[idx]; scans for other refs to same D_80128F08_index; if none, frees texture data via func_8001E7D0 (refcount release)
-releaseTextureLutEntry   = 0x80022790;
+releaseMaterialSlot   = 0x80022790; // was releaseTextureLutEntry
 // (dlPtr, flags) — appends RDP state-setup commands to dlPtr based on flag bits: 0xE7000000 (PIPESYNC) header, then per-flag G_SETOTHERMODE_L/H variants, depth/alpha modes, scissor; used by mesh dispatch (per docs/unsorted_thoughts)
 appendRdpStateDl         = 0x8000DE70;
 // load_hmt_and_hob("gnrc_stuff/sfx") + init sub-structs at 0x8013A670; per string scan
@@ -2215,15 +2215,15 @@ submitDmaRequestBatch                   = 0x8000569C;
 // (dst=a0, src=mat3x4 ptr=a1) — converts a row-major 3x3 rotation + translation to N64 Mtx fixed-point format using packMtxRowFloatToFixed for each of 3 rotation rows; constants at 0x800186EC are scale factors
 convertMat3x4ToN64Mtx                   = 0x80018D80;
 // (a0-a3 = 4 signed shorts + ~9 word stack args + 3 hw stack args = 16 total) — DUAL ROLE: (1) writes GFX state globals at vram 0x80017C14-0x80017C38 — width to MEM_W[0x8011A838], 2nd word to MEM_W[0x8011A844], height halfword to MEM_H[0x8011A848], and current draw fb to MEM_W[0x8011A84C] (or 0 if flags bit 0x200 set); these are what the SET_COLOR_IMAGE emitter at 0x80009124 reads to fill DL bytes. (2) Copies 'mat_default' literal from strMatDefault (0x800007D0) onto local stack as material name, populates material entry from args, calls registerHmtTextureInTable (0x80022B90). Callers: advanceVideoFrame (per-frame) and initVideoBootWrapper (boot). The name is partly misleading — it's the gfx-state-and-default-material composite setter, not just material construction.
-buildAndRegisterDefaultMaterial         = 0x80017B88;
+initRenderSubsystem         = 0x80017B88; // was buildAndRegisterDefaultMaterial
 // 20 named callers — generic craft-NPC factory. Args: (f12=x, f14=y, a2=craftType_lowNibble). rs_malloc(0x1E4=484) for new NPC context, calls loadCraftShadowTextures(type), initializes ~15 fields of the NPC: +0x78=0x02960001 flags, +0x80=9 typeID, self-pointers at +0x30/+0x8C/+0x90 to inner offsets +0x6C/+0xC8/+0x178, clears +0x20..0x2C/+0x70..0x88, looks up craft-specific halfword from secondary table at 0x8013A528 (2*type stride), sets +0xD8 to constant data at 0x800A09C0, calls clearStructPair2C30(entry+0xC8). Returns the new NPC pointer in v0. Called from npc*Update funcs (AT-AT, AT-PT, AT-ST, GroundTransport, etc.) when a missile / debris / sub-craft needs to spawn — often from a 20-byte stride spawn-table at 0x800B04AC keyed by parent's slot index.
 allocateAndInitCraftNpcContext          = 0x8006BD18;
 // 6 callers (controllerSettingsScreen, eliteRoguesMenuHandler, hangarInitialize, initVoiceSubtitleSystem, menuControllerInput, postLevelStatScreen) — 3-field setter on the menu/player-slot-table state header at 0x80139960: byte_state=a0, x_hw=a1, y_hw=a2. Same fields are reset by initAllPlayerSlots (state byte =1, x_hw=y_hw=0x140 default). Typical menu-screen call shape: setMenuOverlayHeaderState(1, 0, 0) at screen entry.
-setMenuOverlayHeaderState               = 0x80063E2C;
+setTextLayout               = 0x80063E2C; // was setMenuOverlayHeaderState
 // 5 callers in every frame-rendering top-level loop (cinematicLoopBody, menuControllerInput, menuSubtype02Handler, runIdleFramesAndLoadSaveData, runInMissionFrame). Begins a frame DL chunk via beginFrameDLChunk then emits 7 profiler bar segments via emitProfilerBarSegment (matches `project_builtin_profiler_overlay.md`: "Caller emits 7 bars/frame"). Each call pulls bar timing/color from global timing block at 0x8012DC50 / 0x8012A910 / 0x8012A914 with per-bar Y-offsets descending from screen-width-minus-0x28. Profiler is dormant in retail (gated by MEM_B[0x80038CE0] = 0) but codepath intact.
 drawFrameProfilerBars                   = 0x8000B6F4;
 // 6 callers (cutsceneDispatchSlotsByFlag, initCinematicDispatchSlots, loadPlayerStartPosition, npcShieldGeneratorUpdate, runInMissionFrame, runPauseMenuStateMachine). (a0=dst_9floats, a1=src). De-interleaves a 3x3 rotation/frame matrix from a scattered source layout (src offsets +0x24/+0x28/+0x2C, +0x08/+0x14/+0x20, +0x04/+0x10/+0x1C → dst+0x00..+0x20 packed), then calls orthonormalizeFrame(dst). Frame extraction for spline-following / cinematic-camera math — sibling to composeRotationMatrix*/mat34CrossRows/orthonormalizeFrame primitives.
-extractOrthonormalFrameFromStruct       = 0x80059D18;
+extractFrameFromMat34       = 0x80059D18; // was extractOrthonormalFrameFromStruct
 // 5 menu-lifecycle callers (gracefulMenuShutdown, menuControllerInput, menuOverlayInit, menuSubtype02Handler, waitForAnyAudioSlot). Gated on gMusyXActiveFlag (MEM_BU[0x800A0F50]); when active, takes factor5MutexAcquire, runs three MusyX sub-tasks: tickActiveSongs (iterates 8 song slots stride 0xEF8 base 0x80149A00 calling tickSongSequence per slot), func_80098EEC (unknown), func_8008DBF4(0) (unknown). Releases factor5Mutex on exit. Effectively the per-frame MusyX engine update from the menu/UI loop.
 tickMusyXIfActive                       = 0x8008DA00;
 // 4 callers (allocAndInitParticlePool, handleHUD, loadExplosionTextures, loadTopCloudsAsset). Asset DMA-and-process pipeline: (1) get_asset_size_extra(name) → size, (2) rs_malloc(size, align=4) with align=0 fallback, (3) get_asset_size_simple + findAssetAcrossSegments + setupAssetDma + teardownAssetDma to DMA the asset into the buffer, (4) iterate sub-chunks at the buffer head — each entry has a size field that's read and used as (size+7)&~3 stride to step through. Generic asset loader for assets with self-describing sub-chunk tables.
@@ -2289,13 +2289,13 @@ attachedAudioVisualEmitterNpcHandler    = 0x800800C0;
 // Sister of attachedAudioVisualEmitterNpcHandler. Action 1: rs_malloc + walkMeshdef0List + 2× popNpcSlotFromTail + 2× getNpcContextField8 + play3DSoundEvent + rand_recomp. Adds the rs_malloc step compared to 0x800800C0 — allocates a persistent context, suggesting a longer-lived attached emitter (vs the lighter-weight version above).
 heavyAttachedAudioEmitterNpcHandler     = 0x8007BC18;
 // 2-instruction byte setter: writes a0 to MEM_B[0x8012A898], returns 1. 4 callers across mission/level init contexts (cutsceneActorNpcHandler, initMission, loadLevelAssets, setupCutsceneLevel) — a one-byte "init state" / "level loaded" flag set during scene transitions.
-setMissionLevelInitByte                 = 0x80017B48;
+setFogEnabled                 = 0x80017B48; // was setMissionLevelInitByte
 // Thin wrapper: stores a0 at sp+0x10, calls func_8001DC34, returns its result masked to byte (& 0xFF). 5 callers including heavyAttachedAudioEmitterNpcHandler + 4 NPC update funcs (npcAtAtUpdate, npcAtPtUpdate, npcAtStUpdate, npcShieldUpdate). Likely a getter wrapper that checks some boolean flag from a struct via func_8001DC34.
-checkAndReturnByteFlagAsU8              = 0x8005940C;
+isMeshSphereVisible              = 0x8005940C; // was checkAndReturnByteFlagAsU8
 // 8 callers (npcShuttleUpdate, npcProbeDriod, npcShieldGeneratorUpdate, npcTieVariantUpdate, npcPowerGeneratorHandleDestruction, playerAtStUpdate, tryPlaySpatialSoundWithGates, extrapolateNpcPositionForCurrentMode). Reads NPC position from a0+0, fetches global at MEM[0x80138D1C] (per-active-craft state), adds +0x28 offset (an active-craft entry), reads f2 from entry+0x24. 0xD0 stack frame indicates substantial per-NPC math — likely distance computation + audio doppler / spatial sound prep. The presence of tryPlaySpatialSoundWithGates as a caller anchors it to the spatial-audio family.
 distanceAndDopplerNpcHelper             = 0x80073E4C;
 // 3-byte triplet setter at MEM_B[0x8012A86C/+0x8012A86D/+0x8012A86E] = (a0, a1, a2). Returns 1. 4 callers in frame-rendering top-level loops (loadLevelAssets, runIdleFramesAndLoadSaveData, runInMissionFrame, slotEffectHandlerDispatch). Sister of setMissionLevelInitByte — sets 3 consecutive state bytes for per-frame render state. Adjacent setters at 0x80017AB0/0x80017AC0/0x80017AD0 write single bytes at +0x8012A870/+0x8012A871/+0x8012A872.
-setFrameLevelStateBytes                 = 0x80017A90;
+setClearColor                 = 0x80017A90; // was setFrameLevelStateBytes
 // 8 callers (parseDatItemSubtypes1To5 + 7 NPC update funcs). Recursive DAT tree-walker: reads byte at node+0x0 — if 0xFF (terminator) skip; if bit 0x80 set (branch node), iterates 4 children of stride 0x38 each. For each child with non-zero byte+0x6, appends the byte to a global growing buffer at MEM_B[0x8010A898] (counter) + MEM_W[0x8010A89C] (head). Flattens DAT subtype identifiers from a tree structure into a global list — likely used for subtype-keyed dispatch lookup during NPC and DAT-item parsing.
 walkDatTreeAndCollectSubtypes           = 0x80072AF8;
 // 4 callers. Wrapper around spawnNpcOfType: stores 4 caller args (a0/a1/a2/a3) at sp+0x10/+0x18/+0x1C/+0x14 (position + extra params), then calls spawnNpcOfType(handler=randomlyScaledColoredEffectNpcHandler, descriptor=sp+0x10, type=1, subtype=0xA). Sister of spawnRandomScaleEffectDefault but supplies caller-controlled args for the colored variant.
@@ -2313,7 +2313,7 @@ spawnRandomBurstNpcVariantWrapper       = 0x80041CBC;
 // 346-line debris-spawn helper for NPC destruction. 3 named callers, all *Destruction or *Debris handlers: npcDebris1Update, npcShuttleHandleDestruction, npcTieVariantHandleDestruction. Internal calls include spawnRandomBurstNpcVariantWrapper (the burst-spawn primitive) plus func_80041B8C and func_80041D8C. Per [project_spline_based_architecture.md] memory: "Destruction handlers identified by spawnDebris+rand+3D sound cluster" — this is that spawnDebris primitive.
 spawnDestructionDebris                  = 0x8006F4B0;
 // 12 callers (large fan-in math helper). Args: (a0=npc, a1=optional mat ptr (use a0+0x2C as default), a2=vec3 to transform, a3=f22 scale, sp+0x60=optional output ptr). Calls transformVec3ByMat34(matrix=a1 or npc+0x2C, vec3=a2, output=sp+0x10) to transform a vec3 by an NPC's matrix. If output ptr non-null, writes the transformed X to *output. If f22 != 0.0, additionally calls rotateVec3ByMat3x3 with constant matrix at MEM[0x8003784C] and applies scale-extension math. Universal "transform point to NPC local frame with optional scaling" — used heavily across NPC update funcs.
-transformVec3ToNpcLocalWithScale        = 0x8001DC34;
+isSphereInViewFrustum        = 0x8001DC34; // was transformVec3ToNpcLocalWithScale
 // 9 callers (cutsceneDispatchSlotsByFlag + 7 NPC update funcs). Recursive DAT tree-walker: same structure as walkDatTreeAndCollectSubtypes (bit 0x80 = branch, 4 children at 56-byte stride), but the leaf action scales a halfword by a caller-supplied float (f20). Reads halfword at sub-entry, multiplies by float arg, accumulates. This is a "weighted DAT subtype scan" — sister of walkDatTreeAndCollectSubtypes that produces scaled accumulator values instead of byte appends.
 walkDatTreeAndScaleLeafByFloat          = 0x80072BE0;
 // 9 callers (cutsceneDispatchSlotsByFlag + 7 NPC update funcs). Recursive DAT tree-walker, sister of walkDatTreeAndScaleLeafByFloat and walkDatTreeAndCollectSubtypes. Standard 56-byte child stride at +0x8, branch-node test at bit 0x80 of node+0x0, child-count at node+0x4. The leaf action varies — likely the generic visitor that other tree walkers specialize.
@@ -2333,13 +2333,13 @@ spawnHeavyMechSubEffect                 = 0x80079BC8;
 // NPC slot handler per project_npc_handler_protocol.md. Extended dispatch (a1==1/2/3/4/0xE — unusual 0xE). 240-byte stack frame (substantial tick work). Reads slot's parent at s2 = MEM[s7+0x4]. Used by 4 heavy mech NPC contexts (AT-AT/AT-PT/World Devastator/Power Generator) for spawning sub-effects (leg dust, exhaust, weapon discharge). Action 3 (tick) does heavy per-frame work suggesting visual update + position tracking against the mech parent.
 heavyMechSubEffectNpcHandler            = 0x80079280;
 // 10 callers in funcs_11.c (per-player-vehicle update cluster). Takes (a0=player_vehicle_slot). Reads owner_idx at slot+0xC, looks up parent_entry = gPlayerVehicleSlots[owner_idx] (324-byte stride at 0x80138D18 per `initPlayerVehicleStateTables` doc). Reads parent_entry+0x4 (linked data block ptr), reads halfword type at *ptr+0x4 — early-exits if type==3. Then checks bit 0x20 of slot+0x0 flags; if set, reads slot+0x4 (type); if type==3, exits. Else does kinematic update on slot+0x18 (negated, scaled by double-precision constant at 0x80038D60) — likely a velocity/momentum integration step against the owner's frame.
-applyPlayerVehicleStateUpdate           = 0x8004CD00;
+keepCameraAboveTerrain           = 0x8004CD00; // was applyPlayerVehicleStateUpdate
 // 5 callers in funcs_11/32/33. Initializes 16 halfwords at MEM[0x80137AB0] and 16 halfwords at MEM[0x80137AD0] to 0xFFFF (two parallel sentinels). Then iterates an array at MEM[a0+0x20]+0xC (count), reading packed-bitfield entries with shift-masks (0xFC0>>4, 0xFC00>>16, 0x3F<<2). Used to track resource/command-list usage and build per-resource indexing.
 trackResourceListWithMappingTables      = 0x800538B0;
 // 3 callers in funcs_11/32/33. Iterates an array at MEM[0x80137C84] of count MEM[0x80137C80], stride 0x4 per entry. For each entry with bit 0x4000 of halfword+0x2 set, reads entry+0x4/+0x8 as ints, converts to doubles, advances a timer by f12 input and wraps when > threshold f22. Per-entry timer accumulator update with wrap-around.
-tickWrappingTimerAccumulatorList        = 0x80054650;
+tickAnimatedTextures        = 0x80054650; // was tickWrappingTimerAccumulatorList
 // 6 callers. Args: (a0, a1, a2, a3, sp+0xC0=f20). Reads several float constants from 0x8003C260 area (constants for orientation matrix construction). Multiplies f12=f20*const, adds another constant, calls func_80018F98 (math/transform helper at sp+0x10 + various pointer args). The 6-caller fan-in + math-heavy + transform-helper pattern matches a "build oriented transform from caller args and dispatch to math layer" primitive.
-buildPositionAndCallTransformHelper     = 0x80065A60;
+placeOnSplineWithOrientation     = 0x80065A60; // was buildPositionAndCallTransformHelper
 // (f4=x,f6=y,f8=z,f10=scale) — multiplies by scale, cvt.w.s, packs into 64-bit s16-int + s16-frac halves at $t7+0x20 and $t7+0x0 (N64 Mtx row layout); advances $t7+=8
 packMtxRowFloatToFixed                  = 0x80018E60;
 // returns 1 if gSaveDataBody[+0xA2] != 0x3A (the save-pending marker set by setUnlockBitAndPersist); used by runIdleFramesAndLoadSaveData to gate idle progression
@@ -2355,7 +2355,7 @@ packFourLutResampledSamples             = 0x80092F94;
 // low-level audio command emitter/dispatcher (mutex+sub-handlers, recursive); called by playSimpleAudioCmd/applyMusicOrSfxVolume/queueAudioVoiceCmdLocked/startSongSequence
 dispatchAudioCommand                    = 0x8008DD60;
 // per-scene render-frame kickoff: bufferArbiterAllocSlot + clearFrameReadyFlag + osDpSetStatus; called by cinematicInitializer/menuSubtype02Handler/updateHangarBayScene
-beginSceneRenderFrame                   = 0x8001B7C8;
+requestViFlagsClear                   = 0x8001B7C8; // was beginSceneRenderFrame
 // unlinks a voice from the active doubly-linked list (+0x10/+0x14 prev/next), updates free head
 freeSynthVoiceFromActiveList            = 0x800862F4;
 // mints a unique voice handle (counter, skip -1), pulls free node, inserts into sorted handle list
@@ -2399,47 +2399,47 @@ applyVoiceCmdByHandle                   = 0x800885AC;
 // binary-search insert into a sorted table keyed by a raw u16
 musyxSortedInsertByU16                  = 0x80086228;
 // per-frame vehicle update: jump-table on control-mode, vec3 math + applyPlayerVehicleStateUpdate + updateAudioListenerPosFromPlayer
-updatePlayerVehicleByControlMode        = 0x8004D2B0;
+updateCameraPosition        = 0x8004D2B0; // was updatePlayerVehicleByControlMode
 // per-frame motion/physics over terrain (sampleTerrainAtNpcPosition + NPC-slot iteration + transform)
-updateEffectObjectMotionOnTerrain       = 0x8004DBD0;
+updateCameraLineOfSight       = 0x8004DBD0; // was updateEffectObjectMotionOnTerrain
 // composes an object's local-to-world transform (mat3x4Multiply)
-applyObjectLocalToWorldTransform        = 0x8004DE54;
+updateFreeFlyCamera        = 0x8004DE54; // was applyObjectLocalToWorldTransform
 // quaternion orientation/steering update (cross/dot/sin, quatFromAxisAngle, rotateVec3ByQuat)
-updateEffectObjectOrientationQuat       = 0x8004E140;
+updateCameraOrientation       = 0x8004E140; // was updateEffectObjectOrientationQuat
 // teardown: destroys an object's NPC slots (3x destroyNpcSlotChain)
-releaseEffectObjectNpcSlots             = 0x8004ED8C;
+switchToPlayerViewCamera             = 0x8004ED8C; // was releaseEffectObjectNpcSlots
 // teardown sibling of releaseEffectObjectNpcSlots
-releaseEffectObjectNpcSlotsVariant      = 0x8004EFAC;
+switchToPlayerAuxCamera      = 0x8004EFAC; // was releaseEffectObjectNpcSlotsVariant
 // frees NPC slots filtered by type id (getNextSlotNpcTypeId + destroyNpcSlotChain)
-destroyEffectObjectTypeNpcSlots         = 0x8004F8DC;
+updateSceneViewCameras         = 0x8004F8DC; // was destroyEffectObjectTypeNpcSlots
 // builds a vec4 from boot-config fields (getBootConfigField12/14)
-computeBootConfigScaledVec4             = 0x8004FBD0;
+setCameraFollowDistances             = 0x8004FBD0; // was computeBootConfigScaledVec4
 // refreshes several audio-listener nodes (5x updateAudioListenerPosFromPlayer); from cinematic
-updateMultiNodeAudioListeners           = 0x8005010C;
+handleCameraViewButtons           = 0x8005010C; // was updateMultiNodeAudioListeners
 // clears an object's vec4 working set each tick
-resetEffectObjectVecQuads               = 0x80050AC8;
+resetPlayerCameras               = 0x80050AC8; // was resetEffectObjectVecQuads
 // core per-object transform/render-piece update; invoked by the behavior dispatcher wrappers
-updateEffectObjectTransformPieces       = 0x8005108C;
+setupPlayerViewCameras       = 0x8005108C; // was updateEffectObjectTransformPieces
 // randomized particle/effect spawn (clearVec4 + rand x3)
-spawnRandomizedEffectBurst              = 0x800514A4;
+startCrashOrbitCamera              = 0x800514A4; // was spawnRandomizedEffectBurst
 // scatter/debris emission with random orientation (rand x12 + quat)
-spawnScatteredDebrisParticles           = 0x80051814;
+startCrashCameraRandomView           = 0x80051814; // was spawnScatteredDebrisParticles
 // render submission for one active object (gated by render flag + active bit, transforms verts)
-submitActiveEffectObjectRender          = 0x800520AC;
+updateNpcTrackCameraEye          = 0x800520AC; // was submitActiveEffectObjectRender
 // per-type object initializer: zero flags, set fn-ptrs, default transform, findFreeNpcSlotByKey
-initEffectObjectDefaults                = 0x80052278;
+startNpcTrackCamera                = 0x80052278; // was initEffectObjectDefaults
 // spawns/positions an effect object at an NPC (rand + getNpcContextByIndex + transform)
-spawnEffectObjectAtNpc                  = 0x80052738;
+placeCameraNearTrackedNpc                  = 0x80052738; // was spawnEffectObjectAtNpc
 // data-driven object init from level data (getLevelDatItemByName + rotation matrices)
-initEffectObjectFromLevelData           = 0x80052A10;
+startLevelDatCamera           = 0x80052A10; // was initEffectObjectFromLevelData
 // tears down an object and its level-data assets
-destroyEffectObjectAndAssets            = 0x80052D4C;
+finishLevelDatCamera            = 0x80052D4C; // was destroyEffectObjectAndAssets
 // clears the object's active bit, frees its NPC slot, dispatches behavior
-deactivateEffectObject                  = 0x80052EC0;
+resetPlayerViewCamerasForCraft                  = 0x80052EC0; // was deactivateEffectObject
 // re-inits camera/render state for the object set (5x setupCameraMatrices); cinematic
-refreshEffectObjectCamerasAndState      = 0x80052F94;
+renderSceneViewSlots      = 0x80052F94; // was refreshEffectObjectCamerasAndState
 // behavior dispatch wrapper: picks an fn-ptr by entity index and forwards
-dispatchEffectObjectBehavior            = 0x800531BC;
+setupPlayerViewCamerasByCraft            = 0x800531BC; // was dispatchEffectObjectBehavior
 // advances an animated-texture frame index and lazy-loads/registers the HMT texture
 updateAnimatedTextureStreaming          = 0x80053F7C;
 
@@ -2476,7 +2476,7 @@ unpackGridVertexBytes               = 0x8004B644;
 buildGridCellMesh                   = 0x8004B930;
 getGridCellFromWorldPos             = 0x8004C2D4;
 buildGridCellMeshNoLabel            = 0x8004CBFC;
-rotateObjectMatrixAboutStoredAxis   = 0x8004D078;
+orbitCameraAroundTarget   = 0x8004D078; // was rotateObjectMatrixAboutStoredAxis
 
 // === batch5: funcs_19 actor/effect, funcs_3 gfx-DL, funcs_14 player-anim
 forwardToNpcGeneratorSpawn             = 0x80077AC0;
@@ -2506,65 +2506,65 @@ emitPresetSparkBurst                   = 0x8007DD94;
 updateWalkerLegStrideAndDust           = 0x8007DF60;
 npcWalkerUpdate                        = 0x8007E154;
 submitOrientedEffectMesh               = 0x8007E360;
-findAndZeroTableSlotMatching           = 0x8000794C;
-clearFourWordTable                     = 0x80007980;
+unregisterSiCallback           = 0x8000794C; // was findAndZeroTableSlotMatching
+clearSiCallbacks                     = 0x80007980; // was clearFourWordTable
 heapFreeListInsert                     = 0x800079A4;
-countDisplayListChunks                 = 0x80007CB8;
+countFreeDLChunkBytes                 = 0x80007CB8; // was countDisplayListChunks
 reclaimDisplayListChunk                = 0x80007CDC;
-allocDLBlockToFillRectList             = 0x80007E5C;
-allocDLBlockToListB                    = 0x80007F1C;
-allocDLBlockToListC                    = 0x80007FDC;
-allocDLBlockToListD                    = 0x8000809C;
-recordDeferredDrawRefVariant           = 0x80008404;
-emitAllocatedDLCommand                 = 0x80008688;
+allocVtxChunk             = 0x80007E5C; // was allocDLBlockToFillRectList
+allocColChunk                    = 0x80007F1C; // was allocDLBlockToListB
+allocFaceRefChunk                    = 0x80007FDC; // was allocDLBlockToListC
+allocPatchChunk                    = 0x8000809C; // was allocDLBlockToListD
+recordDLPatch           = 0x80008404; // was recordDeferredDrawRefVariant
+openVtxLoad                 = 0x80008688; // was emitAllocatedDLCommand
 emitFaceDLCommands                     = 0x8000898C;
-setActiveRenderListPtr                 = 0x80009B48;
-emitColorFillRect                      = 0x80009B58;
+setClearRectList                 = 0x80009B48; // was setActiveRenderListPtr
+emitScreenOverlayFill                      = 0x80009B58; // was emitColorFillRect
 setScreenColorOverlay                  = 0x8000A650;
 disableScreenColorOverlay              = 0x8000A6BC;
-emitCombinerStateAndPatch              = 0x8000BAFC;
+patchFrameBufferCommands              = 0x8000BAFC; // was emitCombinerStateAndPatch
 computeFrameDeltaTime                  = 0x8000BBB0;
 recordDeferredDrawRefA                 = 0x8000C6F0;
 recordDeferredDrawRefB                 = 0x8000C81C;
 recordDeferredDrawRefC                 = 0x8000C93C;
 recordDeferredDrawRefD                 = 0x8000CA68;
-reserveAndEmitDLEntry                  = 0x8000CB88;
-reserveAlignedDLSpace                  = 0x8000CE94;
+openColLoad                  = 0x8000CB88; // was reserveAndEmitDLEntry
+reserveColLoadSlots                  = 0x8000CE94; // was reserveAlignedDLSpace
 emitTexturedFaceGeometry               = 0x8000D9D4;
 transformLightByType                   = 0x8000DCFC;
 selectRenderPresetByIndex              = 0x8000E0BC;
 selectSecondaryPresetByIndex           = 0x8000E0E0;
 emitMaterialTexturedDL                 = 0x8000E104;
 emitMaterialTexturedDLAlt              = 0x8000E800;
-resetSceneLightsAndMaterials           = 0x8000EF04;
-transformSceneLights                   = 0x8000EF88;
+resetFaceBuckets           = 0x8000EF04; // was resetSceneLightsAndMaterials
+sortLitMeshFaces                   = 0x8000EF88; // was transformSceneLights
 bindFaceVerticesToCache                = 0x8000F3F8;
-measurePlayerSlotTextLayout            = 0x80062108;
-startPlayerSlotAnimationChannelExt     = 0x800625C4;
-startPlayerSlotAnimationChannel        = 0x80062854;
-advancePlayerAnimationPhase            = 0x80062B04;
-initPlayerSlotAnimationChannelFull     = 0x80062C7C;
-startPlayerSlotAnimationChannelFlagged = 0x80062EDC;
-startPlayerSlotAnimationChannelLooping = 0x80063070;
-buildPlayerCraftAssetTemplate          = 0x800638C4;
-resolvePlayerAnimChannelKeyValue       = 0x80063A68;
-resetPlayerSlotChannelTransform        = 0x80063BEC;
-resetPlayerSlotAllChannels             = 0x80063C6C;
-setMenuOverlayHeaderCallback           = 0x80063E48;
-setPlayerSlotPointerAndFlag            = 0x80063E98;
-clearPlayerSlotPointerAndFlag          = 0x80063EC0;
-isAnimInstanceActive                   = 0x80063EE4;
-getPlayerAnimChannelEntryByIds         = 0x80063EF0;
-getPlayerAnimChannelEntryReversed      = 0x80063F28;
+layoutFontText            = 0x80062108; // was measurePlayerSlotTextLayout
+createTextCrossFade     = 0x800625C4; // was startPlayerSlotAnimationChannelExt
+crossFadeToText        = 0x80062854; // was startPlayerSlotAnimationChannel
+updateTextCrossFade            = 0x80062B04; // was advancePlayerAnimationPhase
+createTypewriterText     = 0x80062C7C; // was initPlayerSlotAnimationChannelFull
+startTypewriterText = 0x80062EDC; // was startPlayerSlotAnimationChannelFlagged
+updateTypewriterText = 0x80063070; // was startPlayerSlotAnimationChannelLooping
+createBlankGlyphElement          = 0x800638C4; // was buildPlayerCraftAssetTemplate
+getGlyphWidthByTextureId       = 0x80063A68; // was resolvePlayerAnimChannelKeyValue
+clearFontGlyphTables        = 0x80063BEC; // was resetPlayerSlotChannelTransform
+insertFontTextElements             = 0x80063C6C; // was resetPlayerSlotAllChannels
+setTextLineStartCallback           = 0x80063E48; // was setMenuOverlayHeaderCallback
+setFontTabStops            = 0x80063E98; // was setPlayerSlotPointerAndFlag
+clearFontTabStops          = 0x80063EC0; // was clearPlayerSlotPointerAndFlag
+isTextCrossFadeActive                   = 0x80063EE4; // was isAnimInstanceActive
+getCrossFadeCurrentElement         = 0x80063EF0; // was getPlayerAnimChannelEntryByIds
+getCrossFadePreviousElement      = 0x80063F28; // was getPlayerAnimChannelEntryReversed
 identityReturnArg                      = 0x80063F68;
-markStructInitializedOnce              = 0x80063F7C;
-isStructUninitialized                  = 0x80063F9C;
-findCharEntryValueByKey                = 0x80063FB4;
-findCharEntryAltValueByKey             = 0x80064028;
-findCharEntryByteByKey                 = 0x800640E4;
-getPlayerSlotSpanShort                 = 0x800641F0;
-setPlayerSlotEnabledFlag               = 0x80064220;
-invokeMenuOverlayHeaderCallback        = 0x80064248;
+startTypewriterScroll              = 0x80063F7C; // was markStructInitializedOnce
+isTypewriterIdle                  = 0x80063F9C; // was isStructUninitialized
+getGlyphTextureIdS                = 0x80063FB4; // was findCharEntryValueByKey
+getGlyphTextureIdA             = 0x80064028; // was findCharEntryAltValueByKey
+getGlyphWidth                 = 0x800640E4; // was findCharEntryByteByKey
+getFontLineHeight                 = 0x800641F0; // was getPlayerSlotSpanShort
+setFontUseTexturesA               = 0x80064220; // was setPlayerSlotEnabledFlag
+getTextLineStartX        = 0x80064248; // was invokeMenuOverlayHeaderCallback
 
 // === batch6: funcs_37 walkers, funcs_42 cinematic/transition, funcs_9 NPC-slot/terrain
 reinsertNpcIntoSortedFreeList          = 0x8003EC10;
@@ -2829,15 +2829,15 @@ resampleVoiceConstantSamples                 = 0x80092BA8;
 resampleVoiceLutSamplesPacked                = 0x80092E48;
 copyVoiceSamplesS16                          = 0x8009314C;
 copyVoiceSamplesLut                          = 0x800932C4;
-setMaterialFlagByIdInMeshTree                = 0x800595A0;
-releaseSceneObjectMeshTree                   = 0x80059614;
+remapMeshFaceMaterial                = 0x800595A0; // was setMaterialFlagByIdInMeshTree
+releaseMeshInstanceTree                   = 0x80059614; // was releaseSceneObjectMeshTree
 recursivelyReleaseMeshTree                   = 0x80059638;
-findNameTreeEntryIndexByName                 = 0x80059728;
-findNameTreeEntryNodeByName                  = 0x800597CC;
-readFirstNameTreeEntry                       = 0x80059868;
-readFirstNameTreeEntryFromNode               = 0x800598F0;
+findAttachPointByName                 = 0x80059728; // was findNameTreeEntryIndexByName
+getAttachPointEntry                  = 0x800597CC; // was findNameTreeEntryNodeByName
+readFirstAttachPoint                       = 0x80059868; // was readFirstNameTreeEntry
+readNextAttachPoint               = 0x800598F0; // was readFirstNameTreeEntryFromNode
 processMeshTreeExcludingList                 = 0x80059A80;
-computeBillboardFacingVector                 = 0x80059E00;
+computeFrameEulerAngles                 = 0x80059E00; // was computeBillboardFacingVector
 orthonormalizeFrameAndSnapToZero             = 0x80059F70;
 isPointWithinBoundingBox                     = 0x8005A070;
 updateWalkerParticlePositions                = 0x8005A4B4;
@@ -2913,16 +2913,16 @@ getLevelConfigHalfword                       = 0x8006B604;
 getLevelExpansionMemoryBudget                = 0x8006B630;
 getPlayerCraftRecordByIdx                    = 0x8006C918;
 getPlayerRecordTargetBuffer                  = 0x8006C96C;
-buildEffectObjectWorldTransform              = 0x8004F1CC;
-activateSceneNodeAndAudioListener            = 0x80050E28;
-registerSceneNodeAndInvertRotation           = 0x8005321C;
+applyCameraLookAround              = 0x8004F1CC; // was buildEffectObjectWorldTransform
+transitionFromDropCamera            = 0x80050E28; // was activateSceneNodeAndAudioListener
+setViewCameraAndInvertRotation           = 0x8005321C; // was registerSceneNodeAndInvertRotation
 initTransformNodeFromVectors                 = 0x80053288;
 computeAimAnglesFromObjectPositions          = 0x800532F8;
-setupSceneNodeTransitionBetweenNodes         = 0x800533D4;
-requestCinematicNodeEvent                    = 0x8005358C;
+startCameraTransition         = 0x800533D4; // was setupSceneNodeTransitionBetweenNodes
+requestCableCam                    = 0x8005358C; // was requestCinematicNodeEvent
 resetSceneNodeShakeStateArray                = 0x8005360C;
-clearSceneNodeMotionFields                   = 0x8005368C;
-refreshAllSceneNodeInverseTransforms         = 0x80053700;
+clearSceneViewLists                   = 0x8005368C; // was clearSceneNodeMotionFields
+updateCamerasAndViewMatrices         = 0x80053700; // was refreshAllSceneNodeInverseTransforms
 computeAimAnglesFromPoints                   = 0x800537C4;
 allocAndSetupModelInstance                   = 0x80054500;
 randomizeListEntrySpacing                    = 0x80054550;
@@ -2950,9 +2950,9 @@ endSpeechTimingWindow                        = 0x800679C4;
 getSpeechPlaybackElapsedTime                 = 0x800679D0;
 
 // === straggler tail: funcs 14/30/27/10/45/46/36/31/29/19/47/40/37/28 + lvN scripts
-getPlayerSlotAnimChannelCount      = 0x80063F70;
-getPlayerSlotEntryBaseShort        = 0x80064154;
-samplePlayerSlotChannelScaledShort = 0x80064178;
+getTypewriterCursor      = 0x80063F70; // was getPlayerSlotAnimChannelCount
+getFontTextureHeight        = 0x80064154; // was getPlayerSlotEntryBaseShort
+getFontTextHeight = 0x80064178; // was samplePlayerSlotChannelScaledShort
 loadGridCellTilesByDistance        = 0x80046484;
 buildGridCellAdjacencyTable        = 0x80048434;
 lv4_anchorActorsToDatItems         = 0x80103B34;
@@ -2967,15 +2967,15 @@ renderLitTexturedMeshFaces             = 0x8000F624;
 renderUnlitMeshFaces                   = 0x80011C9C;
 renderFlatMeshFaceGroup                = 0x8001108C;
 renderLitMeshFaceGroup                 = 0x80012FD0;
-resetVertexCacheSlot                   = 0x800120DC;
+sortSpriteFaces                   = 0x800120DC; // was resetVertexCacheSlot
 buildOrientedFaceGeometry              = 0x80012408;
-setRenderStateFlagByteOne              = 0x80017AB0;
-setRenderStateFlagByteTwo              = 0x80017AC0;
-setRenderStateFlagByteThree            = 0x80017AD0;
-setViewStateBytesAndFadeScale          = 0x80017AE0;
-setViewStateTripletBytes               = 0x80017B28;
+setClearEnabled              = 0x80017AB0; // was setRenderStateFlagByteOne
+setClearDepth              = 0x80017AC0; // was setRenderStateFlagByteTwo
+setClearColorEnabled            = 0x80017AD0; // was setRenderStateFlagByteThree
+setFogParams          = 0x80017AE0; // was setViewStateBytesAndFadeScale
+setFogColor               = 0x80017B28; // was setViewStateTripletBytes
 resetMaterialPoolWrapper               = 0x80017B58;
-setRenderViewScaleFloat                = 0x80017B78;
+setViewAspectScale                = 0x80017B78; // was setRenderViewScaleFloat
 freeRenderSubsystemResources           = 0x80018650;
 fetchVertexPositionPrimary             = 0x80018714;
 fetchIndexedVertexPosition             = 0x80018778;
@@ -3014,20 +3014,20 @@ slerpQuaternions                       = 0x8001D850;
 popMaterialNodeIntoBucket              = 0x8002230C;
 initTextureMaterialPools               = 0x80022844;
 getTextureDimsBySlot                   = 0x80022998;
-findMatchingTextureRecursive           = 0x80022C00;
+reloadMaterialSlot           = 0x80022C00; // was findMatchingTextureRecursive
 copyTextureDescriptorWithData          = 0x80022E58;
 fillTextureDescriptorNoCopy            = 0x80022F48;
 uploadTextureDescriptorData            = 0x80023274;
-getTextureAttrBySlot                   = 0x80023364;
+getMaterialTlutSlot                   = 0x80023364; // was getTextureAttrBySlot
 unpackTlutToRgbaBytes                  = 0x80023704;
-shiftTlutEntryWithinChunk              = 0x8002384C;
-postViThreadCommand                    = 0x8001A058;
-requestViFeatureChange                 = 0x8001B7B8;
+rotateTlutEntries              = 0x8002384C; // was shiftTlutEntryWithinChunk
+submitAudioTask                    = 0x8001A058; // was postViThreadCommand
+requestViFlagsSet                 = 0x8001B7B8; // was requestViFeatureChange
 clearPendingViChanges                  = 0x8001B7D8;
 applyPendingViChanges                  = 0x8001B7F0;
 selectAndApplyViMode                   = 0x8001BB6C;
 computeFramebufferByteSize             = 0x8001BC48;
-readBufferSwapState                    = 0x8001BCA0;
+getLastFrameTimes                    = 0x8001BCA0; // was readBufferSwapState
 acquireFreeBufferSlot                  = 0x8001C07C;
 atan2Approx                            = 0x8001C5F4;
 floatMatrixToFixed                     = 0x8001C984;
@@ -3047,7 +3047,7 @@ sendServiceMessageAwaitReply           = 0x80007148;
 signalServiceWorkerStop                = 0x8000703C;
 restartServiceWorker                   = 0x8000731C;
 getServiceMessagePayload               = 0x8000736C;
-getLoadedTextureCount                  = 0x80023950;
+getTextureArenaFreeBytes                  = 0x80023950; // was getLoadedTextureCount
 emitMaterialRenderModeDLAlt            = 0x80023B38;
 queueDebugTextGlyph                    = 0x8002450C;
 setDebugTextCursor                     = 0x80024578;
@@ -3064,9 +3064,9 @@ zlibReturnZeroStub                     = 0x800051F8;
 returnNegativeOneStub                  = 0x800052E4;
 returnZeroStubZlib                     = 0x800052EC;
 returnTrueServiceStub                  = 0x80006C20;
-setGfxTaskYieldParams                  = 0x8001C310;
+setGfxUcode                  = 0x8001C310; // was setGfxTaskYieldParams
 missionCleanupNoopHook                 = 0x8006590C;
-getPlayerSlotLookupBase                = 0x80063C18;
+getFontCharToGlyph                = 0x80063C18; // was getPlayerSlotLookupBase
 returnZeroAudioStub                    = 0x80097AC8;
 
 // Fake Function Fixing
@@ -3117,9 +3117,9 @@ fake_func_800186D8 = 0x800186D8; // defined:true type:u32
 
 fake_func_80019808          = 0x80019808; // defined:true type:u32
 // osRecvMesg(mq=0x80138D10, NULL, BLOCK) — frame-sync mq, used by bufferArbiterProducerScanWait + timeSnapshotFiller
-awaitFrameSyncMesgBlock     = 0x80019810;
+lockFbArbiter     = 0x80019810; // was awaitFrameSyncMesgBlock
 // osSendMesg(mq=0x80138D10, NULL, NOBLOCK) — paired sender to awaitFrameSyncMesgBlock
-signalFrameSyncMesgNonblock = 0x8001983C;
+unlockFbArbiter = 0x8001983C; // was signalFrameSyncMesgNonblock
 
 fake_func_80024878 = 0x80024878; // defined:true type:u32
 
@@ -3181,7 +3181,7 @@ fake_func_8005EE64           = 0x8005EE64; // defined:true type:u32
 steerOrientationTowardTarget = 0x8005EE70;
 
 fake_func_800613B8 = 0x800613B8; // defined:true type:u32
-loadCharTextureSet = 0x800613C0;
+loadFont = 0x800613C0; // was loadCharTextureSet
 
 fake_func_80064294 = 0x80064294; // defined:true type:u32
 
@@ -3284,14 +3284,14 @@ gspF3DEXTextStart     = 0x80024A10; // size:0x1FA0 name_end:gspF3DEXTextEnd
 gBootConfig           = 0x80037560; // size:0x50
 // - currently-loaded overlay id (0=in-mission/1=menus/2=cinematic per docs/unsorted_thoughts)
 gCurrentLoadedOverlay = 0x800375B0; // type:u32 size:0x4
-D_main_80037620       = 0x80037620; // type:u32 size:0x4
+gElapsedMillisPrevTime       = 0x80037620; // type:u32 size:0x4 was D_main_80037620
 //- write-only flag; set 1 by func_80003380 in boot init (post-service-registry/DMA), cleared 0 by func_80003390. No readers in recompiled .c — probably polled by HLE/RSP side.
 D_main_80037630       = 0x80037630; // type:s32 size:0x4
 gspTask               = 0x800377C8; // type:OSTask size:0x40
-D_main_80037860       = 0x80037860; // type:u32 size:0x1000
-D_main_800388E0       = 0x800388E0; // type:u32 size:0x200
-D_main_80038AE0       = 0x80038AE0; // type:u32 size:0x200
-D_main_80038CE0       = 0x80038CE0; // type:u8 size:0x01
+gMaterialCombineModes       = 0x80037860; // type:u32 size:0x1000 was D_main_80037860
+materialRenderModes       = 0x800388E0; // type:u32 size:0x200 was D_main_800388E0
+materialRenderModesAlt       = 0x80038AE0; // type:u32 size:0x200 was D_main_80038AE0
+gProfilerBarsEnabled       = 0x80038CE0; // type:u8 size:0x01 was D_main_80038CE0
 gspF3DEXDataStart     = 0x80038D00; // size:0x100 name_end:gspF3DEXDataEnd
 D_main_8003A4C4       = 0x8003A4C4; // type:f32 size:0x4
 D_main_8003A604       = 0x8003A604; // type:f32 size:0x4
@@ -3306,13 +3306,13 @@ D_main_8003ADB4       = 0x8003ADB4; // function_owner:computeBillboardFacingVect
 D_main_8003ADB8       = 0x8003ADB8; // function_owner:orthonormalizeFrameAndSnapToZero
 D_main_8003B2F4       = 0x8003B2F4; // type:f32 size:0x4
 // material_entry    
-D_main_8003B6BC       = 0x8003B6BC; // type:u32 size:0x24
+gFontGlyphMaterialTemplate       = 0x8003B6BC; // type:u32 size:0x24 was D_main_8003B6BC
 // texture_entry    
-D_main_8003B6E4       = 0x8003B6E4; // type:u32 size:0x34
+gFontGlyphTextureTemplate       = 0x8003B6E4; // type:u32 size:0x34 was D_main_8003B6E4
 // material_entry    
-D_main_8003B7C8       = 0x8003B7C8; // type:u32 size:0x24
+gBlankGlyphMaterialTemplate       = 0x8003B7C8; // type:u32 size:0x24 was D_main_8003B7C8
 // texture_entry
-D_main_8003B7F4       = 0x8003B7F4; // type:u32 size:0x34
+gBlankGlyphTextureTemplate       = 0x8003B7F4; // type:u32 size:0x34 was D_main_8003B7F4
 D_main_8003B828       = 0x8003B828; // type:f32 size:0x4
 D_main_8003C2D0       = 0x8003C2D0; // type:f32 size:0x4
 D_main_8003C7C4       = 0x8003C7C4; // type:f32 size:0x4
@@ -3355,7 +3355,7 @@ D_main_8009ED3C = 0x8009ED3C; // type:f32 size:0x1C
 D_main_8009ED60 = 0x8009ED60; // type:f32 size:0x10
 
 // I believe these are related to the various fonts found in the game
-D_main_8009ED90 = 0x8009ED90; // type:s16 size:0x18
+fontIconOffsets = 0x8009ED90; // type:s16 size:0x18 was D_main_8009ED90
 
 D_main_8009EDA8 = 0x8009EDA8; // type:u32 size:0x38
 D_main_8009EDE0 = 0x8009EDE0; // type:u32 size:0x104
@@ -3388,7 +3388,7 @@ D_main_8009FAB4 = 0x8009FAB4; // type:u32 size:0x58
 D_main_8009FB0C = 0x8009FB0C; // type:u32 size:0x104
 
 D_main_8009FC40 = 0x8009FC40; // type:f32 size:0xC
-D_main_8009FCB0 = 0x8009FCB0; // size:0x18
+gUnitCubeEdges = 0x8009FCB0; // size:0x18 was D_main_8009FCB0
 
 voiceIdtoTextIdMap = 0x8009FFE0; // type:u16 size:0x5E8
 
@@ -3507,23 +3507,23 @@ gGamesaveAsset            = 0x801126C0; // size:0x20
 gSaveDataBuffer           = 0x80112724;
 // - save_data_body size = gamesave_asset.save_data_size (0xB0) + 0x18 header = 0xC8
 gSaveDataBodySize         = 0x80112728; // type:u32
-D_main_80112AE0           = 0x80112AE0; // type:OSMesg size:0x04
+gFrameGfxTaskMsg           = 0x80112AE0; // type:OSMesg size:0x04 was D_main_80112AE0
 
 D_main_801128D0      = 0x801128D0; // type:u32
 // - monotonically-increasing unique ID for new service workers (per docs/dma_linked_list)
 gServiceWorkerNextId = 0x801128D4; // type:u32
 // - set but never read (per docs/dma_linked_list)
 D_main_801128D8      = 0x801128D8; // type:u16
-D_main_bss_80128F28  = 0x80128F28; // type:u16 size:0x800
+gDebugTextGlyphs  = 0x80128F28; // type:u16 size:0x800 was D_main_bss_80128F28
 // - framebuffer partition addresses written by partitionFramebufferMemory; s32[9], 0x801163DC..F8 are elements 1-8 (reloc_addrs.txt)
 D_main_bss_801163D8  = 0x801163D8;
-D_main_801132C0      = 0x801132C0; // size:0x1000
-D_main_8011A420      = 0x8011A420; // type:OSMesgQueue size:0x18
-D_main_8011A7E8      = 0x8011A7E8; // type:OSMesgQueue size:0x18
-D_main_8011A8D0      = 0x8011A8D0; // type:OSMesg      size:0x4
+gVtxCacheSlotOfVertex      = 0x801132C0; // size:0x1000 was D_main_801132C0
+gSpSchedMesgQueue      = 0x8011A420; // type:OSMesgQueue size:0x18 was D_main_8011A420
+gDpDoneMesgQueue      = 0x8011A7E8; // type:OSMesgQueue size:0x18 was D_main_8011A7E8
+gSpSchedMesgBuf      = 0x8011A8D0; // type:OSMesg      size:0x4 was D_main_8011A8D0
 
-D_main_80128C80 = 0x80128C80; // type:OSMesg size:0x4
-D_main_80128CE0 = 0x80128CE0; // type:OSMesg size:0x4
+gAudioTaskMsg = 0x80128C80; // type:OSMesg size:0x4 was D_main_80128C80
+gRdpResetTaskMsg = 0x80128CE0; // type:OSMesg size:0x4 was D_main_80128CE0
 
 // - per-mission state struct (D_80130B10_type): numLives, playerRank, secondaryWeapon(+2), secondaryWeaponMax(+3), unk4, completedObjectiveFlags, hiddenObjectiveFlags, numMissionObjectives (per docs/unsorted_thoughts)
 gMissionState              = 0x80130B10; // size:0x28
@@ -3562,7 +3562,7 @@ hobObjectListItems  = 0x80139020; //          size:0x480
 numHobObjectsLoaded = 0x801394A0; // type:u16
 hobObjectHashMap    = 0x801394B0; // type:u16 size:0x32
 // type_size:0x01 count:0x60
-D_main_801394F0     = 0x801394F0; // type:u8  size:0x60
+gMeshInstancePoolFreeList     = 0x801394F0; // type:u8  size:0x60 was D_main_801394F0
 // - per-scene NPC slot pool, u16[0x20]; 0x80139574 is element [10] (reloc_addrs.txt)
 gNpcCategoryHeads = 0x80139560; // was D_main_bss_80139560
 // - default MIDI channel controller records, u8[][134]; the 0x80140A17..95 field references are D_main_bss_80140A10 + n (reloc_addrs.txt)
@@ -3580,7 +3580,7 @@ subtitleSlotsAvailable = 0x80139C72; // type:u8 size:0x01
 
 // Some kind of reference to the next slot in D_80139B80 to use
 D_main_80139C73 = 0x80139C73; // size:0x01
-D_main_8013A498 = 0x8013A498; // type:u8  size:0x80
+gMeshInstanceIdFreeList = 0x8013A498; // type:u8  size:0x80 was D_main_8013A498
 
 gUnlockString = 0x8013A570; // type:u8 size:0x40
 
@@ -3645,3 +3645,243 @@ gMaterialSlots = 0x8011A444; // was D_main_bss_8011A444
 gActiveSubtitle = 0x80139010; // was D_main_bss_80139010
 gVtxCacheStamp = 0x801142C0; // was D_main_bss_801142C0
 cstep = 0x8013ACC0; // was D_main_bss_8013ACC0
+gDefaultMaterialParams = 0x80037640; // was D_main_80037640
+gScreenOverlayFillPending = 0x80037650; // was D_main_80037650
+gFrameInitDisplayList = 0x80037658; // was D_main_80037658
+gRenderPresetModeTable = 0x80037760; // was D_main_80037760
+gSecondaryPresetModeTable = 0x80037770; // was D_main_80037770
+gIdentityFixedMtx = 0x80037780; // was D_main_80037780
+gFrameGfxTaskMsgTask = 0x80112AE4; // was D_main_bss_80112AE4
+gSceneNodeInvScratch = 0x80112AF0; // was D_main_bss_80112AF0
+gCurSceneMesh = 0x80112B20; // was D_main_bss_80112B20
+gCurSceneLight = 0x80112B24; // was D_main_bss_80112B24
+gMeshReleaseQueue = 0x80112B30; // was D_main_bss_80112B30
+gMeshReleaseQueueVtxCol = 0x80112B34; // was D_main_bss_80112B34
+gMeshReleaseQueueFaces = 0x80112B44; // was D_main_bss_80112B44
+gMeshReleaseQueuePatches = 0x80112B48; // was D_main_bss_80112B48
+gMeshReleaseQueueCount = 0x80113230; // was D_main_bss_80113230
+gVtxCacheSlots = 0x80113240; // was D_main_bss_80113240
+gVtxCacheSlotStamps = 0x80113242; // was D_main_bss_80113242
+gVtxCacheClearIndex = 0x801142C2; // was D_main_bss_801142C2
+gClearRectList = 0x801142C4; // was D_main_bss_801142C4
+gCameraInvMtx = 0x801142D0; // was D_main_bss_801142D0
+gLightCacheValidMask = 0x80114300; // was D_main_bss_80114300
+gMaterialBucketClearIndex = 0x80114380; // was D_main_bss_80114380
+gDepthDrawEntryCount = 0x801143A0; // was D_main_bss_801143A0
+gDepthBucketClearIndex = 0x801143A4; // was D_main_bss_801143A4
+gAlphaCompareOn = 0x801143A8; // was D_main_bss_801143A8
+gMaterialNames = 0x801143AC; // was D_main_bss_801143AC
+gVideoThreadStack = 0x801143B0; // was D_main_bss_801143B0
+gDLChunkFreeList = 0x801163B0; // was D_main_bss_801163B0
+gMaterialParamsTable = 0x801163B4; // was D_main_bss_801163B4
+gFaceRefBlock = 0x801163B8; // was D_main_bss_801163B8
+gFaceRefCount = 0x801163BC; // was D_main_bss_801163BC
+gProjZOffset = 0x801163C0; // was D_main_bss_801163C0
+gFrameDLChunkHeads = 0x801163C8; // was D_main_bss_801163C8
+gDLChunkEnd = 0x801163D4; // was D_main_bss_801163D4
+gCurDLChunkHead = 0x801163FC; // was D_main_bss_801163FC
+gOrderedDrawDl = 0x80116400; // was D_main_bss_80116400
+gOrderedDrawMtx = 0x80116404; // was D_main_bss_80116404
+gOrderedDrawNode = 0x80116408; // was D_main_bss_80116408
+gOrderedDrawCount = 0x80128C6C; // was D_main_bss_80128C6C
+gRenderPassCount = 0x80117C00; // was D_main_bss_80117C00
+gDepthDrawEntries = 0x80117C08; // was D_main_bss_80117C08
+gDepthDrawEntryDl = 0x80117C0C; // was D_main_bss_80117C0C
+gDepthDrawEntryMtx = 0x80117C10; // was D_main_bss_80117C10
+gDepthDrawEntryNode = 0x80117C14; // was D_main_bss_80117C14
+gDepthDrawEntryDepthOnly = 0x80117C18; // was D_main_bss_80117C18
+gColLoadCmd = 0x8011A438; // was D_main_bss_8011A438
+gColLoadBuf = 0x8011A43C; // was D_main_bss_8011A43C
+gColLoadCount = 0x8011A440; // was D_main_bss_8011A440
+gVtxLoadCmd = 0x8011A448; // was D_main_bss_8011A448
+gVtxLoad = 0x8011A44C; // was D_main_bss_8011A44C
+gBucketStamp = 0x8011A454; // was D_main_bss_8011A454
+gFrameColChunks = 0x8011A458; // was D_main_bss_8011A458
+gTextDLCount = 0x8011A460; // was D_main_bss_8011A460
+gFrameFaceRefChunks = 0x8011A468; // was D_main_bss_8011A468
+gPassOrderedDrawStart = 0x8011A470; // was D_main_bss_8011A470
+gPassOrderedDrawEnd = 0x8011A472; // was D_main_bss_8011A472
+gPassLateTextStart = 0x8011A474; // was D_main_bss_8011A474
+gPassLateTextEnd = 0x8011A476; // was D_main_bss_8011A476
+gPassEarlyTextStart = 0x8011A478; // was D_main_bss_8011A478
+gPassEarlyTextEnd = 0x8011A47A; // was D_main_bss_8011A47A
+gFramePatchChunks = 0x8011A4A0; // was D_main_bss_8011A4A0
+gTextDlRefCount = 0x8011A4A8; // was D_main_bss_8011A4A8
+gCurColChunkList = 0x8011A4AC; // was D_main_bss_8011A4AC
+gFrameVtxChunks = 0x8011A4B0; // was D_main_bss_8011A4B0
+gCurFaceRefChunkList = 0x8011A4B8; // was D_main_bss_8011A4B8
+gCurPatchChunkList = 0x8011A4BC; // was D_main_bss_8011A4BC
+gFrameDLStart = 0x8011A4C0; // was D_main_bss_8011A4C0
+gCurVtxChunkList = 0x8011A4C4; // was D_main_bss_8011A4C4
+gFarPlane = 0x8011A4C8; // was D_main_bss_8011A4C8
+gTextDLs = 0x8011A4D0; // was D_main_bss_8011A4D0
+gTextDlRefs = 0x8011A5D0; // was D_main_bss_8011A5D0
+gTextDlRefDls = 0x8011A5D4; // was D_main_bss_8011A5D4
+gProjZScale = 0x8011A7D4; // was D_main_bss_8011A7D4
+gCurDLChunkTail = 0x8011A7DC; // was D_main_bss_8011A7DC
+gFrameDLChunkTails = 0x8011A7E0; // was D_main_bss_8011A7E0
+gGfxTaskDoneMesgQueue = 0x8011A818; // was D_main_bss_8011A818
+gScreenWidth = 0x8011A838; // was D_main_bss_8011A838
+gScreenHeight = 0x8011A83C; // was D_main_bss_8011A83C
+gViewAspectScale = 0x8011A840; // was D_main_bss_8011A840
+gDisplayFullHeight = 0x8011A844; // was D_main_bss_8011A844
+gFramebufferBpp = 0x8011A848; // was D_main_bss_8011A848
+gDepthBuffer = 0x8011A84C; // was D_main_bss_8011A84C
+gRenderPresetModeBits = 0x8011A858; // was D_main_bss_8011A858
+gSecondaryPresetModeBits = 0x8011A85C; // was D_main_bss_8011A85C
+gViInterlaceFlag = 0x8011A863; // was D_main_bss_8011A863
+gFieldRenderFlag = 0x8011A864; // was D_main_bss_8011A864
+gViDitherFilterFlag = 0x8011A866; // was D_main_bss_8011A866
+gViDivotFlag = 0x8011A867; // was D_main_bss_8011A867
+gViGammaFlag = 0x8011A868; // was D_main_bss_8011A868
+gClearColorR = 0x8011A86C; // was D_main_bss_8011A86C
+gClearColorG = 0x8011A86D; // was D_main_bss_8011A86D
+gClearColorB = 0x8011A86E; // was D_main_bss_8011A86E
+gBucketClearsPerFrame = 0x8011A8BC; // was D_main_bss_8011A8BC
+gFrameMtxBuffers = 0x8011A8C0; // was D_main_bss_8011A8C0
+gFrameMtxBuffer1 = 0x8011A8C4; // was D_main_bss_8011A8C4
+gNearPlane = 0x8011A8CC; // was D_main_bss_8011A8CC
+gTimeSnapshotPrevTime = 0x8011A8F0; // was D_main_bss_8011A8F0
+gTimeSnapshotCount = 0x8011A8F4; // was D_main_bss_8011A8F4
+gTimeSnapshotSums = 0x8011A8F8; // was D_main_bss_8011A8F8
+gPrevFrameRetraceTime = 0x8011A900; // was D_main_bss_8011A900
+gFrameRetraceDelta = 0x8011A904; // was D_main_bss_8011A904
+gCurMaterialRenderMode = 0x8011A908; // was D_main_bss_8011A908
+gViewportX0 = 0x8011A90A; // was D_main_bss_8011A90A
+gViewportY0 = 0x8011A90C; // was D_main_bss_8011A90C
+gViewportX1 = 0x8011A90E; // was D_main_bss_8011A90E
+gViewportY1 = 0x8011A910; // was D_main_bss_8011A910
+gCpuFrameTime = 0x8011A914; // was D_main_bss_8011A914
+gDpBufBusyTime = 0x8011A920; // was D_main_bss_8011A920
+gPrimDepth = 0x8011D088; // was D_main_bss_8011D088
+gDLPatchBlock = 0x8011D090; // was D_main_bss_8011D090
+gDLPatchCount = 0x8011D094; // was D_main_bss_8011D094
+gRenderPassBuckets = 0x8011D498; // was D_main_bss_8011D498
+gRenderPassTextBuckets = 0x8011D598; // was D_main_bss_8011D598
+gDpTmemBusyTime = 0x8011DC4C; // was D_main_bss_8011DC4C
+gDpPipeBusyTime = 0x8011DC54; // was D_main_bss_8011DC54
+gMtxBufferHead = 0x8011DC5C; // was D_main_bss_8011DC5C
+gLastRetraceTime = 0x80128ED8; // was D_main_bss_80128ED8
+gDpDoneTime = 0x80128EDC; // was D_main_bss_80128EDC
+gRspGfxTime = 0x80128EE0; // was D_main_bss_80128EE0
+gFieldScissorCmdCount = 0x8010D59C; // was D_main_bss_8010D59C
+gFieldScissorCmds = 0x8010DF50; // was D_main_bss_8010DF50
+gMeshCommitCount = 0x8010DFD4; // was D_main_bss_8010DFD4
+gColorImageCmdCount = 0x8010DFD6; // was D_main_bss_8010DFD6
+gColorImageCmds = 0x8010E010; // was D_main_bss_8010E010
+gMeshCommitQueue = 0x8010E090; // was D_main_bss_8010E090
+gMaterialBuckets = 0x8010E8A8; // was D_main_bss_8010E8A8
+gDepthBucketHeads = 0x8010E8B0; // was D_main_bss_8010E8B0
+gDepthBucketStamps = 0x8010F8B0; // was D_main_bss_8010F8B0
+gTextureSlotCount = 0x80128EF0; // was D_main_bss_80128EF0
+gTextureTlutSlotCount = 0x80128F04; // was D_main_bss_80128F04
+gTextureTluts = 0x80128EFC; // was D_main_bss_80128EFC
+gMaterialPool = 0x80128EF4; // was D_main_bss_80128EF4
+gMaterialPoolFreeList = 0x80128EF8; // was D_main_bss_80128EF8
+gTextureMaterialLists = 0x80128F00; // was D_main_bss_80128F00
+gTextureArenaStart = 0x8011A850; // was D_main_bss_8011A850
+gTextureArenaEnd = 0x8011A854; // was D_main_bss_8011A854
+gTextureArenaNext = 0x8011A7D8; // was D_main_bss_8011A7D8
+gTlutArenaLow = 0x8011A7D0; // was D_main_bss_8011A7D0
+gDebugTextEnabled = 0x80128F20; // was D_main_bss_80128F20
+gDebugFontMaterial = 0x80128F22; // was D_main_bss_80128F22
+gDebugTextGlyphCount = 0x8012BF28; // was D_main_bss_8012BF28
+gDebugTextCursorX = 0x8012BF2A; // was D_main_bss_8012BF2A
+gDebugTextCursorY = 0x8012BF2C; // was D_main_bss_8012BF2C
+gFrameCounter = 0x8013889C; // was D_main_bss_8013889C
+gDefaultMeshLodDistances = 0x8009ECB0; // was D_main_8009ECB0
+hobObjectListTailNextIndex = 0x80139494; // was D_main_bss_80139494
+gVisibilityBucketEvenCount = 0x801394E2; // was D_main_bss_801394E2
+gVisibilityBucketOddCount = 0x801394E4; // was D_main_bss_801394E4
+gMeshInstancePool = 0x801394E8; // was D_main_bss_801394E8
+gMeshInstancePoolFreeCount = 0x80139550; // was D_main_bss_80139550
+gMeshInstancePoolUsedCount = 0x80139554; // was D_main_bss_80139554
+gMeshInstanceIdFreeTop = 0x8013A490; // was D_main_bss_8013A490
+gUnitCubeCorners = 0x8009FC50; // was D_main_8009FC50
+gModelAnimSlotNodeCounts = 0x8013A994; // was D_main_bss_8013A994
+gModelAnimSlotHeaders = 0x8013A998; // was D_main_bss_8013A998
+gModelAnimSlotChannels = 0x8013A99C; // was D_main_bss_8013A99C
+gModelAnimSlotActiveFlags = 0x8013A9A0; // was D_main_bss_8013A9A0
+gModelAnimSlotOwnsBuffer = 0x8013A9A1; // was D_main_bss_8013A9A1
+gModelAnimFlattenCursor = 0x8013AC10; // was D_main_bss_8013AC10
+gDefaultViewport = 0x8009DEE0; // was D_main_8009DEE0
+craftCameraDefTables = 0x8009EB98; // was D_main_8009EB98
+gCableCamActive = 0x8009EBBC; // was D_main_8009EBBC
+gCableCamItemName = 0x8009EBC0; // was D_main_8009EBC0
+gNpcTrackCameraTarget = 0x8009EBC4; // was D_main_8009EBC4
+gIdentityMat4x3 = 0x8009EC14; // was D_main_8009EC14
+gNpcTrackCameraEyeMtx = 0x80137A80; // was D_main_bss_80137A80
+gUseActiveViewSlot = 0x80138260; // was D_main_bss_80138260
+gPlayerViewCameras = 0x80138268; // was D_main_bss_80138268
+gPlayerCloseViewCameras = 0x80138360; // was D_main_bss_80138360
+gActiveViewSlot = 0x80138894; // was D_main_bss_80138894
+gPlayerAuxCameras = 0x80138930; // was D_main_bss_80138930
+gCrashCameras = 0x80138A28; // was D_main_bss_80138A28
+gLevelDatCameras = 0x80138B20; // was D_main_bss_80138B20
+gNpcTrackCameras = 0x80138C18; // was D_main_bss_80138C18
+gGfxUcodeText = 0x800377C0; // was D_main_800377C0
+gGfxUcodeData = 0x800377C4; // was D_main_800377C4
+gRetraceWaitActive = 0x80037808; // was D_main_80037808
+viModeIndexLan1 = 0x8003780C; // was D_main_8003780C
+viModeIndexLpn1 = 0x80037810; // was D_main_80037810
+viModeIndexLan2 = 0x80037814; // was D_main_80037814
+viModeIndexLpn2 = 0x80037818; // was D_main_80037818
+viModeIndexHaf1 = 0x8003781C; // was D_main_8003781C
+viModeIndexHpf1 = 0x80037820; // was D_main_80037820
+viModeIndexHan1 = 0x80037824; // was D_main_80037824
+viModeIndexHpn1 = 0x80037828; // was D_main_80037828
+viModeIndexHpf2 = 0x8003782C; // was D_main_8003782C
+viModeIndexHpn2 = 0x80037830; // was D_main_80037830
+gGfxTaskDoneMesgBuf = 0x80114384; // was D_main_bss_80114384
+gViRetraceMesgQueue = 0x80114388; // was D_main_bss_80114388
+gDpEventMesgQueue = 0x8011A408; // was D_main_bss_8011A408
+gViRetraceMesgBuf = 0x8011A4CC; // was D_main_bss_8011A4CC
+gAudioTaskDoneMesgQueue = 0x8011A800; // was D_main_bss_8011A800
+gDpEventMesgBuf = 0x8011A830; // was D_main_bss_8011A830
+gVideoFlags = 0x8011A860; // was D_main_bss_8011A860
+gPostSwapFlags = 0x8011A8C8; // was D_main_bss_8011A8C8
+dpInterruptThreadStack = 0x8011C928; // was D_main_bss_8011C928
+gViRetraceThread = 0x8011CD28; // was D_main_bss_8011CD28
+gDpInterruptThread = 0x8011CED8; // was D_main_bss_8011CED8
+gSpTaskSchedThread = 0x8011DA98; // was D_main_bss_8011DA98
+gDpDoneMesgBuf = 0x8011DC64; // was D_main_bss_8011DC64
+gAudioTaskDoneMesgBuf = 0x80128C68; // was D_main_bss_80128C68
+gSpTaskDoneMsg = 0x80128C70; // was D_main_bss_80128C70
+gGfxTaskRspStartTime = 0x80128C78; // was D_main_bss_80128C78
+gAudioTaskMsgTask = 0x80128C84; // was D_main_bss_80128C84
+gCurrentViMode = 0x80128C90; // was D_main_bss_80128C90
+gRdpResetTaskMsgTask = 0x80128CE4; // was D_main_bss_80128CE4
+gRetraceWaitMesgQueue = 0x80128CF0; // was D_main_bss_80128CF0
+gRetraceWaitMesgBuf = 0x80128D08; // was D_main_bss_80128D08
+gFbArbiterLockMesgQueue = 0x80128D10; // was D_main_bss_80128D10
+gFbArbiterLockMesgBuf = 0x80128D28; // was D_main_bss_80128D28
+gViCurrentField = 0x80128D2C; // was D_main_bss_80128D2C
+gGfxTaskDpStartTime = 0x80128D30; // was D_main_bss_80128D30
+gGfxTaskDpTime = 0x80128D34; // was D_main_bss_80128D34
+gCurGfxTask = 0x80128D38; // was D_main_bss_80128D38
+gQueuedGfxTask = 0x80128D3C; // was D_main_bss_80128D3C
+gPendingAudioTask = 0x80128D40; // was D_main_bss_80128D40
+gGfxTaskRunning = 0x80128D44; // was D_main_bss_80128D44
+gViModes = 0x80128D50; // was D_main_bss_80128D50
+gPendingViSetFlags = 0x80128E90; // was D_main_bss_80128E90
+gPendingViClearFlags = 0x80128E94; // was D_main_bss_80128E94
+gFrameTimestamp = 0x80128F10; // was D_main_bss_80128F10
+strFontGlyphTexName = 0x8003B6E0; // was D_main_8003B6E0
+strEmptyText = 0x8003B764; // was D_main_8003B764
+strBlankGlyphTexName = 0x8003B7EC; // was D_main_8003B7EC
+fontIconTextureNames = 0x8009ED70; // was D_main_8009ED70
+fontIconAdvances = 0x8009ED88; // was D_main_8009ED88
+gFonts = 0x8009FC10; // was D_main_8009FC10
+gTextLayoutFlags = 0x80139960; // was D_main_bss_80139960
+gTextAlignWidth = 0x80139962; // was D_main_bss_80139962
+gTextWrapWidth = 0x80139964; // was D_main_bss_80139964
+gTextLineStartCallback = 0x80139968; // was D_main_bss_80139968
+gFontIconTextureIdsS = 0x80139970; // was D_main_bss_80139970
+gFontIconTextureIdsA = 0x80139980; // was D_main_bss_80139980
+quatNextAxis = 0x80037840; // was D_main_80037840
+gCachedFovDegrees = 0x80037844; // was D_main_80037844
+gCachedFovCotangent = 0x80037848; // was D_main_80037848
+gUnitDiagonalVec3 = 0x8003784C; // was D_main_8003784C
+gAnimationPhasePoolCount = 0x80137C80; // was D_main_bss_80137C80
+gAnimationPhasePool = 0x80137C84; // was D_main_bss_80137C84
+gTextureAnimSlots = 0x80137C90; // was D_main_bss_80137C90

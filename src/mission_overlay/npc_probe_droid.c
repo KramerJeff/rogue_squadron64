@@ -188,7 +188,7 @@ void updateProbeDroidHopState(Probe *o, f32 dt) {
             sp20[1] = 0.0f;
             sp20[2] = o->fwd[2];
             normalize_vector(sp20);
-            ang = -sinfApprox(vec3Dot(sp20, sp10)) * 57.29578f;
+            ang = -asinfApprox(vec3Dot(sp20, sp10)) * 57.29578f;
             lim = fabsfAsm(ang);
             if (dt * 15.0f < lim) {
                 ang = ang < 0.0f ? dt * -15.0f : dt * 15.0f;
@@ -272,9 +272,9 @@ void updateProbeDroidHopState(Probe *o, f32 dt) {
 
 extern void *rs_malloc(u32, u16);
 
-void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
+void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 struct UnkRenderCtx;
-struct D_main_bss_801394E8_type;
+struct MeshInstance;
 extern u16 D_main_bss_80139562;
 extern u8 D_mission_overlay_8010A600[];
 
@@ -309,9 +309,9 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         probe = rs_malloc(0x11C, 0);
         *(Probe **)(arg0 + 4) = probe;
         probe->rec = arg2;
-        probe->mesh = (u8 *)walkMeshdef0List("probe_droid");
+        probe->mesh = (u8 *)instantiateHobObjectByName("probe_droid");
         *(u8 **)(probe->mesh + 4) = D_mission_overlay_8010A600;
-        composeEulerRotationXYZ((f32 (*)[3])probe, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
+        setFrameFromEulerAngles((f32 (*)[3])probe, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
         probe->pos = *(ProbeVec3 *)(arg2 + 0x10);
         probe->vel.v[0] = probe->vel.v[1] = probe->vel.v[2] = 0.0001f;
         probe->scale = *(f32 *)(arg2 + 0x28);
@@ -321,7 +321,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         if (*(f32 *)(arg2 + 0x30) > probe->scale) {
             probe->scale = *(f32 *)(arg2 + 0x30);
         }
-        mat34CrossRowsAndCopyPos(probe->mesh + 0x28, probe, probe->scale);
+        buildMat34FromFrame(probe->mesh + 0x28, probe, probe->scale);
         *(Probe **)(arg0 + 8) = probe;
         *(u8 **)(arg0 + 0xC) = probe->mesh;
         {
@@ -393,7 +393,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         initActorRenderDescriptorIfUninit(probe->obj, probe->state >= 2, probe->rec, 0, probe->rec + 0x70);
         walkDatTreeAndCollectSubtypes(probe->tree, probe->mesh);
         clearPendingAndDestroyChildNpc(&probe->obj);
-        releaseMeshAsset(probe->mesh);
+        releaseMeshInstance(probe->mesh);
         return 1;
     case 3:
         dt = *(f32 *)arg2;
@@ -495,7 +495,7 @@ s32 npcProbeDriod(u8 *arg0, u16 action, u8 *arg2) {
         m4 = arg2; /* the separate copies of arg2 in cases 4 and 6 are needed to match */
         sp28.v = probe->pos;
         probe->pos.v[1] += (probe->hopHeight - 0.5f) * -0.08f;
-        if (selectMeshLodAndSubmitForRender((struct UnkRenderCtx *)*(s32 *)arg2, (struct D_main_bss_801394E8_type *)probe->mesh, (f32 (*)[3])probe, *(f32 *)(probe->rec + 0x28), 0.02f) != 0 && probe->tree[0] != 0xFF) {
+        if (selectMeshLodAndSubmitForRender((struct UnkRenderCtx *)*(s32 *)arg2, (struct MeshInstance *)probe->mesh, (f32 (*)[3])probe, *(f32 *)(probe->rec + 0x28), 0.02f) != 0 && probe->tree[0] != 0xFF) {
             walkDatTreeAndVisitChildren(probe->tree, probe->mesh, arg2);
         }
         probe->pos = sp28.v;

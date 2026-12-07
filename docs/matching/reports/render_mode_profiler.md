@@ -12,11 +12,11 @@ File is pinned to gcc 2.7.2 (-O2). `check_func.py src/main/render_mode_profiler.
   `symbol_files/main_overlay.txt` (and `080E0.c/.h`, `vi_mode_timing.c`, which call it explicitly), then enable the draft.
 
 ## Changes and tricks
-- `D_main_800388E0` / `D_main_80038AE0` are now `struct RenderModes { u32 c0, c1; }` (8-byte entries, same bytes as
+- `materialRenderModes` / `materialRenderModesAlt` are now `struct RenderModes { u32 c0, c1; }` (8-byte entries, same bytes as
   before). The old u16 pairs could not give the target's per-word `lui at; addu at,at,idx; lw` loads.
 - Display list pushes use `g = dl++;` in BOTH branches of the cycle-type `if/else` (a single `g = dl` before the
   `if` puts `dl` in a3). The final entry uses its own `g2 = dl++` in the first function and plain `dl` in the Alt.
-- `mask = ~(0x2000 & -(D_main_bss_801143A8 != 0))` matched where the equivalent `-(x == 0) | ~0x2000` did not
+- `mask = ~(0x2000 & -(gAlphaCompareOn != 0))` matched where the equivalent `-(x == 0) | ~0x2000` did not
   (constant ends up in `s2` instead of `v1`).
 - The `D_main_bss_8011A861` test is a `switch` in the first function and `t = D; if (t < 3) { if (t != 0) ... }`
   with an `s32 t` in the Alt (a `u8` compare gives `sltiu`, the target has `slti`).

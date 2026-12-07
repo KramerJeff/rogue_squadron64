@@ -1,3 +1,9 @@
+// Fonts and text: gFonts holds the 12 font descriptors (struct Font, include/font.h). loadFont loads a
+// font's glyph sheets and registers one texture per glyph ('A' and/or 'S' material sets); loadFontIcons loads the six
+// icon glyphs (char codes 1..6). layoutFontText lays a string out into one of a font's text slots (ui
+// elements), with the wrap / align settings of setTextLayout. On top of that: AnimPhaseState cross-fades
+// two slots (createTextCrossFade / crossFadeToText / updateTextCrossFade) and
+// AnimChannelFull is a typewriter text (createTypewriterText / ...Flagged / ...Looping).
 #include "common.h"
 
 #include "PR/os.h"
@@ -12,46 +18,46 @@
 #include "main/font_and_player_anim.h"
 #include "main/lookup_tables_asset_load.h"
 
-s8  D_main_bss_80139960;
+s8  gTextLayoutFlags;
 u8  bss_pad0_61FC0;
-s16 D_main_bss_80139962;
-s16 D_main_bss_80139964;
+s16 gTextAlignWidth;
+s16 gTextWrapWidth;
 u16 bss_pad1_61FC0;
-s16 (*D_main_bss_80139968)(s16);
-u16 D_main_bss_80139970[6];
-u16 D_main_bss_80139980[6];
+s16 (*gTextLineStartCallback)(s16);
+u16 gFontIconTextureIdsS[6];
+u16 gFontIconTextureIdsA[6];
 
 int sprintf(char *, const char *, ...);
-extern struct material_entry D_main_8003B6BC;
-extern struct texture_entry D_main_8003B6E4;
+extern struct material_entry gFontGlyphMaterialTemplate;
+extern struct texture_entry gFontGlyphTextureTemplate;
 
-static inline void buildCharLookupTable(u8 arg0) {
-    struct someFontThing *font;
+static inline void buildCharLookupTable(u8 fontId) {
+    struct Font *font;
     u32 c;
     u32 i;
-    u8 v;
+    u8 glyph;
 
-    font = D_main_8009FC10[arg0];
-    font->unk020 = rs_malloc(0x100, 0);
+    font = gFonts[fontId];
+    font->charToGlyph = rs_malloc(0x100, 0);
     for (c = 0; c < 0x100; c++) {
-        v = 0xFF;
+        glyph = 0xFF;
         if (c - 1 < 6) {
-            v = 0;
+            glyph = 0;
         } else {
             for (i = 0; i < font->symbolCount; i++) {
                 if (font->symbolList[i] == c) {
-                    v = i;
+                    glyph = i;
                     break;
                 }
             }
         }
-        font->unk020[c] = v;
+        font->charToGlyph[c] = glyph;
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B410);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strR);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B414);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strTm);
 
 INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strMGold);
 
@@ -63,331 +69,331 @@ INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strYellowBnt);
 
 INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strItalic35);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B450);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strItalic35Chars);
 
 INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strNormal10);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B494);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strNormal10Chars);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B4DC);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strNormal11Chars);
 
 INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strStarwars50);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B520);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strStarwars50Chars);
 
 INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strSubtitle8);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B594);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strSubtitleChars);
 
 INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strSubtitle20);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B5E0);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strSubtitle20Chars);
 
 INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strHatten13);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B624);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strHatten13Chars);
 
 INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strCredits);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B664);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strCreditsChars);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B6BC);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", gFontGlyphMaterialTemplate);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B6E0);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strFontGlyphTexName);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B6E4);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", gFontGlyphTextureTemplate);
 
-void loadCharTextureSet(u32 arg0, u16 arg1, u16 arg2, u16 arg3) {
-    char sp18[0x40];
+void loadFont(u32 uiList, u16 fontId, u16 slotCount, u16 maxGlyphs) {
+    char path[0x40];
     struct material_entry mat;
     struct texture_entry tex;
-    void *bufs[8];
+    void *mipBufs[8];
     char suffix[8];
-    u8 n;
+    u8 mipCount;
     s32 size;
-    struct someFontThing *font;
+    struct Font *font;
     u32 i;
     u32 k;
     u32 div;
     void *handle;
-    u16 w;
-    u16 r;
-    struct ui_element_mk2 *e;
+    u16 width;
+    u16 row;
+    struct ui_element_mk2 *elem;
 
-    n = 0;
-    mat = D_main_8003B6BC;
-    tex = D_main_8003B6E4;
-    font = D_main_8009FC10[arg1];
-    buildCharLookupTable(arg1);
-    font->unk028 = rs_malloc(font->symbolCount * 2, 0);
-    font->unk024 = rs_malloc(font->symbolCount * 2, 0);
+    mipCount = 0;
+    mat = gFontGlyphMaterialTemplate;
+    tex = gFontGlyphTextureTemplate;
+    font = gFonts[fontId];
+    buildCharLookupTable(fontId);
+    font->glyphTextureIdsS = rs_malloc(font->symbolCount * 2, 0);
+    font->glyphTextureIdsA = rs_malloc(font->symbolCount * 2, 0);
     for (i = 0; i < 8; i++) {
-        bufs[i] = NULL;
+        mipBufs[i] = NULL;
     }
-    for (i = 0; i < font->unk01D; i++) {
+    for (i = 0; i < font->mipLevelCount; i++) {
         suffix[0] = 0;
         if (i != 0) {
             sprintf(suffix, "_mm%ld", i);
         }
-        sprintf(sp18, "fonts/%s%s", font->fontName, suffix);
-        size = get_asset_size_extra(-1, sp18);
+        sprintf(path, "fonts/%s%s", font->fontName, suffix);
+        size = get_asset_size_extra(-1, path);
         if (size == -1) {
             break;
         }
         if (size == 0) {
             break;
         }
-        bufs[i] = rs_malloc(size, 0);
-        handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, sp18, 0);
-        setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, bufs[i]);
+        mipBufs[i] = rs_malloc(size, 0);
+        handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
+        setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, mipBufs[i]);
         teardownAssetDma(gMainLoopWorkerId, handle);
-        n = i + 1;
+        mipCount = i + 1;
     }
-    tex.transparency_color.r = ((struct partial_image_header *)bufs[0])->transparency_color.r;
-    tex.transparency_color.g = ((struct partial_image_header *)bufs[0])->transparency_color.g;
-    tex.transparency_color.b = ((struct partial_image_header *)bufs[0])->transparency_color.b;
-    tex.height = font->unk006;
-    tex.texture_name_offset[0] = font->unk0F8;
-    mat.material_name[0] = font->unk0F8;
+    tex.transparency_color.r = ((struct partial_image_header *)mipBufs[0])->transparency_color.r;
+    tex.transparency_color.g = ((struct partial_image_header *)mipBufs[0])->transparency_color.g;
+    tex.transparency_color.b = ((struct partial_image_header *)mipBufs[0])->transparency_color.b;
+    tex.height = font->textureHeight;
+    tex.texture_name_offset[0] = font->materialPrefix;
+    mat.material_name[0] = font->materialPrefix;
     for (i = 0; i < font->symbolCount; i++) {
         mat.material_name[1] = font->symbolList[i];
         tex.texture_name_offset[1] = font->symbolList[i];
-        for (k = 0; k < n; k++) {
+        for (k = 0; k < mipCount; k++) {
             div = 1U << k;
-            tex.pixel_offsets[k] = (u8 *)bufs[k] + sizeof(struct partial_image_header) +
-                (((((u16)font->unk002 / div) + 1) >> 1) * (u16)font->unk004 / div) * i;
+            tex.pixel_offsets[k] = (u8 *)mipBufs[k] + sizeof(struct partial_image_header) +
+                (((((u16)font->glyphWidth / div) + 1) >> 1) * (u16)font->glyphHeight / div) * i;
         }
-        if (n == 1 && arg1 != 3) {
-            w = font->unk018[i];
-            if (arg1 == 0 || arg1 == 5) {
-                w += 3;
-                if ((u16)font->unk002 < w) {
-                    w = font->unk002;
+        if (mipCount == 1 && fontId != 3) {
+            width = font->glyphWidths[i];
+            if (fontId == 0 || fontId == 5) {
+                width += 3;
+                if ((u16)font->glyphWidth < width) {
+                    width = font->glyphWidth;
                 }
             }
-            w = (w + 1) & 0xFFFE;
-            for (r = 0; r < (u16)font->unk006; r++) {
-                zmemcpy((u8 *)tex.pixel_offsets[0] + (r * w) / 2, (u8 *)tex.pixel_offsets[0] + (r * (u16)font->unk002) / 2, w / 2);
+            width = (width + 1) & 0xFFFE;
+            for (row = 0; row < (u16)font->textureHeight; row++) {
+                zmemcpy((u8 *)tex.pixel_offsets[0] + (row * width) / 2, (u8 *)tex.pixel_offsets[0] + (row * (u16)font->glyphWidth) / 2, width / 2);
             }
-            tex.width = w;
+            tex.width = width;
         } else {
-            tex.width = font->unk002;
+            tex.width = font->glyphWidth;
         }
-        tex.one = n;
-        if (font->unk01F == 1) {
+        tex.one = mipCount;
+        if (font->makeTexturesS == 1) {
             mat.material_name[2] = 'S';
             tex.texture_name_offset[2] = 'S';
             tex.flags_type = 0x4004;
-            font->unk028[i] = registerHmtTextureInTable(&mat, &tex, 0);
+            font->glyphTextureIdsS[i] = registerHmtTextureInTable(&mat, &tex, 0);
         } else {
-            font->unk028[i] = 0xFFFF;
+            font->glyphTextureIdsS[i] = 0xFFFF;
         }
-        if (font->unk01E == 1) {
+        if (font->makeTexturesA == 1) {
             mat.material_name[2] = 'A';
             tex.texture_name_offset[2] = 'A';
             tex.flags_type = 0x2004;
-            font->unk024[i] = registerHmtTextureInTable(&mat, &tex, 0);
+            font->glyphTextureIdsA[i] = registerHmtTextureInTable(&mat, &tex, 0);
         } else {
-            font->unk024[i] = 0xFFFF;
+            font->glyphTextureIdsA[i] = 0xFFFF;
         }
     }
     for (i = 0; i < 8; i++) {
-        if (bufs[i] != NULL) {
-            rs_free(bufs[i]);
-            bufs[i] = NULL;
+        if (mipBufs[i] != NULL) {
+            rs_free(mipBufs[i]);
+            mipBufs[i] = NULL;
         }
     }
     for (i = 0; i < 0x14; i++) {
-        font->unk084[i] = 1;
-        font->unk034[i] = NULL;
+        font->slotUsesSetS[i] = 1;
+        font->slots[i] = NULL;
     }
-    for (i = 0; i < arg2; i++) {
-        font->unk034[i] = rs_malloc(sizeof(struct ui_element), 0);
+    for (i = 0; i < slotCount; i++) {
+        font->slots[i] = rs_malloc(sizeof(struct ui_element), 0);
     }
-    for (i = 0; i < arg2; i++) {
-        e = font->unk034[i];
-        rs_memset((u8 *)e, 0, sizeof(struct ui_element));
-        e->unknown0A = 1;
-        e->texture_count = 1;
-        e->width_scale = 1.0f;
-        e->height_scale = 1.0f;
-        e->flags = 0x12;
-        e->rgba.r = 0xFF;
-        e->rgba.g = 0xFF;
-        e->rgba.b = 0xFF;
-        e->rgba.a = 0xFF;
+    for (i = 0; i < slotCount; i++) {
+        elem = font->slots[i];
+        rs_memset((u8 *)elem, 0, sizeof(struct ui_element));
+        elem->unknown0A = 1;
+        elem->texture_count = 1;
+        elem->width_scale = 1.0f;
+        elem->height_scale = 1.0f;
+        elem->flags = 0x12;
+        elem->rgba.r = 0xFF;
+        elem->rgba.g = 0xFF;
+        elem->rgba.b = 0xFF;
+        elem->rgba.a = 0xFF;
     }
-    font->unk02C = arg2;
-    font->unk030 = 0;
-    font->unk0F4 = (struct some_ui_list_root *)arg0;
-    font->unk0FC = NULL;
-    *(u16 *)&font->unk0E8 = arg3;
-    font->unk0EC = rs_malloc((arg3 * sizeof(struct xy_offset)) * arg2, 0);
-    font->unk0F0 = rs_malloc((arg3 * sizeof(u16)) * arg2, 0);
-    font->unk102 = font->unk01F;
+    font->slotCount = slotCount;
+    font->usedSlotMask = 0;
+    font->uiList = (struct some_ui_list_root *)uiList;
+    font->tabStops = NULL;
+    *(u16 *)&font->maxGlyphs = maxGlyphs;
+    font->glyphPosPool = rs_malloc((maxGlyphs * sizeof(struct xy_offset)) * slotCount, 0);
+    font->glyphIdPool = rs_malloc((maxGlyphs * sizeof(u16)) * slotCount, 0);
+    font->useSetS = font->makeTexturesS;
 }
 
-extern char *D_main_8009ED70[];
-extern char D_main_8003B6E0[]; /* "___" */
+extern char *fontIconTextureNames[];
+extern char strFontGlyphTexName[]; /* "___" */
 
-void loadFontAsset(u8 arg0) {
-    char sp10[0x40];
-    struct material_entry sp50;
-    struct texture_entry sp78;
-    u32 var_s2;
-    struct partial_image_header *temp_v0;
+void loadFontIcons(u8 alphaOnly) {
+    char path[0x40];
+    struct material_entry mat;
+    struct texture_entry tex;
+    u32 i;
+    struct partial_image_header *image;
 
-    sp50 = D_main_8003B6BC;
-    rs_memset((u8 *)&sp78, 0U, 0x34U);
-    sp78.texture_name_offset = D_main_8003B6E0;
-    sp78.one = 1;
-    for (var_s2 = 0; var_s2 < 6; var_s2++) {
-        sprintf(sp10, "fonts/%s", D_main_8009ED70[var_s2]);
-        temp_v0 = load_asset(sp10);
-        sp78.transparency_color.r = temp_v0->transparency_color.r;
-        sp78.transparency_color.g = temp_v0->transparency_color.g;
-        sp78.transparency_color.b = temp_v0->transparency_color.b;
-        sp78.width = temp_v0->image_pixel_width;
-        sp78.height = temp_v0->image_pixel_height;
-        sp78.texture_name_offset[0] = 'X';
-        sp78.texture_name_offset[1] = '0' + var_s2;
-        sp50.material_name[0] = 'X';
-        sp50.material_name[1] = '0' + var_s2;
-        sp50.material_name[2] = 'A';
-        sp78.pixel_offsets[0] = (u8 *)temp_v0 + sizeof(struct partial_image_header);
-        sp78.texture_name_offset[2] = 'A';
-        sp78.flags_type = 0x8002;
-        D_main_bss_80139980[var_s2] = registerHmtTextureInTable(&sp50, &sp78, 0U);
-        if (arg0 == 0) {
-            sp50.material_name[2] = 'S';
-            sp78.texture_name_offset[2] = 'S';
-            sp78.flags_type = 0x4002;
-            D_main_bss_80139970[var_s2] = registerHmtTextureInTable(&sp50, &sp78, 0U);
+    mat = gFontGlyphMaterialTemplate;
+    rs_memset((u8 *)&tex, 0U, 0x34U);
+    tex.texture_name_offset = strFontGlyphTexName;
+    tex.one = 1;
+    for (i = 0; i < 6; i++) {
+        sprintf(path, "fonts/%s", fontIconTextureNames[i]);
+        image = load_asset(path);
+        tex.transparency_color.r = image->transparency_color.r;
+        tex.transparency_color.g = image->transparency_color.g;
+        tex.transparency_color.b = image->transparency_color.b;
+        tex.width = image->image_pixel_width;
+        tex.height = image->image_pixel_height;
+        tex.texture_name_offset[0] = 'X';
+        tex.texture_name_offset[1] = '0' + i;
+        mat.material_name[0] = 'X';
+        mat.material_name[1] = '0' + i;
+        mat.material_name[2] = 'A';
+        tex.pixel_offsets[0] = (u8 *)image + sizeof(struct partial_image_header);
+        tex.texture_name_offset[2] = 'A';
+        tex.flags_type = 0x8002;
+        gFontIconTextureIdsA[i] = registerHmtTextureInTable(&mat, &tex, 0U);
+        if (alphaOnly == 0) {
+            mat.material_name[2] = 'S';
+            tex.texture_name_offset[2] = 'S';
+            tex.flags_type = 0x4002;
+            gFontIconTextureIdsS[i] = registerHmtTextureInTable(&mat, &tex, 0U);
         } else {
-            D_main_bss_80139970[var_s2] = D_main_bss_80139980[var_s2];
+            gFontIconTextureIdsS[i] = gFontIconTextureIdsA[i];
         }
-        rs_free(temp_v0);
+        rs_free(image);
     }
 }
 
-void activateAnimationKeyframe(u16 arg0, u16 arg1, u8 arg2) {
-    u32 temp_s0;
-    u32 var_a0;
-    u32 var_t2;
-    struct ui_element_mk2 *temp_a1;
-    struct someFontThing *temp_s1;
+void setFontTextAlpha(u16 fontId, u16 slot, u8 alpha) {
+    u32 visible;
+    u32 j;
+    u32 i;
+    struct ui_element_mk2 *elem;
+    struct Font *font;
 
-    temp_s1 = D_main_8009FC10[arg0];
-    if (temp_s1->unk030 & (1 << arg1)) {
-        if ((arg2 == 0xFF) && (temp_s1->unk01F == 0)) {
-            arg2 = 0xFE;
+    font = gFonts[fontId];
+    if (font->usedSlotMask & (1 << slot)) {
+        if ((alpha == 0xFF) && (font->makeTexturesS == 0)) {
+            alpha = 0xFE;
         }
-        temp_a1 = getPlayerSlotFieldAt34(arg0, arg1);
-        if (arg2 == 0xFF) {
-            if (temp_s1->unk084[arg1] == 0) {
-                for (var_t2 = 0; var_t2 < temp_a1->texture_count; var_t2++) {
-                    for (var_a0 = 0; var_a0 < temp_s1->symbolCount; var_a0++) {
-                        if (temp_a1->texture_id_pointer[var_t2] == temp_s1->unk024[var_a0]) {
-                            temp_a1->texture_id_pointer[var_t2] = temp_s1->unk028[var_a0];
+        elem = getFontTextElement(fontId, slot);
+        if (alpha == 0xFF) {
+            if (font->slotUsesSetS[slot] == 0) {
+                for (i = 0; i < elem->texture_count; i++) {
+                    for (j = 0; j < font->symbolCount; j++) {
+                        if (elem->texture_id_pointer[i] == font->glyphTextureIdsA[j]) {
+                            elem->texture_id_pointer[i] = font->glyphTextureIdsS[j];
                             break;
                         }
                     }
-                    for (var_a0 = 0; var_a0 < 6; var_a0++) {
-                        if (temp_a1->texture_id_pointer[var_t2] == D_main_bss_80139980[var_a0]) {
-                            temp_a1->texture_id_pointer[var_t2] = D_main_bss_80139970[var_a0];
+                    for (j = 0; j < 6; j++) {
+                        if (elem->texture_id_pointer[i] == gFontIconTextureIdsA[j]) {
+                            elem->texture_id_pointer[i] = gFontIconTextureIdsS[j];
                             break;
                         }
                     }
                 }
-                temp_s1->unk084[arg1] = 1;
+                font->slotUsesSetS[slot] = 1;
             }
-            temp_a1->flags &= ~1;
+            elem->flags &= ~1;
         } else {
-            if (temp_s1->unk084[arg1] != 0) {
-                for (var_t2 = 0; var_t2 < temp_a1->texture_count; var_t2++) {
-                    for (var_a0 = 0; var_a0 < temp_s1->symbolCount; var_a0++) {
-                        if (temp_a1->texture_id_pointer[var_t2] == temp_s1->unk028[var_a0]) {
-                            temp_a1->texture_id_pointer[var_t2] = temp_s1->unk024[var_a0];
+            if (font->slotUsesSetS[slot] != 0) {
+                for (i = 0; i < elem->texture_count; i++) {
+                    for (j = 0; j < font->symbolCount; j++) {
+                        if (elem->texture_id_pointer[i] == font->glyphTextureIdsS[j]) {
+                            elem->texture_id_pointer[i] = font->glyphTextureIdsA[j];
                             break;
                         }
                     }
-                    for (var_a0 = 0; var_a0 < 6; var_a0++) {
-                        if (temp_a1->texture_id_pointer[var_t2] == D_main_bss_80139970[var_a0]) {
-                            temp_a1->texture_id_pointer[var_t2] = D_main_bss_80139980[var_a0];
+                    for (j = 0; j < 6; j++) {
+                        if (elem->texture_id_pointer[i] == gFontIconTextureIdsS[j]) {
+                            elem->texture_id_pointer[i] = gFontIconTextureIdsA[j];
                             break;
                         }
                     }
                 }
-                temp_s1->unk084[arg1] = 0;
+                font->slotUsesSetS[slot] = 0;
             }
-            temp_a1->flags |= 1;
+            elem->flags |= 1;
         }
-        temp_a1->rgba.a = arg2;
-        if (temp_s1->unk0F4 != NULL) {
-            temp_s0 = 0;
-            if (temp_a1->rgba.a) {
-                temp_s0 = temp_a1->texture_count > 0;
+        elem->rgba.a = alpha;
+        if (font->uiList != NULL) {
+            visible = 0;
+            if (elem->rgba.a) {
+                visible = elem->texture_count > 0;
             }
-            setLookupEntryField5ByKey(temp_s1->unk0F4, temp_a1, temp_s0);
+            setLookupEntryField5ByKey(font->uiList, elem, visible);
         }
     }
 }
 
-f32 samplePlayerAnimChannel(u16 arg0, u16 arg1, f32 arg2) {
-    s16 temp_a0;
-    s16 var_s2;
-    s16 var_s3;
-    s16 var_s4;
+f32 scaleFontTextAboutCenter(u16 fontId, u16 slot, f32 scale) {
+    s16 right;
+    s16 i;
+    s16 maxX;
+    s16 minX;
     f32 midx;
     f32 midy;
-    f32 temp_ft1;
-    struct someFontThing *temp_s6;
-    struct ui_element_mk2 *temp_s1;
+    f32 shrink;
+    struct Font *font;
+    struct ui_element_mk2 *elem;
 
-    var_s4 = 0x2710;
-    temp_s6 = D_main_8009FC10[arg0];
-    var_s3 = -0x2710;
-    temp_s1 = temp_s6->unk034[arg1];
-    for (var_s2 = 0; var_s2 < temp_s1->texture_count; var_s2++) {
-        temp_a0 = temp_s1->xy_offset_pointer[var_s2].x + resolvePlayerAnimChannelKeyValue(arg0, temp_s1->texture_id_pointer[var_s2]);
-        if (temp_a0 > var_s3) {
-            var_s3 = temp_a0;
+    minX = 0x2710;
+    font = gFonts[fontId];
+    maxX = -0x2710;
+    elem = font->slots[slot];
+    for (i = 0; i < elem->texture_count; i++) {
+        right = elem->xy_offset_pointer[i].x + getGlyphWidthByTextureId(fontId, elem->texture_id_pointer[i]);
+        if (right > maxX) {
+            maxX = right;
         }
-        if (temp_s1->xy_offset_pointer[var_s2].x < var_s4) {
-            var_s4 = temp_s1->xy_offset_pointer[var_s2].x;
+        if (elem->xy_offset_pointer[i].x < minX) {
+            minX = elem->xy_offset_pointer[i].x;
         }
     }
-    midx = (var_s3 - var_s4) * 0.5f;
-    temp_ft1 = 1.0f - arg2;
-    midy = temp_ft1 * (f32)((temp_s1->xy_offset_pointer[temp_s1->texture_count - 1].y + (u16)temp_s6->unk006) - temp_s1->xy_offset_pointer[0].y);
-    temp_s1->width_scale = arg2;
-    temp_s1->height_scale = arg2;
-    temp_s1->xpos = temp_s6->unk098[arg1].x + (temp_ft1 * ((var_s3 - var_s4) * 0.5f + var_s4));
-    temp_s1->ypos = temp_s6->unk098[arg1].y + midy * 0.5f;
+    midx = (maxX - minX) * 0.5f;
+    shrink = 1.0f - scale;
+    midy = shrink * (f32)((elem->xy_offset_pointer[elem->texture_count - 1].y + (u16)font->textureHeight) - elem->xy_offset_pointer[0].y);
+    elem->width_scale = scale;
+    elem->height_scale = scale;
+    elem->xpos = font->slotPos[slot].x + (shrink * ((maxX - minX) * 0.5f + minX));
+    elem->ypos = font->slotPos[slot].y + midy * 0.5f;
     return midy * 0.5f;
 }
 
-extern s8 D_main_8009ED88[];
-extern struct xy_offset D_main_8009ED90[];
+extern s8 fontIconAdvances[];
+extern struct xy_offset fontIconOffsets[];
 
-/* Printable-glyph path of measurePlayerSlotTextLayout, inlined there. */
-static inline void placeFontGlyph(struct someFontThing *font, u16 *ids, struct xy_offset *pos, s16 x, s16 y, s32 c) {
+/* Printable-glyph path of layoutFontText, inlined there. */
+static inline void placeFontGlyph(struct Font *font, u16 *ids, struct xy_offset *pos, s16 x, s16 y, s32 c) {
     u16 *tbl;
 
-    tbl = (font->unk102 != 0) ? font->unk028 : font->unk024;
+    tbl = (font->useSetS != 0) ? font->glyphTextureIdsS : font->glyphTextureIdsA;
     *ids++ = tbl[c];
     pos->x = x;
     pos->y = y;
 }
 
-static inline s32 glyphAdvance(struct someFontThing *font, s32 x, u8 c) {
-    s32 w = ((*(u8 *)&font->unk014 != 0) ? (u16)font->unk002 : (c + font->unk018)[0]) + font->unk008;
+static inline s32 glyphAdvance(struct Font *font, s32 x, u8 c) {
+    s32 w = ((*(u8 *)&font->unk014 != 0) ? (u16)font->glyphWidth : (c + font->glyphWidths)[0]) + font->glyphSpacing;
 
     return x + w;
 }
 
-void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2, char *arg3, s16 arg4, s16 arg5) {
-    struct someFontThing *font;
+void layoutFontText(u16 fontId, struct ui_element_mk2 *elem, u16 maxGlyphs, char *text, s16 elemX, s16 elemY) {
+    struct Font *font;
     struct xy_offset *pos;
     u32 count;
     u16 *ids;
@@ -408,11 +414,11 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
     tab = 0;
     y = 0;
     count = 0;
-    font = D_main_8009FC10[arg0];
-    idsBase = arg1->texture_id_pointer;
-    posBase = arg1->xy_offset_pointer;
-    x = invokeMenuOverlayHeaderCallback(0);
-    str = arg3;
+    font = gFonts[fontId];
+    idsBase = elem->texture_id_pointer;
+    posBase = elem->xy_offset_pointer;
+    x = getTextLineStartX(0);
+    str = text;
     ids = idsBase;
     pos = posBase;
     while (1) {
@@ -421,29 +427,29 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
             case 0:
                 goto end;
             case ' ':
-                x += (s8)font->unk01C + (font->unk002 + font->unk008);
+                x += (s8)font->spaceExtra + (font->glyphWidth + font->glyphSpacing);
                 continue;
             case '\t':
-                if (font->unk0FC != NULL) {
-                    x = ((s16 *)font->unk0FC)[tab];
-                    if (tab < *(s16 *)&font->unk100 - 1) {
+                if (font->tabStops != NULL) {
+                    x = ((s16 *)font->tabStops)[tab];
+                    if (tab < *(s16 *)&font->tabStopCount - 1) {
                         tab++;
                     }
                 }
                 continue;
             case '~':
                 y++;
-                x = invokeMenuOverlayHeaderCallback(y);
+                x = getTextLineStartX(y);
                 tab = 0;
                 continue;
             case '\n':
                 tab = 0;
-                y += font->unk004 + font->unk00A;
-                x = invokeMenuOverlayHeaderCallback(y);
+                y += font->glyphHeight + font->lineSpacing;
+                x = getTextLineStartX(y);
                 continue;
         }
         if (c >= 0x20) {
-            c = font->unk020[c];
+            c = font->charToGlyph[c];
             g = c;
             if (g == 0xFF) {
                 goto advance;
@@ -452,22 +458,22 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
             x = glyphAdvance(font, x, c);
         } else if (c >= 7) {
         advance:
-            x += font->unk002 + font->unk008;
+            x += font->glyphWidth + font->glyphSpacing;
             continue;
         } else {
-            *ids = D_main_bss_80139970[c - 1];
-            pos->x = x + D_main_8009ED90[c - 1].x;
-            pos->y = y + D_main_8009ED90[c - 1].y;
-            x += D_main_8009ED88[c - 1] + font->unk008;
+            *ids = gFontIconTextureIdsS[c - 1];
+            pos->x = x + fontIconOffsets[c - 1].x;
+            pos->y = y + fontIconOffsets[c - 1].y;
+            x += fontIconAdvances[c - 1] + font->glyphSpacing;
         }
         pos++;
         ids++;
         count++;
-        if ((D_main_bss_80139960 & 4) && x > D_main_bss_80139964) {
+        if ((gTextLayoutFlags & 4) && x > gTextWrapWidth) {
             while (1) {
                 str--;
                 c = *str;
-                if (font->unk020[c] != 0xFF) {
+                if (font->charToGlyph[c] != 0xFF) {
                     pos--;
                     ids--;
                     count--;
@@ -480,197 +486,200 @@ void measurePlayerSlotTextLayout(u16 arg0, struct ui_element_mk2 *arg1, u16 arg2
         }
     }
 end:
-    arg1->texture_count = count;
-    arg1->xpos = arg4;
-    arg1->ypos = arg5;
-    if (D_main_bss_80139960 & 0x12) {
+    elem->texture_count = count;
+    elem->xpos = elemX;
+    elem->ypos = elemY;
+    if (gTextLayoutFlags & 0x12) {
         for (i = 0; i < count; i = j) {
             for (j = i; j < count;) {
                 if (j++ < count - 1 && posBase[j].x <= posBase[j - 1].x) {
                     break;
                 }
             }
-            w = posBase[j - 1].x + resolvePlayerAnimChannelKeyValue(arg0, idsBase[j - 1]);
+            w = posBase[j - 1].x + getGlyphWidthByTextureId(fontId, idsBase[j - 1]);
             for (k = i; k < j; k++) {
-                d = D_main_bss_80139962 - w;
-                posBase[k].x += (D_main_bss_80139960 & 2) ? d / 2 : d;
+                d = gTextAlignWidth - w;
+                posBase[k].x += (gTextLayoutFlags & 2) ? d / 2 : d;
             }
         }
     }
 }
 
-void measurePlayerSlotTextLayout(u16,struct ui_element_mk2 *, u16, char *, s16, s16);
+void layoutFontText(u16 fontId, struct ui_element_mk2 *elem, u16 maxGlyphs, char *text, s16 elemX, s16 elemY);
 
-/* Body of setPlayerSlotAnimationFlag, which is defined later but inlined into the
-   startPlayerSlotAnimationChannel* functions. */
-static inline struct ui_element_mk2 *setPlayerSlotAnimationFlagInline(u16 arg0, char *arg1, u16 arg2, s16 arg3, s16 arg4) {
-    struct someFontThing *temp_s0;
-    struct ui_element_mk2 *temp_s1;
+/* Body of setFontText, which is defined later but inlined into the
+   crossFadeToText* functions. */
+static inline struct ui_element_mk2 *setPlayerSlotAnimationFlagInline(u16 fontId, char *text, u16 slot, s16 x, s16 y) {
+    struct Font *font;
+    struct ui_element_mk2 *elem;
 
-    temp_s0 = D_main_8009FC10[arg0];
-    temp_s0->unk030 |= 1 << arg2;
-    temp_s0->unk084[arg2] = temp_s0->unk01F;
-    temp_s1 = temp_s0->unk034[arg2];
-    temp_s1->xy_offset_pointer = (struct xy_offset *)temp_s0->unk0EC + *(u16 *)&temp_s0->unk0E8 * arg2;
-    temp_s1->texture_id_pointer = (u16 *)temp_s0->unk0F0 + *(u16 *)&temp_s0->unk0E8 * arg2;
-    measurePlayerSlotTextLayout(arg0, temp_s1, *(u16 *)&temp_s0->unk0E8, arg1, arg3, arg4);
-    if (temp_s0->unk0F4 != NULL) {
-        setLookupEntryField5ByKey(temp_s0->unk0F4, temp_s0->unk034[arg2], temp_s1->texture_count != 0);
+    font = gFonts[fontId];
+    font->usedSlotMask |= 1 << slot;
+    font->slotUsesSetS[slot] = font->makeTexturesS;
+    elem = font->slots[slot];
+    elem->xy_offset_pointer = (struct xy_offset *)font->glyphPosPool + *(u16 *)&font->maxGlyphs * slot;
+    elem->texture_id_pointer = (u16 *)font->glyphIdPool + *(u16 *)&font->maxGlyphs * slot;
+    layoutFontText(fontId, elem, *(u16 *)&font->maxGlyphs, text, x, y);
+    if (font->uiList != NULL) {
+        setLookupEntryField5ByKey(font->uiList, font->slots[slot], elem->texture_count != 0);
     }
-    if (temp_s0->unk01F == 0) {
-        temp_s1->flags |= 1;
+    if (font->makeTexturesS == 0) {
+        elem->flags |= 1;
     }
-    temp_s0->unk098[arg2].x = arg3;
-    temp_s0->unk098[arg2].y = arg4;
-    return temp_s0->unk034[arg2];
+    font->slotPos[slot].x = x;
+    font->slotPos[slot].y = y;
+    return font->slots[slot];
 }
 
-/* 0x18-byte two-channel cross-fade state (startPlayerSlotAnimationChannelExt) */
+/* 0x18-byte cross-fade between two text slots of one font (createTextCrossFade): the new text goes into
+   slot + shownOffset, the previous one into the other slot, and fadeLevel moves from one to the other. */
 struct AnimPhaseState {
-    u8 unk0;
-    s8 unk1;
+    u8 shownOffset;                    /* 0x00 0 or 1: which of the two slots holds the current text */
+    s8 fadeDir;                        /* 0x01 +1 / -1 while fading, 0 when done */
     u8 pad2[2];
-    f32 unk4;
-    u8 unk8;
-    u8 unk9;
-    u16 unkA;
-    u16 unkC;
-    u8 unkE;
+    f32 fadeLevel;                     /* 0x04 0..255: alpha of slot + 1 (slot gets 255 - fadeLevel) */
+    u8 fontId;                         /* 0x08 index into gFonts */
+    u8 slot;                           /* 0x09 first of the two text slots */
+    u16 x;                             /* 0x0A */
+    u16 y;                             /* 0x0C */
+    u8 fadeSpeed;                      /* 0x0E fade step per 1/30 s */
     u8 padF;
-    char *unk10;
-    struct some_ui_list_root *unk14;
+    char *text;                        /* 0x10 the current text */
+    struct some_ui_list_root *uiList;  /* 0x14 the font's ui list */
 };
 
-/* 0x458-byte animated channel (initPlayerSlotAnimationChannelFull) */
+/* 0x458-byte typewriter text (createTypewriterText): reveals a text slot glyph by glyph, draws the last
+   trailGlyphs glyphs again scaled (elem, at trailOffsets) and a cursor cell after the last one; in scrolling mode
+   it removes the first line every 0.05 s. */
 struct AnimChannelFull {
-    struct ui_element elem;            /* 0x000 */
-    f32 unk30;                         /* 0x030 reveal / scroll timer */
-    f32 unk34;                         /* 0x034 cursor blink timer */
-    f32 unk38;                         /* 0x038 scale */
-    u8 unk3C;                          /* 0x03C font slot */
-    u8 unk3D;                          /* 0x03D channel */
-    u16 unk3E;                         /* 0x03E glyphs revealed */
-    u16 unk40;                         /* 0x040 */
-    u16 unk42;                         /* 0x042 */
-    s16 unk44;                         /* 0x044 glyph count */
-    u8 unk46;                          /* 0x046 glyphs per second */
-    u8 unk47;                          /* 0x047 */
-    u8 unk48;                          /* 0x048 alpha */
+    struct ui_element elem;            /* 0x000 the scaled trailing glyphs */
+    f32 revealTimer;                   /* 0x030 seconds since the reveal (or the last scroll step) began */
+    f32 trailTimer;                    /* 0x034 after the full reveal: drops one trailing glyph every 1/30 s */
+    f32 scale;                         /* 0x038 scale of the trailing glyphs */
+    u8 fontId;                         /* 0x03C index into gFonts */
+    u8 slot;                           /* 0x03D text slot of that font */
+    u16 revealed;                      /* 0x03E glyphs revealed */
+    u16 x;                             /* 0x040 */
+    u16 y;                             /* 0x042 */
+    s16 glyphCount;                    /* 0x044 glyphs in the text */
+    u8 glyphsPerSecond;                /* 0x046 reveal speed */
+    u8 trailGlyphs;                    /* 0x047 number of trailing glyphs drawn scaled */
+    u8 trailAlpha;                     /* 0x048 their alpha */
     u8 pad49;                          /* 0x049 */
-    struct xy_offset unk4A[256];       /* 0x04A */
+    struct xy_offset trailOffsets[256]; /* 0x04A */
     u8 pad44A[2];                      /* 0x44A */
-    struct ui_element_mk2 *unk44C;     /* 0x44C */
-    struct some_ui_list_root *unk450;  /* 0x450 */
-    u8 unk454;                         /* 0x454 */
-    u8 unk455;                         /* 0x455 */
-    u8 unk456;                         /* 0x456 */
+    struct ui_element_mk2 *cursor;     /* 0x44C blank cell drawn after the last glyph */
+    struct some_ui_list_root *uiList;  /* 0x450 the font's ui list */
+    u8 scrolling;                      /* 0x454 line-scroll mode (startTypewriterScroll) */
+    u8 doneReported;                   /* 0x455 the "fully revealed" result (2) was returned once */
+    u8 active;                         /* 0x456 revealing or showing the trailing glyphs */
 };
 
 
-struct AnimPhaseState *startPlayerSlotAnimationChannelExt(u16 arg0, char *arg1, u16 arg2, u16 arg3, s16 arg4, s16 arg5) {
-    struct someFontThing *temp_s2;
-    struct AnimPhaseState *temp_v0;
+struct AnimPhaseState *createTextCrossFade(u16 fontId, char *text, u16 fadeSpeed, u16 slot, s16 x, s16 y) {
+    struct Font *font;
+    struct AnimPhaseState *fade;
 
-    temp_s2 = D_main_8009FC10[arg0];
-    setPlayerSlotAnimationFlagInline(arg0, arg1, arg3, arg4, arg5);
-    setPlayerSlotAnimationFlagInline(arg0, arg1, arg3 + 1, arg4, arg5);
-    temp_v0 = rs_malloc(sizeof(struct AnimPhaseState), 0);
-    temp_v0->unk0 = 0;
-    temp_v0->unk1 = 0;
-    temp_v0->unk4 = 0;
-    temp_v0->unk8 = arg0;
-    temp_v0->unk9 = arg3;
-    temp_v0->unkA = arg4;
-    temp_v0->unkC = arg5;
-    temp_v0->unkE = arg2;
-    temp_v0->unk10 = arg1;
-    temp_v0->unk14 = temp_s2->unk0F4;
-    advancePlayerAnimationPhase(temp_v0, 1.0f, 0.0f);
-    return temp_v0;
+    font = gFonts[fontId];
+    setPlayerSlotAnimationFlagInline(fontId, text, slot, x, y);
+    setPlayerSlotAnimationFlagInline(fontId, text, slot + 1, x, y);
+    fade = rs_malloc(sizeof(struct AnimPhaseState), 0);
+    fade->shownOffset = 0;
+    fade->fadeDir = 0;
+    fade->fadeLevel = 0;
+    fade->fontId = fontId;
+    fade->slot = slot;
+    fade->x = x;
+    fade->y = y;
+    fade->fadeSpeed = fadeSpeed;
+    fade->text = text;
+    fade->uiList = font->uiList;
+    updateTextCrossFade(fade, 1.0f, 0.0f);
+    return fade;
 }
 
-u8 startPlayerSlotAnimationChannel(struct AnimPhaseState *arg0, char *arg1) {
-    arg0->unk0 = 1 - arg0->unk0;
-    setPlayerSlotAnimationFlagInline(arg0->unk8, arg1, arg0->unk0 + arg0->unk9, arg0->unkA, arg0->unkC);
-    setPlayerSlotAnimationFlagInline(arg0->unk8, arg0->unk10, arg0->unk9 - (arg0->unk0 - 1), arg0->unkA, arg0->unkC);
-    if (arg0->unk1 != 0) {
-        arg0->unk4 = (arg0->unk1 != -1) ? 255.0f : 0.0f;
+u8 crossFadeToText(struct AnimPhaseState *fade, char *text) {
+    fade->shownOffset = 1 - fade->shownOffset;
+    setPlayerSlotAnimationFlagInline(fade->fontId, text, fade->shownOffset + fade->slot, fade->x, fade->y);
+    setPlayerSlotAnimationFlagInline(fade->fontId, fade->text, fade->slot - (fade->shownOffset - 1), fade->x, fade->y);
+    if (fade->fadeDir != 0) {
+        fade->fadeLevel = (fade->fadeDir != -1) ? 255.0f : 0.0f;
     }
-    arg0->unk1 = (arg0->unk4 == 255.0f) ? -1 : 1;
-    arg0->unk10 = arg1;
-    return arg0->unk0 + arg0->unk9;
+    fade->fadeDir = (fade->fadeLevel == 255.0f) ? -1 : 1;
+    fade->text = text;
+    return fade->shownOffset + fade->slot;
 }
 
 
-void advancePlayerAnimationPhase(struct AnimPhaseState *arg0, f32 arg1, f32 arg2) {
-    if (arg0->unk1 != 0) {
-        arg0->unk4 += (f32)(arg0->unk1 * arg0->unkE) * arg2 * 30.0f;
-        if (arg0->unk4 < 0.0f || 255.0f < arg0->unk4) {
-            arg0->unk1 = 0;
-            if (arg0->unk4 < 0.0f) {
-                arg0->unk4 = 0.0f;
+void updateTextCrossFade(struct AnimPhaseState *fade, f32 alphaScale, f32 dt) {
+    if (fade->fadeDir != 0) {
+        fade->fadeLevel += (f32)(fade->fadeDir * fade->fadeSpeed) * dt * 30.0f;
+        if (fade->fadeLevel < 0.0f || 255.0f < fade->fadeLevel) {
+            fade->fadeDir = 0;
+            if (fade->fadeLevel < 0.0f) {
+                fade->fadeLevel = 0.0f;
             }
-            if (255.0f < arg0->unk4) {
-                arg0->unk4 = 255.0f;
+            if (255.0f < fade->fadeLevel) {
+                fade->fadeLevel = 255.0f;
             }
         }
     }
-    activateAnimationKeyframe(arg0->unk8, arg0->unk9, arg1 * (255.0f - arg0->unk4));
-    activateAnimationKeyframe(arg0->unk8, arg0->unk9 + 1, arg1 * arg0->unk4);
+    setFontTextAlpha(fade->fontId, fade->slot, alphaScale * (255.0f - fade->fadeLevel));
+    setFontTextAlpha(fade->fontId, fade->slot + 1, alphaScale * fade->fadeLevel);
 }
 
-extern char D_main_8003B764[]; /* "" */
+extern char strEmptyText[]; /* "" */
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B764);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strEmptyText);
 
-struct AnimChannelFull *initPlayerSlotAnimationChannelFull(u16 arg0, s8 arg1, u16 arg2, s16 arg3, s16 arg4, u8 arg5, f32 arg6) {
-    struct someFontThing *temp_s7;
-    struct AnimChannelFull *temp_v0;
+struct AnimChannelFull *createTypewriterText(u16 fontId, s8 glyphsPerSecond, u16 slot, s16 x, s16 y, u8 alpha, f32 scale) {
+    struct Font *font;
+    struct AnimChannelFull *tw;
 
-    temp_s7 = D_main_8009FC10[arg0];
-    temp_v0 = rs_malloc(sizeof(struct AnimChannelFull), 0);
-    rs_memset((u8 *)temp_v0, 0, sizeof(struct AnimChannelFull));
-    temp_v0->unk3C = arg0;
-    temp_v0->unk3D = arg2;
-    temp_v0->unk40 = arg3;
-    temp_v0->unk46 = arg1;
-    temp_v0->unk42 = arg4;
-    temp_v0->unk48 = arg5;
-    temp_v0->unk38 = arg6;
-    temp_v0->unk450 = temp_s7->unk0F4;
-    temp_v0->unk44C = buildPlayerCraftAssetTemplate(temp_s7->unk002, temp_s7->unk006);
-    temp_v0->unk44C->rgba.a = 0;
-    temp_v0->elem.flags = 0x12;
-    temp_v0->elem.texture_count = 1;
-    temp_v0->elem.unknown0A = 1;
-    temp_v0->elem.width_scale = 1.0f;
-    temp_v0->elem.height_scale = 1.0f;
-    if (temp_s7->unk01F == 0) {
-        temp_v0->elem.flags |= 1;
+    font = gFonts[fontId];
+    tw = rs_malloc(sizeof(struct AnimChannelFull), 0);
+    rs_memset((u8 *)tw, 0, sizeof(struct AnimChannelFull));
+    tw->fontId = fontId;
+    tw->slot = slot;
+    tw->x = x;
+    tw->glyphsPerSecond = glyphsPerSecond;
+    tw->y = y;
+    tw->trailAlpha = alpha;
+    tw->scale = scale;
+    tw->uiList = font->uiList;
+    tw->cursor = createBlankGlyphElement(font->glyphWidth, font->textureHeight);
+    tw->cursor->rgba.a = 0;
+    tw->elem.flags = 0x12;
+    tw->elem.texture_count = 1;
+    tw->elem.unknown0A = 1;
+    tw->elem.width_scale = 1.0f;
+    tw->elem.height_scale = 1.0f;
+    if (font->makeTexturesS == 0) {
+        tw->elem.flags |= 1;
     }
-    if (temp_s7->unk0F4 != NULL) {
-        insertLookupEntry(temp_s7->unk0F4, (struct ui_element_mk2 *)temp_v0, 10);
-        insertLookupEntry(temp_s7->unk0F4, temp_v0->unk44C, 10);
-        setLookupEntryField5ByKey(temp_s7->unk0F4, (struct ui_element_mk2 *)temp_v0, 0);
-        setLookupEntryField5ByKey(temp_s7->unk0F4, temp_v0->unk44C, 0);
+    if (font->uiList != NULL) {
+        insertLookupEntry(font->uiList, (struct ui_element_mk2 *)tw, 10);
+        insertLookupEntry(font->uiList, tw->cursor, 10);
+        setLookupEntryField5ByKey(font->uiList, (struct ui_element_mk2 *)tw, 0);
+        setLookupEntryField5ByKey(font->uiList, tw->cursor, 0);
     }
-    setPlayerSlotAnimationFlagInline(temp_v0->unk3C, D_main_8003B764, temp_v0->unk3D, temp_v0->unk40, temp_v0->unk42);
-    return temp_v0;
+    setPlayerSlotAnimationFlagInline(tw->fontId, strEmptyText, tw->slot, tw->x, tw->y);
+    return tw;
 }
 
-void startPlayerSlotAnimationChannelFlagged(struct AnimChannelFull *arg0, char *arg1, s8 arg2) {
-    struct ui_element_mk2 *temp_s0;
+void startTypewriterText(struct AnimChannelFull *tw, char *text, s8 trailGlyphs) {
+    struct ui_element_mk2 *elem;
 
-    if (arg0->unk454 == 0) {
-        arg0->unk30 = 0;
-        arg0->unk34 = 0;
-        arg0->unk47 = arg2;
-        arg0->unk455 = 0;
-        setPlayerSlotAnimationFlagInline(arg0->unk3C, arg1, arg0->unk3D, arg0->unk40, arg0->unk42);
-        temp_s0 = D_main_8009FC10[arg0->unk3C]->unk034[arg0->unk3D];
-        setLookupEntryField5ByKey(arg0->unk450, temp_s0, 0);
-        arg0->unk44 = temp_s0->texture_count;
-        arg0->unk456 = 1;
+    if (tw->scrolling == 0) {
+        tw->revealTimer = 0;
+        tw->trailTimer = 0;
+        tw->trailGlyphs = trailGlyphs;
+        tw->doneReported = 0;
+        setPlayerSlotAnimationFlagInline(tw->fontId, text, tw->slot, tw->x, tw->y);
+        elem = gFonts[tw->fontId]->slots[tw->slot];
+        setLookupEntryField5ByKey(tw->uiList, elem, 0);
+        tw->glyphCount = elem->texture_count;
+        tw->active = 1;
     }
 }
 
@@ -685,11 +694,11 @@ static inline u8 clampColor255(u8 c, f32 s) {
     return v;
 }
 
-u8 startPlayerSlotAnimationChannelLooping(struct AnimChannelFull *arg0, f32 arg1) {
+u8 updateTypewriterText(struct AnimChannelFull *tw, f32 dt) {
     struct ui_element_mk2 *cursor;
     struct ui_element_mk2 *src;
     struct ui_element *e;
-    struct someFontThing *font;
+    struct Font *font;
     u8 ret;
     u16 i;
     u16 n;
@@ -699,18 +708,18 @@ u8 startPlayerSlotAnimationChannelLooping(struct AnimChannelFull *arg0, f32 arg1
     f32 ox;
     f32 oy;
 
-    cursor = arg0->unk44C;
+    cursor = tw->cursor;
     ret = 0;
-    if (arg0->unk454 != 0) {
-        if (arg0->unk30 == 0.0f) {
+    if (tw->scrolling != 0) {
+        if (tw->revealTimer == 0.0f) {
             ret = 3;
         }
-        arg0->unk30 += arg1;
-        if (!(0.05f < arg0->unk30)) {
+        tw->revealTimer += dt;
+        if (!(0.05f < tw->revealTimer)) {
             goto end;
         }
-        arg0->unk30 = 0.0f;
-        src = D_main_8009FC10[arg0->unk3C]->unk034[arg0->unk3D];
+        tw->revealTimer = 0.0f;
+        src = gFonts[tw->fontId]->slots[tw->slot];
         y0 = src->xy_offset_pointer[0].y;
         i = 0;
         if (ret != 3) {
@@ -719,11 +728,11 @@ u8 startPlayerSlotAnimationChannelLooping(struct AnimChannelFull *arg0, f32 arg1
         while (src->xy_offset_pointer[i].y == y0) {
             i++;
             if (src->texture_count == i) {
-                arg0->unk454 = 0;
-                if (arg0->unk450 != NULL) {
-                    setLookupEntryField5ByKey(arg0->unk450, D_main_8009FC10[arg0->unk3C]->unk034[arg0->unk3D], 0);
-                    setLookupEntryField5ByKey(arg0->unk450, cursor, 0);
-                    setLookupEntryField5ByKey(arg0->unk450, (struct ui_element_mk2 *)arg0, 0);
+                tw->scrolling = 0;
+                if (tw->uiList != NULL) {
+                    setLookupEntryField5ByKey(tw->uiList, gFonts[tw->fontId]->slots[tw->slot], 0);
+                    setLookupEntryField5ByKey(tw->uiList, cursor, 0);
+                    setLookupEntryField5ByKey(tw->uiList, (struct ui_element_mk2 *)tw, 0);
                 }
                 return 5;
             }
@@ -740,397 +749,400 @@ u8 startPlayerSlotAnimationChannelLooping(struct AnimChannelFull *arg0, f32 arg1
             i++;
         }
         n = i;
-        e = &arg0->elem;
+        e = &tw->elem;
     } else {
-        if (arg0->unk456 == 0) {
+        if (tw->active == 0) {
             goto end;
         }
-        src = D_main_8009FC10[arg0->unk3C]->unk034[arg0->unk3D];
-        if (arg0->unk30 == 0.0f) {
+        src = gFonts[tw->fontId]->slots[tw->slot];
+        if (tw->revealTimer == 0.0f) {
             ret = 1;
         }
-        arg0->unk30 += arg1;
-        arg0->unk3E = arg0->unk30 * arg0->unk46;
-        if (arg0->unk3E == 0) {
-            arg0->unk3E = 1;
+        tw->revealTimer += dt;
+        tw->revealed = tw->revealTimer * tw->glyphsPerSecond;
+        if (tw->revealed == 0) {
+            tw->revealed = 1;
         }
-        if (arg0->unk3E > arg0->unk44) {
-            arg0->unk3E = arg0->unk44;
+        if (tw->revealed > tw->glyphCount) {
+            tw->revealed = tw->glyphCount;
         }
-        n = src->texture_count = arg0->unk3E;
-        e = &arg0->elem;
-        if (arg0->unk47 < n) {
-            n = arg0->unk47;
+        n = src->texture_count = tw->revealed;
+        e = &tw->elem;
+        if (tw->trailGlyphs < n) {
+            n = tw->trailGlyphs;
         }
     }
-    font = D_main_8009FC10[arg0->unk3C];
-    k = arg0->unk38 - 1.0f;
-    ox = ((u16)font->unk002 * k) / (arg0->unk38 + arg0->unk38);
-    oy = ((u16)font->unk006 * k) / (arg0->unk38 + arg0->unk38);
+    font = gFonts[tw->fontId];
+    k = tw->scale - 1.0f;
+    ox = ((u16)font->glyphWidth * k) / (tw->scale + tw->scale);
+    oy = ((u16)font->textureHeight * k) / (tw->scale + tw->scale);
     for (i = 0; i < n; i++) {
-        if (arg0->unk454 == 0) {
-            arg0->unk4A[i].x = (src->xy_offset_pointer[src->texture_count - n + i].x - ox) / arg0->unk38 + 0.5f;
-            arg0->unk4A[i].y = (src->xy_offset_pointer[src->texture_count - n + i].y - oy) / arg0->unk38 + 0.5f;
+        if (tw->scrolling == 0) {
+            tw->trailOffsets[i].x = (src->xy_offset_pointer[src->texture_count - n + i].x - ox) / tw->scale + 0.5f;
+            tw->trailOffsets[i].y = (src->xy_offset_pointer[src->texture_count - n + i].y - oy) / tw->scale + 0.5f;
         } else {
-            arg0->unk4A[i].x = (src->xy_offset_pointer[i].x - ox) / arg0->unk38 + 0.5f;
-            arg0->unk4A[i].y = (src->xy_offset_pointer[i].y - oy) / arg0->unk38 + 0.5f;
+            tw->trailOffsets[i].x = (src->xy_offset_pointer[i].x - ox) / tw->scale + 0.5f;
+            tw->trailOffsets[i].y = (src->xy_offset_pointer[i].y - oy) / tw->scale + 0.5f;
         }
     }
-    e->xy_offset_pointer = arg0->unk4A;
+    e->xy_offset_pointer = tw->trailOffsets;
     e->texture_count = n;
-    e->texture_id_pointer = (arg0->unk454 != 0) ? src->texture_id_pointer : src->texture_id_pointer + (src->texture_count - n);
+    e->texture_id_pointer = (tw->scrolling != 0) ? src->texture_id_pointer : src->texture_id_pointer + (src->texture_count - n);
     e->xpos = src->xpos;
     e->ypos = src->ypos;
     e->rgba.r = clampColor255(src->rgba.r, 1.2f);
     e->rgba.g = clampColor255(src->rgba.g, 1.2f);
     e->rgba.b = clampColor255(src->rgba.b, 1.2f);
-    e->rgba.a = arg0->unk48;
-    e->width_scale = arg0->unk38;
-    e->height_scale = arg0->unk38;
+    e->rgba.a = tw->trailAlpha;
+    e->width_scale = tw->scale;
+    e->height_scale = tw->scale;
     cursor->xpos = src->xpos + src->xy_offset_pointer[src->texture_count - 1].x;
     cursor->ypos = src->ypos + src->xy_offset_pointer[src->texture_count - 1].y;
     cursor->rgba.r = clampColor255(src->rgba.r, 1.8f);
     cursor->rgba.g = clampColor255(src->rgba.g, 1.8f);
     cursor->rgba.b = clampColor255(src->rgba.b, 1.8f);
     alpha = 0;
-    if (arg0->unk454 == 0) {
+    if (tw->scrolling == 0) {
         alpha = 0x80;
     }
     cursor->rgba.a = alpha;
-    if (arg0->unk450 != NULL) {
-        setLookupEntryField5ByKey(arg0->unk450, cursor, cursor->rgba.a != 0);
-        setLookupEntryField5ByKey(arg0->unk450, (struct ui_element_mk2 *)arg0, e->texture_count != 0);
-        setLookupEntryField5ByKey(arg0->unk450, src, arg0->unk3E != 0);
+    if (tw->uiList != NULL) {
+        setLookupEntryField5ByKey(tw->uiList, cursor, cursor->rgba.a != 0);
+        setLookupEntryField5ByKey(tw->uiList, (struct ui_element_mk2 *)tw, e->texture_count != 0);
+        setLookupEntryField5ByKey(tw->uiList, src, tw->revealed != 0);
     }
-    if (arg0->unk454 == 0 && arg0->unk3E == arg0->unk44) {
-        if (arg0->unk450 != NULL) {
-            setLookupEntryField5ByKey(arg0->unk450, cursor, 0);
+    if (tw->scrolling == 0 && tw->revealed == tw->glyphCount) {
+        if (tw->uiList != NULL) {
+            setLookupEntryField5ByKey(tw->uiList, cursor, 0);
         }
-        if (arg0->unk455 == 0) {
-            arg0->unk455 = 1;
+        if (tw->doneReported == 0) {
+            tw->doneReported = 1;
             ret = 2;
         }
-        if (arg0->unk47 != 0) {
-            arg0->unk34 += arg1;
-            if (0.033333335f < arg0->unk34) {
-                arg0->unk34 = 0.0f;
-                arg0->unk47--;
+        if (tw->trailGlyphs != 0) {
+            tw->trailTimer += dt;
+            if (0.033333335f < tw->trailTimer) {
+                tw->trailTimer = 0.0f;
+                tw->trailGlyphs--;
             }
         } else {
-            arg0->unk456 = 0;
+            tw->active = 0;
         }
     }
 end:
     return ret;
 }
 
-extern struct material_entry D_main_8003B7C8;
-extern struct texture_entry D_main_8003B7F4;
+extern struct material_entry gBlankGlyphMaterialTemplate;
+extern struct texture_entry gBlankGlyphTextureTemplate;
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B7C8);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", gBlankGlyphMaterialTemplate);
 
 INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strZAFnt);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B7EC);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strBlankGlyphTexName);
 
-INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", D_main_8003B7F4);
+INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", gBlankGlyphTextureTemplate);
 
-struct ui_element_mk2 *buildPlayerCraftAssetTemplate(s16 arg0, s16 arg1) {
-    struct material_entry sp10;
-    struct texture_entry sp38;
-    struct ui_element_mk2 *temp_v0;
+struct ui_element_mk2 *createBlankGlyphElement(s16 width, s16 height) {
+    struct material_entry mat;
+    struct texture_entry tex;
+    struct ui_element_mk2 *elem;
 
-    sp10 = D_main_8003B7C8;
-    sp38 = D_main_8003B7F4;
-    temp_v0 = rs_malloc(sizeof(struct ui_element_mk2), 0U);
-    rs_memset((u8 *)temp_v0, 0U, sizeof(struct ui_element_mk2));
-    sp38.width = arg0;
-    sp38.height = arg1;
-    sp38.pixel_offsets[0] = rs_malloc(arg0 * arg1, 0U);
-    rs_memset(sp38.pixel_offsets[0], 0xFFU, arg0 * arg1);
-    temp_v0->unk30 = registerHmtTextureInTable(&sp10, &sp38, 0U);
-    rs_free(sp38.pixel_offsets[0]);
-    temp_v0->texture_count = temp_v0->unknown0A = 1;
-    temp_v0->flags = 3;
-    temp_v0->prev = temp_v0->next = NULL;
-    temp_v0->xy_offset_pointer = NULL;
-    temp_v0->texture_id_pointer = &temp_v0->unk30;
-    temp_v0->rgba.r = temp_v0->rgba.g = temp_v0->rgba.b = temp_v0->rgba.a = 0xFF;
-    temp_v0->xpos = temp_v0->ypos = 0.0f;
-    temp_v0->width_scale = temp_v0->height_scale = 1.0f;
-    temp_v0->zero = 0.0f;
-    return temp_v0;
+    mat = gBlankGlyphMaterialTemplate;
+    tex = gBlankGlyphTextureTemplate;
+    elem = rs_malloc(sizeof(struct ui_element_mk2), 0U);
+    rs_memset((u8 *)elem, 0U, sizeof(struct ui_element_mk2));
+    tex.width = width;
+    tex.height = height;
+    tex.pixel_offsets[0] = rs_malloc(width * height, 0U);
+    rs_memset(tex.pixel_offsets[0], 0xFFU, width * height);
+    elem->unk30 = registerHmtTextureInTable(&mat, &tex, 0U);
+    rs_free(tex.pixel_offsets[0]);
+    elem->texture_count = elem->unknown0A = 1;
+    elem->flags = 3;
+    elem->prev = elem->next = NULL;
+    elem->xy_offset_pointer = NULL;
+    elem->texture_id_pointer = &elem->unk30;
+    elem->rgba.r = elem->rgba.g = elem->rgba.b = elem->rgba.a = 0xFF;
+    elem->xpos = elem->ypos = 0.0f;
+    elem->width_scale = elem->height_scale = 1.0f;
+    elem->zero = 0.0f;
+    return elem;
 }
 
-extern s8 D_main_8009ED88[];
+extern s8 fontIconAdvances[];
 
-s16 resolvePlayerAnimChannelKeyValue(u16 arg0, u16 arg1) {
-    u16 var_a2;
-    u16 var_a0;
-    struct someFontThing *temp_a0;
+s16 getGlyphWidthByTextureId(u16 fontId, u16 textureId) {
+    u16 i;
+    u16 j;
+    struct Font *font;
 
-    temp_a0 = D_main_8009FC10[arg0];
-    for (var_a2 = 0; var_a2 < temp_a0->symbolCount; var_a2++) {
-        if (temp_a0->unk024[var_a2] == arg1 || temp_a0->unk028[var_a2] == arg1) {
-            if (*(u8 *)&temp_a0->unk014 != 0) {
-                return temp_a0->unk002;
+    font = gFonts[fontId];
+    for (i = 0; i < font->symbolCount; i++) {
+        if (font->glyphTextureIdsA[i] == textureId || font->glyphTextureIdsS[i] == textureId) {
+            if (*(u8 *)&font->unk014 != 0) {
+                return font->glyphWidth;
             }
-            return temp_a0->unk018[var_a2];
+            return font->glyphWidths[i];
         }
     }
-    for (var_a0 = 0; var_a0 < 6; var_a0++) {
-        if (D_main_bss_80139970[var_a0] == arg1) {
-            return D_main_8009ED88[var_a0];
+    for (j = 0; j < 6; j++) {
+        if (gFontIconTextureIdsS[j] == textureId) {
+            return fontIconAdvances[j];
         }
     }
     return 0;
 }
 
-void initAllPlayerSlots(void) {
-    u32 var_a0;
-    u32 var_a2;
-    struct someFontThing *temp_v1;
+void initFonts(void) {
+    u32 j;
+    u32 i;
+    struct Font *font;
 
-    for (var_a2 = 0; var_a2 < 0xC; var_a2++) {
-        temp_v1 = D_main_8009FC10[var_a2];
-        temp_v1->unk020 = NULL;
-        temp_v1->unk024 = NULL;
-        temp_v1->unk028 = NULL;
-        temp_v1->unk02C = 0;
-        temp_v1->unk030 = 0;
-        for (var_a0 = 0; var_a0 < 0x14; var_a0++) {
-            temp_v1->unk034[var_a0] = NULL;
-            temp_v1->unk084[var_a0] = 0;
+    for (i = 0; i < 0xC; i++) {
+        font = gFonts[i];
+        font->charToGlyph = NULL;
+        font->glyphTextureIdsA = NULL;
+        font->glyphTextureIdsS = NULL;
+        font->slotCount = 0;
+        font->usedSlotMask = 0;
+        for (j = 0; j < 0x14; j++) {
+            font->slots[j] = NULL;
+            font->slotUsesSetS[j] = 0;
         }
-        temp_v1->unk0F8 = var_a2 + 'A';
-        temp_v1->unk0EC = NULL;
-        temp_v1->unk0F0 = NULL;
-        temp_v1->unk0F4 = NULL;
-        temp_v1->unk0FC = NULL;
+        font->materialPrefix = i + 'A';
+        font->glyphPosPool = NULL;
+        font->glyphIdPool = NULL;
+        font->uiList = NULL;
+        font->tabStops = NULL;
     }
-    D_main_bss_80139960 = 1;
-    D_main_bss_80139962 = 0x140;
-    D_main_bss_80139964 = 0x140;
+    gTextLayoutFlags = 1;
+    gTextAlignWidth = 0x140;
+    gTextWrapWidth = 0x140;
 }
 
-void resetPlayerSlotChannelTransform(u16 arg0) {
-    struct someFontThing *temp_v0;
+void clearFontGlyphTables(u16 fontId) {
+    struct Font *font;
 
-    temp_v0 = D_main_8009FC10[arg0];
-    temp_v0->unk028 = NULL;
-    temp_v0->unk024 = NULL;
-    temp_v0->unk020 = NULL;
-    temp_v0->unk030 = 0;
+    font = gFonts[fontId];
+    font->glyphTextureIdsS = NULL;
+    font->glyphTextureIdsA = NULL;
+    font->charToGlyph = NULL;
+    font->usedSlotMask = 0;
 }
 
-char *getPlayerSlotLookupBase(u8 arg0) {
-    return D_main_8009FC10[arg0]->unk020;
+char *getFontCharToGlyph(u8 fontId) {
+    return gFonts[fontId]->charToGlyph;
 }
 
-struct ui_element_mk2 *getPlayerSlotFieldAt34(u16 arg0, u16 arg1) {
-    return D_main_8009FC10[arg0]->unk034[arg1];
+struct ui_element_mk2 *getFontTextElement(u16 fontId, u16 slot) {
+    return gFonts[fontId]->slots[slot];
 }
 
-void resetPlayerSlotAllChannels(u16 arg0, u8 arg1) {
-    u32 var_s0;
-    struct someFontThing *temp_s1;
+void insertFontTextElements(u16 fontId, u8 key) {
+    u32 i;
+    struct Font *font;
 
-    temp_s1 = D_main_8009FC10[arg0];
-    if (temp_s1->unk0F4 == 0) return;
-    for (var_s0 = 0; var_s0 < temp_s1->unk02C; var_s0++) {
-            insertLookupEntry(temp_s1->unk0F4, temp_s1->unk034[var_s0], arg1);
+    font = gFonts[fontId];
+    if (font->uiList == 0) return;
+    for (i = 0; i < font->slotCount; i++) {
+            insertLookupEntry(font->uiList, font->slots[i], key);
     }
 }
 
 
-struct ui_element *setPlayerSlotAnimationFlag(u16 arg0, char *arg1, u16 arg2, s16 arg3, s16 arg4) {
-    struct someFontThing *temp_s0;
-    struct ui_element_mk2 *temp_s1;
+struct ui_element *setFontText(u16 fontId, char *text, u16 slot, s16 x, s16 y) {
+    struct Font *font;
+    struct ui_element_mk2 *elem;
 
-    temp_s0 = D_main_8009FC10[arg0];
-    temp_s0->unk030 |= 1 << arg2;
-    temp_s0->unk084[arg2] = temp_s0->unk01F;
-    temp_s1 = temp_s0->unk034[arg2];
-    temp_s1->xy_offset_pointer = (struct xy_offset *)temp_s0->unk0EC + *(u16 *)&temp_s0->unk0E8 * arg2;
-    temp_s1->texture_id_pointer = (u16 *)temp_s0->unk0F0 + *(u16 *)&temp_s0->unk0E8 * arg2;
-    measurePlayerSlotTextLayout(arg0, temp_s1, *(u16 *)&temp_s0->unk0E8, arg1, arg3, arg4);
-    if (temp_s0->unk0F4 != NULL) {
-        setLookupEntryField5ByKey(temp_s0->unk0F4, temp_s0->unk034[arg2], temp_s1->texture_count != 0);
+    font = gFonts[fontId];
+    font->usedSlotMask |= 1 << slot;
+    font->slotUsesSetS[slot] = font->makeTexturesS;
+    elem = font->slots[slot];
+    elem->xy_offset_pointer = (struct xy_offset *)font->glyphPosPool + *(u16 *)&font->maxGlyphs * slot;
+    elem->texture_id_pointer = (u16 *)font->glyphIdPool + *(u16 *)&font->maxGlyphs * slot;
+    layoutFontText(fontId, elem, *(u16 *)&font->maxGlyphs, text, x, y);
+    if (font->uiList != NULL) {
+        setLookupEntryField5ByKey(font->uiList, font->slots[slot], elem->texture_count != 0);
     }
-    if (temp_s0->unk01F == 0) {
-        temp_s1->flags |= 1;
+    if (font->makeTexturesS == 0) {
+        elem->flags |= 1;
     }
-    temp_s0->unk098[arg2].x = arg3;
-    temp_s0->unk098[arg2].y = arg4;
-    return (struct ui_element *)temp_s0->unk034[arg2];
+    font->slotPos[slot].x = x;
+    font->slotPos[slot].y = y;
+    return (struct ui_element *)font->slots[slot];
 }
 
-void setMenuOverlayHeaderState(s8 arg0, s16 arg1, s16 arg2) {
-    D_main_bss_80139960 = arg0;
-    D_main_bss_80139962 = arg1;
-    D_main_bss_80139964 = arg2;
+void setTextLayout(s8 flags, s16 alignWidth, s16 wrapWidth) {
+    gTextLayoutFlags = flags;
+    gTextAlignWidth = alignWidth;
+    gTextWrapWidth = wrapWidth;
 }
 
-void setMenuOverlayHeaderCallback(s16 (*arg0)(s16)) {
-    D_main_bss_80139968 = arg0;
+void setTextLineStartCallback(s16 (*callback)(s16)) {
+    gTextLineStartCallback = callback;
 }
 
-void setPlayerSlotEntryRGB(u16 arg0, u16 arg1, struct rgba *arg2) {
-    struct ui_element_mk2 *temp_v1;
+void setFontTextColor(u16 fontId, u16 slot, struct rgba *color) {
+    struct ui_element_mk2 *elem;
 
-    temp_v1 = D_main_8009FC10[arg0]->unk034[arg1];
-    temp_v1->rgba.r = arg2->r;
-    temp_v1->rgba.g = arg2->g;
-    temp_v1->rgba.b = arg2->b;
+    elem = gFonts[fontId]->slots[slot];
+    elem->rgba.r = color->r;
+    elem->rgba.g = color->g;
+    elem->rgba.b = color->b;
 }
 
-void setPlayerSlotPointerAndFlag(u16 arg0, UNIDENTIFIED_TYPE *arg1, u8 arg2) {
-    struct someFontThing *temp;
+void setFontTabStops(u16 fontId, UNIDENTIFIED_TYPE *tabStops, u8 count) {
+    struct Font *font;
 
-    temp = D_main_8009FC10[arg0];
-    temp->unk0FC = arg1;
-    temp->unk100 = arg2;
+    font = gFonts[fontId];
+    font->tabStops = tabStops;
+    font->tabStopCount = count;
 }
 
-void clearPlayerSlotPointerAndFlag(u16 arg0) {
-    struct someFontThing *temp_v0;
+void clearFontTabStops(u16 fontId) {
+    struct Font *font;
 
-    temp_v0 = D_main_8009FC10[arg0];
-    temp_v0->unk0FC = NULL;
-    temp_v0->unk100 = 0;
+    font = gFonts[fontId];
+    font->tabStops = NULL;
+    font->tabStopCount = 0;
 }
 
-u8 isAnimInstanceActive(s8 *arg0) {
-    return arg0[1] != 0;
+u8 isTextCrossFadeActive(s8 *fade) {
+    return fade[1] != 0;
 }
 
+/* The AnimPhaseState fields these two read (the cross-fade's current and previous text slots). */
 struct UnkAnimChannelRef {
-    u8 unk0;
+    u8 shownOffset;
     u8 pad1[7];
-    u8 unk8;
-    u8 unk9;
+    u8 fontId;
+    u8 slot;
 };
 
-struct ui_element_mk2 *getPlayerAnimChannelEntryByIds(struct UnkAnimChannelRef *arg0) {
-    return D_main_8009FC10[arg0->unk8]->unk034[arg0->unk0 + arg0->unk9];
+struct ui_element_mk2 *getCrossFadeCurrentElement(struct UnkAnimChannelRef *fade) {
+    return gFonts[fade->fontId]->slots[fade->shownOffset + fade->slot];
 }
 
-struct ui_element_mk2 *getPlayerAnimChannelEntryReversed(struct UnkAnimChannelRef *arg0) {
-    s32 last = arg0->unk0 - 1;
-    u16 idx = arg0->unk9 - last;
+struct ui_element_mk2 *getCrossFadePreviousElement(struct UnkAnimChannelRef *fade) {
+    s32 last = fade->shownOffset - 1;
+    u16 idx = fade->slot - last;
 
-    return D_main_8009FC10[arg0->unk8]->unk034[idx];
+    return gFonts[fade->fontId]->slots[idx];
 }
 
-s32 identityReturnArg(s32 arg0) {
-    return arg0;
+s32 identityReturnArg(s32 value) {
+    return value;
 }
 
+/* AnimChannelFull seen as far as its cursor element. */
 struct UnkAnimChannelCount {
     u8 pad000[0x44C];
-    s32 unk44C;
+    s32 cursor;
 };
 
-s32 getPlayerSlotAnimChannelCount(struct UnkAnimChannelCount *arg0) {
-    return arg0->unk44C;
+s32 getTypewriterCursor(struct UnkAnimChannelCount *tw) {
+    return tw->cursor;
 }
 
+/* AnimChannelFull seen as far as its state bytes (revealTimer is the f32 at 0x30, stored as a zero word). */
 struct UnkInitOnceStruct {
     u8 pad000[0x30];
-    s32 unk030;
+    s32 revealTimer;
     u8 pad034[0x420];
-    u8 unk454;
-    u8 unk455;
-    u8 unk456;
+    u8 scrolling;
+    u8 doneReported;
+    u8 active;
 };
 
-void markStructInitializedOnce(struct UnkInitOnceStruct *arg0) {
-    if (arg0->unk454 == 0) {
-        arg0->unk456 = 0;
-        arg0->unk454 = 1;
-        arg0->unk030 = 0;
+void startTypewriterScroll(struct UnkInitOnceStruct *tw) {
+    if (tw->scrolling == 0) {
+        tw->active = 0;
+        tw->scrolling = 1;
+        tw->revealTimer = 0;
     }
 }
 
-u8 isStructUninitialized(struct UnkInitOnceStruct *arg0) {
-    return (*(u32 *)&arg0->unk454 & 0xFF00FF00) == 0;
+u8 isTypewriterIdle(struct UnkInitOnceStruct *tw) {
+    return (*(u32 *)&tw->scrolling & 0xFF00FF00) == 0;
 }
 
-u16 findCharEntryValueByKey(u16 arg0, u8 arg1) {
-    s32 var_a2;
-    u16 var_v1;
-    struct someFontThing *temp_a0;
+u16 getGlyphTextureIdS(u16 fontId, u8 c) {
+    s32 unused;
+    u16 i;
+    struct Font *font;
 
-    temp_a0 = D_main_8009FC10[arg0];
-    for (var_v1 = 0; var_v1 < temp_a0->symbolCount; var_v1++) {
-        if (temp_a0->symbolList[var_v1] == arg1) return temp_a0->unk028[var_v1];
-    }
-    return 0xFFFF;
-}
-
-u16 findCharEntryAltValueByKey(u16 arg0, u8 arg1) {
-    u16 var_v1;
-    struct someFontThing *temp_a0;
-
-    temp_a0 = D_main_8009FC10[arg0];
-    for (var_v1 = 0; var_v1 < temp_a0->symbolCount; var_v1++) {
-        if (temp_a0->symbolList[var_v1] == arg1) return temp_a0->unk024[var_v1];
-    }
-    for (var_v1 = 0; var_v1 < 6; var_v1++) {
-        if (arg1 == (u8)(var_v1 + 1)) return D_main_bss_80139980[var_v1];
+    font = gFonts[fontId];
+    for (i = 0; i < font->symbolCount; i++) {
+        if (font->symbolList[i] == c) return font->glyphTextureIdsS[i];
     }
     return 0xFFFF;
 }
 
-s16 findCharEntryByteByKey(u16 arg0, u8 arg1) {
-    s32 var_a2;
-    u16 var_v1;
-    struct someFontThing *temp_a0;
+u16 getGlyphTextureIdA(u16 fontId, u8 c) {
+    u16 i;
+    struct Font *font;
 
-    temp_a0 = D_main_8009FC10[arg0];
-    for (var_v1 = 0; var_v1 < temp_a0->symbolCount; var_v1++) {
-        if (temp_a0->symbolList[var_v1] == arg1) return temp_a0->unk018[var_v1];
+    font = gFonts[fontId];
+    for (i = 0; i < font->symbolCount; i++) {
+        if (font->symbolList[i] == c) return font->glyphTextureIdsA[i];
+    }
+    for (i = 0; i < 6; i++) {
+        if (c == (u8)(i + 1)) return gFontIconTextureIdsA[i];
+    }
+    return 0xFFFF;
+}
+
+s16 getGlyphWidth(u16 fontId, u8 c) {
+    s32 unused;
+    u16 i;
+    struct Font *font;
+
+    font = gFonts[fontId];
+    for (i = 0; i < font->symbolCount; i++) {
+        if (font->symbolList[i] == c) return font->glyphWidths[i];
     }
     return 0;
 }
 
-s16 getPlayerSlotEntryBaseShort(u16 arg0) {
-    return D_main_8009FC10[arg0]->unk006;
+s16 getFontTextureHeight(u16 fontId) {
+    return gFonts[fontId]->textureHeight;
 }
 
-s16 samplePlayerSlotChannelScaledShort(u16 arg0, u16 arg1) {
-    struct someFontThing *temp_a2;
-    struct ui_element_mk2 *temp_a1;
-    struct xy_offset *temp_a0;
-    s16 temp;
+s16 getFontTextHeight(u16 fontId, u16 slot) {
+    struct Font *font;
+    struct ui_element_mk2 *elem;
+    struct xy_offset *pos;
+    s16 height;
 
-    temp_a2 = D_main_8009FC10[arg0];
-    temp_a1 = temp_a2->unk034[arg1];
-    temp_a0 = temp_a1->xy_offset_pointer;
-    temp = temp_a2->unk006 + (temp_a0[temp_a1->texture_count - 1].y - temp_a0[0].y);
-    return temp * temp_a1->height_scale;
+    font = gFonts[fontId];
+    elem = font->slots[slot];
+    pos = elem->xy_offset_pointer;
+    height = font->textureHeight + (pos[elem->texture_count - 1].y - pos[0].y);
+    return height * elem->height_scale;
 }
 
-s16 getPlayerSlotSpanShort(u16 arg0) {
-    struct someFontThing *temp_v1;
+s16 getFontLineHeight(u16 fontId) {
+    struct Font *font;
 
-    temp_v1 = D_main_8009FC10[arg0];
-    return temp_v1->unk004 + temp_v1->unk00A;
+    font = gFonts[fontId];
+    return font->glyphHeight + font->lineSpacing;
 }
 
-void setPlayerSlotEnabledFlag(u16 arg0, u8 arg1) {
-    D_main_8009FC10[arg0]->unk102 = arg1 == 0;
+void setFontUseTexturesA(u16 fontId, u8 useTexturesA) {
+    gFonts[fontId]->useSetS = useTexturesA == 0;
 }
 
-s16 invokeMenuOverlayHeaderCallback(s16 arg0) {
-    s16 var_v0;
+s16 getTextLineStartX(s16 line) {
+    s16 x;
 
-    if (D_main_bss_80139960 & 8) {
-        var_v0 = D_main_bss_80139968(arg0);
+    if (gTextLayoutFlags & 8) {
+        x = gTextLineStartCallback(line);
     } else {
-        var_v0 = 0;
+        x = 0;
     }
-    return var_v0;
+    return x;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/font_and_player_anim", fake_func_80064294);

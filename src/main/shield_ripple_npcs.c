@@ -216,12 +216,12 @@ void npcDeformingMeshUpdate(u8 *arg0, f32 dt) {
         if (*(u16 *)p != 0) {
             F32(p, 0x10) += F32(p, 0x14) * dt;
             if (F32(p, 0x10) < 1.0f) {
-                buildRotationMatrixSlot0(m, F32(p, 4) * dt);
+                buildRotationMatrixX(m, F32(p, 4) * dt);
                 if (F32(p, 8) != zero) {
-                    composeRotationMatrixSlot1(m, F32(p, 8) * dt);
+                    rotateMat34Y(m, F32(p, 8) * dt);
                 }
                 if (F32(p, 0xC) != zero) {
-                    composeRotationMatrixSlot2(m, F32(p, 0xC) * dt);
+                    rotateMat34Z(m, F32(p, 0xC) * dt);
                 }
                 v[0] = S16(p, -8);
                 v[1] = S16(p, -6);
@@ -268,7 +268,7 @@ typedef struct {
 /* The block allocateNpcMeshVertexBuffer / npcDeformingMeshUpdate / transformMeshVerticesForNpc work on. */
 typedef struct {
     void **out;                            /* 0x00 */
-    struct D_main_bss_801394E8_type *mesh; /* 0x04 */
+    struct MeshInstance *mesh; /* 0x04 */
     HaSlot slot[4];                        /* 0x08 */
 } HaMeshState; // size 0xF8
 
@@ -291,7 +291,7 @@ typedef struct {
 
 /* The 0x180-byte state of npcShieldUpdate and heavyAttachedAudioEmitterNpcHandler. */
 typedef struct {
-    struct D_main_bss_801394E8_type *mesh; /* 0x000 */
+    struct MeshInstance *mesh; /* 0x000 */
     ShieldItem *item;                      /* 0x004 */
     Mat4x3 frame;                          /* 0x008: position, two axes, velocity */
     HaMeshState ms;                        /* 0x038 */
@@ -323,7 +323,7 @@ extern u8 D_main_800A0D84[];
 extern u8 D_main_800A0D88[];
 extern void *D_main_bss_8013A970;
 
-struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *);
+struct MeshInstance *instantiateHobObjectByName(u8 *);
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline HaSlot *findFreeRipple(HaMeshState *ms) {
@@ -390,7 +390,7 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
         d->frame[3][0] = d->frame[3][1] = d->frame[3][2] = 0.0f;
         d->outOfRange = 0;
         d->phase = 0;
-        d->mesh = walkMeshdef0List("shield");
+        d->mesh = instantiateHobObjectByName("shield");
         npc->unk0C = (u32)d->mesh;
         allocateNpcMeshVertexBuffer((u8 *)&d->ms, (u8 *)d->mesh);
         d->mesh->object_entry->header_end_offset = 0;
@@ -399,7 +399,7 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
             d->mesh->object_entry->afloat_list[6] = 0.0f;
         s = findFreeRipple(&d->ms);
         pal = D_main_bss_8013A970;
-        buildRotationMatrixSlot1(m, (s16)rand());
+        buildRotationMatrixY(m, (s16)rand());
         rand();
         s->v[0] = m[0][0] * 256.0f;
         s->v[0] = m[1][0] * 256.0f;
@@ -417,7 +417,7 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
         d->timer = 0.0f;
         d->scale[0] = 1.0f / d->mesh->object_entry->afloat * item->scale;
         d->radius = d->mesh->object_entry->afloat_list[2] * d->item->scale;
-        mat34CrossRowsAndCopyPos(d->mesh->meshdef0[0].mtx, d->frame, d->scale[0]);
+        buildMat34FromFrame(d->mesh->meshdef0[0].mtx, d->frame, d->scale[0]);
         popNpcSlotFromTail(gNpcCategoryHeads[6], npc);
         popNpcSlotFromTail(gNpcCategoryHeads[14], npc);
         return 1;
@@ -428,7 +428,7 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
         if (d->phase == 0) {
             parseDatItemCommon(d->item, d->item->pos);
         }
-        releaseMeshAsset(d->mesh);
+        releaseMeshInstance(d->mesh);
         return 1;
     case 3: {
         f32 dt = *(f32 *)arg;
@@ -458,7 +458,7 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
                     f32 ry;
 
                     pal = D_main_bss_8013A970;
-                    buildRotationMatrixSlot1(m, (s16)rand());
+                    buildRotationMatrixY(m, (s16)rand());
                     k = (s16)rand() % n;
                     s->v[0] = m[0][0] * 256.0f;
                     s->v[0] = m[1][0] * 256.0f;
@@ -488,7 +488,7 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
             s = findFreeRipple(&d->ms);
             if (s != NULL) {
                 pal = D_main_bss_8013A970;
-                buildRotationMatrixSlot1(m, (s16)rand());
+                buildRotationMatrixY(m, (s16)rand());
                 rand();
                 s->v[0] = m[0][0] * 256.0f;
                 s->v[0] = m[1][0] * 256.0f;
@@ -536,9 +536,9 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
     }
     case 4: {
         void ***a = arg;
-        struct D_main_bss_801394E8_type *mesh;
+        struct MeshInstance *mesh;
 
-        if (checkAndReturnByteFlagAsU8(*a, (s32)d->mesh, d->frame, d->radius)) {
+        if (isMeshSphereVisible(*a, (s32)d->mesh, d->frame, d->radius)) {
             transformMeshVerticesForNpc((struct NpcMeshState *)&d->ms);
             mesh = d->mesh;
             /* list insert; the do/while(0) is needed for the target's load order */
@@ -588,7 +588,7 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
                     normalize_vector(v);
                     /* integer address arithmetic: the pointer forms put the base first in the addu */
                     col4 = (struct UnkColor4b *)(i * 4 + (s32)D_main_bss_8013A970);
-                    buildRotationMatrixSlot1(m2, (s16)rand());
+                    buildRotationMatrixY(m2, (s16)rand());
                     rand();
                     s->v[0] = m2[0][0] * 256.0f;
                     s->v[0] = m2[1][0] * 256.0f;
@@ -622,7 +622,7 @@ s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *npc, u16 msg, vo
     Mat4x3 m28;
     Mat4x3 inv58;
     f32 rel[3];
-    Mat4x3 mm; /* only rows 0-2 are set: mat34CrossRowsAndCopyPos does not read row 3 */
+    Mat4x3 mm; /* only rows 0-2 are set: buildMat34FromFrame does not read row 3 */
     Mat4x3 mC8;
     Mat4x3 mF8;
     Mat4x3 m128;
@@ -643,7 +643,7 @@ s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *npc, u16 msg, vo
         npc->unk08 = d->frame;
         *(HaFrame *)d->frame = a->frame;
         d->phase = 0;
-        d->mesh = walkMeshdef0List(a->name);
+        d->mesh = instantiateHobObjectByName(a->name);
         npc->unk0C = (u32)d->mesh;
         allocateNpcMeshVertexBuffer((u8 *)&d->ms, (u8 *)d->mesh);
         d->mesh->object_entry->header_end_offset = 0;
@@ -664,7 +664,7 @@ s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *npc, u16 msg, vo
         popNpcSlotFromTail(gNpcCategoryHeads[14], npc);
         d->ctx = a->ctx;
         ctx = getNpcContextField8(a->ctx);
-        mat34CrossRowsAndCopyPos(m28, ctx, one);
+        buildMat34FromFrame(m28, ctx, one);
         m28[3][0] = m28[3][1] = m28[3][2] = 0.0f;
         mat3x3InverseInto(inv58, m28);
         rel[0] = d->frame[0][0] - ctx[0][0];
@@ -673,20 +673,20 @@ s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *npc, u16 msg, vo
         transformVec3ByMat34(inv58, rel, mm[0]);
         transformVec3ByMat34(inv58, d->frame[1], mm[1]);
         transformVec3ByMat34(inv58, d->frame[2], mm[2]);
-        mat34CrossRowsAndCopyPos(d->local, mm, one);
+        buildMat34FromFrame(d->local, mm, one);
         break;
     }
     case 2:
         rs_free(d->ms.out);
-        releaseMeshAsset(d->mesh);
+        releaseMeshInstance(d->mesh);
         break;
     case 3: {
         f32 dt = *(f32 *)arg;
         f32 (*ctx)[3] = getNpcContextField8(d->ctx);
 
-        mat34CrossRowsAndCopyPos(mC8, ctx, 1.0f);
+        buildMat34FromFrame(mC8, ctx, 1.0f);
         mat3x4Multiply(mC8, d->local, mF8);
-        extractOrthonormalFrameFromStruct(d->frame, mF8);
+        extractFrameFromMat34(d->frame, mF8);
         *(HaV3 *)d->frame[3] = *(HaV3 *)ctx[3];
         npcDeformingMeshUpdate((u8 *)&d->ms, dt);
         break;
@@ -694,15 +694,15 @@ s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *npc, u16 msg, vo
     case 4: {
         void ***a = arg;
         s32 i;
-        struct D_main_bss_801394E8_type *mesh;
+        struct MeshInstance *mesh;
 
         for (i = 0; i < 4; i++) {
             if (d->ms.slot[i].active != 0) {
                 break;
             }
         }
-        if (i < 4 && checkAndReturnByteFlagAsU8(*a, (s32)d->mesh, d->frame, d->radius)) {
-            mat34CrossRowsAndCopyPosPtr(d->mesh->meshdef0[0].mtx, d->frame, d->scale);
+        if (i < 4 && isMeshSphereVisible(*a, (s32)d->mesh, d->frame, d->radius)) {
+            buildMat34FromFrameScaled3(d->mesh->meshdef0[0].mtx, d->frame, d->scale);
             transformMeshVerticesForNpc((struct NpcMeshState *)&d->ms);
             mesh = d->mesh;
             /* list insert; the do/while(0) is needed for the target's load order */
@@ -754,7 +754,7 @@ s32 heavyAttachedAudioEmitterNpcHandler(struct D_80130BB8_type *npc, u16 msg, vo
                     normalize_vector(v158);
                     /* integer address arithmetic: the pointer forms put the base first in the addu */
                     pal = (struct UnkColor4b *)(ci * 4 + (s32)D_main_bss_8013A970);
-                    buildRotationMatrixSlot1(m168, (s16)rand());
+                    buildRotationMatrixY(m168, (s16)rand());
                     rand();
                     /* the original writes v[0] three times here and overwrites it all below */
                     s->v[0] = m168[0][0] * 256.0f;

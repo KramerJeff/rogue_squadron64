@@ -27,7 +27,7 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/object_orientation_steering", D
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/object_orientation_steering", D_mission_overlay_800A9440);
 
 // One probe point: a position followed by three more vectors, the same 0x30-byte layout as
-// inner_player_struct from posX to unk030 (lookupHmtTextureByName fills the same shape).
+// inner_player_struct from posX to unk030 (computeAttachPointTransform fills the same shape).
 struct ProbeFrame {
     f32 pos[3]; /* 0x00 */
     f32 fwd[3]; /* 0x0C */
@@ -82,7 +82,7 @@ static inline u16 findProbeNpcHit(u16 chain, u16 self, struct Struct3f *p, f32 *
                 q.type = -1;
                 slotDispatcherIter(idx, 0xB, (UNIDENTIFIED_TYPE *)&q);
                 if (q.type < 0x1000 &&
-                    findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)ctx->unk0C, p, d, hit)) {
+                    findSegmentObjectSphereHit((struct MeshInstance *)ctx->unk0C, p, d, hit)) {
                     return idx;
                 }
             }
@@ -131,10 +131,10 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
         again: // a goto loop, not do/while: a real loop hoists 0.0f into a saved register
             probes[0] = *(struct ProbeFrame *)&self->frame;
             for (i = 1; i < 6; i++) {
-                lookupHmtTextureByName(self->object, D_mission_overlay_8010B4F0[i - 1], 0, probes[i].pos, NULL, 0);
+                computeAttachPointTransform(self->object, D_mission_overlay_8010B4F0[i - 1], 0, probes[i].pos, NULL, 0);
             }
-            if (D_main_bss_80138D1C->unk04 == 3) {
-                switch (self->unk0B4) {
+            if (D_main_bss_80138D1C->viewMode == 3) {
+                switch (self->craftType) {
                     case 0:
                         off[0] = off[2] = 0.0f;
                         off[1] = -8.2f;
@@ -188,14 +188,14 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
             }
             switch (hits[best].idx) {
                 case 3:
-                    buildRotationMatrixSlot1(rot, dt * 120.0f);
+                    buildRotationMatrixY(rot, dt * 120.0f);
                     *yaw -= dt * 120.0f;
                     if (self->unk0CC[3] > 0.0f) {
                         self->unk0CC[3] = 0.0f;
                     }
                     break;
                 case 4:
-                    buildRotationMatrixSlot1(rot, dt * -120.0f);
+                    buildRotationMatrixY(rot, dt * -120.0f);
                     *yaw += dt * 120.0f;
                     if (self->unk0CC[3] < 0.0f) {
                         self->unk0CC[3] = 0.0f;
@@ -205,7 +205,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
                     if (hits[best].type == 1) {
                         goto snap;
                     }
-                    buildRotationMatrixSlot0(rot, dt * -180.0f);
+                    buildRotationMatrixX(rot, dt * -180.0f);
                     *pitch += dt * 180.0f;
                     if (self->unk0CC[4] < 0.0f) {
                         self->unk0CC[4] = 0.0f;
@@ -215,7 +215,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
                     if (hits[best].type == 1) {
                         goto snap;
                     }
-                    buildRotationMatrixSlot0(rot, dt * 180.0f);
+                    buildRotationMatrixX(rot, dt * 180.0f);
                     *pitch -= dt * 180.0f;
                     if (self->unk0CC[4] > 0.0f) {
                         self->unk0CC[4] = 0.0f;
@@ -224,8 +224,8 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
                 case 0:
                 case 5:
                     rec = &hits[best];
-                    side = sinfApprox(vec3Dot(self->frame.v.up, rec->hit.delta)) * 57.295776f;
-                    ang = constMinusSinfApprox(vec3Dot(self->frame.v.fwd, rec->hit.delta)) * 57.295776f;
+                    side = asinfApprox(vec3Dot(self->frame.v.up, rec->hit.delta)) * 57.295776f;
+                    ang = acosfApprox(vec3Dot(self->frame.v.fwd, rec->hit.delta)) * 57.295776f;
                     if (fabsfAsm(side) < 15.0f) {
                         if (ang < 90.0f) {
                             switch (rec->type) {
@@ -241,7 +241,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
                                     goto done;
                             }
                         }
-                        clearVec4QuadStruct(rot);
+                        setMat34Identity(rot);
                         break;
                     }
                 steep:
@@ -249,7 +249,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
                         if (hits[best].type == 1) {
                             goto snap;
                         }
-                        buildRotationMatrixSlot0(rot, dt * -180.0f);
+                        buildRotationMatrixX(rot, dt * -180.0f);
                         *pitch += dt * 180.0f;
                         if (self->unk0CC[4] < 0.0f) {
                             self->unk0CC[4] = 0.0f;
@@ -267,13 +267,13 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
                                 rotateVec3ByQuat(q, tmp, self->frame.v.up);
                             }
                         }
-                        buildRotationMatrixSlot0(rot, dt * 180.0f);
+                        buildRotationMatrixX(rot, dt * 180.0f);
                         *pitch -= dt * 180.0f;
                         if (self->unk0CC[4] > 0.0f) {
                             self->unk0CC[4] = 0.0f;
                         }
                     } else {
-                        buildRotationMatrixSlot0(rot, dt * 180.0f);
+                        buildRotationMatrixX(rot, dt * 180.0f);
                         *pitch -= dt * 180.0f;
                         if (self->unk0CC[4] > 0.0f) {
                             self->unk0CC[4] = 0.0f;
@@ -283,7 +283,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
             }
             saved = *mtx;
             mat3x4Multiply(saved.m, rot, mtx->m);
-            extractOrthonormalFrameFromStruct(self->frame.m, mtx->m);
+            extractFrameFromMat34(self->frame.m, mtx->m);
             delta[0] = (self->frame.v.vel[0] = self->frame.v.fwd[0] * self->unk0CC[7]) * dt;
             delta[1] = (self->frame.v.vel[1] = self->frame.v.fwd[1] * self->unk0CC[7]) * dt;
             delta[2] = (self->frame.v.vel[2] = self->frame.v.fwd[2] * self->unk0CC[7]) * dt;
@@ -306,7 +306,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
             dir[2] = tmp[2] - self->frame.v.pos[2];
             normalize_vector(dir);
             *(struct Struct3f *)self->frame.v.pos = *(struct Struct3f *)tmp;
-            ang = constMinusSinfApprox(vec3Dot(self->frame.v.fwd, dir)) * 57.295776f;
+            ang = acosfApprox(vec3Dot(self->frame.v.fwd, dir)) * 57.295776f;
             vec3Cross(axis, self->frame.v.fwd, dir);
             quatFromAxisAngleSafe(q, axis, ang);
             *(struct Struct3f *)tmp = *(struct Struct3f *)self->frame.v.fwd;
@@ -344,7 +344,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
                 }
             }
         }
-        mat34CrossRowsAndCopyPos(D_main_bss_8013800C[self->unk0B8].mtx.m, self->frame.m, 1.0f);
+        buildMat34FromFrame(D_main_bss_8013800C[self->unk0B8].mtx.m, self->frame.m, 1.0f);
     }
     return ret;
 }

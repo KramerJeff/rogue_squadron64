@@ -64,8 +64,8 @@ void npcWingmanResetState(struct D_80130BB8_type *self, void *unused1, struct Un
             *(f32 *)(npc + 0xE8) = 1.0f;
         }
         *(s32 *)(npc + 0xEC) = 0;
-        *(void **)(npc + 0x98) = lookupHmtMaterialByName((struct UnkHmtOwner *)*(s32 *)(npc + 0x30), "wngrot_a", NULL);
-        *(void **)(npc + 0x9C) = lookupHmtMaterialByName((struct UnkHmtOwner *)*(s32 *)(npc + 0x30), "wngrot_b", NULL);
+        *(void **)(npc + 0x98) = findMeshInstanceNodeByName((struct UnkHmtOwner *)*(s32 *)(npc + 0x30), "wngrot_a", NULL);
+        *(void **)(npc + 0x9C) = findMeshInstanceNodeByName((struct UnkHmtOwner *)*(s32 *)(npc + 0x30), "wngrot_b", NULL);
         npc[0xF0] = 0;
     }
 }
@@ -213,7 +213,7 @@ s32 npcWingmanState0(void *arg0) {
                 break;
         }
         npc[0x5E] = (npc[0x5E] + 1) & 3;
-        lookupHmtTextureByName(*(void **)(npc + 0x30), name, idx, sp28, 0, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), name, idx, sp28, 0, 0);
         r = npcWingmanStateEffectShared(npc, sp28, 0.0f, npc[0x53]) & 0xFF;
         if (r == 1) {
             if (npc[0x53] == r) {
@@ -227,7 +227,7 @@ s32 npcWingmanState0(void *arg0) {
 effect:
     {
         npc[0x5E] = (npc[0x5E] & 1) ^ 1;
-        lookupHmtTextureByName(*(void **)(npc + 0x30), D_mission_overlay_800A7824, npc[0x5E], sp28, 0, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), D_mission_overlay_800A7824, npc[0x5E], sp28, 0, 0);
         npcWingmanStateEffectShared(npc, sp28, 0.0f, npc[0x53]);
     }
 done:
@@ -260,7 +260,7 @@ s32 npcWingmanState1(void *arg0, s32 arg1) {
             break;
         }
         npc[0x5E] ^= 1;
-        lookupHmtTextureByName(*(void **)(npc + 0x30), name, idx, sp28, 0, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), name, idx, sp28, 0, 0);
         st = npcWingmanStateEffectShared(npc, sp28, 0.0f, npc[0x53]);
         if (arg1 == 0) {
             setObjectSubstructF10IfReady(*(u8 **)(npc + 0x38), 1.0f / 30.0f, 0);
@@ -273,13 +273,13 @@ s32 npcWingmanState1(void *arg0, s32 arg1) {
         if (npc[0x5E] == 0) {
             name = D_mission_overlay_800A7824;
         }
-        lookupHmtTextureByName(*(void **)(npc + 0x30), name, 0, sp28, 0, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), name, 0, sp28, 0, 0);
         if (npcWingmanStateEffectShared(npc, sp28, 0.0f, npc[0x53]) == 1) {
             play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 20.0f, 0.2f, 0, 0x34, 0x78, 0x3C);
         }
         break;
     case 4:
-        lookupHmtTextureByName(*(void **)(npc + 0x30), D_mission_overlay_800A7834, 0, sp28, 0, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), D_mission_overlay_800A7834, 0, sp28, 0, 0);
         *(f32 *)(sp28 + 0x24) = *(f32 *)(npc + 0x24);
         *(f32 *)(sp28 + 0x28) = *(f32 *)(npc + 0x28) + 4.0f;
         *(f32 *)(sp28 + 0x2C) = *(f32 *)(npc + 0x2C);
@@ -577,7 +577,7 @@ s32 npcWingmanSteerToward(u8 *s, f32 dt) {
 
     if (s[0x5C] == 2) {
         WF(0x28) += dt * 1.2f;
-        ang = constMinusSinfApprox(vec3Dot(up, (f32 *)(s + 0xC))) * 57.29578f;
+        ang = acosfApprox(vec3Dot(up, (f32 *)(s + 0xC))) * 57.29578f;
         if (ang > 67.5f) {
             vec3Cross(axis, (f32 *)(s + 0xC), up);
             if (vec3Length(axis) > 0.0001f) {
@@ -630,7 +630,7 @@ s32 npcWingmanSteerToward(u8 *s, f32 dt) {
                 WF(0x24) *= 0.96f;
                 WF(0x2C) *= 0.96f;
             }
-            ang = constMinusSinfApprox(vec3Dot(&terr[3], (f32 *)(s + 0x18))) * 57.29578f;
+            ang = acosfApprox(vec3Dot(&terr[3], (f32 *)(s + 0x18))) * 57.29578f;
             if (ang > 2.0f) {
                 vec3Cross(q2, (f32 *)(s + 0x18), &terr[3]);
                 if (vec3Length(q2) > 0.0001f) {
@@ -654,7 +654,7 @@ s32 npcWingmanSteerToward(u8 *s, f32 dt) {
             play3DSoundEvent(0, (struct Unk3DVecCopy *)s, (struct Unk3DVecCopy *)(s + 0x24), 24.0f, 0.5f, 0, 0x22, 0x7E, 0x32);
         }
     }
-    mat34CrossRowsAndCopyPos(*(u8 **)(s + 0x30) + 0x28, s, WF(0x44));
+    buildMat34FromFrame(*(u8 **)(s + 0x30) + 0x28, s, WF(0x44));
     return 0;
 }
 
@@ -685,8 +685,8 @@ void npcWingmanUpdateEngineAudio(u8 *arg0, f32 arg1) {
         }
         *(f32 *)(arg0 + 0xE4) = (1.0f - ((cosf(*(f32 *)(arg0 + 0xE8) * 3.1415927f) + 1.0f) * 0.5f)) * 10.0f;
     }
-    buildRotationMatrixSlot2((f32 (*)[3])(*(u8 **)(arg0 + 0x98) + 0x1C), *(f32 *)(arg0 + 0xE4));
-    buildRotationMatrixSlot2((f32 (*)[3])(*(u8 **)(arg0 + 0x9C) + 0x1C), -*(f32 *)(arg0 + 0xE4));
+    buildRotationMatrixZ((f32 (*)[3])(*(u8 **)(arg0 + 0x98) + 0x1C), *(f32 *)(arg0 + 0xE4));
+    buildRotationMatrixZ((f32 (*)[3])(*(u8 **)(arg0 + 0x9C) + 0x1C), -*(f32 *)(arg0 + 0xE4));
     temp_s1 = arg0 + 0xA0;
     if (arg0[0xF0] != 0) {
         temp_v0 = isAudioVoiceActive(temp_s1);
@@ -734,7 +734,7 @@ typedef struct {
     s16 kind;
 } WmSpawn;
 
-void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
+void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 struct D_80130BB8_type;
 extern u16 D_main_bss_80139584;
 
@@ -778,22 +778,22 @@ s32 npcWingmanUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
             name = "t16";
             break;
         }
-        s0->mesh = (u8 **)walkMeshdef0List(name);
+        s0->mesh = (u8 **)instantiateHobObjectByName(name);
         s0->rec = ((u8 *)arg2);
         s0->x = *(f32 *)(((u8 *)arg2) + 0x10);
         s0->y = *(f32 *)(((u8 *)arg2) + 0x14);
         s0->z = *(f32 *)(((u8 *)arg2) + 0x18);
-        composeEulerRotationXYZ((f32 (*)[3])s0, *(f32 *)(((u8 *)arg2) + 0x1C), *(f32 *)(((u8 *)arg2) + 0x20), *(f32 *)(((u8 *)arg2) + 0x24));
+        setFrameFromEulerAngles((f32 (*)[3])s0, *(f32 *)(((u8 *)arg2) + 0x1C), *(f32 *)(((u8 *)arg2) + 0x20), *(f32 *)(((u8 *)arg2) + 0x24));
         s0->vel[0] = s0->vel[1] = s0->vel[2] = 0.0f;
         {
             f32 inv = 1.0f / *(f32 *)(*s0->mesh + 0x34);
             s0->scale = inv * *(f32 *)(((u8 *)arg2) + 0x28);
-            initVec4TripletFromArgs((u8 *)s0->mesh + 0x28, inv * *(f32 *)(((u8 *)arg2) + 0x28), inv * *(f32 *)(((u8 *)arg2) + 0x2C), inv * *(f32 *)(((u8 *)arg2) + 0x30));
+            buildScaleMat34((u8 *)s0->mesh + 0x28, inv * *(f32 *)(((u8 *)arg2) + 0x28), inv * *(f32 *)(((u8 *)arg2) + 0x2C), inv * *(f32 *)(((u8 *)arg2) + 0x30));
         }
-        composeRotationMatrixSlot0((f32 (*)[3])((u8 *)s0->mesh + 0x28), *(f32 *)(((u8 *)arg2) + 0x1C));
-        composeRotationMatrixSlot1((f32 (*)[3])((u8 *)s0->mesh + 0x28), *(f32 *)(((u8 *)arg2) + 0x20));
-        composeRotationMatrixSlot2((f32 (*)[3])((u8 *)s0->mesh + 0x28), *(f32 *)(((u8 *)arg2) + 0x24));
-        addVec3At0x24((u8 *)s0->mesh + 0x28, s0->x, s0->y, s0->z);
+        rotateMat34X((f32 (*)[3])((u8 *)s0->mesh + 0x28), *(f32 *)(((u8 *)arg2) + 0x1C));
+        rotateMat34Y((f32 (*)[3])((u8 *)s0->mesh + 0x28), *(f32 *)(((u8 *)arg2) + 0x20));
+        rotateMat34Z((f32 (*)[3])((u8 *)s0->mesh + 0x28), *(f32 *)(((u8 *)arg2) + 0x24));
+        translateMat34((u8 *)s0->mesh + 0x28, s0->x, s0->y, s0->z);
         *(WmObj **)(((u8 *)arg0) + 8) = s0;
         *(u8 ***)(((u8 *)arg0) + 0xC) = s0->mesh;
         s0->radius = *(f32 *)(*s0->mesh + 0x44) * *(f32 *)(s0->rec + 0x28);
@@ -877,7 +877,7 @@ s32 npcWingmanUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
         }
         initActorRenderDescriptorIfUninit(s0->obj, 0, s0->rec, 0, s0->rec + 0x70);
         clearPendingAndDestroyChildNpc(&s0->obj);
-        releaseMeshAsset(s0->mesh);
+        releaseMeshInstance(s0->mesh);
         return 1;
     case 3:
         {
@@ -898,7 +898,7 @@ s32 npcWingmanUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
             if (s0->type == 0) {
                 npcWingmanUpdateEngineAudio((u8 *)s0, dt);
             }
-            mat34CrossRowsAndCopyPos((u8 *)s0->mesh + 0x28, s0, s0->scale);
+            buildMat34FromFrame((u8 *)s0->mesh + 0x28, s0, s0->scale);
             func_mission_overlay_800EFDE0((struct UnkLosActor *)s0->obj, *(s32 *)(s0->rec + 0xB8), *(s32 *)(s0->rec + 0xBC), dt);
             if (validateActorTargetLOS((struct UnkLosActor *)s0->obj) == 1) {
                 applyToObjectSubstructByFlag((u8 *)s0->obj, dt, 0.0f, 0);
@@ -930,7 +930,7 @@ s32 npcWingmanUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
         destroyObjectOwnedNpcSlot(s0->obj);
         return 1;
     case 4:
-        addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, s0->mesh, s0, s0->radius);
+        submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg2)->ctx, s0->mesh, s0, s0->radius);
         if (s0->ctx != 0) {
             advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, s0, s0->ctx);
         }
@@ -966,7 +966,7 @@ s32 npcWingmanUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
                 npcWingmanBehaviorByMode((u8 *)s0, 0.0f, 0);
             }
             if (dealDamageToNpc((struct UnkNpcHealth *)s0->obj, *(u16 *)(a5 + 6)) <= 0) {
-                lookupHmtTextureByName(s0->mesh, D_mission_overlay_800A7834, 0, (u8 *)tex, 0, 0);
+                computeAttachPointTransform(s0->mesh, D_mission_overlay_800A7834, 0, (u8 *)tex, 0, 0);
                 s0->f58 = tex[1] - s0->y;
                 s0->mode = 2;
                 npcWingmanBehaviorByMode((u8 *)s0, 0.0f, 3);
@@ -1085,7 +1085,7 @@ s32 npcWingmanState2(struct UnkWingmanOwner *arg0) {
             break;
     }
     ctx->unk5E ^= 1;
-    lookupHmtTextureByName(ctx->unk30, name, 0, buf, 0, 0);
+    computeAttachPointTransform(ctx->unk30, name, 0, buf, 0, 0);
     if (npcWingmanStateEffectShared((u8 *)ctx, buf, 0.0f, ctx->unk53) == 1) {
         play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
     }
@@ -1110,7 +1110,7 @@ s32 npcWingmanState3(struct UnkWingmanOwner *arg0) {
             break;
     }
     ctx->unk5E ^= 1;
-    lookupHmtTextureByName(ctx->unk30, name, idx, buf, 0, 0);
+    computeAttachPointTransform(ctx->unk30, name, idx, buf, 0, 0);
     if (npcWingmanStateEffectShared((u8 *)ctx, buf, 0.0f, ctx->unk53) == 1) {
         play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
     }
@@ -1124,9 +1124,9 @@ s32 npcWingmanState4(struct UnkWingmanOwner *arg0) {
     u8 buf[0x30];
     u8 hit;
 
-    lookupHmtTextureByName(ctx->unk30, D_mission_overlay_800A7848, 0, buf, 0, 0);
+    computeAttachPointTransform(ctx->unk30, D_mission_overlay_800A7848, 0, buf, 0, 0);
     hit = npcWingmanStateEffectShared((u8 *)ctx, buf, 0.0f, ctx->unk53);
-    lookupHmtTextureByName(ctx->unk30, D_mission_overlay_800A7848, 1, buf, 0, 0);
+    computeAttachPointTransform(ctx->unk30, D_mission_overlay_800A7848, 1, buf, 0, 0);
     hit |= npcWingmanStateEffectShared((u8 *)ctx, buf, 0.0f, ctx->unk53);
     if (hit == 1) {
         play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
@@ -1151,9 +1151,9 @@ s32 npcWingmanState5(struct UnkWingmanOwner *arg0) {
             break;
     }
     ctx->unk5E ^= 1;
-    lookupHmtTextureByName(ctx->unk30, name, 0, buf, 0, 0);
+    computeAttachPointTransform(ctx->unk30, name, 0, buf, 0, 0);
     hit = npcWingmanStateEffectShared((u8 *)ctx, buf, 0.0f, ctx->unk53);
-    lookupHmtTextureByName(ctx->unk30, name, 1, buf, 0, 0);
+    computeAttachPointTransform(ctx->unk30, name, 1, buf, 0, 0);
     hit |= npcWingmanStateEffectShared((u8 *)ctx, buf, 0.0f, ctx->unk53);
     if (hit == 1) {
         play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 20.0f, 0.2f, 0, 0x2F, 0x6E, 0x3C);
@@ -1181,7 +1181,7 @@ s32 npcWingmanState6(struct UnkWingmanOwner *arg0) {
             break;
     }
     ctx->unk5E ^= 1;
-    lookupHmtTextureByName(ctx->unk30, name, idx, buf, 0, 0);
+    computeAttachPointTransform(ctx->unk30, name, idx, buf, 0, 0);
     if (npcWingmanStateEffectShared((u8 *)ctx, buf, 0.0f, ctx->unk53) == 1) {
         play3DSoundEvent(0, (struct Unk3DVecCopy *)ctx, (struct Unk3DVecCopy *)ctx->unk24, 20.0f, 0.2f, 0, 0x31, 0x64, 0x32);
     }
@@ -1211,9 +1211,9 @@ s32 npcTieVariantTickEffects(void *arg0, s32 arg1) {
     case 3: {
         if (arg1 == 0) {
             setObjectSubstructF10IfReady(*(u8 **)(npc + 0x38), 1.0f / 30.0f, 0);
-            lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 0, (f32 *)texA, NULL, 0);
+            computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, (f32 *)texA, NULL, 0);
         } else {
-            lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, (f32 *)texA, NULL, 0);
+            computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, (f32 *)texA, NULL, 0);
         }
         msg.f10 = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[gMissionDifficulty];
         if (tickProgressChannel(*(struct UnkProgressOwner **)(npc + 0x38), (f32 *)texA, 0, NULL) == 1) {
@@ -1227,11 +1227,11 @@ s32 npcTieVariantTickEffects(void *arg0, s32 arg1) {
         /* matching trick: the lookups are written in both arms (the compiler cross-jumps the tails) */
         if (arg1 == 0) {
             setObjectSubstructF10IfReady(*(u8 **)(npc + 0x38), 1.0f / 6.0f, 0);
-            lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 0, (f32 *)texA, mtx, 0);
-            lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, (f32 *)texB, mtx, 1);
+            computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, (f32 *)texA, mtx, 0);
+            computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, (f32 *)texB, mtx, 1);
         } else {
-            lookupHmtTextureByName(*(void **)(npc + 0x30), "c_d", 0, (f32 *)texA, mtx, 0);
-            lookupHmtTextureByName(*(void **)(npc + 0x30), "c_d", 1, (f32 *)texB, mtx, 1);
+            computeAttachPointTransform(*(void **)(npc + 0x30), "c_d", 0, (f32 *)texA, mtx, 0);
+            computeAttachPointTransform(*(void **)(npc + 0x30), "c_d", 1, (f32 *)texB, mtx, 1);
         }
         msg.f10 = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[gMissionDifficulty];
         r = tickProgressChannel(*(struct UnkProgressOwner **)(npc + 0x38), (f32 *)texA, 0, NULL);
@@ -1247,9 +1247,9 @@ s32 npcTieVariantTickEffects(void *arg0, s32 arg1) {
     case 4: {
         if (arg1 == 0) {
             setObjectSubstructF10IfReady(*(u8 **)(npc + 0x38), 1.0f / 15.0f, 0);
-            lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 0, (f32 *)texA, NULL, 0);
+            computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, (f32 *)texA, NULL, 0);
         } else {
-            lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, (f32 *)texA, NULL, 0);
+            computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, (f32 *)texA, NULL, 0);
         }
         if (tickProgressChannel(*(struct UnkProgressOwner **)(npc + 0x38), (f32 *)texA, 0, NULL) == 1) {
             triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(npc + 0x38), 0, (f32 *)texA, D_mission_overlay_8010A938, 1, 10.0f, -1.0f);
@@ -1335,7 +1335,7 @@ void npcTieVariantTickAttachmentEffect(u8 *arg0, f32 dt) {
             if (*cnt > 0) {
                 (*cnt)--;
                 *(f32 *)(arg0 + 0xA8) = *(f32 *)(arg0 + 0xAC);
-                lookupHmtTextureByName(*(void **)(arg0 + 0x30), "c", 0, tex, 0, 0);
+                computeAttachPointTransform(*(void **)(arg0 + 0x30), "c", 0, tex, 0, 0);
                 if (arg0[0xBB] == 1) {
                     *(f32 *)(tex + 0x24) = zero;
                     *(f32 *)(tex + 0x28) = 4.0f;
@@ -1518,24 +1518,24 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
         switch (*(u16 *)rec) {
         case 0x13:
             kind = 2;
-            s1->mesh = (u8 *)walkMeshdef0List("tie_bomber");
+            s1->mesh = (u8 *)instantiateHobObjectByName("tie_bomber");
             break;
         case 0x12:
             kind = 1;
-            s1->mesh = (u8 *)walkMeshdef0List("tie_inter");
+            s1->mesh = (u8 *)instantiateHobObjectByName("tie_inter");
             break;
         case 0x29:
             kind = 3;
-            s1->mesh = (u8 *)walkMeshdef0List("tie_d");
+            s1->mesh = (u8 *)instantiateHobObjectByName("tie_d");
             break;
         case 0x43:
             kind = 4;
-            s1->mesh = (u8 *)walkMeshdef0List("v_tcc_hi");
+            s1->mesh = (u8 *)instantiateHobObjectByName("v_tcc_hi");
             break;
         case 0xC:
         default:
             kind = 0;
-            s1->mesh = (u8 *)walkMeshdef0List("tie_fighter");
+            s1->mesh = (u8 *)instantiateHobObjectByName("tie_fighter");
             break;
         }
         *(u8 **)(s1->mesh + 4) = D_mission_overlay_8010A930;
@@ -1558,9 +1558,9 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
                 s1->z = 0.0f;
             }
         }
-        composeEulerRotationXYZ((f32 (*)[3])s1, *(f32 *)(rec + 0x1C), *(f32 *)(rec + 0x20), *(f32 *)(rec + 0x24));
+        setFrameFromEulerAngles((f32 (*)[3])s1, *(f32 *)(rec + 0x1C), *(f32 *)(rec + 0x20), *(f32 *)(rec + 0x24));
         s1->vel[0] = s1->vel[1] = s1->vel[2] = 0.0001f;
-        mat34CrossRowsAndCopyPosPtr(s1->mesh + 0x28, s1, rec + 0x28);
+        buildMat34FromFrameScaled3(s1->mesh + 0x28, s1, rec + 0x28);
         *(TvObj **)(((u8 *)arg0) + 8) = s1;
         *(u8 **)(((u8 *)arg0) + 0xC) = s1->mesh;
         {
@@ -1658,7 +1658,7 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
             rs_free((void *)s1->ctx);
         }
         clearPendingAndDestroyChildNpc(&s1->obj);
-        releaseMeshAsset(s1->mesh);
+        releaseMeshInstance(s1->mesh);
         return 1;
     case 3:
         dt = *(f32 *)((u8 *)arg2);
@@ -1729,7 +1729,7 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
         return 1;
     case 4:
         if (s1->state == 2) {
-            mat34CrossRowsAndCopyPos(s1->mesh + 0x28, s1, *(f32 *)(s1->def + 0x28));
+            buildMat34FromFrame(s1->mesh + 0x28, s1, *(f32 *)(s1->def + 0x28));
             if (s1->audioOn != 0) {
                 u8 *au = s1->audio;
 
@@ -1737,12 +1737,12 @@ s32 npcTieVariantUpdate(struct D_80130BB8_type *arg0, s32 action, void *arg2) {
                 safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)au), s1->snd);
             }
         } else if (s1->state != 3) {
-            mat34CrossRowsAndCopyPos(s1->mesh + 0x28, s1, *(f32 *)(s1->def + 0x28));
+            buildMat34FromFrame(s1->mesh + 0x28, s1, *(f32 *)(s1->def + 0x28));
             if (s1->audioOn != 0) {
                 updateActive3DAudioSource(s1->audio, s1, s1->vel, 0x7F);
             }
         }
-        addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, s1->mesh, s1, s1->radius);
+        submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg2)->ctx, s1->mesh, s1, s1->radius);
         if (s1->ctx != 0) {
             advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, s1, s1->ctx);
         }

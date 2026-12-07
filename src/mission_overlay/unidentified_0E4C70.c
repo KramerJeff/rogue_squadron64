@@ -13,7 +13,7 @@
 #include "mission_overlay/unidentified_0E4C70.h"
 #include "main/matrix_frame_math.h"
 
-void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
+void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 
 typedef struct {
     u8 *mesh;
@@ -37,7 +37,7 @@ s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, void *
     case 1:
         s0 = (u8 *)s1 + 4;
         self->unk08 = (void *)s0;
-        composeEulerRotationXYZ((f32 (*)[3])s0, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
+        setFrameFromEulerAngles((f32 (*)[3])s0, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
         s1->x = *(f32 *)(arg2 + 0x10);
         s1->y = *(f32 *)(arg2 + 0x14);
         { /* matching artifact: these two locals fix the order of the load and the stores */
@@ -51,11 +51,11 @@ s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, void *
             s1->f0C = t;
         }
         {
-            u8 *m = (u8 *)walkMeshdef0List(*(char **)(arg2 + 0x5C));
+            u8 *m = (u8 *)instantiateHobObjectByName(*(char **)(arg2 + 0x5C));
             *(u8 **)s1 = m;
             *(u16 *)(m + 8) |= 0x20;
         }
-        mat34CrossRowsAndCopyPosPtr((f32 (*)[3])(s1->mesh + 0x28), (f32 (*)[3])s0, (f32 *)(arg2 + 0x28));
+        buildMat34FromFrameScaled3((f32 (*)[3])(s1->mesh + 0x28), (f32 (*)[3])s0, (f32 *)(arg2 + 0x28));
         self->unk0C = (u32)s1->mesh;
         {
             f32 v;
@@ -99,7 +99,7 @@ s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, void *
         *(u16 *)(s1->rec + 6) = 0xFFFF;
         parseDatItemCommon(s1->rec, (u8 *)s1 + 4);
         walkDatTreeAndCollectSubtypes((u8 *)s1 + 0x40, s1->mesh);
-        releaseMeshAsset(s1->mesh);
+        releaseMeshInstance(s1->mesh);
         return 1;
     case 3:
         if (isNpcWithinActiveReferenceRange((f32 *)((u8 *)s1 + 4)) != 0) {
@@ -120,7 +120,7 @@ s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, void *
         }
         break;
     case 4:
-        s1->b3F = addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, s1->mesh, (u8 *)s1 + 4, s1->f38);
+        s1->b3F = submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg2)->ctx, s1->mesh, (u8 *)s1 + 4, s1->f38);
         if (s1->b3F != 0 && s1->tree[0] != 0xFF) {
             walkDatTreeAndVisitChildren((u8 *)s1 + 0x40, s1->mesh, arg2);
             return 1;

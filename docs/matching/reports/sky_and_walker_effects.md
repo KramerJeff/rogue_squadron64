@@ -4,8 +4,8 @@
 
 - Matched: `linkDirectionalTrailSegments` (93), `cinematicSplineWalkerNpcHandler` (579).
 - `linkDirectionalTrailSegments`: `seg` must be built as `(i & 7) * 0x5C + (s32)segments` (member indexing swaps two `addu` operands). `fabsfAsm` used.
-- Handler: `sqrtfAsm` (volatile form) matches. `light->dir.x/z` must be read as `*(f32 *)((u8 *)light + 0x10/0x18)` and the two `bodyMesh[0] = walkMeshdef0List(...)` stores before reading `D_main_bss_80136E08` through a `u8 *` cast, or the loads/stores reschedule. Case 4 needs a local copy of `arg2`.
-- Their `zero`/`k` locals and their `initVec4TripletFromArgs` s32 alias were not needed (float literals and the real f32 prototype match).
+- Handler: `sqrtfAsm` (volatile form) matches. `light->dir.x/z` must be read as `*(f32 *)((u8 *)light + 0x10/0x18)` and the two `bodyMesh[0] = instantiateHobObjectByName(...)` stores before reading `D_main_bss_80136E08` through a `u8 *` cast, or the loads/stores reschedule. Case 4 needs a local copy of `arg2`.
+- Their `zero`/`k` locals and their `buildScaleMat34` s32 alias were not needed (float literals and the real f32 prototype match).
 - `D_main_8003AE10` ("sky") keeps its INCLUDE_RODATA because `loadSkyHorizonHob` (asm) uses it.
 - Not attempted: tier B and D functions.
 
@@ -89,7 +89,7 @@ prototype was deleted (conflicted with 192E0.h, call now casts).
 ## Permuter pass (2026-11-29)
 
 - `setupWalkerSpriteTileQuad`: draft improved from score 4 to 2. The permuter's `f32 (*mp)[3] = m` temp, set at the
-  top of the loop and passed to `buildRotationMatrixSlot1`, fixes the early `li s8,2`. Still different: the `y + 1`
+  top of the loop and passed to `buildRotationMatrixY`, fixes the early `li s8,2`. Still different: the `y + 1`
   temp lands in a3, not v1. A seeded 20-minute run found nothing better.
 
 ## Depth pass (2026-11-30)

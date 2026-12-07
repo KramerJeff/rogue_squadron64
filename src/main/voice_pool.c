@@ -451,7 +451,7 @@ void shutdownMusyXVoices(void) {
         }
     } while (j != 1);
     speechFileLoaded = 0;
-    findAndZeroTableSlotMatching(serviceVoicePoolFrame);
+    unregisterSiCallback(serviceVoicePoolFrame);
     if (speechSampleOffsets != NULL && speechSampleOffsetsLoaded) {
         rs_free(speechSampleOffsets);
     }

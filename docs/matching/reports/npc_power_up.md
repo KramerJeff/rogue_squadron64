@@ -20,7 +20,7 @@ Local structs (in the `.c`):
 
 Written from the types up, with the `build-check` fork only as a map. The fork's version used byte offsets and
 two `volatile` reads to order the scale loads; neither is needed. Case 4 is the same pose code as
-`radarDishPoseTop` in `npc_radar_dish`, plus one `addVec3At0x24(m, 0, sinf(2 * spin * PI) * 0.5f, 0)` bob.
+`radarDishPoseTop` in `npc_radar_dish`, plus one `translateMat34(m, 0, sinf(2 * spin * PI) * 0.5f, 0)` bob.
 
 The first compile scored 2: in the largest-scale check of case 1 the target loads `scale[1]` before `scale[0]`.
 A `big`/`mid` local (any operand order) did not move it. Writing the compare with no local, scale[1] first

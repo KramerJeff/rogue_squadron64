@@ -6,7 +6,7 @@
 
 #include "common_types.h"
 
-void setProfilerBarGate(u8);
+void setProfilerBarsEnabled(u8);
 void recordFrameTimestamp(void);
 u32  getTimeLow32(void);
 u32  getTimeSinceLastFrame(void);

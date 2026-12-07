@@ -126,6 +126,9 @@ struct unknown_offset0_entry {
 };
 ```
 
+In the game code (`findMeshInstanceNodeByName`, `src/main/mesh_objects.c`) this is a table of named nodes: it compares up to
+9 name bytes and reads the byte at offset 9 as a meshdef0 (node) index into the mesh instance.
+
 ### Unknown Offset Type 1
 
 There is a block of this type at file offset `0xE0` in the annotated HOB file.
@@ -138,6 +141,10 @@ struct unknown_offset1_entry {
     uint32_t zero_word;
 };
 ```
+
+In the game code these are named meshdef1s: `load_hmt_and_hob` passes the list to `meshdef1_offset_convert`, which
+relocates the face groups and vertices of a listed meshdef1 against the copied file instead of the original, and
+`findModelChildNodeByName` (`src/main/mesh_objects.c`) looks an entry up by name.
 
 ### Unknown Offset Type 2
 
@@ -154,6 +161,10 @@ struct unknown_offset2_entry {
 ```
 
 Note the variable size of the entries in this block.
+
+In the game code these are named attach points (`computeNamedAttachPointTransform` and `computeAttachPointTransform` in
+`src/main/mesh_objects.c`): the `flags` byte is the meshdef0 (node) index, and each 9-float block is a position and
+two direction vectors, which the code moves through the node's matrix chain.
 
 ## Header End
 

@@ -192,7 +192,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     D_cinematic_overlay_800B0B22 = 0;
     D_cinematic_overlay_800B0B2C = 0.0f;
     D_cinematic_overlay_800B0B1F = 0;
-    D_main_bss_8013889C = 0;
+    gFrameCounter = 0;
     D_cinematic_overlay_800B09B0 = 3;
     gCinematicActive = 1;
     D_main_bss_80130BA0 = type == 1;
@@ -328,7 +328,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
         slotDispatcherIter(gNpcCategoryHeads[7], 3, &dtArg);
         slotDispatcherIter(gNpcCategoryHeads[27], 3, &dtArg);
         updateGridLayerScroll(dt);
-        tickWrappingTimerAccumulatorList(dt);
+        tickAnimatedTextures(dt);
         loadGridCellTilesByDistance(dt);
         if (cutType == 2) {
             if (level != 3) {
@@ -406,7 +406,7 @@ struct cuts_file_constant *load_cutscene(u8 level_id, u8 cutscene_type) {
         gCutsceneEntries[var_s4].unk000 = 0;
         gCutsceneEntries[var_s4].unk068 = 5.0f;
         gCutsceneEntries[var_s4].unk0B8 = 0xFFFF;
-        clearVec4QuadStruct(gCutsceneEntries[var_s4].unk088);
+        setMat34Identity(gCutsceneEntries[var_s4].unk088);
         var_s1 = strlen(temp_v0->unk13D8[var_s4].unk00) - 1;
         gCutsceneEntries[var_s4].unk001 = var_s1;
         if (rs_strcmp(temp_v0->unk13D8[var_s4].unk00, "pl_crafts/t16") == 0) continue;
@@ -508,10 +508,10 @@ void *getCinematicStateSubObject(struct UnkCinematicFade *arg0);
 void buildCutsceneGradientBuffers(void);
 
 void setupCutsceneLevel(u32 arg0, u8 arg1) {
-    initNpcBookkeepingTables();
+    initMeshObjectTables();
     D_main_bss_80136FBC = 0.9f;
     D_main_bss_80136FAC = 5.0f;
-    setMissionLevelInitByte(1);
+    setFogEnabled(1);
     loadLevelAssets(D_cinematic_overlay_800B090C[arg0]);
     setGridLayerScrollBounds(16.0f, 24.0f);
     setGridLayerScrollX(1.4117647f);
@@ -607,24 +607,24 @@ void initCinematicDispatchSlots(s32 *arg0, Mat4x3 arg1) {
     D_cinematic_overlay_800B0A00.unk48 = &D_cinematic_overlay_800B0A50;
     D_cinematic_overlay_800B09D0.unk00 = 0;
     D_cinematic_overlay_800B09D0.unk04 = D_cinematic_overlay_800B09E0;
-    extractOrthonormalFrameFromStruct(D_cinematic_overlay_800B0A00.unk18, arg1);
+    extractFrameFromMat34(D_cinematic_overlay_800B0A00.unk18, arg1);
     D_cinematic_overlay_800B0AB0.unk0C = 0;
     D_cinematic_overlay_800B0AB0.unk08 = 0;
     D_cinematic_overlay_800B0AB0.prev = NULL;
     D_cinematic_overlay_800B0AB0.next = NULL;
     D_cinematic_overlay_800B0AB0.unk14 = 0;
     D_cinematic_overlay_800B0AB0.unk10 = &D_cinematic_overlay_800B0A50;
-    setVec3At0x24(D_cinematic_overlay_800B0AB0.unk1C, D_cinematic_overlay_800B0A00.unk18[0][0],
+    buildTranslationMat34(D_cinematic_overlay_800B0AB0.unk1C, D_cinematic_overlay_800B0A00.unk18[0][0],
                   D_cinematic_overlay_800B0A00.unk18[0][1], D_cinematic_overlay_800B0A00.unk18[0][2]);
-    D_cinematic_overlay_800B0A50.unk08 = 0;
+    D_cinematic_overlay_800B0A50.sourceMesh = 0;
     D_cinematic_overlay_800B0A50.prev_meshdef1_pointer = NULL;
     D_cinematic_overlay_800B0A50.next_meshdef1_pointer = NULL;
-    D_cinematic_overlay_800B0A50.unk0C = 0x49000000;
+    D_cinematic_overlay_800B0A50.flags = 0x49000000;
     D_cinematic_overlay_800B0A50.unk10 = 0;
     D_cinematic_overlay_800B0A50.vertex_counts[1] = 0;
     D_cinematic_overlay_800B0A50.vertex_counts[0] = 0;
     D_cinematic_overlay_800B0A50.facegroup_pointer = NULL;
-    clearStructPair2C30(&D_cinematic_overlay_800B0A50);
+    resetMeshFrameStamp(&D_cinematic_overlay_800B0A50);
 }
 
 void cinematicSlotBatchDispatch(struct CinematicListNode **arg0, u8 arg1) {
@@ -681,9 +681,9 @@ void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
     f32 saved28;
 
     if (D_cinematic_overlay_800B09B0 != 0) {
-        setFrameLevelStateBytes(0, 0, 0);
-        setActiveRenderListPtr(NULL);
-        setRenderStateFlagByteOne(1);
+        setClearColor(0, 0, 0);
+        setClearRectList(NULL);
+        setClearEnabled(1);
         arg0->unk00 = NULL;
         arg0->unk08 = NULL;
         arg0->unk0C = NULL;
@@ -693,23 +693,23 @@ void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
         return;
     }
     if (arg1 == 0x13) {
-        setRenderStateFlagByteOne(1);
+        setClearEnabled(1);
     } else if (arg1 == 0xA) {
-        setRenderStateFlagByteOne(0);
+        setClearEnabled(0);
     } else if (D_cinematic_overlay_800B09D0.unk00 == 0) {
-        setRenderStateFlagByteOne(0);
+        setClearEnabled(0);
     } else {
-        setActiveRenderListPtr(&D_cinematic_overlay_800B09D0);
-        setRenderStateFlagByteOne(1);
+        setClearRectList(&D_cinematic_overlay_800B09D0);
+        setClearEnabled(1);
     }
     saved = arg0->unk00;
     arg0->unk00 = (void *)D_cinematic_overlay_800B09C0[0];
     arg0->unk08 = NULL;
     arg0->unk0C = rebuildActiveDisplayObjectList(D_cinematic_overlay_800B0B00);
-    setFrameLevelStateBytes(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b);
+    setClearColor(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b);
     setupCameraMatrices((struct CameraSetup *)arg0);
     initRenderStateArrays();
-    setRenderStateFlagByteOne(0);
+    setClearEnabled(0);
     arg0->unk0C = NULL;
     p = (void **)D_cinematic_overlay_800B09C0[1];
     arg0->unk00 = p;
@@ -729,10 +729,10 @@ void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
         saved28 = arg0->unk28;
         arg0->unk24 = 0.1171875f;
         arg0->unk28 = 27.34375f;
-        setRenderStateFlagByteOne(1);
-        setRenderStateFlagByteThree(0);
-        setRenderStateFlagByteTwo(1);
-        setActiveRenderListPtr(NULL);
+        setClearEnabled(1);
+        setClearColorEnabled(0);
+        setClearDepth(1);
+        setClearRectList(NULL);
         arg0->unk00 = NULL;
         // Probably macros in the original: both do/while (0) wrappers are needed to match.
         do {
@@ -742,8 +742,8 @@ void slotEffectHandlerDispatch(struct CinematicRenderCtx *arg0, u8 arg1) {
         arg0->unk00 = &((struct YwingMesh *)D_cinematic_overlay_800B0B18)->unk0C;
         do {
             setupCameraMatrices((struct CameraSetup *)arg0);
-            setRenderStateFlagByteThree(1);
-            setRenderStateFlagByteOne(0);
+            setClearColorEnabled(1);
+            setClearEnabled(0);
         } while (0);
         arg0->unk24 = saved24;
         arg0->unk28 = saved28;
@@ -794,11 +794,11 @@ struct CinematicVec3 *cutscenePopulateSlotsFromLevelLists(u8 *arg0, struct cuts_
     D_cinematic_overlay_800B0940.x *= 0.25f;
     D_cinematic_overlay_800B0940.y *= 0.25f;
     D_cinematic_overlay_800B0940.z *= 0.25f;
-    initVec4TripletFromArgs(arg3, ratio, ratio, 1.0f);
+    buildScaleMat34(arg3, ratio, ratio, 1.0f);
     quatFromAxisAngleSafe(quat, axis, angle);
-    composeQuatToMat3x4(arg3, quat);
-    addVec3At0x24(arg3, D_cinematic_overlay_800B0940.x, D_cinematic_overlay_800B0940.y, D_cinematic_overlay_800B0940.z);
-    D_main_bss_80138D1C = (struct UnkEffectObject *)&D_cinematic_overlay_800B1910;
+    rotateMat34ByQuat(arg3, quat);
+    translateMat34(arg3, D_cinematic_overlay_800B0940.x, D_cinematic_overlay_800B0940.y, D_cinematic_overlay_800B0940.z);
+    D_main_bss_80138D1C = (struct CameraObject *)&D_cinematic_overlay_800B1910;
     D_cinematic_overlay_800B1910.pos = D_cinematic_overlay_800B0940;
     mat3x3InverseInto((f32 (*)[3])(arg0 + 0x2C), arg3);
     buildBobbingObjectMatrix((f32 *)&D_cinematic_overlay_800B0940, quat);
@@ -879,22 +879,22 @@ struct CinematicVec3 *cinematicSlotDispatcher(struct cuts_file_constant *arg0, u
         scale = 1.0f;
     }
     gCutsceneEntries[arg1].unk064 = scale;
-    setVec3At0x24(arg2, -off[0], -off[1], -off[2]);
+    buildTranslationMat34(arg2, -off[0], -off[1], -off[2]);
     switch (gCutsceneEntries[arg1].unk002) {
         case 0x1A:
-            composeRotationMatrixSlot1(arg2, 180.0f);
+            rotateMat34Y(arg2, 180.0f);
             break;
         case 0x1B:
-            composeRotationMatrixSlot1(arg2, 180.0f);
+            rotateMat34Y(arg2, 180.0f);
             break;
     }
     quatFromAxisAngleSafe(quat, axis, angle);
-    composeQuatToMat3x4(arg2, quat);
+    rotateMat34ByQuat(arg2, quat);
     applyScaleToMat3x4(arg2, scale, scale, scale);
     if (gCutsceneEntries[arg1].unk002 == 0x1B) {
         applyScaleToMat3x4(arg2, D_cinematic_overlay_800B0B30, D_cinematic_overlay_800B0B30, D_cinematic_overlay_800B0B30);
     }
-    addVec3At0x24(arg2, off[0] + D_cinematic_overlay_800B0950.x, off[1] + D_cinematic_overlay_800B0950.y,
+    translateMat34(arg2, off[0] + D_cinematic_overlay_800B0950.x, off[1] + D_cinematic_overlay_800B0950.y,
                   off[2] + D_cinematic_overlay_800B0950.z);
     return &D_cinematic_overlay_800B0950;
 }
@@ -1035,11 +1035,11 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *arg0, u8 levelId, u
             inst->top->mid->leaf->flags &= ~8;
             ((struct CutsceneMeshInst *)gCutsceneEntries[i].unk054)->unk64 &= ~8;
         } else {
-            gCutsceneEntries[i].unk050 = walkMeshdef0List(&lower[j]);
+            gCutsceneEntries[i].unk050 = instantiateHobObjectByName(&lower[j]);
             gCutsceneEntries[i].unk054 = NULL;
             if (gCutsceneEntries[i].unk003 & 0x20) {
                 if (!(gCutsceneEntries[i].unk003 & 0x40)) {
-                    applyFlagsToMeshTreeOrList(gCutsceneEntries[i].unk050, NULL, 0x10000, 0);
+                    setMeshInstanceFlags(gCutsceneEntries[i].unk050, NULL, 0x10000, 0);
                 }
             }
             dispatchDatSubtypeByRandomIndex(&gCutsceneEntries[i].unk0BC[0x48], gCutsceneEntries[i].unk050);
@@ -1068,8 +1068,8 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *arg0, u8 levelId, u
             setModelAnimSlotCycleDuration(ENTRY_U32(i, 0x58), 1.0f);
         }
         if ((gCutsceneEntries[i].unk003 & 8) && !(D_main_bss_80130B50 & 1)) {
-            applyFlagsToMeshTreeOrList(gCutsceneEntries[i].unk050, NULL, 0x20000000, 0);
-            releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gCutsceneEntries[i].unk050);
+            setMeshInstanceFlags(gCutsceneEntries[i].unk050, NULL, 0x20000000, 0);
+            releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gCutsceneEntries[i].unk050);
         }
         if (gCutsceneEntries[i].unk002 == 0xE) {
             spawnNamedTexturedEmitterNpc(NULL, gCutsceneEntries[i].unk050);
@@ -1202,7 +1202,7 @@ void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_fi
                 cutsceneNodeAddChild(node, ENTRY_NODE(ENTRY_FLAGS(arg1, i) & 0x3F));
             }
             if (gCutsceneEntries[i].unk000 == 0 && (gCutsceneEntries[i].unk003 & 4)) {
-                extractOrthonormalFrameFromStruct(frame, gCutsceneEntries[i].unk088);
+                extractFrameFromMat34(frame, gCutsceneEntries[i].unk088);
                 frame[0][0] += D_800B04AC[gCutsceneEntries[i].unk002].x;
                 frame[0][2] += D_800B04AC[gCutsceneEntries[i].unk002].z;
                 advanceNpcOnCurvedPath(&D_cinematic_overlay_800B09C4, arg0, frame, gCutsceneEntries[i].unk06C);
@@ -1220,14 +1220,14 @@ void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_fi
             continue;
         }
         scale = (*(f32 **)gCutsceneEntries[i].unk050)[0x11] * gCutsceneEntries[i].unk064;
-        if (!transformVec3ToNpcLocalWithScale(arg0, (u8 *)arg0 + 0x2C, gCutsceneEntries[i].unk070, scale,
+        if (!isSphereInViewFrustum(arg0, (u8 *)arg0 + 0x2C, gCutsceneEntries[i].unk070, scale,
                                               &dist) ||
             gCutsceneEntries[i].unk000 != 0) {
             cutsceneNodeUnlink(arg0, HOB_NODE(i));
         } else {
             if (ENTRY_U32(i, 0x58) != 0xFFFF) {
                 seekAllModelAnimChannelsInSlotToTime(ENTRY_U32(i, 0x58), floatModulo(arg2 * gCutsceneEntries[i].unk068, 1.0f));
-                parseModelAnimType2Entry(ENTRY_U32(i, 0x58));
+                applyModelAnimSlotToNodes(ENTRY_U32(i, 0x58));
             }
             if (gCutsceneEntries[i].unk003 & 1) {
                 updateAnimatedTextureStreaming(gCutsceneEntries[i].unk060, (f32 *)D_cinematic_overlay_800B1A08, 6.0f);
@@ -1392,7 +1392,7 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                             f = 2.5f;
                         }
                         if (e->unk0C == 13) {
-                            extractOrthonormalFrameFromStruct(m, CUE_ENTRY(e)->unk088);
+                            extractFrameFromMat34(m, CUE_ENTRY(e)->unk088);
                             m[3][0] = 0.0f;
                             m[3][1] = 0.0f;
                             m[3][2] = 0.0f;
@@ -1410,7 +1410,7 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                                 // the caller masks the result to a byte (andi 0xFF): the original saw a u8 return type
                                 if ((u8)matchKeywordWithPriority((struct KeywordHolder **)CUE_ENTRY(e)->unk050,
                                                                  (u8 *)keywords[i >> 1], i & 1) != 0) {
-                                    if (lookupHmtTextureByName(CUE_ENTRY(e)->unk050, (u8 *)keywords[i >> 1], i & 1,
+                                    if (computeAttachPointTransform(CUE_ENTRY(e)->unk050, (u8 *)keywords[i >> 1], i & 1,
                                                                m[0], NULL, 0) != 0) {
                                         m[3][0] = 0.0f;
                                         m[3][1] = 0.0f;
@@ -1614,7 +1614,7 @@ void initCutsceneScene(struct cuts_file_constant *arg0) {
             gCutsceneEntries[i].unk070[0] = 0.0f;
             gCutsceneEntries[i].unk070[1] = 0.0f;
             gCutsceneEntries[i].unk070[2] = 0.0f;
-            clearVec4QuadStruct(gCutsceneEntries[i].unk088);
+            setMat34Identity(gCutsceneEntries[i].unk088);
         } else {
             node = (struct CutsceneHobNode *)((u8 *)gCutsceneEntries[i].unk050 + 0xC);
             n = 0;
@@ -1626,7 +1626,7 @@ void initCutsceneScene(struct cuts_file_constant *arg0) {
                 /* integer arithmetic through p keeps loop.c from hoisting &chain[0] */
                 *(f32 (**)[3])((s32)p + (n << 2)) = node->mtx;
             }
-            clearVec4QuadStruct(gCutsceneEntries[i].unk088);
+            setMat34Identity(gCutsceneEntries[i].unk088);
             for (k = n; k >= 0; k--) {
                 tmp = *(Mat4x3Box *)gCutsceneEntries[i].unk088;
                 mat3x4Multiply(tmp.m, chain[k], gCutsceneEntries[i].unk088);
@@ -1930,9 +1930,9 @@ void applyCutsceneSlotMaterialOverrides(void) {
                 case 15:
                 case 16:
                     t = ACT.unk0C;
-                    matA = lookupHmtMaterialByName(gCutsceneEntries[idx].unk050, D_cinematic_overlay_800A54A8, &sp18);
+                    matA = findMeshInstanceNodeByName(gCutsceneEntries[idx].unk050, D_cinematic_overlay_800A54A8, &sp18);
                     composeInterpolatedNodeMatricesAlt(matA,
-                        lookupHmtMaterialByName(gCutsceneEntries[idx].unk050, D_cinematic_overlay_800A54B4, &sp1C),
+                        findMeshInstanceNodeByName(gCutsceneEntries[idx].unk050, D_cinematic_overlay_800A54B4, &sp1C),
                         sp18, sp1C, t);
                     break;
             }
@@ -1982,9 +1982,9 @@ void tickCutsceneActionSlots(f32 arg0) {
             case 15:
             case 16:
                 value = (slot->unk04 - slot->unk00) * t + slot->unk00;
-                matA = lookupHmtMaterialByName(gCutsceneEntries[slot->unk10].unk050, D_cinematic_overlay_800A54A8, &sp18);
+                matA = findMeshInstanceNodeByName(gCutsceneEntries[slot->unk10].unk050, D_cinematic_overlay_800A54A8, &sp18);
                 composeInterpolatedNodeMatricesAlt(matA,
-                    lookupHmtMaterialByName(gCutsceneEntries[slot->unk10].unk050, D_cinematic_overlay_800A54B4, &sp1C),
+                    findMeshInstanceNodeByName(gCutsceneEntries[slot->unk10].unk050, D_cinematic_overlay_800A54B4, &sp1C),
                     sp18, sp1C, value);
                 break;
             default:
@@ -2488,7 +2488,7 @@ void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt) {
             case 4:
                 switch (s->unk02) {
                     case 0:
-                        s->unk2C = walkMeshdef0List("i_missile");
+                        s->unk2C = instantiateHobObjectByName("i_missile");
                         s->unk28 = 0.0f;
                         s->unk02 = 1;
                         pos[0] = s->unk04[0];
@@ -2515,16 +2515,16 @@ void npcIncomingMissileUpdate(struct CutsceneSceneNode **head, f32 dt) {
                             s->unk28 = 0.0f;
                             s->unk02 = 2;
                         } else {
-                            initVec4TripletFromArgs(MISSILE_HOB_MTX(s), 0.1f, 0.1f, 0.1f);
-                            composeRotationMatrixSlot0(MISSILE_HOB_MTX(s), 90.0f);
-                            addVec3At0x24(MISSILE_HOB_MTX(s), pos[0], pos[1], pos[2]);
+                            buildScaleMat34(MISSILE_HOB_MTX(s), 0.1f, 0.1f, 0.1f);
+                            rotateMat34X(MISSILE_HOB_MTX(s), 90.0f);
+                            translateMat34(MISSILE_HOB_MTX(s), pos[0], pos[1], pos[2]);
                             LIST_PUSH(head, MISSILE_HOB_NODE(s));
                         }
                         break;
                     case 2:
                         s->unk28 += 1.0f;
                         if (s->unk28 > 3.0f) {
-                            releaseMeshAsset(s->unk2C);
+                            releaseMeshInstance(s->unk2C);
                             s->unk24 = 0.0f;
                         }
                         break;
@@ -2666,7 +2666,7 @@ void spawnNpcBurstAlongSegment(u8 slot, u8 type, f32 *pos, f32 *dir) {
         m[3][1] = 0.0f;
         m[3][2] = 0.0f;
     } else {
-        extractOrthonormalFrameFromStruct(m, gCutsceneEntries[slot].unk088);
+        extractFrameFromMat34(m, gCutsceneEntries[slot].unk088);
     }
     initNpcContextFromTransform(&t, m, 0);
     switch (type) {
@@ -3477,23 +3477,23 @@ void composeInterpolatedNodeMatricesAlt(u8 *arg0, u8 *arg1, s32 arg2, s32 arg3, 
     for (i = 0; i < 2; i++) {
         mtx = (i == 0) ? (f32 (*)[3])(arg0 + 0x1C) : (f32 (*)[3])(arg1 + 0x1C);
         node = (i != 0) ? (struct HmtNodeTransform *)arg3 : (struct HmtNodeTransform *)arg2;
-        clearVec4QuadStruct(mtx);
+        setMat34Identity(mtx);
         if (node->flags & 1) {
-            addVec3At0x24(mtx, -node->pivot[0], -node->pivot[1], -node->pivot[2]);
+            translateMat34(mtx, -node->pivot[0], -node->pivot[1], -node->pivot[2]);
         }
         if (node->flags & 2) {
             applyScaleToMat3x4(mtx, node->scale[0], node->scale[1], node->scale[2]);
         }
         if (node->flags & 4) {
-            composeQuatToMat3x4(mtx, node->rot);
+            rotateMat34ByQuat(mtx, node->rot);
         }
-        composeRotationMatrixSlot2(mtx, (i == 0) ? angle : -angle);
+        rotateMat34Z(mtx, (i == 0) ? angle : -angle);
         if ((node->flags & 9) == 9) {
-            addVec3At0x24(mtx, node->pos[0] + node->pivot[0], node->pos[1] + node->pivot[1], node->pos[2] + node->pivot[2]);
+            translateMat34(mtx, node->pos[0] + node->pivot[0], node->pos[1] + node->pivot[1], node->pos[2] + node->pivot[2]);
         } else if ((node->flags & 9) == 8) {
-            addVec3At0x24(mtx, node->pos[0], node->pos[1], node->pos[2]);
+            translateMat34(mtx, node->pos[0], node->pos[1], node->pos[2]);
         } else if (node->flags & 1) {
-            addVec3At0x24(mtx, node->pivot[0], node->pivot[1], node->pivot[2]);
+            translateMat34(mtx, node->pivot[0], node->pivot[1], node->pivot[2]);
         }
     }
 }
@@ -3591,7 +3591,7 @@ void maybeLoadYwingCutscene(u8 arg0, u8 arg1) {
     D_cinematic_overlay_800B0B18 = 0;
     if (((arg0 == 4) && (arg1 == 1)) || ((arg0 == 7) && (arg1 == 0))) {
         load_hmt_and_hob(D_cinematic_overlay_800A5578, NULL, 1, 0x10000);
-        m = (u8 *)walkMeshdef0List(D_cinematic_overlay_800A5594);
+        m = (u8 *)instantiateHobObjectByName(D_cinematic_overlay_800A5594);
         D_cinematic_overlay_800B0B18 = m;
     }
 }
@@ -3604,12 +3604,12 @@ void buildBobbingObjectMatrix(Vec3f arg0, Vec4f arg1) {
 
     if (D_cinematic_overlay_800B0B18 != NULL) {
         mtx = (f32 (*)[3])(D_cinematic_overlay_800B0B18 + 0x28);
-        initVec4TripletFromArgs(mtx, 0.1f, 0.1f, 0.1f);
-        composeRotationMatrixSlot2(mtx, sinf(D_cinematic_overlay_800B0B2C * 1.2f) * 4.0f);
-        composeRotationMatrixSlot0(mtx, sinf(D_cinematic_overlay_800B0B2C * 2.0f) * 1.5f);
-        addVec3At0x24(mtx, 0.0f, 0.089999996f, 0.49f);
-        composeQuatToMat3x4(mtx, arg1);
-        addVec3At0x24(mtx, arg0[0], arg0[1], arg0[2]);
+        buildScaleMat34(mtx, 0.1f, 0.1f, 0.1f);
+        rotateMat34Z(mtx, sinf(D_cinematic_overlay_800B0B2C * 1.2f) * 4.0f);
+        rotateMat34X(mtx, sinf(D_cinematic_overlay_800B0B2C * 2.0f) * 1.5f);
+        translateMat34(mtx, 0.0f, 0.089999996f, 0.49f);
+        rotateMat34ByQuat(mtx, arg1);
+        translateMat34(mtx, arg0[0], arg0[1], arg0[2]);
     }
 }
 
@@ -3658,14 +3658,14 @@ f32 cinematicComputeDt(void) {
     f32 var_fv0;
 
     timeSnapshotFiller(&sp10);
-    var_fs0 = sp10.unk20;
-    D_main_bss_8013889C += 1;
-    temp_fv0 = floatModulo(var_fs0, sp10.unk1C);
+    var_fs0 = sp10.frameDeltaSec;
+    gFrameCounter += 1;
+    temp_fv0 = floatModulo(var_fs0, sp10.viPeriodSec);
     if (temp_fv0 > 0.0f) {
-        if ((temp_fv0 / sp10.unk1C) < 0.5f) {
+        if ((temp_fv0 / sp10.viPeriodSec) < 0.5f) {
             var_fs0 -= temp_fv0;
         } else {
-            var_fs0 = (var_fs0 + sp10.unk1C) - temp_fv0;
+            var_fs0 = (var_fs0 + sp10.viPeriodSec) - temp_fv0;
         }
     }
     if (var_fs0 <= 0.0f) {
@@ -3714,7 +3714,7 @@ void cinematicInitializer(struct some_ui_list_root *arg0, struct CinematicViewpo
         setLookupEntryField5ByKey(arg0, elem, 1);
     }
     if (!(gBootConfig.unk2C.unk18 & 0x80)) {
-        beginSceneRenderFrame(8);
+        requestViFlagsClear(8);
     }
 }
 
@@ -3744,7 +3744,7 @@ void cinematicDeactivator(struct some_ui_list_root *arg0, void *arg1) {
         removeLookupTableEntry(arg0, (struct ui_element_mk2 *)((struct UnkCinematicFade *)D_cinematic_overlay_800B0934)->unkC);
         D_cinematic_overlay_800B0934 = NULL;
         if (!(gBootConfig.unk2C.unk18 & 0x80)) {
-            requestViFeatureChange(8);
+            requestViFlagsSet(8);
         }
     }
 }

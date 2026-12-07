@@ -8,7 +8,7 @@ Final: `check_func.py src/mission_overlay/npc_water_craft.c` -> 6 matched in C, 
 - playDualTextureAttachmentCueB (128), playDualTextureAttachmentCueC (127): nested `if (tick(...) == 1) { if (tick(...) == 1) {...} }`; the first triggerCueWithSlotEffect gets literal `1` as 5th arg (gcc's jump-equivalence CSE reuses the register that holds the compared value 1), the second gets 0.
 - playAttachmentMaterialSoundSimpleB (80): the trigger's float arg needed `((f32 *)D_mission_overlay_8010AFBC)[actor->unk99 * 8 + 4]` to get the target's `addu base,idx` operand order (struct indexing gave `idx,base`). The asm uses a separate symbol D_mission_overlay_8010AFBC (= D_mission_overlay_8010AFB0 + 0xC), so it has its own extern.
 - transformCraftAnchorsApplySubFx2 (132): like npc_ground_transport transformCraftDualAnchorsAndApplyMotion, but with `switch (actor->unk99) { case 0: case 1: hit = validateActorTargetLOS(...); break; default: restore; continue; }`. Then `if (hit == 1) switch (i) {...}` and a second restore. Writing the restore twice is what produces the target's duplicated copy loop.
-- tickStructureWithDestructionAndChildren (291): matched on the first try with static inline craftBoneBegin/craftBoneEnd helpers, copied from npc_train_car debrisBoneBegin/End. mat34CrossRowsAndCopyPos is called first in this variant.
+- tickStructureWithDestructionAndChildren (291): matched on the first try with static inline craftBoneBegin/craftBoneEnd helpers, copied from npc_train_car debrisBoneBegin/End. buildMat34FromFrame is called first in this variant.
 
 ## Drafts (2)
 - npcWaterCraftHandleDestruction (389), score 45. Everything except the debris loop matches. The rand-spread temps (`t = ((rand() & 0x7F) - 64.0f) / 12.8f; a = fabsf(t); a += 12.0f;`) land in $f2 instead of $f0, so abs.s is scheduled after the constant load. `at.z += pos.z` load order differs, and the loop `i++` lands in the first rand delay slot (the target has a nop). Other forms I tried scored worse: no temp 75-79; `fabsf(t / k) + c` 85; inline helpers 45 to 119. npc_at_st npcAtStHandleDestruction (score 38) has exactly the same loop problem, so a fix for one will probably fix both.
@@ -23,7 +23,7 @@ Final: `check_func.py src/mission_overlay/npc_water_craft.c` -> 6 matched in C, 
 - struct CraftCueDef (D_8010AFB0, stride 0x20: pos[2][3], val[2]); CraftCueDefB view for D_8010AFBC.
 - struct CraftAnchorDef (D_8010AFF0, stride 0x60: unk18[2][3], unk30/38/40/48/50/58 [2]).
 - struct CraftBone (same layout as npc_train_car DebrisBone), CraftMat (f32 m[4][3]), CraftVec3/CraftColor, SplVec3; extern D_8010AF6C (reference vec3), D_800A82D4 ("a", also used by asm), D_800A8304 (color, still INCLUDE_RODATA).
-- Prototypes: mat34CrossRowsAndCopyPos third arg declared f32 (as npc_train_car/npc_at_st do); tickProgressChannel third arg s32 here (npc_train_car uses void *).
+- Prototypes: buildMat34FromFrame third arg declared f32 (as npc_train_car/npc_at_st do); tickProgressChannel third arg s32 here (npc_train_car uses void *).
 
 ## Rodata
 - The literals for the matched functions ("b_c", "b", 0.1f, 1.0f, 15.0f) come out of the compiler and the layout checks clean. The INCLUDE_RODATA lines that are still needed were kept: the gun_1/rohr_trn/... strings (used by npcWaterCraftUpdate), D_800A82D4 (named "a" string) and D_800A8304.
@@ -96,7 +96,7 @@ instruction count) -> MATCH.
 - Message 9's inner switch has a jump table for sub-kinds 1..8 with only 1, 5 and 8 handled. gcc 2.8.1 emits a table
   only from five case labels, so `case 2: case 3: break;` was added (any two unused values in 2..7 give the same
   table). This also put `set` into its own register (s0) and fixed the s0/s1/s2 shift in sub-kind 8: 56 -> 1.
-- The bobbing block (phase update, `mat34CrossRowsAndCopyPos`, sinf offset, `transformVec3ByMat34`, position add) is
+- The bobbing block (phase update, `buildMat34FromFrame`, sinf offset, `transformVec3ByMat34`, position add) is
   a `static inline waterCraftBob(ctx, dt)`. Its locals form one stack chunk that is freed afterwards, so the wake
   matrices of the waveskimmer (m0 at sp+0x38, m1 at 0x88, extra at 0xB8) reuse it: frame 0x170 -> 0x140, and
   `&m` stopped being hoisted into a saved register.
@@ -123,7 +123,7 @@ instruction count) -> MATCH.
 - New trick for the family: an unhandled-but-tabled inner switch needs dummy case labels to reach gcc's five-label
   jump-table threshold.
 
-### The last point: `sw v0` vs `sw v1` after walkMeshdef0List
+### The last point: `sw v0` vs `sw v1` after instantiateHobObjectByName
 The target stores the mesh straight from v0 (`move v1,v0; sw v0,0x30(s3); lw v0,0(v1)`); every plain form
 (`ctx->unk30 = call()` then `ctx->unk30->...`, a `mesh` local set from the call, chained assignments, casts, an inline
 wrapper, a ternary) stores from the pseudo in v1. The `-dscl` RTL dumps of cc1n64 showed why: the call value is
@@ -131,7 +131,7 @@ copied into a pseudo P, and when a user variable M is then set from it (`mesh = 
 `M = P`), gcc 2.8.1's `make_regs_eqv` only makes M the canonical register of the pair if M lives beyond the current
 CSE block and longer than P. Otherwise every later use is rewritten to P and M disappears. So `mesh` must be used
 again later in the function, where it is not live across a call: `mesh = ctx->unk30;` before
-`addNpcToVisibilityBucket(..., mesh, ...)` in message 4 does it. P then dies at the store and is allocated v0, M gets
+`submitMeshInstanceIfVisible(..., mesh, ...)` in message 4 does it. P then dies at the store and is allocated v0, M gets
 v1. Worth remembering for any "store from v0 while a copy in v1 is used" difference: the copy is a variable that is
 reused elsewhere in the function. (Recipe for looking at the RTL: run `tools/wibo-x86_64
 tools/compilers/gcc281sn/cc1n64.exe -quiet -O2 -G0 -mips3 -mhard-float -dscl x.c` on the permuter's preprocessed
@@ -141,10 +141,10 @@ tools/compilers/gcc281sn/cc1n64.exe -quiet -O2 -G0 -mips3 -mhard-float -dscl x.c
 - `spawnSpeedGatedTrailEffect` has no header prototype; its definition in main/explosion_effects.c takes `s16 arg0`, but the
   caller loads `self->unk16` with `lhu`, so the first parameter is really `u16` (or `s32`). The local prototype here
   uses `u16` (and `void *` for the trail source, whose type is local to explosion_effects.c).
-- `walkMeshdef0List`, `composeEulerRotationXYZ` and `sinf` have local prototypes that match the definitions;
-  `lookupHmtMaterialByName` is declared `(void *, char *, s32 *)` (definition: `struct UnkHmtOwner *, u8 *, s32 *`). The
+- `instantiateHobObjectByName`, `setFrameFromEulerAngles` and `sinf` have local prototypes that match the definitions;
+  `findMeshInstanceNodeByName` is declared `(void *, char *, s32 *)` (definition: `struct UnkHmtOwner *, u8 *, s32 *`). The
   owning headers main/192E0.h and main/matrix_frame_math.h cannot be included because this file's older local prototypes of
-  `transformVec3ByMat34` / `mat34CrossRowsAndCopyPos` (taking `CraftMat *` / `void *`) conflict with them.
+  `transformVec3ByMat34` / `buildMat34FromFrame` (taking `CraftMat *` / `void *`) conflict with them.
 
 ## Vec3f cleanup, 2026-12-06
 

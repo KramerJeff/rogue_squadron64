@@ -44,7 +44,7 @@ Until these are added the file ends `OBJECT DIFFERS` with only those name diffs;
 - `playerNabooStarfighterUpdate`: modelled on `playerFalconUpdate`. Needs the second copy of `arg2` (`spawnArgs`) and
   the string `"koelsch"`, floats `0.15f`/`0.25f` (`allocateAndInitCraftNpcContext(.., .., 8)`), `2.0f`.
   Case order in the C switch is 1, 12, 2, 3, 5, 4 as in the Falcon file. The case 2 teardown order differs from Falcon
-  (rs_free and releaseMeshAsset last). The trailing `INCLUDE_RODATA(D_mission_overlay_800A61D8)` is gone (the compiler
+  (rs_free and releaseMeshInstance last). The trailing `INCLUDE_RODATA(D_mission_overlay_800A61D8)` is gone (the compiler
   emits `2.0f`); the file ends with `__asm__(".section .rodata\n.word 0x93C20012 ...")` for the padding word that was
   in that `.s` file, as the brief describes.
 - `triggerNabooEngineEffect` (160): DRAFT, score 47. Functionally correct. The target uses 8 saved registers (tmp
@@ -59,13 +59,13 @@ Until these are added the file ends `OBJECT DIFFERS` with only those name diffs;
 `NabooCamSlot`, `NabooVec`, `NabooState`, `gSceneViewSlots` (u16 at `unk4->unk4`), `D_mission_overlay_80109AB4`,
 `D_mission_overlay_80109A60`, `gControllerBindings`, `D_mission_overlay_8010BEA8`, `D_mission_overlay_80109AAC`,
 `D_main_bss_80130B58`, and local prototypes for `accumulateVectorInObjectFrame`, `tickHudInstanceTargetingAndSpawns`,
-`dispatchHudInstanceWeaponEffect`, `walkMeshdef0List`, `lookupHmtMaterialByName`, `countTrailingZeros16`,
+`dispatchHudInstanceWeaponEffect`, `instantiateHobObjectByName`, `findMeshInstanceNodeByName`, `countTrailingZeros16`,
 `tryPlaySpatialSoundWithGates`, `updatePlayerHudFrame`, the two NPC handlers, `playerNabooStarfighterInit`,
 `buildNabooSubmodelTransform`.
 
 ## Header fixes wanted
 
-None required. (`findLockOnTarget` in player_awing.h takes `void *` for its first two args, fine; `lookupHmtTextureByName` in
+None required. (`findLockOnTarget` in player_awing.h takes `void *` for its first two args, fine; `computeAttachPointTransform` in
 mesh_objects.h takes `u8 *` for the name, so a string literal needs a `(u8 *)` cast.)
 
 ## Depth pass 2 (2026-11-29)

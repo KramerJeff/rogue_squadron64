@@ -7,7 +7,7 @@ Final: `check_func.py` prints OBJECT MATCH. 7 newly matched functions, 1 draft, 
 - npcTickEffectChannelC / D, playAttachmentMaterialFadeSound (81 each): same template as playAttachmentMaterialSoundVariantA in npc_train_car.c. The key detail is that the `u8 hit` from tickProgressChannel is passed as arg 5 of triggerCueWithSlotEffect.
 - npcTickEffectChannelE (106): the literal "a_b" comes from the compiler (it was in the function's own .s), and `D_mission_overlay_8010A9F4` is a separate extern (a single NpcCueDef).
 - transformCraftDualAnchorsAndApplyMotion (96): a cut-down copy of transformCraftAnchorsAndApplySubFx in npc_train_car.c (save the matrix struct, rotate, LOS check, switch(i), restore).
-- func_mission_overlay_800DE4EC (200): the same node-transform body as composeInterpolatedNodeMatricesAlt in cinematic_overlay/cutscene_player.c (HmtNodeTransform flags 1/2/4/9/8), written twice: for unk3C/unk4C with composeRotationMatrixSlot1, and for unk44/unk54 with a bob offset and composeRotationMatrixSlot0.
+- func_mission_overlay_800DE4EC (200): the same node-transform body as composeInterpolatedNodeMatricesAlt in cinematic_overlay/cutscene_player.c (HmtNodeTransform flags 1/2/4/9/8), written twice: for unk3C/unk4C with rotateMat34Y, and for unk44/unk54 with a bob offset and rotateMat34X.
 
 ## Draft
 - tickEnemyCraftWithDestruction (583), score 65. It is the two-axis (yaw/pitch) sibling of the tickCraftSplineOrientation draft in npc_train_car.c.
@@ -25,7 +25,7 @@ NpcTmpl, NpcNodeXform (same as HmtNodeTransform), NpcActor (0x24 pos, 0x30 model
 Externs: D_mission_overlay_8010AA00 (f32, which is &D_8010A9F4.val), D_mission_overlay_8010A964 (vec3), D_mission_overlay_800A7E28 ("a", INCLUDE_RODATA kept because it is a separate symbol).
 
 ## Notes
-- No header changes needed. mat34CrossRowsAndCopyPos's 3rd arg is an f32 passed in a2.
+- No header changes needed. buildMat34FromFrame's 3rd arg is an f32 passed in a2.
 - Reusable trick: sharing of inline-function frames (assign_stack_temp) only happens when the earlier helper's freed slot is large enough for the later one (best fit, no growth).
 
 ## Legitimacy fixes
@@ -66,7 +66,7 @@ Structs (all local to the file; the eight earlier functions were moved onto them
 - `struct NpcActor` now has its whole layout: `union NpcFrame frame` at 0 (`Mat4x3` / `NpcMat` / `struct
   BankingBasis` / `NpcVec3 row[4]`; rows are position, forward, up, velocity; the old `unk24` is `frame.m[3]` and
   transformCraftDualAnchorsAndApplyMotion's `*(NpcMat *)actor` casts are `actor->frame.mat`), mesh 0x30 (now typed
-  `struct D_main_bss_801394E8_type *`), tmpl 0x34, object 0x38, limb materials/nodes 0x3C-0x5B, radius 0x5C, scale
+  `struct MeshInstance *`), tmpl 0x34, object 0x38, limb materials/nodes 0x3C-0x5B, radius 0x5C, scale
   0x60, limb yaw/pitch 0x64/0x6C, four slot ids `u16` 0x74-0x7A, path (`struct CraftNpcCtx *`) 0x7C, bobbing
   phase/speed 0x80/0x84, engine audio node `u8[0x44]` 0x88, `u16` 0xCC, audio-active 0xCE, kind 0xCF (0 rebel
   transport, 1 cargo, 2 combat), `s8` out-of-range counter 0xD0, state 0xD1 (0 start, 1 alive, 2 destroyed).

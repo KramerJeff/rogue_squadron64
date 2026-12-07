@@ -8,7 +8,7 @@
 #include "factor5_list.h"
 #include "hob.h"
 
-struct D_main_bss_801394E8_type;
+struct MeshInstance;
 
 // A 4x3 transform: rows 0-2 are the basis, row 3 the position.
 struct PlayerMtx {
@@ -16,7 +16,7 @@ struct PlayerMtx {
 };
 
 /* The craft's frame, 0x30 bytes: its position, forward and up axes and velocity. Functions that take a Mat4x3
- * (orthonormalizeFrame, mat34CrossRowsAndCopyPos, addNpcToVisibilityBucket...) read it as four rows through m;
+ * (orthonormalizeFrame, buildMat34FromFrame, submitMeshInstanceIfVisible...) read it as four rows through m;
  * the HUD aim functions and the frame pointer that weapon NPCs keep read it as 12 floats through f. */
 union PlayerFrame {
     struct PlayerFrameRows {
@@ -30,10 +30,10 @@ union PlayerFrame {
 };
 
 struct inner_player_struct {
-    struct D_main_bss_801394E8_type *object; /* 0x000 the craft's mesh instance */
+    struct MeshInstance *object; /* 0x000 the craft's mesh instance */
     union PlayerFrame frame;          /* 0x004 */
     u16 unk034[0x40];                 /* 0x034 */
-    u16 unk0B4;                       /* 0x0B4 */
+    u16 craftType;                    /* 0x0B4 */
     u16 unk0B6;                       /* 0x0B6 */
     s32 unk0B8;                       /* 0x0B8 */
     void *unk0BC;                     /* 0x0BC */
@@ -64,7 +64,7 @@ struct inner_player_struct {
     u8  unk1BD[3];                    /* 0x1BD */
     s32 unk1C0;                       /* 0x1C0 */
     s32 unk1C4;                       /* 0x1C4 */
-    s32 unk1C8;                       /* 0x1C8 */
+    s32 viewIndex;                    /* 0x1C8 */
     u16 unk1CC;                       /* 0x1CC */
     u16 unk1CE;                       /* 0x1CE */
     u32 unk1D0[(0x208 - 0x1D0) / 4];  /* 0x1D0 */

@@ -1006,7 +1006,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
                         optStep = 0;
                         colorT = 0.0f;
                         optSel = view->unk94;
-                        from = getPlayerSlotFieldAt34(5, optSel)->rgba;
+                        from = getFontTextElement(5, optSel)->rgba;
                         state = 0x10;
                         break;
                     case 15:
@@ -1015,7 +1015,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
                         optStep = 0;
                         colorT = 0.0f;
                         optSel = view->unk94;
-                        from = getPlayerSlotFieldAt34(5, optSel)->rgba;
+                        from = getFontTextElement(5, optSel)->rgba;
                         state = 0x10;
                         break;
                     case 18:
@@ -1190,7 +1190,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
                 if (ctrlTitle == 0 && ((ctrlT > 0.5f && ctrlDir > 0.0f) || (ctrlT < 0.5f && ctrlDir < 0.0f))) {
                     getControllerSettingsTitle(D_menu_overlay_800CF050);
                     view->title = D_menu_overlay_800CF050;
-                    setPlayerSlotAnimationFlag(5, view->title, 9, (u16)view->pos[8].x - 0x100,
+                    setFontText(5, view->title, 9, (u16)view->pos[8].x - 0x100,
                                                (u16)view->pos[8].y + (view->baseY - 0x48 - view->count * 18));
                     ctrlTitle = 1;
                     view->unk9C = 0.0f;
@@ -1216,7 +1216,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
         case 5:
             e = getStructField0xC(D_menu_overlay_800CF15C);
             positionHudSpriteOffset(gMenuUiElementTable, gMenuUiElementTable, (u8 *)D_menu_overlay_800CF15C, 0.0f);
-            startPlayerSlotAnimationChannelLooping(D_menu_overlay_800CF158, dt);
+            updateTypewriterText(D_menu_overlay_800CF158, dt);
             switch (bioStep) {
             case 0:
                 e = getStructField0xC(D_menu_overlay_800CF15C);
@@ -1239,10 +1239,10 @@ void menuControllerInput(u8 arg0, u8 flags) {
             case 1:
                 if ((u8)pollServiceMessageByte(&msg1)) {
                     D_menu_overlay_800CF154 = mallocVoiceLineStruct(D_menu_overlay_800CC89C[D_menu_overlay_800CF150].unk18, 0.7f, 0x7D);
-                    setMenuOverlayHeaderState(0xD, 0, 0x1A1);
+                    setTextLayout(0xD, 0, 0x1A1);
                     bioT = 0.0f;
-                    startPlayerSlotAnimationChannelFlagged(D_menu_overlay_800CF158, getGameOrFrontText(D_menu_overlay_800CC89C[D_menu_overlay_800CF150].unk12), 8);
-                    setMenuOverlayHeaderState(2, 0x200, 0);
+                    startTypewriterText(D_menu_overlay_800CF158, getGameOrFrontText(D_menu_overlay_800CC89C[D_menu_overlay_800CF150].unk12), 8);
+                    setTextLayout(2, 0x200, 0);
                     setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)e, 1);
                     bioStep = 2;
                     e->rgba.a = 0;
@@ -1285,7 +1285,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
                     D_menu_overlay_800CF150--;
                     bsearchFactor5TableByU16Key(0x18, 0x6E, 0x40);
                 bioLeave:
-                    markStructInitializedOnce((struct UnkInitOnceStruct *)D_menu_overlay_800CF158);
+                    startTypewriterScroll((struct UnkInitOnceStruct *)D_menu_overlay_800CF158);
                     e->flags |= 3;
                     if (D_menu_overlay_800CF154 != NULL) {
                         setVoiceLineLoopFlag(D_menu_overlay_800CF154);
@@ -1303,7 +1303,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
                     bioT = 1.0f;
                 }
                 e->rgba.a = (u32)((1.0f - bioT) * 255.0f);
-                if (bioT == 1.0f && isStructUninitialized((struct UnkInitOnceStruct *)D_menu_overlay_800CF158)) {
+                if (bioT == 1.0f && isTypewriterIdle((struct UnkInitOnceStruct *)D_menu_overlay_800CF158)) {
                     setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)e, 0);
                     if (bioBack == 0) {
                         goto startTransition;
@@ -1453,10 +1453,10 @@ void menuControllerInput(u8 arg0, u8 flags) {
                 t = (D_menu_overlay_800CCC4C > 0.5f) ? 1.0f - D_menu_overlay_800CCC4C : D_menu_overlay_800CCC4C;
                 t = 1.0f - 2.0f * t;
                 for (i = (*(u8 *)&D_menu_overlay_800CCC56 != 0) * 2; i < 5; i++) {
-                    activateAnimationKeyframe(5, i, (u32)(t * 254.0f));
+                    setFontTextAlpha(5, i, (u32)(t * 254.0f));
                 }
                 playMenuElementTransitionAnim(1.0f - D_menu_overlay_800CCC4C, 1, 0, 0, 0);
-                activateAnimationKeyframe(5, 8, (u32)(fade * 85.0f * ((f32)getPlayerSlotFieldAt34(5, view->unk94)->rgba.a / 255.0f)));
+                setFontTextAlpha(5, 8, (u32)(fade * 85.0f * ((f32)getFontTextElement(5, view->unk94)->rgba.a / 255.0f)));
                 if (D_menu_overlay_800CCC4C < 0.5f && *(u8 *)&D_menu_overlay_800CCC54 == 0) {
                     applyTieInterceptorSlotAnim(view);
                     updateMenuPerFrame(view, dt, fade, 0, 1);
@@ -1597,10 +1597,10 @@ void menuControllerInput(u8 arg0, u8 flags) {
                 color.g = (u32)(from.g * (1.0f - colorT) + mainMenuBrightYellowColor.g * colorT);
                 color.b = (u32)(from.b * (1.0f - colorT) + mainMenuBrightYellowColor.b * colorT);
                 color.a = (u32)(from.a * (1.0f - colorT) + mainMenuBrightYellowColor.a * colorT);
-                setPlayerSlotEntryRGB(5, optSel, &color);
-                activateAnimationKeyframe(5, optSel, color.a);
-                activateAnimationKeyframe(5, 0xA, 0x55);
-                activateAnimationKeyframe(5, 9, 0xFE);
+                setFontTextColor(5, optSel, &color);
+                setFontTextAlpha(5, optSel, color.a);
+                setFontTextAlpha(5, 0xA, 0x55);
+                setFontTextAlpha(5, 9, 0xFE);
                 if (colorT == 1.0f) {
                     saved = copyTieInterceptorAnimBuffer(view);
                     optStep = 1;
@@ -1614,9 +1614,9 @@ void menuControllerInput(u8 arg0, u8 flags) {
                     colorT = 0.0f;
                 }
                 updateMenuPerFrame(view, dt, 1.0f - colorT, 1, 0);
-                activateAnimationKeyframe(5, optSel, 0xFE);
-                activateAnimationKeyframe(5, 0xA, 0x55);
-                activateAnimationKeyframe(5, 9, 0xFE);
+                setFontTextAlpha(5, optSel, 0xFE);
+                setFontTextAlpha(5, 0xA, 0x55);
+                setFontTextAlpha(5, 9, 0xFE);
                 if (colorT == 0.0f) {
                     colorT = 0.0f;
                     optStep = 2;
@@ -1630,9 +1630,9 @@ void menuControllerInput(u8 arg0, u8 flags) {
                     colorT = 1.0f;
                 }
                 updateMenuPerFrame(view, dt, 1.0f - colorT, 1, 0);
-                activateAnimationKeyframe(5, optSel, 0xFE);
-                activateAnimationKeyframe(5, 0xA, 0x55);
-                activateAnimationKeyframe(5, 9, 0xFE);
+                setFontTextAlpha(5, optSel, 0xFE);
+                setFontTextAlpha(5, 0xA, 0x55);
+                setFontTextAlpha(5, 9, 0xFE);
                 if (colorT == 1.0f) {
                     zmemcpy((u8 *)view, (u8 *)saved, 0xF8);
                     colorT = 0.0f;
@@ -1647,9 +1647,9 @@ void menuControllerInput(u8 arg0, u8 flags) {
                     colorT = 1.0f;
                 }
                 updateMenuPerFrame(view, dt, colorT, 1, 0);
-                activateAnimationKeyframe(5, optSel, 0xFE);
-                activateAnimationKeyframe(5, 0xA, 0x55);
-                activateAnimationKeyframe(5, 9, 0xFE);
+                setFontTextAlpha(5, optSel, 0xFE);
+                setFontTextAlpha(5, 0xA, 0x55);
+                setFontTextAlpha(5, 9, 0xFE);
                 if (colorT == 1.0f) {
                     view->unkA0 = 0.0f;
                     state = 0;
@@ -1666,22 +1666,22 @@ void menuControllerInput(u8 arg0, u8 flags) {
                 speechVol = gGameSettings.speechVolume;
                 txt = getGameOrFrontText(0xB7);
                 volT = 0.0f;
-                setPlayerSlotAnimationFlag(8, txt, 1, -0x155, y + 2.0f);
+                setFontText(8, txt, 1, -0x155, y + 2.0f);
                 volStep = 1;
-                setPlayerSlotAnimationFlag(8, getGameOrFrontText(0xB8), 2, -0xA8, y + 2.0f);
-                setPlayerSlotEntryRGB(8, 1, &mainMenuGreyColor);
-                samplePlayerAnimChannel(8, 1, 1.0f);
-                setPlayerSlotEntryRGB(8, 2, &mainMenuGreyColor);
-                samplePlayerAnimChannel(8, 2, 1.0f);
+                setFontText(8, getGameOrFrontText(0xB8), 2, -0xA8, y + 2.0f);
+                setFontTextColor(8, 1, &mainMenuGreyColor);
+                scaleFontTextAboutCenter(8, 1, 1.0f);
+                setFontTextColor(8, 2, &mainMenuGreyColor);
+                scaleFontTextAboutCenter(8, 2, 1.0f);
             case 1:
                 volT += dt * 3.0f;
                 if (volT > 1.0f) {
                     volT = 1.0f;
                 }
                 updateUiSpriteScrollAndAlpha(gMenuUiElementTable, volT, y, vol[volSel]);
-                activateAnimationKeyframe(5, view->unk94, (u32)((1.0f - volT * 0.75f) * 254.0f));
-                activateAnimationKeyframe(8, 1, (u32)(volT * 254.0f));
-                activateAnimationKeyframe(8, 2, (u32)(volT * 254.0f));
+                setFontTextAlpha(5, view->unk94, (u32)((1.0f - volT * 0.75f) * 254.0f));
+                setFontTextAlpha(8, 1, (u32)(volT * 254.0f));
+                setFontTextAlpha(8, 2, (u32)(volT * 254.0f));
                 if (volT == 1.0f) {
                     volStep = 2;
                 }
@@ -1727,9 +1727,9 @@ void menuControllerInput(u8 arg0, u8 flags) {
                 updateUiSpriteScrollAndAlpha(gMenuUiElementTable, t, y, vol[volSel]);
                 t *= 0.75f;
                 t = 1.0f - t;
-                activateAnimationKeyframe(5, view->unk94, (u32)(t * 254.0f));
-                activateAnimationKeyframe(8, 1, (u32)((1.0f - volT) * 254.0f));
-                activateAnimationKeyframe(8, 2, (u32)((1.0f - volT) * 254.0f));
+                setFontTextAlpha(5, view->unk94, (u32)(t * 254.0f));
+                setFontTextAlpha(8, 1, (u32)((1.0f - volT) * 254.0f));
+                setFontTextAlpha(8, 2, (u32)((1.0f - volT) * 254.0f));
                 if (volT == 1.0f) {
                     state = 0;
                 }
@@ -1757,8 +1757,8 @@ void menuControllerInput(u8 arg0, u8 flags) {
             D_menu_overlay_800CF154 = NULL;
         }
         if (state == 2) {
-            initVec4TripletFromArgs((f32 (*)[3])((u8 *)preview->unk14 + 0x20), 0.35664f, 0.14275f, 1.0f);
-            addVec3At0x24((f32 (*)[3])((u8 *)preview->unk14 + 0x20), -0.00168f, -0.00081f, 2.41421f);
+            buildScaleMat34((f32 (*)[3])((u8 *)preview->unk14 + 0x20), 0.35664f, 0.14275f, 1.0f);
+            translateMat34((f32 (*)[3])((u8 *)preview->unk14 + 0x20), -0.00168f, -0.00081f, 2.41421f);
             // needed to match: the list insert as its own block (a scheduling boundary, as in the sibling handlers)
             do {
                 if ((*(s32 *)((u8 *)preview->unk14 + 4) = gMenuCameraSetup.unk00) != 0) {
@@ -1906,22 +1906,22 @@ void updateShipPartAnimation(struct UnkMenuView *arg0, f32 arg1) {
 
     pal = isViModeTypePal();
     if (arg0->unk04 == 0) {
-        setPlayerSlotAnimationFlag(8, pal ? D_menu_overlay_800A6850 : D_menu_overlay_800A6854, 1, pal ? -0x41 : -0x4B, pal ? -0xBE : -0xC1);
-        setPlayerSlotAnimationFlag(8, D_menu_overlay_800A6850, 2, -0x46, -0x93);
-        a = getPlayerSlotFieldAt34(8, 1);
-        b = getPlayerSlotFieldAt34(8, 2);
+        setFontText(8, pal ? D_menu_overlay_800A6850 : D_menu_overlay_800A6854, 1, pal ? -0x41 : -0x4B, pal ? -0xBE : -0xC1);
+        setFontText(8, D_menu_overlay_800A6850, 2, -0x46, -0x93);
+        a = getFontTextElement(8, 1);
+        b = getFontTextElement(8, 2);
         a->rgba = mainMenuBlackColor;
         b->rgba = mainMenuGreyColor;
         fv = 0.6f;
         if (pal) {
             fv = 0.75f;
         }
-        samplePlayerAnimChannel(8, 1, fv);
-        samplePlayerAnimChannel(8, 2, 0.6f);
+        scaleFontTextAboutCenter(8, 1, fv);
+        scaleFontTextAboutCenter(8, 2, 0.6f);
         a->height_scale = 0.625f;
         b->height_scale = 0.55f;
-        activateAnimationKeyframe(8, 1, (u8)(arg1 * 254.0f));
-        activateAnimationKeyframe(8, 2, (u8)(arg1 * 254.0f));
+        setFontTextAlpha(8, 1, (u8)(arg1 * 254.0f));
+        setFontTextAlpha(8, 2, (u8)(arg1 * 254.0f));
         a->width_scale = a->width_scale * 0.8f;
         b->width_scale = b->width_scale * 0.8f;
     }
@@ -2220,7 +2220,7 @@ void easeAnimationKeyframe(struct UnkMenuView *arg0, f32 arg1) {
         var_fs2 = quadraticEaseInOut(var_fa0);
         temp_fs0 = var_fs2 * 254.0f;
         do {
-            activateAnimationKeyframe(5, i, (u8)temp_fs0);
+            setFontTextAlpha(5, i, (u8)temp_fs0);
             i++;
         } while (i < 4);
         if ((((D_menu_overlay_800CF164 > 0.5f) && (D_menu_overlay_800CF168 > 0.0f)) || ((D_menu_overlay_800CF164 < 0.5f) && (D_menu_overlay_800CF168 < 0.0f))) && (D_menu_overlay_800CF160 == 0)) {
@@ -2300,18 +2300,18 @@ void setupCraftAnimationFlagSet(u8 *arg0) {
     }
     sprintf(&sp18, "~%d\n\n~~~~~~~~~%d\n\n~~~~~~~~%d", sp58[3], sp58[2], sp58[1]);
     // wtf is up with this string?
-    setPlayerSlotAnimationFlag(8U, "\04\n\n\n\03\n\n\n\02", 1U, -0x74, -0x7F);
-    setPlayerSlotAnimationFlag(8U, sp18, 2U, -0x7C, -0x7F);
-    setPlayerSlotAnimationFlag(8U, sp18, 3U, -0x7B, -0x7D);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getPlayerSlotFieldAt34(8U, 1U), 0xFU);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getPlayerSlotFieldAt34(8U, 2U), 0xAU);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getPlayerSlotFieldAt34(8U, 3U), 0xCU);
-    setPlayerSlotEntryRGB(8U, 1U, &mainMenuGreyColor);
-    setPlayerSlotEntryRGB(8U, 2U, &mainMenuGreyColor);
-    setPlayerSlotEntryRGB(8U, 3U, &mainMenuBlackColor);
-    samplePlayerAnimChannel(8U, 1U, 1.0f);
-    samplePlayerAnimChannel(8U, 2U, 1.2f);
-    samplePlayerAnimChannel(8U, 3U, 1.2f);
+    setFontText(8U, "\04\n\n\n\03\n\n\n\02", 1U, -0x74, -0x7F);
+    setFontText(8U, sp18, 2U, -0x7C, -0x7F);
+    setFontText(8U, sp18, 3U, -0x7B, -0x7D);
+    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(8U, 1U), 0xFU);
+    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(8U, 2U), 0xAU);
+    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(8U, 3U), 0xCU);
+    setFontTextColor(8U, 1U, &mainMenuGreyColor);
+    setFontTextColor(8U, 2U, &mainMenuGreyColor);
+    setFontTextColor(8U, 3U, &mainMenuBlackColor);
+    scaleFontTextAboutCenter(8U, 1U, 1.0f);
+    scaleFontTextAboutCenter(8U, 2U, 1.2f);
+    scaleFontTextAboutCenter(8U, 3U, 1.2f);
     applyCraftSlotAnimations(0.0f);
 }
 
@@ -2337,34 +2337,34 @@ void initVwingHudAndSlotState(void) {
     gMenuCameraSetup.unk20 = 45.0f;
     gMenuCameraSetup.unk24 = 0.1171875f;
     gMenuCameraSetup.unk28 = 93.75f;
-    setRenderStateFlagByteOne(0);
+    setClearEnabled(0);
     selectRenderPresetByIndex(0);
     selectSecondaryPresetByIndex(0);
-    clearVec4QuadStruct(gMenuCameraSetup.unk2C);
+    setMat34Identity(gMenuCameraSetup.unk2C);
     gMenuUiElementTable = allocateSlotTable(0x40);
     D_menu_overlay_800CF07C = allocateSlotTable(8);
     D_menu_overlay_800CF080 = allocateSlotTable(8);
-    D_main_bss_8013889C = 0;
+    gFrameCounter = 0;
     allocAnimationPhasePool(4);
     D_menu_overlay_800CFA6C = load_full_header_image("frontend/gold_TM");
-    loadFontAsset(1);
-    loadCharTextureSet((u32)gMenuUiElementTable, 5, 0xD, 0x20);
-    loadCharTextureSet((u32)gMenuUiElementTable, 8, 0x11, 0x400);
-    loadCharTextureSet((u32)D_menu_overlay_800CF080, 0xB, 8, 0x200);
-    resetPlayerSlotAllChannels(0xB, 0x14);
-    setPlayerSlotEntryRGB(5, 8, &mainMenuBlackColor);
-    setPlayerSlotEntryRGB(5, 0xA, &mainMenuBlackColor);
-    setPlayerSlotEntryRGB(5, 0xC, &mainMenuBlackColor);
-    resetPlayerSlotAllChannels(8, 0x14);
-    resetPlayerSlotAllChannels(5, 0x14);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getPlayerSlotFieldAt34(5, 8), 0x19);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getPlayerSlotFieldAt34(5, 0xA), 0x19);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getPlayerSlotFieldAt34(5, 0xC), 0x19);
-    setMenuOverlayHeaderCallback(getCraftStatIfThresholdMet);
-    D_menu_overlay_800CF158 = initPlayerSlotAnimationChannelFull(8, 0x28, 0xE, -0xC8, -0x80, 0xB4, 1.35f);
-    setPlayerSlotEntryRGB(8, 0xE, &mainMenuGreyColor);
-    setMenuOverlayHeaderState(2, 0x200, 0);
-    initNpcBookkeepingTables();
+    loadFontIcons(1);
+    loadFont((u32)gMenuUiElementTable, 5, 0xD, 0x20);
+    loadFont((u32)gMenuUiElementTable, 8, 0x11, 0x400);
+    loadFont((u32)D_menu_overlay_800CF080, 0xB, 8, 0x200);
+    insertFontTextElements(0xB, 0x14);
+    setFontTextColor(5, 8, &mainMenuBlackColor);
+    setFontTextColor(5, 0xA, &mainMenuBlackColor);
+    setFontTextColor(5, 0xC, &mainMenuBlackColor);
+    insertFontTextElements(8, 0x14);
+    insertFontTextElements(5, 0x14);
+    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, 8), 0x19);
+    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, 0xA), 0x19);
+    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, 0xC), 0x19);
+    setTextLineStartCallback(getCraftStatIfThresholdMet);
+    D_menu_overlay_800CF158 = createTypewriterText(8, 0x28, 0xE, -0xC8, -0x80, 0xB4, 1.35f);
+    setFontTextColor(8, 0xE, &mainMenuGreyColor);
+    setTextLayout(2, 0x200, 0);
+    initMeshObjectTables();
     initSpeechSubsystem(0, D_main_bss_80130B62);
     D_menu_overlay_800CF154 = 0;
     buildLevelSelectTextTextures(150.0f);
@@ -2391,18 +2391,18 @@ void loadVwingMeshAssets(u8 arg0, u8 arg1) {
 
     load_hmt_and_hob("gnrc_stuff/r_logo_ref", NULL, 0, 0);
     for (i = 0; i < (arg0 ? 3 : 1); i++) {
-        D_menu_overlay_800CF0F0[i] = (struct UnkVwingTrailObj *)walkMeshdef0List("r_logo_ref");
-        applyFlagsToMeshTreeOrList((void *)D_menu_overlay_800CF0F0[i], NULL, 0x460008, 0);
+        D_menu_overlay_800CF0F0[i] = (struct UnkVwingTrailObj *)instantiateHobObjectByName("r_logo_ref");
+        setMeshInstanceFlags((void *)D_menu_overlay_800CF0F0[i], NULL, 0x460008, 0);
         if (arg0) {
-            applyFlagsToMeshTreeOrList((void *)D_menu_overlay_800CF0F0[i], NULL, 0x200000, 0);
+            setMeshInstanceFlags((void *)D_menu_overlay_800CF0F0[i], NULL, 0x200000, 0);
         }
     }
     if (arg1) {
         node = (struct UnkVwingWndNode *)findModelChildNodeByName((void *)D_menu_overlay_800CF0F0[0], (u8 *)"wnd_a");
-        node->mesh->unk0C &= ~8;
-        node->mesh->unk0C |= 0x1000000;
+        node->mesh->flags &= ~8;
+        node->mesh->flags |= 0x1000000;
         D_menu_overlay_800CFE10 = node;
-        setMaterialFlagByIdInMeshTree(node->mesh, 0xFFFF, D_menu_overlay_800CFA6C);
+        remapMeshFaceMaterial(node->mesh, 0xFFFF, D_menu_overlay_800CFA6C);
     } else {
         D_menu_overlay_800CFE10 = NULL;
     }
@@ -2436,14 +2436,14 @@ void buildVwingRenderMatrices(void **arg0, f32 arg1) {
     if (arg1 > 0.05f) {
         fx = arg1 * 0.12f;
         arg1 = arg1 * 0.11f;
-        initVec4TripletFromArgs((f32 (*)[3])&mat, fx, arg1, fx);
-        composeRotationMatrixSlot0((f32 (*)[3])&mat, (sinf(D_menu_overlay_800CF074 / 45.0f) * 2.0f) + 2.5f);
-        composeRotationMatrixSlot1((f32 (*)[3])&mat, sinf(D_menu_overlay_800CF074 / 35.0f) * 4.5f);
-        addVec3At0x24((f32 (*)[3])&mat, 0, 0.1f, 2.41421f);
+        buildScaleMat34((f32 (*)[3])&mat, fx, arg1, fx);
+        rotateMat34X((f32 (*)[3])&mat, (sinf(D_menu_overlay_800CF074 / 45.0f) * 2.0f) + 2.5f);
+        rotateMat34Y((f32 (*)[3])&mat, sinf(D_menu_overlay_800CF074 / 35.0f) * 4.5f);
+        translateMat34((f32 (*)[3])&mat, 0, 0.1f, 2.41421f);
         i = 0;
         do {
             sprintf(buf, D_menu_overlay_800A6A1C, 1 - (i & 0xFF));
-            m = (u8 *)lookupHmtMaterialByName(D_menu_overlay_800CF100, buf, NULL);
+            m = (u8 *)findMeshInstanceNodeByName(D_menu_overlay_800CF100, buf, NULL);
             do {
                 *((struct UnkMenuMat *)(m + 0x1C)) = mat;
                 prev = *arg0;
@@ -2462,7 +2462,7 @@ void buildVwingRenderMatrices(void **arg0, f32 arg1) {
         *arg0 = NULL;
         do {
             sprintf(buf, D_menu_overlay_800A6A1C, 3 - (i & 0xFF));
-            m = (u8 *)lookupHmtMaterialByName(D_menu_overlay_800CF100, buf, NULL);
+            m = (u8 *)findMeshInstanceNodeByName(D_menu_overlay_800CF100, buf, NULL);
             do {
                 *((struct UnkMenuMat *)(m + 0x1C)) = mat;
                 prev = *arg0;
@@ -2489,22 +2489,22 @@ void animateVwingThrusterMaterial(void **arg0, f32 arg1, f32 arg2, f32 arg3) {
 
     if (arg1 > 0.05f) {
         fv = arg1 * 0.75f;
-        initVec4TripletFromArgs((f32 (*)[3])&mat, fv, fv, fv);
+        buildScaleMat34((f32 (*)[3])&mat, fv, fv, fv);
         ft = quadraticEaseInOut(arg3);
         if (ft > 0.5f) {
             ft = 1.0f - ft;
         }
         ft = 1.0f - (ft / 1.4f);
         applyScaleToMat3x4((f32 (*)[3])&mat, ft, ft, ft);
-        composeRotationMatrixSlot0((f32 (*)[3])&mat, (sinf(arg2 / 29.0f) * 3.5f) + 90.0f);
-        composeRotationMatrixSlot1((f32 (*)[3])&mat, sinf(arg2 / 37.0f) * 3.5f);
+        rotateMat34X((f32 (*)[3])&mat, (sinf(arg2 / 29.0f) * 3.5f) + 90.0f);
+        rotateMat34Y((f32 (*)[3])&mat, sinf(arg2 / 37.0f) * 3.5f);
         i = 0;
-        composeRotationMatrixSlot2((f32 (*)[3])&mat, quadraticEaseInOut(arg1) * 360.0f);
-        composeRotationMatrixSlot2((f32 (*)[3])&mat, quadraticEaseInOut(arg3) * 360.0f);
-        addVec3At0x24((f32 (*)[3])&mat, 0, 0.5f, 15.0f);
+        rotateMat34Z((f32 (*)[3])&mat, quadraticEaseInOut(arg1) * 360.0f);
+        rotateMat34Z((f32 (*)[3])&mat, quadraticEaseInOut(arg3) * 360.0f);
+        translateMat34((f32 (*)[3])&mat, 0, 0.5f, 15.0f);
         do {
             sprintf(buf, D_menu_overlay_800A6A1C, 4 - (i & 0xFF));
-            m = (u8 *)lookupHmtMaterialByName(D_menu_overlay_800CF0EC, buf, NULL);
+            m = (u8 *)findMeshInstanceNodeByName(D_menu_overlay_800CF0EC, buf, NULL);
             do {
                 *((struct UnkMenuMat *)(m + 0x1C)) = mat;
                 prev = *arg0;
@@ -2580,17 +2580,17 @@ void updateVwingTrailGeometry(struct UnkVwingTrailList *arg0, f32 arg1, f32 arg2
         sp10[2] = (sinf((arg2 * 3.1415927f) / 180.0f) * 0.1f) + 8.0f;
         trackResourceListWithMappingTables((struct OverlayMeshModel *)D_menu_overlay_800CFE10->mesh, D_menu_overlay_800CF0F0[0]->mat[0], sp10);
         temp_fv0 = arg1 * 1.65f * 1.075f;
-        initVec4TripletFromArgs(VWING_MAT, temp_fv0, temp_fv0, temp_fv0);
+        buildScaleMat34(VWING_MAT, temp_fv0, temp_fv0, temp_fv0);
         s39 = sinf(arg2 / 39.0f);
         s67 = sinf(arg2 / 67.0f); // both sinf calls before the multiplies, as in the target
-        composeRotationMatrixSlot0(VWING_MAT, (s39 * 2.5f) + 180.0f + (s67 * 1.2f));
+        rotateMat34X(VWING_MAT, (s39 * 2.5f) + 180.0f + (s67 * 1.2f));
         s47 = sinf(arg2 / 47.0f);
         s53 = sinf(arg2 / 53.0f); // both sinf calls before the multiplies, as in the target
-        composeRotationMatrixSlot1(VWING_MAT, (s47 * 2.5f) + (s53 * 1.1f));
-        composeRotationMatrixSlot2(VWING_MAT, (quadraticEaseInOut(arg1) * 360.0f) + 180.0f);
-        addVec3At0x24(VWING_MAT, 0.0f, -0.099999994f, 15.0f);
+        rotateMat34Y(VWING_MAT, (s47 * 2.5f) + (s53 * 1.1f));
+        rotateMat34Z(VWING_MAT, (quadraticEaseInOut(arg1) * 360.0f) + 180.0f);
+        translateMat34(VWING_MAT, 0.0f, -0.099999994f, 15.0f);
         arg0->unk4 = &D_menu_overlay_800CCC58;
-        applyFlagsToMeshTreeOrList((void *)D_menu_overlay_800CF0F0[0], NULL, 0x20, 0x100000);
+        setMeshInstanceFlags((void *)D_menu_overlay_800CF0F0[0], NULL, 0x20, 0x100000);
         D_menu_overlay_800CF0F0[0]->link.next = head = arg0->head; // chained form needed to match (load order)
         if (head != NULL) {
             D_menu_overlay_800CF0F0[0]->link.next->prev = &D_menu_overlay_800CF0F0[0]->link;
@@ -2634,16 +2634,16 @@ void playerVwingMainUpdate(void *arg0, f32 arg1) {
                     fy = ((f32)slot->unk06 + 160.0f) * 0.02842f - 2.3f;
                     obj = D_menu_overlay_800CF0F0[i];
                     mat = (u8 *)obj + 0x28;
-                    initVec4TripletFromArgs((f32 (*)[3])mat, sc, sc, sc);
-                    composeRotationMatrixSlot0((f32 (*)[3])mat, 180.0f);
+                    buildScaleMat34((f32 (*)[3])mat, sc, sc, sc);
+                    rotateMat34X((f32 (*)[3])mat, 180.0f);
                     slot->unk44 = slot->unk44 + (slot->unk08 * 0.5f + 2.0f);
                     ang = floatModulo(slot->unk44, 180.0f) - 90.0f;
                     node = &obj->link;
                     av = fabsfAsm(ang);
                     slot->unk44 = slot->unk44 + quadraticEaseInOut(av / 90.0f) * 3.5f;
-                    composeRotationMatrixSlot1((f32 (*)[3])mat, ang);
-                    composeRotationMatrixSlot2((f32 (*)[3])mat, 180.0f);
-                    addVec3At0x24((f32 (*)[3])mat, fx, fy, 15.0f);
+                    rotateMat34Y((f32 (*)[3])mat, ang);
+                    rotateMat34Z((f32 (*)[3])mat, 180.0f);
+                    translateMat34((f32 (*)[3])mat, fx, fy, 15.0f);
                     linkVwingTrailNode(obj, node);
                 }
             }
@@ -3040,23 +3040,23 @@ struct UnkMenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
         } while (n < gCurrentMenuData.count);
     }
     animateCraftSelectFlags(&gCurrentMenuData, (1 << gCurrentMenuData.count) - 1, 1);
-    setPlayerSlotAnimationFlag(5, gCurrentMenuData.title, 9, (s16)(gCurrentMenuData.pos[8].x - 0x100),
+    setFontText(5, gCurrentMenuData.title, 9, (s16)(gCurrentMenuData.pos[8].x - 0x100),
                                (s16)(gCurrentMenuData.pos[8].y +
                                      ((u16)gCurrentMenuData.baseY - 0x48 - gCurrentMenuData.count * 0x12)));
-    setPlayerSlotEntryRGB(5, 9, &mainMenuBrightYellowColor);
-    v = getPlayerSlotFieldAt34(5, 9);
+    setFontTextColor(5, 9, &mainMenuBrightYellowColor);
+    v = getFontTextElement(5, 9);
     gCurrentMenuData.unkF0 = v->xpos;
     gCurrentMenuData.unkF4 = v->ypos;
     gCurrentMenuData.unk9C = 0.0f;
-    setPlayerSlotAnimationFlag(5, gCurrentMenuData.text[0], 8,
+    setFontText(5, gCurrentMenuData.text[0], 8,
                                (s16)((f32)gCurrentMenuData.pos[0].x + -256.0f),
                                (s16)((f32)(gCurrentMenuData.baseY - gCurrentMenuData.count * 0x12) +
                                           gCurrentMenuData.unk9C + (f32)gCurrentMenuData.pos[0].y));
-    activateAnimationKeyframe(5, 8, 0);
-    setPlayerSlotAnimationFlag(5, gCurrentMenuData.title, 0xA, (s16)(gCurrentMenuData.pos[8].x - 0x100),
+    setFontTextAlpha(5, 8, 0);
+    setFontText(5, gCurrentMenuData.title, 0xA, (s16)(gCurrentMenuData.pos[8].x - 0x100),
                                (s16)(gCurrentMenuData.pos[8].y +
                                      ((u16)gCurrentMenuData.baseY - 0x48 - gCurrentMenuData.count * 0x12)));
-    activateAnimationKeyframe(5, 0xA, 0);
+    setFontTextAlpha(5, 0xA, 0);
     return &gCurrentMenuData;
 }
 
@@ -3139,7 +3139,7 @@ void updateMenuPerFrame(struct UnkMenuView *arg0, f32 arg1, f32 arg2, u8 arg3, u
         // needed to match: the do/while(0) raises e's global-alloc priority (one loop-depth weight) above
         // src's, so e takes s1 and src s2 in the drop-shadow copies below
         do {
-            e = getPlayerSlotFieldAt34(5, 9);
+            e = getFontTextElement(5, 9);
             q = quadraticEaseInOut(1.0f - arg2);
             e->xpos = arg0->unkF0 + (flip ? -q : q) * off;
         } while (0);
@@ -3167,11 +3167,11 @@ void updateMenuPerFrame(struct UnkMenuView *arg0, f32 arg1, f32 arg2, u8 arg3, u
             if (arg0->unk04 == 1 && arg0->unk94 == 0 && i == 1) {
                 c = &color;
             }
-            setPlayerSlotEntryRGB(5, i, c);
+            setFontTextColor(5, i, c);
             if (arg3 == 1) {
-                activateAnimationKeyframe(5, i, alpha);
+                setFontTextAlpha(5, i, alpha);
                 if (arg4 == 1) {
-                    e = getPlayerSlotFieldAt34(5, i);
+                    e = getFontTextElement(5, i);
                     q = quadraticEaseInOut(1.0f - arg2);
                     e->xpos = arg0->animX[i] + (flip ? -q : q) * off;
                     flip ^= 1;
@@ -3185,39 +3185,39 @@ void updateMenuPerFrame(struct UnkMenuView *arg0, f32 arg1, f32 arg2, u8 arg3, u
         if (arg0->unk9C >= 5.0f) {
             arg0->unk9C = 5.0f;
         }
-        e = getPlayerSlotFieldAt34(5, 10);
-        src = getPlayerSlotFieldAt34(5, 9);
+        e = getFontTextElement(5, 10);
+        src = getFontTextElement(5, 9);
         zmemcpy((u8 *)e, (u8 *)src, 0x30);
         p = arg2 * 5.0f;
         e->xpos = src->xpos + p;
         e->ypos = src->ypos + p;
         e->rgba = mainMenuBlackColor;
-        e = getPlayerSlotFieldAt34(5, 8);
-        src = getPlayerSlotFieldAt34(5, arg0->unk94);
+        e = getFontTextElement(5, 8);
+        src = getFontTextElement(5, arg0->unk94);
         zmemcpy((u8 *)e, (u8 *)src, 0x30);
         e->xpos = src->xpos + arg0->unk9C;
         e->ypos = src->ypos + arg0->unk9C;
         e->rgba = mainMenuBlackColor;
     }
-    activateAnimationKeyframe(5, 8, arg2 * 85.0f * (getPlayerSlotFieldAt34(5, arg0->unk94)->rgba.a / 255.0f));
-    activateAnimationKeyframe(5, 10, arg2 * 85.0f);
-    activateAnimationKeyframe(5, 9, alpha);
+    setFontTextAlpha(5, 8, arg2 * 85.0f * (getFontTextElement(5, arg0->unk94)->rgba.a / 255.0f));
+    setFontTextAlpha(5, 10, arg2 * 85.0f);
+    setFontTextAlpha(5, 9, alpha);
 }
 
 // Both label pairs go through this helper: the inlined copy of the call result is what lets the
 // scheduler put `li a0,5` before `move s0,v0` as the target has it.
 static inline void setFalconLabelPair(struct UnkMenuView *arg0, u16 a, u16 b) {
-    struct ui_element_mk2 *q = getPlayerSlotFieldAt34(5, 9);
+    struct ui_element_mk2 *q = getFontTextElement(5, 9);
 
-    setPlayerSlotAnimationFlag(5, arg0->unkAC, a, -0x100, q->ypos);
-    setPlayerSlotAnimationFlag(5, arg0->unkAC, b, -0xFB, q->ypos + 5.0f);
+    setFontText(5, arg0->unkAC, a, -0x100, q->ypos);
+    setFontText(5, arg0->unkAC, b, -0xFB, q->ypos + 5.0f);
 }
 
 void driveFalconAnimationKeyframes(struct UnkMenuView *arg0, f32 arg1) {
     if (arg0->unkAC != NULL && arg0->unkA4 == 0.0f) {
         setFalconLabelPair(arg0, 0xB, 0xC);
-        samplePlayerAnimChannel(5, 0xB, 1.0f);
-        setPlayerSlotEntryRGB(5, 0xB, &mainMenuBrightYellowColor);
+        scaleFontTextAboutCenter(5, 0xB, 1.0f);
+        setFontTextColor(5, 0xB, &mainMenuBrightYellowColor);
         arg0->unkA4 = 1.0f;
     }
     if (arg0->unkA4 > 0.0f) {
@@ -3225,16 +3225,16 @@ void driveFalconAnimationKeyframes(struct UnkMenuView *arg0, f32 arg1) {
         if (arg0->unkA4 < 0.0f) {
             arg0->unkA4 = 0.0f;
         }
-        activateAnimationKeyframe(5, 9, arg0->unkA4 * 254.0f);
-        activateAnimationKeyframe(5, 10, arg0->unkA4 * 85.0f);
-        activateAnimationKeyframe(5, 11, (1.0f - arg0->unkA4) * 254.0f);
-        activateAnimationKeyframe(5, 12, (1.0f - arg0->unkA4) * 85.0f);
+        setFontTextAlpha(5, 9, arg0->unkA4 * 254.0f);
+        setFontTextAlpha(5, 10, arg0->unkA4 * 85.0f);
+        setFontTextAlpha(5, 11, (1.0f - arg0->unkA4) * 254.0f);
+        setFontTextAlpha(5, 12, (1.0f - arg0->unkA4) * 85.0f);
         if (arg0->unkA4 == 0.0f) {
             setFalconLabelPair(arg0, 9, 10);
-            activateAnimationKeyframe(5, 9, 0xFE);
-            activateAnimationKeyframe(5, 10, 0x55);
-            activateAnimationKeyframe(5, 11, 0);
-            activateAnimationKeyframe(5, 12, 0);
+            setFontTextAlpha(5, 9, 0xFE);
+            setFontTextAlpha(5, 10, 0x55);
+            setFontTextAlpha(5, 11, 0);
+            setFontTextAlpha(5, 12, 0);
             arg0->unkAC = NULL;
         }
     }
@@ -3268,9 +3268,9 @@ void applyTieInterceptorAnimState(struct UnkMenuView *arg0, u16 arg1, u8 arg2) {
         bit = 1 << i;
         if (bit & 0x1C) {
             idx = i;
-            setPlayerSlotAnimationFlag(5, arg0->text[i], idx, (s16)((u16)arg0->pos[i].x - 0x100), (s16)((u16)arg0->pos[i].y + (arg0->baseY + (i * 0x24 - arg0->count * 0x12))));
-            samplePlayerAnimChannel(5, idx, arg0->scale[i]);
-            q = getPlayerSlotFieldAt34(5, idx);
+            setFontText(5, arg0->text[i], idx, (s16)((u16)arg0->pos[i].x - 0x100), (s16)((u16)arg0->pos[i].y + (arg0->baseY + (i * 0x24 - arg0->count * 0x12))));
+            scaleFontTextAboutCenter(5, idx, arg0->scale[i]);
+            q = getFontTextElement(5, idx);
             arg0->animX[i] = q->xpos;
             arg0->animY[i] = q->ypos;
         }
@@ -3307,10 +3307,10 @@ struct UnkMenuView *copyTieInterceptorAnimBuffer(struct UnkMenuView *arg0) {
     mask = 7;
     for (i = 0; i < arg0->count; i++) {
         if (mask & (1 << i)) {
-            setPlayerSlotAnimationFlag(5, arg0->text[i], (u16)i, (s16)((u16)arg0->pos[i].x - 0x100), (s16)((u16)arg0->pos[i].y + (arg0->baseY + (i * 0x24 - arg0->count * 0x12))));
-            samplePlayerAnimChannel(5, (u16)i, arg0->scale[i]);
-            activateAnimationKeyframe(5, (u16)i, 0);
-            v = getPlayerSlotFieldAt34(5, (u16)i);
+            setFontText(5, arg0->text[i], (u16)i, (s16)((u16)arg0->pos[i].x - 0x100), (s16)((u16)arg0->pos[i].y + (arg0->baseY + (i * 0x24 - arg0->count * 0x12))));
+            scaleFontTextAboutCenter(5, (u16)i, arg0->scale[i]);
+            setFontTextAlpha(5, (u16)i, 0);
+            v = getFontTextElement(5, (u16)i);
             arg0->animX[i] = v->xpos;
             arg0->animY[i] = v->ypos;
         }
@@ -3345,9 +3345,9 @@ void applyTieInterceptorSlotAnim(struct UnkMenuView *arg0) {
         bit = 1 << s3;
         if (bit & 0x1F) {
             s0 = s3;
-            setPlayerSlotAnimationFlag(5, arg0->text[s3], s0, (s16)((u16)arg0->pos[s3].x - 0x100), (s16)((u16)arg0->pos[s3].y + (arg0->baseY + (s3 * 0x24 - arg0->count * 0x12))));
-            samplePlayerAnimChannel(5, s0, arg0->scale[s3]);
-            f = getPlayerSlotFieldAt34(5, s0);
+            setFontText(5, arg0->text[s3], s0, (s16)((u16)arg0->pos[s3].x - 0x100), (s16)((u16)arg0->pos[s3].y + (arg0->baseY + (s3 * 0x24 - arg0->count * 0x12))));
+            scaleFontTextAboutCenter(5, s0, arg0->scale[s3]);
+            f = getFontTextElement(5, s0);
             arg0->animX[s3] = f->xpos;
             arg0->animY[s3] = f->ypos;
         }
@@ -3386,7 +3386,7 @@ void updateTieInterceptorAnimFlag(struct UnkMenuView *arg0, u8 arg1) {
                 }
             }
             arg0->text[i] = getGameOrFrontText(text);
-            setPlayerSlotAnimationFlag(5, arg0->text[i], (u16)i, -0x100, (s16)(arg0->baseY + (i * 0x24 - arg0->count * 0x12)));
+            setFontText(5, arg0->text[i], (u16)i, -0x100, (s16)(arg0->baseY + (i * 0x24 - arg0->count * 0x12)));
         }
     }
 }
@@ -3484,7 +3484,7 @@ s32 spawnTieInterceptorParticles(void) {
 
     obj = rs_malloc(0x137C, 0);
     rs_memset(obj, 0, 0x137C);
-    clearVec4QuadStruct((f32 (*)[3])(obj + 0x20));
+    setMat34Identity((f32 (*)[3])(obj + 0x20));
     *(u8 **)(obj + 0x14) = obj + 0x50;
     *(u8 **)(obj + 0x70) = obj + 0xAC;
     *(u8 **)(obj + 0x74) = obj + 0xA7C;
@@ -3731,7 +3731,7 @@ void *initControllerSettingsStructs(void) {
     do {
         src = D_menu_overlay_800CCAA0 + n * 0x18;
         s1 = (base + n * 0x1B8) + 0x54;
-        clearVec4QuadStruct((f32 (*)[3])s1);
+        setMat34Identity((f32 (*)[3])s1);
         *(u8 **)((base + n * 0x1B8) + 0x48) = (base + n * 0x1B8) + 0x84;
         s0 = (base + n * 0x1B8) + 0x158;
         *(u8 **)((base + n * 0x1B8) + 0xA4) = (base + n * 0x1B8) + 0xE0;
@@ -3788,8 +3788,8 @@ void *initControllerSettingsStructs(void) {
         *(f32 *)(s0 + 0x1C) = *(f32 *)(p + 0x24) + 0.08f;
         *(f32 *)(s0 + 0x24) = *(f32 *)(p + 0x20) + 0.04f;
         *(f32 *)(s0 + 0x28) = *(f32 *)(p + 0x24) + 0.08f;
-        initVec4TripletFromArgs((f32 (*)[3])s1, 0.35664f, 0.14275f, 1.0f);
-        addVec3At0x24((f32 (*)[3])s1, zero, 0.083333336f, 2.41421f);
+        buildScaleMat34((f32 (*)[3])s1, 0.35664f, 0.14275f, 1.0f);
+        translateMat34((f32 (*)[3])s1, zero, 0.083333336f, 2.41421f);
         for (i = 0; (u32)i < 2; i++) {
             k9e = 0x9E;
             q = &p[i * 0x34 + 0xF0];
@@ -3868,7 +3868,7 @@ void controllerSettingsScreen(u8 *arg0, u8 arg1) {
         i++;
         p++;
     } while (i < 14);
-    setMenuOverlayHeaderState(1, 0, 0);
+    setTextLayout(1, 0, 0);
 
     n = 0;
     while (1) {
@@ -3911,18 +3911,18 @@ void controllerSettingsScreen(u8 *arg0, u8 arg1) {
         q = base0 + i * 0x1B8;
         e1 = *(f32 *)(q + 0x30);
         e0 = *(f32 *)(q + 0x34) + 16.0f;
-        setPlayerSlotAnimationFlag(8, (char *)q, id, (s16)(s32)e1, (s16)(s32)e0);
-        setPlayerSlotEntryRGB(8, id, &mainMenuGreyColor);
-        activateAnimationKeyframe(8, id, 0);
-        samplePlayerAnimChannel(8, id, 1.0f);
+        setFontText(8, (char *)q, id, (s16)(s32)e1, (s16)(s32)e0);
+        setFontTextColor(8, id, &mainMenuGreyColor);
+        setFontTextAlpha(8, id, 0);
+        scaleFontTextAboutCenter(8, id, 1.0f);
         i++;
     } while (i < 14);
     acc = 0;
-    base = getPlayerSlotFieldAt34(8, 0);
+    base = getFontTextElement(8, 0);
 
     i = 0;
     do {
-        cur = getPlayerSlotFieldAt34(8, i);
+        cur = getFontTextElement(8, i);
         idx = (u16)acc;
         a2 = cur->texture_count;
         zmemcpy((u8 *)D_menu_overlay_800CE930 + idx * 2, (u8 *)cur->texture_id_pointer, a2 * 2);
@@ -3947,7 +3947,7 @@ void controllerSettingsScreen(u8 *arg0, u8 arg1) {
     base->texture_id_pointer = (u16 *)D_menu_overlay_800CE930;
     base->xy_offset_pointer = (struct xy_offset *)D_menu_overlay_800CEB30;
     base->texture_count = acc;
-    setMenuOverlayHeaderState(2, 0x200, 0);
+    setTextLayout(2, 0x200, 0);
 }
 
 void easeT16AnimationKeyframe(void **arg0, u8 *arg1, f32 arg2) {
@@ -3976,7 +3976,7 @@ void easeT16AnimationKeyframe(void **arg0, u8 *arg1, f32 arg2) {
                 q[0x2F] = w;
                 q[0x2B] = w;
                 q[0x27] = w;
-                if ((D_main_bss_8013889C + i) & 1) {
+                if ((gFrameCounter + i) & 1) {
                     *(u32 *)(p + 0x90) |= 0x20;
                 }
                 i++;
@@ -4001,7 +4001,7 @@ void easeT16AnimationKeyframe(void **arg0, u8 *arg1, f32 arg2) {
             i++;
         } while (i < 0xE);
     }
-    activateAnimationKeyframe(8, 0, (u8)(u32)(arg2 * 254.0f));
+    setFontTextAlpha(8, 0, (u8)(u32)(arg2 * 254.0f));
 }
 
 // One cockpit-panel segment of the T16 craft preview (allocT16EffectContext fills them in).
@@ -4028,8 +4028,8 @@ struct NabooT16Ctx *allocT16EffectContext(void) {
 
     ctx = rs_malloc(0x1504, 0);
     rs_memset(ctx, 0, 0x1504);
-    clearVec4QuadStruct(ctx->mat0);
-    clearVec4QuadStruct(ctx->mat1);
+    setMat34Identity(ctx->mat0);
+    setMat34Identity(ctx->mat1);
     ctx->mesh0 = &ctx->meshA;
     ctx->mesh1 = &ctx->meshB;
     ctx->meshA.group = &ctx->groupA;
@@ -4057,7 +4057,7 @@ struct NabooT16Ctx *allocT16EffectContext(void) {
         e1->unk00 = 0x5E;
         e1->unk04 = 0x0E0C9345;
         e1->unk08 = 0;
-        key = findCharEntryAltValueByKey(5, D_menu_overlay_800CCBF0[i]) << 16;
+        key = getGlyphTextureIdA(5, D_menu_overlay_800CCBF0[i]) << 16;
         e0->unk08 = key;
         e1->unk08 = key;
         e0->unk0C = i * 4;
@@ -4109,7 +4109,7 @@ void computeNabooBankingOrientation(u8 *arg0, u8 arg1, f32 arg2) {
     u8 *t;
 
     fs0 = ((((f32)arg1) * 6.2831855f) / 29.0f) - 0.108330786f;
-    fs1 = findCharEntryByteByKey(5, D_menu_overlay_800CCBF0[arg1]);
+    fs1 = getGlyphWidth(5, D_menu_overlay_800CCBF0[arg1]);
     fs3 = 2.0f * cosf(fs0);
     fs0b = 2.0f * sinf(fs0);
     sp20[0] = 0;
@@ -4231,11 +4231,11 @@ u8 handleNabooFlightInput(void **list, struct NabooT16Ctx *ctx, u8 pad, f32 fade
     }
     if (fade > 0.05f) {
         ph = D_menu_overlay_800CF074 / 30.0f * 3.2f;
-        initVec4TripletFromArgs(ctx->mat0, 0.34f, 0.34f, 0.34f);
+        buildScaleMat34(ctx->mat0, 0.34f, 0.34f, 0.34f);
         k = 1.0f - fade;
-        composeRotationMatrixSlot1(ctx->mat0, ctx->angle + k * 69.69f);
-        composeRotationMatrixSlot0(ctx->mat0, ctx->pitch);
-        addVec3At0x24(ctx->mat0, 0.0f, ctx->height, 2.41421f - k * 0.8172f);
+        rotateMat34Y(ctx->mat0, ctx->angle + k * 69.69f);
+        rotateMat34X(ctx->mat0, ctx->pitch);
+        translateMat34(ctx->mat0, 0.0f, ctx->height, 2.41421f - k * 0.8172f);
         zmemcpy((u8 *)ctx->mat1, (u8 *)ctx->mat0, 0x30);
         ctx->meshA.flags &= ~0x60;
         ctx->meshB.flags &= ~0x60;
@@ -4346,7 +4346,7 @@ u16 handleNabooActionButtons(u8 arg0, s32 arg1, f32 arg2, struct UnkMenuView *ar
         flag0 = D_menu_overlay_800CEF31 == 0;
         fs0 = fs1 * 254.0f;
         do {
-            activateAnimationKeyframe(5, j, (u8)fs0);
+            setFontTextAlpha(5, j, (u8)fs0);
             j++;
         } while (j < 5);
         if (flag0) {
@@ -4358,8 +4358,8 @@ u16 handleNabooActionButtons(u8 arg0, s32 arg1, f32 arg2, struct UnkMenuView *ar
                 j++;
             } while (j < 3);
         }
-        t = arg4 * 85.0f * ((f32)getPlayerSlotFieldAt34(5, arg3->unk94)->rgba.a / 255.0f);
-        activateAnimationKeyframe(5, 8, (u8)t);
+        t = arg4 * 85.0f * ((f32)getFontTextElement(5, arg3->unk94)->rgba.a / 255.0f);
+        setFontTextAlpha(5, 8, (u8)t);
         if (D_menu_overlay_800CEF34 == 1.0f) {
             applyTieInterceptorAnimState(arg3, 0xD, 0);
             if (D_menu_overlay_800CEF31 != 0) {
@@ -4370,9 +4370,9 @@ u16 handleNabooActionButtons(u8 arg0, s32 arg1, f32 arg2, struct UnkMenuView *ar
                     if (((mask << i) & 4) != 0) {
                         struct ui_element_mk2 *v;
 
-                        setPlayerSlotAnimationFlag(5, arg3->text[i], (u16)i, (s16)((u16)arg3->pos[i].x - 0x100), (s16)((u16)arg3->pos[i].y + (arg3->baseY + (i * 0x24 - arg3->count * 0x12))));
-                        samplePlayerAnimChannel(5, (u16)i, arg3->scale[i]);
-                        v = getPlayerSlotFieldAt34(5, (u16)i);
+                        setFontText(5, arg3->text[i], (u16)i, (s16)((u16)arg3->pos[i].x - 0x100), (s16)((u16)arg3->pos[i].y + (arg3->baseY + (i * 0x24 - arg3->count * 0x12))));
+                        scaleFontTextAboutCenter(5, (u16)i, arg3->scale[i]);
+                        v = getFontTextElement(5, (u16)i);
                         arg3->animX[i] = v->xpos;
                         arg3->animY[i] = v->ypos;
                     }
@@ -4392,11 +4392,11 @@ u16 handleNabooActionButtons(u8 arg0, s32 arg1, f32 arg2, struct UnkMenuView *ar
         j = 2;
         fs0 = (1.0f - D_menu_overlay_800CEF34) * 254.0f;
         do {
-            activateAnimationKeyframe(5, j, (u8)fs0);
+            setFontTextAlpha(5, j, (u8)fs0);
             j++;
         } while (j < 5);
-        t = arg4 * 85.0f * ((f32)getPlayerSlotFieldAt34(5, arg3->unk94)->rgba.a / 255.0f);
-        activateAnimationKeyframe(5, 8, (u8)t);
+        t = arg4 * 85.0f * ((f32)getFontTextElement(5, arg3->unk94)->rgba.a / 255.0f);
+        setFontTextAlpha(5, 8, (u8)t);
         break;
     case 2:
         if (getControllerNewButtonsPressed(arg5) & 0x9000) {
@@ -4480,9 +4480,9 @@ void eliteRoguesMenuHandler(struct EliteRogueData *scores, struct EliteRoguesSta
     level = 0.0f;
     switch (st->state) {
     case 0:
-        setPlayerSlotPointerAndFlag(0xB, xs, 5);
-        setPlayerSlotPointerAndFlag(5, xs, 5);
-        setMenuOverlayHeaderState(1, 0, 0);
+        setFontTabStops(0xB, xs, 5);
+        setFontTabStops(5, xs, 5);
+        setTextLayout(1, 0, 0);
         buf[0] = 0;
         D_menu_overlay_800CF260[0] = 0;
         medals[2][0] = 0;
@@ -4519,44 +4519,44 @@ void eliteRoguesMenuHandler(struct EliteRogueData *scores, struct EliteRoguesSta
             name[1] = scores[k].name[1];
             name[2] = scores[k].name[2];
             name[3] = 0;
-            setPlayerSlotAnimationFlag(5, name, j + 1, -0xB4, j * 51 - 110);
+            setFontText(5, name, j + 1, -0xB4, j * 51 - 110);
             j++;
         }
-        setPlayerSlotAnimationFlag(0xB, D_menu_overlay_800CF260, 1, -0xDC, -0x6E);
-        setPlayerSlotAnimationFlag(0xB, buf, 2, -0xD1, -0x66);
-        setMenuOverlayHeaderState(2, 0x200, 0);
+        setFontText(0xB, D_menu_overlay_800CF260, 1, -0xDC, -0x6E);
+        setFontText(0xB, buf, 2, -0xD1, -0x66);
+        setTextLayout(2, 0x200, 0);
         for (i = 0; i < 3; i++) {
             // the third column sits one pixel further right; `+ (i == 2)` becomes the target's set-then-overwrite
-            setPlayerSlotAnimationFlag(0xB, medals[i], i + 3, ys[i] - 0x1C5 + (i == 2), -0x66);
+            setFontText(0xB, medals[i], i + 3, ys[i] - 0x1C5 + (i == 2), -0x66);
         }
-        setMenuOverlayHeaderState(1, 0, 0);
+        setTextLayout(1, 0, 0);
         for (j = 0; j < 5; j++) {
-            samplePlayerAnimChannel(5, j + 1, 0.71f);
-            setPlayerSlotEntryRGB(5, j + 1, &mainMenuBrightYellowColor);
+            scaleFontTextAboutCenter(5, j + 1, 0.71f);
+            setFontTextColor(5, j + 1, &mainMenuBrightYellowColor);
         }
         for (i = 1; i < 6; i++) {
-            setPlayerSlotEntryRGB(0xB, i, &mainMenuGreyColor);
-            samplePlayerAnimChannel(0xB, i, 1.0f);
+            setFontTextColor(0xB, i, &mainMenuGreyColor);
+            scaleFontTextAboutCenter(0xB, i, 1.0f);
         }
-        setPlayerSlotPointerAndFlag(8, ys, 7);
-        setPlayerSlotAnimationFlag(8, "\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2",
+        setFontTabStops(8, ys, 7);
+        setFontText(8, "\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2",
                                    1, -0xC4, -0x5E);
-        relocateLookupEntryToNewKey(gMenuUiElementTable, getPlayerSlotFieldAt34(8, 1), 0x19);
-        setPlayerSlotEntryRGB(8, 1, &mainMenuWhiteColor);
-        samplePlayerAnimChannel(8, 1, 1.0f);
-        setMenuOverlayHeaderState(2, 0x200, 0);
-        clearPlayerSlotPointerAndFlag(0xB);
-        clearPlayerSlotPointerAndFlag(8);
-        clearPlayerSlotPointerAndFlag(5);
+        relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(8, 1), 0x19);
+        setFontTextColor(8, 1, &mainMenuWhiteColor);
+        scaleFontTextAboutCenter(8, 1, 1.0f);
+        setTextLayout(2, 0x200, 0);
+        clearFontTabStops(0xB);
+        clearFontTabStops(8);
+        clearFontTabStops(5);
         for (i = 0; i < 5; i++) {
-            el = getPlayerSlotFieldAt34(0xB, i + 1);
+            el = getFontTextElement(0xB, i + 1);
             st->x[i] = el->xpos;
             st->y[i] = el->ypos;
-            el = getPlayerSlotFieldAt34(5, i + 1);
+            el = getFontTextElement(5, i + 1);
             st->x[i + 5] = el->xpos;
             st->y[i + 5] = el->ypos;
             if (i < 1) {
-                el = getPlayerSlotFieldAt34(8, i + 1);
+                el = getFontTextElement(8, i + 1);
                 st->x[i + 10] = el->xpos;
                 st->y[i + 10] = el->ypos;
             }
@@ -4613,7 +4613,7 @@ void eliteRoguesMenuHandler(struct EliteRogueData *scores, struct EliteRoguesSta
         break;
     }
     for (i = 0; i < 8; i++) {
-        setLookupEntryField5ByKey(D_menu_overlay_800CF080, getPlayerSlotFieldAt34(0xB, i), 0);
+        setLookupEntryField5ByKey(D_menu_overlay_800CF080, getFontTextElement(0xB, i), 0);
     }
     t = level * fade / 254.0f;
     for (i = 0; i < 5; i++) {
@@ -4621,8 +4621,8 @@ void eliteRoguesMenuHandler(struct EliteRogueData *scores, struct EliteRoguesSta
         if (st->state == 3) {
             off = -off;
         }
-        activateAnimationKeyframe(0xB, i + 1, 0xFF);
-        el = getPlayerSlotFieldAt34(0xB, i + 1);
+        setFontTextAlpha(0xB, i + 1, 0xFF);
+        el = getFontTextElement(0xB, i + 1);
         y = st->y[i];
         if (i < 2) {
             d = -off; // a separate negation: `y + -off` folds to sub.s, the target has neg.s + add.s
@@ -4630,11 +4630,11 @@ void eliteRoguesMenuHandler(struct EliteRogueData *scores, struct EliteRoguesSta
         } else {
             el->ypos = y + off;
         }
-        activateAnimationKeyframe(5, i + 1, 0xFE);
-        getPlayerSlotFieldAt34(5, i + 1)->ypos = st->y[i + 5] + off;
+        setFontTextAlpha(5, i + 1, 0xFE);
+        getFontTextElement(5, i + 1)->ypos = st->y[i + 5] + off;
         if (i < 1) {
-            activateAnimationKeyframe(8, i + 1, 0xFE);
-            getPlayerSlotFieldAt34(8, i + 1)->ypos = st->y[i + 10] + off;
+            setFontTextAlpha(8, i + 1, 0xFE);
+            getFontTextElement(8, i + 1)->ypos = st->y[i + 10] + off;
         }
     }
     for (i = 0; i < 5; i++) {
@@ -4643,7 +4643,7 @@ void eliteRoguesMenuHandler(struct EliteRogueData *scores, struct EliteRoguesSta
         col.r = mainMenuDimYellowColor.r * w + u * 255.0f;
         col.g = mainMenuDimYellowColor.g * w + u * 255.0f;
         col.b = mainMenuDimYellowColor.b * w + u * 255.0f;
-        setPlayerSlotEntryRGB(5, i + 1, &col);
+        setFontTextColor(5, i + 1, &col);
     }
     if (gGameSettings.unk24 != 0) {
         hl = getStructField0xC(D_menu_overlay_800CF114);
@@ -4692,17 +4692,17 @@ void tickMenuOptionEntry(u8 arg0) {
         var_fs0 = 160.0f;
     }
     if (gGameSettings.unk16 != 0) {
-        temp_s3 = getPlayerSlotFieldAt34(var_v1, var_a1);
-        setMenuOverlayHeaderState(2, 0x200, 0);
-        setPlayerSlotAnimationFlag(var_v1, getGameOrFrontText(0xBE), var_a1, (var_fs0 + -256.0f), 0xBE);
-        setPlayerSlotEntryRGB(var_v1, var_a1, &mainMenuBrightYellowColor);
-        samplePlayerAnimChannel(var_v1, var_a1, var_fs1);
+        temp_s3 = getFontTextElement(var_v1, var_a1);
+        setTextLayout(2, 0x200, 0);
+        setFontText(var_v1, getGameOrFrontText(0xBE), var_a1, (var_fs0 + -256.0f), 0xBE);
+        setFontTextColor(var_v1, var_a1, &mainMenuBrightYellowColor);
+        scaleFontTextAboutCenter(var_v1, var_a1, var_fs1);
         if (arg0 != 0) {
             temp_s3->height_scale *= 1.2f;
         }
-        activateAnimationKeyframe(var_v1, var_a1, 0xFE);
+        setFontTextAlpha(var_v1, var_a1, 0xFE);
     } else {
-        activateAnimationKeyframe(var_v1, var_a1, 0);
+        setFontTextAlpha(var_v1, var_a1, 0);
     }
 }
 
@@ -4810,7 +4810,7 @@ void runMenuRandomBackdropScreen(u8 arg0, struct mission_stats *arg1, u8 arg2, u
                 bsearchFactor5TableByU16Key(0x44, 0x6E, 0x40);
                 queueAudioVoiceCmd(0, 0x6D6, D_menu_overlay_800CF070, 1);
                 state = 5;
-                beginSceneRenderFrame(8);
+                requestViFlagsClear(8);
             }
             setMenuAnimGroupFrame(frame, dt);
             break;
@@ -4898,14 +4898,14 @@ void loadMenuSceneModelAndMaterials(void **arg0) {
     struct UnkHelmetMatInner *mat;
 
     load_hmt_and_hob("frontend/medal/medal", NULL, 0, 0);
-    D_menu_overlay_800CF0FC = walkMeshdef0List("medal");
-    applyFlagsToMeshTreeOrList(D_menu_overlay_800CF0FC, NULL, 0x01060000, 0);
+    D_menu_overlay_800CF0FC = instantiateHobObjectByName("medal");
+    setMeshInstanceFlags(D_menu_overlay_800CF0FC, NULL, 0x01060000, 0);
     for (i = 0; i < 3; i++) {
         sprintf(buf, D_menu_overlay_800A6A1C, i);
-        mat = ((struct UnkHelmetMat *)lookupHmtMaterialByName(D_menu_overlay_800CF0FC, buf, NULL))->unk10->unk8;
+        mat = ((struct UnkHelmetMat *)findMeshInstanceNodeByName(D_menu_overlay_800CF0FC, buf, NULL))->unk10->unk8;
         D_menu_overlay_800CFE20[i] = mat;
         mat->unkC &= ~8;
-        setMaterialFlagByIdInMeshTree(D_menu_overlay_800CFE20[i], 0xFFFF, D_menu_overlay_800CFA6C);
+        remapMeshFaceMaterial(D_menu_overlay_800CFE20[i], 0xFFFF, D_menu_overlay_800CFA6C);
     }
     loadVwingMeshAssets(0, 1);
 }
@@ -4935,7 +4935,7 @@ void animateMenuSceneTransform(void **arg0, f32 arg1, f32 arg2, f32 arg3) {
         normalize_vector(D_menu_overlay_800CCD10.dir0);
         normalize_vector(D_menu_overlay_800CCD10.dir1);
         arg0[1] = &D_menu_overlay_800CCD10;
-        applyFlagsToMeshTreeOrList(D_menu_overlay_800CF0FC, NULL, 0x20, 0x100000);
+        setMeshInstanceFlags(D_menu_overlay_800CF0FC, NULL, 0x20, 0x100000);
         eye[0] = cosf((arg2 * 1.1f * 3.1415927f) / 180.0f) * 0.9f;
         eye[1] = sinf((arg2 * 1.3f * 3.1415927f) / 180.0f) * 0.8f;
         eye[2] = (sinf((arg2 * 3.1415927f) / 180.0f) * 0.5f) + 6.0f;
@@ -4943,22 +4943,22 @@ void animateMenuSceneTransform(void **arg0, f32 arg1, f32 arg2, f32 arg3) {
         transformSceneMeshVertices((struct EnvMapMesh *)D_menu_overlay_800CFE20[1], SCENE_MAT, eye, 2.5f);
         transformSceneMeshVertices((struct EnvMapMesh *)D_menu_overlay_800CFE20[2], SCENE_MAT, eye, 1.0f);
         sc = arg1 * 1.54f; // own variable: reusing t costs arg1 its callee-saved register
-        initVec4TripletFromArgs((f32 (*)[3])&mat, sc, sc, sc);
+        buildScaleMat34((f32 (*)[3])&mat, sc, sc, sc);
         ft = quadraticEaseInOut(arg3);
         if (ft > 0.5f) {
             ft = 1.0f - ft;
         }
         ft = 1.0f - (ft / 1.4f);
         applyScaleToMat3x4((f32 (*)[3])&mat, ft, ft, ft);
-        composeRotationMatrixSlot0((f32 (*)[3])&mat, (sinf(arg2 / 29.0f) * 2.5f) + 180.0f);
-        composeRotationMatrixSlot1((f32 (*)[3])&mat, sinf(arg2 / 37.0f) * 2.5f);
-        composeRotationMatrixSlot2((f32 (*)[3])&mat, (quadraticEaseInOut(arg1) * 360.0f) + 180.0f);
+        rotateMat34X((f32 (*)[3])&mat, (sinf(arg2 / 29.0f) * 2.5f) + 180.0f);
+        rotateMat34Y((f32 (*)[3])&mat, sinf(arg2 / 37.0f) * 2.5f);
+        rotateMat34Z((f32 (*)[3])&mat, (quadraticEaseInOut(arg1) * 360.0f) + 180.0f);
         i = 0;
-        composeRotationMatrixSlot2((f32 (*)[3])&mat, quadraticEaseInOut(arg3) * 360.0f);
-        addVec3At0x24((f32 (*)[3])&mat, 0, 0, 15.0f);
+        rotateMat34Z((f32 (*)[3])&mat, quadraticEaseInOut(arg3) * 360.0f);
+        translateMat34((f32 (*)[3])&mat, 0, 0, 15.0f);
         do {
             sprintf(buf, D_menu_overlay_800A6A1C, 2 - (i & 0xFF));
-            m = (u8 *)lookupHmtMaterialByName(D_menu_overlay_800CF0FC, buf, NULL);
+            m = (u8 *)findMeshInstanceNodeByName(D_menu_overlay_800CF0FC, buf, NULL);
             do {
                 *((struct UnkMenuMat *)(m + 0x1C)) = mat;
                 prev = *arg0;
@@ -5156,10 +5156,10 @@ u8 postLevelStatScreen(struct mission_stats *stats, u8 level, u8 failed) {
     unlockLevelsAndCraftsBasedOnMedalsEarned(gMissionState.medalPerLevel);
     loadAccountDataIntoStruct(D_main_bss_80130B44);
     registerSaveService(4);
-    setPlayerSlotAnimationFlag(8, getGameOrFrontText(missionResultTextIds[failed]), 0xE, -0x100, -0x64);
-    setPlayerSlotAnimationFlag(8, getGameOrFrontText(missionResultTextIds[failed]), 0xF, -0xFF, -0x62);
-    setPlayerSlotAnimationFlag(5, getGameOrFrontText(level), 0, -0x100, -0x8C);
-    setPlayerSlotAnimationFlag(5, getGameOrFrontText(level), 1, -0xFF, -0x8A);
+    setFontText(8, getGameOrFrontText(missionResultTextIds[failed]), 0xE, -0x100, -0x64);
+    setFontText(8, getGameOrFrontText(missionResultTextIds[failed]), 0xF, -0xFF, -0x62);
+    setFontText(5, getGameOrFrontText(level), 0, -0x100, -0x8C);
+    setFontText(5, getGameOrFrontText(level), 1, -0xFF, -0x8A);
     if ((s8)gMissionState.numLives[0] <= 0 || !failed) {
         buf[0] = 0;
     } else {
@@ -5168,17 +5168,17 @@ u8 postLevelStatScreen(struct mission_stats *stats, u8 level, u8 failed) {
     if (unlock != NULL) {
         rs_strcpy((u8 *)buf, (u8 *)unlock);
     }
-    setPlayerSlotAnimationFlag(8, buf, 2, -0x100, -0x48);
-    setPlayerSlotAnimationFlag(8, buf, 3, -0xFF, -0x46);
+    setFontText(8, buf, 2, -0x100, -0x48);
+    setFontText(8, buf, 3, -0xFF, -0x46);
     sprintf(buf, getGameOrFrontText(0xC3), getGameOrFrontText((u8)next + 0x57));
-    setPlayerSlotAnimationFlag(8, buf, 4, -0x94, (level == 16) ? -0x16 : -0x32);
-    setPlayerSlotAnimationFlag(8, buf, 5, -0x93, (level == 16) ? -0x14 : -0x30);
-    setPlayerSlotPointerAndFlag(8, xs, 3);
-    setMenuOverlayHeaderState(1, 0, 0);
+    setFontText(8, buf, 4, -0x94, (level == 16) ? -0x16 : -0x32);
+    setFontText(8, buf, 5, -0x93, (level == 16) ? -0x14 : -0x30);
+    setFontTabStops(8, xs, 3);
+    setTextLayout(1, 0, 0);
     // A call in each arm (cross-jumping merges the two jals). A ternary inside the argument becomes a
     // conditional set in jump.c, and CSE then keeps (u8)level and 16 in saved registers across the calls.
-    setPlayerSlotAnimationFlag(8, (level == 16) ? getGameOrFrontText(0xC5) : getGameOrFrontText(0xC4), 6, -0x8A, -0xF);
-    setPlayerSlotAnimationFlag(8, (level == 16) ? getGameOrFrontText(0xC5) : getGameOrFrontText(0xC4), 7, -0x89, -0xD);
+    setFontText(8, (level == 16) ? getGameOrFrontText(0xC5) : getGameOrFrontText(0xC4), 6, -0x8A, -0xF);
+    setFontText(8, (level == 16) ? getGameOrFrontText(0xC5) : getGameOrFrontText(0xC4), 7, -0x89, -0xD);
     if (level == 16) {
         u16 medalIds[4] = { 0x63, 0x63, 0x62, 0x61 };
 
@@ -5228,46 +5228,46 @@ u8 postLevelStatScreen(struct mission_stats *stats, u8 level, u8 failed) {
             len2 = strlen(buf2);
         }
     }
-    setPlayerSlotAnimationFlag(8, buf, 8, -0x8A, -0xF);
-    setPlayerSlotAnimationFlag(8, buf, 9, -0x89, -0xD);
-    setPlayerSlotAnimationFlag(8, buf2, 0xA, -0x8A, -0xF);
-    setPlayerSlotAnimationFlag(8, buf2, 0xB, -0x89, -0xD);
-    clearPlayerSlotPointerAndFlag(8);
-    setMenuOverlayHeaderState(2, 0x200, 0);
+    setFontText(8, buf, 8, -0x8A, -0xF);
+    setFontText(8, buf, 9, -0x89, -0xD);
+    setFontText(8, buf2, 0xA, -0x8A, -0xF);
+    setFontText(8, buf2, 0xB, -0x89, -0xD);
+    clearFontTabStops(8);
+    setTextLayout(2, 0x200, 0);
     if (newBest == 1) {
         sprintf(buf2, getGameOrFrontText(0xD4), getGameOrFrontText(gMissionState.medalPerLevel[level] + 0x57));
     } else {
         sprintf(buf2, getGameOrFrontText(0xD5));
     }
     sprintf(buf, (rank != oldRank) ? getGameOrFrontText(0xD6) : getGameOrFrontText(0xD7), buf2);
-    setPlayerSlotAnimationFlag(8, buf, 0xC, -0x100, 0x50);
-    setPlayerSlotAnimationFlag(8, buf, 0xD, -0xFF, 0x52);
-    setPlayerSlotAnimationFlag(5, getGameOrFrontText(rank + 0x92), 2, -0x100, newBest ? 0x96 : 0x84);
-    setPlayerSlotAnimationFlag(5, getGameOrFrontText(rank + 0x92), 3, -0xFF, newBest ? 0x98 : 0x86);
+    setFontText(8, buf, 0xC, -0x100, 0x50);
+    setFontText(8, buf, 0xD, -0xFF, 0x52);
+    setFontText(5, getGameOrFrontText(rank + 0x92), 2, -0x100, newBest ? 0x96 : 0x84);
+    setFontText(5, getGameOrFrontText(rank + 0x92), 3, -0xFF, newBest ? 0x98 : 0x86);
     for (i = 2; i < 16; i++) {
-        samplePlayerAnimChannel(8, i, 1.0f);
-        setPlayerSlotEntryRGB(8, i, &mainMenuBlackColor);
+        scaleFontTextAboutCenter(8, i, 1.0f);
+        setFontTextColor(8, i, &mainMenuBlackColor);
         if (i & 1) {
-            relocateLookupEntryToNewKey(gMenuUiElementTable, getPlayerSlotFieldAt34(8, i), 0x19);
+            relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(8, i), 0x19);
         }
     }
-    setPlayerSlotEntryRGB(8, 2, &mainMenuGreyColor);
-    samplePlayerAnimChannel(8, 2, 1.1f);
-    samplePlayerAnimChannel(8, 3, 1.1f);
-    setPlayerSlotEntryRGB(8, 4, &mainMenuBrightYellowColor);
-    setPlayerSlotEntryRGB(8, 6, &mainMenuBrightYellowColor);
-    setPlayerSlotEntryRGB(8, 8, &mainMenuGreenColor);
-    setPlayerSlotEntryRGB(8, 0xA, &mainMenuRedColor);
-    setPlayerSlotEntryRGB(8, 0xC, &mainMenuGreyColor);
-    setPlayerSlotEntryRGB(8, 0xE, &mainMenuBrightYellowColor);
+    setFontTextColor(8, 2, &mainMenuGreyColor);
+    scaleFontTextAboutCenter(8, 2, 1.1f);
+    scaleFontTextAboutCenter(8, 3, 1.1f);
+    setFontTextColor(8, 4, &mainMenuBrightYellowColor);
+    setFontTextColor(8, 6, &mainMenuBrightYellowColor);
+    setFontTextColor(8, 8, &mainMenuGreenColor);
+    setFontTextColor(8, 0xA, &mainMenuRedColor);
+    setFontTextColor(8, 0xC, &mainMenuGreyColor);
+    setFontTextColor(8, 0xE, &mainMenuBrightYellowColor);
     for (i = 0; i < 4; i++) {
         if (i & 1) {
-            setPlayerSlotEntryRGB(5, i, &mainMenuBlackColor);
-            relocateLookupEntryToNewKey(gMenuUiElementTable, getPlayerSlotFieldAt34(5, i), 0x19);
+            setFontTextColor(5, i, &mainMenuBlackColor);
+            relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, i), 0x19);
         } else {
-            setPlayerSlotEntryRGB(5, i, &mainMenuGreyColor);
+            setFontTextColor(5, i, &mainMenuGreyColor);
         }
-        samplePlayerAnimChannel(5, i, (i < 2) ? 0.8f : 0.75f);
+        scaleFontTextAboutCenter(5, i, (i < 2) ? 0.8f : 0.75f);
     }
     D_menu_overlay_800CFA6E = 0;
     D_menu_overlay_800CFA70 = 0;
@@ -5402,13 +5402,13 @@ void initMenuScreenRenderContext(void) {
     ctx->unk20 = 45.0f;
     ctx->unk24 = 0.1171875f;
     ctx->unk28 = 93.75f;
-    setRenderStateFlagByteOne(0);
+    setClearEnabled(0);
     selectRenderPresetByIndex(0);
     selectSecondaryPresetByIndex(0);
-    clearVec4QuadStruct(ctx->unk2C);
+    setMat34Identity(ctx->unk2C);
     gMenuUiElementTable = allocateSlotTable(0x40);
     D_menu_overlay_800CF07C = allocateSlotTable(8);
-    D_main_bss_8013889C = 0;
+    gFrameCounter = 0;
     initFormatMessageWorker(5);
 }
 
@@ -5451,7 +5451,7 @@ void runMenuContentStateMachine(struct UnkMenuContent *arg0, f32 arg1, f32 arg2)
         if (enter != 0) {
             for (i = 0; i < 0x10; i++) {
                 if (!(arg0->unk10 & (1 << i))) {
-                    setLookupEntryField5ByKey(gMenuUiElementTable, getPlayerSlotFieldAt34(9, i), 0);
+                    setLookupEntryField5ByKey(gMenuUiElementTable, getFontTextElement(9, i), 0);
                 }
             }
             arg0->unkC = 0.0f;
@@ -5507,7 +5507,7 @@ void runMenuContentStateMachine(struct UnkMenuContent *arg0, f32 arg1, f32 arg2)
     key = (u32)fk;
     for (i = 0; i < 0x10; i++) {
         if (arg0->unk10 & (1 << i)) {
-            activateAnimationKeyframe(9, i, key);
+            setFontTextAlpha(9, i, key);
         }
     }
 }
@@ -5543,7 +5543,7 @@ s32 tickMenuSelectionEnterState(struct UnkMenuContent *arg0) {
     len = -1;
     cols = -1;
     col = 0;
-    setMenuOverlayHeaderState(2, 0x280, 0);
+    setTextLayout(2, 0x280, 0);
     y = savedY;
     while (!done) {
         c = *arg0->unk0++;
@@ -5580,11 +5580,11 @@ s32 tickMenuSelectionEnterState(struct UnkMenuContent *arg0) {
                             x += 213.0f;
                         }
                     }
-                    setPlayerSlotAnimationFlag(9, buf, line, x, y);
-                    r = samplePlayerAnimChannel(9, line, scales[prev]);
-                    e = getPlayerSlotFieldAt34(9, line);
+                    setFontText(9, buf, line, x, y);
+                    r = scaleFontTextAboutCenter(9, line, scales[prev]);
+                    e = getFontTextElement(9, line);
                     e->ypos -= r;
-                    y = e->ypos + (f32)(e->xy_offset_pointer[e->texture_count - 1].y + getPlayerSlotEntryBaseShort(9)) * e->height_scale;
+                    y = e->ypos + (f32)(e->xy_offset_pointer[e->texture_count - 1].y + getFontTextureHeight(9)) * e->height_scale;
                     y += 5.0f;
                 }
                 line++;
@@ -5593,7 +5593,7 @@ s32 tickMenuSelectionEnterState(struct UnkMenuContent *arg0) {
             case 'p':
                 c = *arg0->unk0++;
                 k = *arg0->unk0++ - '0';
-                y += (f32)(k * getPlayerSlotEntryBaseShort(9)) * 0.5f;
+                y += (f32)(k * getFontTextureHeight(9)) * 0.5f;
                 break;
             case 'g':
                 savedY = y;
@@ -5606,18 +5606,18 @@ s32 tickMenuSelectionEnterState(struct UnkMenuContent *arg0) {
                 col = *arg0->unk0++ - '0';
                 break;
             case 'l':
-                setMenuOverlayHeaderState(1, 0x280, 0);
+                setTextLayout(1, 0x280, 0);
                 col = 0;
                 break;
             case 'r':
-                setMenuOverlayHeaderState(0x10, 0x280, 0);
+                setTextLayout(0x10, 0x280, 0);
                 col = 0;
                 break;
             case 'q':
                 arg0->unk60 = 1;
                 break;
             case 'c':
-                setMenuOverlayHeaderState(2, 0x280, 0);
+                setTextLayout(2, 0x280, 0);
                 col = 0;
                 break;
             case 'm':
@@ -5664,16 +5664,16 @@ s32 tickMenuSelectionEnterState(struct UnkMenuContent *arg0) {
     maxY = 0.0f;
     for (i = 0; i < 16; i++) {
         if (mask & (1 << i)) {
-            e = getPlayerSlotFieldAt34(9, i);
+            e = getFontTextElement(9, i);
             b = e->ypos;
             minY = (minY < b) ? minY : b;
-            b = (f32)(e->xy_offset_pointer[e->texture_count - 1].y + getPlayerSlotEntryBaseShort(9)) * e->height_scale + e->ypos;
+            b = (f32)(e->xy_offset_pointer[e->texture_count - 1].y + getFontTextureHeight(9)) * e->height_scale + e->ypos;
             maxY = (b < maxY) ? maxY : b;
         }
     }
     for (i = 0; i < 16; i++) {
         if (mask & (1 << i)) {
-            e = getPlayerSlotFieldAt34(9, i);
+            e = getFontTextElement(9, i);
             e->ypos -= (maxY - minY) * 0.5f;
         }
     }
@@ -5704,7 +5704,7 @@ u8 tickMenuSelectionActiveState(struct UnkMenuContent *arg0, f32 arg1) {
         lines[i] = arg0->unk20[i - 2];
     }
     for (i = 0; i < 16; i++) {
-        setLookupEntryField5ByKey(gMenuUiElementTable, getPlayerSlotFieldAt34(9, i), 0);
+        setLookupEntryField5ByKey(gMenuUiElementTable, getFontTextElement(9, i), 0);
         lines[i][0] = 0;
         lens[i] = 0;
     }
@@ -5743,7 +5743,7 @@ u8 tickMenuSelectionActiveState(struct UnkMenuContent *arg0, f32 arg1) {
                 }
             }
             line = 0;
-            y += getPlayerSlotSpanShort(9) * 0.5f;
+            y += getFontLineHeight(9) * 0.5f;
             if (y >= -170.0f && y <= 170.0f) {
                 if (!started) {
                     firstY = y;
@@ -5761,20 +5761,20 @@ u8 tickMenuSelectionActiveState(struct UnkMenuContent *arg0, f32 arg1) {
             lines[line][lens[line]] = 0;
         }
     }
-    setMenuOverlayHeaderState(0x10, 0, 0);
-    setPlayerSlotAnimationFlag(9, arg0->unk18, 0, -7, (s16)firstY);
-    e = getPlayerSlotFieldAt34(9, 0);
+    setTextLayout(0x10, 0, 0);
+    setFontText(9, arg0->unk18, 0, -7, (s16)firstY);
+    e = getFontTextElement(9, 0);
     e->height_scale = 0.5f;
     e->width_scale = 0.5f;
-    setMenuOverlayHeaderState(1, 0, 0);
-    setPlayerSlotAnimationFlag(9, arg0->unk1C, 1, 7, (s16)firstY);
-    e = getPlayerSlotFieldAt34(9, 1);
+    setTextLayout(1, 0, 0);
+    setFontText(9, arg0->unk1C, 1, 7, (s16)firstY);
+    e = getFontTextElement(9, 1);
     e->height_scale = 0.5f;
     e->width_scale = 0.5f;
-    setMenuOverlayHeaderState(2, 0x280, 0);
+    setTextLayout(2, 0x280, 0);
     for (i = 2; i < count; i++) {
-        setPlayerSlotAnimationFlag(9, arg0->unk20[i - 2], i, -0x140, (s16)ypos[i]);
-        samplePlayerAnimChannel(9, i, 0.6f);
+        setFontText(9, arg0->unk20[i - 2], i, -0x140, (s16)ypos[i]);
+        scaleFontTextAboutCenter(9, i, 0.6f);
     }
     arg0->unk10 = (1 << nshown) - 1;
     arg0->unk58 += arg1 * arg0->unk5C * 1.007813f;
@@ -5885,11 +5885,11 @@ void runMenuModelViewerScreen(s32 unused) {
     done = 0;
     state = 0;
     updateMenuItemAnimationState();
-    initNpcBookkeepingTables();
+    initMeshObjectTables();
     load_hmt_and_hob("frontend/mempak/mempak", NULL, 0, 0);
-    obj = (struct UnkVwingTrailObj *)walkMeshdef0List("mempak");
-    applyFlagsToMeshTreeOrList((void *)obj, NULL, 0x30800000, 0);
-    requestViFeatureChange(0x11);
+    obj = (struct UnkVwingTrailObj *)instantiateHobObjectByName("mempak");
+    setMeshInstanceFlags((void *)obj, NULL, 0x30800000, 0);
+    requestViFlagsSet(0x11);
     fade = 0.0f;
     wobble = 1.0f;
     hold = 0.0f;
@@ -5911,7 +5911,7 @@ void runMenuModelViewerScreen(s32 unused) {
                 fade = 1.0f;
             }
             for (i = 0; i < 10; i++) {
-                activateAnimationKeyframe(9, i, (u32)(fade * 254.0f));
+                setFontTextAlpha(9, i, (u32)(fade * 254.0f));
             }
             if (fade == 1.0f) {
                 state = 1;
@@ -5932,7 +5932,7 @@ void runMenuModelViewerScreen(s32 unused) {
             s = fade; // copy through s (with the in-place product in case 0) keeps loop.c from hoisting obj+0x28 and the constant 1
             s = s * 254.0f;
             for (i = 0; i < 10; i++) {
-                activateAnimationKeyframe(9, i, (u32)s);
+                setFontTextAlpha(9, i, (u32)s);
             }
             if (fade == 0.0f) {
                 done = 1;
@@ -5942,7 +5942,7 @@ void runMenuModelViewerScreen(s32 unused) {
         tickMenuOptionEntry(1);
         if (state != 0) {
             if (!gGameSettings.unk23) {
-                setLookupEntryField5ByKey(gMenuUiElementTable, getPlayerSlotFieldAt34(9, 9), 0);
+                setLookupEntryField5ByKey(gMenuUiElementTable, getFontTextElement(9, 9), 0);
             } else {
                 s = sinf(D_menu_overlay_800CF074 * 10.0f) * wobble * 0.3f + 1.0f;
                 if (D_menu_overlay_800CF074 > 1.0f) {
@@ -5959,10 +5959,10 @@ void runMenuModelViewerScreen(s32 unused) {
                 }
                 s *= 0.018f;
                 if (s > 0.005f) {
-                    initVec4TripletFromArgs(VWING_MAT_OF(obj), s, s, s);
-                    composeRotationMatrixSlot0(VWING_MAT_OF(obj), -5.0f);
-                    composeRotationMatrixSlot1(VWING_MAT_OF(obj), sinf(D_menu_overlay_800CF074 * 1.2f) * 45.0f + 180.0f);
-                    addVec3At0x24(VWING_MAT_OF(obj), 0.0f, 0.5f, 2.41421f);
+                    buildScaleMat34(VWING_MAT_OF(obj), s, s, s);
+                    rotateMat34X(VWING_MAT_OF(obj), -5.0f);
+                    rotateMat34Y(VWING_MAT_OF(obj), sinf(D_menu_overlay_800CF074 * 1.2f) * 45.0f + 180.0f);
+                    translateMat34(VWING_MAT_OF(obj), 0.0f, 0.5f, 2.41421f);
                     node = &obj->link;
                     do { // block boundary: computes node before the head load
                         head = (struct UnkVwingTrailNode *)gMenuCameraSetup.unk00;
@@ -6004,18 +6004,18 @@ void initMenuScreenCameraViewport(void) {
     gMenuCameraSetup.unk20 = 45.0f;
     gMenuCameraSetup.unk24 = 0.1171875f;
     gMenuCameraSetup.unk28 = 93.75f;
-    setRenderStateFlagByteOne(1);
-    setRenderStateFlagByteThree(1);
-    setRenderStateFlagByteTwo(1);
-    setFrameLevelStateBytes(0, 0, 0);
+    setClearEnabled(1);
+    setClearColorEnabled(1);
+    setClearDepth(1);
+    setClearColor(0, 0, 0);
     selectRenderPresetByIndex(0);
     selectSecondaryPresetByIndex(0);
-    clearVec4QuadStruct(gMenuCameraSetup.unk2C);
+    setMat34Identity(gMenuCameraSetup.unk2C);
     D_menu_overlay_800CF074 = 0;
-    D_main_bss_8013889C = 0;
+    gFrameCounter = 0;
     gMenuUiElementTable = allocateSlotTable(0x10);
-    loadCharTextureSet((u32)gMenuUiElementTable, 9, 0xB, 0x80);
-    resetPlayerSlotAllChannels(9, 0x14);
+    loadFont((u32)gMenuUiElementTable, 9, 0xB, 0x80);
+    insertFontTextElements(9, 0x14);
 }
 
 extern char *D_menu_overlay_800CCDC8[2][10];
@@ -6034,15 +6034,15 @@ void updateMenuItemAnimationState(void) {
     }
     i = 0;
     pal = (u8)isViModeTypePal() > 0;
-    setMenuOverlayHeaderState(2, 0x280, 0);
+    setTextLayout(2, 0x280, 0);
     do {
         a3 = 0;
         if (i == 8) {
             a3 = 0x25;
         }
-        setPlayerSlotAnimationFlag(9, D_menu_overlay_800CCDC8[pal][i], i, a3 - 0x140, (s16)(sp40[i] - (s16)(x + 0x14)));
-        setPlayerSlotEntryRGB(9, i, &mainMenuGreyColor);
-        samplePlayerAnimChannel(9, i, sp18[i]);
+        setFontText(9, D_menu_overlay_800CCDC8[pal][i], i, a3 - 0x140, (s16)(sp40[i] - (s16)(x + 0x14)));
+        setFontTextColor(9, i, &mainMenuGreyColor);
+        scaleFontTextAboutCenter(9, i, sp18[i]);
         i++;
     } while (i < 10);
 }
@@ -6087,12 +6087,12 @@ static inline void relayoutMenuRows(struct UnkMenuView *arg0, u32 mask, u8 mode)
 
     for (i = 0; i < arg0->count; i++) {
         if (mask & (1 << i)) {
-            setPlayerSlotAnimationFlag(5, arg0->text[i], (u16)i, (s16)((u16)arg0->pos[i].x - 0x100), (s16)((u16)arg0->pos[i].y + (arg0->baseY + (i * 0x24 - arg0->count * 18))));
-            samplePlayerAnimChannel(5, (u16)i, arg0->scale[i]);
+            setFontText(5, arg0->text[i], (u16)i, (s16)((u16)arg0->pos[i].x - 0x100), (s16)((u16)arg0->pos[i].y + (arg0->baseY + (i * 0x24 - arg0->count * 18))));
+            scaleFontTextAboutCenter(5, (u16)i, arg0->scale[i]);
             if (mode == 1) {
-                activateAnimationKeyframe(5, (u16)i, 0);
+                setFontTextAlpha(5, (u16)i, 0);
             }
-            v = getPlayerSlotFieldAt34(5, (u16)i);
+            v = getFontTextElement(5, (u16)i);
             arg0->animX[i] = v->xpos;
             arg0->animY[i] = v->ypos;
         }
@@ -6262,7 +6262,7 @@ void menuSubtype02Handler(u8 port) {
                     bsearchFactor5TableByU16Key(0x44, 0x6E, 0x40);
                     queueAudioVoiceCmd(0, 0x6D6, D_menu_overlay_800CF070, 1);
                     state = 3;
-                    beginSceneRenderFrame(8);
+                    requestViFlagsClear(8);
                     break;
                 case 0x19:
                 exitMenu:
@@ -6382,7 +6382,7 @@ void menuSubtype02Handler(u8 port) {
             color.r = r;
             color.g = g;
             color.b = b;
-            setPlayerSlotEntryRGB(5, 1, &color);
+            setFontTextColor(5, 1, &color);
         }
         if (fade > 0.05f) {
             gMedalShSprite->width_scale = quadraticEaseInOut(fade) * 3.2f;
@@ -6457,22 +6457,22 @@ void initInteractiveSceneContext(void) {
     gMenuCameraSetup.unk20 = 45.0f;
     gMenuCameraSetup.unk24 = 0.1171875f;
     gMenuCameraSetup.unk28 = 93.75f;
-    setRenderStateFlagByteOne(1);
-    setRenderStateFlagByteThree(0);
-    setRenderStateFlagByteTwo(1);
+    setClearEnabled(1);
+    setClearColorEnabled(0);
+    setClearDepth(1);
     selectRenderPresetByIndex(1);
     selectSecondaryPresetByIndex(3);
-    clearVec4QuadStruct(gMenuCameraSetup.unk2C);
+    setMat34Identity(gMenuCameraSetup.unk2C);
     gMenuUiElementTable = allocateSlotTable(0x10);
     D_menu_overlay_800CF07C = allocateSlotTable(0x10);
-    D_main_bss_8013889C = 0;
-    loadCharTextureSet((u32)gMenuUiElementTable, 5, 0xD, 0x80);
-    setMenuOverlayHeaderState(2, 0x200, 0);
-    resetPlayerSlotAllChannels(5, 0x14);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getPlayerSlotFieldAt34(5, 8), 0x19);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getPlayerSlotFieldAt34(5, 0xA), 0x19);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getPlayerSlotFieldAt34(5, 0xC), 0x19);
-    initNpcBookkeepingTables();
+    gFrameCounter = 0;
+    loadFont((u32)gMenuUiElementTable, 5, 0xD, 0x80);
+    setTextLayout(2, 0x200, 0);
+    insertFontTextElements(5, 0x14);
+    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, 8), 0x19);
+    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, 0xA), 0x19);
+    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, 0xC), 0x19);
+    initMeshObjectTables();
     initSpeechSubsystem(0, D_main_bss_80130B62);
     initFormatMessageWorker(5);
     allocAnimationPhasePool(0x20);
@@ -6541,25 +6541,25 @@ void setupCraftPreviewModel(struct UnkVwingTrailNode **arg0, struct UnkMenuBackd
     }
     D_menu_overlay_800CFE40.unk00 = arg0;
     D_menu_overlay_800CFE40.unk48 = &D_menu_overlay_800CFE90;
-    clearVec4QuadStruct(frame);
-    extractOrthonormalFrameFromStruct(D_menu_overlay_800CFE40.unk18, frame);
+    setMat34Identity(frame);
+    extractFrameFromMat34(D_menu_overlay_800CFE40.unk18, frame);
     D_menu_overlay_800CFEF0.unk0C = 0;
     D_menu_overlay_800CFEF0.unk08 = 0;
     D_menu_overlay_800CFEF0.prev = NULL;
     D_menu_overlay_800CFEF0.next = NULL;
     D_menu_overlay_800CFEF0.unk14 = 0;
     D_menu_overlay_800CFEF0.unk10 = &D_menu_overlay_800CFE90;
-    setVec3At0x24(D_menu_overlay_800CFEF0.unk1C, D_menu_overlay_800CFE40.unk18[0][0],
+    buildTranslationMat34(D_menu_overlay_800CFEF0.unk1C, D_menu_overlay_800CFE40.unk18[0][0],
                   D_menu_overlay_800CFE40.unk18[0][1], D_menu_overlay_800CFE40.unk18[0][2]);
-    D_menu_overlay_800CFE90.unk08 = 0;
+    D_menu_overlay_800CFE90.sourceMesh = 0;
     D_menu_overlay_800CFE90.prev_meshdef1_pointer = NULL;
     D_menu_overlay_800CFE90.next_meshdef1_pointer = NULL;
-    D_menu_overlay_800CFE90.unk0C = 0x49000000;
+    D_menu_overlay_800CFE90.flags = 0x49000000;
     D_menu_overlay_800CFE90.unk10 = 0;
     D_menu_overlay_800CFE90.vertex_counts[1] = 0;
     D_menu_overlay_800CFE90.vertex_counts[0] = 0;
     D_menu_overlay_800CFE90.facegroup_pointer = NULL;
-    clearStructPair2C30(&D_menu_overlay_800CFE90);
+    resetMeshFrameStamp(&D_menu_overlay_800CFE90);
     switch (arg1->unk0) {
     case 0:
         arg1->unk8 += arg3;
@@ -6589,7 +6589,7 @@ void setupCraftPreviewModel(struct UnkVwingTrailNode **arg0, struct UnkMenuBackd
         arg1->unk8 -= arg3;
         if (arg1->unk8 < 0.0f) {
             if (arg1->unk10 != NULL) {
-                releaseMeshAsset((struct D_main_bss_801394E8_type *)arg1->unk10);
+                releaseMeshInstance((struct MeshInstance *)arg1->unk10);
             }
             if (arg1->unk14 != NULL) {
                 rs_free(arg1->unk14);
@@ -6597,7 +6597,7 @@ void setupCraftPreviewModel(struct UnkVwingTrailNode **arg0, struct UnkMenuBackd
             }
             arg1->unk1 += (u8)((rand() & 1) + 1); // the u8 cast keeps the rand term computed before the unk1 load
             arg1->unk1 %= 18;
-            arg1->unk10 = (struct UnkVwingTrailObj *)walkMeshdef0List((u8 *)D_menu_overlay_800CD184[arg1->unk1].name);
+            arg1->unk10 = (struct UnkVwingTrailObj *)instantiateHobObjectByName((u8 *)D_menu_overlay_800CD184[arg1->unk1].name);
             arg1->unk14 = allocAndSetupModelInstance(arg1->unk10);
             if (arg1->unk14->unk02 < 0) {
                 rs_free(arg1->unk14);
@@ -6605,8 +6605,8 @@ void setupCraftPreviewModel(struct UnkVwingTrailNode **arg0, struct UnkMenuBackd
             }
             dispatchDatSubtypeByRandomIndex((struct DatNode *)&arg1->unk18, (struct UnkDatMesh **)arg1->unk10);
             if (rs_strcmp((u8 *)strMenuImpShuttle, (u8 *)D_menu_overlay_800CD184[arg1->unk1].name) == 0) {
-                matA = (u8 *)lookupHmtMaterialByName((struct UnkHmtOwner *)arg1->unk10, "wngrot_a", &keyA);
-                composeInterpolatedNodeMatrices(matA, (u8 *)lookupHmtMaterialByName((struct UnkHmtOwner *)arg1->unk10, "wngrot_b", &keyB),
+                matA = (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)arg1->unk10, "wngrot_a", &keyA);
+                composeInterpolatedNodeMatrices(matA, (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)arg1->unk10, "wngrot_b", &keyB),
                                                 keyA, keyB, 115.0f);
             }
             arg1->unk8 = 0.0f;
@@ -6619,11 +6619,11 @@ void setupCraftPreviewModel(struct UnkVwingTrailNode **arg0, struct UnkMenuBackd
     if (arg1->unk8 * arg2 > 0.05f) {
         sc = D_menu_overlay_800CD184[arg1->unk1].scale * quadraticEaseInOut(arg1->unk8) * 0.2f * arg2;
         m = VWING_MAT_OF(arg1->unk10);
-        initVec4TripletFromArgs(m, sc, sc, sc);
-        composeRotationMatrixSlot1(m, arg1->unkC);
-        composeRotationMatrixSlot0(m, sinf(D_menu_overlay_800CF074) * 10.0f + 5.0f);
-        composeRotationMatrixSlot2(m, sinf(D_menu_overlay_800CF074 * 0.5f) * 2.5f);
-        addVec3At0x24(m, 0.0f, D_menu_overlay_800CD184[arg1->unk1].yoff + 0.1f, 7.0f);
+        buildScaleMat34(m, sc, sc, sc);
+        rotateMat34Y(m, arg1->unkC);
+        rotateMat34X(m, sinf(D_menu_overlay_800CF074) * 10.0f + 5.0f);
+        rotateMat34Z(m, sinf(D_menu_overlay_800CF074 * 0.5f) * 2.5f);
+        translateMat34(m, 0.0f, D_menu_overlay_800CD184[arg1->unk1].yoff + 0.1f, 7.0f);
         arg1->unk10->link.next = head = *arg0;
         if (head != NULL) {
             arg1->unk10->link.next->prev = &arg1->unk10->link;
@@ -6724,7 +6724,7 @@ void playMenuElementTransitionAnim(f32 arg0, u8 a1, u8 a2, u8 a3, u8 a4) {
 
     if (a2) {
         for (i = 2; i < 5; i++) {
-            activateAnimationKeyframe(5, i, (u8)(arg0 * 254.0f));
+            setFontTextAlpha(5, i, (u8)(arg0 * 254.0f));
         }
     }
     if (a1) {
@@ -6747,17 +6747,17 @@ next:
 void loadControllerModel(struct UnkMenuRenderCtx *arg0) {
     load_hmt_and_hob(D_menu_overlay_800A699C, NULL, 0, 0);
     // the call goes through a void * return type: a struct pointer return reschedules this function (DIFF 9)
-    D_menu_overlay_800CF0EC = ((void *(*)(u8 *))walkMeshdef0List)((u8 *)D_menu_overlay_800A69BC);
-    applyFlagsToMeshTreeOrList(D_menu_overlay_800CF0EC, NULL, 0x01060000, 0);
+    D_menu_overlay_800CF0EC = ((void *(*)(u8 *))instantiateHobObjectByName)((u8 *)D_menu_overlay_800A69BC);
+    setMeshInstanceFlags(D_menu_overlay_800CF0EC, NULL, 0x01060000, 0);
     loadHelmetModel();
     loadVwingMeshAssets(1, 0);
 }
 
 void loadHelmetModel(void) {
     load_hmt_and_hob(D_menu_overlay_800A69F4, NULL, 0, 0);
-    D_menu_overlay_800CF100 = walkMeshdef0List(D_menu_overlay_800A6A0C);
-    applyFlagsToMeshTreeOrList(D_menu_overlay_800CF100, NULL, 0x60000, 0);
-    ((struct UnkHelmetMat *)lookupHmtMaterialByName(D_menu_overlay_800CF100, D_menu_overlay_800A6A14, NULL))->unk10->unk8->unkC |= 0x800000;
+    D_menu_overlay_800CF100 = instantiateHobObjectByName(D_menu_overlay_800A6A0C);
+    setMeshInstanceFlags(D_menu_overlay_800CF100, NULL, 0x60000, 0);
+    ((struct UnkHelmetMat *)findMeshInstanceNodeByName(D_menu_overlay_800CF100, D_menu_overlay_800A6A14, NULL))->unk10->unk8->unkC |= 0x800000;
 }
 
 struct UnkMenuElementInput {
@@ -6778,12 +6778,12 @@ void animateCraftSelectFlags(struct UnkMenuView *arg0, u32 mask, u8 mode) {
 
     for (i = 0; i < arg0->count; i++) {
         if (mask & (1 << i)) {
-            setPlayerSlotAnimationFlag(5, arg0->text[i], (u16)i, (s16)((u16)arg0->pos[i].x - 0x100), (s16)((u16)arg0->pos[i].y + (arg0->baseY + (i * 0x24 - arg0->count * 18))));
-            samplePlayerAnimChannel(5, (u16)i, arg0->scale[i]);
+            setFontText(5, arg0->text[i], (u16)i, (s16)((u16)arg0->pos[i].x - 0x100), (s16)((u16)arg0->pos[i].y + (arg0->baseY + (i * 0x24 - arg0->count * 18))));
+            scaleFontTextAboutCenter(5, (u16)i, arg0->scale[i]);
             if (mode == 1) {
-                activateAnimationKeyframe(5, (u16)i, 0);
+                setFontTextAlpha(5, (u16)i, 0);
             }
-            v = getPlayerSlotFieldAt34(5, (u16)i);
+            v = getFontTextElement(5, (u16)i);
             arg0->animX[i] = v->xpos;
             arg0->animY[i] = v->ypos;
         }
@@ -6947,10 +6947,10 @@ void setMenuAnimGroupFrame(f32 arg0, f32 dt) { // callers pass the frame step to
 
     var_s1 = arg0 * 254.0f;
     for (var_s0 = 0; var_s0 < 4; var_s0++) {
-        activateAnimationKeyframe(5U, var_s0, var_s1);
+        setFontTextAlpha(5U, var_s0, var_s1);
     }
     for (var_s0 = 2; var_s0 < 0x10; var_s0++) {
-        activateAnimationKeyframe(8U, var_s0, var_s1);
+        setFontTextAlpha(8U, var_s0, var_s1);
     }
 }
 
@@ -6973,11 +6973,11 @@ struct UnkMenuTextElement *createMenuTextElement(void) {
     u8 i;
 
     rs_memset((u8 *)e, 0, 0x64);
-    loadCharTextureSet((u32)gMenuUiElementTable, 9, 0x12, 0x1000);
-    resetPlayerSlotAllChannels(9, 0x14);
+    loadFont((u32)gMenuUiElementTable, 9, 0x12, 0x1000);
+    insertFontTextElements(9, 0x14);
     for (i = 0; i < 0x12; i++) {
-        getPlayerSlotFieldAt34(9, i);
-        setPlayerSlotEntryRGB(9, i, &mainMenuLightBlueColor);
+        getFontTextElement(9, i);
+        setFontTextColor(9, i, &mainMenuLightBlueColor);
     }
     e->unk4 = D_menu_overlay_800CD510;
     e->unk0 = D_menu_overlay_800CD510;
@@ -7051,9 +7051,9 @@ void applyCraftSlotAnimations(f32 arg0) {
     u8 temp_s0;
 
     temp_s0 = arg0 * 254.0f;
-    activateAnimationKeyframe(8U, 1U, temp_s0);
-    activateAnimationKeyframe(8U, 2U, temp_s0);
-    activateAnimationKeyframe(8U, 3U, temp_s0);
+    setFontTextAlpha(8U, 1U, temp_s0);
+    setFontTextAlpha(8U, 2U, temp_s0);
+    setFontTextAlpha(8U, 3U, temp_s0);
 }
 
 struct UnkMaterialFade {

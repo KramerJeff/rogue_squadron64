@@ -53,7 +53,7 @@ struct RadarDishTmpl {
 
 struct RadarDish {
     Mat4x3 frame;                           /* 0x00 */
-    struct D_main_bss_801394E8_type *mesh;  /* 0x30 */
+    struct MeshInstance *mesh;  /* 0x30 */
     struct RadarDishTmpl *tmpl;             /* 0x34 */
     void *obj;                              /* 0x38 */
     u8 *topMat;                             /* 0x3C */
@@ -91,15 +91,15 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
     r = isPendingChildNpcActive(npc->obj);
     if (r == 1 && (los = computeActorAnchorDeltaAfterLOS(npc->obj)) == r) {
         pos = getObjectMeshTransformOrLocal(npc->obj, NULL);
-        mat34CrossRowsAndCopyPos(m1, npc->frame, 1.0f);
+        buildMat34FromFrame(m1, npc->frame, 1.0f);
         mat3x3InverseInto(m2, m1);
         transformVec3ByMat34(m2, pos, dir.s.v);
         dir.s.v[1] -= npc->eyeHeight;
         vec3NormalizeInto(tgt.s.v, dir.s.v);
-        buildRotationMatrixSlot0(m1, npc->pitch);
-        composeRotationMatrixSlot1(m1, npc->yaw);
+        buildRotationMatrixX(m1, npc->pitch);
+        rotateMat34Y(m1, npc->yaw);
         transformVec3ByMat34(m1, D_mission_overlay_8010A950.v, dir.s.v);
-        ang = constMinusSinfApprox(vec3Dot(dir.s.v, tgt.s.v)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(dir.s.v, tgt.s.v)) * 57.29578f;
         if (ang > 0.001f) {
             RadarVec4 axis;
             Vec4f q;
@@ -122,7 +122,7 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
             axis.s.v[0] = tgt.s.v[0];
             axis.s.v[1] = 0.0f;
             axis.s.v[2] = tgt.s.v[2];
-            ang = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A950.v, axis.s.v) /
+            ang = acosfApprox(vec3Dot(D_mission_overlay_8010A950.v, axis.s.v) /
                                        (vec3Length(D_mission_overlay_8010A950.v) * vec3Length(axis.s.v))) *
                   57.29578f;
             a.s = D_mission_overlay_8010A950;
@@ -133,11 +133,11 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
             if (!(c.s.v[1] >= 0.0f)) {
                 ang = -ang;
             }
-            buildRotationMatrixSlot1(m1, -ang);
+            buildRotationMatrixY(m1, -ang);
             transformVec3ByMat34(m1, tgt.s.v, axis.s.v);
             axis.s.v[0] = 0.0f;
             npc->yaw = ang;
-            ang2 = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A950.v, axis.s.v) /
+            ang2 = acosfApprox(vec3Dot(D_mission_overlay_8010A950.v, axis.s.v) /
                                         (vec3Length(D_mission_overlay_8010A950.v) * vec3Length(axis.s.v))) *
                    57.29578f;
             if (!(axis.s.v[1] <= 0.0f)) {
@@ -169,24 +169,24 @@ void npcInitMinimalNoAnim(struct UnkMinimalNpcOwner *);
 static inline void radarDishPoseTop(struct RadarDish *npc, u8 *mat, struct meshdef0 *node) {
     f32 (*m)[3] = (f32 (*)[3])(mat + 0x1C);
 
-    clearVec4QuadStruct(m);
+    setMat34Identity(m);
     if (node->flags & 1) {
-        addVec3At0x24(m, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
+        translateMat34(m, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
     }
     if (node->flags & 2) {
         applyScaleToMat3x4(m, node->somevector1[0], node->somevector1[1], node->somevector1[2]);
     }
     if (node->flags & 4) {
-        composeQuatToMat3x4(m, node->somequat0);
+        rotateMat34ByQuat(m, node->somequat0);
     }
-    composeRotationMatrixSlot1(m, npc->yaw);
+    rotateMat34Y(m, npc->yaw);
     if ((node->flags & 9) == 9) {
-        addVec3At0x24(m, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1],
+        translateMat34(m, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1],
                       node->somevector2[2] + node->somevector0[2]);
     } else if ((node->flags & 9) == 8) {
-        addVec3At0x24(m, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
+        translateMat34(m, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
     } else if (node->flags & 1) {
-        addVec3At0x24(m, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
+        translateMat34(m, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
     }
 }
 
@@ -194,24 +194,24 @@ static inline void radarDishPoseTop(struct RadarDish *npc, u8 *mat, struct meshd
 static inline void radarDishPoseDish(struct RadarDish *npc, u8 *mat, struct meshdef0 *node) {
     f32 (*m)[3] = (f32 (*)[3])(mat + 0x1C);
 
-    clearVec4QuadStruct(m);
+    setMat34Identity(m);
     if (node->flags & 1) {
-        addVec3At0x24(m, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
+        translateMat34(m, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
     }
     if (node->flags & 2) {
         applyScaleToMat3x4(m, node->somevector1[0], node->somevector1[1], node->somevector1[2]);
     }
     if (node->flags & 4) {
-        composeQuatToMat3x4(m, node->somequat0);
+        rotateMat34ByQuat(m, node->somequat0);
     }
-    composeRotationMatrixSlot0(m, npc->pitch);
+    rotateMat34X(m, npc->pitch);
     if ((node->flags & 9) == 9) {
-        addVec3At0x24(m, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1],
+        translateMat34(m, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1],
                       node->somevector2[2] + node->somevector0[2]);
     } else if ((node->flags & 9) == 8) {
-        addVec3At0x24(m, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
+        translateMat34(m, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
     } else if (node->flags & 1) {
-        addVec3At0x24(m, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
+        translateMat34(m, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
     }
 }
 
@@ -235,28 +235,28 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             f32 inv;
 
             npc->tmpl = arg2;
-            npc->mesh = walkMeshdef0List("b_lrsp");
+            npc->mesh = instantiateHobObjectByName("b_lrsp");
             npc->frame[0][0] = tmpl->pos[0];
             npc->frame[0][1] = tmpl->pos[1];
             npc->frame[0][2] = tmpl->pos[2];
-            composeEulerRotationXYZ(npc->frame, tmpl->rot[0], tmpl->rot[1] + 180.0f, tmpl->rot[2]);
+            setFrameFromEulerAngles(npc->frame, tmpl->rot[0], tmpl->rot[1] + 180.0f, tmpl->rot[2]);
             npc->frame[3][0] = npc->frame[3][1] = npc->frame[3][2] = 0.0f;
             inv = 1.0f / npc->mesh->object_entry->afloat;
             npc->scale = inv * tmpl->scale[0];
-            initVec4TripletFromArgs(npc->mesh->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1],
+            buildScaleMat34(npc->mesh->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1],
                                     inv * tmpl->scale[2]);
-            composeRotationMatrixSlot0(npc->mesh->meshdef0[0].mtx, tmpl->rot[0]);
-            composeRotationMatrixSlot1(npc->mesh->meshdef0[0].mtx, tmpl->rot[1] + 180.0f);
-            composeRotationMatrixSlot2(npc->mesh->meshdef0[0].mtx, tmpl->rot[2]);
-            addVec3At0x24(npc->mesh->meshdef0[0].mtx, npc->frame[0][0], npc->frame[0][1], npc->frame[0][2]);
+            rotateMat34X(npc->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+            rotateMat34Y(npc->mesh->meshdef0[0].mtx, tmpl->rot[1] + 180.0f);
+            rotateMat34Z(npc->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+            translateMat34(npc->mesh->meshdef0[0].mtx, npc->frame[0][0], npc->frame[0][1], npc->frame[0][2]);
             self->unk08 = (void *)npc;
             self->unk0C = (u32)npc->mesh;
             npc->slots[0] = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
             npc->slots[1] = popNpcSlotFromTail(
                 gNpcCategoryHeads[tmpl->unk8C == 1 ? 0x13 : tmpl->unk8C == 0 ? 0x14 : 0x15], self);
             npc->eyeHeight = (npc->scale / 0.05f) * -4.0f;
-            npc->topMat = lookupHmtMaterialByName((struct UnkHmtOwner *)npc->mesh, "top_tran", (s32 *)&npc->topNode);
-            npc->dishMat = lookupHmtMaterialByName((struct UnkHmtOwner *)npc->mesh, "dish", (s32 *)&npc->dishNode);
+            npc->topMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)npc->mesh, "top_tran", (s32 *)&npc->topNode);
+            npc->dishMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)npc->mesh, "dish", (s32 *)&npc->dishNode);
             npc->slots[2] = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unk8C == 1 ? 7 : 9], self);
             if (tmpl->unk90 != 0) {
                 npc->slots[3] = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unk8C == 1 ? 0xD : 0xC], self);
@@ -281,7 +281,7 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                           (void *)npc->tmpl->objective);
         clearPendingAndDestroyChildNpc(&npc->obj);
         walkDatTreeAndCollectSubtypes(&npc->dat, npc->mesh);
-        releaseMeshAsset(npc->mesh);
+        releaseMeshInstance(npc->mesh);
         return 1;
     case 3:
         dt = *(f32 *)arg2;
@@ -349,8 +349,8 @@ s32 npcRadarDishUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     case 4:
         radarDishPoseTop(npc, npc->topMat, npc->topNode);
         radarDishPoseDish(npc, npc->dishMat, npc->dishNode);
-        mat34CrossRowsAndCopyPos(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
-        if (addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, npc->mesh, npc->frame[0], npc->radius) != 0 &&
+        buildMat34FromFrame(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
+        if (submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg2, npc->mesh, npc->frame[0], npc->radius) != 0 &&
             npc->dat.unk00 != 0xFF) {
             walkDatTreeAndVisitChildren(&npc->dat, (void *)npc->mesh, arg2);
         }

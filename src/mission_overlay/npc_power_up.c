@@ -32,7 +32,7 @@ struct PowerUpTmpl {
 };
 
 struct PowerUp {
-    struct D_main_bss_801394E8_type *mesh; /* 0x00 */
+    struct MeshInstance *mesh; /* 0x00 */
     struct PowerUpTmpl *tmpl;              /* 0x04 */
     Mat4x3 frame;                          /* 0x08 */
     struct meshdef0_inner *rotMat;         /* 0x38 */
@@ -67,14 +67,14 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
 
             self->unk08 = (void *)npc->frame;
             self->unk14 |= 0x110;
-            composeEulerRotationXYZ(npc->frame, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+            setFrameFromEulerAngles(npc->frame, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
             npc->frame[0][0] = tmpl->pos[0];
             npc->frame[0][1] = tmpl->pos[1];
             npc->frame[0][2] = tmpl->pos[2];
             npc->frame[3][0] = npc->frame[3][1] = npc->frame[3][2] = 0.0f;
             npc->outOfRange = 0;
             npc->tmpl = tmpl;
-            npc->mesh = walkMeshdef0List("r_pow");
+            npc->mesh = instantiateHobObjectByName("r_pow");
             npc->scale = tmpl->scale[0];
             npc->riseHeight = tmpl->riseHeight * 0.25f;
             npc->riseT = 0.0f;
@@ -85,25 +85,25 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             npc->yaw = 0.0f;
             npc->spinPhase = 0.0f;
             npc->taken = 0;
-            mat34CrossRowsAndCopyPos(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
+            buildMat34FromFrame(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
             self->unk0C = (u32)npc->mesh;
             if (npc->tmpl->scale[1] > npc->tmpl->scale[0]) {
                 if (npc->tmpl->scale[2] < npc->tmpl->scale[1]) {
-                    npc->mesh->unk08 |= 0x400;
+                    npc->mesh->flags |= 0x400;
                     big = npc->tmpl->scale[1];
                 } else {
                     goto useZ;
                 }
             } else if (npc->tmpl->scale[0] < npc->tmpl->scale[2]) {
             useZ:
-                npc->mesh->unk08 |= 0x800;
+                npc->mesh->flags |= 0x800;
                 big = npc->tmpl->scale[2];
             } else {
                 big = npc->tmpl->scale[0];
             }
             npc->radius = npc->mesh->object_entry->afloat_list[2] * big;
             popNpcSlotFromTail(gNpcCategoryHeads[10], self);
-            npc->rotMat = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)npc->mesh, "rot_a", (s32 *)&npc->rotNode);
+            npc->rotMat = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)npc->mesh, "rot_a", (s32 *)&npc->rotNode);
         }
         break;
     case 2:
@@ -111,7 +111,7 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         if (npc->taken == 0) {
             parseDatItemCommon(npc->tmpl, npc->tmpl->pos);
         }
-        releaseMeshAsset(npc->mesh);
+        releaseMeshInstance(npc->mesh);
         return 1;
     case 3:
         dt = *(f32 *)arg2;
@@ -201,29 +201,29 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             struct meshdef0 *node = npc->rotNode;
             f32 (*m)[3] = npc->rotMat->mtx;
 
-            clearVec4QuadStruct(m);
+            setMat34Identity(m);
             if (node->flags & 1) {
-                addVec3At0x24(m, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
+                translateMat34(m, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
             }
             if (node->flags & 2) {
                 applyScaleToMat3x4(m, node->somevector1[0], node->somevector1[1], node->somevector1[2]);
             }
             if (node->flags & 4) {
-                composeQuatToMat3x4(m, node->somequat0);
+                rotateMat34ByQuat(m, node->somequat0);
             }
-            composeRotationMatrixSlot1(m, npc->yaw);
-            addVec3At0x24(m, 0.0f, sinf(2.0f * npc->spinPhase * 3.1415927f) * 0.5f, 0.0f);
+            rotateMat34Y(m, npc->yaw);
+            translateMat34(m, 0.0f, sinf(2.0f * npc->spinPhase * 3.1415927f) * 0.5f, 0.0f);
             if ((node->flags & 9) == 9) {
-                addVec3At0x24(m, node->somevector2[0] + node->somevector0[0],
+                translateMat34(m, node->somevector2[0] + node->somevector0[0],
                               node->somevector2[1] + node->somevector0[1],
                               node->somevector2[2] + node->somevector0[2]);
             } else if ((node->flags & 9) == 8) {
-                addVec3At0x24(m, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
+                translateMat34(m, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
             } else if (node->flags & 1) {
-                addVec3At0x24(m, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
+                translateMat34(m, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
             }
-            mat34CrossRowsAndCopyPos(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
-            addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg2, npc->mesh, npc->frame[0], npc->radius);
+            buildMat34FromFrame(npc->mesh->meshdef0[0].mtx, npc->frame, npc->scale);
+            submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg2, npc->mesh, npc->frame[0], npc->radius);
         }
         break;
     default:

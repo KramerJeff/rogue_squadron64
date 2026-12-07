@@ -4,7 +4,7 @@
 
 Matched `tickFighterSquadronWithSplinePaths` (308), `playAttachmentCueNoTexture` (72), `applyCraftAnimDetailParamsB` (59). All matched on the first build.
 
-- Uses the `main/math_vec_trig.h`, `main/192E0.h` and `main/matrix_frame_math.h` prototypes (`Mat4x3` locals; one cast on the npc pointer passed to `mat34CrossRowsAndCopyPos`).
+- Uses the `main/math_vec_trig.h`, `main/192E0.h` and `main/matrix_frame_math.h` prototypes (`Mat4x3` locals; one cast on the npc pointer passed to `buildMat34FromFrame`).
 - Local types: `FsNpc`, `FsV3i` (integer 12-byte copy of a float vector), `AttachMtx`.
 - Not tried: `transformCraftAnchorsApplySubFx3` and `npcGroundTroopUpdate` (tier B).
 
@@ -59,7 +59,7 @@ with typed structs about 20 minutes (compiled first time); 83 -> match about 10 
   up as `lui aN` or a `sw zero`/`lw` pair instead of `lwc1`/`mfc1`.
 - **String order revealed a second inline.** The target's `.rodata` has `"gt_strun", "gt_stsht", "-", "gt_rprun"...`,
   although `"-"` is used first in the giant. Strings are emitted when an inline function's body is expanded, so a
-  `static inline gtSwapMesh(ctx, shoot)` (release mesh, `walkMeshdef0List(shoot == 0 ? "gt_strun" : "gt_stsht")`,
+  `static inline gtSwapMesh(ctx, shoot)` (release mesh, `instantiateHobObjectByName(shoot == 0 ? "gt_strun" : "gt_stsht")`,
   re-point the npc context's mesh, recompute the mesh matrix) defined just before the giant gives exactly that order.
   This one change took the score from 83 to 18 (the string offsets were most of it, and it also fixed an s2/s3 swap).
 - Case 3's level-0x14 objective check uses a block-local template pointer: the function-wide `tmpl` (live across calls
@@ -75,12 +75,12 @@ with typed structs about 20 minutes (compiled first time); 83 -> match about 10 
   9 set, 7 `dispatchSlotAction5IfActive((s32)self, arg2)`; `self` is `struct D_80130BB8_type *`, `msg` is `u16`,
   context in `self->unk04`.
 - Init: `!(self->unk14 & 0x20)` picks template vs parent record (`GtParent`/`NpcDebrisParent` are the same layout),
-  `name = (char *)(tmpl->nameOffset + (s32)tmpl)`, `"-"` for no dat item, `composeEulerRotationXYZ`, the chained
+  `name = (char *)(tmpl->nameOffset + (s32)tmpl)`, `"-"` for no dat item, `setFrameFromEulerAngles`, the chained
   `m[3][0] = m[3][1] = m[3][2] = 0.0f`, `inv = 1.0f / mesh->object_entry->afloat` scale block, the
-  `composeRotationMatrixSlot0/1/2` + `addVec3At0x24` mesh matrix, `self->unk08/unk0C`, slot ids from
+  `rotateMat34X/1/2` + `translateMat34` mesh matrix, `self->unk08/unk0C`, slot ids from
   `gNpcCategoryHeads[cond == 1 ? a : b]`, `createAndInitObject(&ctx->obj, 0, self, cb, msg == 1 ? NULL : parent)`.
 - Teardown: `initActorRenderDescriptorIfUninit(obj, health < 1, tmpl, 0, &tmpl->objective)`,
-  `clearPendingAndDestroyChildNpc(&obj)`, `releaseMeshAsset`.
+  `clearPendingAndDestroyChildNpc(&obj)`, `releaseMeshInstance`.
 - Tick tail: `if (tmpl->unk88 == 0 || isNpcWithinActiveReferenceRange(pos) != 0) counter = 0; else if (++counter >=
   0x15) { destroy; return 1; }` then `destroyObjectOwnedNpcSlot`. Here it compiled to the target's `beql` form first
   time (counter is an `s8` field here, `s32` in the debris field).

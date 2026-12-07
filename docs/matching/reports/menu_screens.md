@@ -15,7 +15,7 @@ match under gcc 2.8.1 -O2 (the file's default). `check_func.py` ends in `OBJECT 
   still matches.
 - `playerVwingMainUpdate` uses `fabsfAsm`.
 - `layoutHudSpriteScreenRect` needs a prototype in the caller; without one the 0.0f is passed as a double.
-- `computeNabooBankingOrientation` calls `findCharEntryByteByKey` through an s16-returning pointer cast. The target
+- `computeNabooBankingOrientation` calls `getGlyphWidth` through an s16-returning pointer cast. The target
   sign-extends the result; the definition in main/font_and_player_anim returns u8.
 - The old `updateMenuElementTimedPosition` draft is gone; the ported version matches.
 - Deleted the `INCLUDE_RODATA` lines for `D_menu_overlay_800A7354` and `800A737C` (the two array initialisers in
@@ -37,7 +37,7 @@ then enable the draft. No other function in this file's asm references `D_menu_o
 - `computeNabooBankingOrientation`, `animateVwingThrusterMaterial`: `do { } while (0)` blocks.
 - `setMaterialTextureByName`: a `found:` label inside the switch, reached by `goto` from `case 0`.
 - Calls through casted function pointers, which are not strictly conforming C: `syncMusyXIfActive` (three
-  `cueMenuScreenAudio*` functions pass an argument to a `void(void)` function) and `findCharEntryByteByKey`.
+  `cueMenuScreenAudio*` functions pass an argument to a `void(void)` function) and `getGlyphWidth`.
 
 ## Legitimacy fixes
 
@@ -59,8 +59,8 @@ updateVwingTrailGeometry score 23, runMenuContentStateMachine score 5. Each sits
   `findModelChildNodeByName` is stored in `D_menu_overlay_800CFE10` and `node->mesh` is the first word.
   The array `D_menu_overlay_800CF0F0[]` must be indexed in the loop (not hoisted through a local pointer).
 - `buildVwingRenderMatrices`: same matrix-copy/list-link block as `animateVwingThrusterMaterial`, in two loops
-  (`1 - i`, then `3 - i`). The 0x401A826B constant in `addVec3At0x24` needs the literal `2.41421f` (not 2.4142135).
-- `initVwingHudAndSlotState`: needs `UnkMenuRenderCtx` (moved up in the file). The `initPlayerSlotAnimationChannelFull`
+  (`1 - i`, then `3 - i`). The 0x401A826B constant in `translateMat34` needs the literal `2.41421f` (not 2.4142135).
+- `initVwingHudAndSlotState`: needs `UnkMenuRenderCtx` (moved up in the file). The `createTypewriterText`
   call passes s16 values (-0xC8, -0x80, 0xB4), so it goes through the same s16-view function-pointer cast as in
   `menu_overlay/craft_select_menus.c`.
 
@@ -86,7 +86,7 @@ updateVwingTrailGeometry score 23, runMenuContentStateMachine score 5. Each sits
   case 2 and `while (*arg0->unk0++ != 0x7E)` in case 4 all matter.
 
 ### Header notes
-- `main/font_and_player_anim.h`: `initPlayerSlotAnimationChannelFull` should be `(u16, s8, u16, s16, s16, s16, f32)` (see the AUDIT note
+- `main/font_and_player_anim.h`: `createTypewriterText` should be `(u16, s8, u16, s16, s16, s16, f32)` (see the AUDIT note
   in craft_select_menus.c); this file now has a second cast call.
 - Moved within the file (declaration only): `struct UnkMenuMat`, `UnkMenuRenderCtx`, `UnkFourBytes`,
   `UnkMaterialTextureEffectSlot` (+extern). New local prototypes: `computeNabooBankingOrientation`,
@@ -134,9 +134,9 @@ was stopped once the hand fix matched).
   `D_menu_overlay_800CFB10` Vec3f[64]) were copied with the names changed.
 - `driveFalconAnimationKeyframes` (221): MATCH. `arg0` is `struct UnkMenuView *` (`unkA4` fade value,
   `unkAC` label text). Written directly, everything matched except `move s0,v0` scheduled before `li a0,5` after
-  each `getPlayerSlotFieldAt34` call (score 4). A copy through a `void *` temp and an `s16` local for the y value
+  each `getFontTextElement` call (score 4). A copy through a `void *` temp and an `s16` local for the y value
   did nothing. A `static inline setFalconLabelPair(view, a, b)` that does the lookup and both
-  `setPlayerSlotAnimationFlag` calls matches; it is used for both label pairs.
+  `setFontText` calls matches; it is used for both label pairs.
 - `animateMenuSceneTransform` (226): MATCH. Same shape as `updateVwingTrailGeometry` plus
   `animateVwingThrusterMaterial` (the matrix copy and list-link block in `do { } while (0)`, `s32 i` with an
   `(i & 0xFF) < 3` test). Needs a prototype for `transformSceneMeshVertices` above it (it is defined later in the
@@ -179,7 +179,7 @@ decides where the statement goes in the source. It is not always "right after th
   0x16..0x60: `char *unk18, *unk1C, *unk20[14]; f32 unk58, unk5C`. `runMenuContentStateMachine` still matches. Needed:
   - A `while (!done)` loop with `c = *p++; if (c == 0) break;` as the first statement. A do-while gets its exit test
     duplicated at the bottom.
-  - `line = 0;` *before* `y += getPlayerSlotSpanShort(9) * 0.5f;`. The constant then lives across the call, so `line`
+  - `line = 0;` *before* `y += getFontLineHeight(9) * 0.5f;`. The constant then lives across the call, so `line`
     gets `s0` and the constant 1 is left with caller-saved `t0`, as in the target. sched1 sinks the move below the call.
   - `visible = 1` after the `if (!started) {...}` block. Otherwise CSE copies the 1 into `started`.
   - `u8 done` declared before `u8 started` (this swaps s7/s8).
@@ -256,7 +256,7 @@ nothing usable, and a run on allocT16EffectContext was stopped when a hand fix m
   - `s32 style = 0;` is declared before the `scales[16]` initialiser (a block-copy loop), so CSE cannot reuse its zero.
   - `if (line != 0) { if (line != -1) ...` is nested, because `line == 0 || line == -1` folds into one range test.
   - The minimum is `b = e->ypos; minY = (minY < b) ? minY : b;`.
-  - The target uses `samplePlayerAnimChannel`'s f0 (the y offset it applied) as a return value, so the call goes
+  - The target uses `scaleFontTextAboutCenter`'s f0 (the y offset it applied) as a return value, so the call goes
     through an `f32 (*)(u16, u16, f32)` cast. `main/font_and_player_anim.h` declares the function `void` (see below).
   - `UnkMenuContent.unk4` is now `u8 *` (the restart pointer). The `D_menu_overlay_800A70F4` INCLUDE_RODATA (the
     scales initialiser) is deleted.
@@ -333,7 +333,7 @@ nothing usable, and a run on allocT16EffectContext was stopped when a hand fix m
 ### For the orchestrator
 - `reloc_addrs.txt`: `rom:0x126E24 reloc:MIPS_LO16 symbol:D_menu_overlay_800CF070`, then re-split and re-snapshot,
   then enable the runMenuRandomBackdropScreen draft.
-- `main/font_and_player_anim.h`: `samplePlayerAnimChannel` returns the y offset it applied (f0) and should be `f32`.
+- `main/font_and_player_anim.h`: `scaleFontTextAboutCenter` returns the y offset it applied (f0) and should be `f32`.
   tickMenuSelectionEnterState calls it through a cast until then.
 - `menu_overlay/menu_screens.h`: callers pass two floats to `setMenuAnimGroupFrame` (frame, dt); the definition uses only
   the first. The backdrop draft calls it through a cast.
@@ -344,7 +344,7 @@ nothing usable, and a run on allocT16EffectContext was stopped when a hand fix m
 Orchestrator follow-up (2026-11-30): `reloc_addrs.txt` names the unpaired `%lo` at rom `0x126E24` as
 `D_menu_overlay_800CF070`, so `runMenuRandomBackdropScreen` is enabled and the `D_menu_overlay_800A6EB8`
 `INCLUDE_RODATA` line is gone. `setMenuAnimGroupFrame` is declared `(f32, f32)` (callers pass the frame step, which it
-ignores), and `samplePlayerAnimChannel` returns `f32` in `main/font_and_player_anim.h`; neither call needs a function-pointer
+ignores), and `scaleFontTextAboutCenter` returns `f32` in `main/font_and_player_anim.h`; neither call needs a function-pointer
 cast now.
 
 ## Depth pass: giant setupMenuData (2026-11-30)

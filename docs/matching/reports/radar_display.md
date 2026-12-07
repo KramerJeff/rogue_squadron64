@@ -13,7 +13,7 @@ Final: `check_func.py src/mission_overlay/radar_display.c` -> 12 matched in C, 3
 - updateCraftSelectAnimState (299): a float-to-u32 conversion pattern (the `2^31` compare). Needed: `f = 2.0f * (f - (s32)f);` as its own statement; the angle built step by step (`a = i + 1; a *= M_PI_F; a *= 2.0f; a /= 8.0f; a -= M_PI_F / 8.0f;`); the previous point `pu`/`pv` declared `s16`; and `face->tc[2][0] = pu = (u32)(...)` written as a chain.
 
 ## Drafts
-- renderRadarSweep (441), score 33. Everything is right except the loop head. The target computes `x = start + 0.5f`, copies it to a second freg and truncs both (one gives seg, one gives frac). gcc CSEs mine into one trunc. Also the 3 hoisted loop constants (0.5, 4096, 1.0) are permuted across f14/f16/f18. Tried: an `x` temp, `frac = x; frac -= (s32)frac`, a `radarFracf` inline, and computing seg from the expression separately. Must-keep tricks: `t` reused for the sinfApprox base; the do-while inside `if (start < end)`; the `v[(i0 + 1) % 8]` inline index in the end block.
+- renderRadarSweep (441), score 33. Everything is right except the loop head. The target computes `x = start + 0.5f`, copies it to a second freg and truncs both (one gives seg, one gives frac). gcc CSEs mine into one trunc. Also the 3 hoisted loop constants (0.5, 4096, 1.0) are permuted across f14/f16/f18. Tried: an `x` temp, `frac = x; frac -= (s32)frac`, a `radarFracf` inline, and computing seg from the expression separately. Must-keep tricks: `t` reused for the asinfApprox base; the do-while inside `if (start < end)`; the `v[(i0 + 1) % 8]` inline index in the end block.
 - initializeRadar (568), score 37 (32 when both drafts are enabled). It returns `struct Radar *` (the final stores go through v0 = radar). The args are `struct meshdef0_inner **, Mat4x3 **`. The name copy is `strcpy(material_name, "radar_disp")`, which gcc expands to an 11-byte block move. The remaining diff is in the 16-face init loop: the target's address giv for the face fields is based at face+0x23 (color.a), and mine at face+0x08. There is also a small branch-order difference in the color if/else. Tried: array indexing, recomputing the face pointer per iteration, and a `tex` temp. None of them fixed it.
 
 ## Local types and externs added (all in the .c)
@@ -24,7 +24,7 @@ Final: `check_func.py src/mission_overlay/radar_display.c` -> 12 matched in C, 3
 
 ## Header issues noticed
 - `include/mission_overlay/hud_targeting.h` declares `isHudSecondaryWeaponActive` as returning s32, but the callers mask the result with 0xFF, so it really returns u8. I declared it locally as u8 (I did not include that header).
-- `findMatchingTextureRecursive` is declared void in texture_loader.h but returns u16 (already known). That was harmless here.
+- `reloadMaterialSlot` is declared void in texture_loader.h but returns u16 (already known). That was harmless here.
 - renderRadarSweep and initializeRadar use `struct facegroup.face_offset` as `struct face *`. I cast where needed.
 
 ## Legitimacy fixes

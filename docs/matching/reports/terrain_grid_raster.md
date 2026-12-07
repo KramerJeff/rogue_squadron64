@@ -36,7 +36,7 @@ Final state: `OBJECT MATCH` (11 matched in C, 8 still asm, 0 not matching). Comp
 - load_level_hmp (620): over 600 instructions.
 
 ## Local declarations added (all in terrain_grid_raster.c)
-Prototypes for: sinf, cosf, recycleGridCellToFreeList, clearStructPair2C30(void*), getLevelCutsceneActorCallbackPrimary/Secondary, isCameraTransitionIdle, requestViFeatureChange, beginSceneRenderFrame, setViewStateBytesAndFadeScale, slotDispatcherIter, spawnNpcOfType, cinematicSplineWalkerNpcHandler, getGridCellValueAt, processGridCellByDistance, selectGridCellTileVariant, buildGridCellMesh, allocAndInitGridCellArray, copyLevelConfigColorTriple, initGridLayerFromLevelData, loadDatFile, load_full_header_image, setFrameLevelStateBytes, setMissionLevelInitByte, sprintf.
+Prototypes for: sinf, cosf, recycleGridCellToFreeList, resetMeshFrameStamp(void*), getLevelCutsceneActorCallbackPrimary/Secondary, isCameraTransitionIdle, requestViFlagsSet, requestViFlagsClear, setFogParams, slotDispatcherIter, spawnNpcOfType, cinematicSplineWalkerNpcHandler, getGridCellValueAt, processGridCellByDistance, selectGridCellTileVariant, buildGridCellMesh, allocAndInitGridCellArray, copyLevelConfigColorTriple, initGridLayerFromLevelData, loadDatFile, load_full_header_image, setClearColor, setFogEnabled, sprintf.
 
 They are declared with local types to avoid pulling in more headers. gGameSettings is declared locally as `struct { u8 pad[0xC]; u32 flags; }`, because game_settings.h is not included.
 

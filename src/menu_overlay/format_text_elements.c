@@ -462,7 +462,7 @@ void tickFormatMessageWorker(OSId *arg0) {
                 }
                 entry = (u16 *)(glyphs.unk10 * 2 + (s32)ctx->unk14);
                 *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&glyphs.mat, &glyphs.tex, 0U)
-                                            : findMatchingTextureRecursive(*entry, &glyphs.mat, &glyphs.tex, 0);
+                                            : reloadMaterialSlot(*entry, &glyphs.mat, &glyphs.tex, 0);
                 ctx->unk0C->texture_id_pointer[glyphs.unk10] = ctx->unk14[glyphs.unk10];
                 glyphs.unk10++;
             }
@@ -613,7 +613,7 @@ void rasterizeFormatMessageGlyphs(struct UnkFormatMessage *arg0, struct UnkForma
         }
         entry = (u16 *)(arg1->unk10 * 2 + (s32)arg0->unk14);
         *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&arg1->mat, &arg1->tex, 0U)
-                                    : findMatchingTextureRecursive(*entry, &arg1->mat, &arg1->tex, 0);
+                                    : reloadMaterialSlot(*entry, &arg1->mat, &arg1->tex, 0);
         arg0->unkC->texture_id_pointer[arg1->unk10] = arg0->unk14[arg1->unk10];
         arg1->unk10++;
     }
@@ -701,7 +701,7 @@ void updateTextOverlayLookupEntry(struct some_ui_list_root *arg0, struct TextOve
         setLookupEntryField5ByKey(arg0, (struct ui_element_mk2 *) temp_s0, 1U);
     }
     if (!(gBootConfig.unk2C.unk18 & 0x80)) {
-        beginSceneRenderFrame(8);
+        requestViFlagsClear(8);
     }
 }
 
@@ -749,7 +749,7 @@ void destroyPlayerShipRecord(struct some_ui_list_root *arg0, UNIDENTIFIED_TYPE *
         D_menu_overlay_800CC85C = NULL;
         D_menu_overlay_800CC850 -= 1;
         if (!(gBootConfig.unk2C.unk18 & 0x80)) {
-            requestViFeatureChange(8);
+            requestViFlagsSet(8);
         }
     }
 }

@@ -11,7 +11,7 @@ Matched: `submitCameraTrackedObjectToRender`, `emitEffectParticlesAlongPath`, `l
   `idx` is read unset if all four distances are >= 1000 and `maxDist` >= 1000; the target never sets it either.
 - `submitCameraTrackedObjectToRender` passes `(u8 *)inst + 0x68` (offset 0x28 in `unk40`, inside `meshdef0`) as a
   matrix. Local views: `gSceneViewSlots` (`cam` pointer at +4), and local prototypes for
-  `addNpcToVisibilityBucket` and `applyFlagsToMeshTreeOrList`.
+  `submitMeshInstanceIfVisible` and `setMeshInstanceFlags`.
 
 ## Legitimacy fixes
 
@@ -76,4 +76,4 @@ file is `OBJECT MATCH`; only the `fake_func` padding is left in assembly. The bu
 
 ## Vec3f cleanup, 2026-12-06
 
-No change; the only region warning is addNpcToVisibilityBucket 48 in 12 (line 270), left for the orchestrator.
+No change; the only region warning is submitMeshInstanceIfVisible 48 in 12 (line 270), left for the orchestrator.

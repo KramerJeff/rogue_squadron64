@@ -255,7 +255,7 @@ u16 findNearestTargetableNpcInRange(f32 *pos, u16 current, struct HudVec3 *out, 
                     continue;
                 }
                 if (ctx->unk0C != 0) {
-                    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, p.v);
+                    transformMeshPartIntoWorld((struct MeshInstance *)ctx->unk0C, p.v);
                 } else {
                     p = *(struct HudVec3 *)ctx->unk08;
                 }
@@ -312,10 +312,10 @@ struct HudModelPoint {
     u8 unk0C[0x24];
 };
 
-struct D_main_bss_801394E8_type;
+struct MeshInstance;
 extern u8 D_main_bss_80138058[];
 
-s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct D_main_bss_801394E8_type *model) {
+s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct MeshInstance *model) {
     struct HudTerrainHit hit;
     struct HudVec3 pos;
     struct HudVec3 next;
@@ -325,7 +325,7 @@ s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct D_mai
     struct HudModelPoint base;
     f32 t;
 
-    lookupHmtTextureByName(model, "a", 0, base.pos.v, rot, 0);
+    computeAttachPointTransform(model, "a", 0, base.pos.v, rot, 0);
     pos = base.pos;
     dir.v[0] = mtx[3] * 4.0f + mtx[9];
     dir.v[1] = mtx[4] * 4.0f + mtx[10] + 2.0f;
@@ -350,7 +350,7 @@ s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct D_mai
     return 0;
 }
 
-u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct D_main_bss_801394E8_type *model, u8 fire,
+u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct MeshInstance *model, u8 fire,
                                      u16 *outTarget, u16 key) {
     struct HudInstance *h;
     struct HudVec3 found;
@@ -478,7 +478,7 @@ u8 tickHudInstanceTargetingAndSpawns(u8 idx, f32 dt, f32 *aim, struct D_main_bss
                         ctx = getNpcContextByIndex(h->target);
                         if (ctx) {
                             if (ctx->unk0C != 0) {
-                                transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C,
+                                transformMeshPartIntoWorld((struct MeshInstance *)ctx->unk0C,
                                                            h->targetPos.v);
                             } else {
                                 h->targetPos = *(struct HudVec3 *)ctx->unk08;
@@ -843,7 +843,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         } else {
             v[0] = v[1] = v[2] = 0.0f;
         }
-        if (gSceneViewSlots[0].camera->unk04 != 3) {
+        if (gSceneViewSlots[0].camera->viewMode != 3) {
             pts[0][0] = aim[0] + v[0] * 0.3f + aim[3] * 2.0f;
             pts[0][1] = aim[1] + v[1] * 0.3f + aim[4] * 2.0f;
             pts[0][2] = aim[2] + v[2] * 0.3f + aim[5] * 2.0f;
@@ -855,7 +855,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
             // read unset (the same in the other camera-mode-3 block of this function).
             for (i = 0; i < 1; i++) {
                 if (gSceneViewSlots[i].active) {
-                    m = gSceneViewSlots[i].camera->unk28.m[0];
+                    m = gSceneViewSlots[i].camera->mtx.m[0];
                     break;
                 }
             }
@@ -916,7 +916,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
         if (h->secondaryWeaponState == 0) {
             break;
         }
-        if (gSceneViewSlots[0].camera->unk04 != 3) {
+        if (gSceneViewSlots[0].camera->viewMode != 3) {
             pts[0][0] = aim[0] + aim[3] * 2.0f;
             pts[0][1] = aim[1] + aim[4] * 2.0f;
             pts[0][2] = aim[2] + aim[5] * 2.0f;
@@ -928,7 +928,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
             // read unset (the same in the other camera-mode-3 block of this function).
             for (i = 0; i < 1; i++) {
                 if (gSceneViewSlots[i].active) {
-                    m = gSceneViewSlots[i].camera->unk28.m[0];
+                    m = gSceneViewSlots[i].camera->mtx.m[0];
                     break;
                 }
             }
@@ -1048,7 +1048,7 @@ void teardownHudInstancesAndUnbindNpcs(void) {
     u8 temp_v0;
 
     for (var_s1 = 0; var_s1 < 10;  var_s1++) {
-        releaseTextureLutEntry(D_mission_overlay_8010CA30[0].texture_ids[var_s1]);
+        releaseMaterialSlot(D_mission_overlay_8010CA30[0].texture_ids[var_s1]);
     }
     for (var_s1 = 0; var_s1 < 2;  var_s1++) {
         if (((D_mission_overlay_8010CA30[var_s1].secondaryWeapon == SECONDARY_WEAPON_SEEKER_MISSILES)
@@ -1091,7 +1091,7 @@ extern f32 D_mission_overlay_8010B4C0[];
 extern f32 D_mission_overlay_8010B4CC[];
 void accumulateVectorInObjectFrame(f32 *out, f32 *local, f32 *frame);
 
-void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct D_main_bss_801394E8_type *model, s32 weapon,
+void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct MeshInstance *model, s32 weapon,
                                      s32 side, u16 target) {
     Mat4x3 xf;
     Mat4x3 rot;
@@ -1116,7 +1116,7 @@ void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct D_main_
             h->unk211 = 0;
             goto unguided;
         }
-        lookupHmtTextureByName(model, "scnd", side, xf[0], rot, 0);
+        computeAttachPointTransform(model, "scnd", side, xf[0], rot, 0);
         if (weapon == SECONDARY_WEAPON_SEEKER_MISSILES) {
             cue = dispatchCueByCategory(0xA, owner, xf[0], D_mission_overlay_8010B4C0, 1, 4.0f,
                                         D_mission_overlay_8010B47C[h->secondaryWeaponIsAdvanced]);
@@ -1143,7 +1143,7 @@ void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct D_main_
         }
         break;
     case SECONDARY_WEAPON_BOMBS:
-        lookupHmtTextureByName(model, "zb", 0, xf[0], rot, 0);
+        computeAttachPointTransform(model, "zb", 0, xf[0], rot, 0);
         xf[3][0] = aim[3] * 4.0f + aim[9];
         xf[3][1] = aim[4] * 4.0f + aim[10] + 2.0f;
         xf[3][2] = aim[5] * 4.0f + aim[11];
@@ -1155,7 +1155,7 @@ void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct D_main_
     case SECONDARY_WEAPON_MISSLES:
     case SECONDARY_WEAPON_PROTON_TORPEDOS:
     unguided:
-        lookupHmtTextureByName(model, "scnd", side, xf[0], rot, 0);
+        computeAttachPointTransform(model, "scnd", side, xf[0], rot, 0);
         if (weapon == SECONDARY_WEAPON_MISSLES) {
             dispatchCueByCategory(0xA, owner, xf[0], D_mission_overlay_8010B4C0, 1,
                                   D_mission_overlay_8010B44C[D_mission_overlay_8010CA30[idx].secondaryWeaponIsAdvanced],
@@ -1172,7 +1172,7 @@ void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct D_main_
         break;
     case SECONDARY_WEAPON_CLUSTER_MISSILES:
     case SECONDARY_WEAPON_SEEKER_CLUSTER_MISSILES:
-        lookupHmtTextureByName(model, "scnd", side, xf[0], rot, 0);
+        computeAttachPointTransform(model, "scnd", side, xf[0], rot, 0);
         cue = dispatchCueByCategory(0xE, owner, xf[0], D_mission_overlay_8010B4C0, 1,
                                     D_mission_overlay_8010B49C[D_mission_overlay_8010CA30[idx].secondaryWeaponIsAdvanced],
                                     D_mission_overlay_8010B4A4[D_mission_overlay_8010CA30[idx].secondaryWeaponIsAdvanced]);
@@ -1184,12 +1184,12 @@ void dispatchHudInstanceWeaponEffect(u8 idx, u16 owner, f32 *aim, struct D_main_
                          0);
         break;
     case SECONDARY_WEAPON_ION_CANNON:
-        lookupHmtTextureByName(model, "scnd", side, xf[0], rot, 0);
-        if (gSceneViewSlots[gPlayers[0].inner.unk0B8].camera->unk04 == 3 && gPlayers[0].inner.unk0B4 == 1) {
+        computeAttachPointTransform(model, "scnd", side, xf[0], rot, 0);
+        if (gSceneViewSlots[gPlayers[0].inner.unk0B8].camera->viewMode == 3 && gPlayers[0].inner.craftType == 1) {
             accumulateVectorInObjectFrame(xf[0], D_mission_overlay_8010B4CC, (f32 *)&gPlayers[0].inner);
         }
         one = 1.0f;
-        mat34CrossRowsAndCopyPos(basis, xf, one);
+        buildMat34FromFrame(basis, xf, one);
         {
             struct HudInstance *huds = (struct HudInstance *)D_mission_overlay_8010CA30;
 

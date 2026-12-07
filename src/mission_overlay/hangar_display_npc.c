@@ -234,21 +234,21 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
         npc = rs_malloc(0x1E8, 0);
         arg0->unk04 = (void *)npc;
         npc->player = (s32)*(f32 *)arg2;
-        npc->obj = walkMeshdef0List(D_mission_overlay_8010A0FC[getPlayerVehicleId(npc->player)]);
-        clearVec4QuadStruct(npc->obj->unk28.m);
+        npc->obj = instantiateHobObjectByName(D_mission_overlay_8010A0FC[getPlayerVehicleId(npc->player)]);
+        setMat34Identity(npc->obj->unk28.m);
         popNpcSlotFromTail(gNpcCategoryHeads[10], arg0);
-        applyFlagsToMeshTreeOrList((void *)npc->obj, 0, 0x10008, 0);
+        setMeshInstanceFlags((void *)npc->obj, 0, 0x10008, 0);
         npc->timer = 0.0f;
         D_mission_overlay_8010C090 = (struct UnkCurrentObject **)npc;
         npc->unk08 = 0.0f;
         npc->unk0C = 0.0f;
         npc->unk10 = 0.0f;
         D_mission_overlay_8010A200 = npc->timer;
-        clearVec4QuadStruct(npc->obj->unk28.m);
+        setMat34Identity(npc->obj->unk28.m);
         initHangarDisplayItemTimers((struct HangarDisplayState *)npc, getPlayerVehicleId(npc->player));
         break;
     case 2:
-        releaseMeshAsset((void *)npc->obj);
+        releaseMeshInstance((void *)npc->obj);
         break;
     case 3:
         D_mission_overlay_8010A200 = npc->timer;
@@ -320,7 +320,7 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
             D_mission_overlay_8010A200 = npc->timer;
         }
         {
-            struct HangarPlayerView *pv = (struct HangarPlayerView *)&D_main_bss_80138268[npc->player];
+            struct HangarPlayerView *pv = (struct HangarPlayerView *)&gPlayerViewCameras[npc->player];
 
             pv->unk58 = v10[0];
             pv->unk5C = pv->unk68 - v10[1];
@@ -330,7 +330,7 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
         v10[1] = npc->unk0C;
         v10[2] = npc->unk10;
         transformVec3ByMat34(mtx, v10, v20);
-        initVec4TripletFromArgs(scale, fs, fs, fs);
+        buildScaleMat34(scale, fs, fs, fs);
         mat3x4Multiply(mtx, scale, mtx);
         mtx[3][0] = v20[0];
         mtx[3][1] = v20[1];
@@ -340,7 +340,7 @@ s32 hangarVehicleDisplayNpcHandler(struct D_80130BB8_type *arg0, u16 arg1, void 
         break;
     case 4:
         msg4 = arg2;
-        if (gSceneViewSlots[npc->player].camera->unk04 == 3 &&
+        if (gSceneViewSlots[npc->player].camera->viewMode == 3 &&
             (((struct GameSettings *)((u8 *)&gGameSettings + npc->player * 4))->unlockAndSettingsFlags[0] & 0x10) &&
             !(gPlayers[npc->player].inner.unk180.flags & 0x100) && npc->timer == 0.0f &&
             (!isHudSecondaryWeaponActive() || !getHudSecondaryWeponCount() || !(gPlayers[npc->player].inner.unk180.flags & 1))) {

@@ -14,14 +14,14 @@ The whole .rodata of this file is still in separate asm segments (`asm/data/main
 - splineWalkerCraftNpcHandler score 2: 100.0f = D_main_8003C9A0. Needs `volatile` on `D_main_bss_80139594` AND on `state->pos[3]` to keep the global load after the pos stores (a hack; perhaps the real types differ).
 - stubNpcHandler score 6: 1.0f/100.0f/0.5f = D_main_8003C9A4/A8/AC. CurvePathParams is 12 floats (frame size). Needs `ctx->unk18 = state->timer` before `ctx->unk10 = 0`. Same volatile hack (D_main_bss_80139574, pos).
 - attachDebrisModelVariant score 8: jtbl_main_8003CA00 + 0.25f x3 live in 3D5D0 rodata, and that rodata references the `.L` jump labels, so check_func also reports "other objects reference .Lmain_8006CA2C..". Needs the `default:` case first in the switch, and the `mtx = mesh->mtx` temp.
-- allocateAndInitCraftNpcContext score 8: 6 rodata (2.0/1.0/0.5 = D_main_8003C97C/80/84) plus one real scheduling diff: `addiu a0,s1,0x6C` (the &ctx->unk6C arg for clearStructPair2C30) lands 3 insns early. Chained assignments (`a = b = c = 0`) give the target's reversed store order.
+- allocateAndInitCraftNpcContext score 8: 6 rodata (2.0/1.0/0.5 = D_main_8003C97C/80/84) plus one real scheduling diff: `addiu a0,s1,0x6C` (the &ctx->unk6C arg for resetMeshFrameStamp) lands 3 insns early. Chained assignments (`a = b = c = 0`) give the target's reversed store order.
 - getCraftRecordByIdx score 2: `.text` identical. The target relocation is `D_main_bss_80137DBC+0` with the +4 in the final addiu (splat's name for gPlayers+4), while C gives `gPlayers+4`. I could not get gcc to emit an unfolded sym+0 against a separate extern: nested structs, casts and index-first forms all fold the +4. Fix options: a symbol_addrs/undefined_syms change mapping it to gPlayers+4, or accept it.
 
 ## Not attempted
 - updateDestructionDebrisNpc (851 insns, over the 600 cap; also has a jump table in 3D5D0 rodata).
 
 ## Header problems found
-- `include/main/texture_loader.h` uses the include guard `MAIN_1D000_H` (copy-paste bug), so `main/math_vec_trig.h` is silently skipped whenever texture_loader.h is included first. Worked around with local prototypes for addVec3At0x24 / initVec4TripletFromArgs / composeRotationMatrixSlot0-2 (and setVec3At0x24).
+- `include/main/texture_loader.h` uses the include guard `MAIN_1D000_H` (copy-paste bug), so `main/math_vec_trig.h` is silently skipped whenever texture_loader.h is included first. Worked around with local prototypes for translateMat34 / buildScaleMat34 / rotateMat34X-2 (and buildTranslationMat34).
 - `include/main/dat_file_loading.h`: `void isNpcWithinActiveReferenceRange(Vec3f)` is wrong; callers use its return value (s32). Declared locally as `s32 isNpcWithinActiveReferenceRange(void *)`. It is not included here, so there is no conflict.
 - `applyCentripetalBankingToNpcCorners` is called with 5 args (two extra f32 0.5f in a3 and on the stack), so the prototype is `(f32 *, struct CraftNpcCtx *, struct BankingBasis *, f32, f32)`.
 
@@ -61,7 +61,7 @@ register swap about 30 minutes (one `-dg -dl` RTL dump to read the allocation pr
 
 ### Structs (all local to the file)
 - `struct DebrisState` (the context, `self->unk04`, not malloc'd) now has its whole layout: `Mat4x3 frame` (rows
-  position, forward, up, velocity), mesh 0x30 (now `struct D_main_bss_801394E8_type *`, so the old
+  position, forward, up, velocity), mesh 0x30 (now `struct MeshInstance *`, so the old
   `DebrisMesh`/`DebrisMeshObj` views are gone: attachDebrisModelVariant reads `object_entry->afloat` and
   `meshdef0[0].mtx` and still matches), params 0x34, radius 0x38, four NPC slot ids 0x3C-0x42, `u8` out-of-range
   counter 0x44, destroyed flag 0x45, visible flag 0x46, `struct DatNode dat` 0x48 (copied from main/debris_npcs.c).

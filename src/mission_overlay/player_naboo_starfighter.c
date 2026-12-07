@@ -38,7 +38,7 @@ void playerNabooStarfighterInit(void *argv, s32 arg1, s32 arg2) {
 
     p->unk180.flags = arg2;
     arg0[0] = arg1;
-    p->unk0B4 = 8;
+    p->craftType = 8;
     initPlayerCraftMovementMode(p);
     hp = 150.0f;
     if (D_main_bss_80130B58 & 0x40) {
@@ -84,34 +84,34 @@ void playerNabooStarfighterInit(void *argv, s32 arg1, s32 arg2) {
     D_mission_overlay_8010BEA8[arg0[0]][countTrailingZeros16(gControllerBindings[arg0[0]].asStruct.thrust)] = 0.0f;
     ((u8 *)arg0)[4] = 0;
     *(u16 *)((u8 *)arg0 + 6) = 0xFFFF;
-    arg0[7] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_l", arg0 + 5);
-    arg0[8] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_r", arg0 + 6);
+    arg0[7] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "f_trns_l", arg0 + 5);
+    arg0[8] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "f_trns_r", arg0 + 6);
 }
 
 extern f32 gStickNormalized[4][2];
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
-void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
+void setCameraFollowDistances(s32, f32, f32, void *, f32, f32);
 
 static inline void buildNabooSubmodelMatrix(struct meshdef0 *mat, struct meshdef0 *node, f32 angle) {
     f32 (*mtx)[3] = mat->inner.mtx;
 
-    clearVec4QuadStruct(mtx);
+    setMat34Identity(mtx);
     if (node->flags & 1) {
-        addVec3At0x24(mtx, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
+        translateMat34(mtx, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
     }
     if (node->flags & 2) {
         applyScaleToMat3x4(mtx, node->somevector1[0], node->somevector1[1], node->somevector1[2]);
     }
-    composeRotationMatrixSlot0(mtx, angle);
+    rotateMat34X(mtx, angle);
     if (node->flags & 4) {
-        composeQuatToMat3x4(mtx, node->somequat0);
+        rotateMat34ByQuat(mtx, node->somequat0);
     }
     if ((node->flags & 9) == 9) {
-        addVec3At0x24(mtx, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1], node->somevector2[2] + node->somevector0[2]);
+        translateMat34(mtx, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1], node->somevector2[2] + node->somevector0[2]);
     } else if ((node->flags & 9) == 8) {
-        addVec3At0x24(mtx, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
+        translateMat34(mtx, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
     } else if (node->flags & 1) {
-        addVec3At0x24(mtx, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
+        translateMat34(mtx, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
     }
 }
 
@@ -168,7 +168,7 @@ void buildNabooSubmodelTransform(s32 *arg0, f32 dt) {
     }
     k = 0.375f;
     updatePlayerCraftPhysics(p, dt);
-    computeBootConfigScaledVec4(arg0[0], k, k, &D_main_bss_8013800C[arg0[0]], (p->unk0CC[7] - 1.6875f) / 4.3125f + 1.0f, dt);
+    setCameraFollowDistances(arg0[0], k, k, &D_main_bss_8013800C[arg0[0]], (p->unk0CC[7] - 1.6875f) / 4.3125f + 1.0f, dt);
     buildNabooSubmodelMatrix((struct meshdef0 *)arg0[7], (struct meshdef0 *)arg0[5], gStickNormalized[p->unk0B8][0] * 45.0f);
     buildNabooSubmodelMatrix((struct meshdef0 *)arg0[8], (struct meshdef0 *)arg0[6], gStickNormalized[p->unk0B8][0] * -45.0f);
 }
@@ -193,14 +193,14 @@ void triggerNabooEngineEffect(NabooState *arg0, s32 arg1, NabooVec *arg2) {
     u8 *name = (u8 *)"a_b"; /* matching trick: the string address goes through a local (lui into v0, not a1) */
     s32 idx = arg1 & 1;
     struct inner_player_struct *p = &gPlayers[arg0->playerIdx].inner;
-    Mat4x3 m; /* position, forward, up, filled by lookupHmtTextureByName */
+    Mat4x3 m; /* position, forward, up, filled by computeAttachPointTransform */
     f32 dir[3];
     f32 axis[3];
     f32 quat[4];
     f32 ang;
 
-    lookupHmtTextureByName((struct D_main_bss_801394E8_type *)p->object, name, idx, m[0], 0, 0);
-    if (gSceneViewSlots[arg0->playerIdx].camera->unk04 == 3) {
+    computeAttachPointTransform((struct MeshInstance *)p->object, name, idx, m[0], 0, 0);
+    if (gSceneViewSlots[arg0->playerIdx].camera->viewMode == 3) {
         accumulateVectorInObjectFrame(m[0], &D_mission_overlay_80109AB4[idx], p);
     }
     if (arg0->lockTarget != 0xFFFF) {
@@ -208,11 +208,11 @@ void triggerNabooEngineEffect(NabooState *arg0, s32 arg1, NabooVec *arg2) {
         dir[1] = arg0->lockPos.y - m[0][1];
         dir[2] = arg0->lockPos.z - m[0][2];
         normalize_vector(dir);
-        ang = constMinusSinfApprox(vec3Dot(m[1], dir)) * 57.29577637f;
+        ang = acosfApprox(vec3Dot(m[1], dir)) * 57.29577637f;
         vec3Cross(axis, m[1], dir);
         /* matching trick: one call per arm (merged by cross-jumping) so CSE does not carry the dir/m[1]
            addresses across the branch, while the axis address computed before it is reused */
-        if (gSceneViewSlots[arg0->playerIdx].camera->unk04 != 3) {
+        if (gSceneViewSlots[arg0->playerIdx].camera->viewMode != 3) {
             quatFromAxisAngleSafe(quat, axis, ang * 0.4f);
         } else {
             quatFromAxisAngleSafe(quat, axis, ang * 0.8f);
@@ -292,7 +292,7 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         state = rs_malloc(0x24, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
-        p->object = walkMeshdef0List("koelsch");
+        p->object = instantiateHobObjectByName("koelsch");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
         self->unk08 = p->frame.f;
@@ -311,7 +311,7 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         popNpcSlotFromTail(gNpcCategoryHeads[14], self);
         p->unk0BC = allocateAndInitCraftNpcContext(0.15f, 0.25f, 8);
         args[0] = self->unk16;
-        args[1] = p->unk0B4;
+        args[1] = p->craftType;
         spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, args, 1, 0x64);
         spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->unk16, 1, 0x64);
         return 1;
@@ -331,7 +331,7 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         teardownHudInstancesAndUnbindNpcs();
         freePlayerAuxBuffersIfActive(0);
         rs_free(p->unk0BC);
-        releaseMeshAsset((struct D_main_bss_801394E8_type *)p->object);
+        releaseMeshInstance((struct MeshInstance *)p->object);
         return 1;
     case 3:
         buildNabooSubmodelTransform(state, *(f32 *)arg2);
@@ -345,10 +345,10 @@ s32 playerNabooStarfighterUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *ar
         return 1;
     case 4:
         p = &gPlayers[*state].inner;
-        enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
+        releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (gSceneViewSlots[p->unk0B8].camera->unk04 != 3) {
-                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, p->frame.v.pos, 1.0f);
+            if (gSceneViewSlots[p->unk0B8].camera->viewMode != 3) {
+                submitMeshInstanceIfVisible((struct UnkRenderCtx *)arg2[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
                 }

@@ -93,9 +93,9 @@ Struct changes (local to the file; offsets unchanged, every matched function sti
 `loadLevelTextureCache`: NEW DRAFT, score 1.
 - It contains the body of `buildGridCellAdjacencyTable`, written out with the function's own `i`: the target keeps
   that counter in s1 for the whole function. A `static inline` copy gave score 78.
-- `(u32)(getLoadedTextureCount() - arg0) / 0x840` (the target divides unsigned), the palette as one chained
+- `(u32)(getTextureArenaFreeBytes() - arg0) / 0x840` (the target divides unsigned), the palette as one chained
   assignment `pal[i*3] = pal[i*3+1] = pal[i*3+2] = i << 4` (store order +2, +1, +0), `material_type = 1` before the
-  two byte stores (one `li v0,1` reused through a lowpart), and `getTextureAttrBySlot(...[i].materialId)` instead of
+  two byte stores (one `li v0,1` reused through a lowpart), and `getMaterialTlutSlot(...[i].materialId)` instead of
   a local.
 - Left: the pixel loop `for (i = 0xFFF; i >= 0; i--) cache->pixels[i] = i;`. The target strength-reduces the address
   (pointer decremented in the `bgez` delay slot); here loop.c prints "giv of insn ... not worth while, 0 vs 4"

@@ -117,7 +117,7 @@ s32 randomlyScaledEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *a
     case 4: {
         ColorFxUpdate *q = arg;
 
-        if (transformVec3ToNpcLocalWithScale((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
+        if (isSphereInViewFrustum((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
             u16 *tb = (u16 *)D_main_bss_80139870;
             c->f12 = tb[(s32)c->f3C];
             if (gGameSettings.unk23 != 0) {
@@ -224,7 +224,7 @@ s32 randomlyScaledColoredEffectNpcHandler(struct D_80130BB8_type *npc, u16 cmd, 
     case 4: {
         ColorFxUpdate *q = arg;
 
-        if (transformVec3ToNpcLocalWithScale((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
+        if (isSphereInViewFrustum((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
             switch (c->f50) {
             case 0:
             default: {
@@ -299,7 +299,7 @@ s32 minimalRandomNpcHandler(struct D_80130BB8_type *npc, u16 cmd, void *arg) {
     case 4: {
         ColorFxUpdate *q = arg;
 
-        if (transformVec3ToNpcLocalWithScale((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
+        if (isSphereInViewFrustum((void *)q->f0, 0, &c->f30, 1.0f, 0)) {
             c->f8 = (s32)((c->f30 - q->f18) * 256.0f);
             c->fA = (s32)((c->f34 - q->f1C) * 256.0f);
             c->fC = (s32)((c->f38 - q->f20) * 256.0f);

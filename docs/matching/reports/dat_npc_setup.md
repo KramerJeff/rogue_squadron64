@@ -85,7 +85,7 @@ rom:0x65AAC reloc:MIPS_LO16 symbol:strRebStuff
 - Started from the build-check fork's C (tier B) and removed every alias: `gGameSettings.unk23` from
   `game_settings.h` (the fork's `gGameSettingsLd` alias and its `D_main_bss_80130B63`; the target's post-loop reads
   are `%lo(gGameSettings + 0x23)`), `gCurrentLevel` from `levels.h` with `enum Level` names, `rs_memset` /
-  `loadAssetIntoNewSlot` / `setPoolEntryPhaseAndMarkActive` / `load_hmt_and_hob` / `isHobObjectLoaded` /
+  `loadAnimatedTextureFrames` / `setPoolEntryPhaseAndMarkActive` / `load_hmt_and_hob` / `isHobObjectLoaded` /
   `isCraftAvailableByIdx` / `loadCraftShadowTextures` / `load_model_animation` from their headers (`main/string_utils.h`,
   `animation_phase_pools.h`, `mesh_objects.h`, `level_config.h`, `craft_npc_spawning.h`, `mission_overlay/scripted_actor_effects.h`); `anim` is `f32 *` (the header's `Vec3f`
   parameter), `D_main_8009FC40` is `f32[3]`; `prefix = ""` replaces the fork's `D_main_8003B830` extern. Local

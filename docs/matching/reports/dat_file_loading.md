@@ -35,7 +35,7 @@ aliases and no `__asm__("" :: "r"(x))` barrier (the barrier's job is done by the
   radius 0x3C, `struct DatNode` 0x40) and `union DatPropMsg` (1 dat item, 3 dt, 4 render ctx, 5 projectile slot),
   the same pattern as `DebrisState`/`union DebrisMsg` in main/craft_npc_spawning.
 - Local prototypes, each matching its definition: `sprintf`, `parseDatEventTriggers(u8 **, s32)`
-  (mission_overlay/dat_event_triggers, no header), `walkMeshdef0List(u8 *)` (main/mesh_objects, no header),
+  (mission_overlay/dat_event_triggers, no header), `instantiateHobObjectByName(u8 *)` (main/mesh_objects, no header),
   `applyNamedEffectParameterDefault(char *, char *, s32, u8)` (cinematic_overlay/cutscene_player, no header; the caller
   stores the result in a `u8` as in craft_npc_spawning). New includes: game_settings, levels, hmp, main/main_heap, math_vec_trig, mesh_objects,
   lookup_tables_asset_load, dat_npc_setup, npc_slots, debris_npcs, cinematic_overlay/cutscene_player, npc_common.

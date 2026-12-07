@@ -50,11 +50,11 @@ void initVoiceSubtitleSystem(void) {
         }
         D_main_bss_80139014 = temp_v0;
     }
-    loadCharTextureSet(0, D_main_bss_80139014, 1, 0x12C);
-    setMenuOverlayHeaderState(1, 0, 0);
-    setPlayerSlotEntryRGB(D_main_bss_80139014, 0U, &sp18);
-    setPlayerSlotAnimationFlag(D_main_bss_80139014, "A\nA", 0, -0x64, 0xA);
-    temp_v0_2 = getPlayerSlotFieldAt34(D_main_bss_80139014, 0U);
+    loadFont(0, D_main_bss_80139014, 1, 0x12C);
+    setTextLayout(1, 0, 0);
+    setFontTextColor(D_main_bss_80139014, 0U, &sp18);
+    setFontText(D_main_bss_80139014, "A\nA", 0, -0x64, 0xA);
+    temp_v0_2 = getFontTextElement(D_main_bss_80139014, 0U);
     temp_v0_2->flags |= 0x20;
     gActiveSubtitle->unk05 = temp_v0_2->xy_offset_pointer[1].y;
 }
@@ -72,7 +72,7 @@ void linkHudNodeAndComputeScreenPos(struct subtitle_owner *arg0) {
     struct ui_element *old;
 
     if ((gActiveSubtitle->textId != 0xFFFF) && (gActiveSubtitle->unk03 != 0)) {
-        node = (struct ui_element *)getPlayerSlotFieldAt34(D_main_bss_80139014, 0);
+        node = (struct ui_element *)getFontTextElement(D_main_bss_80139014, 0);
         old = arg0->head;
         node->prev = old;
         if (old != NULL) {
@@ -131,8 +131,8 @@ void tickVoiceSubtitleDisplay(f32 dt) {
         return;
     }
     if (gActiveSubtitle->unk02 == 0) {
-        setPlayerSlotAnimationFlag(D_main_bss_80139014, (char *)str, 0, -(getBootConfigField12() * 100) / 320, 10);
-        slot = getPlayerSlotFieldAt34(D_main_bss_80139014, 0);
+        setFontText(D_main_bss_80139014, (char *)str, 0, -(getBootConfigField12() * 100) / 320, 10);
+        slot = getFontTextElement(D_main_bss_80139014, 0);
         if (slot->texture_count == 0) {
             gActiveSubtitle->textId = 0xFFFF;
             return;
@@ -148,7 +148,7 @@ void tickVoiceSubtitleDisplay(f32 dt) {
             if (str[k] == ' ') {
                 brk = i;
             }
-            if (((u8 *)getPlayerSlotLookupBase(D_main_bss_80139014))[str[k]] != 0xFF) {
+            if (((u8 *)getFontCharToGlyph(D_main_bss_80139014))[str[k]] != 0xFF) {
                 glyphs[i].x = glyphs[i].x - sub;
                 if (lim < glyphs[i].x) {
                     line += gActiveSubtitle->unk05;
@@ -189,10 +189,10 @@ void tickVoiceSubtitleDisplay(f32 dt) {
     }
     gActiveSubtitle->unk18 = gActiveSubtitle->unk18 - dt;
     if (gActiveSubtitle->unk18 <= 0.0f) {
-        slot = getPlayerSlotFieldAt34(D_main_bss_80139014, 0);
+        slot = getFontTextElement(D_main_bss_80139014, 0);
         if (gActiveSubtitle->unk0E >= gActiveSubtitle->unk10) {
             gActiveSubtitle->textId = 0xFFFF;
-            getPlayerSlotFieldAt34(D_main_bss_80139014, 0);
+            getFontTextElement(D_main_bss_80139014, 0);
             return;
         }
         if (gActiveSubtitle->unk03 >= 2) {
@@ -234,7 +234,7 @@ void setSubtitleOverlayScreenPos(s16 arg0, s16 arg1) {
 }
 
 void freeSubtitleOverlay(void) {
-    resetPlayerSlotChannelTransform(D_main_bss_80139014);
+    clearFontGlyphTables(D_main_bss_80139014);
     rs_free(gActiveSubtitle);
 }
 

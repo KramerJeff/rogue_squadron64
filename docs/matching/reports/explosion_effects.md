@@ -17,7 +17,7 @@ was needed. `UnkLimbModel` / `UnkLimbObject` are now real (no longer inside `#if
 
 ### buildRandomCameraFacingOrientation (225): MATCHED
 Signature `(f32 *out, f32 *dir, f32 scale, s32 range, s32 base, u8 mode)`. Frame is a `Mat4x3` at sp+0x10 from
-`extractOrthonormalFrameFromStruct(frame, &camera->view)`; three `Vec4f` quaternions and three `Vec3f`.
+`extractFrameFromMat34(frame, &camera->view)`; three `Vec4f` quaternions and three `Vec3f`.
 - Deleted `INCLUDE_RODATA(... D_main_8003D15C)`: it is the `{0, 1, 0}` initializer of the `up` vector, only used
   here, now emitted by the compiler.
 - `up` and `fwd` must be declared inside the `mode != 0 && range == 0` branch; declared at the top, the
@@ -30,7 +30,7 @@ NPC handler `(struct D_80130BB8_type *self, u16 msg, void *arg)` with a 0x68-byt
 0x3C-0x64). Local structs: `UnkHeavyBurstArgs` (case 1 template: pos pointer + 8 floats; this is the template
 that `spawnEffectNpcWithRampedScaleInline` fills, whose `UnkBurstTemplate` declares unk00 as s32),
 `UnkHeavyBurstVis` (case 4 argument: object at 0, origin at 0x18-0x20, bucket list at 0x48) and
-`UnkHeavyBurstList`. Prototypes added: `cosf`, `u8 transformVec3ToNpcLocalWithScale(void *, s32, void *, f32,
+`UnkHeavyBurstList`. Prototypes added: `cosf`, `u8 isSphereInViewFrustum(void *, s32, void *, f32,
 f32 *)`, `extern u16 D_main_bss_80139574`.
 What mattered, in order of discovery:
 - case 1 statement order is not the store order: `s->unk12 = ...` comes before the two 0.001f stores, and
@@ -210,7 +210,7 @@ mattered:
   or the 1.0 register), then `s->m[3][0] = s->m[3][1] = s->m[3][2] = s->m[2][2];` (reloads m[2][2], as the target
   does), then unk5C/unk60 from the template, then `s->unk48 = 0.0f;` (CSE reuses the register that holds 0.0, and
   the store stays after the template loads).
-- `s->unk4C = args->unk18; s->unk50 = sinfApprox(s->unk34[1] / s->unk4C);` (divide by the stored field).
+- `s->unk4C = args->unk18; s->unk50 = asinfApprox(s->unk34[1] / s->unk4C);` (divide by the stored field).
 - msg 3 type 1-3: `if (t < 1.0f) {...} else destroy` orientation, and `if (type == 2) { if (flag == 0 && ...) }`
   nested: with `type == 2 && flag == 0` in one condition gcc merges the two adjacent byte compares into one lw.
 - `a = sinf(...); b = sinf(...);` as separate statements before the product.
@@ -358,7 +358,7 @@ burst; the NPC destroys itself after both bursts (`debrisDone == 2`).
   `pgJointBegin` / `pgJointEnd` (same code as poseSpeederFlap in mission_overlay/player_snow_speeder), around each joint's own
   rotation. `pgIsAlive` is the `B39 == 0 ? health > 0 : 1` u8 helper.
 - Includes added: mission_overlay/object_context_pool.h, main/dat_file_loading.h, main/dat_npc_setup.h, mission_overlay/slot_action_dispatch.h, npc_common.h.
-  Local declarations: lookupHmtMaterialByName (`u8 *(void *, char *, void *)`, as textured_effect_npcs), spawnNpcWithRandomRotation,
+  Local declarations: findMeshInstanceNodeByName (`u8 *(void *, char *, void *)`, as textured_effect_npcs), spawnNpcWithRandomRotation,
   spawnHeavyMechSubEffect, sprintf, quadraticEaseInOut, `extern u8 D_main_bss_80130BA0 / 80130B39`
   (common_variables.h clashes with this file's `gCurrentLevel`). Strings and floats are literals; the
   "cb_trns1"/"cb1" copies are `strcpy` (gcc expands them to the lw/lw/lb and lw/sw block moves).
@@ -410,4 +410,4 @@ Nothing needed outside the file.
 
 ## Vec3f cleanup, 2026-12-06
 
-In `UnkWakeState`, `f32 unk80, unk84, unk88;` became `Vec3f unk80;`. Kept: the 2548/2549 `mat34CrossRowsAndCopyPosPtr` / `addNpcToVisibilityBucket` warnings on `ctx->beamMtx` (48 bytes in a region of size 12; the 2549 one is the orchestrator's, and the cause looks shared). OBJECT MATCH.
+In `UnkWakeState`, `f32 unk80, unk84, unk88;` became `Vec3f unk80;`. Kept: the 2548/2549 `buildMat34FromFrameScaled3` / `submitMeshInstanceIfVisible` warnings on `ctx->beamMtx` (48 bytes in a region of size 12; the 2549 one is the orchestrator's, and the cause looks shared). OBJECT MATCH.

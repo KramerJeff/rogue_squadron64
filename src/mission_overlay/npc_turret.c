@@ -93,7 +93,7 @@ union TurretFrame {
 /* The turret NPC context (npcTurretUpdate). */
 struct TurretCtx {
     union TurretFrame frame;               /* 0x00 */
-    struct D_main_bss_801394E8_type *mesh; /* 0x30 */
+    struct MeshInstance *mesh; /* 0x30 */
     struct TurretTmpl *tmpl;               /* 0x34 */
     void *obj;                             /* 0x38 */
     struct meshdef0_inner *mat[3];         /* 0x3C: top, barrel, rohr / barrels */
@@ -187,8 +187,8 @@ s32 playNpcStateChangeEffect(u8 *arg0) {
     u8 *npc;
 
     npc = *(u8 **)(arg0 + 4);
-    lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
-    lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
+    computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
+    computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
     generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA, 0);
     generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB, 1);
     stateA = tickProgressChannel(*(void **)(npc + 0x38), emitA, 0, &progressA);
@@ -253,8 +253,8 @@ s32 spawnNpcDestructionEffect(struct TurretOwner *arg0) {
     args.e = 0;
     args.f = -1.0f;
     args.g = 2;
-    lookupHmtTextureByName(ctx->mesh, (u8 *)"a_b", 0, emitA[0], matrix, 0);
-    lookupHmtTextureByName(ctx->mesh, (u8 *)"a_b", 1, emitB[0], matrix, 1);
+    computeAttachPointTransform(ctx->mesh, (u8 *)"a_b", 0, emitA[0], matrix, 0);
+    computeAttachPointTransform(ctx->mesh, (u8 *)"a_b", 1, emitB[0], matrix, 1);
     generatePerpEmitDirectionWithJitter(ctx->obj, emitA[0], 0);
     generatePerpEmitDirectionWithJitter(ctx->obj, emitB[0], 1);
     idA = idB;
@@ -313,8 +313,8 @@ s32 spawnNpcImpactEffectVariant(u8 *arg0) {
     npc = *(u8 **)(arg0 + 4);
     tmpl = *(u8 **)(npc + 0x34);
     if (*(s32 *)(tmpl + 0xC0) == 0) {
-        lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
-        lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
         generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA, 0);
         generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB, 1);
         stateA = tickProgressChannel(*(void **)(npc + 0x38), emitA, 0, &progressA) & 0xFF;
@@ -351,8 +351,8 @@ s32 spawnNpcImpactEffectVariant(u8 *arg0) {
         args.e = 0;
         args.f = -1.0f;
         args.g = 2;
-        lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
-        lookupHmtTextureByName(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
         generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA, 0);
         generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB, 1);
         idA = idB;
@@ -405,7 +405,7 @@ static inline f32 turretSignedYaw(TurretVec3 *v) {
     TurretVec3 cur;
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A5A0.v, v->v) /
+    angle = acosfApprox(vec3Dot(D_mission_overlay_8010A5A0.v, v->v) /
                                  (vec3Length(D_mission_overlay_8010A5A0.v) * vec3Length(v->v))) *
             57.29578f;
     ref = D_mission_overlay_8010A5A0;
@@ -422,7 +422,7 @@ static inline f32 turretSignedYaw(TurretVec3 *v) {
 static inline f32 turretSignedPitch(TurretVec3 *v) {
     f32 angle;
 
-    angle = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010A5A0.v, v->v) /
+    angle = acosfApprox(vec3Dot(D_mission_overlay_8010A5A0.v, v->v) /
                                  (vec3Length(D_mission_overlay_8010A5A0.v) * vec3Length(v->v))) *
             57.29578f;
     if (v->v[1] <= 0.0f) {
@@ -447,8 +447,8 @@ void updateNpcOrientationFromMotion(struct TurretCtx *ctx, f32 dt) {
     f32 result;
 
     saved = ctx->frame.row[1];
-    buildRotationMatrixSlot0(m, ctx->pitch);
-    composeRotationMatrixSlot1(m, ctx->yaw + 180.0f);
+    buildRotationMatrixX(m, ctx->pitch);
+    rotateMat34Y(m, ctx->yaw + 180.0f);
     transformVec3ByMat34(m, saved.v, ctx->frame.m[1]);
     ok = 0;
     if (isPendingChildNpcActive(ctx->obj) == 1) {
@@ -467,15 +467,15 @@ void updateNpcOrientationFromMotion(struct TurretCtx *ctx, f32 dt) {
         } else {
             computeAnchorRelativePositionByDistanceRatio(ctx->frame.m[0], target, 5.0f, rel.v);
         }
-        mat34CrossRowsAndCopyPos(m2, ctx->frame.m, 1.0f);
+        buildMat34FromFrame(m2, ctx->frame.m, 1.0f);
         mat3x3InverseInto(inv, m2);
         transformVec3ByMat34(inv, rel.v, local.v);
         local.v[1] += D_mission_overlay_8010A5B8[ctx->kind] * ctx->scale;
         vec3NormalizeInto(dir.v, local.v);
-        buildRotationMatrixSlot0(m2, ctx->pitch + 180.0f);
-        composeRotationMatrixSlot1(m2, ctx->yaw);
+        buildRotationMatrixX(m2, ctx->pitch + 180.0f);
+        rotateMat34Y(m2, ctx->yaw);
         transformVec3ByMat34(m2, D_mission_overlay_8010A5A0.v, local.v);
-        angle = constMinusSinfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
+        angle = acosfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
         if (angle > 0.001f) {
             big = 0;
             if (angle > 10.0f) {
@@ -493,7 +493,7 @@ void updateNpcOrientationFromMotion(struct TurretCtx *ctx, f32 dt) {
             axis.v[0] = dir.v[0];
             axis.v[2] = dir.v[2];
             angle = turretSignedYaw(&axis);
-            buildRotationMatrixSlot1(m2, -angle + 180.0f);
+            buildRotationMatrixY(m2, -angle + 180.0f);
             transformVec3ByMat34(m2, dir.v, axis.v);
             axis.v[0] = 0.0f;
             ctx->yaw = angle + 180.0f;
@@ -526,27 +526,27 @@ void updateNpcOrientationFromMotion(struct TurretCtx *ctx, f32 dt) {
 void setupNpcModelForState(struct TurretCtx *npc) {
     struct TurretTmpl *tmpl;
 
-    releaseMeshAsset(npc->mesh);
+    releaseMeshInstance(npc->mesh);
     switch (npc->kind) {
         case 2:
-            npc->mesh = walkMeshdef0List("megaturdst");
+            npc->mesh = instantiateHobObjectByName("megaturdst");
             break;
         case 3:
-            npc->mesh = walkMeshdef0List("r_tur_dst");
+            npc->mesh = instantiateHobObjectByName("r_tur_dst");
             break;
         case 4:
-            npc->mesh = walkMeshdef0List("b_ttu_dst");
+            npc->mesh = instantiateHobObjectByName("b_ttu_dst");
             break;
         default:
-            npc->mesh = walkMeshdef0List("i_gtu_hi_dst");
+            npc->mesh = instantiateHobObjectByName("i_gtu_hi_dst");
             break;
     }
     tmpl = npc->tmpl;
-    initVec4TripletFromArgs(npc->mesh->meshdef0[0].mtx, tmpl->scale[0], tmpl->scale[1], tmpl->scale[2]);
-    composeRotationMatrixSlot0(npc->mesh->meshdef0[0].mtx, tmpl->rot[0]);
-    composeRotationMatrixSlot1(npc->mesh->meshdef0[0].mtx, tmpl->rot[1]);
-    composeRotationMatrixSlot2(npc->mesh->meshdef0[0].mtx, tmpl->rot[2]);
-    addVec3At0x24(npc->mesh->meshdef0[0].mtx, npc->frame.m[0][0], npc->frame.m[0][1], npc->frame.m[0][2]);
+    buildScaleMat34(npc->mesh->meshdef0[0].mtx, tmpl->scale[0], tmpl->scale[1], tmpl->scale[2]);
+    rotateMat34X(npc->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+    rotateMat34Y(npc->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+    rotateMat34Z(npc->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+    translateMat34(npc->mesh->meshdef0[0].mtx, npc->frame.m[0][0], npc->frame.m[0][1], npc->frame.m[0][2]);
 }
 
 /* Message 4. */
@@ -589,8 +589,8 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
         u8 los_;                                              \
                                                               \
         saved_ = (ctx)->frame.row[1];                         \
-        buildRotationMatrixSlot0(m_, (ctx)->pitch);           \
-        composeRotationMatrixSlot1(m_, (ctx)->yaw + 180.0f);  \
+        buildRotationMatrixX(m_, (ctx)->pitch);           \
+        rotateMat34Y(m_, (ctx)->yaw + 180.0f);  \
         transformVec3ByMat34(m_, saved_.v, (ctx)->frame.m[1]); \
         los_ = validateActorTargetLOS((ctx)->obj);            \
         (ctx)->frame.row[1] = saved_;                         \
@@ -599,26 +599,26 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 
 
 static inline void turretBoneBegin(Mat4x3 m, struct meshdef0 *bone) {
-    clearVec4QuadStruct(m);
+    setMat34Identity(m);
     if (bone->flags & 1) {
-        addVec3At0x24(m, -bone->somevector0[0], -bone->somevector0[1], -bone->somevector0[2]);
+        translateMat34(m, -bone->somevector0[0], -bone->somevector0[1], -bone->somevector0[2]);
     }
     if (bone->flags & 2) {
         applyScaleToMat3x4(m, bone->somevector1[0], bone->somevector1[1], bone->somevector1[2]);
     }
     if (bone->flags & 4) {
-        composeQuatToMat3x4(m, bone->somequat0);
+        rotateMat34ByQuat(m, bone->somequat0);
     }
 }
 
 static inline void turretBoneEnd(Mat4x3 m, struct meshdef0 *bone) {
     if ((bone->flags & 9) == 9) {
-        addVec3At0x24(m, bone->somevector2[0] + bone->somevector0[0], bone->somevector2[1] + bone->somevector0[1],
+        translateMat34(m, bone->somevector2[0] + bone->somevector0[0], bone->somevector2[1] + bone->somevector0[1],
                       bone->somevector2[2] + bone->somevector0[2]);
     } else if ((bone->flags & 9) == 8) {
-        addVec3At0x24(m, bone->somevector2[0], bone->somevector2[1], bone->somevector2[2]);
+        translateMat34(m, bone->somevector2[0], bone->somevector2[1], bone->somevector2[2]);
     } else if (bone->flags & 1) {
-        addVec3At0x24(m, bone->somevector0[0], bone->somevector0[1], bone->somevector0[2]);
+        translateMat34(m, bone->somevector0[0], bone->somevector0[1], bone->somevector0[2]);
     }
 }
 
@@ -702,19 +702,19 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
             break;
         }
-        ctx->mesh = walkMeshdef0List(name);
+        ctx->mesh = instantiateHobObjectByName(name);
         ctx->frame.m[0][0] = tmpl->pos[0];
         ctx->frame.m[0][1] = tmpl->pos[1];
         ctx->frame.m[0][2] = tmpl->pos[2];
-        composeEulerRotationXYZ(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+        setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
         inv = 1.0f / ctx->mesh->object_entry->afloat;
         ctx->scale = inv * tmpl->scale[0];
-        initVec4TripletFromArgs(ctx->mesh->meshdef0[0].mtx, tmpl->scale[0], tmpl->scale[1], tmpl->scale[2]);
-        composeRotationMatrixSlot0(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
-        composeRotationMatrixSlot1(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
-        composeRotationMatrixSlot2(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
-        addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
+        buildScaleMat34(ctx->mesh->meshdef0[0].mtx, tmpl->scale[0], tmpl->scale[1], tmpl->scale[2]);
+        rotateMat34X(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+        rotateMat34Y(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+        rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+        translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->mesh;
         if (health > 0) {
@@ -729,9 +729,9 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 n1 = "barrel_t";
                 n2 = "barrels";
             }
-            ctx->mat[0] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n0, (s32 *)&ctx->bone[0]);
-            ctx->mat[1] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n1, (s32 *)&ctx->bone[1]);
-            ctx->mat[2] = (struct meshdef0_inner *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, n2, (s32 *)&ctx->bone[2]);
+            ctx->mat[0] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, n0, (s32 *)&ctx->bone[0]);
+            ctx->mat[1] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, n1, (s32 *)&ctx->bone[1]);
+            ctx->mat[2] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, n2, (s32 *)&ctx->bone[2]);
             ctx->slot[2] = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->detail == 1 ? 6 : 8], self);
             if (tmpl->unk90 != 0) {
                 ctx->slot[3] = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->detail == 1 ? 0xD : 0xC], self);
@@ -757,7 +757,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         initActorRenderDescriptorIfUninit(ctx->obj, 0, (struct UnkActorRenderDesc *)ctx->tmpl, 0,
                                           &ctx->tmpl->u6C.objective.args);
         clearPendingAndDestroyChildNpc(&ctx->obj);
-        releaseMeshAsset(ctx->mesh);
+        releaseMeshInstance(ctx->mesh);
         return 1;
     case 3:
         dt = *(f32 *)arg2;
@@ -888,17 +888,17 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             m = ctx->mat[0]->mtx;
             bone = ctx->bone[0];
             turretBoneBegin(m, bone);
-            composeRotationMatrixSlot1(m, ctx->yaw);
+            rotateMat34Y(m, ctx->yaw);
             turretBoneEnd(m, bone);
             m = ctx->mat[1]->mtx;
             bone = ctx->bone[1];
             turretBoneBegin(m, bone);
-            composeRotationMatrixSlot0(m, ctx->pitch);
+            rotateMat34X(m, ctx->pitch);
             turretBoneEnd(m, bone);
             m = ctx->mat[2]->mtx;
             bone = ctx->bone[2];
             turretBoneBegin(m, bone);
-            addVec3At0x24(m, 0.0f, 0.0f, ctx->recoil * 4.0f);
+            translateMat34(m, 0.0f, 0.0f, ctx->recoil * 4.0f);
             turretBoneEnd(m, bone);
         }
         if (ctx->audioActive != 0) {
@@ -906,7 +906,7 @@ s32 npcTurretUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                       (struct Unk3DVec *)ctx->frame.m[3], 100);
             safeLookup3DSoundEntry(mostlyMusyxFlagGatedHelper((struct UnkMusyxGatedObject *)ctx->audio), ctx->soundId);
         }
-        addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
+        submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
         return 1;
     case 5:
         {
@@ -988,7 +988,7 @@ s32 playNpcAmbientEffect(u8 *arg0) {
     u8 state;
 
     npc = *(u8 **)(arg0 + 4);
-    lookupHmtTextureByName(*(void **)(npc + 0x30), D_mission_overlay_800A69A0, 0, emit, 0, 0);
+    computeAttachPointTransform(*(void **)(npc + 0x30), D_mission_overlay_800A69A0, 0, emit, 0, 0);
     generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emit, 0);
     state = tickProgressChannel(*(void **)(npc + 0x38), emit, 0, &progress);
     if (state == 1) {

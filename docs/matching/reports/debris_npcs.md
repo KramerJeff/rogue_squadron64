@@ -30,11 +30,11 @@ orientedNpcHandler (278), dispatchDatSubtypeByRandomIndex (392).
   `#define X X_hdr` around the include, then redeclared them returning f32. **Header fix suggested.**
   (Update: the header now declares `vec3NormalizeInto` as returning f32 and its workaround is removed;
   `normalize_vector` is unchanged.)
-- `findNameTreeEntryIndexByName` is defined in mesh_objects.c as returning u8, but the caller here does a signed `blez` on the result.
+- `findAttachPointByName` is defined in mesh_objects.c as returning u8, but the caller here does a signed `blez` on the result.
   I declared it locally as returning s32.
 - `computeNamedAttachPointTransform` is declared locally as `(void *, s32, s32, s32 *, void *, s32, s32)`. Its first argument
   is a mesh/attach owner pointer.
-- Local declarations of `releaseMeshAsset(void *)`, `walkMeshdef0List` (returns `void *`) and `addNpcToVisibilityBucket(s32, void *, Mat4x3, f32)`
+- Local declarations of `releaseMeshInstance(void *)`, `instantiateHobObjectByName` (returns `void *`) and `submitMeshInstanceIfVisible(s32, void *, Mat4x3, f32)`
   avoid conflicts between uses.
 
 ## Local structs added (all in debris_npcs.c)
@@ -171,7 +171,7 @@ in parallel with the sched1 dump analysis).
 
 - The `u16[]` alias of `D_main_bss_80139870` in `orientedNpcHandler` is gone: the file now declares it once as
   `extern u16 D_main_bss_80139870[]` (explosion texture ids). A `((u16 *)D_main_bss_80139870)[i]` cast at the use does
-  not match (+6 insns): the two `setMaterialFlagByIdInMeshTree` arms are no longer cross-jumped, so the element type
+  not match (+6 insns): the two `remapMeshFaceMaterial` arms are no longer cross-jumped, so the element type
   has to be in the declaration.
 - `walkDatTreeAndVisitChildren`: the `do {} while (0)` around the list push was not needed; removed.
 - Kept, comments present: the `volatile` pair in `npcDebris1Update` and the trailing `.word` padding block.

@@ -102,8 +102,8 @@ a variable assigned on only one path plus a `volatile` pad, which is not usable.
   `decrementTextTextureRefcount(void)` (takes the text element), `buildScaledFormatTextElement(s32 ...)` (first
   argument is a string), `getStructField0xC` (returns the `ui_element_mk2 *` that `insertLookupEntry` takes),
   `accumulateShipThrottleCharge`/`isPlayerShipActive` return `u8` (the caller masks with `andi 0xFF`).
-- Missing prototypes declared locally: `buildPositionAndCallTransformHelper`, `setupCameraMatrices`,
-  `updateAnimatedTextureStreaming`, `strlen` (unsigned compare, so `u32`), `walkMeshdef0List`,
+- Missing prototypes declared locally: `placeOnSplineWithOrientation`, `setupCameraMatrices`,
+  `updateAnimatedTextureStreaming`, `strlen` (unsigned compare, so `u32`), `instantiateHobObjectByName`,
   `allocAndSetupModelInstance`.
 
 ## Original-bug reproduction (2026-12-01)
@@ -213,11 +213,11 @@ the line-finish code that disappears only after register allocation. A dead clam
 set but not its branch, so the read keeps the zero alive, and jump2 deletes the empty branch (and its compare, through
 `delete_computation`) after reload and sched2. The added C is:
 - `i = 0;` right after `c = *p++;` (the loop index, which every later loop resets anyway), and
-- `if (i > nverts) { i = nverts; }` right after `clearStructPair2C30(&mesh->m);`, marked `TODO(revisit)`.
+- `if (i > nverts) { i = nverts; }` right after `resetMeshFrameStamp(&mesh->m);`, marked `TODO(revisit)`.
 
 Because the clamp sits after the line-finish calls, the zero crosses calls and gets s0, the same register `i` already
 has, so there is no new saved register. Other placements found with a separate `u16 n` (`n = 0;` at the char-loop top):
-after `clearStructPair2C30` or just before `if (centered)` match (with `> nverts`, `> 4` or `!= 0`); after `zmemcpy`,
+after `resetMeshFrameStamp` or just before `if (centered)` match (with `> nverts`, `> 4` or `!= 0`); after `zmemcpy`,
 inside the `nverts` block, gives 30. With `i` itself, a clamp before `if (centered)` gives 2, and `> nspaces` gives 29. A
 plain `i = 0;` at the start of the line-finish code (no clamp) is not deleted: cse then drops the centring loop's own
 `i = 0`, `i` lives across the calls and the frame grows by 8 (179).

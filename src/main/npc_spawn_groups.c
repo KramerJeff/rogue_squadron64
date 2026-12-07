@@ -147,7 +147,7 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
         s->f144[0] = s->f144[1] = s->f144[2] = 0.0f;
         s->f150[0] = s->f150[1] = s->f150[2] = 0.0f;
         s->wD8 = s->w78 | 0x40000000;
-        clearStructPair2C30((struct meshdef1 *)&s->wCC);
+        resetMeshFrameStamp((struct meshdef1 *)&s->wCC);
         popNpcSlotFromTail(gNpcCategoryHeads[10], self);
         break;
     case 2:
@@ -176,7 +176,7 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
             if (id != 0xFFFF) {
                 ctx = getNpcContextField8(id);
                 one = 1.0f;
-                mat34CrossRowsAndCopyPos((f32 (*)[3])mtx, (f32 (*)[3])ctx, one);
+                buildMat34FromFrame((f32 (*)[3])mtx, (f32 (*)[3])ctx, one);
                 transformVec3ByMat34((f32 (*)[3])mtx, s->f144, v);
                 v[0] = v[0] - s->f4;
                 s->f4 = s->f4 + v[0];
@@ -223,9 +223,9 @@ s32 randomBurstNpcHandlerVariant(struct D_80130BB8_type *self, u16 arg1, void *a
         computeNpcGroupCentroidAndCull((u8 *)s, s->f12C.f, v, &s->wEC, a2);
         s->f12C.f = 0.0f;
         if (s->wEC != 0) {
-            initVec4TripletFromArgs((f32 (*)[3])s->v9C, 0.25f, 0.25f, 0.25f);
-            setVec3At0x24((f32 (*)[3])s->v9C, s->f4, s->f8, s->fC);
-            if (transformVec3ToNpcLocalWithScale(*(void **)a2, 0, &s->f4, s->w0, 0) & 0xFF) {
+            buildScaleMat34((f32 (*)[3])s->v9C, 0.25f, 0.25f, 0.25f);
+            buildTranslationMat34((f32 (*)[3])s->v9C, s->f4, s->f8, s->fC);
+            if (isSphereInViewFrustum(*(void **)a2, 0, &s->f4, s->w0, 0) & 0xFF) {
                 head = **(BurstNode ***)a2;
                 s->n80.a = head;
                 if (head != NULL) {

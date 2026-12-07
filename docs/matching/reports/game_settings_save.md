@@ -29,7 +29,7 @@ the file's own settings (gcc 2.8.1 `-O2`). Only `fake_func_8006F4AC` is still `I
 ### Local declarations added
 `struct SaveCheatHashView`, `struct IdleCameraArgs` (0x5C; `Mat4x3` at 0x2C), the `D_main_bss_*` externs, and
 prototypes for `sprintf`, `saveLoadDispatcher` (previously implicit), `initSaveData`, `rs_free`,
-`setFrameLevelStateBytes`, `setupCameraMatrices` and a few functions of this file.
+`setClearColor`, `setupCameraMatrices` and a few functions of this file.
 
 ### Header fixes that would help (not made)
 - `include/save.h`: `unkAC` should be `u32`. That would remove `SaveCheatHashView` and the `*(u32 *)` casts

@@ -38,14 +38,14 @@ void computeAngleToTargetFromTransform(Mat4x3 m, Vec3f pos, Vec3f ang) {
     h[2] = c2[2];
     len = vec3Length(h);
     if (len < 0.001f) {
-        d = 90.0f - sinfApprox(-c0[0]) * 57.29578f;
+        d = 90.0f - asinfApprox(-c0[0]) * 57.29578f;
         if ((0.0f < c0[2]) == (0.0f < c2[1])) {
             d = -d;
         }
         ang[2] = d;
         ang[0] = 0.0f;
     } else {
-        d = 90.0f - sinfApprox(h[2] / len) * 57.29578f;
+        d = 90.0f - asinfApprox(h[2] / len) * 57.29578f;
         if (0.0f < c2[0]) {
             d = -d;
         }
@@ -58,7 +58,7 @@ void computeAngleToTargetFromTransform(Mat4x3 m, Vec3f pos, Vec3f ang) {
         if (d >= 1.0f) {
             ang[1] = 0.0f;
         } else {
-            d = 90.0f - sinfApprox(d) * 57.29578f;
+            d = 90.0f - asinfApprox(d) * 57.29578f;
             ang[1] = d;
         }
     }
@@ -76,7 +76,7 @@ void computeAngleToTargetFromTransform(Mat4x3 m, Vec3f pos, Vec3f ang) {
         } else if (d <= -1.0f) {
             ang[2] = 180.0f;
         } else {
-            ang[2] = 90.0f - sinfApprox(d) * 57.29578f;
+            ang[2] = 90.0f - asinfApprox(d) * 57.29578f;
         }
         if (0.0f < c0[1]) {
             ang[2] = -ang[2];

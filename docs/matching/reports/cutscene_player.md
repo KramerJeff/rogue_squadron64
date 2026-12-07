@@ -27,7 +27,7 @@ Compiler: default gcc 2.8.1 -O2 (no override needed).
   evaluates its arguments once). Unlink: write `if (n->parent->child == n)` and not `p = ...; if (p == n)`.
 - First loop: `(flags & 0x80) == 0x80` is folded to `!= 0`. Writing `bits = flags & 0x80; if (bits == 0x80)` keeps
   the target's `li s6,0x80` / `bne` compare.
-- The `transformVec3ToNpcLocalWithScale` scale must go into a local before the call (`scale = ...`). Otherwise the
+- The `isSphereInViewFrustum` scale must go into a local before the call (`scale = ...`). Otherwise the
   entry address comes out as (base, idx) and not (idx, base).
 - The DAT block needs `*(dat = &gCutsceneEntries[i].unk0BC[0x48]) != 0xFF`. Computing the address before the compare
   is what puts the entry pointer in a1 and `addiu a0,a1,260` in the beq delay slot.

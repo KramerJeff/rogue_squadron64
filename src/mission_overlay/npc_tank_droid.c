@@ -65,7 +65,7 @@ s32 npcTickEffectChannelShared(s32 arg0, s32 arg1, s32 arg2) {
     u8 *npc = *(u8 **)(arg0 + 4);
 
     if (arg2 == 0) {
-        lookupHmtTextureByName(*(void **)(npc + 0x30), "a", 0, &mtx, 0, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a", 0, &mtx, 0, 0);
         r = tickProgressChannel(*(void **)(npc + 0x38), &mtx, 0, &prog);
         if (r == 1) {
             fv = ((f32 *)(*(u8 **)(npc + 0x34) + 0xC0))[gMissionDifficulty];
@@ -81,7 +81,7 @@ s32 npcTickEffectChannelShared(s32 arg0, s32 arg1, s32 arg2) {
             play3DSoundEvent(0, (struct Unk3DVecCopy *)npc, (struct Unk3DVecCopy *)(npc + 0x24), 10.0f, 0.3f, 0, 0xD, 0x7D, 0x28);
         }
     } else {
-        lookupHmtTextureByName(*(void **)(npc + 0x30), "b", 0, &mtx, 0, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "b", 0, &mtx, 0, 0);
         fv = ((f32 *)(*(u8 **)(npc + 0x34) + 0xD4))[gMissionDifficulty];
         if (fv != 0.0f) {
             resolveNpcAttachmentPos(*(void **)(npc + 0x38), &mtx, 10.0f, fv);
@@ -115,15 +115,15 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
     r = isPendingChildNpcActive(*(struct UnkPendingChildHolder **)(npc + 0x38));
     if (r == 1 && (los = computeActorAnchorDeltaAfterLOS(*(struct UnkLosActor **)(npc + 0x38))) == r) {
         pos = getObjectMeshTransformOrLocal(*(void **)(npc + 0x38), buf);
-        mat34CrossRowsAndCopyPos(m1, npc, 1.0f);
+        buildMat34FromFrame(m1, npc, 1.0f);
         mat3x3InverseInto(m2, m1);
         transformVec3ByMat34(m2, pos, &dir);
         dir.y -= *(f32 *)(npc + 0x5C);
         vec3NormalizeInto(&tgt, &dir);
-        buildRotationMatrixSlot0(m1, *(f32 *)(npc + 0x58));
-        composeRotationMatrixSlot1((f32 (*)[3])m1, *(f32 *)(npc + 0x54));
+        buildRotationMatrixX(m1, *(f32 *)(npc + 0x58));
+        rotateMat34Y((f32 (*)[3])m1, *(f32 *)(npc + 0x54));
         transformVec3ByMat34(m1, &D_mission_overlay_8010A884, &dir);
-        ang = constMinusSinfApprox(vec3Dot(&dir, &tgt)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(&dir, &tgt)) * 57.29578f;
         if (ang > 0.001f) {
             AimV3 axis;
             f32 q[4];
@@ -146,7 +146,7 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
             axis.x = tgt.x;
             axis.y = 0.0f;
             axis.z = tgt.z;
-            ang = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010A884, &axis) / (vec3Length(&D_mission_overlay_8010A884) * vec3Length(&axis))) * 57.29578f;
+            ang = acosfApprox(vec3Dot(&D_mission_overlay_8010A884, &axis) / (vec3Length(&D_mission_overlay_8010A884) * vec3Length(&axis))) * 57.29578f;
             a.v = D_mission_overlay_8010A884;
             a.v.y = 0.0f;
             b.v = axis;
@@ -155,11 +155,11 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
             if (!(c.v.y >= 0.0f)) {
                 ang = -ang;
             }
-            buildRotationMatrixSlot1(m1, -ang);
+            buildRotationMatrixY(m1, -ang);
             transformVec3ByMat34(m1, &tgt, &axis);
             axis.x = 0.0f;
             *(f32 *)(npc + 0x54) = ang;
-            ang2 = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010A884, &axis) / (vec3Length(&D_mission_overlay_8010A884) * vec3Length(&axis))) * 57.29578f;
+            ang2 = acosfApprox(vec3Dot(&D_mission_overlay_8010A884, &axis) / (vec3Length(&D_mission_overlay_8010A884) * vec3Length(&axis))) * 57.29578f;
             if (!(axis.y <= 0.0f)) {
                 ang2 = -ang2;
             }
@@ -178,10 +178,10 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
         AimV3 tgt2;
         AimV3 dir2;
 
-        buildRotationMatrixSlot0(m, *(f32 *)(npc + 0x58));
-        composeRotationMatrixSlot1((f32 (*)[3])m, *(f32 *)(npc + 0x54));
+        buildRotationMatrixX(m, *(f32 *)(npc + 0x58));
+        rotateMat34Y((f32 (*)[3])m, *(f32 *)(npc + 0x54));
         transformVec3ByMat34(m, &D_mission_overlay_8010A884, &dir2);
-        ang = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010A884, &dir2)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(&D_mission_overlay_8010A884, &dir2)) * 57.29578f;
         if (ang > 0.001f) {
             AimV3 axis;
             f32 q[4];
@@ -203,7 +203,7 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
             axis.x = tgt2.x;
             axis.y = 0.0f;
             axis.z = tgt2.z;
-            ang = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010A884, &axis) / (vec3Length(&D_mission_overlay_8010A884) * vec3Length(&axis))) * 57.29578f;
+            ang = acosfApprox(vec3Dot(&D_mission_overlay_8010A884, &axis) / (vec3Length(&D_mission_overlay_8010A884) * vec3Length(&axis))) * 57.29578f;
             a = D_mission_overlay_8010A884;
             a.y = 0.0f;
             b = axis;
@@ -212,11 +212,11 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
             if (!(c.y >= 0.0f)) {
                 ang = -ang;
             }
-            buildRotationMatrixSlot1(m, -ang);
+            buildRotationMatrixY(m, -ang);
             transformVec3ByMat34(m, &tgt2, &axis);
             axis.x = 0.0f;
             *(f32 *)(npc + 0x54) = ang;
-            ang2 = constMinusSinfApprox(vec3Dot(&D_mission_overlay_8010A884, &axis) / (vec3Length(&D_mission_overlay_8010A884) * vec3Length(&axis))) * 57.29578f;
+            ang2 = acosfApprox(vec3Dot(&D_mission_overlay_8010A884, &axis) / (vec3Length(&D_mission_overlay_8010A884) * vec3Length(&axis))) * 57.29578f;
             if (!(axis.y <= 0.0f)) {
                 ang2 = -ang2;
             }
@@ -241,18 +241,18 @@ typedef struct {
 
 extern u8 gCinematicActive;
 extern u8 D_mission_overlay_8010A880[];
-void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
+void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 /* Matching artifact: these pass-through inlines make each call rebuild the matrix address instead of
    keeping it in a saved register. */
 static __inline__ void tdB0(f32 *m, f32 a) {
-    buildRotationMatrixSlot0(m, a);
+    buildRotationMatrixX(m, a);
 }
 
 static __inline__ void tdC1(f32 *m, f32 a) {
-    composeRotationMatrixSlot1((f32 (*)[3])m, a);
+    rotateMat34Y((f32 (*)[3])m, a);
 }
 
 static __inline__ void tdXf(f32 *m, void *a, void *b) {
@@ -280,20 +280,20 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
         u8 *rec = arg2;
         f32 kk;
         *(u8 **)(n + 0x34) = arg2;
-        *(void **)(n + 0x30) = walkMeshdef0List("tankdroid");
+        *(void **)(n + 0x30) = instantiateHobObjectByName("tankdroid");
         *(u8 **)(*(u8 **)(n + 0x30) + 4) = D_mission_overlay_8010A880;
         *(f32 *)(n + 0) = *(f32 *)(arg2 + 0x10);
         *(f32 *)(n + 4) = *(f32 *)(arg2 + 0x14);
         *(f32 *)(n + 8) = *(f32 *)(arg2 + 0x18);
-        composeEulerRotationXYZ((f32 (*)[3])n, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
+        setFrameFromEulerAngles((f32 (*)[3])n, *(f32 *)(arg2 + 0x1C), *(f32 *)(arg2 + 0x20), *(f32 *)(arg2 + 0x24));
         *(f32 *)(n + 0x24) = *(f32 *)(n + 0x28) = *(f32 *)(n + 0x2C) = 0.0f;
         kk = 1.0f / *(f32 *)(**(u8 ***)(n + 0x30) + 0x34);
         *(f32 *)(n + 0x50) = kk * *(f32 *)(arg2 + 0x28);
-        initVec4TripletFromArgs(*(u8 **)(n + 0x30) + 0x28, kk * *(f32 *)(arg2 + 0x28), kk * *(f32 *)(arg2 + 0x2C), kk * *(f32 *)(arg2 + 0x30));
-        composeRotationMatrixSlot0((f32 (*)[3])(*(u8 **)(n + 0x30) + 0x28), *(f32 *)(arg2 + 0x1C));
-        composeRotationMatrixSlot1((f32 (*)[3])(*(u8 **)(n + 0x30) + 0x28), *(f32 *)(arg2 + 0x20));
-        composeRotationMatrixSlot2((f32 (*)[3])(*(u8 **)(n + 0x30) + 0x28), *(f32 *)(arg2 + 0x24));
-        addVec3At0x24(*(u8 **)(n + 0x30) + 0x28, *(f32 *)(n + 0), *(f32 *)(n + 4), *(f32 *)(n + 8));
+        buildScaleMat34(*(u8 **)(n + 0x30) + 0x28, kk * *(f32 *)(arg2 + 0x28), kk * *(f32 *)(arg2 + 0x2C), kk * *(f32 *)(arg2 + 0x30));
+        rotateMat34X((f32 (*)[3])(*(u8 **)(n + 0x30) + 0x28), *(f32 *)(arg2 + 0x1C));
+        rotateMat34Y((f32 (*)[3])(*(u8 **)(n + 0x30) + 0x28), *(f32 *)(arg2 + 0x20));
+        rotateMat34Z((f32 (*)[3])(*(u8 **)(n + 0x30) + 0x28), *(f32 *)(arg2 + 0x24));
+        translateMat34(*(u8 **)(n + 0x30) + 0x28, *(f32 *)(n + 0), *(f32 *)(n + 4), *(f32 *)(n + 8));
         *(u8 **)(arg0 + 8) = n;
         *(void **)(arg0 + 0xC) = *(void **)(n + 0x30);
         {
@@ -306,8 +306,8 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
             }
             *(u16 *)(n + 0x62) = popNpcSlotFromTail(*(u16 *)(o + b), arg0);
             *(f32 *)(n + 0x5C) = (*(f32 *)(n + 0x50) / 0.075f) * -0.54f;
-            *(void **)(n + 0x3C) = lookupHmtMaterialByName(*(void **)(n + 0x30), "toptrns", (s32 *)(n + 0x44));
-            *(void **)(n + 0x40) = lookupHmtMaterialByName(*(void **)(n + 0x30), "barreltr", (s32 *)(n + 0x48));
+            *(void **)(n + 0x3C) = findMeshInstanceNodeByName(*(void **)(n + 0x30), "toptrns", (s32 *)(n + 0x44));
+            *(void **)(n + 0x40) = findMeshInstanceNodeByName(*(void **)(n + 0x30), "barreltr", (s32 *)(n + 0x48));
             o = 0x12;
             if (*(s32 *)(arg2 + 0xA0) == 1) {
                 o = 0xE;
@@ -353,7 +353,7 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
         }
         initActorRenderDescriptorIfUninit(*(void **)(n + 0x38), getNpcCurrentHealth(*(void **)(n + 0x38)) < 1, *(void **)(n + 0x34), 0, *(u8 **)(n + 0x34) + 0x70);
         clearPendingAndDestroyChildNpc(n + 0x38);
-        releaseMeshAsset(*(void **)(n + 0x30));
+        releaseMeshInstance(*(void **)(n + 0x30));
         return 1;
     case 3:
         dt = *(f32 *)arg2;
@@ -437,56 +437,56 @@ s32 npcTankDroidUpdate(u8 *arg0, u16 action, u8 *arg2) {
         u8 *m;
         d = *(u8 **)(n + 0x44);
         m = *(u8 **)(n + 0x3C) + 0x1C;
-        clearVec4QuadStruct(m);
+        setMat34Identity(m);
         if (((TdDef *)d)->flags & 1) {
-            addVec3At0x24(m, -((TdDef *)d)->f50, -((TdDef *)d)->f54, -((TdDef *)d)->f58);
+            translateMat34(m, -((TdDef *)d)->f50, -((TdDef *)d)->f54, -((TdDef *)d)->f58);
         }
         if (((TdDef *)d)->flags & 2) {
             applyScaleToMat3x4((f32 (*)[3])m, ((TdDef *)d)->w5C, ((TdDef *)d)->w60, ((TdDef *)d)->w64);
         }
         if (((TdDef *)d)->flags & 4) {
-            composeQuatToMat3x4(m, ((TdDef *)d)->q68);
+            rotateMat34ByQuat(m, ((TdDef *)d)->q68);
         }
-        composeRotationMatrixSlot1((f32 (*)[3])m, *(f32 *)(n + 0x54));
+        rotateMat34Y((f32 (*)[3])m, *(f32 *)(n + 0x54));
         {
         u32 fl = ((TdDef *)d)->flags;
         if ((fl & 9) == 9) {
-            addVec3At0x24(m, ((TdDef *)d)->f78 + ((TdDef *)d)->f50, ((TdDef *)d)->f7C + ((TdDef *)d)->f54, ((TdDef *)d)->f80 + ((TdDef *)d)->f58);
+            translateMat34(m, ((TdDef *)d)->f78 + ((TdDef *)d)->f50, ((TdDef *)d)->f7C + ((TdDef *)d)->f54, ((TdDef *)d)->f80 + ((TdDef *)d)->f58);
         } else if ((fl & 9) == 8) {
-            addVec3At0x24(m, ((TdDef *)d)->f78, ((TdDef *)d)->f7C, ((TdDef *)d)->f80);
+            translateMat34(m, ((TdDef *)d)->f78, ((TdDef *)d)->f7C, ((TdDef *)d)->f80);
         } else if (fl & 1) {
-            addVec3At0x24(m, ((TdDef *)d)->f50, ((TdDef *)d)->f54, ((TdDef *)d)->f58);
+            translateMat34(m, ((TdDef *)d)->f50, ((TdDef *)d)->f54, ((TdDef *)d)->f58);
         }
         }
         d = *(u8 **)(n + 0x48);
         m = *(u8 **)(n + 0x40) + 0x1C;
-        clearVec4QuadStruct(m);
+        setMat34Identity(m);
         if (((TdDef *)d)->flags & 1) {
-            addVec3At0x24(m, -((TdDef *)d)->f50, -((TdDef *)d)->f54, -((TdDef *)d)->f58);
+            translateMat34(m, -((TdDef *)d)->f50, -((TdDef *)d)->f54, -((TdDef *)d)->f58);
         }
         if (((TdDef *)d)->flags & 2) {
             applyScaleToMat3x4((f32 (*)[3])m, ((TdDef *)d)->w5C, ((TdDef *)d)->w60, ((TdDef *)d)->w64);
         }
         if (((TdDef *)d)->flags & 4) {
-            composeQuatToMat3x4(m, ((TdDef *)d)->q68);
+            rotateMat34ByQuat(m, ((TdDef *)d)->q68);
         }
-        addVec3At0x24(m, 0.0f, 0.0f, -*(f32 *)(n + 0xFC) * 1.2f);
-        composeRotationMatrixSlot0((f32 (*)[3])m, *(f32 *)(n + 0x58));
+        translateMat34(m, 0.0f, 0.0f, -*(f32 *)(n + 0xFC) * 1.2f);
+        rotateMat34X((f32 (*)[3])m, *(f32 *)(n + 0x58));
         {
         u32 fl = ((TdDef *)d)->flags;
         if ((fl & 9) == 9) {
-            addVec3At0x24(m, ((TdDef *)d)->f78 + ((TdDef *)d)->f50, ((TdDef *)d)->f7C + ((TdDef *)d)->f54, ((TdDef *)d)->f80 + ((TdDef *)d)->f58);
+            translateMat34(m, ((TdDef *)d)->f78 + ((TdDef *)d)->f50, ((TdDef *)d)->f7C + ((TdDef *)d)->f54, ((TdDef *)d)->f80 + ((TdDef *)d)->f58);
         } else if ((fl & 9) == 8) {
-            addVec3At0x24(m, ((TdDef *)d)->f78, ((TdDef *)d)->f7C, ((TdDef *)d)->f80);
+            translateMat34(m, ((TdDef *)d)->f78, ((TdDef *)d)->f7C, ((TdDef *)d)->f80);
         } else if (fl & 1) {
-            addVec3At0x24(m, ((TdDef *)d)->f50, ((TdDef *)d)->f54, ((TdDef *)d)->f58);
+            translateMat34(m, ((TdDef *)d)->f50, ((TdDef *)d)->f54, ((TdDef *)d)->f58);
         }
         }
         if (n[0xF0] != 0) {
             updateActive3DAudioSource(n + 0x68, n, n + 0x24, 0x64);
         }
-        mat34CrossRowsAndCopyPos(*(u8 **)(n + 0x30) + 0x28, n, *(f32 *)(n + 0x50));
-        addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, *(void **)(n + 0x30), n, *(f32 *)(n + 0x4C));
+        buildMat34FromFrame(*(u8 **)(n + 0x30) + 0x28, n, *(f32 *)(n + 0x50));
+        submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg2)->ctx, *(void **)(n + 0x30), n, *(f32 *)(n + 0x4C));
         }
         return 1;
     case 5:

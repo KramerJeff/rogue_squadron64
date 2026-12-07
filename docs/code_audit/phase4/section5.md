@@ -9,7 +9,7 @@ in the repository.
 | Investigator | Items |
 |---|---|
 | [s5threads](#p2a-and-p5c-s5threads) | P2a (`teardownGridLayerWorker`, `shutdownFormatMessageWorker`), P5c (`tickSpeechSubsystem`) |
-| [s5nulls](#p3b-and-p14-s5nulls) | P3b (`commitMeshDrawBatchRefs`), P14 (`spawnChildNpcWithTransform`) |
+| [s5nulls](#p3b-and-p14-s5nulls) | P3b (`applyMeshDLPatches`), P14 (`spawnChildNpcWithTransform`) |
 | [s5cuts](#p6b-s5cuts) | P6b (`cutsceneDispatchSlotsByFlag`) |
 | [s5data](#p9-p12-p13-p15-s5data) | P9, P12, P13, P15 |
 | [s5slots](#p10-stale-npc-slot-ids-with-p8-d2-3-and-p8-d2-5-s5slots) | P10, P8-D2-3, P8-D2-5 |
@@ -70,7 +70,7 @@ flight?
   `boot_threads.c:304`). libultra does not time-slice, so the HUD worker runs only while the main thread is
   blocked. A spin such as `waitForAnyAudioSlot` gives it no time.
 - `bufferArbiterProducerScanWait` blocks the main thread on the RDP-done message for the frame just submitted,
-  then loops on `awaitFrameSyncMesgBlock` until no framebuffer is in state 3 or 4. A buffer goes from 3 to 4 at one
+  then loops on `lockFbArbiter` until no framebuffer is in state 3 or 4. A buffer goes from 3 to 4 at one
   retrace (`viRetraceHandlerThread` swaps it) and from 4 to 5 at the next. So the main thread is blocked for the
   rest of the last frame's RDP work plus at least one full retrace interval (16.7 ms NTSC).
 - The HUD worker's backlog at that point is at most 0x20 requests: 0x20 x 0x820 = 66,560 bytes of uncompressed PI
@@ -264,16 +264,16 @@ manifest coverage), `luiscan.py` (scan of the remaining `asm/nonmatchings` for h
 The HOB inputs are the decompressed streams already extracted by `tools/audit/host/extract_rom_inputs.py` to
 `~/rs64_audit/host/inputs/zz/`.
 
-### P3b: `commitMeshDrawBatchRefs` (`src/main/display_list_builder.c`)
+### P3b: `applyMeshDLPatches` (`src/main/display_list_builder.c`)
 
 **Question.** `renderLitMeshFaceGroup` sets `flags |= 0x10` (when `flags & 8`) but never fills `col[]` (`c[]`) or `e`
-(the refs list): all its `emitAllocatedDLCommand` calls pass 0, so `recordDeferredDrawRefVariant` records nothing,
-and it never calls `reserveAndEmitDLEntry`. If such a mesh reaches `commitMeshDrawBatchRefs` with `0x20` or `0x40`
+(the refs list): all its `openVtxLoad` calls pass 0, so `recordDLPatch` records nothing,
+and it never calls `openColLoad`. If such a mesh reaches `applyMeshDLPatches` with `0x20` or `0x40`
 also set, the tail walks (`dlB->next`, `refs->next`) dereference NULL. Can that happen?
 
-**What reaches `commitMeshDrawBatchRefs`.** Its only caller is `submitGfxFrame`, which walks
-`D_main_bss_8010E090[0 .. D_main_bss_8010DFD4)`. The only writer of that list is `processSceneNode`
-(`D_main_bss_8010E090[D_main_bss_8010DFD4++] = lod;`), and only on the `node->flags & 4` path, with
+**What reaches `applyMeshDLPatches`.** Its only caller is `submitGfxFrame`, which walks
+`gMeshCommitQueue[0 .. gMeshCommitCount)`. The only writer of that list is `processSceneNode`
+(`gMeshCommitQueue[gMeshCommitCount++] = lod;`), and only on the `node->flags & 4` path, with
 `lod = node->lod` (offset 0x08).
 
 **Which nodes have flag 4, and what their `lod` is.** Every meshdef1 with bit 2 of `unk0C` set is an instance
@@ -290,7 +290,7 @@ lacks bit 2: `0x02970008` (sky clouds), `0x09000009` (bridge lights), `0x06C6000
   both the meshdef1 preludes for all four lods and the meshdef0 tree). `unk0C` is **0 in all 867**.
 - Load time: `meshdef1_offset_convert` ORs in `0x100008`; `load_hmt_and_hob`'s `matFlags` is 0 or `0x10000`
   at every caller (the one data-driven caller, `cutscene_player.c:1036`, passes `(flags & 0x20) != 0) << 16`).
-- Later: every `applyFlagsToMeshTreeOrList` / `applyFlagsToMeshdef1List` / `walkListAndUpdateFlagsAt0xC` set
+- Later: every `setMeshInstanceFlags` / `setMeshTreeFlags` / `setMeshdef1ListFlags` set
   mask is one of `0x09010000, 0x10000, 0x20000000, 0x10000000, 0x14800000, 0x40000, 0x60000, 0x470000, 0x9070000,
   0x70000, 0x460008, 0x200000, 0x20, 0x120, 0xA0`; the other ORs are `|= 8`, `|= 0x10000`
   (`npc_cues_emitters.c:1130`), `|= 0x1000000` (`menu_screens.c:2406`), `|= 0x20` (bridge lights). None contains
@@ -308,7 +308,7 @@ particle handler at `explosion_effects.c:1095-1098`, and `cam->unkE8` in `missio
 `unk0C`). The two globals are rewritten to `0x49000000` every time they are set up; nothing else writes `unk0C` of
 any of the four. They reach `renderLitMeshFaceGroup` through the non-lod path of `processSceneNode` and never enter
 the commit list. They also never have bit 3 (`8`), so `renderLitMeshFaceGroup` never takes its
-`node->flags & 8` branch for them and never sets `0x10`; `commitMeshDrawBatchRefs` would return at its first test even
+`node->flags & 8` branch for them and never sets `0x10`; `applyMeshDLPatches` would return at its first test even
 if they were listed.
 
 **On the 0x40 bit.** No setter of bit 6 on a meshdef1 `unk0C` exists in the C or in the remaining assembly (the
@@ -316,7 +316,7 @@ if they were listed.
 HOB meshes (the `0x120`/`0xA0` toggle in `mesh_objects.c` 854-903, the bridge and logo menus) and on the bridge
 light mini-meshes, none of which is drawn by `renderLitMeshFaceGroup`.
 
-**Verdict: Not a problem.** No mesh drawn by `renderLitMeshFaceGroup` can reach `commitMeshDrawBatchRefs`: the commit
+**Verdict: Not a problem.** No mesh drawn by `renderLitMeshFaceGroup` can reach `applyMeshDLPatches`: the commit
 list holds only HOB meshdef1s (lod targets of flag-4 instance nodes), and no HOB meshdef1 ever carries bit 30 (all
 867 shipped records have `unk0C == 0`, and no runtime OR adds it). Independently, the only four bit-30 meshes never
 get bit 3, so they never get `0x10`. The missing `col[]`/`e` lists are never walked. (The `0x10` branch inside
@@ -768,33 +768,33 @@ repository.
 
 #### The question
 
-`lookupHmtTextureByName` (`src/main/mesh_objects.c`) and `computeNamedAttachPointTransform` (same file) search the
+`computeAttachPointTransform` (`src/main/mesh_objects.c`) and `computeNamedAttachPointTransform` (same file) search the
 attach point list of a HOB object (`object_entry->unknown_offsets[2]`, the "unknown offset type 2" block in
 `docs/hob_files/hob_files.md`: 6-byte name, mesh index, count, `count` x 9 floats). If the name is not there they
 return 0 and write nothing. These callers ignore the result, so a missing name would send an unset frame:
 
 | Caller | Call (address of the `jal`) | Model searched | Names |
 |---|---|---|---|
-| `npcAtAtHandleDestruction` (`mission_overlay/npc_at_at.c`), P8-S1-2 | `0x800CCD0C`, `0x800CD080`, `0x800CD0D8` | `actor->unk30 = walkMeshdef0List("atat")` | "sb", "sh" |
-| `spawnDatDrivenAudioVisualEmitters` (`main/textured_effect_npcs.c:601`), P8-S2-6 | `0x8007D408` | `ctx->mesh = walkMeshdef0List("wrld_dvstr")` (`npcWordDevastatorUpdate`) | "shld" |
+| `npcAtAtHandleDestruction` (`mission_overlay/npc_at_at.c`), P8-S1-2 | `0x800CCD0C`, `0x800CD080`, `0x800CD0D8` | `actor->unk30 = instantiateHobObjectByName("atat")` | "sb", "sh" |
+| `spawnDatDrivenAudioVisualEmitters` (`main/textured_effect_npcs.c:601`), P8-S2-6 | `0x8007D408` | `ctx->mesh = instantiateHobObjectByName("wrld_dvstr")` (`npcWordDevastatorUpdate`) | "shld" |
 | `spawnNamedTexturedEmitterNpc` (`textured_effect_npcs.c:696`), P8-S2-6, in game | `0x8007D588` | the same `wrld_dvstr` mesh (`arg0->unk30`) | "01" .. "04" |
 | `spawnNamedTexturedEmitterNpc`, cinematic (`cutscene_player.c:1091`) | same | `gCutsceneEntries[i].unk050` for asset index 14 | "01" .. "04" |
 | `spawnInheritedNpcVariantC` (`main/npc_slots.c`, section 4 row) | `0x8003FA64` | `parent->unk0C` of its two callers, below | see below |
 | `spawnInheritedNpcVariantC` from the AT-AT (`npc_at_at.c:966`, `:968`) | | `self->unk0C = ctx->unk30` = "atat" | "sb", "sh" |
-| `spawnInheritedNpcVariantC` from the power generator `func_main_80077AF0` (`explosion_effects.c:2375`) | | `self->unk0C = ctx->mesh = walkMeshdef0List(tmpl->meshName)` | "cb1" .. "cb8" |
+| `spawnInheritedNpcVariantC` from the power generator `func_main_80077AF0` (`explosion_effects.c:2375`) | | `self->unk0C = ctx->mesh = instantiateHobObjectByName(tmpl->meshName)` | "cb1" .. "cb8" |
 
 #### Which files the lookup can be made against
 
 - **AT-AT.** `setupNpcUpdateFunctions` (`dat_npc_setup.c`) loads `imp_stuff/atat` when `gGameSettings.unk23 != 0`,
   else `imp_stuff/atat_lo`, for every dat item of subtype 0x0F. Dat items of subtype 0x0F exist in levels 3, 6, b
   and i (10 AT-ATs in all). Of the 172 HOB files in the ROM, only these two contain an object named "atat", so
-  `walkMeshdef0List("atat")` can only return one of them. The cutscene table entry 11 (`imp_stuff/atat`) loads the
+  `instantiateHobObjectByName("atat")` can only return one of them. The cutscene table entry 11 (`imp_stuff/atat`) loads the
   same file but does not run `npcAtAtUpdate`.
 - **World Devastator.** Subtype 0x37 loads `imp_stuff/wrld_dvstr` (and `wrld_dvfx`); 3 items, all in level f.
   `wrld_dvstr_HOB` is the only HOB with an object named "wrld_dvstr". The cinematic call fires for cutscene entries
   whose asset index (`unk002`) is 14; `gCutsceneAssetPaths[14]` is `{"imp_stuff/wrld_dvstr", "wrld_dvstr", flags
   0x44}` (dumped from `asm/data/cinematic_overlay/cutscene_player.data.s`, 32 entries). Flag 0x10 is clear, so
-  `unk050 = walkMeshdef0List("wrld_dvstr")`: the same object.
+  `unk050 = instantiateHobObjectByName("wrld_dvstr")`: the same object.
 - **Power generator.** Subtype 0x4A (74) loads `imp_stuff/pwrgen`. One item in the whole game: level d,
   `Power_Transmitter_01`, whose `meshName` (+0x5C) is `"b_pwrtran_hi"`. That object is only in `pwrgen_HOB`.
 

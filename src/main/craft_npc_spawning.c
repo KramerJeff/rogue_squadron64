@@ -120,7 +120,7 @@ struct DebrisVec3 {
 /* Context of updateDestructionDebrisNpc (self->unk04). */
 struct DebrisState {
     Mat4x3 frame;                          /* 0x00: rows position, forward, up, velocity */
-    struct D_main_bss_801394E8_type *mesh; /* 0x30 */
+    struct MeshInstance *mesh; /* 0x30 */
     struct DebrisParams *params;           /* 0x34 */
     f32 radius;                            /* 0x38 */
     u16 slot3C;                            /* 0x3C */
@@ -302,7 +302,7 @@ struct CraftNpcCtx *allocateAndInitCraftNpcContext(f32 a, f32 b, u16 type) {
     ctx->unk84 = ctx->unk7C = ctx->unk88 = 0;
     ctx->unk90 = &ctx->quads[4];
     ctx->unk94 = 0;
-    clearStructPair2C30((struct meshdef1 *)&ctx->unk6C);
+    resetMeshFrameStamp((struct meshdef1 *)&ctx->unk6C);
     ctx->unkC8 = ctx->unkCC = 0;
     ctx->unkD0 = ctx->quads;
     ctx->unkD4 = 4;
@@ -347,12 +347,12 @@ void advanceNpcOnCurvedPath(struct CraftNode **head, void *ref, struct BankingBa
         pos[1] = ctx->unk64;
         pos[2] = ctx->unk68;
     }
-    if (head != NULL && !transformVec3ToNpcLocalWithScale(ref, 0, pos, 1.0f, NULL)) {
+    if (head != NULL && !isSphereInViewFrustum(ref, 0, pos, 1.0f, NULL)) {
         return;
     }
     if (--ctx->unk1C <= 0) {
-        if (D_main_bss_8013A524 != D_main_bss_8013889C) {
-            D_main_bss_8013A524 = D_main_bss_8013889C;
+        if (D_main_bss_8013A524 != gFrameCounter) {
+            D_main_bss_8013A524 = gFrameCounter;
             D_main_bss_8013A520 = 0;
         }
         if (D_main_bss_8013A520 < 3) {
@@ -413,7 +413,7 @@ void advanceNpcOnCurvedPath(struct CraftNode **head, void *ref, struct BankingBa
             q++;
         }
         applyCentripetalBankingToNpcCorners(pos, ctx, path, 0.5f, 0.5f);
-        setVec3At0x24((f32 (*)[3])((u8 *)ctx + 0x3C), pos[0], pos[1], pos[2]);
+        buildTranslationMat34((f32 (*)[3])((u8 *)ctx + 0x3C), pos[0], pos[1], pos[2]);
     }
     if (head != NULL) {
         next = *head;
@@ -640,11 +640,11 @@ u8 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *st
     f32 scale;
     char *name;
     f32 sx, sy, sz;
-    struct D_main_bss_801394E8_type *mesh;
+    struct MeshInstance *mesh;
     f32 (*mtx)[3];
 
     scale = state->mesh->object_entry->afloat;
-    releaseMeshAsset(state->mesh);
+    releaseMeshInstance(state->mesh);
     switch (state->params->variant) {
         default:
             name = state->params->name;
@@ -666,7 +666,7 @@ u8 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *st
             return 0;
     }
     self->unk0C = 0;
-    mesh = walkMeshdef0List(name);
+    mesh = instantiateHobObjectByName(name);
     state->mesh = mesh;
     mtx = mesh->meshdef0[0].mtx;
     if (state->params->scaleOverride[0] != 0.0f) {
@@ -684,11 +684,11 @@ u8 attachDebrisModelVariant(struct D_80130BB8_type *self, struct DebrisState *st
     } else {
         sz = state->params->scale[2] * scale;
     }
-    initVec4TripletFromArgs(mtx, sx, sy, sz);
-    composeRotationMatrixSlot0(state->mesh->meshdef0[0].mtx, state->params->rot[0]);
-    composeRotationMatrixSlot1(state->mesh->meshdef0[0].mtx, state->params->rot[1]);
-    composeRotationMatrixSlot2(state->mesh->meshdef0[0].mtx, state->params->rot[2]);
-    addVec3At0x24(state->mesh->meshdef0[0].mtx, state->frame[0][0], state->frame[0][1], state->frame[0][2]);
+    buildScaleMat34(mtx, sx, sy, sz);
+    rotateMat34X(state->mesh->meshdef0[0].mtx, state->params->rot[0]);
+    rotateMat34Y(state->mesh->meshdef0[0].mtx, state->params->rot[1]);
+    rotateMat34Z(state->mesh->meshdef0[0].mtx, state->params->rot[2]);
+    translateMat34(state->mesh->meshdef0[0].mtx, state->frame[0][0], state->frame[0][1], state->frame[0][2]);
     popNpcSlotFromTail(gNpcCategoryHeads[10], self);
     return 1;
 }
@@ -731,21 +731,21 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
             ctx->frame[0][0] = arg->tmpl.pos[0];
             ctx->frame[0][1] = arg->tmpl.pos[1];
             ctx->frame[0][2] = arg->tmpl.pos[2];
-            composeEulerRotationXYZ(ctx->frame, arg->tmpl.rot[0], arg->tmpl.rot[1], arg->tmpl.rot[2]);
+            setFrameFromEulerAngles(ctx->frame, arg->tmpl.rot[0], arg->tmpl.rot[1], arg->tmpl.rot[2]);
             ctx->outOfRange = 0;
             ctx->destroyed = 0;
             ctx->frame[3][0] = ctx->frame[3][1] = ctx->frame[3][2] = 0.0f;
-            ctx->mesh = walkMeshdef0List(arg->tmpl.name);
+            ctx->mesh = instantiateHobObjectByName(arg->tmpl.name);
             if (ctx->params->scale[1] > ctx->params->scale[0]) {
                 if (ctx->params->scale[2] < ctx->params->scale[1]) {
-                    ctx->mesh->unk08 |= 0x400;
+                    ctx->mesh->flags |= 0x400;
                     s = ctx->params->scale[1];
                 } else {
-                    ctx->mesh->unk08 |= 0x800;
+                    ctx->mesh->flags |= 0x800;
                     s = ctx->params->scale[2];
                 }
             } else if (ctx->params->scale[0] < ctx->params->scale[2]) {
-                ctx->mesh->unk08 |= 0x800;
+                ctx->mesh->flags |= 0x800;
                 s = ctx->params->scale[2];
             } else {
                 s = ctx->params->scale[0];
@@ -757,7 +757,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                 r = *(gMissionDifficulty + ctx->params->u6C.health) <= 0;
             }
             if (r == 0) {
-                mat34CrossRowsAndCopyPosPtr(ctx->mesh->meshdef0[0].mtx, ctx->frame, arg->tmpl.scale);
+                buildMat34FromFrameScaled3(ctx->mesh->meshdef0[0].mtx, ctx->frame, arg->tmpl.scale);
                 ctx->slot40 = popNpcSlotFromTail(gNpcCategoryHeads[arg->tmpl.unk88 == 1 ? 6 : 8], self);
                 if (arg->tmpl.unkA4 == 0) {
                     ctx->slot3E = popNpcSlotFromTail(
@@ -773,7 +773,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                 }
                 ctx->slot3C = popNpcSlotFromTail(D_main_bss_8013957C, self);
                 self->unk0C = (u32)ctx->mesh;
-                ctx->mesh->unk08 |= 0x20;
+                ctx->mesh->flags |= 0x20;
             } else {
                 attachDebrisModelVariant(self, ctx);
             }
@@ -788,7 +788,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
         }
         walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
         if (ctx->mesh != NULL) {
-            releaseMeshAsset(ctx->mesh);
+            releaseMeshInstance(ctx->mesh);
         }
         return 1;
     case 3:
@@ -803,7 +803,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
         }
         return 1;
     case 4:
-        ctx->visible = addNpcToVisibilityBucket(arg->render, ctx->mesh, ctx->frame[0], ctx->radius);
+        ctx->visible = submitMeshInstanceIfVisible(arg->render, ctx->mesh, ctx->frame[0], ctx->radius);
         if (ctx->visible != 0 && ctx->dat.unk00 != 0xFF) {
             walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, (void *)arg);
         }

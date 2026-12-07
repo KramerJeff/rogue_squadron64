@@ -54,19 +54,19 @@ about 15 minutes together.
   definition indexes from).
 - Casts only at calls whose prototypes use another file's struct for the same object: `(struct Unk3DAudioNode *)`,
   `(struct Unk3DAudioSource *)`, `(struct UnkMusyxGatedObject *)` on `&h->node`; `(struct Unk3DVecCopy *)` /
-  `(struct Unk3DVec *)` on the aim matrix; `(struct D_main_bss_801394E8_type *)ctx->unk0C` and
+  `(struct Unk3DVec *)` on the aim matrix; `(struct MeshInstance *)ctx->unk0C` and
   `*(struct HudVec3 *)ctx->unk08` on the NPC context (as npc_cues_emitters/guided_effect_npcs/player_awing do).
 
 ### Header workaround (NEEDS ORCHESTRATOR)
 - `mission_overlay/player_xwing.h` declares `u8 tickHudInstanceTargetingAndSpawns(s32, f32, void *, void *, u8, void *,
-  s32); /* still asm */`. The definition is `(u8 idx, f32 dt, f32 *aim, struct D_main_bss_801394E8_type *model,
+  s32); /* still asm */`. The definition is `(u8 idx, f32 dt, f32 *aim, struct MeshInstance *model,
   u8 fire, u16 *outTarget, u16 key)` (target: `andi a0,0xFF`, `lhu 0x82(sp)`). The file includes player_xwing.h under
   `#define tickHudInstanceTargetingAndSpawns tickHudInstanceTargetingAndSpawns_hdr`. Fix: move the prototype into
   `mission_overlay/hud_targeting.h` with the real types (callers in player_snow_speeder/player_xwing/player_awing/player_ywing/player_vwing/player_falcon/player_tie_interceptor/
   player_t16/player_naboo_starfighter pass constants for idx, so their code should not change; check each with check_func), then drop the
   `#define` here.
 - `dispatchHudInstanceWeaponEffect` is declared locally in eight callers with two different parameter lists. The
-  definition is `(u8 idx, u16 owner, f32 *aim, struct D_main_bss_801394E8_type *model, s32 weapon, s32 side,
+  definition is `(u8 idx, u16 owner, f32 *aim, struct MeshInstance *model, s32 weapon, s32 side,
   u16 target)`; it belongs in `mission_overlay/hud_targeting.h`.
 - `hud.h` `hud_struct`: retype 0x008/0x020/0x208/0x20C/0x214/0x218/0x21C as above; then `struct HudInstance` and the
   two `HudInstance` casts here can go, and `getActiveHudInstanceTargetPosition`'s `UnkHudVec3Words` cast too.

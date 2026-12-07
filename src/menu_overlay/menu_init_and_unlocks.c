@@ -290,7 +290,7 @@ s32 runResultsTextScreenLoop(u8 mode, char *title) {
     char *b;
 
     sel = last = 0;
-    clearVec4QuadStruct(D_menu_overlay_800CD438);
+    setMat34Identity(D_menu_overlay_800CD438);
     switch (mode) {
     case 1:
         last = 0x12;
@@ -515,14 +515,14 @@ f32 advanceWrappingPhaseAccumulator(void) {
     f32 var_fs0;
 
     timeSnapshotFiller(&sp10);
-    var_fs0 = sp10.unk20;
-    D_main_bss_8013889C += 1;
-    temp_fv0 = floatModulo(var_fs0, sp10.unk1C);
+    var_fs0 = sp10.frameDeltaSec;
+    gFrameCounter += 1;
+    temp_fv0 = floatModulo(var_fs0, sp10.viPeriodSec);
     if (temp_fv0 > 0.0f) {
-        if ((temp_fv0 / sp10.unk1C) < 0.5f) {
+        if ((temp_fv0 / sp10.viPeriodSec) < 0.5f) {
             var_fs0 -= temp_fv0;
         } else {
-            var_fs0 = (var_fs0 + sp10.unk1C) - temp_fv0;
+            var_fs0 = (var_fs0 + sp10.viPeriodSec) - temp_fv0;
         }
     }
     if (var_fs0 <= 0.0f) {

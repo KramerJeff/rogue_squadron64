@@ -15,12 +15,12 @@
 #include "main/texture_loader.h"
 #include "main/asset_subchunk_loading.h"
 #include "main/text_files.h"
-#define findCharEntryAltValueByKey findCharEntryAltValueByKey_hdr
+#define getGlyphTextureIdA findCharEntryAltValueByKey_hdr
 #include "main/font_and_player_anim.h"
-#undef findCharEntryAltValueByKey
+#undef getGlyphTextureIdA
 /* AUDIT (C20): the header prototype (u16, u8) adds masking the original call does not have, so the calls
    use this int form, which is what an unprototyped call passes. */
-s32 findCharEntryAltValueByKey(s32, s32);
+s32 getGlyphTextureIdA(s32, s32);
 #include "main/controller_si_polling.h"
 #include "main/controller_input.h"
 #include "main/video_scheduler.h"
@@ -252,7 +252,7 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     D_menu_overlay_800CDCE0 = playSongById(3, 5, findAudioChannelById(5), 0);
     D_menu_overlay_800CDCE4 = bsearchFactor5TableByU16Key(0x2B, 0x3C, 0x40);
     D_menu_overlay_800CDAC8 = arg0;
-    D_main_bss_8013889C = 0;
+    gFrameCounter = 0;
     gBridgeRenderCtxFull.lights = D_menu_overlay_800CDB20;
     gBridgeRenderCtxFull.unk10 = 0x200;
     gBridgeRenderCtxFull.unk14 = 0x154;
@@ -264,10 +264,10 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     gBridgeRenderCtxFull.unk20 = 45.0f;
     gBridgeRenderCtxFull.unk24 = 0.1171875f;
     gBridgeRenderCtxFull.unk28 = 97.65625f;
-    clearVec4QuadStruct(gBridgeRenderCtxFull.unk2C);
-    setRenderStateFlagByteOne(1);
-    setRenderStateFlagByteTwo(1);
-    setRenderStateFlagByteThree(0);
+    setMat34Identity(gBridgeRenderCtxFull.unk2C);
+    setClearEnabled(1);
+    setClearDepth(1);
+    setClearColorEnabled(0);
     D_menu_overlay_800CDCDC = allocateSlotTable(0x40);
     for (i = 0; i < 4; i++) {
         light = &D_menu_overlay_800CDB20[i];
@@ -319,39 +319,39 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     gBridgeScenes[1].name = "-console";
     gBridgeScenes[2].name = "-steps";
     gBridgeScenes[3].name = "-lights";
-    initNpcBookkeepingTables();
+    initMeshObjectTables();
     load_hmt_and_hob("frontend/bridge/bridge", NULL, 0, 0);
     for (i = 0; i < 4; i++) {
         scene = &gBridgeScenes[i];
-        scene->mesh = (struct MeshListObj *)walkMeshdef0List((u8 *)extractTextBeforeFmtChar(scene->name));
-        clearVec4QuadStruct((void *) ((u8 *) scene->mesh + 0x28));
-        applyFlagsToMeshTreeOrList(scene->mesh, NULL, 0x14800000, 0);
+        scene->mesh = (struct MeshListObj *)instantiateHobObjectByName((u8 *)extractTextBeforeFmtChar(scene->name));
+        setMat34Identity((void *) ((u8 *) scene->mesh + 0x28));
+        setMeshInstanceFlags(scene->mesh, NULL, 0x14800000, 0);
         dat = getDatItemByName(bridgeDatFilePointer, scene->name + 1);
         scene->dat = dat;
         scene->pos = dat->pos;
         scene->unk18 = dat->unk1C;
         scene->unk1C = dat->unk28;
     }
-    applyFlagsToMeshTreeOrList(gBridgeScenes[0].mesh, NULL, 0x40000, 0);
-    loadFontAsset(0);
-    loadCharTextureSet((u32) D_menu_overlay_800CDCDC, 0, 10, 0x80);
-    loadCharTextureSet((u32) D_menu_overlay_800CDCDC, 2, 2, 0x80);
-    loadCharTextureSet((u32) D_menu_overlay_800CDCDC, 6, 1, 0x200);
-    setMenuOverlayHeaderState(2, 0x200, 0);
-    resetPlayerSlotAllChannels(0, 10);
-    resetPlayerSlotAllChannels(2, 10);
-    resetPlayerSlotAllChannels(6, 20);
-    setPlayerSlotEntryRGB(0, 0, &bridgeWhiteColor);
-    setPlayerSlotEntryRGB(0, 1, &bridgeWhiteColor);
-    setPlayerSlotEntryRGB(0, 2, &bridgeYellowColor);
-    setPlayerSlotEntryRGB(0, 3, &bridgeYellowColor);
+    setMeshInstanceFlags(gBridgeScenes[0].mesh, NULL, 0x40000, 0);
+    loadFontIcons(0);
+    loadFont((u32) D_menu_overlay_800CDCDC, 0, 10, 0x80);
+    loadFont((u32) D_menu_overlay_800CDCDC, 2, 2, 0x80);
+    loadFont((u32) D_menu_overlay_800CDCDC, 6, 1, 0x200);
+    setTextLayout(2, 0x200, 0);
+    insertFontTextElements(0, 10);
+    insertFontTextElements(2, 10);
+    insertFontTextElements(6, 20);
+    setFontTextColor(0, 0, &bridgeWhiteColor);
+    setFontTextColor(0, 1, &bridgeWhiteColor);
+    setFontTextColor(0, 2, &bridgeYellowColor);
+    setFontTextColor(0, 3, &bridgeYellowColor);
     ((void (*)(u8, u8)) printLevelSelectWeaponText)(0, 0);
-    D_menu_overlay_800CDFA4 = startPlayerSlotAnimationChannelExt(0, getGameOrFrontText(bridgeMenuDesiredLevel), 0x10, 0, -0x100, 0x75);
-    D_menu_overlay_800CDFA8 = startPlayerSlotAnimationChannelExt(0, getGameOrFrontText(0x39), 0x10, 2, -0x100, -0xA3);
-    setPlayerSlotEntryRGB(2, 0, &bridgeWhiteColor);
-    setPlayerSlotAnimationFlag(2, getGameOrFrontText(0x36), 0, -0x100, 0x97);
-    setPlayerSlotEntryRGB(6, 0, &bridgeGreenColor);
-    D_menu_overlay_800CDFAC = initPlayerSlotAnimationChannelFull(6, 0x3C, 0, -0x94, -0x5F, 0x96, 1.35f);
+    D_menu_overlay_800CDFA4 = createTextCrossFade(0, getGameOrFrontText(bridgeMenuDesiredLevel), 0x10, 0, -0x100, 0x75);
+    D_menu_overlay_800CDFA8 = createTextCrossFade(0, getGameOrFrontText(0x39), 0x10, 2, -0x100, -0xA3);
+    setFontTextColor(2, 0, &bridgeWhiteColor);
+    setFontText(2, getGameOrFrontText(0x36), 0, -0x100, 0x97);
+    setFontTextColor(6, 0, &bridgeGreenColor);
+    D_menu_overlay_800CDFAC = createTypewriterText(6, 0x3C, 0, -0x94, -0x5F, 0x96, 1.35f);
     sprintf(buf, "level%d", bridgeMenuDesiredLevel);
     D_menu_overlay_800CDD70 = buildScaledFormatTextElement(buf, 2, 0x40, 0x14, 4, gMainLoopWorkerId);
     elem = getStructField0xC(D_menu_overlay_800CDD70);
@@ -394,8 +394,8 @@ s32 tickCraftSelectScreen(void) {
     handleCraftSelectInput();
     tickMenuTransitionState();
     tickTimedScreenFadeFloat(bridgeRotationVelocityMultiplier);
-    advancePlayerAnimationPhase(D_menu_overlay_800CDFA4, D_menu_overlay_800CDAFC, bridgeRotationVelocityMultiplier);
-    advancePlayerAnimationPhase(D_menu_overlay_800CDFA8, D_menu_overlay_800CDAFC, bridgeRotationVelocityMultiplier);
+    updateTextCrossFade(D_menu_overlay_800CDFA4, D_menu_overlay_800CDAFC, bridgeRotationVelocityMultiplier);
+    updateTextCrossFade(D_menu_overlay_800CDFA8, D_menu_overlay_800CDAFC, bridgeRotationVelocityMultiplier);
     D_menu_overlay_800CE6A4 += D_menu_overlay_800CE6A8 * bridgeRotationVelocityMultiplier;
     if (D_menu_overlay_800CE6A4 > 1.0f) {
         D_menu_overlay_800CE6A4 = 1.0f;
@@ -404,7 +404,7 @@ s32 tickCraftSelectScreen(void) {
         D_menu_overlay_800CE6A4 = 0.0f;
     }
     applyPlayerSlotAnimChannelKeyframe(bridgeMenuDesiredLevel, bridgeMenuPreviousLevel, D_menu_overlay_800CE6A4);
-    activateAnimationKeyframe(2, 0, (u32) (D_menu_overlay_800CDAFC * 255.0f));
+    setFontTextAlpha(2, 0, (u32) (D_menu_overlay_800CDAFC * 255.0f));
     runScriptedCraftCinematicEvent(bridgeRotationVelocityMultiplier);
     gBridgeRenderCtx.head = NULL;
     spawnOrientedEffectWithEasedSpin();
@@ -517,11 +517,11 @@ void handleCraftSelectInput(void) {
             if (D_menu_overlay_800CDB00 == 1.0f) {
                 if (D_menu_overlay_800CDAB8 == 1) {
                     D_menu_overlay_800CDB20[2].next = NULL;
-                    applyFlagsToMeshTreeOrList(gBridgeScenes[2].mesh, NULL, 0x20000000, 0);
-                    applyFlagsToMeshTreeOrList(gBridgeScenes[3].mesh, NULL, 0x20000000, 0);
-                    releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[2].mesh);
-                    releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[3].mesh);
-                    requestViFeatureChange(1);
+                    setMeshInstanceFlags(gBridgeScenes[2].mesh, NULL, 0x20000000, 0);
+                    setMeshInstanceFlags(gBridgeScenes[3].mesh, NULL, 0x20000000, 0);
+                    releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[2].mesh);
+                    releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[3].mesh);
+                    requestViFlagsSet(1);
                     D_menu_overlay_800CDAB8 = 0;
                 }
                 D_menu_overlay_800CDB00 = 0.0f;
@@ -535,15 +535,15 @@ void handleCraftSelectInput(void) {
         ((getControllerNewButtonsPressed(D_menu_overlay_800CDAC8) & 0xF) || D_menu_overlay_800CDABD != 0)) {
         D_menu_overlay_800CDABD = 0;
         if (D_menu_overlay_800CDABB == 0) {
-            if (isStructUninitialized(D_menu_overlay_800CDFAC)) {
+            if (isTypewriterIdle(D_menu_overlay_800CDFAC)) {
                 D_menu_overlay_800CDABB = 1;
-                setMenuOverlayHeaderState(5, 0, 0x128);
-                startPlayerSlotAnimationChannelFlagged(D_menu_overlay_800CDFAC, getGameOrFrontText(bridgeMenuDesiredLevel + 0x21), 8);
-                setMenuOverlayHeaderState(2, 0x200, 0);
+                setTextLayout(5, 0, 0x128);
+                startTypewriterText(D_menu_overlay_800CDFAC, getGameOrFrontText(bridgeMenuDesiredLevel + 0x21), 8);
+                setTextLayout(2, 0x200, 0);
                 D_menu_overlay_800CDAC0 = -1;
             }
         } else {
-            markStructInitializedOnce(D_menu_overlay_800CDFAC);
+            startTypewriterScroll(D_menu_overlay_800CDFAC);
             if (D_menu_overlay_800CC700 != -1) {
                 stopVoiceByHandleLocked(D_menu_overlay_800CC700);
                 D_menu_overlay_800CC700 = -1;
@@ -597,13 +597,13 @@ void handleCraftSelectInput(void) {
             levelChanged:
                 if (bridgeMenuPreviousLevel != bridgeMenuDesiredLevel) {
                     bsearchFactor5TableByU16Key(0x17, 0x64, 0x40);
-                    startPlayerSlotAnimationChannel(D_menu_overlay_800CDFA4, getGameOrFrontText(bridgeMenuDesiredLevel));
+                    crossFadeToText(D_menu_overlay_800CDFA4, getGameOrFrontText(bridgeMenuDesiredLevel));
                     if (D_menu_overlay_800CDFB0 != NULL) {
                         setVoiceLineLoopFlag(D_menu_overlay_800CDFB0);
                     }
                     D_menu_overlay_800CDB0C = 1.0f;
                     if (D_menu_overlay_800CDABB) {
-                        markStructInitializedOnce(D_menu_overlay_800CDFAC);
+                        startTypewriterScroll(D_menu_overlay_800CDFAC);
                         if (D_menu_overlay_800CC700 != -1) {
                             stopVoiceByHandleLocked(D_menu_overlay_800CC700);
                             D_menu_overlay_800CC700 = -1;
@@ -622,9 +622,9 @@ void handleCraftSelectInput(void) {
                 goto levelChanged;
             } else {
                 if ((getControllerNewButtonsPressed(D_menu_overlay_800CDAC8) & 0x9000) &&
-                    !isAnimInstanceActive(D_menu_overlay_800CDFA8) && bridgeTransitionState == 0) {
+                    !isTextCrossFadeActive(D_menu_overlay_800CDFA8) && bridgeTransitionState == 0) {
                     if (D_menu_overlay_800CDABB) {
-                        markStructInitializedOnce(D_menu_overlay_800CDFAC);
+                        startTypewriterScroll(D_menu_overlay_800CDFAC);
                         if (D_menu_overlay_800CC700 != -1) {
                             stopVoiceByHandleLocked(D_menu_overlay_800CC700);
                             D_menu_overlay_800CC700 = -1;
@@ -633,7 +633,7 @@ void handleCraftSelectInput(void) {
                         D_menu_overlay_800CDABC = 1;
                     }
                     bsearchFactor5TableByU16Key(0x18, 0x5F, 0x40);
-                    startPlayerSlotAnimationChannel(D_menu_overlay_800CDFA8, getGameOrFrontText(0x3A));
+                    crossFadeToText(D_menu_overlay_800CDFA8, getGameOrFrontText(0x3A));
                     ((void (*)(u8, u8)) printLevelSelectWeaponText)(bridgeMenuDesiredLevel, 0);
                     bridgeMenuState = 3;
                     D_menu_overlay_800CDAC7 = 1;
@@ -644,9 +644,9 @@ void handleCraftSelectInput(void) {
             break;
         case 3:
             if ((getControllerNewButtonsPressed(D_menu_overlay_800CDAC8) & 0x9000) &&
-                !isAnimInstanceActive(D_menu_overlay_800CDFA8) && D_menu_overlay_800CDAB9 == 0) {
+                !isTextCrossFadeActive(D_menu_overlay_800CDFA8) && D_menu_overlay_800CDAB9 == 0) {
                 if (D_menu_overlay_800CDABB) {
-                    markStructInitializedOnce(D_menu_overlay_800CDFAC);
+                    startTypewriterScroll(D_menu_overlay_800CDFAC);
                     if (D_menu_overlay_800CC700 != -1) {
                         stopVoiceByHandleLocked(D_menu_overlay_800CC700);
                         D_menu_overlay_800CC700 = -1;
@@ -666,11 +666,11 @@ void handleCraftSelectInput(void) {
         case 4:
             break;
     }
-    clearVec4QuadStruct(mtx);
-    composeRotationMatrixSlot0(mtx, D_menu_overlay_800CDADC);
-    addVec3At0x24(mtx, 0.0f, D_menu_overlay_800CDAD4,
+    setMat34Identity(mtx);
+    rotateMat34X(mtx, D_menu_overlay_800CDADC);
+    translateMat34(mtx, 0.0f, D_menu_overlay_800CDAD4,
                   D_menu_overlay_800CDAD8 + sinf(D_menu_overlay_800CDB14 / 10.0f) * D_menu_overlay_800CDAEC * 0.1f + 0.2f);
-    composeRotationMatrixSlot1(mtx, bridgeRotationAngle);
+    rotateMat34Y(mtx, bridgeRotationAngle);
     mat3x3InverseInto(gBridgeRenderCtxFull.unk2C, mtx);
 }
 
@@ -703,21 +703,21 @@ void spawnOrientedEffectWithEasedSpin(void) {
     u32 pbase;
     f32 *src;
 
-    initVec4TripletFromArgs(bridgeBlueLightHobs[0].mini_meshdef0.mtx, quadraticEaseInOut(D_menu_overlay_800CDAF0) * 11.0f + 1.0f, 4.0f, 8.0f);
-    composeRotationMatrixSlot1(bridgeBlueLightHobs[0].mini_meshdef0.mtx, bridgeRotationAngle);
-    addVec3At0x24(bridgeBlueLightHobs[0].mini_meshdef0.mtx, 0.0f, 5.8f, 0.0f);
+    buildScaleMat34(bridgeBlueLightHobs[0].mini_meshdef0.mtx, quadraticEaseInOut(D_menu_overlay_800CDAF0) * 11.0f + 1.0f, 4.0f, 8.0f);
+    rotateMat34Y(bridgeBlueLightHobs[0].mini_meshdef0.mtx, bridgeRotationAngle);
+    translateMat34(bridgeBlueLightHobs[0].mini_meshdef0.mtx, 0.0f, 5.8f, 0.0f);
     bridgeBlueLightHobs[0].face.vertex_colors[2].a = (u32) (sinf(D_menu_overlay_800CDB18 * 0.125f) * 100.0f + 155.0f);
-    bridgeBlueLightHobs[0].mini_meshdef1.unk0C |= 0x20;
+    bridgeBlueLightHobs[0].mini_meshdef1.flags |= 0x20;
     HOB_LIST_PUSH(&bridgeBlueLightHobs[0]);
 
     for (i = 1; i < 4; i++) {
-        initVec4TripletFromArgs(bridgeBlueLightHobs[i].mini_meshdef0.mtx, 0.2f,
+        buildScaleMat34(bridgeBlueLightHobs[i].mini_meshdef0.mtx, 0.2f,
                                 (1.0f - D_menu_overlay_800CDAF0) * 4.0f + 2.5f + (rand() & 0x1F) / 64.0f, 8.0f);
-        composeRotationMatrixSlot2(bridgeBlueLightHobs[i].mini_meshdef0.mtx,
+        rotateMat34Z(bridgeBlueLightHobs[i].mini_meshdef0.mtx,
                                    ((D_menu_overlay_800CDAF0 * 0.9f + 0.1f) * ((rand() & 0x7F) - 0x40)) / 1.3f);
-        composeRotationMatrixSlot1(bridgeBlueLightHobs[i].mini_meshdef0.mtx, bridgeRotationAngle);
-        addVec3At0x24(bridgeBlueLightHobs[i].mini_meshdef0.mtx, 0.0f, 5.8f, 0.0f);
-        bridgeBlueLightHobs[i].mini_meshdef1.unk0C |= 0x20;
+        rotateMat34Y(bridgeBlueLightHobs[i].mini_meshdef0.mtx, bridgeRotationAngle);
+        translateMat34(bridgeBlueLightHobs[i].mini_meshdef0.mtx, 0.0f, 5.8f, 0.0f);
+        bridgeBlueLightHobs[i].mini_meshdef1.flags |= 0x20;
         HOB_LIST_PUSH(&bridgeBlueLightHobs[i]);
     }
 
@@ -725,19 +725,19 @@ void spawnOrientedEffectWithEasedSpin(void) {
      * (positions[i - 4] does not match). It is kept as an integer address so that no pointer outside the
      * array is ever formed; the pointer made from it is always &positions[i - 4]. Assumes 32-bit pointers. */
     for (i = 4, pbase = (u32) positions - 4 * sizeof(Vec3f); i < 7; i++) {
-        initVec4TripletFromArgs(bridgeBlueLightHobs[i].mini_meshdef0.mtx, D_menu_overlay_800CDAF0 * 8.0f + 0.1f,
+        buildScaleMat34(bridgeBlueLightHobs[i].mini_meshdef0.mtx, D_menu_overlay_800CDAF0 * 8.0f + 0.1f,
                                 D_menu_overlay_800CDAF0 * 8.0f + 0.1f, D_menu_overlay_800CDAF0 * 8.0f + 0.1f);
-        composeRotationMatrixSlot1(bridgeBlueLightHobs[i].mini_meshdef0.mtx, angles[i - 4]);
+        rotateMat34Y(bridgeBlueLightHobs[i].mini_meshdef0.mtx, angles[i - 4]);
         src = (f32 *) (pbase + i * sizeof(Vec3f));
         dir[0] = -src[0];
         dir[1] = -src[1];
         dir[2] = -src[2];
         vec3Cross(axis, dir, up);
         quatFromAxisAngleSafe(quat, axis, 40.0f);
-        composeQuatToMat3x4(bridgeBlueLightHobs[i].mini_meshdef0.mtx, quat);
-        addVec3At0x24(bridgeBlueLightHobs[i].mini_meshdef0.mtx, positions[i - 4][0], positions[i - 4][1], positions[i - 4][2]);
+        rotateMat34ByQuat(bridgeBlueLightHobs[i].mini_meshdef0.mtx, quat);
+        translateMat34(bridgeBlueLightHobs[i].mini_meshdef0.mtx, positions[i - 4][0], positions[i - 4][1], positions[i - 4][2]);
         bridgeBlueLightHobs[i].face.vertex_colors[2].a = (u32) (sinf(D_menu_overlay_800CDB18 * 0.125f) * 40.0f + 95.0f);
-        bridgeBlueLightHobs[i].mini_meshdef1.unk0C |= 0x20;
+        bridgeBlueLightHobs[i].mini_meshdef1.flags |= 0x20;
         HOB_LIST_PUSH(&bridgeBlueLightHobs[i]);
     }
 }
@@ -749,9 +749,9 @@ void handleLevelSelectStartConfirm(void) {
         (getControllerNewButtonsPressed(D_menu_overlay_800CDAC8) & 0x4000)) {
         var_s0 = D_menu_overlay_800CDABE == 0;
     }
-    if ((var_s0 || D_menu_overlay_800CDABE) && !isAnimInstanceActive(D_menu_overlay_800CDFA8)) {
+    if ((var_s0 || D_menu_overlay_800CDABE) && !isTextCrossFadeActive(D_menu_overlay_800CDFA8)) {
         if (D_menu_overlay_800CDABB) {
-            markStructInitializedOnce(D_menu_overlay_800CDFAC);
+            startTypewriterScroll(D_menu_overlay_800CDFAC);
             if (D_menu_overlay_800CC700 != -1) {
                 stopVoiceByHandleLocked(D_menu_overlay_800CC700);
                 D_menu_overlay_800CC700 = -1;
@@ -760,7 +760,7 @@ void handleLevelSelectStartConfirm(void) {
             D_menu_overlay_800CDABC = 1;
         }
         if (D_menu_overlay_800CDAC7 == 1) {
-            startPlayerSlotAnimationChannel(D_menu_overlay_800CDFA8, getGameOrFrontText(0x39));
+            crossFadeToText(D_menu_overlay_800CDFA8, getGameOrFrontText(0x39));
             bsearchFactor5TableByU16Key(0x19, 0x5F, 0x40);
             bridgeMenuState = 2;
             D_menu_overlay_800CDAC7 = 0;
@@ -775,7 +775,7 @@ void handleLevelSelectStartConfirm(void) {
 }
 
 void tickMenuTransitionState(void) {
-    if (D_menu_overlay_800CDABC != 0 && isStructUninitialized(D_menu_overlay_800CDFAC)) {
+    if (D_menu_overlay_800CDABC != 0 && isTypewriterIdle(D_menu_overlay_800CDFAC)) {
         D_menu_overlay_800CDAC0 = 1;
         D_menu_overlay_800CDABC = 0;
     }
@@ -838,16 +838,16 @@ void runScriptedCraftCinematicEvent(f32 dt) {
     D_menu_overlay_800CDB20[2].color[0] = glow * 0.25f;
     D_menu_overlay_800CDB20[2].color[1] = glow * 0.4f;
     if (bridgeTransitionState != 2 && bridgeMenuState != 4) {
-        applyFlagsToMeshTreeOrList(gBridgeScenes[0].mesh, NULL, 0x20, 0x100000);
-        applyFlagsToMeshTreeOrList(gBridgeScenes[1].mesh, NULL, 0x20, 0x100000);
-        applyFlagsToMeshTreeOrList(gBridgeScenes[2].mesh, NULL, 0x20, 0x100000);
-        applyFlagsToMeshTreeOrList(gBridgeScenes[3].mesh, NULL, 0x20, 0x100000);
+        setMeshInstanceFlags(gBridgeScenes[0].mesh, NULL, 0x20, 0x100000);
+        setMeshInstanceFlags(gBridgeScenes[1].mesh, NULL, 0x20, 0x100000);
+        setMeshInstanceFlags(gBridgeScenes[2].mesh, NULL, 0x20, 0x100000);
+        setMeshInstanceFlags(gBridgeScenes[3].mesh, NULL, 0x20, 0x100000);
         D_menu_overlay_800CDB18 += dt * 30.0f;
     } else {
-        applyFlagsToMeshTreeOrList(gBridgeScenes[0].mesh, NULL, 0, 0x20);
-        applyFlagsToMeshTreeOrList(gBridgeScenes[1].mesh, NULL, 0, 0x20);
-        applyFlagsToMeshTreeOrList(gBridgeScenes[2].mesh, NULL, 0, 0x20);
-        applyFlagsToMeshTreeOrList(gBridgeScenes[3].mesh, NULL, 0, 0x20);
+        setMeshInstanceFlags(gBridgeScenes[0].mesh, NULL, 0, 0x20);
+        setMeshInstanceFlags(gBridgeScenes[1].mesh, NULL, 0, 0x20);
+        setMeshInstanceFlags(gBridgeScenes[2].mesh, NULL, 0, 0x20);
+        setMeshInstanceFlags(gBridgeScenes[3].mesh, NULL, 0, 0x20);
     }
     wave = sinf(D_menu_overlay_800CDB14 / 3.0f);
     base = (quadraticEaseInOut(D_menu_overlay_800CDAF0) * 0.85f + 0.15f) * 0.9f;
@@ -935,7 +935,7 @@ void runScriptedCraftCinematicEvent(f32 dt) {
         b = 1.0f;
     }
     a *= b;
-    activateAnimationKeyframe(2, 1, (u8) (a * 255.0f));
+    setFontTextAlpha(2, 1, (u8) (a * 255.0f));
 }
 
 void initMenuWidgetArray(void) {
@@ -946,7 +946,7 @@ void initMenuWidgetArray(void) {
 
     for (var_s1 = 0; var_s1 < 7; var_s1++) {
         var_s0 = &bridgeBlueLightHobs[var_s1];
-        var_s0->mini_meshdef1.unk0C = 0x09000009;
+        var_s0->mini_meshdef1.flags = 0x09000009;
         var_s0->mini_meshdef0.next_meshdef0_pointer = \
         var_s0->mini_meshdef0.prev_meshdef0_pointer = \
         var_s0->mini_meshdef0.unknown_meshdef0_pointer0 = \
@@ -957,13 +957,13 @@ void initMenuWidgetArray(void) {
         var_s0->mini_meshdef1.prev_meshdef1_pointer = NULL;
         var_s0->mini_meshdef1.next_meshdef1_pointer = NULL;
         var_s0->mini_meshdef1.facegroup_pointer = &var_s0->facegroup;
-        var_s0->mini_meshdef1.unk08 = 0;
+        var_s0->mini_meshdef1.sourceMesh = 0;
         var_s0->mini_meshdef1.some_float = 0.0f;
         var_s0->mini_meshdef1.unk10 = 0;
         var_s0->mini_meshdef1.vertex_counts[1] = 0;
         var_s0->mini_meshdef1.vertex_pointers[0] = var_s0->vertices;
         var_s0->mini_meshdef1.vertex_pointers[1] = NULL;
-        clearStructPair2C30(&var_s0->mini_meshdef1);
+        resetMeshFrameStamp(&var_s0->mini_meshdef1);
         var_s0->facegroup.face_offset = (struct face *) &var_s0->face;
         var_s0->face.flags = 0x10;
         var_s0->facegroup.prev_facegroup = NULL;
@@ -1146,15 +1146,15 @@ void printLevelSelectWeaponText(u8 arg0) {
     } else {
         var_v1_2 = -0x30;
     }
-    setPlayerSlotAnimationFlag(2U, sp20, 1U, -0x100, var_v1_2);
-    setPlayerSlotEntryRGB(2U, 1U, &bridgeWhiteColor);
+    setFontText(2U, sp20, 1U, -0x100, var_v1_2);
+    setFontTextColor(2U, 1U, &bridgeWhiteColor);
 }
 
 void startSlotLoopAnimWithVoiceSync(f32 arg0) {
     u16 sp10[2] = { 0, 0xFFFF };
     s32 temp_s0;
 
-    temp_s0 = startPlayerSlotAnimationChannelLooping(D_menu_overlay_800CDFAC, arg0) & 0xFF;
+    temp_s0 = updateTypewriterText(D_menu_overlay_800CDFAC, arg0) & 0xFF;
     switch (temp_s0) {
         case 1:
             if (D_menu_overlay_800CDFB0 == NULL) {
@@ -1194,20 +1194,20 @@ void startSlotLoopAnimWithVoiceSync(f32 arg0) {
 void setupPlayerCraftDisplayAnim(void) {
     u8 var_s2;
 
-    setPlayerSlotAnimationFlag(0U, "XX", 6U, -0x100, 0x72);
-    setPlayerSlotAnimationFlag(0U, "XX", 9U, -0x100, 0x72);
-    samplePlayerAnimChannel(0U, 6U, 1.0f);
-    samplePlayerAnimChannel(0U, 9U, 1.0f);
-    relocateLookupEntryToNewKey(D_menu_overlay_800CDCDC, getPlayerSlotFieldAt34(0U, 6U), 0x19U);
-    relocateLookupEntryToNewKey(D_menu_overlay_800CDCDC, getPlayerSlotFieldAt34(0U, 9U), 0x19U);
-    setPlayerSlotAnimationFlag(0U, "{", 4U, -0x100, 0x76);
-    setPlayerSlotAnimationFlag(0U, "{", 7U, -0x100, 0x76);
-    setPlayerSlotAnimationFlag(0U, "}", 5U, -0x100, 0x76);
-    setPlayerSlotAnimationFlag(0U, "}", 8U, -0x100, 0x76);
+    setFontText(0U, "XX", 6U, -0x100, 0x72);
+    setFontText(0U, "XX", 9U, -0x100, 0x72);
+    scaleFontTextAboutCenter(0U, 6U, 1.0f);
+    scaleFontTextAboutCenter(0U, 9U, 1.0f);
+    relocateLookupEntryToNewKey(D_menu_overlay_800CDCDC, getFontTextElement(0U, 6U), 0x19U);
+    relocateLookupEntryToNewKey(D_menu_overlay_800CDCDC, getFontTextElement(0U, 9U), 0x19U);
+    setFontText(0U, "{", 4U, -0x100, 0x76);
+    setFontText(0U, "{", 7U, -0x100, 0x76);
+    setFontText(0U, "}", 5U, -0x100, 0x76);
+    setFontText(0U, "}", 8U, -0x100, 0x76);
     for (var_s2 = 4; var_s2 < 0xA; var_s2++) {
-        activateAnimationKeyframe(0U, var_s2, 0U);
-        setPlayerSlotEntryRGB(0U, var_s2, &bridgeWhiteColor);
-        samplePlayerAnimChannel(0U, var_s2, 1.0f);
+        setFontTextAlpha(0U, var_s2, 0U);
+        setFontTextColor(0U, var_s2, &bridgeWhiteColor);
+        scaleFontTextAboutCenter(0U, var_s2, 1.0f);
     }
 }
 
@@ -1226,17 +1226,17 @@ extern u32 D_menu_overlay_800CDAD0;
         e = GET(D_menu_overlay_800CDFA4);                                                                \
         first = (u16) e->xy_offset_pointer[0].x;                                                         \
         last = (u16) e->xy_offset_pointer[e->texture_count - 1].x;                                       \
-        q = (struct ui_element_mk2 *) getPlayerSlotFieldAt34(0, K1);                                     \
+        q = (struct ui_element_mk2 *) getFontTextElement(0, K1);                                     \
         x = first - 0x22;                                                                                \
         y = last + 0x1C;                                                                                 \
         first -= 0x20;                                                                                   \
         q->xy_offset_pointer->x = first;                                                                 \
-        q = (struct ui_element_mk2 *) getPlayerSlotFieldAt34(0, K2);                                     \
+        q = (struct ui_element_mk2 *) getFontTextElement(0, K2);                                     \
         q->xy_offset_pointer->x = last + 0x1A;                                                           \
-        p = (struct ui_element_mk2 *) getPlayerSlotFieldAt34(0, K0);                                     \
+        p = (struct ui_element_mk2 *) getFontTextElement(0, K0);                                     \
         m = gMissionState.medalPerLevel[IDX];                                                            \
         p->texture_id_pointer[0] = p->texture_id_pointer[1] =                                            \
-            findCharEntryAltValueByKey(0, m ? (u8) (m + 1) : -1);                                        \
+            getGlyphTextureIdA(0, m ? (u8) (m + 1) : -1);                                        \
         p->xy_offset_pointer[0].x = x - 2;                                                               \
         p->xy_offset_pointer[1].x = y - 7;                                                               \
         if (e->rgba.a < 0xFF) {                                                                          \
@@ -1244,11 +1244,11 @@ extern u32 D_menu_overlay_800CDAD0;
         } else {                                                                                         \
             a = (u32) (arg2 * 254.0f);                                                                   \
         }                                                                                                \
-        activateAnimationKeyframe(0, K0, a);                                                             \
+        setFontTextAlpha(0, K0, a);                                                             \
         setLookupEntryField5ByKey(D_menu_overlay_800CDCDC, (void *) p, p->texture_id_pointer[0] != 0xFFFF); \
-        activateAnimationKeyframe(0, K1,                                                                 \
+        setFontTextAlpha(0, K1,                                                                 \
             showLeft ? (u8) (u32) (a * (sinf(D_menu_overlay_800CDB14 / 9.0f) * 0.5f + 0.5f)) : 0);       \
-        activateAnimationKeyframe(0, K2,                                                                 \
+        setFontTextAlpha(0, K2,                                                                 \
             showRight ? ({ f32 t = sinf(D_menu_overlay_800CDB14 / 9.0f) * 0.5f + 0.5f; (u8) (u32) (a * t); }) : 0); \
     }
 
@@ -1261,8 +1261,8 @@ void applyPlayerSlotAnimChannelKeyframe(u8 arg0, u8 arg1, f32 arg2) {
 
     showLeft = arg0 != 0;
     showRight = (D_menu_overlay_800CDAD0 & (1 << (arg0 + 1))) != 0;
-    SLOT_CHANNEL_BLOCK(getPlayerAnimChannelEntryByIds, 6, 4, 5, arg0)
-    SLOT_CHANNEL_BLOCK(getPlayerAnimChannelEntryReversed, 9, 7, 8, arg1)
+    SLOT_CHANNEL_BLOCK(getCrossFadeCurrentElement, 6, 4, 5, arg0)
+    SLOT_CHANNEL_BLOCK(getCrossFadePreviousElement, 9, 7, 8, arg1)
 }
 
 void drainAudioAndFinalizeSpeechBuffer(void) {
@@ -1288,7 +1288,7 @@ void tickTimedScreenFadeFloat(f32 arg0) {
 
 extern s32 D_menu_overlay_800CDCE0;
 extern void *D_menu_overlay_800CDFB0;
-s32 beginSceneRenderFrame(s32);
+s32 requestViFlagsClear(s32);
 
 void playExitSoundAndToggleScreenMeshes(void) {
     queueAudioVoiceCmd(0, 400, D_menu_overlay_800CDCE0, 1);
@@ -1296,11 +1296,11 @@ void playExitSoundAndToggleScreenMeshes(void) {
     if (D_menu_overlay_800CDFB0 != NULL) {
         setVoiceLineLoopFlag(D_menu_overlay_800CDFB0);
     }
-    applyFlagsToMeshTreeOrList(gBridgeScenes[2].mesh, NULL, 0x10000000, 0);
-    applyFlagsToMeshTreeOrList(gBridgeScenes[3].mesh, NULL, 0x10000000, 0);
-    releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[2].mesh);
-    releaseSceneObjectMeshTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[3].mesh);
-    beginSceneRenderFrame(1);
+    setMeshInstanceFlags(gBridgeScenes[2].mesh, NULL, 0x10000000, 0);
+    setMeshInstanceFlags(gBridgeScenes[3].mesh, NULL, 0x10000000, 0);
+    releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[2].mesh);
+    releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[3].mesh);
+    requestViFlagsClear(1);
     updateTextOverlayLookupEntry(D_menu_overlay_800CDCDC, D_menu_overlay_800CDC80, 24.0f);
 }
 

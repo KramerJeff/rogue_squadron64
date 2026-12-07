@@ -241,7 +241,7 @@ struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx) 
     radar->textureId1 = registerHmtTextureInTable(&radar->material, &radar->texture, 0);
     radar->textureId2 = loadAndRelocateAsset("ov/ov_rdir", NULL, 0);
 
-    radar->radarmeshdef1.unk0C = 0x2770000;
+    radar->radarmeshdef1.flags = 0x2770000;
     radar->radarmeshdef1.vertex_counts[0] = 11;
     radar->radarmeshdef1.facegroup_pointer = &radar->facegroup;
     radar->radarmeshdef0.unknown_meshdef0_pointer1 = NULL;
@@ -252,13 +252,13 @@ struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx) 
     radar->radarmeshdef0.two_floats[0] = 0.0f;
     radar->radarmeshdef1.prev_meshdef1_pointer = NULL;
     radar->radarmeshdef1.next_meshdef1_pointer = NULL;
-    radar->radarmeshdef1.unk08 = 0;
+    radar->radarmeshdef1.sourceMesh = 0;
     radar->radarmeshdef1.some_float = 0.0f;
     radar->radarmeshdef1.unk10 = 0;
     radar->radarmeshdef1.vertex_counts[1] = 0;
     radar->radarmeshdef1.vertex_pointers[0] = radar->hudOctagonCorners;
     radar->radarmeshdef1.vertex_pointers[1] = NULL;
-    clearStructPair2C30(&radar->radarmeshdef1);
+    resetMeshFrameStamp(&radar->radarmeshdef1);
 
     radar->facegroup.prev_facegroup = NULL;
     radar->facegroup.next_facegroup = NULL;
@@ -380,8 +380,8 @@ struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx) 
     }
     *outMesh = &radar->radarmeshdef0;
     *outMtx = &radar->matrix1;
-    initVec4TripletFromArgs(radar->matrix1, 0.2f, 0.2f, 0.2f);
-    addVec3At0x24(radar->matrix1, 0.0f, -0.25f, 1.0f);
+    buildScaleMat34(radar->matrix1, 0.2f, 0.2f, 0.2f);
+    translateMat34(radar->matrix1, 0.0f, -0.25f, 1.0f);
     radar->numRadarDots = 0;
     radar->unkDC8 = -1;
     radar->unkDCC = 2.0f;
@@ -646,9 +646,9 @@ void renderRadarSweep(struct Radar *radar, f32 *craft, f32 dirX, f32 dirZ) {
         }
         col.a = (u32)(col.a * radar->unkDC4);
         if (dirZ > 0.0f) {
-            t = sinfApprox(dirX);
+            t = asinfApprox(dirX);
         } else {
-            t = M_PI_F - sinfApprox(dirX);
+            t = M_PI_F - asinfApprox(dirX);
         }
         start = floatModulo((radar->unkDBC - radar->unkDC0) * 0.017453292f + 12.566371f - t, 6.2831855f);
         end = floatModulo((radar->unkDBC + radar->unkDC0) * 0.017453292f + 12.566371f - t, 6.2831855f);
@@ -763,7 +763,7 @@ void renderRadarMinimap(struct Radar *radar) {
         }
     }
     speed = sqrtfAsm(craft[3] * craft[3] + craft[5] * craft[5]);
-    if (D_main_bss_80138D1C->unk04 != 3 || !(gGameSettings.unlockAndSettingsFlags[0] & 0x10) || radar->unkDD0 == 0) {
+    if (D_main_bss_80138D1C->viewMode != 3 || !(gGameSettings.unlockAndSettingsFlags[0] & 0x10) || radar->unkDD0 == 0) {
         radar->radarmeshdef1.vertex_pointers[0] = radar->hudOctagonCorners;
         *(struct RadarMat43 *)radar->radarmeshdef0.mtx = *(struct RadarMat43 *)radar->matrix1;
         alpha = D_mission_overlay_8010BFDC;
@@ -781,7 +781,7 @@ void renderRadarMinimap(struct Radar *radar) {
     findClosestRadarContactAndSetSweep(radar, craft, &craft[3], alpha);
     renderRadarSweep(radar, craft, craft[3] / speed, craft[5] / speed);
     placeRadarDots(radar, craft);
-    findMatchingTextureRecursive(radar->textureId1, &radar->material, &radar->texture, 0);
+    reloadMaterialSlot(radar->textureId1, &radar->material, &radar->texture, 0);
 }
 
 u16 lookupCraftValueByLevelKey(s32 arg0) {
@@ -837,7 +837,7 @@ void getAvailableShipsForLevel(void) {
         plotRadarBlipColumn(temp_s1, temp_s1->unk85C + var_s0);
     }
     temp_s1->numRadarDots = 0;
-    findMatchingTextureRecursive(temp_s1->textureId1, &temp_s1->material, &temp_s1->texture, 0);
+    reloadMaterialSlot(temp_s1->textureId1, &temp_s1->material, &temp_s1->texture, 0);
     temp_s1->unkDC8 = -1U;
     temp_s1->unkDCC = 0.0f;
 }

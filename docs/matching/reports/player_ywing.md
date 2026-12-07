@@ -34,10 +34,10 @@ Final state: `OBJECT MATCH`, 5 of 6 functions in C (fake_func padding aside).
   `brakes1 && !thrust`. The last call's `1.0f` argument has to go through a named local (`f32 one = 1.0f;`) so the
   literal load is scheduled before the playerIdx load (score 2 without it; a static inline wrapper made it worse).
 - `orientEffectToVelocity` (242): matched first try. Args are (player inner, YwingState, dt). Local
-  `poseYwingNode` inline is poseAwingNode with an extra composeRotationMatrixSlot1 call.
+  `poseYwingNode` inline is poseAwingNode with an extra rotateMat34Y call.
 - `playerYwingUpdate` (287): matched (Naboo/V-wing template plus `configurePlayerSecondaryWeaponHud(1, 1, 0xFF, 0)`).
 - `spawnTexturedExplosionBurst` (423): draft, score 1, instructions identical. It inlines emitTexturedEffectCue
-  three times. Frame layout needed two tricks: the lookupHmtTextureByName scratch struct belongs to the caller
+  three times. Frame layout needed two tricks: the computeAttachPointTransform scratch struct belongs to the caller
   (`emitTexturedEffectCueBody` static inline takes a pointer to it; an inline with its own local puts `out` before
   it or reuses its slot), and `out` is a `union { u32; u16[2]; }` so its slot is 4 bytes (a `u16[2]` is BLKmode and
   rounded to 8, which pushed the ctx spill from sp+0x6C to 0x70). The out-of-line emitTexturedEffectCue stays a

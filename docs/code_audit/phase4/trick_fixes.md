@@ -20,9 +20,9 @@ moved since. The status of each kept trick is in [`../ISSUES.md`](../ISSUES.md) 
 | src/main/asset_dma_manifest.c:345 | find_manifest_entry (inventory: subscribeEventHandler) | `__asm__` .rodata block defining `D_main_80000470` = "/" + `extern char[]` | replaced | literal `"/"` at both `rs_strcat` calls; gcc pools them into one word before `zlib_version`. First try matched. |
 | src/main/asset_dma_manifest.c:609 | initDmaSlots / mainEventQueueWorker | `asm(".set dataBlockHeaderSize, 0x40")` | left for orchestrator (per instructions) | - |
 | src/main/asset_dma_manifest.c:30 | file scope | `volatile u8 dmaSlotMutex` (legitimate) | comment added | says it is polled via getDmaSlotMutex from pi_dma_worker.c |
-| src/main/font_and_player_anim.c:341 | loadFontAsset (inventory: activateAnimationKeyframe) | `__asm__` .rodata block defining `D_main_8003B730` = "fonts/%s" + extern | replaced | literal in the `sprintf`; first try matched |
+| src/main/font_and_player_anim.c:341 | loadFontIcons (inventory: setFontTextAlpha) | `__asm__` .rodata block defining `D_main_8003B730` = "fonts/%s" + extern | replaced | literal in the `sprintf`; first try matched |
 | src/main/font_and_player_anim.c:1154 | end of file | anonymous `__asm__` padding word 0x19C00016 | replaced by C | `const u32 rodata_padding_font_and_player_anim[] = { 0x19C00016 };` with the standard padding comment (unique name; `rodata_junk` is already a global in vec3_matrix_utils.c) |
-| src/main/font_and_player_anim.c:752 | startPlayerSlotAnimationChannelLooping | `do { } while (0);` before `goto end` (permuter) | replaced | `return ret;` instead of `goto end;` (end: is only `return ret;`) matches. Other variants: none 22, for 22, swapped compare 22, while(1)/break 68, goto loop 69, guarded do-while 11, n as counter 45 |
+| src/main/font_and_player_anim.c:752 | updateTypewriterText | `do { } while (0);` before `goto end` (permuter) | replaced | `return ret;` instead of `goto end;` (end: is only `return ret;`) matches. Other variants: none 22, for 22, swapped compare 22, while(1)/break 68, goto loop 69, guarded do-while 11, n as counter 45 |
 | src/main/model_animation.c:432/441/450 | allocateModelAnimSlot / getModelAnimChannelEntryDuration / sampleModelAnimKeyframeVec3 | three `__asm__` .rodata blocks (1.0f, 1.0f, 1/256) + externs | replaced | `1.0f`, `1.0f`, `(1.0f / 256.0f)`; first try matched |
 | src/main/model_animation.c:142 | findModelAnimKeyframeByPhase | do{}while(0) around the `zero:` goto target (justify) | justified (comment improved) | rechecked: without it score 15 (t2/t3/t4 swap); comment now says so |
 | src/main/streamed_voices_3d_audio.c:391/400/883/892/901/910/919 | play3DSoundEvent, play3DSoundEventVariant, two unk84 setters, the 0.08/0.15 compare fn, update3DAudioFrame | seven `__asm__` .rodata blocks (127.0f x4, 0.08f, 0.15f, 0.3f) + externs | replaced | literals in place; first try matched |
@@ -134,17 +134,17 @@ Kept with a "no legitimate form found" comment: none.
 
 | file:line | function | what it was | outcome | what was tried / how |
 |---|---|---|---|---|
-| display_list_builder.c:18 | recordDeferredDrawRefC/D | `extern u8 D_main_bss_801163BC_s __asm__` scalar view of the `u8[]` count | **replaced** | One declaration `extern u8 D_main_bss_801163BC;`. C/D use it directly (lui/%lo per access, as the alias did). A/B, which want the address in a register for load+store, use a local `u8 *count = &D_main_bss_801163BC; D_..B8[(*count)++]`. `(*(u8 *)&x)++` is folded back to `x` (score 8); `(*(u8 *)arr)++` and `arr[0]` give the register form, so the array declaration could not serve C/D. |
-| :98 | heapWalker | `struct { u8 v; }` alias of 8011A899 | **replaced** | Cast at the use `((struct { u8 v; } *)&D_main_bss_8011A899)->v` for the five reads after the list stores (in-struct, reloaded after each store). A local `u8 *frame` pointer is folded to the symbol by CSE (score 14/55). |
-| :99 | heapWalker | second `struct { u8 w; }` alias (separate SYMBOL_REF) | **replaced** | The six frame-list pointer assignments became `static inline void selectFrameDLLists(void)` (in-struct cast read of the index inside); the inlined body gives the symbol an address of its own. The same helper now also replaces the identical six lines at the end of three emitters (old :2340, :2464, :3130); all still match. A plain read in the helper fails (sched1 hoists it above the stores, score 55). A struct-typed declaration of 8011A899 for every use breaks submitGfxFrame's `^= 1` (score 5), which needs the plain scalar form. |
+| display_list_builder.c:18 | recordDeferredDrawRefC/D | `extern u8 D_main_bss_801163BC_s __asm__` scalar view of the `u8[]` count | **replaced** | One declaration `extern u8 gFaceRefCount;`. C/D use it directly (lui/%lo per access, as the alias did). A/B, which want the address in a register for load+store, use a local `u8 *count = &gFaceRefCount; D_..B8[(*count)++]`. `(*(u8 *)&x)++` is folded back to `x` (score 8); `(*(u8 *)arr)++` and `arr[0]` give the register form, so the array declaration could not serve C/D. |
+| :98 | releaseFrameDLChunks | `struct { u8 v; }` alias of 8011A899 | **replaced** | Cast at the use `((struct { u8 v; } *)&D_main_bss_8011A899)->v` for the five reads after the list stores (in-struct, reloaded after each store). A local `u8 *frame` pointer is folded to the symbol by CSE (score 14/55). |
+| :99 | releaseFrameDLChunks | second `struct { u8 w; }` alias (separate SYMBOL_REF) | **replaced** | The six frame-list pointer assignments became `static inline void selectFrameDLLists(void)` (in-struct cast read of the index inside); the inlined body gives the symbol an address of its own. The same helper now also replaces the identical six lines at the end of three emitters (old :2340, :2464, :3130); all still match. A plain read in the helper fails (sched1 hoists it above the stores, score 55). A struct-typed declaration of 8011A899 for every use breaks submitGfxFrame's `^= 1` (score 5), which needs the plain scalar form. |
 | :917 | timeSnapshotFiller | `u32 osClockRateWords[2] __asm__("osClockRate")` | **replaced** | Real `u64 osClockRate` (PR/os_system.h), low word `((u32 *)&osClockRate)[1]` as `OS_CLOCK_RATE_LO`. `(u32)osClockRate` loads both words (score 33). |
 | :921 | timeSnapshotFiller | second osClockRate alias (separate SYMBOL_REF) | **replaced** | `static inline f32 cyclesToSec(u32 c)` used for the three tick-to-seconds conversions (the first one too). The swapA/swapB divisions stay as expressions: through the helper they lose the shared address register (score 19). |
-| :923 (and cat. 4 :923) | timeSnapshotFiller | `extern volatile f32 D_main_bss_8011A8F4_v __asm__` | **replaced** | Not needed: plain reads of `D_main_bss_8011A8F4` match. |
+| :923 (and cat. 4 :923) | timeSnapshotFiller | `extern volatile f32 D_main_bss_8011A8F4_v __asm__` | **replaced** | Not needed: plain reads of `gTimeSnapshotCount` match. |
 | :3204 | processSceneNode | `struct { s32 v; }` alias of 8011A894 | **replaced** | Cast at the use, the same form the frame-counter update already uses (:3843). |
 | :2270 | submitSceneNodeRender (inventory says closeFaceColLoad) | empty `do { } while (0);` barrier | **kept with comment** (`// Matching trick, no legitimate form found yet: ...`) | Without it: score 2 (sched2 puts the 256.0f load in the reload's latency slot). Tried: j line inside the clamp's do/while (7), same with `256.0f * z` (7), z load inside too (40), z loaded before `if (arg4)` (14), clamp as static inline on `world[3][2]` (102, two shapes) or on `j` (60). Earlier session (report) also tried a dead float clamp (2), an int dead test (2), `do { z = ...; } while (0)` (34). Permuter: `permute_func.py` refuses (no asm/nonmatchings .s for a matched function); an older run in ~/permuter_runs had base scores ~52000, so it is not usable on this giant anyway. |
 | :2275 | submitSceneNodeRender | do/while(0) around the j clamp | justified (comment already present) | no change |
 | :2950 | renderLitMeshFaceGroup | do/while(0) around the LUT word | justified (comment already present) | no change |
-| :608 | setActiveRenderListPtr | "Matching trick" comment on the written-out gDPFillRectangle | justified (comment already present) | no change |
+| :608 | setClearRectList | "Matching trick" comment on the written-out gDPFillRectangle | justified (comment already present) | no change |
 | :950 | timeSnapshotFiller | in-struct cast store to 8011A8F4 | **justified**, comment rewritten | Still needed (score 22 as a plain store). See proposal 1 for a struct that removes it. |
 | :960 / cat. 4 :962 | timeSnapshotFiller | volatile cast read of FbArbiter.minRetraces | **justified**, comment rewritten | Comment now says the VI retrace thread really updates it and that the cast is local (FbArbiter is not volatile). |
 | cat. 4 :1075, :1076 | submitGfxFrame | `volatile u8 *flag, *flagE` locals | **justified**, comment extended | Says the scheduler flags are really shared with the interrupt side (SpSchedFlags is volatile). |
@@ -162,11 +162,11 @@ None required: all changes are in `src/main/display_list_builder.c`, no header, 
 Optional follow-up (orchestrator, needs a full build + hash + re-snapshot because only relocation names change):
 
 1. Replace in `src/main/display_list_builder.c` the two declarations
-   `extern f32 D_main_bss_8011A8F4;` and `extern struct FrameTimeAccum D_main_bss_8011A8F8;` by one
-   `extern struct FrameTimeAccum D_main_bss_8011A8F4;` with `struct FrameTimeAccum { f32 count; f32 a; f32 b; };`
-   (frame count + two sums; averages are sum / count), and write `D_main_bss_8011A8F4.count = n;` in place of the
+   `extern f32 gTimeSnapshotCount;` and `extern struct FrameTimeAccum gTimeSnapshotSums;` by one
+   `extern struct FrameTimeAccum gTimeSnapshotCount;` with `struct FrameTimeAccum { f32 count; f32 a; f32 b; };`
+   (frame count + two sums; averages are sum / count), and write `gTimeSnapshotCount.count = n;` in place of the
    cast store. Tested: timeSnapshotFiller instructions identical, check_func score 2 from relocation names only
-   (`D_main_bss_8011A8F4+0x4` where the ref has `D_main_bss_8011A8F8`). No asm file references 8011A8F8 that I
+   (`gTimeSnapshotCount+0x4` where the ref has `gTimeSnapshotSums`). No asm file references 8011A8F8 that I
    know of, so no reloc_addrs.txt line should be needed; `symbol_files` would keep 8011A8F8 harmlessly.
 
 ### Final check
@@ -261,7 +261,7 @@ signatures of all non-static functions.
 | src/main/mesh_objects.c:722,726,732,757 | rebuildMeshInstanceNodesInline | 4 do/while(0) nests, 10 levels, regalloc weights | **kept with comment** ("Matching trick, no legitimate form found yet") | No-nest forms, scores setMesh/addNpc/selectMesh: plain nested for + inner do/while 21/21/21 (loop.c reduces &m->unk08 in the inner loop; count loses v1); goto inner + for outer 23/23/23; goto + do/while outer 23/34/23; while outer 32; m as n + count 32. The goto inner loop is required (target's giv belongs to the outer loop). About 20 min; permuter not run (three callers must agree). |
 | src/main/textured_effect_npcs.c:2509 | npcShieldGeneratorUpdate | 2-deep nest in the debris loop | **replaced** | Plain `for (i = 0; i < n; i++)` with the statements written out matches. The nest predates the fabsfAsm fix. |
 | src/main/textured_effect_npcs.c:2807 | npcSpawnInitTimedEffect | `if ((s32)ctx > 0)` identical arms | **replaced** by `if (ctx != NULL)` (identical arms kept, TODO(revisit)) | `ctx == NULL` and `ctx` also match; `obj`/`data` tests score 7-9. No if: 35; do/while(0): 36; NULL check on the stores only (real branch): 4. |
-| src/main/effect_objects.c:2433 | destroyEffectObjectAndAssets | `if ((s32)item2 > 0)` identical arms | **replaced** by `if (item2 != NULL)` (identical arms + depth-1 do/while kept, TODO(revisit)) | Without the do/while, or plain statements: 12 (item2/index swap v1/a0). Also 12: a `type` local, flags load moved, `item` reused for both lookups. Real NULL check: 21. |
+| src/main/effect_objects.c:2433 | finishLevelDatCamera | `if ((s32)item2 > 0)` identical arms | **replaced** by `if (item2 != NULL)` (identical arms + depth-1 do/while kept, TODO(revisit)) | Without the do/while, or plain statements: 12 (item2/index swap v1/a0). Also 12: a `type` local, flags load moved, `item` reused for both lookups. Real NULL check: 21. |
 | src/main/controller_si_polling.c:196 | serviceRumblePakMotors | empty `do { } while (0);` after osMotorStop | **replaced by a statement macro** `STOP_RUMBLE_MOTOR(pfs)` = `do { osMotorStop(pfs); } while (0)` | Honest caveat: the macro's loop notes are still what match (without any do/while loop.c hoists 4 and &gSIEventMesgQueue, two more s-regs). It is now the standard macro-wrapper shape, not an empty loop; the comment says so. Owner may still class it as a barrier. |
 | src/mission_overlay/npc_actor_helpers.c:582 | resolveNpcAttachmentPos | empty `do {} while (0);` | **replaced** | `fabsfAsm(angle)` (approved helper, already in the file) in place of `fabsf(angle)`: the 0.1f literal then loads after abs.s. |
 | src/mission_overlay/player_craft_physics.c:281 | populateCutsceneSubtitleTextIds | `do {why = var_v1;} while(0); // Permuter magic` | **replaced** | `for (i = 0; i < 14; i++) D[i] = 0;` matches: gcc 2.8.1 loop reversal gives the count-down bgez loop. Count-down sources (for/while/do, pointer, inline, copies) all score 4. Unused `why`/`temp` removed. |
@@ -277,12 +277,12 @@ signatures of all non-static functions.
 | hud_and_pause_menu.c:1771 | probeNumberedAssetFilename | comment already present, no change. |
 | controller_si_polling.c:14 | bss_padding | comment added (unreferenced 4 bytes at 0x8010FF6C, keeps later addresses). |
 | controller_si_polling.c:18-20 | volatile flags | comment added: 0x741 set/cleared by siServiceThread and busy-waited by waitForSerialIdle, 0x742 bus-held flag; 0x740 has no proven cross-thread access (said so). |
-| effect_objects.c:1328/1329 | computeBootConfigScaledVec4 | comment reworded (block boundary keeps the t1[0] reload below the stores; permuter find, no plain order found). |
+| effect_objects.c:1328/1329 | setCameraFollowDistances | comment reworded (block boundary keeps the t1[0] reload below the stores; permuter find, no plain order found). |
 | effect_objects.c:1389, 1682, 2432 | - | comments already present, no change. |
-| effect_objects.c:2038 | spawnScatteredDebrisParticles | TODO(revisit) added to the three identical arms. |
-| effect_objects.c:2427 | destroyEffectObjectAndAssets | TODO(revisit) added (see above). |
+| effect_objects.c:2038 | startCrashCameraRandomView | TODO(revisit) added to the three identical arms. |
+| effect_objects.c:2427 | finishLevelDatCamera | TODO(revisit) added (see above). |
 | mesh_objects.c:720/724, 740 | rebuildMeshInstanceNodesInline | covered by the new "Matching trick" block comment and the existing inline comments. |
-| mesh_objects.c:1590 | applyFlagsToMeshdef1List | frustration comment made neutral. |
+| mesh_objects.c:1590 | setMeshTreeFlags | frustration comment made neutral. |
 | textured_effect_npcs.c:545, 1456 | - | comments already present. |
 | textured_effect_npcs.c:2778/2781 | npcSpawnInitTimedEffect | TODO(revisit) added. |
 | npc_actor_helpers.c:140 | func_mission_overlay_800EFDE0 | inline reason comment already on :141. |

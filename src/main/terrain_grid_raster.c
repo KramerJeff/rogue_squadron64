@@ -672,7 +672,7 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f arg0, s32 arg1, f32 arg2) {
     cam = (u8 *) D_main_bss_80138D1C;
     recycleGridCellToFreeList();
     p = (struct Mat4x3Box *) (cam + 0x28);
-    idx = (s32) D_main_bss_80137A68[D_main_bss_8013889C & 1];
+    idx = (s32) D_main_bss_80137A68[gFrameCounter & 1];
     D_main_bss_80130C10[0][0] = (p->m[3][0] - gLevelTerrain.unk14[0]) * 0.5f;
     D_main_bss_80130C10[0][1] = (p->m[3][1] - gLevelTerrain.unk14[1]) * 0.5f;
     x = D_main_bss_80130C50 * -4.0f;
@@ -1046,8 +1046,8 @@ struct CutsceneActorArg {
 s32 getLevelCutsceneActorCallbackPrimary(void);
 s32 getLevelCutsceneActorCallbackSecondary(void);
 u8 isCameraTransitionIdle(void);
-s32 requestViFeatureChange(s32);
-s32 beginSceneRenderFrame(s32);
+s32 requestViFlagsSet(s32);
+s32 requestViFlagsClear(s32);
 extern s32 D_8010CA1C;
 extern u8 D_main_bss_80138838;
 extern u8 gCinematicActive;
@@ -1085,7 +1085,7 @@ s32 cutsceneActorNpcHandler(struct D_80130BB8_type *self, u16 arg1, void *argp) 
             s->unk6C = 0;
             s->unk74 = 0;
             s->unk70 = 0;
-            clearStructPair2C30((struct meshdef1 *)&s->unk4C);
+            resetMeshFrameStamp((struct meshdef1 *)&s->unk4C);
             s->unkA8 = 0;
             s->unkAC = &s->unk4C;
             s->unkB0 = 0;
@@ -1096,14 +1096,14 @@ s32 cutsceneActorNpcHandler(struct D_80130BB8_type *self, u16 arg1, void *argp) 
             s->unkC8 = 0;
             s->unkD0 = 0;
             s->unkCC = 0;
-            clearStructPair2C30((struct meshdef1 *)&s->unkA8);
+            resetMeshFrameStamp((struct meshdef1 *)&s->unkA8);
             s->unk0C = 0;
             s->unk08 = 0;
             s->prev = NULL;
             s->next = NULL;
             s->unk10 = &s->unk4C;
             s->unk14 = 0;
-            clearVec4QuadStruct(s->mtx);
+            setMat34Identity(s->mtx);
             applyScaleToMat3x4(s->mtx, 1.0f, D_main_bss_80136DD0 * 0.0625f, 1.0f);
             s->unk108 = 0;
             s->unk104 = spawnNpcOfType((npc_update)cinematicSplineWalkerNpcHandler, NULL, 4, 100);
@@ -1120,8 +1120,8 @@ s32 cutsceneActorNpcHandler(struct D_80130BB8_type *self, u16 arg1, void *argp) 
             computeGridLayerScrollOffset(arg2->unk0);
             far = *(f32 *) (arg2->unk0 + 0x28);
             near = far * D_main_bss_80136FBC;
-            setViewStateBytesAndFadeScale(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b, near, 32.0f / (far - near));
-            setMissionLevelInitByte(1);
+            setFogParams(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b, near, 32.0f / (far - near));
+            setFogEnabled(1);
             cond = 0;
             if (gCinematicActive != 1) {
                 if (++s->unk108 >= 5 && !(D_main_bss_80130B50 & 1) && !(D_8010CA1C & 1)) {
@@ -1149,15 +1149,15 @@ s32 cutsceneActorNpcHandler(struct D_80130BB8_type *self, u16 arg1, void *argp) 
                     D_main_bss_80138928 &= ~0x11;
                 }
             }
-            s->unk10C[0] = gSceneViewSlots[0].camera->unk28.m[0][2];
-            s->unk10C[1] = gSceneViewSlots[0].camera->unk28.m[1][2];
-            s->unk10C[2] = gSceneViewSlots[0].camera->unk28.m[2][2];
+            s->unk10C[0] = gSceneViewSlots[0].camera->mtx.m[0][2];
+            s->unk10C[1] = gSceneViewSlots[0].camera->mtx.m[1][2];
+            s->unk10C[2] = gSceneViewSlots[0].camera->mtx.m[2][2];
             normalize_vector(s->unk10C);
             if (cell != NULL) {
                 *(void **) ((u8 *) s + 0x6C) = cell; // needed to match: a non-struct store keeps it ahead of the D_main_bss_80136DD0 load
                 m = s->mtx;
-                initVec4TripletFromArgs(m, 1.0f, D_main_bss_80136DD0 * 0.0625f, 1.0f);
-                addVec3At0x24(m, pos[0], pos[1], pos[2]);
+                buildScaleMat34(m, 1.0f, D_main_bss_80136DD0 * 0.0625f, 1.0f);
+                translateMat34(m, pos[0], pos[1], pos[2]);
                 head = *arg2->unk8;
                 s->next = head;
                 if (head != NULL) {
@@ -1169,8 +1169,8 @@ s32 cutsceneActorNpcHandler(struct D_80130BB8_type *self, u16 arg1, void *argp) 
             if (gCinematicActive != 1 || gCurrentLevel != 0x13) {
                 slotDispatcherIter(s->unk104, 4, arg2);
             }
-            requestViFeatureChange(D_main_bss_80138898);
-            beginSceneRenderFrame(D_main_bss_80138928);
+            requestViFlagsSet(D_main_bss_80138898);
+            requestViFlagsClear(D_main_bss_80138928);
             break;
     }
     return 1;
@@ -1361,8 +1361,8 @@ void loadLevelAssets(s32 arg0) {
     }
     D_main_bss_80136FAC = 5.0f;
     copyLevelConfigColorTriple((u8 *)&D_main_bss_80136E18);
-    setFrameLevelStateBytes(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b);
-    setMissionLevelInitByte(1);
+    setClearColor(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b);
+    setFogEnabled(1);
     var_ft0 = 2.0f;
     D_main_bss_80130C54 = 16.0f;
     D_main_bss_80130C58 = 24.0f;

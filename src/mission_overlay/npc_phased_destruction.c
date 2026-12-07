@@ -68,7 +68,7 @@ void runDestructionPhaseSequence(struct PhasedCraft *obj) {
     s32 count;
 
     transformLimbStrideAnchorsLocal(*(u16 *)(obj->actor + 0x198), &limb, 0);
-    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)obj->mesh, (f32 *)&part);
+    transformMeshPartIntoWorld((struct MeshInstance *)obj->mesh, (f32 *)&part);
     switch (obj->phase) {
     case 0:
         spawnByteAnimDebrisDefault(obj);
@@ -225,7 +225,7 @@ typedef struct {
     u8 pad11[7];
     u8 b18;
 } PhasedScriptMessage;
-void composeEulerRotationXYZ(f32 (*)[3], f32, f32, f32);
+void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 struct Unk3DAudioNode;
 struct Unk3DVecCopy;
 void rs_free(void *);
@@ -249,19 +249,19 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
     case 1:
         o->item = arg;
         it = arg;
-        o->mesh = walkMeshdef0List((u8 *)it->meshName);
+        o->mesh = instantiateHobObjectByName((u8 *)it->meshName);
         o->phase = it->phase;
         o->pos.x = it->pos[0];
         o->pos.y = it->pos[1];
         o->pos.z = it->pos[2];
-        composeEulerRotationXYZ((f32 (*)[3])o, it->ang[0], it->ang[1], it->ang[2]);
+        setFrameFromEulerAngles((f32 (*)[3])o, it->ang[0], it->ang[1], it->ang[2]);
         o->unk24.x = o->unk24.y = o->unk24.z = 0.0f;
         o->speed = it->scale[0];
-        initVec4TripletFromArgs(o->mesh + 0x28, it->scale[0], it->scale[1], it->scale[2]);
-        composeRotationMatrixSlot0((f32 (*)[3])(o->mesh + 0x28), it->ang[0]);
-        composeRotationMatrixSlot1((f32 (*)[3])(o->mesh + 0x28), it->ang[1]);
-        composeRotationMatrixSlot2((f32 (*)[3])(o->mesh + 0x28), it->ang[2]);
-        addVec3At0x24(o->mesh + 0x28, o->pos.x, o->pos.y, o->pos.z);
+        buildScaleMat34(o->mesh + 0x28, it->scale[0], it->scale[1], it->scale[2]);
+        rotateMat34X((f32 (*)[3])(o->mesh + 0x28), it->ang[0]);
+        rotateMat34Y((f32 (*)[3])(o->mesh + 0x28), it->ang[1]);
+        rotateMat34Z((f32 (*)[3])(o->mesh + 0x28), it->ang[2]);
+        translateMat34(o->mesh + 0x28, o->pos.x, o->pos.y, o->pos.z);
         o->radius = *(f32 *)(*(u8 **)o->mesh + 0x44) * o->speed;
         npc->f8 = o;
         npc->fC = o->mesh;
@@ -334,7 +334,7 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
         }
         initActorRenderDescriptorIfUninit(o->actor, getNpcCurrentHealth(o->actor) < 1, o->item, 0, (u8 *)o->item + 0x70);
         clearPendingAndDestroyChildNpc(&o->actor);
-        releaseMeshAsset(o->mesh);
+        releaseMeshInstance(o->mesh);
         return 1;
     case 3:
         dt = *(f32 *)arg;
@@ -345,12 +345,12 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
         case 1:
             func_mission_overlay_800AA6D0(o, dt, (u8 *)o->item + 0x34);
             dispatchEffectByActorType(o->actor, dt);
-            mat34CrossRowsAndCopyPos(o->mesh + 0x28, o, o->speed);
+            buildMat34FromFrame(o->mesh + 0x28, o, o->speed);
             o->unk48 += dt * o->unk4C;
             if (o->unk48 > 1.0f) {
                 o->unk48 -= 2.0f;
             }
-            mat34CrossRowsAndCopyPos(m, o, 1.0f);
+            buildMat34FromFrame(m, o, 1.0f);
             m[11] = 0.0f;
             m[10] = 0.0f;
             m[9] = 0.0f;
@@ -396,7 +396,7 @@ s32 tickCraftWithPhasedDestruction(PhasedNpc *npc, u16 action, void *arg) {
         if (o->soundActive != 0) {
             updateActive3DAudioSource(o->sound, o, (f32 *)&o->unk24, o->soundId);
         }
-        addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg)->ctx, o->mesh, o, o->radius);
+        submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, o->mesh, o, o->radius);
         if (o->curve != NULL) {
             advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg)->path, ((struct NpcRenderMsg *)arg)->ctx, o, o->curve);
         }

@@ -1,3 +1,9 @@
+// Texture memory and material render-state cache. Texel data is converted to TMEM layout (parseImageFile) into an
+// arena that grows up from gTextureArenaStart; RGBA5551 palettes (TLUTs) grow down from gTextureArenaEnd. Each
+// loaded texture is a struct gTextureDataSlots entry; gMaterialSlots map material ids to those slots.
+// findOrCreateMaterial emits a material's load/render-state DL, cached per texture in MaterialPoolEntry nodes
+// (gMaterialPool, aged out by tickTextureMaterialExpiry). Entry points: parseHmtMaterials /
+// registerHmtTextureInTable (load), releaseMaterialSlot (free), findOrCreateMaterial (draw).
 #include "common.h"
 
 #include "compiler/gcc/memory.h"
@@ -18,7 +24,7 @@ struct TextureDescriptor {
     u8  ownsData;            /* 0x02 */
     u8  pad03;               /* 0x03 */
     u16 format;              /* 0x04 */
-    struct TexBytes4 unk06;  /* 0x06 */
+    struct TexBytes4 transColor; /* 0x06 */
     u8  pad0A[2];            /* 0x0A */
     u32 size;                /* 0x0C */
     u8 *data;                /* 0x10 */
@@ -26,37 +32,37 @@ struct TextureDescriptor {
 
 u8 *parseImageFile(u8 *, u16, u16, u16, u8, u8 *, void *);
 
-u16 D_main_bss_80128EF0;
+u16 gTextureSlotCount;
 u16 bass_pad0_1EE30;
-struct MaterialPoolEntry   *D_main_bss_80128EF4;
-struct MaterialPoolEntry   *D_main_bss_80128EF8;
-u16 **D_main_bss_80128EFC;
-struct MaterialPoolEntry  **D_main_bss_80128F00;
-u16 D_main_bss_80128F04;
+struct MaterialPoolEntry   *gMaterialPool;
+struct MaterialPoolEntry   *gMaterialPoolFreeList;
+u16 **gTextureTluts;
+struct MaterialPoolEntry  **gTextureMaterialLists;
+u16 gTextureTlutSlotCount;
 u16 bass_pad1_1EE30;
 struct gTextureDataSlots *gTextureDataSlots;
 
-void initTextureLUTAndAllocBuffers(u16 arg0, u16 arg1) {
-    s32 var_v1;
+void initTextureLUTAndAllocBuffers(u16 textureSlots, u16 tlutSlots) {
+    s32 i;
 
-    D_main_bss_80128F04 = arg1;
-    D_main_bss_80128EF0 = arg0;
-    gTextureDataSlots = rs_malloc(arg0 * sizeof(struct gTextureDataSlots), 0U);
-    D_main_bss_80128EFC = rs_malloc(D_main_bss_80128F04 * sizeof(u16*), 0U);
-    D_main_bss_80128F00 = rs_malloc(D_main_bss_80128EF0 * sizeof(struct MaterialPoolEntry*), 0U);
-    for (var_v1 = 0; var_v1 < D_main_bss_80128EF0; var_v1++) {
-        gTextureDataSlots[var_v1].unk00 = 0;
+    gTextureTlutSlotCount = tlutSlots;
+    gTextureSlotCount = textureSlots;
+    gTextureDataSlots = rs_malloc(textureSlots * sizeof(struct gTextureDataSlots), 0U);
+    gTextureTluts = rs_malloc(gTextureTlutSlotCount * sizeof(u16*), 0U);
+    gTextureMaterialLists = rs_malloc(gTextureSlotCount * sizeof(struct MaterialPoolEntry*), 0U);
+    for (i = 0; i < gTextureSlotCount; i++) {
+        gTextureDataSlots[i].format = 0;
     }
-    for (var_v1 = 0; var_v1 < D_main_bss_80128F04; var_v1++) {
-        D_main_bss_80128EFC[var_v1] = NULL;
+    for (i = 0; i < gTextureTlutSlotCount; i++) {
+        gTextureTluts[i] = NULL;
     }
-    D_main_bss_8011A7D8 = D_main_bss_8011A850;
-    D_main_bss_8011A7D0 = D_main_bss_8011A854;
+    gTextureArenaNext = gTextureArenaStart;
+    gTlutArenaLow = gTextureArenaEnd;
 }
 
 void destroyTextureLUTs(void) {
     rs_free(gTextureDataSlots);
-    rs_free(D_main_bss_80128EFC);
+    rs_free(gTextureTluts);
 }
 
 u16 *packTlutEntriesRgba5551(u16 *dst, u16 flags, u8 *src, s16 count, u8 *trans) {
@@ -107,24 +113,24 @@ inline u16 allocTextureTlutBlock(u16 slot, u8 *src, u16 flags, u8 *trans) {
         return (u32)src;
     }
     if (slot == 0xFFFF) {
-        for (slot = 0; slot < D_main_bss_80128F04; slot++) {
-            if (D_main_bss_80128EFC[slot] == NULL) {
+        for (slot = 0; slot < gTextureTlutSlotCount; slot++) {
+            if (gTextureTluts[slot] == NULL) {
                 break;
             }
         }
-        if (slot == D_main_bss_80128F04) {
+        if (slot == gTextureTlutSlotCount) {
             return 0xFFFF;
         }
-        D_main_bss_8011A7D0 -= size * 2;
-        D_main_bss_80128EFC[slot] = (u16 *)D_main_bss_8011A7D0;
-        packTlutEntriesRgba5551((u16 *)D_main_bss_8011A7D0, flags, src, size, trans);
+        gTlutArenaLow -= size * 2;
+        gTextureTluts[slot] = (u16 *)gTlutArenaLow;
+        packTlutEntriesRgba5551((u16 *)gTlutArenaLow, flags, src, size, trans);
     } else {
-        packTlutEntriesRgba5551(D_main_bss_80128EFC[slot], flags, src, size, trans);
+        packTlutEntriesRgba5551(gTextureTluts[slot], flags, src, size, trans);
     }
     return slot;
 }
 
-void freeTextureTlutBlock(u16 arg0, u16 arg1) {
+void freeTextureTlutBlock(u16 tlutSlot, u16 format) {
     u32 size;
     u16 *base;
     u32 *src;
@@ -132,27 +138,27 @@ void freeTextureTlutBlock(u16 arg0, u16 arg1) {
     u16 i;
 
     size = 0x100;
-    if ((arg1 & 0x3F) == 1) {
+    if ((format & 0x3F) == 1) {
         size = 0x10;
     }
-    base = D_main_bss_80128EFC[arg0];
+    base = gTextureTluts[tlutSlot];
     src = (u32 *)base;
     dst = (u32 *)(base + size);
-    while ((u8 *)src != D_main_bss_8011A7D0) {
+    while ((u8 *)src != gTlutArenaLow) {
         src--;
         dst--;
         *dst = *src;
     }
-    D_main_bss_80128EFC[arg0] = NULL;
-    D_main_bss_8011A7D0 += size * 2;
-    for (i = 0; i < D_main_bss_80128F04; i++) {
-        if (D_main_bss_80128EFC[i] != NULL && D_main_bss_80128EFC[i] < base) {
-            D_main_bss_80128EFC[i] += size;
+    gTextureTluts[tlutSlot] = NULL;
+    gTlutArenaLow += size * 2;
+    for (i = 0; i < gTextureTlutSlotCount; i++) {
+        if (gTextureTluts[i] != NULL && gTextureTluts[i] < base) {
+            gTextureTluts[i] += size;
         }
     }
 }
 
-void freeTextureDataSlot(u16 arg0) {
+void freeTextureDataSlot(u16 slot) {
     u8 *data;
     u8 *end;
     u8 *dst;
@@ -160,11 +166,11 @@ void freeTextureDataSlot(u16 arg0) {
     s32 i;
     u16 tlut;
 
-    unlinkTextureMaterialList(arg0);
-    end = gTextureDataSlots[arg0].texture_data + gTextureDataSlots[arg0].texture_size;
-    data = gTextureDataSlots[arg0].texture_data;
-    n = D_main_bss_8011A7D8 - end;
-    gTextureDataSlots[arg0].unk00 = 0;
+    unlinkTextureMaterialList(slot);
+    end = gTextureDataSlots[slot].texture_data + gTextureDataSlots[slot].texture_size;
+    data = gTextureDataSlots[slot].texture_data;
+    n = gTextureArenaNext - end;
+    gTextureDataSlots[slot].format = 0;
     if (n != 0) {
         dst = data;
         i = n;
@@ -175,34 +181,34 @@ void freeTextureDataSlot(u16 arg0) {
             i -= 4;
         }
     }
-    D_main_bss_8011A7D8 = gTextureDataSlots[arg0].texture_data + n;
-    for (i = 0; i < D_main_bss_80128EF0; i++) {
-        if (gTextureDataSlots[i].unk00 != 0 && gTextureDataSlots[i].texture_data > gTextureDataSlots[arg0].texture_data) {
-            gTextureDataSlots[i].texture_data -= gTextureDataSlots[arg0].texture_size;
+    gTextureArenaNext = gTextureDataSlots[slot].texture_data + n;
+    for (i = 0; i < gTextureSlotCount; i++) {
+        if (gTextureDataSlots[i].format != 0 && gTextureDataSlots[i].texture_data > gTextureDataSlots[slot].texture_data) {
+            gTextureDataSlots[i].texture_data -= gTextureDataSlots[slot].texture_size;
         }
     }
-    tlut = gTextureDataSlots[arg0].unk0E;
+    tlut = gTextureDataSlots[slot].tlutSlot;
     if (tlut != 0xFFFF) {
-        for (i = 0; i < D_main_bss_80128EF0; i++) {
-            if (gTextureDataSlots[i].unk00 != 0 && gTextureDataSlots[i].unk0E == tlut) {
+        for (i = 0; i < gTextureSlotCount; i++) {
+            if (gTextureDataSlots[i].format != 0 && gTextureDataSlots[i].tlutSlot == tlut) {
                 return;
             }
         }
-        /* Original game bug, kept to match: i == D_main_bss_80128EF0 here, so this reads one entry past the
+        /* Original game bug, kept to match: i == gTextureSlotCount here, so this reads one entry past the
          * table (the table holds exactly that many entries). */
-        freeTextureTlutBlock(tlut, gTextureDataSlots[i].unk00);
+        freeTextureTlutBlock(tlut, gTextureDataSlots[i].format);
     }
 }
 
 /*
- * decodeRdpFormatFlags / decodeRdpSizeFlags leave ret unset for a type the switch does not list, as the
+ * textureFormatToImageType / imageTypeToTextureFormat leave ret unset for a type the switch does not list, as the
  * original does (it ORs the flags into whatever $v1 held on entry; initialising ret adds an instruction).
  * Not reached with game data: the size decoder's only input is an HMT texture's flags_type, whose type nibble
  * is 0-5 (docs/image_files), all listed; its output (1-6 plus flag bits) is the format decoder's only input.
  */
-u16 decodeRdpFormatFlags(u16 arg0) {
+u16 textureFormatToImageType(u16 format) {
     u32 ret;
-    switch (arg0 & 0x3F) {
+    switch (format & 0x3F) {
         case 1:
             ret = 0;
             break;
@@ -222,42 +228,42 @@ u16 decodeRdpFormatFlags(u16 arg0) {
             ret = 5;
             break;
     }
-    if (arg0 & 0x8000) {
+    if (format & 0x8000) {
         ret |= 0x8000;
     }
-    if (arg0 & 0x4000) {
+    if (format & 0x4000) {
         ret |= 0x4000;
     }
-    if (arg0 & 0x2000) {
+    if (format & 0x2000) {
         ret |= 0x2000;
     }
-    if (arg0 & 0x1000) {
+    if (format & 0x1000) {
         ret |= 0x1000;
     }
-    if (arg0 & 0x800) {
+    if (format & 0x800) {
         ret |= 0x800;
     }
-    if (arg0 & 0x400) {
+    if (format & 0x400) {
         ret |= 0x400;
     }
-    if (arg0 & 0x200) {
+    if (format & 0x200) {
         ret |= 0x200;
     }
-    if (arg0 & 0x100) {
+    if (format & 0x100) {
         ret |= 0x100;
     }
-    if (arg0 & 0x80) {
+    if (format & 0x80) {
         ret |= 0x80;
     }
-    if (arg0 & 0x40) {
+    if (format & 0x40) {
         ret |= 0x40;
     }
     return ret;
 }
 
-u16 decodeRdpSizeFlags(u16 arg0) {
+u16 imageTypeToTextureFormat(u16 format) {
     u32 ret;
-    switch (arg0 & 0xF) {
+    switch (format & 0xF) {
         case 4:
             ret = 5;
             break;
@@ -277,34 +283,34 @@ u16 decodeRdpSizeFlags(u16 arg0) {
             ret = 4;
             break;
     }
-    if (arg0 & 0x8000) {
+    if (format & 0x8000) {
         ret |= 0x8000;
     }
-    if (arg0 & 0x4000) {
+    if (format & 0x4000) {
         ret |= 0x4000;
     }
-    if (arg0 & 0x2000) {
+    if (format & 0x2000) {
         ret |= 0x2000;
     }
-    if (arg0 & 0x1000) {
+    if (format & 0x1000) {
         ret |= 0x1000;
     }
-    if (arg0 & 0x800) {
+    if (format & 0x800) {
         ret |= 0x800;
     }
-    if (arg0 & 0x400) {
+    if (format & 0x400) {
         ret |= 0x400;
     }
-    if (arg0 & 0x200) {
+    if (format & 0x200) {
         ret |= 0x200;
     }
-    if (arg0 & 0x100) {
+    if (format & 0x100) {
         ret |= 0x100;
     }
-    if (arg0 & 0x80) {
+    if (format & 0x80) {
         ret |= 0x80;
     }
-    if (arg0 & 0x40) {
+    if (format & 0x40) {
         ret |= 0x40;
     }
     return ret;
@@ -613,41 +619,41 @@ u8 *parseImageFile(u8 *dst, u16 fmt, u16 w, u16 h, u8 levels, u8 *pixels, void *
     return dst;
 }
 
-u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt, u8 one, u8 lod, u16 slot,
+u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt, u8 levels, u8 lod, u16 slot,
                         struct rgba *trans, char *name) {
     u8 *dst;
     s32 i;
     u8 *next;
 
     if (slot == 0xFFFF) {
-        for (i = 0; i < D_main_bss_80128EF0; i++) {
-            if (gTextureDataSlots[i].unk00 != 0 &&
+        for (i = 0; i < gTextureSlotCount; i++) {
+            if (gTextureDataSlots[i].format != 0 &&
                 rs_strncmp(gTextureDataSlots[i].texture_name, (u8 *)name, 16) == 0) {
                 return i;
             }
         }
-        for (i = 0; i < D_main_bss_80128EF0; i++) {
-            if (gTextureDataSlots[i].unk00 == 0) {
+        for (i = 0; i < gTextureSlotCount; i++) {
+            if (gTextureDataSlots[i].format == 0) {
                 break;
             }
         }
-        dst = D_main_bss_8011A7D8;
+        dst = gTextureArenaNext;
     } else {
         i = slot;
         dst = gTextureDataSlots[slot].texture_data;
     }
-    if (i != D_main_bss_80128EF0) {
+    if (i != gTextureSlotCount) {
     rs_strncpy(gTextureDataSlots[i].texture_name, (u8 *)name, 16);
-    gTextureDataSlots[i].unk02 = one;
-    gTextureDataSlots[i].unk00 = decodeRdpSizeFlags(fmt);
+    gTextureDataSlots[i].levels = levels;
+    gTextureDataSlots[i].format = imageTypeToTextureFormat(fmt);
     gTextureDataSlots[i].width = width;
     gTextureDataSlots[i].height = height;
     gTextureDataSlots[i].texture_data = dst;
-    gTextureDataSlots[i].unk03 = lod;
+    gTextureDataSlots[i].subImageShift = lod;
     if (trans != NULL) {
-        *(struct TexBytes4 *)&gTextureDataSlots[i].unk04 = *(struct TexBytes4 *)trans;
+        *(struct TexBytes4 *)&gTextureDataSlots[i].transColor = *(struct TexBytes4 *)trans;
     }
-    next = parseImageFile(dst, fmt, width, height, one, pixels, trans);
+    next = parseImageFile(dst, fmt, width, height, levels, pixels, trans);
     if (fmt & 0x800) {
         next = parseImageFile(next, 4, width >> lod, height >> lod, 1, (u8 *)pixels + 4, NULL);
     } else if (fmt & 0x400) {
@@ -666,24 +672,24 @@ u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt
     }
     gTextureDataSlots[i].texture_size = dst - gTextureDataSlots[i].texture_data;
     if (slot == 0xFFFF) {
-        D_main_bss_8011A7D8 = dst;
-        gTextureDataSlots[i].unk0E = allocTextureTlutBlock(0xFFFF, plte, fmt, (u8 *)trans);
+        gTextureArenaNext = dst;
+        gTextureDataSlots[i].tlutSlot = allocTextureTlutBlock(0xFFFF, plte, fmt, (u8 *)trans);
     } else {
-        allocTextureTlutBlock(gTextureDataSlots[i].unk0E, plte, fmt, (u8 *)trans);
+        allocTextureTlutBlock(gTextureDataSlots[i].tlutSlot, plte, fmt, (u8 *)trans);
     }
     return i;
     }
     return 0xFFFF;
 }
 
-extern Gfx *D_main_bss_801163D4;
-extern u8 D_main_bss_801143A8;
-extern u8 D_main_bss_8011A908;
+extern Gfx *gDLChunkEnd;
+extern u8 gAlphaCompareOn;
+extern u8 gCurMaterialRenderMode;
 extern u8 D_main_80038860[];
-extern Gfx D_main_80037860[];
+extern Gfx gMaterialCombineModes[];
 
 #define CHECK_DL_SPACE(g)                   \
-    if ((g) >= D_main_bss_801163D4) {       \
+    if ((g) >= gDLChunkEnd) {       \
         gSPLine3D((g), 0, 0, 0);            \
         (g) = allocateDisplayListBuffer();  \
     }
@@ -716,45 +722,45 @@ Gfx *loadTextureTile(Gfx *gfx, struct gTextureDataSlots *tex, u8 lod, u8 first, 
 
     data = *datap;
     tmem = *tmemp;
-    if (tex->unk00 & 0x200) {
+    if (tex->format & 0x200) {
         tile = (tex->width >> lod) - 1;
         masks = 0;
         while (tile != 0) {
             tile >>= 1;
             masks++;
         }
-        cms = (tex->unk00 >> 7) & 1;
+        cms = (tex->format >> 7) & 1;
     } else {
         cms = 0;
         masks = 0;
     }
     cmt = 0;
-    if (tex->unk00 & 0x100) {
+    if (tex->format & 0x100) {
         tile = (tex->height >> lod) - 1;
         maskt = 0;
         while (tile != 0) {
             tile >>= 1;
             maskt++;
         }
-        cmt = (tex->unk00 >> 6) & 1;
+        cmt = (tex->format >> 6) & 1;
     } else {
         maskt = 0;
     }
     if (first != 0) {
-        if (tex->unk00 & 0x800) {
+        if (tex->format & 0x800) {
             goto fmt5;
         }
-        if (tex->unk00 & 0x400) {
+        if (tex->format & 0x400) {
             goto fmt6;
         }
     }
-    switch (tex->unk00 & 0x3F) {
+    switch (tex->format & 0x3F) {
         case 1:
             if (loadTlut) {
                 CHECK_DL_SPACE(gfx);
                 gDPLoadSync(gfx++);
                 CHECK_DL_SPACE(gfx);
-                gDPSetTextureImage(gfx++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, D_main_bss_80128EFC[tex->unk0E]);
+                gDPSetTextureImage(gfx++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, gTextureTluts[tex->tlutSlot]);
                 CHECK_DL_SPACE(gfx);
                 gDPTileSync(gfx++);
                 CHECK_DL_SPACE(gfx);
@@ -769,7 +775,7 @@ Gfx *loadTextureTile(Gfx *gfx, struct gTextureDataSlots *tex, u8 lod, u8 first, 
             stride = ((tex->width >> lod) + 15) & ~15;
             h = tex->height >> lod;
             w = tex->width >> lod;
-            for (tile = first; tile < tex->unk02 + first; tile++) {
+            for (tile = first; tile < tex->levels + first; tile++) {
                 s32 size;
                 CHECK_DL_SPACE(gfx);
                 gDPLoadSync(gfx++);
@@ -802,9 +808,9 @@ Gfx *loadTextureTile(Gfx *gfx, struct gTextureDataSlots *tex, u8 lod, u8 first, 
         case 5:
         fmt5:
             h = tex->height >> lod;
-            if (tex->unk00 & 0xC000) {
+            if (tex->format & 0xC000) {
                 stride = ((tex->width >> lod) + 7) & ~7;
-                for (tile = first; tile < tex->unk02 + first; tile++) {
+                for (tile = first; tile < tex->levels + first; tile++) {
                     s32 size;
                     CHECK_DL_SPACE(gfx);
                     gDPLoadSync(gfx++);
@@ -831,7 +837,7 @@ Gfx *loadTextureTile(Gfx *gfx, struct gTextureDataSlots *tex, u8 lod, u8 first, 
                 }
             } else {
                 stride = ((tex->width >> lod) + 15) & ~15;
-                for (tile = first; tile < tex->unk02 + first; tile++) {
+                for (tile = first; tile < tex->levels + first; tile++) {
                     s32 size;
                     CHECK_DL_SPACE(gfx);
                     gDPLoadSync(gfx++);
@@ -869,7 +875,7 @@ Gfx *loadTextureTile(Gfx *gfx, struct gTextureDataSlots *tex, u8 lod, u8 first, 
                 CHECK_DL_SPACE(gfx);
                 gDPLoadSync(gfx++);
                 CHECK_DL_SPACE(gfx);
-                gDPSetTextureImage(gfx++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, D_main_bss_80128EFC[tex->unk0E]);
+                gDPSetTextureImage(gfx++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, gTextureTluts[tex->tlutSlot]);
                 CHECK_DL_SPACE(gfx);
                 gDPTileSync(gfx++);
                 CHECK_DL_SPACE(gfx);
@@ -881,7 +887,7 @@ Gfx *loadTextureTile(Gfx *gfx, struct gTextureDataSlots *tex, u8 lod, u8 first, 
             }
             stride = ((tex->width >> lod) + 7) & ~7;
             h = tex->height >> lod;
-            for (tile = first; tile < tex->unk02 + first; tile++) {
+            for (tile = first; tile < tex->levels + first; tile++) {
                 s32 size;
                 CHECK_DL_SPACE(gfx);
                 gDPLoadSync(gfx++);
@@ -910,9 +916,9 @@ Gfx *loadTextureTile(Gfx *gfx, struct gTextureDataSlots *tex, u8 lod, u8 first, 
         case 6:
         fmt6:
             h = tex->height >> lod;
-            if (tex->unk00 & 0xC000) {
+            if (tex->format & 0xC000) {
                 stride = ((tex->width >> lod) + 3) & ~3;
-                for (tile = first; tile < tex->unk02 + first; tile++) {
+                for (tile = first; tile < tex->levels + first; tile++) {
                     s32 size;
                     CHECK_DL_SPACE(gfx);
                     gDPLoadSync(gfx++);
@@ -941,7 +947,7 @@ Gfx *loadTextureTile(Gfx *gfx, struct gTextureDataSlots *tex, u8 lod, u8 first, 
                 }
             } else {
                 stride = ((tex->width >> lod) + 7) & ~7;
-                for (tile = first; tile < tex->unk02 + first; tile++) {
+                for (tile = first; tile < tex->levels + first; tile++) {
                     s32 size;
                     CHECK_DL_SPACE(gfx);
                     gDPLoadSync(gfx++);
@@ -975,7 +981,7 @@ Gfx *loadTextureTile(Gfx *gfx, struct gTextureDataSlots *tex, u8 lod, u8 first, 
         case 3:
             stride = ((tex->width >> lod) + 3) & ~3;
             h = tex->height >> lod;
-            for (tile = first; tile < tex->unk02 + first; tile++) {
+            for (tile = first; tile < tex->levels + first; tile++) {
                 s32 size;
                 CHECK_DL_SPACE(gfx);
                 gDPLoadSync(gfx++);
@@ -1008,7 +1014,7 @@ Gfx *loadTextureTile(Gfx *gfx, struct gTextureDataSlots *tex, u8 lod, u8 first, 
         case 4:
             stride = ((tex->width >> lod) + 3) & ~3;
             h = tex->height >> lod;
-            for (tile = first; tile < tex->unk02 + first; tile++) {
+            for (tile = first; tile < tex->levels + first; tile++) {
                 s32 size;
                 CHECK_DL_SPACE(gfx);
                 gDPLoadSync(gfx++);
@@ -1055,11 +1061,11 @@ Gfx *emitMaterialRenderStateDL(Gfx *gfx, u16 idx, u32 key, u8 *out) {
     tmem = 0;
     data = tex->texture_data;
     gfx = loadTextureTile(gfx, tex, 0, 0, 1, &tmem, &data);
-    if (tex->unk00 & 0x1C00) {
-        gfx = loadTextureTile(gfx, tex, tex->unk03, 1, 0, &tmem, &data);
+    if (tex->format & 0x1C00) {
+        gfx = loadTextureTile(gfx, tex, tex->subImageShift, 1, 0, &tmem, &data);
     }
     CHECK_DL_SPACE(gfx);
-    if (tex->unk02 >= 2) {
+    if (tex->levels >= 2) {
         gDPSetTextureLOD(gfx++, G_TL_LOD);
         mode = 4;
     } else {
@@ -1069,10 +1075,10 @@ Gfx *emitMaterialRenderStateDL(Gfx *gfx, u16 idx, u32 key, u8 *out) {
     if (key & 1) {
         mode |= 1;
     }
-    if (tex->unk00 & 0xA000) {
+    if (tex->format & 0xA000) {
         mode |= 2;
     }
-    if (tex->unk00 & 0xC00) {
+    if (tex->format & 0xC00) {
         mode |= 0x12;
     }
     if (key & 2) {
@@ -1082,23 +1088,23 @@ Gfx *emitMaterialRenderStateDL(Gfx *gfx, u16 idx, u32 key, u8 *out) {
         mode |= 0x100;
     }
     CHECK_DL_SPACE(gfx);
-    if (tex->unk00 & 0x4000) {
+    if (tex->format & 0x4000) {
         gDPSetAlphaCompare(gfx++, G_AC_THRESHOLD);
-        D_main_bss_801143A8 = 1;
+        gAlphaCompareOn = 1;
         mode |= 0x40;
     } else {
         gDPSetAlphaCompare(gfx++, G_AC_NONE);
-        D_main_bss_801143A8 = 0;
+        gAlphaCompareOn = 0;
     }
     *out = rm = D_main_80038860[mode & 0x7F];
-    if (D_main_bss_8011A908 & 0x80) {
+    if (gCurMaterialRenderMode & 0x80) {
         mode |= 0x80;
     } else {
-        D_main_bss_8011A908 = rm;
+        gCurMaterialRenderMode = rm;
         if ((rm & 0x7F) != 2) {
-            if (tex->unk00 & 0x1C00) {
+            if (tex->format & 0x1C00) {
                 mode |= 0x80;
-                D_main_bss_8011A908 = 2;
+                gCurMaterialRenderMode = 2;
                 *out = 2;
             }
         } else {
@@ -1106,10 +1112,10 @@ Gfx *emitMaterialRenderStateDL(Gfx *gfx, u16 idx, u32 key, u8 *out) {
         }
     }
     CHECK_DL_SPACE(gfx);
-    *gfx++ = D_main_80037860[(u16)mode];
+    *gfx++ = gMaterialCombineModes[(u16)mode];
     CHECK_DL_SPACE(gfx);
-    gSPTexture(gfx++, 0, 0, tex->unk02 - 1, 0, G_ON);
-    if (gfx + 2 >= D_main_bss_801163D4) {
+    gSPTexture(gfx++, 0, 0, tex->levels - 1, 0, G_ON);
+    if (gfx + 2 >= gDLChunkEnd) {
         gSPLine3D(gfx, 0, 0, 0);
         gfx = allocateDisplayListBuffer();
     }
@@ -1123,120 +1129,120 @@ Gfx *emitMaterialRenderStateDL(Gfx *gfx, u16 idx, u32 key, u8 *out) {
 }
 
 void resetMaterialPool(void) {
-    u32 var_a0;
+    u32 i;
 
-    for (var_a0 = 0; var_a0 < D_main_bss_80128EF0; var_a0++) {
-        D_main_bss_80128F00[var_a0] = NULL;
+    for (i = 0; i < gTextureSlotCount; i++) {
+        gTextureMaterialLists[i] = NULL;
     }
 
-    D_main_bss_80128EF8 = D_main_bss_80128EF4;
-    D_main_bss_80128EF4[0].prev = NULL;
-    for (var_a0 = 1; var_a0 < 0x200; var_a0++) {
-        D_main_bss_80128EF4[var_a0 - 1].next = &D_main_bss_80128EF4[var_a0];
-        D_main_bss_80128EF4[var_a0].prev = &D_main_bss_80128EF4[var_a0 - 1];
+    gMaterialPoolFreeList = gMaterialPool;
+    gMaterialPool[0].prev = NULL;
+    for (i = 1; i < 0x200; i++) {
+        gMaterialPool[i - 1].next = &gMaterialPool[i];
+        gMaterialPool[i].prev = &gMaterialPool[i - 1];
     }
-    D_main_bss_80128EF4[var_a0 - 1].next = NULL;
+    gMaterialPool[i - 1].next = NULL;
 }
 
 u8 buildMaterialFreeList(void) {
-    u32 var_a0;
+    u32 i;
 
-    for (var_a0 = 0; var_a0 < D_main_bss_80128EF0; var_a0++) {
-        D_main_bss_80128F00[var_a0] = NULL;
+    for (i = 0; i < gTextureSlotCount; i++) {
+        gTextureMaterialLists[i] = NULL;
     }
 
-    D_main_bss_80128EF8 = D_main_bss_80128EF4;
-    D_main_bss_80128EF4[0].prev = NULL;
-    for (var_a0 = 1; var_a0 < 0x200; var_a0++) {
-        D_main_bss_80128EF4[var_a0 - 1].next = &D_main_bss_80128EF4[var_a0];
-        D_main_bss_80128EF4[var_a0].prev = &D_main_bss_80128EF4[var_a0 - 1];
+    gMaterialPoolFreeList = gMaterialPool;
+    gMaterialPool[0].prev = NULL;
+    for (i = 1; i < 0x200; i++) {
+        gMaterialPool[i - 1].next = &gMaterialPool[i];
+        gMaterialPool[i].prev = &gMaterialPool[i - 1];
     }
-    D_main_bss_80128EF4[var_a0 - 1].next = NULL;
+    gMaterialPool[i - 1].next = NULL;
     return 1;
 }
 
 s32 createMaterialPool(void) {
-    D_main_bss_80128EF4 = rs_malloc(sizeof(struct MaterialPoolEntry) * 0x200, 0x80U);
-    if (D_main_bss_80128EF4 != NULL) {
+    gMaterialPool = rs_malloc(sizeof(struct MaterialPoolEntry) * 0x200, 0x80U);
+    if (gMaterialPool != NULL) {
         return buildMaterialFreeList();
     } else {
         return 0;
     }
 }
 
-s32 unlinkTextureMaterialList(u16 arg0) {
-    struct MaterialPoolEntry *temp_s1;
-    struct MaterialPoolEntry *var_s0;
+s32 unlinkTextureMaterialList(u16 slot) {
+    struct MaterialPoolEntry *next;
+    struct MaterialPoolEntry *node;
 
-    var_s0 = D_main_bss_80128F00[arg0];
-    while (var_s0 != NULL) {
-        temp_s1 = var_s0->next;
-        heapFreeListInsert(var_s0->unk14);
-        if (var_s0->prev != NULL) {
-            var_s0->prev->next = var_s0->next;
+    node = gTextureMaterialLists[slot];
+    while (node != NULL) {
+        next = node->next;
+        heapFreeListInsert(node->dl);
+        if (node->prev != NULL) {
+            node->prev->next = node->next;
         } else {
-            D_main_bss_80128F00[arg0] = var_s0->next;
+            gTextureMaterialLists[slot] = node->next;
         }
-        if (var_s0->next != NULL) {
-            var_s0->next->prev = var_s0->prev;
+        if (node->next != NULL) {
+            node->next->prev = node->prev;
         }
-        var_s0->next = D_main_bss_80128EF8;
-        if (D_main_bss_80128EF8 != NULL) {
-            D_main_bss_80128EF8->prev = var_s0;
+        node->next = gMaterialPoolFreeList;
+        if (gMaterialPoolFreeList != NULL) {
+            gMaterialPoolFreeList->prev = node;
         }
-        var_s0->prev = NULL;
-        D_main_bss_80128EF8 = var_s0;
-        var_s0 = temp_s1;
+        node->prev = NULL;
+        gMaterialPoolFreeList = node;
+        node = next;
     }
     return 1;
 }
 
 void tickTextureMaterialExpiry(void) {
-    u32 var_s2;
-    struct MaterialPoolEntry *temp_s3;
-    struct MaterialPoolEntry *var_s0;
+    u32 slot;
+    struct MaterialPoolEntry *next;
+    struct MaterialPoolEntry *node;
 
-    for(var_s2 = 0; var_s2 < D_main_bss_80128EF0; var_s2++) {
-        var_s0 = D_main_bss_80128F00[var_s2];
-        while (var_s0 != NULL) {
-            temp_s3 = var_s0->next;
-            if (var_s0->unk08 < 0x708U) {
-                var_s0->unk08++;
+    for(slot = 0; slot < gTextureSlotCount; slot++) {
+        node = gTextureMaterialLists[slot];
+        while (node != NULL) {
+            next = node->next;
+            if (node->age < 0x708U) {
+                node->age++;
             } else {
-                heapFreeListInsert(var_s0->unk14);
-                if (var_s0->prev != NULL) {
-                    var_s0->prev->next = var_s0->next;
+                heapFreeListInsert(node->dl);
+                if (node->prev != NULL) {
+                    node->prev->next = node->next;
                 } else {
-                    D_main_bss_80128F00[var_s2] = var_s0->next;
+                    gTextureMaterialLists[slot] = node->next;
                 }
-                if (var_s0->next != NULL) {
-                    var_s0->next->prev = var_s0->prev;
+                if (node->next != NULL) {
+                    node->next->prev = node->prev;
                 }
-                var_s0->next = D_main_bss_80128EF8;
-                if (D_main_bss_80128EF8 != NULL) {
-                    D_main_bss_80128EF8->prev = var_s0;
+                node->next = gMaterialPoolFreeList;
+                if (gMaterialPoolFreeList != NULL) {
+                    gMaterialPoolFreeList->prev = node;
                 }
-                var_s0->prev = NULL;
-                D_main_bss_80128EF8 = var_s0;
+                node->prev = NULL;
+                gMaterialPoolFreeList = node;
             }
-            var_s0 = temp_s3;
+            node = next;
         }
     }
 }
 
-extern struct DisplayListBuffer **D_main_bss_801163FC;
-extern struct DisplayListBuffer *D_main_bss_801163C8[];
+extern struct DisplayListBuffer **gCurDLChunkHead;
+extern struct DisplayListBuffer *gFrameDLChunkHeads[];
 
-inline struct MaterialPoolEntry *resetMaterialExpiryById(u16 arg0, u32 arg1) {
-    struct MaterialPoolEntry *var_v1;
+inline struct MaterialPoolEntry *findCachedMaterialNode(u16 slot, u32 key) {
+    struct MaterialPoolEntry *node;
 
-    if (D_main_bss_801163FC == &D_main_bss_801163C8[gFrameRenderState.frameIndex]) {
-        for (var_v1 = D_main_bss_80128F00[arg0]; var_v1 != NULL; var_v1 = var_v1->next) {
-            if (var_v1->unk10 == (arg1 & 7)) {
-                if ((((var_v1->unk0C & 0x7F) == 2) && (D_main_bss_8011A908 & 0x80)) ||
-                    ((var_v1->unk0C == var_v1->unk0E) && !(D_main_bss_8011A908 & 0x80))) {
-                    var_v1->unk08 = 0;
-                    return var_v1;
+    if (gCurDLChunkHead == &gFrameDLChunkHeads[gFrameRenderState.frameIndex]) {
+        for (node = gTextureMaterialLists[slot]; node != NULL; node = node->next) {
+            if (node->key == (key & 7)) {
+                if ((((node->renderMode & 0x7F) == 2) && (gCurMaterialRenderMode & 0x80)) ||
+                    ((node->renderMode == node->tableRenderMode) && !(gCurMaterialRenderMode & 0x80))) {
+                    node->age = 0;
+                    return node;
                 }
             }
         }
@@ -1244,62 +1250,62 @@ inline struct MaterialPoolEntry *resetMaterialExpiryById(u16 arg0, u32 arg1) {
     return NULL;
 }
 
-struct DisplayListBuffer *findAndUnlinkSmallestEntry(void) {
-    u32 var_a3;
-    struct MaterialPoolEntry *var_a1;
-    struct MaterialPoolEntry *var_v1;
+struct DisplayListBuffer *evictOldestMaterialNode(void) {
+    u32 slot;
+    struct MaterialPoolEntry *oldest;
+    struct MaterialPoolEntry *node;
 
-    var_a1 = NULL;
-    for (var_a3 = 0; var_a3 < D_main_bss_80128EF0; var_a3++) {
-        var_v1 = D_main_bss_80128F00[var_a3];
-        while (var_v1 != NULL) {
-            if ((var_v1->unk08 != 0) && ((var_a1 == NULL) || (var_v1->unk08 >= var_a1->unk08))) {
-                var_a1 = var_v1;
+    oldest = NULL;
+    for (slot = 0; slot < gTextureSlotCount; slot++) {
+        node = gTextureMaterialLists[slot];
+        while (node != NULL) {
+            if ((node->age != 0) && ((oldest == NULL) || (node->age >= oldest->age))) {
+                oldest = node;
             }
-            var_v1 = var_v1->next;
+            node = node->next;
         }
     }
-    if (var_a1 != NULL) {
-        if (var_a1->prev != NULL) {
-            var_a1->prev->next = var_a1->next;
+    if (oldest != NULL) {
+        if (oldest->prev != NULL) {
+            oldest->prev->next = oldest->next;
         } else {
-            D_main_bss_80128F00[var_a1->unk0A] = var_a1->next;
+            gTextureMaterialLists[oldest->textureSlot] = oldest->next;
         }
-        if (var_a1->next != NULL) {
-            var_a1->next->prev = var_a1->prev;
+        if (oldest->next != NULL) {
+            oldest->next->prev = oldest->prev;
         }
-        var_a1->prev = NULL;
-        var_a1->next = D_main_bss_80128EF8;
-        if (D_main_bss_80128EF8 != NULL) {
-            D_main_bss_80128EF8->prev = var_a1;
+        oldest->prev = NULL;
+        oldest->next = gMaterialPoolFreeList;
+        if (gMaterialPoolFreeList != NULL) {
+            gMaterialPoolFreeList->prev = oldest;
         }
-        D_main_bss_80128EF8 = var_a1;
-        return var_a1->unk14;
+        gMaterialPoolFreeList = oldest;
+        return oldest->dl;
     } else {
         return NULL;
     }
 }
 
-inline struct MaterialPoolEntry *popMaterialNodeIntoBucket(u16 arg0) {
-    struct MaterialPoolEntry *temp_a1;
+inline struct MaterialPoolEntry *popMaterialNodeIntoBucket(u16 slot) {
+    struct MaterialPoolEntry *node;
 
-    temp_a1 = D_main_bss_80128EF8;
-    if (D_main_bss_80128EF8 != NULL) {
-        D_main_bss_80128EF8 = D_main_bss_80128EF8->next;
-        if (D_main_bss_80128EF8 != NULL) {
-            D_main_bss_80128EF8->prev = NULL;
+    node = gMaterialPoolFreeList;
+    if (gMaterialPoolFreeList != NULL) {
+        gMaterialPoolFreeList = gMaterialPoolFreeList->next;
+        if (gMaterialPoolFreeList != NULL) {
+            gMaterialPoolFreeList->prev = NULL;
         }
-        temp_a1->next = D_main_bss_80128F00[arg0];
-        if (temp_a1->next != NULL) {
-            temp_a1->next->prev = temp_a1;
+        node->next = gTextureMaterialLists[slot];
+        if (node->next != NULL) {
+            node->next->prev = node;
         }
-        D_main_bss_80128F00[arg0] = temp_a1;
+        gTextureMaterialLists[slot] = node;
     }
-    return temp_a1;
+    return node;
 }
 
-extern struct DisplayListBuffer **D_main_bss_8011A7DC;
-extern struct DisplayListBuffer *D_main_bss_8011A7E0[];
+extern struct DisplayListBuffer **gCurDLChunkTail;
+extern struct DisplayListBuffer *gFrameDLChunkTails[];
 
 Gfx *allocOrEvictMaterialNode(Gfx *gfx, u16 id, u32 key) {
     struct DisplayListBuffer *tail;
@@ -1310,38 +1316,38 @@ Gfx *allocOrEvictMaterialNode(Gfx *gfx, u16 id, u32 key) {
     Gfx *g;
     u32 *w;
 
-    if (D_main_bss_801163FC == &D_main_bss_801163C8[gFrameRenderState.frameIndex]) {
+    if (gCurDLChunkHead == &gFrameDLChunkHeads[gFrameRenderState.frameIndex]) {
         node = popMaterialNodeIntoBucket(id);
         if (node == NULL) {
-            struct DisplayListBuffer *evicted = findAndUnlinkSmallestEntry();
+            struct DisplayListBuffer *evicted = evictOldestMaterialNode();
             if (evicted != NULL) {
                 heapFreeListInsert(evicted);
                 node = popMaterialNodeIntoBucket(id);
             }
         }
         if (node != NULL) {
-            savedEnd = D_main_bss_801163D4;
-            D_main_bss_801163FC = &node->unk14;
-            node->unk14 = NULL;
-            D_main_bss_8011A7DC = &tail;
+            savedEnd = gDLChunkEnd;
+            gCurDLChunkHead = &node->dl;
+            node->dl = NULL;
+            gCurDLChunkTail = &tail;
             dl = allocateDisplayListBuffer();
-            g = emitMaterialRenderStateDL(dl, id, key, &node->unk0E);
-            if (g >= D_main_bss_801163D4) {
+            g = emitMaterialRenderStateDL(dl, id, key, &node->tableRenderMode);
+            if (g >= gDLChunkEnd) {
                 gSPLine3D(g, 0, 0, 0);
                 g = allocateDisplayListBuffer();
             }
             w = (u32 *)g;
             *w++ = 0xB8000000;
             *w = 0;
-            D_main_bss_801163D4 = savedEnd;
-            D_main_bss_801163FC = &D_main_bss_801163C8[gFrameRenderState.frameIndex];
-            D_main_bss_8011A7DC = &D_main_bss_8011A7E0[gFrameRenderState.frameIndex];
-            node->unk0C = D_main_bss_8011A908;
-            node->unk0D = D_main_bss_801143A8;
-            node->unk08 = 0;
-            node->unk0A = id;
-            node->unk10 = key & 7;
-            if (gfx >= D_main_bss_801163D4) {
+            gDLChunkEnd = savedEnd;
+            gCurDLChunkHead = &gFrameDLChunkHeads[gFrameRenderState.frameIndex];
+            gCurDLChunkTail = &gFrameDLChunkTails[gFrameRenderState.frameIndex];
+            node->renderMode = gCurMaterialRenderMode;
+            node->alphaCompare = gAlphaCompareOn;
+            node->age = 0;
+            node->textureSlot = id;
+            node->key = key & 7;
+            if (gfx >= gDLChunkEnd) {
                 gSPLine3D(gfx, 0, 0, 0);
                 gfx = allocateDisplayListBuffer();
             }
@@ -1355,45 +1361,45 @@ Gfx *allocOrEvictMaterialNode(Gfx *gfx, u16 id, u32 key) {
 Gfx *findOrCreateMaterial(Gfx *gfx, u16 id, u32 key) {
     struct MaterialPoolEntry *mat;
 
-    mat = resetMaterialExpiryById(id, key);
+    mat = findCachedMaterialNode(id, key);
     if (mat == NULL) {
         gfx = allocOrEvictMaterialNode(gfx, id, key);
     } else {
-        if (gfx >= D_main_bss_801163D4) {
+        if (gfx >= gDLChunkEnd) {
             gSPLine3D(gfx, 0, 0, 0);
             gfx = allocateDisplayListBuffer();
         }
-        gSPDisplayList(gfx++, (Gfx *)mat->unk14 - 1);
-        D_main_bss_8011A908 = mat->unk0C;
-        D_main_bss_801143A8 = mat->unk0D;
+        gSPDisplayList(gfx++, (Gfx *)mat->dl - 1);
+        gCurMaterialRenderMode = mat->renderMode;
+        gAlphaCompareOn = mat->alphaCompare;
     }
     return gfx;
 }
 
-u16 getTextureLUTFieldAt8(u16 arg0) {
-    return gTextureDataSlots[arg0].width;
+u16 getTextureSlotWidth(u16 slot) {
+    return gTextureDataSlots[slot].width;
 }
 
-u16 getTextureLUTFieldAtA(u16 arg0) {
-    return gTextureDataSlots[arg0].height;
+u16 getTextureSlotHeight(u16 slot) {
+    return gTextureDataSlots[slot].height;
 }
 
-s32 releaseTextureLutEntry(u16 arg0) {
-    u16 var_a1;
-    u16 temp_a0_2;
-    u16 temp_v0_2;
+s32 releaseMaterialSlot(u16 materialId) {
+    u16 i;
+    u16 texSlot;
+    u16 type;
     s32 ret;
 
-    if (arg0 != 0) {
-        temp_v0_2 = gMaterialSlots[arg0].material_type;
-        if (temp_v0_2 != 0) {
-            gMaterialSlots[arg0].material_type = 0;
-            if (temp_v0_2 & 1) {
-                temp_a0_2 = gMaterialSlots[arg0].D_80128F08_index;
-                for (var_a1 = 0; var_a1 < gFrameRenderState.nMats; var_a1++) {
-                    if (!((gMaterialSlots[var_a1].material_type == 0) || (gMaterialSlots[var_a1].D_80128F08_index != temp_a0_2))) return 1;
+    if (materialId != 0) {
+        type = gMaterialSlots[materialId].material_type;
+        if (type != 0) {
+            gMaterialSlots[materialId].material_type = 0;
+            if (type & 1) {
+                texSlot = gMaterialSlots[materialId].textureSlot;
+                for (i = 0; i < gFrameRenderState.nMats; i++) {
+                    if (!((gMaterialSlots[i].material_type == 0) || (gMaterialSlots[i].textureSlot != texSlot))) return 1;
                 }
-                freeTextureDataSlot(temp_a0_2);
+                freeTextureDataSlot(texSlot);
                 return 1;
             }
             ret = 1;
@@ -1407,40 +1413,40 @@ s32 releaseTextureLutEntry(u16 arg0) {
 }
 
 s32 initTextureMaterialPools(void) {
-    s32 var_v1;
-    u16 *var_a0_2;
-    u16 why, why_the_second;
+    s32 i;
+    u16 *nMats;
+    u16 slotCount, tlutSlotCount;
 
-    why = D_main_bss_80128EF0;
-    why_the_second = D_main_bss_80128F04;
-    D_main_bss_80128EF0 = why;
-    D_main_bss_80128F04 = why_the_second;
-    gTextureDataSlots = rs_malloc(D_main_bss_80128EF0 * 9 * sizeof(struct gTextureDataSlots*), 0U);
-    D_main_bss_80128EFC = rs_malloc(D_main_bss_80128F04 * sizeof(u16*), 0U);
-    D_main_bss_80128F00 = rs_malloc(D_main_bss_80128EF0 * sizeof(struct MaterialPoolEntry*), 0U);
-    for (var_v1 = 0; var_v1 < D_main_bss_80128EF0; var_v1++) {
-        gTextureDataSlots[var_v1].unk00 = 0;
+    slotCount = gTextureSlotCount;
+    tlutSlotCount = gTextureTlutSlotCount;
+    gTextureSlotCount = slotCount;
+    gTextureTlutSlotCount = tlutSlotCount;
+    gTextureDataSlots = rs_malloc(gTextureSlotCount * 9 * sizeof(struct gTextureDataSlots*), 0U);
+    gTextureTluts = rs_malloc(gTextureTlutSlotCount * sizeof(u16*), 0U);
+    gTextureMaterialLists = rs_malloc(gTextureSlotCount * sizeof(struct MaterialPoolEntry*), 0U);
+    for (i = 0; i < gTextureSlotCount; i++) {
+        gTextureDataSlots[i].format = 0;
     }
-    for (var_v1 = 0; var_v1 < D_main_bss_80128F04; var_v1++) {
-        D_main_bss_80128EFC[var_v1] = 0;
+    for (i = 0; i < gTextureTlutSlotCount; i++) {
+        gTextureTluts[i] = 0;
     }
-    D_main_bss_8011A7D8 = D_main_bss_8011A850;
-    D_main_bss_8011A7D0 = D_main_bss_8011A854;
+    gTextureArenaNext = gTextureArenaStart;
+    gTlutArenaLow = gTextureArenaEnd;
     buildMaterialFreeList();
-    var_a0_2 = &gFrameRenderState.nMats; // ???
-    for (var_v1 = 1; var_v1 < *var_a0_2; var_v1++) {
-        gMaterialSlots[var_v1].material_type = 0;
+    nMats = &gFrameRenderState.nMats; // ???
+    for (i = 1; i < *nMats; i++) {
+        gMaterialSlots[i].material_type = 0;
     }
     return 1;
 }
 
-s32 getTextureDimsBySlot(u16 arg0, u16 *arg1, u16 *arg2) {
-    u32 temp_a0_2;
+s32 getTextureDimsBySlot(u16 materialId, u16 *width, u16 *height) {
+    u32 texSlot;
 
-    if (gMaterialSlots[arg0].material_type & 1) {
-        temp_a0_2 = gMaterialSlots[arg0].D_80128F08_index;
-        *arg1 = gTextureDataSlots[temp_a0_2].width;
-        *arg2 = gTextureDataSlots[temp_a0_2].height;
+    if (gMaterialSlots[materialId].material_type & 1) {
+        texSlot = gMaterialSlots[materialId].textureSlot;
+        *width = gTextureDataSlots[texSlot].width;
+        *height = gTextureDataSlots[texSlot].height;
         return 1;
     } else {
         return 0;
@@ -1457,11 +1463,11 @@ struct MaterialParams {
 
 extern f32 D_main_800009F0; // 1.0f in this file's .rodata
 
-u16 parseHmtMaterials(s32 slot, struct material_entry *mat, struct texture_entry *tex, u8 arg3, u8 arg4) {
+u16 parseHmtMaterials(s32 slot, struct material_entry *mat, struct texture_entry *tex, u8 initParams, u8 reuseTexture) {
     u16 texIndex;
 
     if ((slot != gFrameRenderState.nMats) & (slot != 0xFFFF)) {
-        if (arg3 != 0) {
+        if (initParams != 0) {
             mat->misc_float = D_main_800009F0;
             mat->one = D_main_800009F0;
             mat->zero = 0;
@@ -1471,7 +1477,7 @@ u16 parseHmtMaterials(s32 slot, struct material_entry *mat, struct texture_entry
         if (tex != NULL) {
             texIndex = loadTextureToMemory(tex->pixel_offsets, tex->plte_offset, tex->width, tex->height,
                                            tex->flags_type, tex->one, tex->bit_depth,
-                                           arg4 ? gMaterialSlots[slot].D_80128F08_index : 0xFFFF,
+                                           reuseTexture ? gMaterialSlots[slot].textureSlot : 0xFFFF,
                                            &tex->transparency_color, tex->texture_name_offset);
             if (texIndex == 0xFFFF) {
                 return 0xFFFF;
@@ -1479,28 +1485,28 @@ u16 parseHmtMaterials(s32 slot, struct material_entry *mat, struct texture_entry
             mat->texture_index = texIndex;
             mat->material_type |= 1;
         }
-        if (D_main_bss_801163B4 != NULL) {
-            ((struct MaterialParams *)D_main_bss_801163B4)[slot] = *(struct MaterialParams *)&mat->misc_float;
+        if (gMaterialParamsTable != NULL) {
+            ((struct MaterialParams *)gMaterialParamsTable)[slot] = *(struct MaterialParams *)&mat->misc_float;
         }
-        if (D_main_bss_801143AC != NULL) {
-            rs_strncpy((u8 *)D_main_bss_801143AC + slot * 16, (u8 *)mat->material_name, 16);
+        if (gMaterialNames != NULL) {
+            rs_strncpy((u8 *)gMaterialNames + slot * 16, (u8 *)mat->material_name, 16);
         }
         gMaterialSlots[slot].material_type = mat->material_type;
-        gMaterialSlots[slot].D_80128F08_index = mat->texture_index;
+        gMaterialSlots[slot].textureSlot = mat->texture_index;
         return slot;
     }
     return 0xFFFF;
 }
 
-u16 registerHmtTextureInTable(struct material_entry *arg0, struct texture_entry *arg1, u8 arg2) {
-    s32 var_a0;
-    struct gMaterialSlots *var_v1;
+u16 registerHmtTextureInTable(struct material_entry *mat, struct texture_entry *tex, u8 initParams) {
+    s32 slot;
+    struct gMaterialSlots *entry;
 
-    for (var_a0 = 0; var_a0 < gFrameRenderState.nMats; var_a0++) {
-        var_v1 = &gMaterialSlots[var_a0];
-        if (var_v1->material_type == 0) break;
+    for (slot = 0; slot < gFrameRenderState.nMats; slot++) {
+        entry = &gMaterialSlots[slot];
+        if (entry->material_type == 0) break;
     }
-    return parseHmtMaterials(var_a0, arg0, arg1, arg2, 0U);
+    return parseHmtMaterials(slot, mat, tex, initParams, 0U);
 }
 
 struct TexDims {
@@ -1508,7 +1514,7 @@ struct TexDims {
     s16 height;
 };
 
-u16 findMatchingTextureRecursive(u16 slot, struct material_entry *mat, struct texture_entry *tex, u8 arg3) {
+u16 reloadMaterialSlot(u16 slot, struct material_entry *mat, struct texture_entry *tex, u8 initParams) {
     struct TexDims dims;
     u16 type;
     u16 w, h;
@@ -1520,46 +1526,46 @@ u16 findMatchingTextureRecursive(u16 slot, struct material_entry *mat, struct te
     }
     if (type & 1) {
         if (tex != NULL) {
-            w = gTextureDataSlots[gMaterialSlots[slot].D_80128F08_index].width;
-            h = gTextureDataSlots[gMaterialSlots[slot].D_80128F08_index].height;
+            w = gTextureDataSlots[gMaterialSlots[slot].textureSlot].width;
+            h = gTextureDataSlots[gMaterialSlots[slot].textureSlot].height;
             dims.width = w;
             dims.height = h;
             if (dims.width == (s16)tex->width && dims.height == (s16)tex->height) {
                 fmt = tex->flags_type;
-                if (fmt == decodeRdpFormatFlags(gTextureDataSlots[gMaterialSlots[slot].D_80128F08_index].unk00)) {
-                    return parseHmtMaterials(slot, mat, tex, arg3, 1);
+                if (fmt == textureFormatToImageType(gTextureDataSlots[gMaterialSlots[slot].textureSlot].format)) {
+                    return parseHmtMaterials(slot, mat, tex, initParams, 1);
                 }
             }
         }
     } else if (tex == NULL) {
-        return parseHmtMaterials(slot, mat, tex, arg3, 0);
+        return parseHmtMaterials(slot, mat, tex, initParams, 0);
     }
-    if ((u8)releaseTextureLutEntry(slot) == 0) {
+    if ((u8)releaseMaterialSlot(slot) == 0) {
         return 0xFFFF;
     }
-    return parseHmtMaterials(slot, mat, tex, arg3, 0);
+    return parseHmtMaterials(slot, mat, tex, initParams, 0);
 }
 
 
-u16 findTextureByName(char *arg0) {
+u16 findTextureByName(char *name) {
     u16 i;
     u16 type;
 
     for (i = 0; i < gFrameRenderState.nMats; i++) {
         type = gMaterialSlots[i].material_type;
         if (type != 0) {
-            if (D_main_bss_801143AC != NULL) {
+            if (gMaterialNames != NULL) {
                 if (type & 2) {
-                    if (rs_strncmp((u8 *)D_main_bss_801143AC + i * 16, (u8 *)arg0, 16) == 0) {
+                    if (rs_strncmp((u8 *)gMaterialNames + i * 16, (u8 *)name, 16) == 0) {
                         return i;
                     }
                 } else {
-                    if (rs_strncmp(gTextureDataSlots[gMaterialSlots[i].D_80128F08_index].texture_name, (u8 *)arg0, 16) == 0) {
+                    if (rs_strncmp(gTextureDataSlots[gMaterialSlots[i].textureSlot].texture_name, (u8 *)name, 16) == 0) {
                         return i;
                     }
                 }
             } else if (type & 1) {
-                if (rs_strncmp(gTextureDataSlots[gMaterialSlots[i].D_80128F08_index].texture_name, (u8 *)arg0, 16) == 0) {
+                if (rs_strncmp(gTextureDataSlots[gMaterialSlots[i].textureSlot].texture_name, (u8 *)name, 16) == 0) {
                     return i;
                 }
             }
@@ -1568,49 +1574,49 @@ u16 findTextureByName(char *arg0) {
     return 0xFFFF;
 }
 
-s32 copyTextureDescriptorWithData(u16 arg0, struct TextureDescriptor *arg1, u8 **arg2) {
+s32 copyTextureDescriptorWithData(u16 materialId, struct TextureDescriptor *desc, u8 **buf) {
     u16 idx;
 
-    if (gMaterialSlots[arg0].material_type & 1) {
-        idx = gMaterialSlots[arg0].D_80128F08_index;
-        arg1->id = arg0;
-        arg1->size = gTextureDataSlots[idx].texture_size;
-        arg1->data = gTextureDataSlots[idx].texture_data;
-        arg1->unk06 = *(struct TexBytes4 *)&gTextureDataSlots[idx].unk04;
-        arg1->format = decodeRdpFormatFlags(gTextureDataSlots[idx].unk00);
-        if (*arg2 == NULL) {
-            *arg2 = rs_malloc(arg1->size, 0);
-            if (*arg2 == NULL) {
+    if (gMaterialSlots[materialId].material_type & 1) {
+        idx = gMaterialSlots[materialId].textureSlot;
+        desc->id = materialId;
+        desc->size = gTextureDataSlots[idx].texture_size;
+        desc->data = gTextureDataSlots[idx].texture_data;
+        desc->transColor = *(struct TexBytes4 *)&gTextureDataSlots[idx].transColor;
+        desc->format = textureFormatToImageType(gTextureDataSlots[idx].format);
+        if (*buf == NULL) {
+            *buf = rs_malloc(desc->size, 0);
+            if (*buf == NULL) {
                 return 0;
             }
-            arg1->ownsData = 1;
+            desc->ownsData = 1;
         } else {
-            arg1->ownsData = 0;
+            desc->ownsData = 0;
         }
-        memcpy(arg2, arg1->data, arg1->size);
+        memcpy(buf, desc->data, desc->size);
         return 1;
     }
     return 0;
 }
 
-s32 fillTextureDescriptorNoCopy(u16 arg0, struct TextureDescriptor *arg1) {
+s32 fillTextureDescriptorNoCopy(u16 materialId, struct TextureDescriptor *desc) {
     u16 idx;
 
-    if (gMaterialSlots[arg0].material_type & 1) {
-        idx = gMaterialSlots[arg0].D_80128F08_index;
-        arg1->id = arg0;
-        arg1->size = gTextureDataSlots[idx].texture_size;
-        arg1->data = gTextureDataSlots[idx].texture_data;
-        arg1->unk06 = *(struct TexBytes4 *)&gTextureDataSlots[idx].unk04;
-        arg1->format = decodeRdpFormatFlags(gTextureDataSlots[idx].unk00);
-        arg1->ownsData = 0;
+    if (gMaterialSlots[materialId].material_type & 1) {
+        idx = gMaterialSlots[materialId].textureSlot;
+        desc->id = materialId;
+        desc->size = gTextureDataSlots[idx].texture_size;
+        desc->data = gTextureDataSlots[idx].texture_data;
+        desc->transColor = *(struct TexBytes4 *)&gTextureDataSlots[idx].transColor;
+        desc->format = textureFormatToImageType(gTextureDataSlots[idx].format);
+        desc->ownsData = 0;
         return 1;
     }
     return 0;
 }
 
 
-s32 loadAndDecodeTexture(struct TextureDescriptor *desc, u8 **buf, u8 *arg2, u8 *pal) {
+s32 loadAndDecodeTexture(struct TextureDescriptor *desc, u8 **buf, u8 *pixels, u8 *pal) {
     u16 fmt;
     s16 idx;
     u16 width;
@@ -1628,52 +1634,52 @@ s32 loadAndDecodeTexture(struct TextureDescriptor *desc, u8 **buf, u8 *arg2, u8 
     } else {
         desc->ownsData = 0;
     }
-    idx = gMaterialSlots[desc->id].D_80128F08_index;
+    idx = gMaterialSlots[desc->id].textureSlot;
     data = *buf;
     fmt = desc->format;
-    lod = gTextureDataSlots[idx].unk03;
+    lod = gTextureDataSlots[idx].subImageShift;
     width = gTextureDataSlots[idx].width;
     height = gTextureDataSlots[idx].height;
-    next = parseImageFile(data, fmt, width, height, gTextureDataSlots[idx].unk02, arg2, &desc->unk06);
+    next = parseImageFile(data, fmt, width, height, gTextureDataSlots[idx].levels, pixels, &desc->transColor);
     if (fmt & 0x800) {
-        parseImageFile(next, 4, width >> lod, height >> lod, 1, arg2 + 4, NULL);
+        parseImageFile(next, 4, width >> lod, height >> lod, 1, pixels + 4, NULL);
     } else if (fmt & 0x400) {
-        parseImageFile(next, 5, width >> lod, height >> lod, 1, arg2 + 4, NULL);
+        parseImageFile(next, 5, width >> lod, height >> lod, 1, pixels + 4, NULL);
     }
-    allocTextureTlutBlock(gTextureDataSlots[idx].unk0E, pal, desc->format, (u8 *)&desc->unk06);
+    allocTextureTlutBlock(gTextureDataSlots[idx].tlutSlot, pal, desc->format, (u8 *)&desc->transColor);
     return 1;
 }
 
-s32 uploadTextureDescriptorData(struct TextureDescriptor *arg0, u8 *arg1) {
-    if (gMaterialSlots[arg0->id].material_type & 1) {
-        memcpy(arg0->data, arg1, arg0->size);
-        if (arg0->ownsData & 1) {
-            rs_free(arg1);
+s32 uploadTextureDescriptorData(struct TextureDescriptor *desc, u8 *data) {
+    if (gMaterialSlots[desc->id].material_type & 1) {
+        memcpy(desc->data, data, desc->size);
+        if (desc->ownsData & 1) {
+            rs_free(data);
         }
         return 1;
     }
     return 0;
 }
 
-u8 *getTextureDataByMaterialId(u16 arg0) {
-    return gTextureDataSlots[gMaterialSlots[arg0].D_80128F08_index].texture_data;
+u8 *getTextureDataByMaterialId(u16 materialId) {
+    return gTextureDataSlots[gMaterialSlots[materialId].textureSlot].texture_data;
 }
 
-s32 returnOne_80023334(u16 arg0, void *arg1) {
+s32 returnOne_80023334(u16 id, void *data) {
     return 1;
 }
 
-u16 *getTextureTlutEntry(u16 arg0) {
-    return D_main_bss_80128EFC[arg0];
+u16 *getTextureTlutEntry(u16 tlutSlot) {
+    return gTextureTluts[tlutSlot];
 }
 
-s32 returnOne_8002335C(u16 arg0, void *arg1) {
+s32 returnOne_8002335C(u16 id, void *data) {
     return 1;
 }
 
-u16 getTextureAttrBySlot(u16 arg0) {
-    if (gMaterialSlots[arg0].material_type & 1) {
-        return gTextureDataSlots[gMaterialSlots[arg0].D_80128F08_index].unk0E;
+u16 getMaterialTlutSlot(u16 materialId) {
+    if (gMaterialSlots[materialId].material_type & 1) {
+        return gTextureDataSlots[gMaterialSlots[materialId].textureSlot].tlutSlot;
     } else {
         return 0xFFFF;
     }
@@ -1705,97 +1711,97 @@ u16 texPackTlutSlotOrAlloc(u16 slot, u8 *src, u8 fmt, u8 alpha, u8 *trans) {
     return allocTextureTlutBlock(slot, src, flags, trans);
 }
 
-s32 texPackTlutAtIndex(u16 arg0, u8 *arg1, u8 arg2, u8 arg3, u8 arg4, u8 *arg5) {
+s32 texPackTlutAtIndex(u16 tlutSlot, u8 *colors, u8 start, u8 count, u8 hasAlpha, u8 *trans) {
     u8 *src;
     u16 flags;
-    u16 t;
+    u16 transFlag;
 
-    t = (arg5 != NULL) ? 0x4000 : 0;
-    flags = t;
-    if (arg4 != 0) {
-        src = arg1 + arg2 * 4;
-        flags = t | 0x8000;
+    transFlag = (trans != NULL) ? 0x4000 : 0;
+    flags = transFlag;
+    if (hasAlpha != 0) {
+        src = colors + start * 4;
+        flags = transFlag | 0x8000;
     } else {
-        src = arg1 + arg2 * 3;
+        src = colors + start * 3;
     }
-    packTlutEntriesRgba5551(&D_main_bss_80128EFC[arg0][arg2], flags, src, arg3, arg5);
+    packTlutEntriesRgba5551(&gTextureTluts[tlutSlot][start], flags, src, count, trans);
     return 1;
 }
 
-s32 unpackTlutToRgbaBytes(u16 arg0, u8 *arg1, u8 arg2, u8 arg3, u8 arg4) {
-    s32 var_a2;
-    u16 *temp_v0;
-    u32 temp_a0;
-    u8 temp_v0_2;
-    u8 *why;
-    u16 huh, wtf;
+s32 unpackTlutToRgbaBytes(u16 tlutSlot, u8 *dst, u8 start, u8 count, u8 withAlpha) {
+    s32 i;
+    u16 *tlut;
+    u32 entry;
+    u8 c;
+    u8 *alphaOut;
+    u16 raw, alpha;
 
-    temp_v0 = &D_main_bss_80128EFC[arg0][arg2];
-    if (arg4 != 0) {
-        for (var_a2 =0; var_a2 < arg3; var_a2++) {
-            temp_a0 = temp_v0[var_a2];
-            temp_v0_2 = temp_a0 >> 0xB;
-            *arg1++ = (temp_v0_2 << 3) | (temp_v0_2 >> 2);
+    tlut = &gTextureTluts[tlutSlot][start];
+    if (withAlpha != 0) {
+        for (i =0; i < count; i++) {
+            entry = tlut[i];
+            c = entry >> 0xB;
+            *dst++ = (c << 3) | (c >> 2);
 
-            temp_v0_2 = (temp_a0 >> 6) & 0x1F;
-            *arg1++ = (temp_v0_2 << 3) | (temp_v0_2 >> 2);
+            c = (entry >> 6) & 0x1F;
+            *dst++ = (c << 3) | (c >> 2);
 
-            temp_a0 >>= 1;
-            temp_a0 &= 0x1F;
-            temp_v0_2 = temp_a0 << 3;
-            temp_a0 >>= 2;
-            *arg1++ = temp_v0_2 | temp_a0;
+            entry >>= 1;
+            entry &= 0x1F;
+            c = entry << 3;
+            entry >>= 2;
+            *dst++ = c | entry;
 
-            why = arg1++;
-            huh = temp_v0[var_a2];
-            wtf = huh;
-            wtf &= 1;
-            *why = -wtf;
+            alphaOut = dst++;
+            raw = tlut[i];
+            alpha = raw;
+            alpha &= 1;
+            *alphaOut = -alpha;
         }
     } else {
-        for (var_a2 =0; var_a2 < arg3; var_a2++) {
-            temp_a0 = temp_v0[var_a2];
-            temp_v0_2 = temp_a0 >> 0xB;
-            *arg1++ = (temp_v0_2 << 3) | (temp_v0_2 >> 2);
+        for (i =0; i < count; i++) {
+            entry = tlut[i];
+            c = entry >> 0xB;
+            *dst++ = (c << 3) | (c >> 2);
 
-            temp_v0_2 = (temp_a0 >> 6) & 0x1F;
-            *arg1++ = (temp_v0_2 << 3) | (temp_v0_2 >> 2);
+            c = (entry >> 6) & 0x1F;
+            *dst++ = (c << 3) | (c >> 2);
 
-            temp_a0 >>= 1;
-            temp_a0 &= 0x1F;
-            temp_v0_2 = temp_a0 << 3;
-            temp_a0 >>= 2;
-            *arg1++ = temp_v0_2 | temp_a0;
+            entry >>= 1;
+            entry &= 0x1F;
+            c = entry << 3;
+            entry >>= 2;
+            *dst++ = c | entry;
         }
     }
     return 1;
 }
 
-s32 shiftTlutEntryWithinChunk(u16 arg0, u8 arg1, u8 arg2, s8 arg3) {
-    u16 blah;
-    u16 var_a3;
-    u16 *temp_a0;
+s32 rotateTlutEntries(u16 tlutSlot, u8 start, u8 count, s8 direction) {
+    u16 saved;
+    u16 i;
+    u16 *tlut;
 
-    temp_a0 = D_main_bss_80128EFC[arg0];
-    if (arg3 < 0) {
-        blah = temp_a0[arg1];
-        for (var_a3 = arg1 + 1; var_a3 < arg1 + arg2; var_a3++) {
-            temp_a0[var_a3 - 1] = temp_a0[var_a3];
+    tlut = gTextureTluts[tlutSlot];
+    if (direction < 0) {
+        saved = tlut[start];
+        for (i = start + 1; i < start + count; i++) {
+            tlut[i - 1] = tlut[i];
         }
-        temp_a0[var_a3 - 1] = blah;
+        tlut[i - 1] = saved;
     } else {
         // ???
-        blah = temp_a0[var_a3 = (arg1 + arg2) - 1];
-        for (; var_a3 > arg1; var_a3--) {
-            temp_a0[var_a3] = temp_a0[var_a3 - 1];
+        saved = tlut[i = (start + count) - 1];
+        for (; i > start; i--) {
+            tlut[i] = tlut[i - 1];
         }
-        temp_a0[var_a3] = blah;
+        tlut[i] = saved;
     }
     return 1;
 }
 
-s32 getLoadedTextureCount(void) {
-    return D_main_bss_8011A7D0 - D_main_bss_8011A7D8;
+s32 getTextureArenaFreeBytes(void) {
+    return gTlutArenaLow - gTextureArenaNext;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/texture_loader", fake_func_80023968);

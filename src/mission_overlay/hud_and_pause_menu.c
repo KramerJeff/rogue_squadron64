@@ -323,7 +323,7 @@ struct HudState {
     /* 0x244 */ f32 unk244;
     /* 0x248 */ f32 fadeRate;
     /* 0x24C */ f32 fade;
-    /* 0x250 */ struct D_main_bss_801394E8_type *medal;
+    /* 0x250 */ struct MeshInstance *medal;
     /* 0x254 */ void *medalModel;
     /* 0x258 */ u8 dimState;
     /* 0x259 */ u8 pad259[0xD84 - 0x259];
@@ -344,7 +344,7 @@ extern char *gSecondaryWeaponAssetPaths[];
 extern struct rgba secondaryWeaponRingColors[];
 extern struct rgba secondaryWeaponSymbolColors[];
 void *findNamedEntryInCurrentObject(char *);
-struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *);
+struct MeshInstance *instantiateHobObjectByName(u8 *);
 struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx);
 void renderRadarMinimap(struct Radar *radar);
 void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight, u16 *out, s32 maxFrames, s32 flags);
@@ -476,8 +476,8 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         hud->colors[8].b = 0xC;
         hud->elems[8].flags |= 0x2400003;
         hud->radar = initializeRadar(&hud->radarMesh, &mtx);
-        initVec4TripletFromArgs(*mtx, 0.13f, 0.13f, 0.2f);
-        addVec3At0x24(*mtx, 0.55f, -0.372f, 0.9f);
+        buildScaleMat34(*mtx, 0.13f, 0.13f, 0.2f);
+        translateMat34(*mtx, 0.55f, -0.372f, 0.9f);
         rs_strcpy((u8 *)buf, (u8 *)gPlayerCraftAssetPaths[getPlayerVehicleId(0)]);
         i = probeNumberedAssetFilenameInline(buf, NULL, D_main_bss_80137D00);
         hud->texIds[7] = loadAndRelocateAsset(buf, NULL, 0);
@@ -540,11 +540,11 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
             }
         }
         load_hmt_and_hob("gnrc_stuff/r_logo_ref", NULL, 0, 0);
-        hud->medal = walkMeshdef0List((u8 *)"r_logo_ref");
+        hud->medal = instantiateHobObjectByName((u8 *)"r_logo_ref");
         name = "gnrc_stuff/r_logo"; // dead store: its string is in the target's .rodata here
-        applyFlagsToMeshTreeOrList((struct UnkMeshTree *)hud->medal, NULL, 0x30440000, 0x100008);
+        setMeshInstanceFlags((struct UnkMeshTree *)hud->medal, NULL, 0x30440000, 0x100008);
         if (D_main_bss_80130B50 & 1) {
-            applyFlagsToMeshTreeOrList((struct UnkMeshTree *)hud->medal, NULL, 0x10420000, 0x31C00000);
+            setMeshInstanceFlags((struct UnkMeshTree *)hud->medal, NULL, 0x10420000, 0x31C00000);
         }
         hud->medalModel = findModelChildNodeByName(hud->medal, (u8 *)"wnd_a");
         hud->dimState = 0;
@@ -569,7 +569,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
         hud->unkF7F = rand() & 1;
         break;
     case 2:
-        releaseMeshAsset(hud->medal);
+        releaseMeshInstance(hud->medal);
         rs_free(hud->radar);
         break;
     case 3: {
@@ -638,7 +638,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
 
         if (gCurrentLevel != 0x14) {
             renderRadarMinimap(hud->radar);
-            if (D_main_bss_80138D1C->unk04 == 3 && (D_main_bss_80130B4C & 0x10) && getDisplayItemStateByte(hud->radar)) {
+            if (D_main_bss_80138D1C->viewMode == 3 && (D_main_bss_80130B4C & 0x10) && getDisplayItemStateByte(hud->radar)) {
                 struct meshdef0_inner *m = hud->radarMesh;
 
                 if ((m->next_meshdef0_pointer = (struct meshdef0 *)*ctx->meshList) != NULL) {
@@ -649,7 +649,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                 *ctx->meshList = m;
             }
             if (!(gMissionFlags & 0x180) || !(D_mission_overlay_8010BFDC <= 0.0f) ||
-                D_main_bss_80138D1C->unk04 == 3) {
+                D_main_bss_80138D1C->viewMode == 3) {
                 if (!drawn) {
                     struct meshdef0_inner *m = hud->radarMesh;
 
@@ -716,7 +716,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                         hud->elems[idx].prev = NULL;
                         ctx->ui->uiHead = &hud->elems[idx];
                     }
-                    if (hud->hasCockpit && D_main_bss_80138D1C->unk04 == 3) {
+                    if (hud->hasCockpit && D_main_bss_80138D1C->viewMode == 3) {
                         switch (i) {
                         case 5:
                             if (getPlayerVehicleId(0) != 4 && gMissionState.secondaryWeapon != 0xFF) {
@@ -962,19 +962,19 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
         s->medal_timer = zero;
         s->repeatTimer = zero;
         s->unkD7C = zero;
-        setVec3At0x24(s->mini_meshdef0.mtx, zero, zero, 1.0f);
-        s->mini_meshdef1.unk0C = 0x02560000;
+        buildTranslationMat34(s->mini_meshdef0.mtx, zero, zero, 1.0f);
+        s->mini_meshdef1.flags = 0x02560000;
         s->mini_meshdef1.vertex_counts[0] = 4;
         s->mini_meshdef1.facegroup_pointer = (struct facegroup *)&s->facegroup;
         s->mini_meshdef1.prev_meshdef1_pointer = NULL;
         s->mini_meshdef1.next_meshdef1_pointer = NULL;
-        s->mini_meshdef1.unk08 = 0;
+        s->mini_meshdef1.sourceMesh = 0;
         s->mini_meshdef1.some_float = zero;
         s->mini_meshdef1.unk10 = 0;
         s->mini_meshdef1.vertex_counts[1] = 0;
         s->mini_meshdef1.vertex_pointers[0] = (struct vertex *)s->vertices;
         s->mini_meshdef1.vertex_pointers[1] = NULL;
-        clearStructPair2C30(mesh1);
+        resetMeshFrameStamp(mesh1);
         s->facegroup.face_offset = &s->face;
         s->facegroup.face_count = 1;
         s->face.flags = 8;
@@ -1274,7 +1274,7 @@ extern u16 D_main_bss_80139014;
 extern u8 D_main_bss_80130B15; // gMissionState.completedObjectiveFlags
 extern u8 D_main_bss_80130B16; // gMissionState.hiddenObjectiveFlags
 // Defined in main/font_and_player_anim.c; no header declares it yet.
-void measurePlayerSlotTextLayout(u16, struct ui_element_mk2 *, u16, char *, s16, s16);
+void layoutFontText(u16, struct ui_element_mk2 *, u16, char *, s16, s16);
 int sprintf(char *, const char *, ...);
 
 void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
@@ -1343,15 +1343,15 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
         elem->rgba.b = 0;
         elem->rgba.a = 0xFF;
         if (lineH == 0) {
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, "A\nA", 0, 0);
+            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, "A\nA", 0, 0);
             lineH = elem->xy[elem->count - 1].y;
         }
         if (onOffW == 0) {
             sprintf(buf, "%sA", getGameOrFrontText(0x2C));
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             onOffW = elem->xy[elem->count - 1].x;
             sprintf(buf, "%sA", getGameOrFrontText(0x2D));
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             if (onOffW < elem->xy[elem->count - 1].x) {
                 onOffW = elem->xy[elem->count - 1].x;
             }
@@ -1430,7 +1430,7 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
                 elem->rgba.g = 0xE1;
                 elem->rgba.b = 0x46;
             }
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->ypos = y;
             elem->count -= 2;
             for (k = 0; k <= elem->count; k++) {
@@ -1461,23 +1461,23 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
                 tmp = 0;
             }
             sprintf(buf, "%s  A", getGameOrFrontText(menu->action));
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             if (maxw < elem->xy[elem->count - 1].x + onOffW) {
                 maxw = elem->xy[elem->count - 1].x + onOffW;
             }
             sprintf(buf, "%s\n%sAAA", getGameOrFrontText(menu->action), getGameOrFrontText(tmp ? 0x2C : 0x2D));
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->ypos = y;
             elem->count -= 2;
         } else if (fl & 0x400) {
             sprintf(buf, "%sAA\nA%sAA", getGameOrFrontText(0x36), getGameOrFrontText(0x37));
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->ypos = y;
             elem->count -= 2;
             y -= elem->xy[elem->count + 1].y;
         } else if (fl & 0x800) {
             sprintf(buf, "O\nAA");
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             *elem->texIds = s->barTexId;
             elem->ypos = y;
             if (menu->arg == 0) {
@@ -1512,7 +1512,7 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
             elem->count -= 2;
         } else {
             sprintf(buf, "%sA\nA", getGameOrFrontText(menu->action));
-            measurePlayerSlotTextLayout(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
+            layoutFontText(D_main_bss_80139014, (struct ui_element_mk2 *)elem, 0x50, buf, 0, 0);
             elem->count -= 2;
             if (menu->action == 0x31) {
                 elem->xpos = -(getBootConfigField12() * 50) / 320;
@@ -1618,13 +1618,13 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
         f32 (*m)[3];
         struct meshdef0_inner *mesh;
 
-        extractOrthonormalFrameFromStruct(frame, gSceneViewSlots[0].camera->unk28.m);
+        extractFrameFromMat34(frame, gSceneViewSlots[0].camera->mtx.m);
         frame[0][0] += frame[1][0];
         frame[0][1] += frame[1][1];
         frame[0][2] += frame[1][2];
-        mat34CrossRowsAndCopyPos(s->mini_meshdef0.mtx, frame, 1.0f);
-        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)gSceneViewSlots[0].camera->unk28.m, 0x30);
-        addVec3At0x24(s->mini_meshdef0.mtx, s->mini_meshdef0.mtx[0][2], s->mini_meshdef0.mtx[1][2],
+        buildMat34FromFrame(s->mini_meshdef0.mtx, frame, 1.0f);
+        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)gSceneViewSlots[0].camera->mtx.m, 0x30);
+        translateMat34(s->mini_meshdef0.mtx, s->mini_meshdef0.mtx[0][2], s->mini_meshdef0.mtx[1][2],
                       s->mini_meshdef0.mtx[2][2]);
         f1 = 2.0f * s->dimFade;
         if (f1 > 1.0f) {
@@ -1663,11 +1663,11 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
             rot[2] = 0.0f;
             m = s->medal->mesh.mtx;
             mesh = &s->medal->mesh;
-            initVec4TripletFromArgs(m, f1, f1, f1);
-            composeRotationMatrixSlot0(m, rot[0]);
+            buildScaleMat34(m, f1, f1, f1);
+            rotateMat34X(m, rot[0]);
             // needed to match: mesh->mtx (not m) loads a0 before the conditional, as the target does
-            composeRotationMatrixSlot1(mesh->mtx, rot[1] + (n ? 0.0f : 180.0f));
-            addVec3At0x24(mesh->mtx, 0.0f, 0.0f, 1.0f);
+            rotateMat34Y(mesh->mtx, rot[1] + (n ? 0.0f : 180.0f));
+            translateMat34(mesh->mtx, 0.0f, 0.0f, 1.0f);
             if ((s->medal->mesh.next_meshdef0_pointer = (struct meshdef0 *)*ctx->overlayList) != NULL) {
                 s->medal->mesh.next_meshdef0_pointer->inner.prev_meshdef0_pointer = (struct meshdef0 *)&s->medal->mesh;
             }

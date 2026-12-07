@@ -1,3 +1,8 @@
+// Vector, matrix and quaternion math. Approximate asin, acos and atan2 (asinfApprox, acosfApprox,
+// atan2Approx); Mat4x3 builders (identity, translation, scale, X/Y/Z rotations in degrees); vec3 length,
+// normalize and dot; quaternions (axis-angle, multiply, slerp, to and from matrices); floatMatrixToFixed; and
+// isSphereInViewFrustum, the view-frustum test of a point or sphere against a scene camera.
+// A Mat4x3 holds the 3x3 rotation in rows 0-2 and the translation in row 3; a quaternion is (w, x, y, z).
 #include "common.h"
 
 #include "PR/gu.h"
@@ -12,7 +17,7 @@ static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f
 // The same sqrt.s, not volatile, so the compiler may schedule other instructions across it (approved 2026-12-04).
 static inline f32 sqrtfAsmMovable(f32 x) { f32 r; __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-f32 sinfApprox(f32 y) {
+f32 asinfApprox(f32 y) {
     f32 s2;
     f32 t3;
     f32 t5;
@@ -65,41 +70,41 @@ f32 sinfApprox(f32 y) {
     return z;
 }
 
-f32 constMinusSinfApprox(f32 arg0) {
-    return M_HALF_PI_F - sinfApprox(arg0);
+f32 acosfApprox(f32 x) {
+    return M_HALF_PI_F - asinfApprox(x);
 }
 
-f32 atan2Approx(f32 arg0, f32 arg1) {
-    f32 temp_fa0;
-    f32 temp_fa1;
+f32 atan2Approx(f32 y, f32 x) {
+    f32 s;
+    f32 c;
 
-    temp_fa0 = (arg0 * arg0) + (arg1 * arg1);
-    if (temp_fa0 > 0.0f) {
-        temp_fa0 = sqrtf(temp_fa0);
-        temp_fa1 = arg1 / temp_fa0;
-        temp_fa0 = arg0 / temp_fa0;
-        if (fabs((f64) temp_fa0) < fabs((f64) temp_fa1)) {
-            if (temp_fa0 >= 0.0f) {
-                if (temp_fa1 >= 0.0f) {
-                    return sinfApprox(temp_fa0);
+    s = (y * y) + (x * x);
+    if (s > 0.0f) {
+        s = sqrtf(s);
+        c = x / s;
+        s = y / s;
+        if (fabs((f64) s) < fabs((f64) c)) {
+            if (s >= 0.0f) {
+                if (c >= 0.0f) {
+                    return asinfApprox(s);
                 }
-                return 3.1415927f - sinfApprox(temp_fa0);
+                return 3.1415927f - asinfApprox(s);
             }
-            if (temp_fa1 >= 0.0f) {
-                return 6.2831855f - sinfApprox(-temp_fa0);
+            if (c >= 0.0f) {
+                return 6.2831855f - asinfApprox(-s);
             }
-            return 3.1415927f + sinfApprox(-temp_fa0);
+            return 3.1415927f + asinfApprox(-s);
         }
-        if (temp_fa0 >= 0.0f) {
-            if (temp_fa1 >= 0.0f) {
-                return 1.5707964f - sinfApprox(temp_fa1);
+        if (s >= 0.0f) {
+            if (c >= 0.0f) {
+                return 1.5707964f - asinfApprox(c);
             }
-            return 1.5707964f + sinfApprox(-temp_fa1);
+            return 1.5707964f + asinfApprox(-c);
         }
-        if (temp_fa1 >= 0.0f) {
-            return 4.712389f + sinfApprox(temp_fa1);
+        if (c >= 0.0f) {
+            return 4.712389f + asinfApprox(c);
         }
-        return 4.712389f - sinfApprox(-temp_fa1);
+        return 4.712389f - asinfApprox(-c);
     }
     return 0.0f;
 }
@@ -108,42 +113,42 @@ INCLUDE_ASM("asm/nonmatchings/main/math_vec_trig", mat3x3InverseInto);
 
 #if 0
 // NON_MATCHING: score 12 - one neg.s short: -ffast-math lets combine fold (neg (minus a b)) into (minus b a); plain gcc 2.7.2 -O2 matches exactly; see report
-void mat3x3InverseInto(Mat4x3 arg0, Mat4x3 arg1) {
-    f32 temp_fa0;
-    f32 temp_fa1;
-    f32 temp_ft1;
-    f32 temp_ft1_2;
+void mat3x3InverseInto(Mat4x3 dst, Mat4x3 src) {
+    f32 cof00;
+    f32 m11;
+    f32 m22;
+    f32 cof01;
     f32 temp_ft1_3;
-    f32 temp_ft2;
-    f32 temp_ft2_2;
-    f32 temp_ft3;
-    f32 temp_ft3_2;
-    f32 temp_fv0;
-    f32 temp_fv1;
+    f32 m10;
+    f32 cof02;
+    f32 m20;
+    f32 invDet;
+    f32 m12;
+    f32 m21;
 
-    temp_fa1 = arg1[1][1];
-    temp_ft1 = arg1[2][2];
-    temp_fv1 = arg1[2][1];
-    temp_fv0 = arg1[1][2];
-    temp_ft2 = arg1[1][0];
-    temp_ft3 = arg1[2][0];
-    temp_fa0   =   (temp_fa1 * temp_ft1) - (temp_fv1 * temp_fv0);
-    temp_ft1_2 = (temp_ft2 * temp_ft1) - (temp_ft3 * temp_fv0);
-    temp_ft1_2 = -temp_ft1_2;
-    temp_ft2_2 =   (temp_ft2 * temp_fv1) - (temp_ft3 * temp_fa1);
-    temp_ft3_2 = 1.0f / ((arg1[0][0] * temp_fa0) + (arg1[0][1] * temp_ft1_2) + (arg1[0][2] * temp_ft2_2));
-    arg0[0][0] =  temp_ft3_2 * temp_fa0;
-    arg0[1][0] =  temp_ft3_2 * temp_ft1_2;
-    arg0[2][0] =  temp_ft3_2 * temp_ft2_2;
-    arg0[0][1] = -temp_ft3_2 * ((arg1[0][1] * arg1[2][2]) - (arg1[2][1] * arg1[0][2]));
-    arg0[1][1] =  temp_ft3_2 * ((arg1[0][0] * arg1[2][2]) - (arg1[2][0] * arg1[0][2]));
-    arg0[2][1] = -temp_ft3_2 * ((arg1[0][0] * arg1[2][1]) - (arg1[2][0] * arg1[0][1]));
-    arg0[0][2] =  temp_ft3_2 * ((arg1[0][1] * arg1[1][2]) - (arg1[1][1] * arg1[0][2]));
-    arg0[1][2] = -temp_ft3_2 * ((arg1[0][0] * arg1[1][2]) - (arg1[1][0] * arg1[0][2]));
-    arg0[2][2] =  temp_ft3_2 * ((arg1[0][0] * arg1[1][1]) - (arg1[1][0] * arg1[0][1]));
-    arg0[3][0] = ((-arg1[3][0] * arg0[0][0]) - (arg1[3][1] * arg0[0][1])) - (arg1[3][2] * arg0[0][2]);
-    arg0[3][1] = ((-arg1[3][0] * arg0[1][0]) - (arg1[3][1] * arg0[1][1])) - (arg1[3][2] * arg0[1][2]);
-    arg0[3][2] = ((-arg1[3][0] * arg0[2][0]) - (arg1[3][1] * arg0[2][1])) - (arg1[3][2] * arg0[2][2]);
+    m11 = src[1][1];
+    m22 = src[2][2];
+    m21 = src[2][1];
+    m12 = src[1][2];
+    m10 = src[1][0];
+    m20 = src[2][0];
+    cof00   =   (m11 * m22) - (m21 * m12);
+    cof01 = (m10 * m22) - (m20 * m12);
+    cof01 = -cof01;
+    cof02 =   (m10 * m21) - (m20 * m11);
+    invDet = 1.0f / ((src[0][0] * cof00) + (src[0][1] * cof01) + (src[0][2] * cof02));
+    dst[0][0] =  invDet * cof00;
+    dst[1][0] =  invDet * cof01;
+    dst[2][0] =  invDet * cof02;
+    dst[0][1] = -invDet * ((src[0][1] * src[2][2]) - (src[2][1] * src[0][2]));
+    dst[1][1] =  invDet * ((src[0][0] * src[2][2]) - (src[2][0] * src[0][2]));
+    dst[2][1] = -invDet * ((src[0][0] * src[2][1]) - (src[2][0] * src[0][1]));
+    dst[0][2] =  invDet * ((src[0][1] * src[1][2]) - (src[1][1] * src[0][2]));
+    dst[1][2] = -invDet * ((src[0][0] * src[1][2]) - (src[1][0] * src[0][2]));
+    dst[2][2] =  invDet * ((src[0][0] * src[1][1]) - (src[1][0] * src[0][1]));
+    dst[3][0] = ((-src[3][0] * dst[0][0]) - (src[3][1] * dst[0][1])) - (src[3][2] * dst[0][2]);
+    dst[3][1] = ((-src[3][0] * dst[1][0]) - (src[3][1] * dst[1][1])) - (src[3][2] * dst[1][2]);
+    dst[3][2] = ((-src[3][0] * dst[2][0]) - (src[3][1] * dst[2][1])) - (src[3][2] * dst[2][2]);
 }
 #endif
 
@@ -173,135 +178,135 @@ void floatMatrixToFixed(FmMtx *m, f32 *mf) {
     p->f[3][3] = 0;
 }
 
-void clearVec4QuadStruct(Mat4x3 arg0) {
-    arg0[2][0] = arg0[2][1] = arg0[3][2] = arg0[1][0] = arg0[1][2] = arg0[3][1] = arg0[0][1] = arg0[0][2] = arg0[3][0] = 0.0f;
-    arg0[0][0] = arg0[1][1] = arg0[2][2] = 1.0f;
+void setMat34Identity(Mat4x3 m) {
+    m[2][0] = m[2][1] = m[3][2] = m[1][0] = m[1][2] = m[3][1] = m[0][1] = m[0][2] = m[3][0] = 0.0f;
+    m[0][0] = m[1][1] = m[2][2] = 1.0f;
 }
 
-void addVec3At0x24(Mat4x3 arg0, f32 arg1, f32 arg2, f32 arg3) {
-    arg0[3][0] += arg1;
-    arg0[3][1] += arg2;
-    arg0[3][2] += arg3;
+void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
+    m[3][0] += x;
+    m[3][1] += y;
+    m[3][2] += z;
 }
 
-void setVec3At0x24(Mat4x3 arg0, f32 arg1, f32 arg2, f32 arg3) {
-    arg0[3][0] = arg1;
-    arg0[3][1] = arg2;
-    arg0[3][2] = arg3;
-    arg0[2][0] = arg0[2][1] = arg0[1][0] = arg0[1][2] = arg0[0][1] = arg0[0][2] = 0.0f;
-    arg0[0][0] = arg0[1][1] = arg0[2][2] = 1.0f;
+void buildTranslationMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
+    m[3][0] = x;
+    m[3][1] = y;
+    m[3][2] = z;
+    m[2][0] = m[2][1] = m[1][0] = m[1][2] = m[0][1] = m[0][2] = 0.0f;
+    m[0][0] = m[1][1] = m[2][2] = 1.0f;
 }
 
-void applyScaleToMat3x4(Mat4x3 arg0, f32 arg1, f32 arg2, f32 arg3) {
-    Mat4x3 sp10;
+void applyScaleToMat3x4(Mat4x3 m, f32 sx, f32 sy, f32 sz) {
+    Mat4x3 scale;
 
-    sp10[0][0] = arg1;
-    sp10[1][1] = arg2;
-    sp10[2][2] = arg3;
-    sp10[2][0] = sp10[2][1] = sp10[3][2] = sp10[1][0] = sp10[1][2] = sp10[3][1] = sp10[0][1] = sp10[0][2] = sp10[3][0] = 0.0f;
-    mat3x4Multiply(sp10, arg0, arg0);
+    scale[0][0] = sx;
+    scale[1][1] = sy;
+    scale[2][2] = sz;
+    scale[2][0] = scale[2][1] = scale[3][2] = scale[1][0] = scale[1][2] = scale[3][1] = scale[0][1] = scale[0][2] = scale[3][0] = 0.0f;
+    mat3x4Multiply(scale, m, m);
 }
 
-void initVec4TripletFromArgs(Mat4x3 arg0, f32 arg1, f32 arg2, f32 arg3) {
+void buildScaleMat34(Mat4x3 m, f32 sx, f32 sy, f32 sz) {
     f32 zero = 0.0f;
-    arg0[0][0] = arg1;
-    arg0[1][1] = arg2;
-    arg0[2][2] = arg3;
-    arg0[2][0] = arg0[2][1] = arg0[3][2] = arg0[1][0] = arg0[1][2] = arg0[3][1] = arg0[0][1] = arg0[0][2] = arg0[3][0] = 0.0f;
+    m[0][0] = sx;
+    m[1][1] = sy;
+    m[2][2] = sz;
+    m[2][0] = m[2][1] = m[3][2] = m[1][0] = m[1][2] = m[3][1] = m[0][1] = m[0][2] = m[3][0] = 0.0f;
 }
 
-void composeRotationMatrixSlot0(Mat4x3 arg0, f32 arg1) {
-    Mat4x3 sp10;
-    f32 temp_fs0;
-    f32 temp_fv0;
+void rotateMat34X(Mat4x3 m, f32 degrees) {
+    Mat4x3 rot;
+    f32 sinA;
+    f32 cosA;
 
-    temp_fs0 = sinf(DEGREE_TO_RADIAN_F(arg1));
-    temp_fv0 = cosf(DEGREE_TO_RADIAN_F(arg1));
-    sp10[2][1] = temp_fs0;
-    sp10[1][1] = temp_fv0;
-    sp10[2][2] = temp_fv0;
-    sp10[1][2] = -temp_fs0;
-    sp10[1][0] = sp10[2][0] = sp10[3][1] = sp10[3][2] = sp10[0][1] = sp10[0][2] = sp10[3][0] = 0.0f;
-    sp10[0][0] = 1.0f;
-    mat3x4Multiply(sp10, arg0, arg0);
+    sinA = sinf(DEGREE_TO_RADIAN_F(degrees));
+    cosA = cosf(DEGREE_TO_RADIAN_F(degrees));
+    rot[2][1] = sinA;
+    rot[1][1] = cosA;
+    rot[2][2] = cosA;
+    rot[1][2] = -sinA;
+    rot[1][0] = rot[2][0] = rot[3][1] = rot[3][2] = rot[0][1] = rot[0][2] = rot[3][0] = 0.0f;
+    rot[0][0] = 1.0f;
+    mat3x4Multiply(rot, m, m);
 }
 
-void buildRotationMatrixSlot0(Mat4x3 arg0, f32 arg1) {
-    f32 temp_fs0;
-    f32 temp_fv0;
+void buildRotationMatrixX(Mat4x3 m, f32 degrees) {
+    f32 sinA;
+    f32 cosA;
 
-    temp_fs0 = sinf(DEGREE_TO_RADIAN_F(arg1));
-    temp_fv0 = cosf(DEGREE_TO_RADIAN_F(arg1));
-    arg0[2][1] = temp_fs0;
-    arg0[1][1] = temp_fv0;
-    arg0[2][2] = temp_fv0;
-    arg0[1][2] = -temp_fs0;
-    arg0[1][0] = arg0[2][0] = arg0[3][1] = arg0[3][2] = arg0[0][1] = arg0[0][2] = arg0[3][0] = 0.0f;
-    arg0[0][0] = 1.0f;
+    sinA = sinf(DEGREE_TO_RADIAN_F(degrees));
+    cosA = cosf(DEGREE_TO_RADIAN_F(degrees));
+    m[2][1] = sinA;
+    m[1][1] = cosA;
+    m[2][2] = cosA;
+    m[1][2] = -sinA;
+    m[1][0] = m[2][0] = m[3][1] = m[3][2] = m[0][1] = m[0][2] = m[3][0] = 0.0f;
+    m[0][0] = 1.0f;
 }
 
-void composeRotationMatrixSlot1(Mat4x3 arg0, f32 arg1) {
-    Mat4x3 sp10;
-    f32 temp_fs0;
-    f32 temp_fv0;
+void rotateMat34Y(Mat4x3 m, f32 degrees) {
+    Mat4x3 rot;
+    f32 sinA;
+    f32 cosA;
 
-    temp_fs0 = sinf(DEGREE_TO_RADIAN_F(arg1));
-    temp_fv0 = cosf(DEGREE_TO_RADIAN_F(arg1));
-    sp10[0][2] = temp_fs0;
-    sp10[0][0] = temp_fv0;
-    sp10[2][2] = temp_fv0;
-    sp10[2][0] = -temp_fs0;
-    sp10[1][2] = sp10[2][1] = sp10[3][1] = sp10[3][2] = sp10[0][1] = sp10[1][0] = sp10[3][0] = 0.0f;
-    sp10[1][1] = 1.0f;
-    mat3x4Multiply(sp10, arg0, arg0);
+    sinA = sinf(DEGREE_TO_RADIAN_F(degrees));
+    cosA = cosf(DEGREE_TO_RADIAN_F(degrees));
+    rot[0][2] = sinA;
+    rot[0][0] = cosA;
+    rot[2][2] = cosA;
+    rot[2][0] = -sinA;
+    rot[1][2] = rot[2][1] = rot[3][1] = rot[3][2] = rot[0][1] = rot[1][0] = rot[3][0] = 0.0f;
+    rot[1][1] = 1.0f;
+    mat3x4Multiply(rot, m, m);
 }
 
-void buildRotationMatrixSlot1(Mat4x3 arg0, f32 arg1) {
-    f32 temp_fs0;
-    f32 temp_fv0;
+void buildRotationMatrixY(Mat4x3 m, f32 degrees) {
+    f32 sinA;
+    f32 cosA;
 
-    temp_fs0 = sinf(DEGREE_TO_RADIAN_F(arg1));
-    temp_fv0 = cosf(DEGREE_TO_RADIAN_F(arg1));
-    arg0[0][2] = temp_fs0;
-    arg0[0][0] = temp_fv0;
-    arg0[2][2] = temp_fv0;
-    arg0[2][0] = -temp_fs0;
-    arg0[1][2] = arg0[2][1] = arg0[3][1] = arg0[3][2] = arg0[0][1] = arg0[1][0] = arg0[3][0] = 0.0f;
-    arg0[1][1] = 1.0f;
+    sinA = sinf(DEGREE_TO_RADIAN_F(degrees));
+    cosA = cosf(DEGREE_TO_RADIAN_F(degrees));
+    m[0][2] = sinA;
+    m[0][0] = cosA;
+    m[2][2] = cosA;
+    m[2][0] = -sinA;
+    m[1][2] = m[2][1] = m[3][1] = m[3][2] = m[0][1] = m[1][0] = m[3][0] = 0.0f;
+    m[1][1] = 1.0f;
 }
 
-void composeRotationMatrixSlot2(Mat4x3 arg0, f32 arg1) {
-    Mat4x3 sp10;
-    f32 temp_fs0;
-    f32 temp_fv0;
+void rotateMat34Z(Mat4x3 m, f32 degrees) {
+    Mat4x3 rot;
+    f32 sinA;
+    f32 cosA;
 
-    temp_fs0 = sinf(DEGREE_TO_RADIAN_F(arg1));
-    temp_fv0 = cosf(DEGREE_TO_RADIAN_F(arg1));
-    sp10[1][0] = temp_fs0;
-    sp10[0][0] = temp_fv0;
-    sp10[1][1] = temp_fv0;
-    sp10[0][1] = -temp_fs0;
-    sp10[2][0] = sp10[2][1] = sp10[3][1] = sp10[3][2] = sp10[0][2] = sp10[1][2] = sp10[3][0] = 0.0f;
-    sp10[2][2] = 1.0f;
-    mat3x4Multiply(sp10, arg0, arg0);
+    sinA = sinf(DEGREE_TO_RADIAN_F(degrees));
+    cosA = cosf(DEGREE_TO_RADIAN_F(degrees));
+    rot[1][0] = sinA;
+    rot[0][0] = cosA;
+    rot[1][1] = cosA;
+    rot[0][1] = -sinA;
+    rot[2][0] = rot[2][1] = rot[3][1] = rot[3][2] = rot[0][2] = rot[1][2] = rot[3][0] = 0.0f;
+    rot[2][2] = 1.0f;
+    mat3x4Multiply(rot, m, m);
 }
 
-void buildRotationMatrixSlot2(Mat4x3 arg0, f32 arg1) {
-    f32 temp_fs0;
-    f32 temp_fv0;
+void buildRotationMatrixZ(Mat4x3 m, f32 degrees) {
+    f32 sinA;
+    f32 cosA;
 
-    temp_fs0 = sinf(DEGREE_TO_RADIAN_F(arg1));
-    temp_fv0 = cosf(DEGREE_TO_RADIAN_F(arg1));
-    arg0[1][0] = temp_fs0;
-    arg0[0][0] = temp_fv0;
-    arg0[1][1] = temp_fv0;
-    arg0[0][1] = -temp_fs0;
-    arg0[2][0] = arg0[2][1] = arg0[3][1] = arg0[3][2] = arg0[0][2] = arg0[1][2] = arg0[3][0] = 0.0f;
-    arg0[2][2] = 1.0f;
+    sinA = sinf(DEGREE_TO_RADIAN_F(degrees));
+    cosA = cosf(DEGREE_TO_RADIAN_F(degrees));
+    m[1][0] = sinA;
+    m[0][0] = cosA;
+    m[1][1] = cosA;
+    m[0][1] = -sinA;
+    m[2][0] = m[2][1] = m[3][1] = m[3][2] = m[0][2] = m[1][2] = m[3][0] = 0.0f;
+    m[2][2] = 1.0f;
 }
 
-f32 vec3Length(Vec3f arg0) {
-    return sqrtf((arg0[0] * arg0[0]) + (arg0[1] * arg0[1]) + (arg0[2] * arg0[2]));
+f32 vec3Length(Vec3f v) {
+    return sqrtf((v[0] * v[0]) + (v[1] * v[1]) + (v[2] * v[2]));
 }
 
 f32 normalize_vector(Vec3f v) {
@@ -324,44 +329,44 @@ f32 vec3NormalizeInto(Vec3f dst, Vec3f src) {
     return len;
 }
 
-f32 vec3Dot(Vec3f arg0, Vec3f arg1) {
-    return (arg0[0] * arg1[0]) + (arg0[1] * arg1[1]) + (arg0[2] * arg1[2]);
+f32 vec3Dot(Vec3f a, Vec3f b) {
+    return (a[0] * b[0]) + (a[1] * b[1]) + (a[2] * b[2]);
 }
 
-f32 vec2Cross2D(Vec3f arg0, Vec3f arg1) {
-    return (arg0[0] * arg1[1]) - (arg0[1] * arg1[0]);
+f32 vec2Cross2D(Vec3f a, Vec3f b) {
+    return (a[0] * b[1]) - (a[1] * b[0]);
 }
 
-void quatFromCardinalAxis(Vec4f arg0, u8 arg1, f32 arg2) {
-    f32 temp_fs0;
+void quatFromCardinalAxis(Vec4f q, u8 axis, f32 degrees) {
+    f32 halfAngle;
 
-    arg0[1] = arg0[2] = arg0[3] = 0.0f;
-    temp_fs0 = DEGREE_TO_RADIAN_F(arg2) / 2.0f;
-    switch (arg1) {
+    q[1] = q[2] = q[3] = 0.0f;
+    halfAngle = DEGREE_TO_RADIAN_F(degrees) / 2.0f;
+    switch (axis) {
     case 0:
-        arg0[1] = 1.0f;
+        q[1] = 1.0f;
         break;
     case 1:
-        arg0[2] = 1.0f;
+        q[2] = 1.0f;
         break;
     case 2:
-        arg0[3] = 1.0f;
+        q[3] = 1.0f;
         break;
     case 3:
-        arg0[1] = -1.0f;
+        q[1] = -1.0f;
         break;
     case 4:
-        arg0[2] = -1.0f;
+        q[2] = -1.0f;
         break;
     case 5:
-        arg0[3] = -1.0f;
+        q[3] = -1.0f;
         break;
     }
-    arg0[0]  = cosf(temp_fs0);
-    temp_fs0 = sinf(temp_fs0);
-    arg0[1] *= temp_fs0;
-    arg0[2] *= temp_fs0;
-    arg0[3] *= temp_fs0;
+    q[0]  = cosf(halfAngle);
+    halfAngle = sinf(halfAngle);
+    q[1] *= halfAngle;
+    q[2] *= halfAngle;
+    q[3] *= halfAngle;
 }
 
 void quatFromAxisAngleSafe(Vec4f q, Vec3f axis, f32 angle) {
@@ -387,90 +392,90 @@ void quatFromAxisAngleSafe(Vec4f q, Vec3f axis, f32 angle) {
     }
 }
 
-void quatFromAxisAngle(Vec4f arg0, Vec3f arg1, f32 arg2) {
-    f32 temp_fs0;
-    f32 temp_fv0;
+void quatFromAxisAngle(Vec4f q, Vec3f axis, f32 degrees) {
+    f32 unused;
+    f32 sinHalf;
 
-    arg0[0]  = cosf(DEGREE_TO_RADIAN_F(arg2) / 2.0f);
-    temp_fv0 = sinf(DEGREE_TO_RADIAN_F(arg2) / 2.0f);
-    arg0[1] = arg1[0] * temp_fv0;
-    arg0[2] = arg1[1] * temp_fv0;
-    arg0[3] = arg1[2] * temp_fv0;
+    q[0]  = cosf(DEGREE_TO_RADIAN_F(degrees) / 2.0f);
+    sinHalf = sinf(DEGREE_TO_RADIAN_F(degrees) / 2.0f);
+    q[1] = axis[0] * sinHalf;
+    q[2] = axis[1] * sinHalf;
+    q[3] = axis[2] * sinHalf;
 }
 
-void quatMultiply(Vec4f arg0, Vec4f arg1, Vec4f arg2) {
-    Vec3f sp10;
+void quatMultiply(Vec4f a, Vec4f b, Vec4f out) {
+    Vec3f cross;
 
-    arg2[0] = (arg0[0] * arg1[0]) - ((arg0[1] * arg1[1]) + (arg0[2] * arg1[2]) + (arg0[3] * arg1[3]));
-    vec3Cross(sp10, &arg0[1], &arg1[1]);
-    arg2[1] = (arg0[0] * arg1[1]) + (arg1[0] * arg0[1]) + sp10[0];
-    arg2[2] = (arg0[0] * arg1[2]) + (arg1[0] * arg0[2]) + sp10[1];
-    arg2[3] = (arg0[0] * arg1[3]) + (arg1[0] * arg0[3]) + sp10[2];
+    out[0] = (a[0] * b[0]) - ((a[1] * b[1]) + (a[2] * b[2]) + (a[3] * b[3]));
+    vec3Cross(cross, &a[1], &b[1]);
+    out[1] = (a[0] * b[1]) + (b[0] * a[1]) + cross[0];
+    out[2] = (a[0] * b[2]) + (b[0] * a[2]) + cross[1];
+    out[3] = (a[0] * b[3]) + (b[0] * a[3]) + cross[2];
 }
 
-void rotateVec3ByQuat(Vec4f arg0, Vec3f arg1, Vec3f arg2) {
+void rotateVec3ByQuat(Vec4f q, Vec3f v, Vec3f out) {
     Vec4f temp;
 
-    temp[0] = -((arg0[1] * arg1[0]) + (arg0[2] * arg1[1]) + (arg0[3] * arg1[2]));
-    temp[1] =   (arg0[0] * arg1[0]) + (arg0[2] * arg1[2]) - (arg0[3] * arg1[1]);
-    temp[2] =   (arg0[0] * arg1[1]) + (arg0[3] * arg1[0]) - (arg0[1] * arg1[2]);
-    temp[3] =   (arg0[0] * arg1[2]) + (arg0[1] * arg1[1]) - (arg0[2] * arg1[0]);
-    arg2[0] =   (arg0[0] * temp[1]) - (temp[0] * arg0[1]) + (temp[3] * arg0[2]) - (temp[2] * arg0[3]);
-    arg2[1] =   (arg0[0] * temp[2]) - (temp[0] * arg0[2]) + (temp[1] * arg0[3]) - (temp[3] * arg0[1]);
-    arg2[2] =   (arg0[0] * temp[3]) - (temp[0] * arg0[3]) + (temp[2] * arg0[1]) - (temp[1] * arg0[2]);
+    temp[0] = -((q[1] * v[0]) + (q[2] * v[1]) + (q[3] * v[2]));
+    temp[1] =   (q[0] * v[0]) + (q[2] * v[2]) - (q[3] * v[1]);
+    temp[2] =   (q[0] * v[1]) + (q[3] * v[0]) - (q[1] * v[2]);
+    temp[3] =   (q[0] * v[2]) + (q[1] * v[1]) - (q[2] * v[0]);
+    out[0] =   (q[0] * temp[1]) - (temp[0] * q[1]) + (temp[3] * q[2]) - (temp[2] * q[3]);
+    out[1] =   (q[0] * temp[2]) - (temp[0] * q[2]) + (temp[1] * q[3]) - (temp[3] * q[1]);
+    out[2] =   (q[0] * temp[3]) - (temp[0] * q[3]) + (temp[2] * q[1]) - (temp[1] * q[2]);
 }
 
-void quatToRotationMatrix(Vec4f arg0, Mat4x3 arg1) {
-    f32 temp_fa0;
-    f32 temp_fa0_2;
-    f32 temp_fs0;
-    f32 temp_fs1;
-    f32 temp_fs4;
-    f32 temp_ft0;
-    f32 temp_ft0_2;
-    f32 temp_ft1;
-    f32 temp_ft1_2;
-    f32 temp_ft2;
-    f32 temp_ft2_2;
-    f32 temp_ft3;
-    f32 temp_ft3_2;
-    f32 temp_ft4;
-    f32 temp_fv0;
-    f32 temp_fv1;
-    f32 temp_fv1_2;
+void quatToRotationMatrix(Vec4f q, Mat4x3 m) {
+    f32 y;
+    f32 yz;
+    f32 xs;
+    f32 wy;
+    f32 yy;
+    f32 ys;
+    f32 xy;
+    f32 w;
+    f32 wx;
+    f32 z;
+    f32 zz;
+    f32 x;
+    f32 xx;
+    f32 xz;
+    f32 wz;
+    f32 s;
+    f32 zs;
 
-    temp_ft3 = arg0[1];
-    temp_fa0 = arg0[2];
-    temp_ft2 = arg0[3];
-    temp_ft1 = arg0[0];
-    temp_fv1 = 2.0f / ((temp_ft3 * temp_ft3) + (temp_fa0 * temp_fa0) + (temp_ft2 * temp_ft2) + (temp_ft1 * temp_ft1));
-    temp_fs0 = temp_ft3 * temp_fv1;
-    temp_ft0 = temp_fa0 * temp_fv1;
-    temp_fv1_2 = temp_ft2 * temp_fv1;
-    temp_fs1 = temp_ft1 * temp_ft0;
-    temp_fv0 = temp_ft1 * temp_fv1_2;
-    temp_fs4 = temp_fa0 * temp_ft0;
-    temp_ft2_2 = temp_ft2 * temp_fv1_2;
-    temp_ft0_2 = temp_ft3 * temp_ft0;
-    temp_ft4 = temp_ft3 * temp_fv1_2;
-    temp_ft3_2 = temp_ft3 * temp_fs0;
-    temp_ft1_2 = temp_ft1 * temp_fs0;
-    temp_fa0_2 = temp_fa0 * temp_fv1_2;
-    arg1[0][0] = 1.0f - (temp_fs4 + temp_ft2_2);
-    arg1[1][0] = temp_ft0_2 + temp_fv0;
-    arg1[2][0] = temp_ft4 - temp_fs1;
-    arg1[0][1] = temp_ft0_2 - temp_fv0;
-    arg1[1][1] = 1.0f - (temp_ft3_2 + temp_ft2_2);
-    arg1[2][1] = temp_fa0_2 + temp_ft1_2;
-    arg1[0][2] = temp_ft4 + temp_fs1;
-    arg1[1][2] = temp_fa0_2 - temp_ft1_2;
-    arg1[2][2] = 1.0f - (temp_ft3_2 + temp_fs4);
-    arg1[3][0] = (arg1[3][1] = (arg1[3][2] = 0.0f));
+    x = q[1];
+    y = q[2];
+    z = q[3];
+    w = q[0];
+    s = 2.0f / ((x * x) + (y * y) + (z * z) + (w * w));
+    xs = x * s;
+    ys = y * s;
+    zs = z * s;
+    wy = w * ys;
+    wz = w * zs;
+    yy = y * ys;
+    zz = z * zs;
+    xy = x * ys;
+    xz = x * zs;
+    xx = x * xs;
+    wx = w * xs;
+    yz = y * zs;
+    m[0][0] = 1.0f - (yy + zz);
+    m[1][0] = xy + wz;
+    m[2][0] = xz - wy;
+    m[0][1] = xy - wz;
+    m[1][1] = 1.0f - (xx + zz);
+    m[2][1] = yz + wx;
+    m[0][2] = xz + wy;
+    m[1][2] = yz - wx;
+    m[2][2] = 1.0f - (xx + yy);
+    m[3][0] = (m[3][1] = (m[3][2] = 0.0f));
 }
 
-void convertMat3x4ToQuat(Mat4x3 arg0, Vec4f arg1) {
-    extern u8 D_main_80037840[];
-    f32 tr;
+void convertMat3x4ToQuat(Mat4x3 m, Vec4f out) {
+    extern u8 quatNextAxis[];
+    f32 trace;
     f32 a;
     f32 b;
     f32 c;
@@ -480,203 +485,204 @@ void convertMat3x4ToQuat(Mat4x3 arg0, Vec4f arg1) {
     s32 nv;
     u8 j;
     u8 k;
-    f32 *q;
+    f32 *outXyz;
     f32 *ri;
     f32 *rj;
     f32 *rk;
 
-    a = arg0[0][0];
-    b = arg0[1][1];
-    c = arg0[2][2];
-    tr = a + b + c;
-    if (tr > 0.0f) {
+    a = m[0][0];
+    b = m[1][1];
+    c = m[2][2];
+    trace = a + b + c;
+    if (trace > 0.0f) {
         f32 h = 0.5f;
-        s = sqrtfAsmMovable(tr + 1.0f);
-        arg1[0] = s * h;
+        s = sqrtfAsmMovable(trace + 1.0f);
+        out[0] = s * h;
         s = h / s;
-        arg1[1] = (arg0[2][1] - arg0[1][2]) * s;
-        arg1[2] = (arg0[0][2] - arg0[2][0]) * s;
-        arg1[3] = (arg0[1][0] - arg0[0][1]) * s;
+        out[1] = (m[2][1] - m[1][2]) * s;
+        out[2] = (m[0][2] - m[2][0]) * s;
+        out[3] = (m[1][0] - m[0][1]) * s;
         return;
     }
     i = 0;
-    q = arg1 + 1;
+    outXyz = out + 1;
     if (a < b) {
         i = 1;
     }
     {
-        s32 rr = i * 12 + (s32)arg0;
+        s32 rr = i * 12 + (s32)m;
         if (*(f32 *)(i * 4 + rr) < c) {
             i = 2;
         }
     }
-    j = D_main_80037840[i];
+    j = quatNextAxis[i];
     nv = j * 12;
-    k = D_main_80037840[j];
-    ri = (f32 *)(i * 12 + (s32)arg0);
-    rj = (f32 *)(nv + (s32)arg0);
+    k = quatNextAxis[j];
+    ri = (f32 *)(i * 12 + (s32)m);
+    rj = (f32 *)(nv + (s32)m);
     half = 0.5f;
-    s = sqrtfAsmMovable((ri[i] - (rj[j] + (rk = (f32 *)(k * 12 + (s32)arg0))[k])) + 1.0f);
-    q[i] = s * half;
+    s = sqrtfAsmMovable((ri[i] - (rj[j] + (rk = (f32 *)(k * 12 + (s32)m))[k])) + 1.0f);
+    outXyz[i] = s * half;
     s = half / s;
-    arg1[0] = (rk[j] - rj[k]) * s;
-    q[j] = (rj[i] + ri[j]) * s;
-    q[k] = (arg0[k][i] + ri[k]) * s;
+    out[0] = (rk[j] - rj[k]) * s;
+    outXyz[j] = (rj[i] + ri[j]) * s;
+    outXyz[k] = (m[k][i] + ri[k]) * s;
 }
 
-void slerpQuaternions(Vec4f arg0, Vec4f arg1, f32 arg2, Vec4f arg3) {
-    f32 temp_ft3;
-    f64 temp_fs0;
-    f64 temp_fs0_2;
-    f64 temp_fs1;
-    f64 var_fa0;
-    f64 var_fs2;
+void slerpQuaternions(Vec4f from, Vec4f to, f32 t, Vec4f out) {
+    f32 fromY;
+    f64 cosOmega;
+    f64 sinOmega;
+    f64 omega;
+    f64 scaleTo;
+    f64 scaleFrom;
 
-    temp_ft3 = arg0[2];
-    temp_fs0 = (arg0[1] * arg1[1]) + (temp_ft3 * arg1[2]) + (arg0[3] * arg1[3]) + (arg0[0] * arg1[0]);
-    if ((temp_fs0 + 1.0) > 1e-5f) {
-        if ((1.0 - temp_fs0) > 1e-5f) {
-            f64 angleA;
-            temp_fs1 = M_HALF_PI_F - sinfApprox(temp_fs0);
-            angleA = (1.0f - arg2) * temp_fs1;
-            temp_fs0_2 = sqrtfAsm(1.0f - (f32) (temp_fs0 * temp_fs0));
-            var_fs2 = sinf(angleA) / temp_fs0_2;
-            var_fa0 = sinf(arg2 * temp_fs1) / temp_fs0_2;
+    fromY = from[2];
+    cosOmega = (from[1] * to[1]) + (fromY * to[2]) + (from[3] * to[3]) + (from[0] * to[0]);
+    if ((cosOmega + 1.0) > 1e-5f) {
+        if ((1.0 - cosOmega) > 1e-5f) {
+            f64 angleFrom;
+            omega = M_HALF_PI_F - asinfApprox(cosOmega);
+            angleFrom = (1.0f - t) * omega;
+            sinOmega = sqrtfAsm(1.0f - (f32) (cosOmega * cosOmega));
+            scaleFrom = sinf(angleFrom) / sinOmega;
+            scaleTo = sinf(t * omega) / sinOmega;
         } else {
-            var_fa0 = arg2;
-            var_fs2 = 1.0f - arg2;
+            scaleTo = t;
+            scaleFrom = 1.0f - t;
         }
-        arg3[1] = (f32) ((var_fs2 * (f64) arg0[1]) + (var_fa0 * (f64) arg1[1]));
-        arg3[2] = (f32) ((var_fs2 * (f64) arg0[2]) + (var_fa0 * (f64) arg1[2]));
-        arg3[3] = (f32) ((var_fs2 * (f64) arg0[3]) + (var_fa0 * (f64) arg1[3]));
-        arg3[0] = (f32) ((var_fs2 * (f64) arg0[0]) + (var_fa0 * (f64) arg1[0]));
+        out[1] = (f32) ((scaleFrom * (f64) from[1]) + (scaleTo * (f64) to[1]));
+        out[2] = (f32) ((scaleFrom * (f64) from[2]) + (scaleTo * (f64) to[2]));
+        out[3] = (f32) ((scaleFrom * (f64) from[3]) + (scaleTo * (f64) to[3]));
+        out[0] = (f32) ((scaleFrom * (f64) from[0]) + (scaleTo * (f64) to[0]));
     } else {
-        arg3[1] = (f32) -temp_ft3;
-        arg3[2] = (f32) arg0[1];
-        arg3[3] = (f32) -arg0[0];
-        arg3[0] = (f32) arg0[3];
-        var_fs2 = (f64) sinf((1.0f - arg2) * M_HALF_PI_F);
-        var_fa0 = (f64) sinf(arg2 * M_HALF_PI_F);
-        arg3[1] = (f32) ((var_fs2 * (f64) arg0[1]) + (var_fa0 * (f64) arg3[1]));
-        arg3[2] = (f32) ((var_fs2 * (f64) arg0[2]) + (var_fa0 * (f64) arg3[2]));
-        arg3[3] = (f32) ((var_fs2 * (f64) arg0[3]) + (var_fa0 * (f64) arg3[3]));
+        out[1] = (f32) -fromY;
+        out[2] = (f32) from[1];
+        out[3] = (f32) -from[0];
+        out[0] = (f32) from[3];
+        scaleFrom = (f64) sinf((1.0f - t) * M_HALF_PI_F);
+        scaleTo = (f64) sinf(t * M_HALF_PI_F);
+        out[1] = (f32) ((scaleFrom * (f64) from[1]) + (scaleTo * (f64) out[1]));
+        out[2] = (f32) ((scaleFrom * (f64) from[2]) + (scaleTo * (f64) out[2]));
+        out[3] = (f32) ((scaleFrom * (f64) from[3]) + (scaleTo * (f64) out[3]));
     }
 }
 
-void composeQuatToMat3x4(Mat4x3 arg0, Vec4f arg1) {
-    Mat4x3 sp10;
-    f32 temp_fa1;
-    f32 temp_fs0;
-    f32 temp_fs1;
-    f32 temp_fs4;
-    f32 temp_ft0;
-    f32 temp_ft0_2;
-    f32 temp_ft1;
-    f32 temp_ft1_2;
-    f32 temp_ft2;
-    f32 temp_ft2_2;
-    f32 temp_ft3;
-    f32 temp_ft3_2;
-    f32 temp_ft5;
-    f32 temp_fv0;
-    f32 temp_fv0_2;
-    f32 temp_fv1;
-    f32 temp_fv1_2;
+void rotateMat34ByQuat(Mat4x3 m, Vec4f q) {
+    Mat4x3 rot;
+    f32 xz;
+    f32 xs;
+    f32 wy;
+    f32 yy;
+    f32 w;
+    f32 wx;
+    f32 z;
+    f32 zz;
+    f32 x;
+    f32 xx;
+    f32 y;
+    f32 yz;
+    f32 wz;
+    f32 ys;
+    f32 xy;
+    f32 s;
+    f32 zs;
 
-    temp_ft2 = arg1[1];
-    temp_ft3 = arg1[2];
-    temp_ft1 = arg1[3];
-    temp_ft0 = arg1[0];
-    temp_fv1 = 2.0f / ((temp_ft2 * temp_ft2) + (temp_ft3 * temp_ft3) + (temp_ft1 * temp_ft1) + (temp_ft0 * temp_ft0));
-    temp_fs0 = temp_ft2 * temp_fv1;
-    temp_fv0 = temp_ft3 * temp_fv1;
-    temp_fv1_2 = temp_ft1 * temp_fv1;
-    temp_fs1 = temp_ft0 * temp_fv0;
-    temp_ft5 = temp_ft0 * temp_fv1_2;
-    temp_fs4 = temp_ft3 * temp_fv0;
-    temp_ft1_2 = temp_ft1 * temp_fv1_2;
-    temp_fv0_2 = temp_ft2 * temp_fv0;
-    temp_fa1 = temp_ft2 * temp_fv1_2;
-    temp_ft2_2 = temp_ft2 * temp_fs0;
-    temp_ft0_2 = temp_ft0 * temp_fs0;
-    temp_ft3_2 = temp_ft3 * temp_fv1_2;
-    sp10[3][2] = 0.0f;
-    sp10[3][1] = 0.0f;
-    sp10[3][0] = 0.0f;
-    sp10[0][0] = 1.0f - (temp_fs4 + temp_ft1_2);
-    sp10[1][0] = temp_fv0_2 + temp_ft5;
-    sp10[2][0] = temp_fa1 - temp_fs1;
-    sp10[0][1] = temp_fv0_2 - temp_ft5;
-    sp10[1][1] = 1.0f - (temp_ft2_2 + temp_ft1_2);
-    sp10[2][1] = temp_ft3_2 + temp_ft0_2;
-    sp10[0][2] = temp_fa1 + temp_fs1;
-    sp10[1][2] = temp_ft3_2 - temp_ft0_2;
-    sp10[2][2] = 1.0f - (temp_ft2_2 + temp_fs4);
-    mat3x4Multiply((f32 (*)[3]) &sp10, arg0, arg0);
+    x = q[1];
+    y = q[2];
+    z = q[3];
+    w = q[0];
+    s = 2.0f / ((x * x) + (y * y) + (z * z) + (w * w));
+    xs = x * s;
+    ys = y * s;
+    zs = z * s;
+    wy = w * ys;
+    wz = w * zs;
+    yy = y * ys;
+    zz = z * zs;
+    xy = x * ys;
+    xz = x * zs;
+    xx = x * xs;
+    wx = w * xs;
+    yz = y * zs;
+    rot[3][2] = 0.0f;
+    rot[3][1] = 0.0f;
+    rot[3][0] = 0.0f;
+    rot[0][0] = 1.0f - (yy + zz);
+    rot[1][0] = xy + wz;
+    rot[2][0] = xz - wy;
+    rot[0][1] = xy - wz;
+    rot[1][1] = 1.0f - (xx + zz);
+    rot[2][1] = yz + wx;
+    rot[0][2] = xz + wy;
+    rot[1][2] = yz - wx;
+    rot[2][2] = 1.0f - (xx + yy);
+    mat3x4Multiply((f32 (*)[3]) &rot, m, m);
 }
 
+/* The fields of struct SceneViewCamera (main/scene_slots.h) that the visibility test reads. */
 typedef struct {
     u8 pad0[0x10];
-    s32 unk10;
-    s32 unk14;
+    s32 width;     /* viewport */
+    s32 height;
     u8 pad18[8];
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    Mat4x3 unk2C;
-} NpcViewParams;
+    f32 fov;       /* degrees */
+    f32 nearPlane; /* depths in front of it are clamped to it */
+    f32 farPlane;
+    Mat4x3 viewMtx; /* used when the caller passes no matrix */
+} ViewCullCamera;
 
-extern f32 D_main_80037844;
-extern f32 D_main_80037848;
-extern Vec3f D_main_8003784C;
-extern u32 D_main_bss_8011A838;
-extern f32 D_main_bss_8011A840;
+extern f32 gCachedFovDegrees;
+extern f32 gCachedFovCotangent;
+extern Vec3f gUnitDiagonalVec3;
+extern u32 gScreenWidth;
+extern f32 gViewAspectScale;
 
-u8 transformVec3ToNpcLocalWithScale(void *arg0, void *mat, void *arg2, f32 scale, f32 *outZ) {
-#define cam ((NpcViewParams *)arg0)
+u8 isSphereInViewFrustum(void *camera, void *mat, void *center, f32 radius, f32 *outDepth) {
+#define cam ((ViewCullCamera *)camera)
     f32 v[3];
-    f32 r[3];
-    f32 len;
+    f32 scaledAxis[3];
+    f32 matScale;
     f32 k;
     f32 x, y;
     f32 ax;
     f32 dxn, dyp, dyn;
     f32 *c;
 
-    mat = (mat != NULL) ? mat : (void *)cam->unk2C;
-    transformVec3ByMat34(mat, arg2, v);
-    if (outZ != NULL) {
-        *outZ = v[2];
+    mat = (mat != NULL) ? mat : (void *)cam->viewMtx;
+    transformVec3ByMat34(mat, center, v);
+    if (outDepth != NULL) {
+        *outDepth = v[2];
     }
-    if (scale != 0.0f) {
-        rotateVec3ByMat3x3(mat, D_main_8003784C, r);
-        len = sqrtf(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
-        scale = scale * len;
-        if (v[0] - scale < -125.0f) return 0;
-        if (v[1] - scale < -125.0f) return 0;
-        if (v[2] - scale < -125.0f) return 0;
-        if (125.0f < v[0] + scale) return 0;
-        if (125.0f < v[1] + scale) return 0;
-        if (125.0f < v[2] + scale) return 0;
-        if (!(0.0f < v[2] + scale)) return 0;
-        if (v[2] < cam->unk24) {
-            v[2] = cam->unk24;
+    if (radius != 0.0f) {
+        rotateVec3ByMat3x3(mat, gUnitDiagonalVec3, scaledAxis);
+        matScale = sqrtf(scaledAxis[0] * scaledAxis[0] + scaledAxis[1] * scaledAxis[1] + scaledAxis[2] * scaledAxis[2]);
+        radius = radius * matScale;
+        if (v[0] - radius < -125.0f) return 0;
+        if (v[1] - radius < -125.0f) return 0;
+        if (v[2] - radius < -125.0f) return 0;
+        if (125.0f < v[0] + radius) return 0;
+        if (125.0f < v[1] + radius) return 0;
+        if (125.0f < v[2] + radius) return 0;
+        if (!(0.0f < v[2] + radius)) return 0;
+        if (v[2] < cam->nearPlane) {
+            v[2] = cam->nearPlane;
         }
-        if (!(v[2] - scale < cam->unk28)) return 0;
-        c = &D_main_80037844;
-        if (cam->unk20 == *c) {
-            k = D_main_80037848 / v[2];
+        if (!(v[2] - radius < cam->farPlane)) return 0;
+        c = &gCachedFovDegrees;
+        if (cam->fov == *c) {
+            k = gCachedFovCotangent / v[2];
         } else {
-            *c = cam->unk20;
-            k = cam->unk20 * 0.008726646f;
+            *c = cam->fov;
+            k = cam->fov * 0.008726646f;
             k = cosf(k) / sinf(k);
-            D_main_80037848 = k;
+            gCachedFovCotangent = k;
             k = k / v[2];
         }
-        scale = scale * k;
+        radius = radius * k;
         x = v[0] * k;
         y = v[1] * k;
-        ax = (f32)cam->unk10 / (f32)cam->unk14 * ((f32)(u32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) * D_main_bss_8011A840;
+        ax = (f32)cam->width / (f32)cam->height * ((f32)(u32)gDisplayFullHeight / (f32)gScreenWidth) * gViewAspectScale;
         dyp = 1.0f;
         dyn = -1.0f;
         dyn -= y;
@@ -686,25 +692,25 @@ u8 transformVec3ToNpcLocalWithScale(void *arg0, void *mat, void *arg2, f32 scale
         dxn -= x;
         if (ax < 0.0f) {
             if (dyp < 0.0f) {
-                return ax * ax + dyp * dyp < scale * scale;
+                return ax * ax + dyp * dyp < radius * radius;
             } else if (0.0f < dyn) {
-                return ax * ax + dyn * dyn < scale * scale;
+                return ax * ax + dyn * dyn < radius * radius;
             } else {
-                return fabs(ax) < scale;
+                return fabs(ax) < radius;
             }
         } else if (0.0f < dxn) {
             if (dyp < 0.0f) {
-                return dxn * dxn + dyp * dyp < scale * scale;
+                return dxn * dxn + dyp * dyp < radius * radius;
             } else if (0.0f < dyn) {
-                return dxn * dxn + dyn * dyn < scale * scale;
+                return dxn * dxn + dyn * dyn < radius * radius;
             } else {
-                return dxn < scale;
+                return dxn < radius;
             }
         } else {
             if (dyp < 0.0f) {
-                return fabs(dyp) < scale;
+                return fabs(dyp) < radius;
             } else if (0.0f < dyn) {
-                return dyn < scale;
+                return dyn < radius;
             } else {
                 return 1;
             }
@@ -717,18 +723,18 @@ u8 transformVec3ToNpcLocalWithScale(void *arg0, void *mat, void *arg2, f32 scale
         if (125.0f < v[1]) return 0;
         if (125.0f < v[2]) return 0;
         if (!(0.0f < v[2])) return 0;
-        if (!(v[2] < cam->unk28)) return 0;
-        c = &D_main_80037844;
-        if (cam->unk20 == *c) {
-            k = D_main_80037848 / v[2];
+        if (!(v[2] < cam->farPlane)) return 0;
+        c = &gCachedFovDegrees;
+        if (cam->fov == *c) {
+            k = gCachedFovCotangent / v[2];
         } else {
-            *c = cam->unk20;
-            k = cam->unk20 * 0.008726646f;
+            *c = cam->fov;
+            k = cam->fov * 0.008726646f;
             k = cosf(k) / sinf(k);
-            D_main_80037848 = k;
+            gCachedFovCotangent = k;
             k = k / v[2];
         }
-        x = v[0] * k / ((f32)cam->unk10 / (f32)cam->unk14 * ((f32)(u32)D_main_bss_8011A844 / (f32)D_main_bss_8011A838) * D_main_bss_8011A840);
+        x = v[0] * k / ((f32)cam->width / (f32)cam->height * ((f32)(u32)gDisplayFullHeight / (f32)gScreenWidth) * gViewAspectScale);
         y = v[1] * k;
         if (((-1.0f < x) & (x < 1.0f)) == 0) return 0;
         return (-1.0f < y) & (y < 1.0f);
@@ -736,11 +742,11 @@ u8 transformVec3ToNpcLocalWithScale(void *arg0, void *mat, void *arg2, f32 scale
 }
 #undef cam
 
-f32 floatModulo(f32 arg0, f32 arg1) {
-    f32 temp_fv0;
+f32 floatModulo(f32 value, f32 divisor) {
+    f32 quotient;
 
-    temp_fv0 = arg0 / arg1;
-    return (temp_fv0 - (s32) temp_fv0) * arg1;
+    quotient = value / divisor;
+    return (quotient - (s32) quotient) * divisor;
 }
 
 /* garbage words in the rodata alignment padding after the last literal */

@@ -37,7 +37,7 @@ tickCutsceneObject (810 insns) and updatePlayerCraftPhysics (1733): both are ove
 - Structs: UnkPlayerFlags184 (gPlayers viewed as u16 flags at 0x184), SceneObjectEntry/SceneObjectList
   (gLevelDat as a pointer to {count, items}), RumbleTrailEntry (12-byte D_8010BBD0 entries), UnkVec3f,
   UnkPlayerMtx (D_main_bss_8013800C, stride 0x2A0), LevelStartItem, UnkPlayerVec2A0 (D_main_bss_8013803C),
-  UnkSceneSlot144/UnkSceneSlotTarget (gSceneViewSlots), UnkSlot3E0 (D_main_bss_80138A28),
+  UnkSceneSlot144/UnkSceneSlotTarget (gSceneViewSlots), UnkSlot3E0 (gCrashCameras),
   UnkSpatialSoundArg, UnkSlotEvent.
 - Macros for inner_player_struct fields that the header only has as u32 arrays: INNER_VEL (0x198),
   INNER_FLAGS180 (u16 at 0x180), INNER_TIMER184 (f32 at 0x184), INNER_F18C (f32 at 0x18C).

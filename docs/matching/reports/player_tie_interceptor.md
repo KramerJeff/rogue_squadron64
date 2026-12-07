@@ -41,12 +41,12 @@ with `*arg2`; the `Transform` call keeps the `s32` prototype while it is in asm.
 
 Matching tricks in `triggerTieInterceptorEffect`:
 - `u32 sd = side;` and use `sd`: a copy of the argument swaps which saved register holds `e` and `side`.
-- `lookupHmtTextureByName` is written out in both arms of `if (sd & 2)` (`"c_d"` / `"a_b"`); with a `name` variable
+- `computeAttachPointTransform` is written out in both arms of `if (sd & 2)` (`"c_d"` / `"a_b"`); with a `name` variable
   or a `?:` the string address goes through `v0` instead of straight into `a1`.
 
 `computeTieInterceptorTransform` stays asm with a draft (see the `NON_MATCHING` comment in the file). It is the
 A-wing `resetEngineTrailQuads` shape with TIE constants (0.225 steps, limits 2.25/3.375/4.5 times `e->f4`, the
-`countTrailingZeros16` call whose result is dropped, and the final `computeBootConfigScaledVec4(idx, 0.375f, 0.375f,
+`countTrailingZeros16` call whose result is dropped, and the final `setCameraFollowDistances(idx, 0.375f, 0.375f,
 ...)`). What blocks it: the target loads `0.375f` into a callee-saved float register at the top of the
 `flags & 1` block and writes `0.0f` into it on the brake path, but never reads it; the same register is reloaded
 with a second `0.375f` literal for the call. A local `k` assigned there is deleted by gcc as dead, which leaves the

@@ -43,11 +43,11 @@ Checks that passed and are worth stating:
 - `rs_strcmp`, `rs_strcasecmp`, `rs_strncmp`, `rs_strncasecmp` agree with a reference on 400 string pairs at every
   length from -1 to len+2 with no read past any string; `rs_strcpy`, `rs_strcat`, `rs_strncpy` (strncpy contract),
   `rs_tolower` (all 256 bytes) and `rs_memset` are exact.
-- `sinfApprox` is an arcsine approximation, max error 6.5e-5 on [-1, 1]; `atan2Approx(s, c)` returns the angle in
+- `asinfApprox` is an arcsine approximation, max error 6.5e-5 on [-1, 1]; `atan2Approx(s, c)` returns the angle in
   [0, 2pi) with max error 6.5e-5. The rotation builders are orthonormal and `compose*` = build then multiply.
-  Quaternion to matrix, matrix to quaternion (including the trace <= 0 path through `D_main_80037840`),
-  `rotateVec3ByQuat`, `quatMultiply`, `composeQuatToMat3x4`, `invertOrientationMatrix` (scaled, translated) and
-  the visibility test `transformVec3ToNpcLocalWithScale` all agree with closed forms.
+  Quaternion to matrix, matrix to quaternion (including the trace <= 0 path through `quatNextAxis`),
+  `rotateVec3ByQuat`, `quatMultiply`, `rotateMat34ByQuat`, `invertOrientationMatrix` (scaled, translated) and
+  the visibility test `isSphereInViewFrustum` all agree with closed forms.
 
 ## Findings
 

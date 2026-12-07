@@ -17,14 +17,14 @@ Built from `playerFalconUpdate` in player_falcon. Differences from the falcon on
 - `rs_malloc(0x30, 0)`, mesh name `"vwing"`, animation list `D_mission_overlay_8010996C`.
 - NPC context: `if (D_main_bss_80130B58 & 2) ctx = alloc(0.13f, 0.26f, 0xB); else ctx = alloc(0.2f, 0.15f, 1);` then
   `p->unk0BC = ctx;` after the branch. Storing inside each branch puts the `sw` one slot too early.
-- Case 4 has an extra block: `if (D_main_bss_80130B58 & 2) { initVec4TripletFromArgs(sp18, 1.4f, 1.4f, 1.4f);
+- Case 4 has an extra block: `if (D_main_bss_80130B58 & 2) { buildScaleMat34(sp18, 1.4f, 1.4f, 1.4f);
   mat3x4Multiply(obj + 0x28, sp18, obj + 0x28); }` with `f32 sp18[12]` declared inside that block.
 - `updateVwingEngineEffect` and `tickVwingEngineAudio` take `*(f32 *)arg2` (a plain `*arg2` converts u32 to float).
-- `initVec4TripletFromArgs` / `mat3x4Multiply` are declared locally with `void *` (header math_vec_trig.h / 192E0.h use Mat4x3,
+- `buildScaleMat34` / `mat3x4Multiply` are declared locally with `void *` (header math_vec_trig.h / 192E0.h use Mat4x3,
   and including math_vec_trig.h clashes with the local orient prototypes). The float args must be a prototype of `f32`;
   without any prototype they are promoted to double.
 - Header drift while I worked: `allocateCraftAnimationStateForSlot` now has `(u8 *, u8, struct CraftAnimList *)` in
-  craft_animation_slots.h, `enqueueMeshTypeForCleanup`, `addNpcToVisibilityBucket`, `advanceNpcOnCurvedPath` have struct pointer
+  craft_animation_slots.h, `releaseMeshInstanceId`, `submitMeshInstanceIfVisible`, `advanceNpcOnCurvedPath` have struct pointer
   parameters in mesh_objects.h / craft_npc_spawning.h. The C uses casts to those types.
 - `gSceneViewSlots` is typed locally as `VwingNodeMeta[]` (stride 0x144, `unk4->unk4` is the u16 at +4 of the
   pointed-to struct). This is the same extern player_falcon types as `FalconUpdCam`; both are local views of one symbol, so
@@ -62,7 +62,7 @@ splitting vs chaining. Looks like a permuter candidate (statement order of the c
 ## orientVwingSubmodelByQuat (draft, score 83)
 
 Structure is right (all calls and branches in order, 217 vs 220 insns). Notes:
-- `sp20` is a `Mat4x3` (pos, then two direction vectors at +0x0C, +0x18) filled by `lookupHmtTextureByName`; the
+- `sp20` is a `Mat4x3` (pos, then two direction vectors at +0x0C, +0x18) filled by `computeAttachPointTransform`; the
   two later quaternion rotations rotate `m[1]` and `m[2]` in place via the temp at `sp70`.
 - `sp70` and `sp80` are 16-byte objects in the target frame (use `struct { VwingVec v; f32 w; }`) to get the same
   frame offsets (0x70, 0x80, `u8` at 0x90).
@@ -70,7 +70,7 @@ Structure is right (all calls and branches in order, 217 vs 220 insns). Notes:
   caches `&sp80` in `s2`, `&sp60` in `s0/s1`, `&sp70` in `s0`. Ours keeps arg3 in `s8` and does not cache the
   addresses, which shifts every callee-saved register and the frame (0xC0 vs 0xC8). Declaring pointer locals for
   the three addresses hoists them to the top of the function (worse, score 91).
-- Uses the typed header prototype of `lookupHmtTextureByName` with casts; the other calls use local `void *`
+- Uses the typed header prototype of `computeAttachPointTransform` with casts; the other calls use local `void *`
   prototypes.
 
 ## Header fixes
@@ -139,7 +139,7 @@ No header, symbol or reloc changes needed.
   `inner.unk250[9]/[10]/[11]` -> `inner.unk250.m[3][0]/[1]/[2]` (effect_objects and the mission_flow sprintf),
   `*(struct UnkEffectMtx *)pl->unk250` -> `*(struct UnkEffectMtx *)&pl->unk250`, and
   `startSceneNodeTransitionInline(i, cur, obj, pl->unk250, ...)` -> `(..., &pl->unk250, ...)` (the last two are in
-  the updateMultiNodeAudioListeners draft). The struct type could also be effect_objects's `UnkEffectMtx` moved to a header.
+  the handleCameraViewButtons draft). The struct type could also be effect_objects's `UnkEffectMtx` moved to a header.
 - A cast of the address to a local 4x3 struct type also matches, but that is a type pun and is not used.
 - Not permuted (the remaining difference is a type question).
 

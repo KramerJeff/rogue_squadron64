@@ -33,8 +33,8 @@ Final state: 14 functions matched in C, 5 still INCLUDE_ASM (one is `fake_func_8
 - `HangarBayDescriptor` (size 0x278) is now laid out broadly. Notable offsets: pos 0x0C, rot 0x18, vel 0x24, prevPos 0x30, scale 0x3C, flags 0x40 (a union of u16 and u32: the code reads both `lhu` and `lw` there), node 0x48 (link plus Mat4x3 at +0x1C), UnkByteList 0xF0, anchor 0x210, timer, period, audio 0x228, soundId 0x26C, direction 0x26E, visible 0x271. Also added `HangarModel`, `HangarModelLink`, `HangarNode` and `HangarVec3`.
 - `D_menu_overlay_800CD670` is declared `struct HangarModelLink *` (the list head). Its 0x0 and 0x8 fields are used as a struct through `#define HANGAR_DRAW_LIST (*(struct HangarDrawList *)&D_menu_overlay_800CD670)`. Declaring it as a real struct broke loadCutsceneAssetsByIndex (extra reload).
 - `D_menu_overlay_800CD6D0` is renamed to `gAvailableCraftBitsForLevel`, the name the asm uses.
-- `D_menu_overlay_800CD6DC` is now `f32`, and `advancePlayerAnimationPhase` is prototyped `(s32, f32, f32)`. It is passed in a GPR either way, and hangarUpdateSecWeaponIfChanged still matches.
-- I moved some file-local externs and structs (the voice-line globals, UnkByteList) to the top. Local prototypes replace the header ones for clearStructPair2C30, zmemcpy, setupCameraMatrices and others, to avoid including headers whose types conflict.
+- `D_menu_overlay_800CD6DC` is now `f32`, and `updateTextCrossFade` is prototyped `(s32, f32, f32)`. It is passed in a GPR either way, and hangarUpdateSecWeaponIfChanged still matches.
+- I moved some file-local externs and structs (the voice-line globals, UnkByteList) to the top. Local prototypes replace the header ones for resetMeshFrameStamp, zmemcpy, setupCameraMatrices and others, to avoid including headers whose types conflict.
 - Added `#include "main/math_vec_trig.h"`.
 
 ## Reusable tricks
@@ -49,7 +49,7 @@ updateHangarBayScene, the fake_func padding), OBJECT MATCH. Both assigned drafts
 
 - extractTextBeforeFmtChar (25): MATCH. The function returns the buffer: `char *extractTextBeforeFmtChar(char *s)`
   ending in `return (char *)D_menu_overlay_800CD520;`. The caller in menu_overlay/craft_select_menus.c already declares it that
-  way (`walkMeshdef0List(extractTextBeforeFmtChar(scene->name))`). The return keeps &D in v0 at the end, so the final
+  way (`instantiateHobObjectByName(extractTextBeforeFmtChar(scene->name))`). The return keeps &D in v0 at the end, so the final
   `D[i] = 0` address is computed into i's register, and that is what gave i = v1 and the char = a1. About 30
   declaration, type, loop-shape and expression variants did not move the swap, and neither did one 900 s permuter run
   (best 65 -> 55 on its scale, with broken semantics). The body is now the natural
@@ -70,7 +70,7 @@ updateHangarBayScene, the fake_func padding), OBJECT MATCH. Both assigned drafts
     `desc = (struct HangarBayDescriptor *)(i * sizeof(struct HangarBayDescriptor) + (u32)gHangarBayDescriptorArrayPtr);`.
     An inline helper holding the whole loop-2 body also gives offset-first, but its sx/sz become new pseudos in
     caller-saved FPRs.
-  - The `scale` ternary goes inside the call: `transformVec3ToNpcLocalWithScale(&D_670, 0, &pos, (sz < sx) ? sx : sz,
+  - The `scale` ternary goes inside the call: `isSphereInViewFrustum(&D_670, 0, &pos, (sz < sx) ? sx : sz,
     sp28)`. With the ?: in an argument, gcc precomputes the earlier args into pseudos. `&D_menu_overlay_800CD670`
     then becomes a movable loop invariant and is hoisted into fp, and `&D_800CC52C` loses its hoisted register (it is
     rematerialized with lui/addiu in t1). 23 -> 3.
@@ -401,4 +401,4 @@ Lessons:
 
 ## Vec3f cleanup, 2026-12-06
 
-Retyped `struct HangarVec3` as `{ f32 v[3]; }` and rewrote all member uses as `.v[n]`; `&dir.x` etc. became `dir.v`. Kept: line 1046 `lerpVec3(... (f32 *)&((struct HangarVec3 *)&D_menu_overlay_800CD714)[craft] ...)` (reads the table that starts at 0x800CD714; rewriting it as `D_menu_overlay_800CD720[craft - 1].v` gives OBJECT DIFFERS), and line 382 `clearVec4QuadStruct(HANGAR_VIEW.unk2C)`: HANGAR_VIEW is a cast over the pointer `D_menu_overlay_800CD670` and spans several globals, so it needs a data layout change. OBJECT MATCH.
+Retyped `struct HangarVec3` as `{ f32 v[3]; }` and rewrote all member uses as `.v[n]`; `&dir.x` etc. became `dir.v`. Kept: line 1046 `lerpVec3(... (f32 *)&((struct HangarVec3 *)&D_menu_overlay_800CD714)[craft] ...)` (reads the table that starts at 0x800CD714; rewriting it as `D_menu_overlay_800CD720[craft - 1].v` gives OBJECT DIFFERS), and line 382 `setMat34Identity(HANGAR_VIEW.unk2C)`: HANGAR_VIEW is a cast over the pointer `D_menu_overlay_800CD670` and spans several globals, so it needs a data layout change. OBJECT MATCH.

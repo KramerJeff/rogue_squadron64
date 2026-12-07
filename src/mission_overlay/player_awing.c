@@ -42,7 +42,7 @@ void playerAwingInit(s32 *arg0, s32 arg1, s32 arg2) {
 
     p->unk180.flags = arg2;
     arg0[0] = arg1;
-    p->unk0B4 = 2;
+    p->craftType = 2;
     initPlayerCraftMovementMode(p);
     hp = 75.0f;
     if (D_main_bss_80130B58 & 0x40) {
@@ -101,12 +101,12 @@ void playerAwingInit(s32 *arg0, s32 arg1, s32 arg2) {
     p->unk160[2] = 0.4f;
     p->unk170[0] = 0.0f;
     p->unk170[1] = o;
-    arg0[3] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_l", arg0 + 1);
-    arg0[4] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "f_trns_r", arg0 + 2);
-    arg0[7] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "rot_b", arg0 + 5);
-    arg0[8] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "rot_a", arg0 + 6);
-    arg0[11] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "l_gn_trn", arg0 + 9);
-    arg0[12] = (s32)lookupHmtMaterialByName((struct UnkHmtOwner *)p->object, "r_gn_trn", arg0 + 10);
+    arg0[3] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "f_trns_l", arg0 + 1);
+    arg0[4] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "f_trns_r", arg0 + 2);
+    arg0[7] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "rot_b", arg0 + 5);
+    arg0[8] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "rot_a", arg0 + 6);
+    arg0[11] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "l_gn_trn", arg0 + 9);
+    arg0[12] = (s32)findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "r_gn_trn", arg0 + 10);
     *(u16 *)(arg0 + 13) = 0xFFFF;
     arg0[14] = 0;
     arg0[15] = 0;
@@ -146,53 +146,53 @@ extern f32 D_mission_overlay_801098A4[];
 static inline void poseAwingNode(u8 *obj, struct meshdef0 *node, f32 angle) {
     f32 (*mtx)[3] = (f32 (*)[3])(obj + 0x1C);
 
-    clearVec4QuadStruct(mtx);
+    setMat34Identity(mtx);
     if (node->flags & 1) {
-        addVec3At0x24(mtx, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
+        translateMat34(mtx, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
     }
     if (node->flags & 2) {
         applyScaleToMat3x4(mtx, node->somevector1[0], node->somevector1[1], node->somevector1[2]);
     }
     if (node->flags & 4) {
-        composeQuatToMat3x4(mtx, node->somequat0);
+        rotateMat34ByQuat(mtx, node->somequat0);
     }
-    composeRotationMatrixSlot0(mtx, angle);
+    rotateMat34X(mtx, angle);
     if ((node->flags & 9) == 9) {
-        addVec3At0x24(mtx, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1],
+        translateMat34(mtx, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1],
                       node->somevector2[2] + node->somevector0[2]);
     } else if ((node->flags & 9) == 8) {
-        addVec3At0x24(mtx, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
+        translateMat34(mtx, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
     } else if (node->flags & 1) {
-        addVec3At0x24(mtx, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
+        translateMat34(mtx, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
     }
 }
 
 static inline void poseAwingTrailNode(u8 *obj, struct meshdef0 *node, f32 angle) {
     f32 (*mtx)[3] = (f32 (*)[3])(obj + 0x1C);
 
-    clearVec4QuadStruct(mtx);
+    setMat34Identity(mtx);
     if (node->flags & 1) {
-        addVec3At0x24(mtx, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
+        translateMat34(mtx, -node->somevector0[0], -node->somevector0[1], -node->somevector0[2]);
     }
     if (node->flags & 2) {
         applyScaleToMat3x4(mtx, node->somevector1[0], node->somevector1[1], node->somevector1[2]);
     }
     if (node->flags & 4) {
-        composeQuatToMat3x4(mtx, node->somequat0);
+        rotateMat34ByQuat(mtx, node->somequat0);
     }
-    composeRotationMatrixSlot1(mtx, angle);
+    rotateMat34Y(mtx, angle);
     if ((node->flags & 9) == 9) {
-        addVec3At0x24(mtx, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1],
+        translateMat34(mtx, node->somevector2[0] + node->somevector0[0], node->somevector2[1] + node->somevector0[1],
                       node->somevector2[2] + node->somevector0[2]);
     } else if ((node->flags & 9) == 8) {
-        addVec3At0x24(mtx, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
+        translateMat34(mtx, node->somevector2[0], node->somevector2[1], node->somevector2[2]);
     } else if (node->flags & 1) {
-        addVec3At0x24(mtx, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
+        translateMat34(mtx, node->somevector0[0], node->somevector0[1], node->somevector0[2]);
     }
 }
 
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
-void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
+void setCameraFollowDistances(s32, f32, f32, void *, f32, f32);
 
 void resetEngineTrailQuads(AwingState *arg0, f32 dt) {
     struct inner_player_struct *p;
@@ -242,7 +242,7 @@ void resetEngineTrailQuads(AwingState *arg0, f32 dt) {
         }
     }
     updatePlayerCraftPhysics(p, dt);
-    computeBootConfigScaledVec4(arg0->playerIndex, 0.28125f, 0.28125f, &D_main_bss_8013800C[arg0->playerIndex],
+    setCameraFollowDistances(arg0->playerIndex, 0.28125f, 0.28125f, &D_main_bss_8013800C[arg0->playerIndex],
                                 (p->unk0CC[7] - 2.25f) / 3.375f + 1.5f, dt);
     if (!(gPolledControllerPads[arg0->playerIndex].button & gControllerBindings[arg0->playerIndex].asStruct.look_around) &&
         !(gPolledControllerPads[arg0->playerIndex].button & gControllerBindings[arg0->playerIndex].asStruct.roll)) {
@@ -291,7 +291,7 @@ u16 acquireLockOnTarget(LockFrame *arg0, LockV3 *arg1, u16 arg2, f32 arg3, f32 a
             ctx = getNpcContextByIndex(idx);
             if (!(ctx->unk14 & 0x100)) {
                 if (ctx->unk0C != 0) {
-                    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, (f32 *)&pos);
+                    transformMeshPartIntoWorld((struct MeshInstance *)ctx->unk0C, (f32 *)&pos);
                 } else {
                     pos = *(LockV3 *)ctx->unk08;
                 }
@@ -369,11 +369,11 @@ void emitTexturedImpactEffect(u8 *arg0, s32 arg1, ImpV3 *arg2) {
 
     o = &gPlayers[*(s32 *)arg0].inner;
     if (arg1 & 1) {
-        lookupHmtTextureByName(o->object, "b", 0, m[0], 0, 0);
+        computeAttachPointTransform(o->object, "b", 0, m[0], 0, 0);
     } else {
-        lookupHmtTextureByName(o->object, "a", 0, m[0], 0, 0);
+        computeAttachPointTransform(o->object, "a", 0, m[0], 0, 0);
     }
-    if (gSceneViewSlots[*(s32 *)arg0].camera->unk04 == 3) {
+    if (gSceneViewSlots[*(s32 *)arg0].camera->viewMode == 3) {
         bit = arg1 & 1;
         accumulateVectorInObjectFrame(m[0], D_mission_overlay_80109880[bit], o);
         if (bit != 0) {
@@ -447,8 +447,8 @@ void updateEngineThrustEffect(AwingState *arg0, f32 dt) {
     }
     {
         arg0->lockTarget = lock;
-        mat34CrossRowsAndCopyPos(sp28.m, p->frame.m, 1.0f);
-        if (gSceneViewSlots[arg0->playerIndex].camera->unk04 == 3) {
+        buildMat34FromFrame(sp28.m, p->frame.m, 1.0f);
+        if (gSceneViewSlots[arg0->playerIndex].camera->viewMode == 3) {
             // needed to match: with one plain block, cse skips around it and then reuses &sp98 from the
             // acquireLockOnTarget call (a saved register up to transformVec3ByMat34). Two identical arms give the
             // block a label, which stops the skip; the jump pass merges the arms again, so no code is added.
@@ -469,15 +469,15 @@ void updateEngineThrustEffect(AwingState *arg0, f32 dt) {
             spC8.y = 0.0f;
             spC8.z = sp88.z;
             normalize_vector((f32 *)&spC8);
-            arg0->aimL = sinfApprox(vec3Dot((f32 *)&spC8, D_mission_overlay_801098A4)) * 57.295776f;
+            arg0->aimL = asinfApprox(vec3Dot((f32 *)&spC8, D_mission_overlay_801098A4)) * 57.295776f;
             spB8.x = sp88.x + 0.4f;
             spB8.y = 0.0f;
             spB8.z = sp88.z;
             normalize_vector((f32 *)&spB8);
-            arg0->aimR = sinfApprox(vec3Dot((f32 *)&spB8, D_mission_overlay_801098A4)) * 57.295776f;
+            arg0->aimR = asinfApprox(vec3Dot((f32 *)&spB8, D_mission_overlay_801098A4)) * 57.295776f;
             sp88.x = 0.0f;
             normalize_vector((f32 *)&sp88);
-            arg0->targetAngle = sinfApprox(vec3Dot((f32 *)&sp88, D_mission_overlay_80109898)) * 57.295776f;
+            arg0->targetAngle = asinfApprox(vec3Dot((f32 *)&sp88, D_mission_overlay_80109898)) * 57.295776f;
             goto smooth;
         }
     }
@@ -520,7 +520,7 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         state = rs_malloc(0x4C, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)*(f32 *)arg2].inner;
-        p->object = walkMeshdef0List("awing");
+        p->object = instantiateHobObjectByName("awing");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
         self->unk08 = p->frame.f;
@@ -539,7 +539,7 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         popNpcSlotFromTail(gNpcCategoryHeads[14], self);
         p->unk0BC = allocateAndInitCraftNpcContext(0.125f, 0.125f, 0);
         args[0] = self->unk16;
-        args[1] = p->unk0B4;
+        args[1] = p->craftType;
         spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, args, 1, 0x64);
         spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->unk16, 1, 0x64);
         return 1;
@@ -557,7 +557,7 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         destroySceneNpcsAndUnlink(p);
         cancelSceneQueueHandle(p);
         rs_free(p->unk0BC);
-        releaseMeshAsset((struct D_main_bss_801394E8_type *)p->object);
+        releaseMeshInstance((struct MeshInstance *)p->object);
         teardownHudInstancesAndUnbindNpcs();
         freePlayerAuxBuffersIfActive(0);
         return 1;
@@ -573,10 +573,10 @@ s32 playerAwingUpdate(struct D_80130BB8_type *self, u16 arg1, u32 *arg2) {
         return 1;
     case 4:
         p = &gPlayers[*state].inner;
-        enqueueMeshTypeForCleanup((struct UnkCleanupMesh *)p->object);
+        releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (gSceneViewSlots[p->unk0B8].camera->unk04 != 3) {
-                addNpcToVisibilityBucket((struct UnkRenderCtx *)arg2[0], (struct D_main_bss_801394E8_type *)p->object, p->frame.v.pos, 1.0f);
+            if (gSceneViewSlots[p->unk0B8].camera->viewMode != 3) {
+                submitMeshInstanceIfVisible((struct UnkRenderCtx *)arg2[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath((struct CraftNode **)arg2[2], (void *)arg2[0], (struct BankingBasis *)&p->frame, (struct CraftNpcCtx *)p->unk0BC);
                 }

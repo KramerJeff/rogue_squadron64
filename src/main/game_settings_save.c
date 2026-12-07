@@ -84,8 +84,8 @@ void runIdleFramesAndLoadSaveData(void) {
     camera.fov = 45.0f;
     camera.nearPlane = 0.5f;
     camera.farPlane = 10.0f;
-    clearVec4QuadStruct(camera.matrix);
-    setFrameLevelStateBytes(0, 0, 0);
+    setMat34Identity(camera.matrix);
+    setClearColor(0, 0, 0);
     i = 0;
     do {
         i++;

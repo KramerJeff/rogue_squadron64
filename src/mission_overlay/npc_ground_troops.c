@@ -94,7 +94,7 @@ struct GtDatItem {
 
 typedef struct {
     GtFrame frame;                /* 0x00 */
-    struct D_main_bss_801394E8_type *mesh; /* 0x30 */
+    struct MeshInstance *mesh; /* 0x30 */
     struct GtTemplate *tmpl;      /* 0x34 */
     void *obj;                    /* 0x38 */
     struct CraftNpcCtx *path;     /* 0x3C */
@@ -194,8 +194,8 @@ void transformCraftAnchorsApplySubFx3(FsNpc *npc, f32 dt) {
 
     if (isPendingChildNpcActive(npc->obj) == 1) {
         saved = npc->frame;
-        buildRotationMatrixSlot0(mtx, npc->f4C);
-        composeRotationMatrixSlot1(mtx, npc->f48);
+        buildRotationMatrixX(mtx, npc->f4C);
+        rotateMat34Y(mtx, npc->f48);
         transformVec3ByMat34(mtx, saved.m[1], npc->frame.m[1]);
         transformVec3ByMat34(mtx, saved.m[2], npc->frame.m[2]);
         if (validateActorTargetLOS(npc->obj) == 1) {
@@ -228,14 +228,14 @@ void tickFighterSquadronWithSplinePaths(FsNpc *npc, f32 dt) {
         void *mesh;
 
         mesh = getObjectMeshTransformOrLocal(npc->obj, meshbuf);
-        mat34CrossRowsAndCopyPos(mtx, (f32 (*)[3])npc, 1.0f);
+        buildMat34FromFrame(mtx, (f32 (*)[3])npc, 1.0f);
         mat3x3InverseInto(inv, mtx);
         transformVec3ByMat34(inv, mesh, v80);
         vec3NormalizeInto(dir, v80);
-        buildRotationMatrixSlot0(mtx, npc->f4C);
-        composeRotationMatrixSlot1(mtx, npc->f48);
+        buildRotationMatrixX(mtx, npc->f4C);
+        rotateMat34Y(mtx, npc->f48);
         transformVec3ByMat34(mtx, D_mission_overlay_8010B0B0, v80);
-        ang = constMinusSinfApprox(vec3Dot(v80, dir)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(v80, dir)) * 57.29578f;
         if (0.001f < ang) {
             lim = npc->f5C * (dt * 30.0f);
             if (lim < ang) {
@@ -248,7 +248,7 @@ void tickFighterSquadronWithSplinePaths(FsNpc *npc, f32 dt) {
             axis[1] = 0.0f;
             axis[0] = dir[0];
             axis[2] = dir[2];
-            ang = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010B0B0, axis) / (vec3Length(D_mission_overlay_8010B0B0) * vec3Length(axis))) * 57.29578f;
+            ang = acosfApprox(vec3Dot(D_mission_overlay_8010B0B0, axis) / (vec3Length(D_mission_overlay_8010B0B0) * vec3Length(axis))) * 57.29578f;
             *(FsV3i *)t1 = *(FsV3i *)D_mission_overlay_8010B0B0;
             t1[1] = 0.0f;
             *(FsV3i *)t2 = *(FsV3i *)axis;
@@ -257,11 +257,11 @@ void tickFighterSquadronWithSplinePaths(FsNpc *npc, f32 dt) {
             if (!(0.0f <= cr[1])) {
                 ang = -ang;
             }
-            buildRotationMatrixSlot1(mtx, -ang);
+            buildRotationMatrixY(mtx, -ang);
             transformVec3ByMat34(mtx, dir, axis);
             axis[0] = 0.0f;
             npc->f48 = ang;
-            b = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010B0B0, axis) / (vec3Length(D_mission_overlay_8010B0B0) * vec3Length(axis))) * 57.29578f;
+            b = acosfApprox(vec3Dot(D_mission_overlay_8010B0B0, axis) / (vec3Length(D_mission_overlay_8010B0B0) * vec3Length(axis))) * 57.29578f;
             if (!(axis[1] <= 0.0f)) {
                 b = -b;
             }
@@ -277,10 +277,10 @@ void tickFighterSquadronWithSplinePaths(FsNpc *npc, f32 dt) {
         f32 t1[4];
         f32 t2[4];
 
-        buildRotationMatrixSlot0(m, npc->f4C);
-        composeRotationMatrixSlot1(m, npc->f48);
+        buildRotationMatrixX(m, npc->f4C);
+        rotateMat34Y(m, npc->f48);
         transformVec3ByMat34(m, D_mission_overlay_8010B0B0, v);
-        ang = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010B0B0, v)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(D_mission_overlay_8010B0B0, v)) * 57.29578f;
         if (0.001f < ang) {
             lim = npc->f5C * (dt * 30.0f);
             if (lim < ang) {
@@ -293,7 +293,7 @@ void tickFighterSquadronWithSplinePaths(FsNpc *npc, f32 dt) {
             axis[1] = 0.0f;
             axis[0] = r[0];
             axis[2] = r[2];
-            ang = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010B0B0, axis) / (vec3Length(D_mission_overlay_8010B0B0) * vec3Length(axis))) * 57.29578f;
+            ang = acosfApprox(vec3Dot(D_mission_overlay_8010B0B0, axis) / (vec3Length(D_mission_overlay_8010B0B0) * vec3Length(axis))) * 57.29578f;
             *(FsV3i *)t1 = *(FsV3i *)D_mission_overlay_8010B0B0;
             t1[1] = 0.0f;
             *(FsV3i *)t2 = *(FsV3i *)axis;
@@ -302,11 +302,11 @@ void tickFighterSquadronWithSplinePaths(FsNpc *npc, f32 dt) {
             if (!(0.0f <= cr[1])) {
                 ang = -ang;
             }
-            buildRotationMatrixSlot1(m, -ang);
+            buildRotationMatrixY(m, -ang);
             transformVec3ByMat34(m, r, axis);
             axis[0] = 0.0f;
             npc->f48 = ang;
-            b = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010B0B0, axis) / (vec3Length(D_mission_overlay_8010B0B0) * vec3Length(axis))) * 57.29578f;
+            b = acosfApprox(vec3Dot(D_mission_overlay_8010B0B0, axis) / (vec3Length(D_mission_overlay_8010B0B0) * vec3Length(axis))) * 57.29578f;
             if (!(axis[1] <= 0.0f)) {
                 b = -b;
             }
@@ -317,10 +317,10 @@ void tickFighterSquadronWithSplinePaths(FsNpc *npc, f32 dt) {
 
 /* Swaps between the running and the shooting mesh. */
 static inline void gtSwapMesh(FsNpc *ctx, s32 shoot) {
-    releaseMeshAsset(ctx->mesh);
-    ctx->mesh = walkMeshdef0List(shoot == 0 ? "gt_strun" : "gt_stsht");
+    releaseMeshInstance(ctx->mesh);
+    ctx->mesh = instantiateHobObjectByName(shoot == 0 ? "gt_strun" : "gt_stsht");
     getNpcContextByIndex(((struct GtObject *)ctx->obj)->unk198)->unk0C = (u32)ctx->mesh;
-    mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
+    buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
 }
 
 s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
@@ -393,16 +393,16 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             setPoolEntryPhase(D_main_bss_801399F4, speed * tmpl->unk90);
             break;
         }
-        ctx->mesh = walkMeshdef0List(meshName);
-        composeEulerRotationXYZ(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+        ctx->mesh = instantiateHobObjectByName(meshName);
+        setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
         inv = 1.0f / ctx->mesh->object_entry->afloat;
         ctx->scale = inv * tmpl->scale[0];
-        initVec4TripletFromArgs(ctx->mesh->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1], inv * tmpl->scale[2]);
-        composeRotationMatrixSlot0(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
-        composeRotationMatrixSlot1(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
-        composeRotationMatrixSlot2(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
-        addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
+        buildScaleMat34(ctx->mesh->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1], inv * tmpl->scale[2]);
+        rotateMat34X(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+        rotateMat34Y(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+        rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+        translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->mesh;
         ctx->slot50 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
@@ -482,7 +482,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         initActorRenderDescriptorIfUninit(ctx->obj, getNpcCurrentHealth(ctx->obj) < 1, (void *)ctx->tmpl, 0, &ctx->tmpl->objective);
         clearPendingAndDestroyChildNpc(&ctx->obj);
-        releaseMeshAsset(ctx->mesh);
+        releaseMeshInstance(ctx->mesh);
         return 1;
     case 3:
         dt = *(f32 *)arg2;
@@ -561,8 +561,8 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         {
             struct GtDrawMsg *draw = arg2;
 
-            mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
-            addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
+            buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
+            submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
             if (ctx->path != NULL) {
                 advanceNpcOnCurvedPath(draw->nodes, draw->render, &ctx->frame.basis, ctx->path);
             }

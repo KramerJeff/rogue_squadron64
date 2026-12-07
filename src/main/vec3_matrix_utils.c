@@ -1,56 +1,58 @@
+// Small Vec3f and Mat4x3 helpers: transform a point by an affine matrix, normalize, cross product, and the
+// inverse of an affine matrix (the same math as mat3x3InverseInto in math_vec_trig.c).
 #include "common.h"
 
 #include "main/8F970.h"
 #include "main/vec3_matrix_utils.h"
 
-void transformVec3ByAffineMatrix(Mat4x3 arg0, Vec3f arg1, Vec3f arg2) {
-    arg2[0] = (arg0[0][0] * arg1[0]) + (arg0[0][1] * arg1[1]) + (arg0[0][2] * arg1[2]) + arg0[3][0];
-    arg2[1] = (arg0[1][0] * arg1[0]) + (arg0[1][1] * arg1[1]) + (arg0[1][2] * arg1[2]) + arg0[3][1];
-    arg2[2] = (arg0[2][0] * arg1[0]) + (arg0[2][1] * arg1[1]) + (arg0[2][2] * arg1[2]) + arg0[3][2];
+void transformVec3ByAffineMatrix(Mat4x3 m, Vec3f v, Vec3f out) {
+    out[0] = (m[0][0] * v[0]) + (m[0][1] * v[1]) + (m[0][2] * v[2]) + m[3][0];
+    out[1] = (m[1][0] * v[0]) + (m[1][1] * v[1]) + (m[1][2] * v[2]) + m[3][1];
+    out[2] = (m[2][0] * v[0]) + (m[2][1] * v[1]) + (m[2][2] * v[2]) + m[3][2];
 }
 
-void normalizeVec3(Vec3f arg0) {
+void normalizeVec3(Vec3f v) {
     f32 temp_fa0;
     f32 temp_fv0;
-    f32 temp_fv0_2;
+    f32 len;
     f32 temp_fv1;
 
-    temp_fv0_2 = sqrtf_recomp((arg0[0] * arg0[0]) + (arg0[1] * arg0[1]) + (arg0[2] * arg0[2]));
-    arg0[0] /= temp_fv0_2;
-    arg0[1] /= temp_fv0_2;
-    arg0[2] /= temp_fv0_2;
+    len = sqrtf_recomp((v[0] * v[0]) + (v[1] * v[1]) + (v[2] * v[2]));
+    v[0] /= len;
+    v[1] /= len;
+    v[2] /= len;
 }
 
-void crossProductVec3(Vec3f arg0, Vec3f arg1, Vec3f arg2) {
-    arg0[0] = (arg1[1] * arg2[2]) - (arg1[2] * arg2[1]);
-    arg0[1] = (arg1[2] * arg2[0]) - (arg1[0] * arg2[2]);
-    arg0[2] = (arg1[0] * arg2[1]) - (arg1[1] * arg2[0]);
+void crossProductVec3(Vec3f out, Vec3f a, Vec3f b) {
+    out[0] = (a[1] * b[2]) - (a[2] * b[1]);
+    out[1] = (a[2] * b[0]) - (a[0] * b[2]);
+    out[2] = (a[0] * b[1]) - (a[1] * b[0]);
 }
 
-void invertOrientationMatrix(Mat4x3 arg0, Mat4x3 arg1) {
-    f32 temp_fa0;
-    f32 temp_ft1_2;
-    f32 temp_ft2_2;
-    f32 temp_ft3_2;
-    f32 determinat;
+void invertOrientationMatrix(Mat4x3 dst, Mat4x3 src) {
+    f32 cof00;
+    f32 cof01;
+    f32 cof02;
+    f32 invDet;
+    f32 det;
 
-    temp_fa0   =   (arg1[1][1] * arg1[2][2]) - (arg1[2][1] * arg1[1][2]);
-    temp_ft1_2 = -((arg1[1][0] * arg1[2][2]) - (arg1[2][0] * arg1[1][2]));
-    temp_ft2_2 =   (arg1[1][0] * arg1[2][1]) - (arg1[2][0] * arg1[1][1]);
-    determinat = (arg1[0][0] * temp_fa0) + (arg1[0][1] * temp_ft1_2) + (arg1[0][2] * temp_ft2_2);
-    temp_ft3_2 = 1.0f / determinat;
-    arg0[0][0] =  temp_ft3_2 * temp_fa0;
-    arg0[1][0] =  temp_ft3_2 * temp_ft1_2;
-    arg0[2][0] =  temp_ft3_2 * temp_ft2_2;
-    arg0[0][1] = -temp_ft3_2 * ((arg1[0][1] * arg1[2][2]) - (arg1[2][1] * arg1[0][2]));
-    arg0[1][1] =  temp_ft3_2 * ((arg1[0][0] * arg1[2][2]) - (arg1[2][0] * arg1[0][2]));
-    arg0[2][1] = -temp_ft3_2 * ((arg1[0][0] * arg1[2][1]) - (arg1[2][0] * arg1[0][1]));
-    arg0[0][2] =  temp_ft3_2 * ((arg1[0][1] * arg1[1][2]) - (arg1[1][1] * arg1[0][2]));
-    arg0[1][2] = -temp_ft3_2 * ((arg1[0][0] * arg1[1][2]) - (arg1[1][0] * arg1[0][2]));
-    arg0[2][2] =  temp_ft3_2 * ((arg1[0][0] * arg1[1][1]) - (arg1[1][0] * arg1[0][1]));
-    arg0[3][0] = (-arg1[3][0] * arg0[0][0]) - (arg1[3][1] * arg0[0][1]) - (arg1[3][2] * arg0[0][2]);
-    arg0[3][1] = (-arg1[3][0] * arg0[1][0]) - (arg1[3][1] * arg0[1][1]) - (arg1[3][2] * arg0[1][2]);
-    arg0[3][2] = (-arg1[3][0] * arg0[2][0]) - (arg1[3][1] * arg0[2][1]) - (arg1[3][2] * arg0[2][2]);
+    cof00   =   (src[1][1] * src[2][2]) - (src[2][1] * src[1][2]);
+    cof01 = -((src[1][0] * src[2][2]) - (src[2][0] * src[1][2]));
+    cof02 =   (src[1][0] * src[2][1]) - (src[2][0] * src[1][1]);
+    det = (src[0][0] * cof00) + (src[0][1] * cof01) + (src[0][2] * cof02);
+    invDet = 1.0f / det;
+    dst[0][0] =  invDet * cof00;
+    dst[1][0] =  invDet * cof01;
+    dst[2][0] =  invDet * cof02;
+    dst[0][1] = -invDet * ((src[0][1] * src[2][2]) - (src[2][1] * src[0][2]));
+    dst[1][1] =  invDet * ((src[0][0] * src[2][2]) - (src[2][0] * src[0][2]));
+    dst[2][1] = -invDet * ((src[0][0] * src[2][1]) - (src[2][0] * src[0][1]));
+    dst[0][2] =  invDet * ((src[0][1] * src[1][2]) - (src[1][1] * src[0][2]));
+    dst[1][2] = -invDet * ((src[0][0] * src[1][2]) - (src[1][0] * src[0][2]));
+    dst[2][2] =  invDet * ((src[0][0] * src[1][1]) - (src[1][0] * src[0][1]));
+    dst[3][0] = (-src[3][0] * dst[0][0]) - (src[3][1] * dst[0][1]) - (src[3][2] * dst[0][2]);
+    dst[3][1] = (-src[3][0] * dst[1][0]) - (src[3][1] * dst[1][1]) - (src[3][2] * dst[1][2]);
+    dst[3][2] = (-src[3][0] * dst[2][0]) - (src[3][1] * dst[2][1]) - (src[3][2] * dst[2][2]);
 }
 
 // DO NOT DELETE ME I AM REQUIRED FOR MATCHING

@@ -122,7 +122,7 @@ union ShuttleFrame {
 
 typedef struct ShuttleCtx {
     union ShuttleFrame frame;               /* 0x00 */
-    struct D_main_bss_801394E8_type *mesh;  /* 0x30 */
+    struct MeshInstance *mesh;  /* 0x30 */
     struct ShuttleTmpl *tmpl;               /* 0x34 */
     void *object;                           /* 0x38 */
     struct ShuttleHmNode *wingA;            /* 0x3C */
@@ -232,18 +232,18 @@ s32 npcTickEffectChannelA(struct D_80130BB8_type *self, s32 arg1) {
     }
     if (ctx->lampFrame == 0) {
         if (arg1 == 0) {
-            lookupHmtTextureByName(ctx->mesh, "a_c", 0, buf[0], 0, 0);
+            computeAttachPointTransform(ctx->mesh, "a_c", 0, buf[0], 0, 0);
             setObjectSubstructF10IfReady(ctx->object, 0.16666667f, 0);
         } else {
-            lookupHmtTextureByName(ctx->mesh, "a_c", 1, buf[0], 0, 0);
+            computeAttachPointTransform(ctx->mesh, "a_c", 1, buf[0], 0, 0);
             ctx->lampFrame ^= 1;
         }
     } else {
         if (arg1 == 0) {
-            lookupHmtTextureByName(ctx->mesh, "b_d", 0, buf[0], 0, 0);
+            computeAttachPointTransform(ctx->mesh, "b_d", 0, buf[0], 0, 0);
             setObjectSubstructF10IfReady(ctx->object, 0.16666667f, 0);
         } else {
-            lookupHmtTextureByName(ctx->mesh, "b_d", 1, buf[0], 0, 0);
+            computeAttachPointTransform(ctx->mesh, "b_d", 1, buf[0], 0, 0);
             ctx->lampFrame ^= 1;
         }
     }
@@ -272,18 +272,18 @@ s32 npcTickEffectChannelB(struct D_80130BB8_type *self, s32 arg1) {
     }
     if (ctx->lampFrame == 0) {
         if (arg1 == 0) {
-            lookupHmtTextureByName(ctx->mesh, "a_b", 0, buf[0], 0, 0);
+            computeAttachPointTransform(ctx->mesh, "a_b", 0, buf[0], 0, 0);
             setObjectSubstructF10IfReady(ctx->object, 0.16666667f, 0);
         } else {
-            lookupHmtTextureByName(ctx->mesh, "a_b", 1, buf[0], 0, 0);
+            computeAttachPointTransform(ctx->mesh, "a_b", 1, buf[0], 0, 0);
             ctx->lampFrame ^= 1;
         }
     } else {
         if (arg1 == 0) {
-            lookupHmtTextureByName(ctx->mesh, "c_d", 0, buf[0], 0, 0);
+            computeAttachPointTransform(ctx->mesh, "c_d", 0, buf[0], 0, 0);
             setObjectSubstructF10IfReady(ctx->object, 0.16666667f, 0);
         } else {
-            lookupHmtTextureByName(ctx->mesh, "c_d", 1, buf[0], 0, 0);
+            computeAttachPointTransform(ctx->mesh, "c_d", 1, buf[0], 0, 0);
             ctx->lampFrame ^= 1;
         }
     }
@@ -317,7 +317,7 @@ s32 npcTickEffectChannelWithSlotDispatch(struct D_80130BB8_type *self) {
     if (ctx->wingAngle < 70.0f) {
         return 0;
     }
-    lookupHmtTextureByName(ctx->mesh, "scnd", ctx->lampFrame, buf[0], 0, 0);
+    computeAttachPointTransform(ctx->mesh, "scnd", ctx->lampFrame, buf[0], 0, 0);
     ctx->lampFrame ^= 1;
     offset = (gMissionDifficulty + ctx->tmpl->byType.twoGun.attachDist)[0];
     if (offset != 0.0f) {
@@ -492,26 +492,26 @@ static inline void shuttleWingFlap(ShuttleCtx *ctx, f32 dt) {
 }
 
 static inline void shuttleBoneBegin(Mat4x3 m, struct ShuttleBone *bone) {
-    clearVec4QuadStruct(m);
+    setMat34Identity(m);
     if (bone->flags & 1) {
-        addVec3At0x24(m, -bone->pivot[0], -bone->pivot[1], -bone->pivot[2]);
+        translateMat34(m, -bone->pivot[0], -bone->pivot[1], -bone->pivot[2]);
     }
     if (bone->flags & 2) {
         applyScaleToMat3x4(m, bone->scale[0], bone->scale[1], bone->scale[2]);
     }
     if (bone->flags & 4) {
-        composeQuatToMat3x4(m, bone->quat);
+        rotateMat34ByQuat(m, bone->quat);
     }
 }
 
 static inline void shuttleBoneEnd(Mat4x3 m, struct ShuttleBone *bone) {
     if ((bone->flags & 9) == 9) {
-        addVec3At0x24(m, bone->offset[0] + bone->pivot[0], bone->offset[1] + bone->pivot[1],
+        translateMat34(m, bone->offset[0] + bone->pivot[0], bone->offset[1] + bone->pivot[1],
                       bone->offset[2] + bone->pivot[2]);
     } else if ((bone->flags & 9) == 8) {
-        addVec3At0x24(m, bone->offset[0], bone->offset[1], bone->offset[2]);
+        translateMat34(m, bone->offset[0], bone->offset[1], bone->offset[2]);
     } else if (bone->flags & 1) {
-        addVec3At0x24(m, bone->pivot[0], bone->pivot[1], bone->pivot[2]);
+        translateMat34(m, bone->pivot[0], bone->pivot[1], bone->pivot[2]);
     }
 }
 
@@ -564,36 +564,36 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         switch (tmpl->type) {
         case 0x24:
             kind = 0;
-            ctx->mesh = walkMeshdef0List("imp_shuttle");
+            ctx->mesh = instantiateHobObjectByName("imp_shuttle");
             break;
         case 0x2C:
             kind = 1;
-            ctx->mesh = walkMeshdef0List("v_hls_hi");
+            ctx->mesh = instantiateHobObjectByName("v_hls_hi");
             break;
         case 0x48:
             kind = 2;
-            ctx->mesh = walkMeshdef0List("mshuttle");
+            ctx->mesh = instantiateHobObjectByName("mshuttle");
             break;
         case 0x4D:
             kind = 3;
-            ctx->mesh = walkMeshdef0List("raptor");
+            ctx->mesh = instantiateHobObjectByName("raptor");
             break;
         }
-        ctx->mesh->unk08 |= 0x40;
-        ctx->mesh->unk04 = D_mission_overlay_8010A874;
+        ctx->mesh->flags |= 0x40;
+        ctx->mesh->lodDistances = D_mission_overlay_8010A874;
         ctx->type = kind;
-        composeEulerRotationXYZ(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+        setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0001f;
         inv = 1.0f / ctx->mesh->object_entry->afloat;
         ctx->scale = inv * tmpl->scale[0];
-        initVec4TripletFromArgs(ctx->mesh->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1], inv * tmpl->scale[2]);
-        composeRotationMatrixSlot0(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
-        composeRotationMatrixSlot1(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
-        composeRotationMatrixSlot2(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
-        addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
+        buildScaleMat34(ctx->mesh->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1], inv * tmpl->scale[2]);
+        rotateMat34X(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+        rotateMat34Y(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+        rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+        translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         if (ctx->type != 3) {
-            ctx->wingA = (struct ShuttleHmNode *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_a", (s32 *)&ctx->boneA);
-            ctx->wingB = (struct ShuttleHmNode *)lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_b", (s32 *)&ctx->boneB);
+            ctx->wingA = (struct ShuttleHmNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_a", (s32 *)&ctx->boneA);
+            ctx->wingB = (struct ShuttleHmNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_b", (s32 *)&ctx->boneB);
         }
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->mesh;
@@ -657,7 +657,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                                           &ctx->tmpl->objective);
         clearPendingAndDestroyChildNpc(&ctx->object);
         walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
-        releaseMeshAsset(ctx->mesh);
+        releaseMeshInstance(ctx->mesh);
         return 1;
     case 3:
         dt = *(f32 *)arg2;
@@ -790,16 +790,16 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 bone = ctx->boneA;
                 m = ctx->wingA->m;
                 shuttleBoneBegin(m, bone);
-                composeRotationMatrixSlot2(m, ctx->wingAngle);
+                rotateMat34Z(m, ctx->wingAngle);
                 shuttleBoneEnd(m, bone);
                 bone = ctx->boneB;
                 m = ctx->wingB->m;
                 shuttleBoneBegin(m, bone);
-                composeRotationMatrixSlot2(m, -ctx->wingAngle);
+                rotateMat34Z(m, -ctx->wingAngle);
                 shuttleBoneEnd(m, bone);
             }
-            mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
-            if (addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius) != 0 &&
+            buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
+            if (submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius) != 0 &&
                 ctx->dat.unk00 != 0xFF) {
                 walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, (void *)draw);
             }

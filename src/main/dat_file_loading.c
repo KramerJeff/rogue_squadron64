@@ -120,7 +120,7 @@ extern struct DatType0Item **D_main_bss_801375D0;
 
 int sprintf(char *, const char *, ...);
 void parseDatEventTriggers(u8 **, s32);                         /* mission_overlay/dat_event_triggers */
-struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *name);    /* main/mesh_objects */
+struct MeshInstance *instantiateHobObjectByName(u8 *name);    /* main/mesh_objects */
 
 struct dat_file_header *loadDatFile(char *levelDir) {
     char path[40];
@@ -504,11 +504,11 @@ struct dat_file_header *loadDatFile(char *levelDir) {
         load_hmt_and_hob(path, D_main_bss_80136FB0, 1, 0);
     }
     if (gCurrentLevel == LEVEL_TALORAAN) {
-        struct D_main_bss_801394E8_type *mesh = walkMeshdef0List((u8 *)"b_tsp_hi");
+        struct MeshInstance *mesh = instantiateHobObjectByName((u8 *)"b_tsp_hi");
 
         if (mesh != NULL) {
             mesh->object_entry->afloat_list[2] *= 1.5f;
-            releaseMeshAsset(mesh);
+            releaseMeshInstance(mesh);
         }
     }
     return NULL;
@@ -637,7 +637,7 @@ static inline s32 isNpcWithinActiveReferenceRangeInline(Vec3f pos) {
 
 /* Context of parseDatItemSubtypes1To5 (self->unk04): a static prop placed from a type 0 dat item. */
 struct DatPropCtx {
-    struct D_main_bss_801394E8_type *mesh; /* 0x00 */
+    struct MeshInstance *mesh; /* 0x00 */
     struct DatType0Item *item;             /* 0x04 */
     Vec3f pos;                             /* 0x08 */
     u8 pad14[0x24];
@@ -672,20 +672,20 @@ s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPro
                     name = buf;
                 }
             }
-            ctx->mesh = walkMeshdef0List((u8 *)name);
+            ctx->mesh = instantiateHobObjectByName((u8 *)name);
             if (ctx->mesh == NULL) {
                 destroyNpcSlotByIndex(self->unk16);
                 return 0;
             }
-            ctx->mesh->unk08 |= 0x20;
+            ctx->mesh->flags |= 0x20;
             ctx->pos[0] = item->pos[0];
             ctx->pos[1] = item->pos[1];
             ctx->pos[2] = item->pos[2];
-            buildRotationMatrixSlot0(ctx->mesh->meshdef0[0].mtx, item->rot[0]);
-            composeRotationMatrixSlot1(ctx->mesh->meshdef0[0].mtx, item->rot[1]);
-            composeRotationMatrixSlot2(ctx->mesh->meshdef0[0].mtx, item->rot[2]);
+            buildRotationMatrixX(ctx->mesh->meshdef0[0].mtx, item->rot[0]);
+            rotateMat34Y(ctx->mesh->meshdef0[0].mtx, item->rot[1]);
+            rotateMat34Z(ctx->mesh->meshdef0[0].mtx, item->rot[2]);
             applyScaleToMat3x4(ctx->mesh->meshdef0[0].mtx, item->scale[0], item->scale[1], item->scale[2]);
-            addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->pos[0], ctx->pos[1], ctx->pos[2]);
+            translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->pos[0], ctx->pos[1], ctx->pos[2]);
             self->unk08 = ctx->pos;
             self->unk0C = (u32)ctx->mesh;
             popNpcSlotFromTail(gNpcCategoryHeads[10], self);
@@ -693,14 +693,14 @@ s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPro
             ctx->item = item;
             if (ctx->item->scale[1] > ctx->item->scale[0]) {
                 if (ctx->item->scale[2] < ctx->item->scale[1]) {
-                    ctx->mesh->unk08 |= 0x400;
+                    ctx->mesh->flags |= 0x400;
                     s = ctx->item->scale[1];
                 } else {
-                    ctx->mesh->unk08 |= 0x800;
+                    ctx->mesh->flags |= 0x800;
                     s = ctx->item->scale[2];
                 }
             } else if (ctx->item->scale[0] < ctx->item->scale[2]) {
-                ctx->mesh->unk08 |= 0x800;
+                ctx->mesh->flags |= 0x800;
                 s = ctx->item->scale[2];
             } else {
                 s = ctx->item->scale[0];
@@ -712,7 +712,7 @@ s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPro
             if (ctx->mesh != NULL) {
                 parseDatItemCommon(ctx->item, ctx->item->pos);
                 walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
-                releaseMeshAsset(ctx->mesh);
+                releaseMeshInstance(ctx->mesh);
             }
             self->unk16 = 0xFFFF;
             break;
@@ -733,7 +733,7 @@ s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPro
             }
             return 1;
         case 4:
-            if (addNpcToVisibilityBucket(arg->render, ctx->mesh, ctx->pos, ctx->radius) != 0 &&
+            if (submitMeshInstanceIfVisible(arg->render, ctx->mesh, ctx->pos, ctx->radius) != 0 &&
                 ctx->dat.unk00 != 0xFF) {
                 walkDatTreeAndVisitChildren(&ctx->dat, (struct UnkDatAttachOwner *)ctx->mesh,
                                             (struct UnkDatCamera *)arg);

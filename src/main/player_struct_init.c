@@ -16,7 +16,7 @@ void initPlayerStructs(void) {
     s32 i;
 
     for (i = 0; i < 1; i++) {
-        clearVec4QuadStruct((void *)((u8 *)&gPlayers[i] + 0x254));
+        setMat34Identity((void *)((u8 *)&gPlayers[i] + 0x254));
         gPlayers[i].unk000 = 0;
         gPlayers[i].inner.unk294 = 0;
         gPlayers[i].inner.unk298 = 0;

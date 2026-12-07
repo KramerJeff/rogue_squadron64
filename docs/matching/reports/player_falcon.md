@@ -41,9 +41,9 @@ rom:0xBC78C reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 Matched `integrateFalconFlightPhysics` (54), `bindFalconSubmodelMaterials` (151). `playerFalconInit` (140) is a draft at score 32.
 
 - `integrateFalconFlightPhysics`: `d = arg1 - arg0` computed once (reused by `fabsfAsm(d)` and the `d > 180` test); the two step values are a nested ternary inside `arg0 += arg2 * (...)`; the 0.35 early exit is `else { arg0 = arg1; }` followed by one `return arg0;` (the target's `bc1fl mov.s` joins the shared return). Uses the approved `fabsfAsm`. The two garbage rodata padding words are a `const u32 rodata_pad_0BAFF0[2]` at the end of the file.
-- `bindFalconSubmodelMaterials`: the two material-chain loops are one `static inline foldMaterialChain(p, mat, m)` called twice (`clearVec4QuadStruct(m)`, then for each list node up to the sentinel `object + 0xC`: copy `m` to a stack `FalconMat` struct and `mat3x4Multiply(node->mtx, tmp, m)`). Written inline in the function the s3/s4 registers came out swapped. Local `FalconState` (the 0xC4-byte state block malloc'd by `playerFalconUpdate`) and `FalconMat`/`FalconVec` wrappers (struct copy of 0x30 bytes / 3 floats) are defined at the top of the file. The vec3 copy is a struct copy of `somevector0`; the zero branch needs a `f32 zero` local to get `mtc1` + `swc1`.
+- `bindFalconSubmodelMaterials`: the two material-chain loops are one `static inline foldMaterialChain(p, mat, m)` called twice (`setMat34Identity(m)`, then for each list node up to the sentinel `object + 0xC`: copy `m` to a stack `FalconMat` struct and `mat3x4Multiply(node->mtx, tmp, m)`). Written inline in the function the s3/s4 registers came out swapped. Local `FalconState` (the 0xC4-byte state block malloc'd by `playerFalconUpdate`) and `FalconMat`/`FalconVec` wrappers (struct copy of 0x30 bytes / 3 floats) are defined at the top of the file. The vec3 copy is a struct copy of `somevector0`; the zero branch needs a `f32 zero` local to get `mtc1` + `swc1`.
 - `playerFalconInit`: draft under `INCLUDE_ASM`. All 140 instructions match in kind; the remaining differences are float register numbering and rodata order. The target loads 1.0f (`state->one`), 20.0f, 5.0f and 0.5f next to their stores (reusing `$f8`) while hoisting every other constant above the stores. Moving the source statements for these four only changes which stores are scheduled early; one ordering (the four moved to just before `blaster_to_fire = 0`) gives a matching rodata but score 53. Not permuted.
-- Header notes: `playerFalconInit`/`bindFalconSubmodelMaterials` are not in `player_falcon.h`; local `lookupHmtMaterialByName(void *, char *, s32 *)` is declared locally (three other files declare it three different ways; a header in `main/mesh_objects.h` would be right). `clearVec4QuadStruct`/`mat3x4Multiply` are declared locally although `main/math_vec_trig.h`/`main/192E0.h` have them (not included to avoid touching other includes).
+- Header notes: `playerFalconInit`/`bindFalconSubmodelMaterials` are not in `player_falcon.h`; local `findMeshInstanceNodeByName(void *, char *, s32 *)` is declared locally (three other files declare it three different ways; a header in `main/mesh_objects.h` would be right). `setMat34Identity`/`mat3x4Multiply` are declared locally although `main/math_vec_trig.h`/`main/192E0.h` have them (not included to avoid touching other includes).
 
 ## Depth pass 2 (2026-11-29)
 
@@ -97,10 +97,10 @@ arms. Not permuted.
 
 ### Declarations added
 
-`acquireLockOnTarget`, `mat3x3InverseInto`, `transformVec3ByMat34`, `normalize_vector`, `constMinusSinfApprox`,
-`addVec3At0x24`, `applyScaleToMat3x4`, `composeRotationMatrixSlot0/1`, `composeQuatToMat3x4` (local prototypes,
+`acquireLockOnTarget`, `mat3x3InverseInto`, `transformVec3ByMat34`, `normalize_vector`, `acosfApprox`,
+`translateMat34`, `applyScaleToMat3x4`, `rotateMat34X/1`, `rotateMat34ByQuat` (local prototypes,
 types as in `main/math_vec_trig.h`/`main/192E0.h`), `D_main_bss_8013800C` (0x2A0-stride view), `updatePlayerCraftPhysics`,
-`computeBootConfigScaledVec4`.
+`setCameraFollowDistances`.
 
 ## Depth pass (2026-11-30)
 

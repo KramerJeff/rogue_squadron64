@@ -1372,3 +1372,23 @@ and `check_all.sh` (157 files, 0 failing).
 | Old name | New name | Confidence | Functions | Key functions | What is in it |
 |---|---|---|---:|---|---|
 | `1381D0.c` | `cutscene_player.c` | High | 63 | `cinematicLoopBody`, `load_cutscene`, `sampleTrackKey` | cutscene loading, slots, effect dispatch (3,808 lines) |
+
+## Naming waves (2026-12-06)
+
+The naming plan in [`ROADMAP.md`](ROADMAP.md#naming-and-documentation-plan), run on branch `claude/naming`. Each
+wave: workers propose global names read-only (`docs/matching/NAMING_BRIEF.md`, phase 1); the orchestrator reviews,
+applies them with `tools/rename_symbols.py`, re-splits and gates; the same workers then name parameters, locals and
+file-local fields, write top-of-file comments (phase 2) and list wrong existing function names and shared-header
+field names; the orchestrator applies the function names as a second batch and one agent renames the shared-header
+fields. The commit message of each wave lists its global renames.
+
+- **Wave 0.** `tools/rename_symbols.py`, `tools/naming_progress.py`, the naming brief, and 29 of the 30
+  most-referenced globals.
+- **Wave 1, rendering** (16 files, 6 workers). 274 globals, 159 wrong function names (the "effect object" code is
+  the camera system, `font_and_player_anim.c` is fonts and text, the display-list "heap" helpers are chunk
+  allocators), and the fields of `FrameRenderState`, `CameraObject` (was `UnkEffectObject`), `Font` (was
+  `someFontThing`), `MeshInstance` (was `D_main_bss_801394E8_type`), `meshdef1` and `timeSnapshotFiller_arg0`.
+  Lessons: workers find more wrong existing names than `D_*` names, so the brief asks for them in phase 1; two
+  workers gave the same name to different symbols three times, so `merge.py`-style duplicate checks come before
+  `rename_symbols.py`; renaming a shared-header field is safest by renaming it in the header and following the
+  "has no member named" compile errors, which find exactly the uses of that struct.

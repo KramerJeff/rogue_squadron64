@@ -13,7 +13,7 @@ Local types added at the top of the file:
   out-of-range counter 0xB2, `struct DatNode` 0xB4).
 - `struct RadarDishTmpl` (the level dat item), `struct RadarDishHit` (message 5), `RadarVec3` / `RadarVec4`
   (12-byte vector in a 16-byte stack slot; the struct copies of `D_mission_overlay_8010A950` need the struct type).
-- Local prototypes: `walkMeshdef0List`, `lookupHmtMaterialByName`, `spawnByteAnimDebrisDefault`, `rand`,
+- Local prototypes: `instantiateHobObjectByName`, `findMeshInstanceNodeByName`, `spawnByteAnimDebrisDefault`, `rand`,
   `extern u8 D_main_bss_801399FB`, `extern RadarVec3 D_mission_overlay_8010A950`.
 
 ### npcRadarDishComputeAimMotion (252 insns) - MATCH
@@ -23,7 +23,7 @@ saved register (`move s4,v0`). Declaring it `s32` (the `u8` return is stored int
 ### npcRadarDishUpdate (726 insns) - MATCH
 Ported from the fork with this tree's headers. First compile scored 13, two causes:
 - The two node-pose blocks in message 4 were `static inline` helpers taking the angle as an `f32` parameter. The
-  argument was then loaded with `lwc1` before `clearVec4QuadStruct` and passed with `mfc1`; the target does
+  argument was then loaded with `lwc1` before `setMat34Identity` and passed with `mfc1`; the target does
   `lw a1, 0x54(s1)` at the call. Reading `npc->yaw` / `npc->pitch` inside the inline fixed it.
 - The message 3 state switch needs an explicit `case 0: break;` to get the target's `slti v0,v1,2` test.
 

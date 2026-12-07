@@ -270,7 +270,7 @@ function, use it as a map only:
   header, keep the fork's type as a commented local prototype. Where a header declares the callee, rename the header
   one away with `#define name name_hdr` around the include. In `cutscene_player` that difference was the whole
   remaining score. Check the callee prototypes before blaming registers: a float argument passed in an `a` register
-  with `mfc1` means the parameter is `f32`, not `s32`. The fork's `buildPositionAndCallTransformHelper`
+  with `mfc1` means the parameter is `f32`, not `s32`. The fork's `placeOnSplineWithOrientation`
   (main/model_projection_helpers) matched on the first compile once its alias became the real callee with the right
   prototype and its abs macros became `fabsfAsm`.
 - Keep the fork's chained assignments (`cnt = s->field = 1;`). A seemingly dead `addu vN, sK, zero` right after a
@@ -396,7 +396,7 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
 - **A missing `nop` between two `mul.s` around a branch:** check the dumps. If cc1n64 put the second `mul.s` in a
   noreorder delay slot, the cause is `tools/modern-asn64.py`, not the C. Scan the linked ROM's disassembly for the
   pattern before fitting the C to the tool, and report the tool bug to the orchestrator
-  (`transformVec3ToNpcLocalWithScale`, main/math_vec_trig).
+  (`isSphereInViewFrustum`, main/math_vec_trig).
 - **Testing a declaration change without touching headers:** compile a scratch copy and compare it with build/ref
   through check_func's `compile_file` + `check` (`~/rs64_work/depth_08510/xcheck.py <copy.c> func`).
 - **Splat-split struct symbols** (one declaration per original object, B12-B15, 2026-12-06): when splat cut a struct
@@ -437,7 +437,7 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
 - **Statement-order searches.** When a handful of orders are plausible, enumerate them with a script against a
   scratch copy, sequentially:
   - `shield_ripple_npcs` tried about 730 orders; `spawnWorldDevastatorVacuumDebris` (main/textured_effect_npcs) 120
-    orders in about 1.5 minutes; `parseModelAnimType2Entry` (main/model_animation, 99 -> 0) 90 orders of a block of
+    orders in about 1.5 minutes; `applyModelAnimSlotToNodes` (main/model_animation, 99 -> 0) 90 orders of a block of
     5-7 independent assignments.
   - Once field order pins most of a store block, enumerate the leftover orders (720 orders, then a best-first sweep,
     matched case 6 of `spawnNpcBurstAlongSegment`, cinematic_overlay/cutscene_player, wave 19).
@@ -506,8 +506,8 @@ Conflicts, not only priorities:
   conflicts, not the order.** A value that lives only inside basic block 0 (a call does not end a block in gcc 2.8.1)
   but across a call is allocated by local-alloc first, into a call-saved register, which then hard-conflicts with
   everything live across that call. Copying a parameter into a working local straight after the first call
-  (`str = arg3;` after `x = invokeMenuOverlayHeaderCallback(0);`) is the natural C shape; a copy at the top of the
-  function is just coalesced (`measurePlayerSlotTextLayout`, main/font_and_player_anim, wave 17: 37 -> 0 after two
+  (`str = arg3;` after `x = getTextLineStartX(0);`) is the natural C shape; a copy at the top of the
+  function is just coalesced (`layoutFontText`, main/font_and_player_anim, wave 17: 37 -> 0 after two
   passes tried to flip priorities).
 - Two more conflict levers (`processGridCellByDistance`, main/grid_cell_cache, wave 20, after about 450
   priority-only compiles in wave 17): a variable that plays two roles inherits the first role's hard-register
@@ -556,7 +556,7 @@ Priorities:
   around a small if/else to decide which pseudo is spilled. A body inside the loop doubles its refs and can swap
   registers, including local-alloc's FP choices.
 - Two saved-register pseudos swapped by a near-tie (1704 vs 1696): spell one use through another variable that holds
-  the same value (`p->inner.x` for `pl->x`) to drop one ref (`updateMultiNodeAudioListeners`, main/effect_objects).
+  the same value (`p->inner.x` for `pl->x`) to drop one ref (`handleCameraViewButtons`, main/effect_objects).
 - gcc 2.8.1 measures live lengths after sched1, so reordering independent stores can flip a near-tie in global-alloc
   priority with no other change in the code. When two pseudos' priorities are within about 1%, enumerate the store
   orders in the block (`setupWalkerSpriteTileQuad`, main/sky_and_walker_effects).
@@ -770,7 +770,7 @@ Specific placements:
   value in a register where yours reloads: use a local.
 - **In gcc 2.7.2, two in_struct accesses always conflict.** A load that sched1 sinks to the end of its block can be
   held above in_struct stores (display-list `Gfx` words) by reading it through a one-field struct view in a
-  `static inline` (`display_list_builder` `emitFrameRdpInitDl`, where `do { } while (0)` could not).
+  `static inline` (`display_list_builder` `emitFrameClearDl`, where `do { } while (0)` could not).
 - A global read through a struct-view cast (`((struct { u16 v; } *)&G)->v`) is in_struct, so sched2 keeps it after the
   struct stores before it. That moved an `lhu` back below the last stores (`spawnRandomBurstNpc`: 6 -> 2).
 - gcc 2.8.1's sched1 can move a load of a plain scalar global above stores made through struct pointers. If the
@@ -787,7 +787,7 @@ Specific placements:
   struct view, inside an inline): it gives `lui/addiu` plus `0(reg)`. Nonzero field offsets stay direct. A direct
   volatile store at sym+0 in the target means the declaration is wrong: the variable itself is volatile, or the
   struct starts earlier. Stores to different constant symbols are independent in sched; their order comes from
-  priority, which the volatile chain sets (`buildAndRegisterDefaultMaterial`, main/display_list_builder).
+  priority, which the volatile chain sets (`initRenderSubsystem`, main/display_list_builder).
 - **Two address forms in gcc 2.7.2:** `&global` used directly folds into `%lo(sym)(reg)`; a local `T *p = &global`
   keeps the address in a register. Pick the form the target has instead of aliasing the symbol twice.
 - The target reads a global field at its own constant address (`lui`/`%lo(sym+N)`) where yours goes through a
@@ -872,7 +872,7 @@ Cross-jumping (jump2):
   variable then lives in several blocks, so local-alloc stops tying it, and cross-jumping merges the identical arm
   tails back into one copy at the join (`tickProgressChannel`, mission_overlay/npc_actor_helpers, after three
   permuter passes failed). The same works for a read-modify-write the target splits at a join (`w1 |= ...` after an
-  if/else, with w1 loaded before the operand): write the update in both arms (`heapFreeListDequeue`,
+  if/else, with w1 loaded before the operand): write the update in both arms (`emitTexturedFaceDl`,
   main/display_list_builder).
 
 Identical-arms branches and dead stores (see "Dead code and no-op branches" for what is approved):
@@ -934,13 +934,13 @@ Invariant hoisting (loop.c):
   from the threshold.
 - When the target rematerializes a constant (`li tN,1`) instead of hoisting it, the loop must be over the threshold;
   switching single uses between a local and the full expression is a fine knob, best enumerated by script
-  (`updateMultiNodeAudioListeners`, main/effect_objects: 555 -> 18).
+  (`handleCameraViewButtons`, main/effect_objects: 555 -> 18).
 - **A padding trick that keeps loop.c from hoisting an invariant** (identical arms that make the loop longer): count
   the invariants. Real invariant work moved ahead of the one that must stay in the loop does the padding's job. In
   `musyx_synth.c`, the MusyX 14-bit controller setter (`value << 7`, then `>> 7` and `& 0x7F`) replaced two
   always-true duplicate arms (2026-12-06).
 - loop.c `force_movables` hoists an unwanted insn when it is the last use of a moved register. Change which statement
-  uses that register last and the hoist stops (`updateMultiNodeAudioListeners`).
+  uses that register last and the hoist stops (`handleCameraViewButtons`).
 - loop.c puts hoisted invariants at the end of the preheader: a user-written init there comes before them, a giv
   init after them. If the target's walker init follows the hoisted `lui`/`li`, the walker was a giv (an indexed
   array), not a user pointer (`dispatchOverlaySetupByParentAssetName`, main/resource_tracking).
@@ -963,7 +963,7 @@ Invariant hoisting (loop.c):
 - To stop loop.c hoisting a field load in a small loop, put the store that follows the loop inside it, in the exit
   branch (`if (c == ' ') { *p = '\n'; break; }`); a `goto` loop loses the loop's other hoisting and weights.
 - The target reloads a loop-invariant `u16` spill with `lhu` at every use inside a loop: make the sum's destination
-  `s16`, which stops loop.c hoisting the `zero_extend` (`drawSubtitleText`, main/display_list_builder).
+  `s16`, which stops loop.c hoisting the `zero_extend` (`drawGlyphGrid`, main/display_list_builder).
 
 Induction variables:
 
@@ -1081,7 +1081,7 @@ Retyping:
 - Target has `sw zero` where yours stores 0.0f through a hoisted register: inside an inline helper, write
   `if (c) return a; return -a;` instead of `a = -a; return a;` (mission_overlay/npc_train_car).
 - An unsigned float-to-int conversion copied into a saved register (`mfc1`/`or`, then `move sN` in both arms): a
-  `static inline` that returns the converted value. In `drawSubtitleText` this also fixed the whole s-register map.
+  `static inline` that returns the converted value. In `drawGlyphGrid` this also fixed the whole s-register map.
 - **A `neg.s` fed by a `sub.s` in a `-ffast-math` file** (`mat3x3InverseInto`, main/math_vec_trig, 2026-12-06).
   `-ffast-math` turns `-(a - b)` into `b - a`: at tree level for one expression, and in `combine` for
   `t = a - b; t = -t;`. The target is one `neg.s` short of yours. Run `--try-compilers` first: if the function matches
@@ -1118,7 +1118,7 @@ Retyping:
 - `return x + (cond ? a : b)` in an inline puts the add in both arms and leaves a `move` at the join; compute the
   ternary into a local and return `x + w`.
 - Two hoisted `lui`s with near-equal priority in swapped saved registers: move the second global's use into its own
-  statement before the first; that reverses the hoist order (`measurePlayerSlotTextLayout`, main/font_and_player_anim:
+  statement before the first; that reverses the hoist order (`layoutFontText`, main/font_and_player_anim:
   64 -> 37).
 
 ## Replacing matching tricks (phase 4 audit, 2026-12-06)

@@ -1,3 +1,8 @@
+// Video and RSP scheduling: the VI retrace thread (frame buffer arbiter, pending VI mode changes, swap), the SP task
+// scheduler thread (gfx tasks from postSwapRdpReset, MusyX audio tasks from submitAudioTask, gfx yield for audio)
+// and the DP interrupt thread (RDP timing). gFbArbiter (main/bss_801128E0.h) tracks up to three framebuffers.
+// Entry points: initVideoSubsystem, bufferArbiterAllocSlot / MarkSlotReady / ProducerMark, waitOnVideoQueue,
+// requestViFlagsSet / requestViFlagsClear (VI flags to set / clear at the next retrace), setPostSwapPendingFlags.
 #include "common.h"
 
 #include "PR/sptask.h"
@@ -5,39 +10,37 @@
 #include "main/video_scheduler.h"
 #include "main/display_list_builder.h"
 
-// Interim Data externs
-// These may not be placed correctly in this file, they may belong in display_list_builder.c instead
-extern volatile s8 D_main_80037808;
-extern s32 D_main_800377C0;
-extern s32 D_main_800377C4;
+extern volatile s8 gRetraceWaitActive;
+extern s32 gGfxUcodeText;
+extern s32 gGfxUcodeData;
 
 /* FbArbiter, SpSchedFlags, PostSwapFlags and ViModeCopy are in main/bss_801128E0.h. */
 
-extern OSMesgQueue D_main_bss_8011A408;
-extern OSMesg D_main_bss_8011A830;
-extern OSMesgQueue D_main_8011A7E8;
-extern OSMesg D_main_bss_8011DC64;
-extern u32 D_main_bss_80128D30;
-extern u64 *D_main_bss_8011A4C0;
-extern u8 D_main_80128CE0;
-extern OSTask *D_main_bss_80128CE4;
+extern OSMesgQueue gDpEventMesgQueue;
+extern OSMesg gDpEventMesgBuf;
+extern OSMesgQueue gDpDoneMesgQueue;
+extern OSMesg gDpDoneMesgBuf;
+extern u32 gGfxTaskDpStartTime;
+extern u64 *gFrameDLStart;
+extern u8 gRdpResetTaskMsg;
+extern OSTask *gRdpResetTaskMsgTask;
 extern u8 rspbootTextStart[];
 extern u8 rspbootTextEnd[]; // end of rspboot .text (splat labels it from name_end in symbol_files/main_overlay.txt)
 void clearFrameReadyFlag(void);
 u32 getTimeSinceLastFrame(void);
-void emitCombinerStateAndPatch(u32 arg0, u8 arg1);
+void patchFrameBufferCommands(u32 framebuffer, u8 field);
 
-void awaitFrameSyncMesgBlock(void) {
-    osRecvMesg(&D_main_bss_80128D10, NULL, 1);
+void lockFbArbiter(void) {
+    osRecvMesg(&gFbArbiterLockMesgQueue, NULL, 1);
 }
 
-void signalFrameSyncMesgNonblock(void) {
-    osSendMesg(&D_main_bss_80128D10, NULL, 0);
+void unlockFbArbiter(void) {
+    osSendMesg(&gFbArbiterLockMesgQueue, NULL, 0);
 }
 
-extern OSMesgQueue D_main_bss_80114388;
-extern OSMesg D_main_bss_8011A4CC;
-extern OSMesg D_main_bss_80128D08;
+extern OSMesgQueue gViRetraceMesgQueue;
+extern OSMesg gViRetraceMesgBuf;
+extern OSMesg gRetraceWaitMesgBuf;
 
 void viRetraceHandlerThread(void) {
     s32 i;
@@ -47,16 +50,16 @@ void viRetraceHandlerThread(void) {
     u16 age;
     void (**cb)(void);
 
-    osCreateMesgQueue(&D_main_bss_80114388, &D_main_bss_8011A4CC, 1);
-    osViSetEvent(&D_main_bss_80114388, NULL, 1);
-    osCreateMesgQueue(&D_main_bss_80128CF0, &D_main_bss_80128D08, 1);
+    osCreateMesgQueue(&gViRetraceMesgQueue, &gViRetraceMesgBuf, 1);
+    osViSetEvent(&gViRetraceMesgQueue, NULL, 1);
+    osCreateMesgQueue(&gRetraceWaitMesgQueue, &gRetraceWaitMesgBuf, 1);
     while (1) {
-        osRecvMesg(&D_main_bss_80114388, NULL, 1);
-        D_main_bss_80128D2C = osViGetCurrentField();
+        osRecvMesg(&gViRetraceMesgQueue, NULL, 1);
+        gViCurrentField = osViGetCurrentField();
         now = osGetTime();
         applyPendingViChanges();
-        osRecvMesg(&D_main_bss_80128D10, NULL, 1);
-        D_main_bss_80128ED8 = now;
+        osRecvMesg(&gFbArbiterLockMesgQueue, NULL, 1);
+        gLastRetraceTime = now;
         gFbArbiter.shownRetraces++;
         for (i = 0; i < gFbArbiter.count; i++) {
             if (gFbArbiter.state[i] == 4) {
@@ -97,9 +100,9 @@ void viRetraceHandlerThread(void) {
         }
     skip:
         postSwapRdpReset();
-        osSendMesg(&D_main_bss_80128D10, NULL, 0);
-        if ((u8)D_main_80037808 != 0) {
-            osSendMesg(&D_main_bss_80128CF0, NULL, 1);
+        osSendMesg(&gFbArbiterLockMesgQueue, NULL, 0);
+        if ((u8)gRetraceWaitActive != 0) {
+            osSendMesg(&gRetraceWaitMesgQueue, NULL, 1);
         }
         osYieldThread();
         cb = gFrameRenderState.siCallbacks;
@@ -117,22 +120,22 @@ void yieldCurrentThread(void) {
 }
 
 s32 getInactiveBufferIndex(void) {
-    return D_main_bss_80128D2C ^ 1;
+    return gViCurrentField ^ 1;
 }
 
 typedef struct {
     u8 type;
     OSTask *task;
 } RsSpMsg;
-extern OSMesg D_main_8011A8D0;
-extern OSMesg D_main_bss_80114384;
-extern OSMesg D_main_bss_80128C68;
-extern u8 D_main_bss_80128C70;
-extern u32 D_main_bss_80128C78;
-extern OSTask *D_main_bss_80128D38;
-extern OSTask *D_main_bss_80128D3C;
-extern OSTask *D_main_bss_80128D40;
-extern u8 D_main_bss_80128D44;
+extern OSMesg gSpSchedMesgBuf;
+extern OSMesg gGfxTaskDoneMesgBuf;
+extern OSMesg gAudioTaskDoneMesgBuf;
+extern u8 gSpTaskDoneMsg;
+extern u32 gGfxTaskRspStartTime;
+extern OSTask *gCurGfxTask;
+extern OSTask *gQueuedGfxTask;
+extern OSTask *gPendingAudioTask;
+extern u8 gGfxTaskRunning;
 u32 getTimeLow32(void);
 void osSpTaskLoad(OSTask *tp);
 void osSpTaskStartGo(OSTask *tp);
@@ -140,34 +143,34 @@ void osSpTaskYield(void);
 u32 osSpTaskYielded(OSTask *tp);
 void spTaskSchedulerThread(void) {
     RsSpMsg *msg;
-    u8 *evt;
-    u32 r;
+    u8 *doneMsg;
+    u32 yieldResult;
 
-    evt = &D_main_bss_80128C70;
-    *evt = 0x81;
-    osCreateMesgQueue(&D_main_8011A420, &D_main_8011A8D0, 8);
-    osSetEventMesg(OS_EVENT_SP, &D_main_8011A420, (OSMesg)evt);
-    osCreateMesgQueue(&D_main_bss_8011A818, &D_main_bss_80114384, 1);
-    osCreateMesgQueue(&D_main_bss_8011A800, &D_main_bss_80128C68, 1);
-    D_main_bss_80128D3C = NULL;
-    D_main_bss_80128D44 = 0;
-    D_main_bss_80128D40 = NULL;
+    doneMsg = &gSpTaskDoneMsg;
+    *doneMsg = 0x81;
+    osCreateMesgQueue(&gSpSchedMesgQueue, &gSpSchedMesgBuf, 8);
+    osSetEventMesg(OS_EVENT_SP, &gSpSchedMesgQueue, (OSMesg)doneMsg);
+    osCreateMesgQueue(&gGfxTaskDoneMesgQueue, &gGfxTaskDoneMesgBuf, 1);
+    osCreateMesgQueue(&gAudioTaskDoneMesgQueue, &gAudioTaskDoneMesgBuf, 1);
+    gQueuedGfxTask = NULL;
+    gGfxTaskRunning = 0;
+    gPendingAudioTask = NULL;
     gFrameRenderState.sched.sched.audioActive = 0;
-    D_main_bss_80128D34 = -1;
+    gGfxTaskDpTime = -1;
     while (1) {
-        osRecvMesg(&D_main_8011A420, (OSMesg *)&msg, 1);
+        osRecvMesg(&gSpSchedMesgQueue, (OSMesg *)&msg, 1);
         switch (msg->type) {
             case 1:
                 if (gFrameRenderState.sched.sched.rspBusy == 0 && gFrameRenderState.sched.sched.audioActive == 0) {
-                    D_main_bss_80128D44 = 1;
-                    D_main_bss_80128D38 = msg->task;
+                    gGfxTaskRunning = 1;
+                    gCurGfxTask = msg->task;
                     gFrameRenderState.sched.sched.rspBusy = 1;
-                    D_main_bss_80128C78 = getTimeLow32();
-                    osSpTaskLoad(D_main_bss_80128D38);
-                    osSpTaskStartGo(D_main_bss_80128D38);
-                    D_main_bss_80128D30 = osGetTime();
+                    gGfxTaskRspStartTime = getTimeLow32();
+                    osSpTaskLoad(gCurGfxTask);
+                    osSpTaskStartGo(gCurGfxTask);
+                    gGfxTaskDpStartTime = osGetTime();
                 } else {
-                    D_main_bss_80128D3C = msg->task;
+                    gQueuedGfxTask = msg->task;
                 }
                 break;
             case 2:
@@ -175,7 +178,7 @@ void spTaskSchedulerThread(void) {
                     gFrameRenderState.sched.sched.audioActive = 1;
                     if (gFrameRenderState.sched.sched.rspBusy != 0) {
                         osSpTaskYield();
-                        D_main_bss_80128D40 = msg->task;
+                        gPendingAudioTask = msg->task;
                     } else {
                         gFrameRenderState.sched.sched.yieldState = 2;
                         gFrameRenderState.sched.sched.rspBusy = 1;
@@ -185,14 +188,14 @@ void spTaskSchedulerThread(void) {
                 }
                 break;
             case 0x81:
-                if (D_main_bss_80128D40 != NULL) {
+                if (gPendingAudioTask != NULL) {
                     do {
-                        r = osSpTaskYielded(&gspTask);
-                    } while (r >= 2);
-                    osSpTaskLoad(D_main_bss_80128D40);
-                    osSpTaskStartGo(D_main_bss_80128D40);
-                    D_main_bss_80128D40 = NULL;
-                    if (r == 0) {
+                        yieldResult = osSpTaskYielded(&gspTask);
+                    } while (yieldResult >= 2);
+                    osSpTaskLoad(gPendingAudioTask);
+                    osSpTaskStartGo(gPendingAudioTask);
+                    gPendingAudioTask = NULL;
+                    if (yieldResult == 0) {
                         gFrameRenderState.sched.sched.yieldState = 0;
                     } else {
                         gFrameRenderState.sched.sched.yieldState = 1;
@@ -201,35 +204,35 @@ void spTaskSchedulerThread(void) {
                 }
                 if (gFrameRenderState.sched.sched.yieldState == 1) {
                     gFrameRenderState.sched.sched.audioActive = 0;
-                    osSendMesg(&D_main_bss_8011A800, NULL, 1);
-                    osSpTaskLoad(D_main_bss_80128D38);
-                    osSpTaskStartGo(D_main_bss_80128D38);
+                    osSendMesg(&gAudioTaskDoneMesgQueue, NULL, 1);
+                    osSpTaskLoad(gCurGfxTask);
+                    osSpTaskStartGo(gCurGfxTask);
                     gFrameRenderState.sched.sched.yieldState = 0;
                     break;
                 }
                 if (gFrameRenderState.sched.sched.yieldState == 0) {
-                    if (D_main_bss_80128D44 != 0) {
-                        D_main_bss_80128EE0 = getTimeLow32() - D_main_bss_80128C78;
-                        D_main_bss_80128D44 = 0;
-                        osSendMesg(&D_main_bss_8011A818, NULL, 0);
+                    if (gGfxTaskRunning != 0) {
+                        gRspGfxTime = getTimeLow32() - gGfxTaskRspStartTime;
+                        gGfxTaskRunning = 0;
+                        osSendMesg(&gGfxTaskDoneMesgQueue, NULL, 0);
                     }
                     if (gFrameRenderState.sched.sched.audioActive != 0) {
                         gFrameRenderState.sched.sched.audioActive = 0;
-                        osSendMesg(&D_main_bss_8011A800, NULL, 0);
+                        osSendMesg(&gAudioTaskDoneMesgQueue, NULL, 0);
                     }
                 } else {
                     gFrameRenderState.sched.sched.audioActive = 0;
-                    osSendMesg(&D_main_bss_8011A800, NULL, 0);
+                    osSendMesg(&gAudioTaskDoneMesgQueue, NULL, 0);
                     gFrameRenderState.sched.sched.yieldState = 0;
                 }
-                if (D_main_bss_80128D3C != NULL) {
-                    D_main_bss_80128D38 = D_main_bss_80128D3C;
-                    D_main_bss_80128D3C = NULL;
-                    D_main_bss_80128C78 = getTimeLow32();
-                    osSpTaskLoad(D_main_bss_80128D38);
-                    osSpTaskStartGo(D_main_bss_80128D38);
-                    D_main_bss_80128D44 = 1;
-                    D_main_bss_80128D30 = osGetTime();
+                if (gQueuedGfxTask != NULL) {
+                    gCurGfxTask = gQueuedGfxTask;
+                    gQueuedGfxTask = NULL;
+                    gGfxTaskRspStartTime = getTimeLow32();
+                    osSpTaskLoad(gCurGfxTask);
+                    osSpTaskStartGo(gCurGfxTask);
+                    gGfxTaskRunning = 1;
+                    gGfxTaskDpStartTime = osGetTime();
                 } else {
                     gFrameRenderState.sched.sched.rspBusy = 0;
                 }
@@ -246,48 +249,50 @@ void yieldFromGfxFrame(void) {
     osYieldThread();
 }
 
-extern u8 D_main_80128C80;
-extern s32 D_main_bss_80128C84;
+extern u8 gAudioTaskMsg;
+extern s32 gAudioTaskMsgTask;
 
-void postViThreadCommand(s32 arg0) {
-    u8 *msg = &D_main_80128C80;
+void submitAudioTask(s32 task) {
+    u8 *msg = &gAudioTaskMsg;
 
     *msg = 2;
-    D_main_bss_80128C84 = arg0;
-    osSendMesg(&D_main_8011A420, (OSMesg)msg, 1);
+    gAudioTaskMsgTask = task;
+    osSendMesg(&gSpSchedMesgQueue, (OSMesg)msg, 1);
 }
 
 extern OSViMode osViModeTable[];
 /* per-TV-type (getViModeType) indices into osViModeTable */
-extern u8 D_main_8003780C[];
-extern u8 D_main_80037810[];
-extern u8 D_main_80037814[];
-extern u8 D_main_80037818[];
-extern u8 D_main_8003781C[];
-extern u8 D_main_80037820[];
-extern u8 D_main_80037824[];
-extern u8 D_main_80037828[];
-extern u8 D_main_8003782C[];
-extern u8 D_main_80037830[];
-extern OSThread D_main_bss_8011CD28; /* VI retrace thread */
-extern OSThread D_main_bss_8011CED8; /* DP interrupt thread */
-extern OSThread D_main_bss_8011DA98; /* SP task scheduler thread */
+extern u8 viModeIndexLan1[];
+extern u8 viModeIndexLpn1[];
+extern u8 viModeIndexLan2[];
+extern u8 viModeIndexLpn2[];
+extern u8 viModeIndexHaf1[];
+extern u8 viModeIndexHpf1[];
+extern u8 viModeIndexHan1[];
+extern u8 viModeIndexHpn1[];
+extern u8 viModeIndexHpf2[];
+extern u8 viModeIndexHpn2[];
+extern OSThread gViRetraceThread; /* VI retrace thread */
+extern OSThread gDpInterruptThread; /* DP interrupt thread */
+extern OSThread gSpTaskSchedThread; /* SP task scheduler thread */
 extern u8 viRetraceThreadStack[0x2000]; /* VI retrace thread stack (symbol in provisional.ld) */
 #define VI_RETRACE_STACK_TOP (viRetraceThreadStack + sizeof(viRetraceThreadStack))
-extern u8 D_main_bss_8011C928[0x400];  /* DP interrupt thread stack */
-extern OSMesg D_main_bss_80128D28;
+extern u8 dpInterruptThreadStack[0x400];  /* DP interrupt thread stack */
+extern OSMesg gFbArbiterLockMesgBuf;
 u8 getViModeType(void);
 void rs_memset(u8 *, u8, u32);
 
-/* needed to match: inlined, so the two &D_main_bss_80128D10 are not cse'd into one saved register */
+/* needed to match: inlined, so the two &gFbArbiterLockMesgQueue are not cse'd into one saved register */
 static inline void initFrameSyncQueue(void) {
-    osCreateMesgQueue(&D_main_bss_80128D10, &D_main_bss_80128D28, 1);
-    osSendMesg(&D_main_bss_80128D10, NULL, 0);
+    osCreateMesgQueue(&gFbArbiterLockMesgQueue, &gFbArbiterLockMesgBuf, 1);
+    osSendMesg(&gFbArbiterLockMesgQueue, NULL, 0);
 }
 
-/* initVideoSubsystem: flagN is bit N of the callers' (advanceVideoFrame, initVideoBootWrapper) flags word */
-void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 flag2, u8 ditherFilter, u8 divot,
-                        u8 gamma, u8 interlace, u8 flag7, u8 flag8, u8 is32bit, u32 *fbs, u8 minRetraces,
+/* initVideoSubsystem: antialias, ditherFilter, divot, gamma, interlace, sharedFramebuffer and fieldModes are bits
+   2..8 of the callers' (advanceVideoFrame, initVideoBootWrapper) flags word; initRenderSubsystem keeps
+   them in gVideoFlags: [2] antialias, [6] dither, [7] divot, [8] gamma, [3] interlace, [4] shared, [5] field */
+void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 antialias, u8 ditherFilter, u8 divot,
+                        u8 gamma, u8 interlace, u8 sharedFramebuffer, u8 fieldModes, u8 is32bit, u32 *fbs, u8 minRetraces,
                         u8 noThreads) {
     OSViMode modes[4];
     u32 fb;
@@ -303,7 +308,7 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
     gFbArbiter.state[1] = 0;
     gFbArbiter.state[2] = 0;
     gFbArbiter.fb[0] = fbs[0];
-    gFbArbiter.fb[1] = flag7 ? fbs[0] : fbs[1];
+    gFbArbiter.fb[1] = sharedFramebuffer ? fbs[0] : fbs[1];
     gFbArbiter.fb[2] = fbs[2];
     if (gFbArbiter.fb[2] != 0) {
         gFbArbiter.count = 3;
@@ -314,16 +319,16 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
     gFbArbiter.lastShownTime = -1;
     initFrameSyncQueue();
     if (!noThreads) {
-        clearFourWordTable();
-        osCreateThread(&D_main_bss_8011CD28, 0, (void (*)(void *))viRetraceHandlerThread, NULL,
+        clearSiCallbacks();
+        osCreateThread(&gViRetraceThread, 0, (void (*)(void *))viRetraceHandlerThread, NULL,
                        VI_RETRACE_STACK_TOP, 0x75);
-        osStartThread(&D_main_bss_8011CD28);
-        osCreateThread(&D_main_bss_8011DA98, 0, (void (*)(void *))spTaskSchedulerThread, NULL, (u8 *)D_main_bss_8011D498,
+        osStartThread(&gViRetraceThread);
+        osCreateThread(&gSpTaskSchedThread, 0, (void (*)(void *))spTaskSchedulerThread, NULL, (u8 *)gRenderPassBuckets,
                        0x7A);
-        osStartThread(&D_main_bss_8011DA98);
-        osCreateThread(&D_main_bss_8011CED8, 0, (void (*)(void *))dpInterruptHandlerThread, NULL,
-                       D_main_bss_8011C928 + sizeof(D_main_bss_8011C928), 0x7A);
-        osStartThread(&D_main_bss_8011CED8);
+        osStartThread(&gSpTaskSchedThread);
+        osCreateThread(&gDpInterruptThread, 0, (void (*)(void *))dpInterruptHandlerThread, NULL,
+                       dpInterruptThreadStack + sizeof(dpInterruptThreadStack), 0x7A);
+        osStartThread(&gDpInterruptThread);
     }
     fb = bufferArbiterAllocSlot(0);
     /* needed to match: the size written out in each arm (no shared variable) */
@@ -352,8 +357,8 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
     }
     if (is32bit) {
         if (interlace) {
-            modes[1] = osViModeTable[D_main_80037830[getViModeType()]];
-            modes[3] = osViModeTable[D_main_8003782C[getViModeType()]];
+            modes[1] = osViModeTable[viModeIndexHpn2[getViModeType()]];
+            modes[3] = osViModeTable[viModeIndexHpf2[getViModeType()]];
             modes[0] = modes[1];
             modes[2] = modes[3];
             for (i = 0; i < 4; i++) {
@@ -372,7 +377,7 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
                 modes[i].comRegs.xScale = (width << 10) / 640;
                 modes[i].fldRegs[0].yScale &= 0xFFFF0000;
                 modes[i].fldRegs[1].yScale &= 0xFFFF0000;
-                if (flag7) {
+                if (sharedFramebuffer) {
                     modes[i].comRegs.width = width * 2;
                     modes[i].fldRegs[0].yScale |=
                         (u16)(u32)(yScaleMul * ((height << 9) / (0xF0 - ((top + bottom) >> 1))));
@@ -387,9 +392,9 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
                 }
             }
         } else {
-            modes[1] = osViModeTable[D_main_80037818[getViModeType()]];
+            modes[1] = osViModeTable[viModeIndexLpn2[getViModeType()]];
             modes[3] = modes[1];
-            modes[0] = osViModeTable[D_main_80037814[getViModeType()]];
+            modes[0] = osViModeTable[viModeIndexLan2[getViModeType()]];
             modes[2] = modes[0];
             for (i = 0; i < 4; i++) {
                 vs = (u16 *)&modes[i].fldRegs[0].vStart;
@@ -416,10 +421,10 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
         }
     } else {
         if (interlace) {
-            modes[1] = osViModeTable[D_main_80037828[getViModeType()]];
-            modes[0] = osViModeTable[D_main_80037824[getViModeType()]];
-            modes[3] = osViModeTable[D_main_80037820[getViModeType()]];
-            modes[2] = osViModeTable[D_main_8003781C[getViModeType()]];
+            modes[1] = osViModeTable[viModeIndexHpn1[getViModeType()]];
+            modes[0] = osViModeTable[viModeIndexHan1[getViModeType()]];
+            modes[3] = osViModeTable[viModeIndexHpf1[getViModeType()]];
+            modes[2] = osViModeTable[viModeIndexHaf1[getViModeType()]];
             for (i = 0; i < 4; i++) {
                 vs = (u16 *)&modes[i].fldRegs[0].vStart;
                 vs[0] += (u32)(top * scale);
@@ -436,7 +441,7 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
                 modes[i].comRegs.xScale = (width << 10) / 640;
                 modes[i].fldRegs[0].yScale &= 0xFFFF0000;
                 modes[i].fldRegs[1].yScale &= 0xFFFF0000;
-                if (flag7) {
+                if (sharedFramebuffer) {
                     modes[i].comRegs.width = width * 2;
                     modes[i].fldRegs[0].yScale |=
                         (u16)(u32)(yScaleMul * ((height << 9) / (0xF0 - ((top + bottom) >> 1))));
@@ -451,9 +456,9 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
                 }
             }
         } else {
-            modes[1] = osViModeTable[D_main_80037810[getViModeType()]];
+            modes[1] = osViModeTable[viModeIndexLpn1[getViModeType()]];
             modes[3] = modes[1];
-            modes[0] = osViModeTable[D_main_8003780C[getViModeType()]];
+            modes[0] = osViModeTable[viModeIndexLan1[getViModeType()]];
             modes[2] = modes[0];
             for (i = 0; i < 4; i++) {
                 vs = (u16 *)&modes[i].fldRegs[0].vStart;
@@ -480,17 +485,17 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
     }
     waitOnVideoQueue();
     for (i = 0; i < 4; i++) {
-        D_main_bss_80128D50[i] = modes[i];
+        gViModes[i] = modes[i];
     }
-    /* same choice as swapBufferWithViMode, with flag2/flag7/flag8 in place of D_main_bss_8011A860[2]/[4]/[5] */
-    if (!flag8 || flag7) {
-        mode = &D_main_bss_80128D50[0];
-        if (!flag2) {
+    /* same choice as swapBufferWithViMode, with antialias/sharedFramebuffer/fieldModes in place of gVideoFlags[2]/[4]/[5] */
+    if (!fieldModes || sharedFramebuffer) {
+        mode = &gViModes[0];
+        if (!antialias) {
             mode++;
         }
     } else {
-        mode = &D_main_bss_80128D50[3];
-        if (flag2) {
+        mode = &gViModes[3];
+        if (antialias) {
             mode--;
         }
     }
@@ -502,163 +507,163 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
     osViSetSpecialFeatures(gamma ? OS_VI_GAMMA_ON : OS_VI_GAMMA_OFF);
 }
 
-s32 requestViFeatureChange(s32 arg0) {
-    D_main_bss_80128E90 = arg0;
+s32 requestViFlagsSet(s32 flags) {
+    gPendingViSetFlags = flags;
     return 1;
 }
 
-s32 beginSceneRenderFrame(s32 arg0) {
-    D_main_bss_80128E94 = arg0;
+s32 requestViFlagsClear(s32 flags) {
+    gPendingViClearFlags = flags;
     return 1;
 }
 
 void clearPendingViChanges(void) {
-    D_main_bss_80128E90 = 0;
-    D_main_bss_80128E94 = 0;
+    gPendingViSetFlags = 0;
+    gPendingViClearFlags = 0;
 }
 
 void applyPendingViChanges(void) {
-    OSViMode *var_a0;
+    OSViMode *mode;
 
-    if (D_main_bss_80128E94 & 1) {
-        D_main_bss_8011A860[2] = 0;
+    if (gPendingViClearFlags & 1) {
+        gVideoFlags[2] = 0;
     }
-    if (D_main_bss_80128E94 & 8) {
-        D_main_bss_8011A860[5] = 0;
+    if (gPendingViClearFlags & 8) {
+        gVideoFlags[5] = 0;
     }
-    if (D_main_bss_80128E90 & 1) {
-        D_main_bss_8011A860[2] = 1;
+    if (gPendingViSetFlags & 1) {
+        gVideoFlags[2] = 1;
     }
-    if (D_main_bss_80128E90 & 8) {
-        D_main_bss_8011A860[5] = 1;
+    if (gPendingViSetFlags & 8) {
+        gVideoFlags[5] = 1;
     }
-    if ((D_main_bss_80128E94 | D_main_bss_80128E90) & 9) {
-        if ((D_main_bss_8011A860[5] == 0) || (D_main_bss_8011A860[4] != 0)) {
-            if (D_main_bss_8011A860[2] == 0) {
-                var_a0 = &D_main_bss_80128D50[1];
+    if ((gPendingViClearFlags | gPendingViSetFlags) & 9) {
+        if ((gVideoFlags[5] == 0) || (gVideoFlags[4] != 0)) {
+            if (gVideoFlags[2] == 0) {
+                mode = &gViModes[1];
             } else {
-                var_a0 = &D_main_bss_80128D50[0];
+                mode = &gViModes[0];
             }
         } else {
-            if (D_main_bss_8011A860[2] != 0) {
-                var_a0 = &D_main_bss_80128D50[2];
+            if (gVideoFlags[2] != 0) {
+                mode = &gViModes[2];
             } else {
-                var_a0 = &D_main_bss_80128D50[3];
+                mode = &gViModes[3];
             }
         }
-        osViSetMode(var_a0);
-        if (!((D_main_bss_80128E90 | D_main_bss_80128E94) & 2)) {
-            if (D_main_bss_8011A860[8] != 0) {
+        osViSetMode(mode);
+        if (!((gPendingViSetFlags | gPendingViClearFlags) & 2)) {
+            if (gVideoFlags[8] != 0) {
                 osViSetSpecialFeatures(OS_VI_GAMMA_ON);
             } else {
                 osViSetSpecialFeatures(OS_VI_GAMMA_OFF);
             }
         }
-        if (!((D_main_bss_80128E90 | D_main_bss_80128E94) & 4)) {
-            if (D_main_bss_8011A860[6] != 0) {
+        if (!((gPendingViSetFlags | gPendingViClearFlags) & 4)) {
+            if (gVideoFlags[6] != 0) {
                 osViSetSpecialFeatures(OS_VI_DITHER_FILTER_ON);
             } else {
                 osViSetSpecialFeatures(OS_VI_DITHER_FILTER_OFF);
             }
         }
-        if (!((D_main_bss_80128E90 | D_main_bss_80128E94) & 0x10)) {
-            if (D_main_bss_8011A860[7] != 0) {
+        if (!((gPendingViSetFlags | gPendingViClearFlags) & 0x10)) {
+            if (gVideoFlags[7] != 0) {
                 osViSetSpecialFeatures(OS_VI_DIVOT_ON);
             } else {
                 osViSetSpecialFeatures(OS_VI_DIVOT_OFF);
             }
         }
     }
-    if (D_main_bss_80128E94 & 2) {
+    if (gPendingViClearFlags & 2) {
         osViSetSpecialFeatures(OS_VI_GAMMA_OFF);
-        D_main_bss_8011A860[8] = 0;
+        gVideoFlags[8] = 0;
     }
-    if (D_main_bss_80128E94 & 4) {
+    if (gPendingViClearFlags & 4) {
         osViSetSpecialFeatures(OS_VI_DITHER_FILTER_OFF);
-        D_main_bss_8011A860[6] = 0;
+        gVideoFlags[6] = 0;
     }
-    if (D_main_bss_80128E94 & 0x10) {
+    if (gPendingViClearFlags & 0x10) {
         osViSetSpecialFeatures(OS_VI_DIVOT_OFF);
-        D_main_bss_8011A860[7] = 0;
+        gVideoFlags[7] = 0;
     }
-    if (D_main_bss_80128E90 & 2) {
+    if (gPendingViSetFlags & 2) {
         osViSetSpecialFeatures(OS_VI_GAMMA_ON);
-        D_main_bss_8011A860[8] = 1;
+        gVideoFlags[8] = 1;
     }
-    if (D_main_bss_80128E90 & 4) {
+    if (gPendingViSetFlags & 4) {
         osViSetSpecialFeatures(OS_VI_DITHER_FILTER_ON);
-        D_main_bss_8011A860[6] = 1;
+        gVideoFlags[6] = 1;
     }
-    if (D_main_bss_80128E90 & 0x10) {
+    if (gPendingViSetFlags & 0x10) {
         osViSetSpecialFeatures(OS_VI_DIVOT_ON);
-        D_main_bss_8011A860[7] = 1;
+        gVideoFlags[7] = 1;
     }
-    D_main_bss_80128E94 = 0;
-    D_main_bss_80128E90 = 0;
+    gPendingViClearFlags = 0;
+    gPendingViSetFlags = 0;
 }
 
 void swapBufferWithViMode(void) {
-    OSViMode *mode = D_main_bss_80128D50;
+    OSViMode *mode = gViModes;
     u16 *vs;
 
-    if ((D_main_bss_8011A860[5] == 0) || (D_main_bss_8011A860[4] != 0)) {
-        if (D_main_bss_8011A860[2] == 0) {
+    if ((gVideoFlags[5] == 0) || (gVideoFlags[4] != 0)) {
+        if (gVideoFlags[2] == 0) {
             mode += 1;
         }
-    } else if (D_main_bss_8011A860[2] != 0) {
+    } else if (gVideoFlags[2] != 0) {
         mode += 2;
     } else {
         mode += 3;
     }
-    D_main_bss_80128C90.mode = *mode;
+    gCurrentViMode.mode = *mode;
     /* both fields: low half of vStart = high half (vs walks one OSViFieldRegs at a time) */
-    vs = D_main_bss_80128C90.half + VI_VSTART0_HI;
+    vs = gCurrentViMode.half + VI_VSTART0_HI;
     vs[1] = vs[0];
     vs += VI_FLDREGS_HALVES;
     vs[1] = vs[0];
-    osViSetMode(&D_main_bss_80128C90.mode);
+    osViSetMode(&gCurrentViMode.mode);
 }
 
 void selectAndApplyViMode(void) {
-    OSViMode *mode = D_main_bss_80128D50;
-    OSViMode *vm = &D_main_bss_80128C90.mode; /* needed to match: taken before the branches, so cse
+    OSViMode *mode = gViModes;
+    OSViMode *vm = &gCurrentViMode.mode; /* needed to match: taken before the branches, so cse
                                                  does not rebuild it from a vStart field address */
 
-    if ((D_main_bss_8011A860[5] == 0) || (D_main_bss_8011A860[4] != 0)) {
-        if (D_main_bss_8011A860[2] == 0) {
+    if ((gVideoFlags[5] == 0) || (gVideoFlags[4] != 0)) {
+        if (gVideoFlags[2] == 0) {
             mode += 1;
         }
-    } else if (D_main_bss_8011A860[2] != 0) {
+    } else if (gVideoFlags[2] != 0) {
         mode += 2;
     } else {
         mode += 3;
     }
-    D_main_bss_80128C90.mode = *mode;
-    D_main_bss_80128C90.half[VI_VSTART0_LO] = D_main_bss_80128C90.half[VI_VSTART0_HI];
-    D_main_bss_80128C90.half[VI_VSTART1_LO] = D_main_bss_80128C90.half[VI_VSTART1_HI];
+    gCurrentViMode.mode = *mode;
+    gCurrentViMode.half[VI_VSTART0_LO] = gCurrentViMode.half[VI_VSTART0_HI];
+    gCurrentViMode.half[VI_VSTART1_LO] = gCurrentViMode.half[VI_VSTART1_HI];
     osViSetMode(vm);
     waitOnVideoQueue();
 }
 
 s32 computeFramebufferByteSize(void) {
     s32 ret;
-    if (D_main_bss_8011A848 < 0x18) {
-        ret = D_main_bss_8011A838 * D_main_bss_8011A83C * 2;
+    if (gFramebufferBpp < 0x18) {
+        ret = gScreenWidth * gScreenHeight * 2;
     } else {
-        ret = D_main_bss_8011A838 * D_main_bss_8011A83C * 4;
+        ret = gScreenWidth * gScreenHeight * 4;
     }
     return ret;
 }
 
-void readBufferSwapState(s32 *arg0, s32 *arg1, s32 *arg2) {
+void getLastFrameTimes(s32 *frameId, s32 *shownTime, s32 *dpTime) {
     if (gFbArbiter.lastShownTime == -1) {
-        *arg0 = 0;
-        *arg1 = 0;
-        *arg2 = 0;
+        *frameId = 0;
+        *shownTime = 0;
+        *dpTime = 0;
     } else {
-        *arg1 = gFbArbiter.lastShownTime;
-        *arg2 = gFbArbiter.lastDpTime;
-        *arg0 = gFbArbiter.lastFrameId;
+        *shownTime = gFbArbiter.lastShownTime;
+        *dpTime = gFbArbiter.lastDpTime;
+        *frameId = gFbArbiter.lastFrameId;
     }
 }
 
@@ -667,11 +672,11 @@ void bufferArbiterProducerMark(void) {
     s32 j;
     u32 t;
 
-    osRecvMesg(&D_main_bss_80128D10, NULL, 1);
+    osRecvMesg(&gFbArbiterLockMesgQueue, NULL, 1);
     for (i = 0; i < gFbArbiter.count; i++) {
         if (gFbArbiter.state[i] == 2) {
-            /* needed to match: D34 read twice, so the store-flag form is made after cse */
-            t = (D_main_bss_80128D34 == (u32)-1) ? 0 : D_main_bss_80128D34;
+            /* needed to match: gGfxTaskDpTime read twice, so the store-flag form is made after cse */
+            t = (gGfxTaskDpTime == (u32)-1) ? 0 : gGfxTaskDpTime;
             gFbArbiter.dpTime[i] = t;
             for (j = 0; j < gFbArbiter.count; j++) {
                 if (gFbArbiter.state[j] == 4) {
@@ -696,13 +701,13 @@ void bufferArbiterProducerMark(void) {
         }
     }
 end:
-    osSendMesg(&D_main_bss_80128D10, NULL, 0);
+    osSendMesg(&gFbArbiterLockMesgQueue, NULL, 0);
 }
 
 inline void waitOnVideoQueue(void) {
-    D_main_80037808 = 1;
-    osRecvMesg(&D_main_bss_80128CF0, NULL, 1);
-    D_main_80037808 = 0;
+    gRetraceWaitActive = 1;
+    osRecvMesg(&gRetraceWaitMesgQueue, NULL, 1);
+    gRetraceWaitActive = 0;
     osYieldThread();
 }
 
@@ -742,11 +747,11 @@ s32 bufferArbiterAllocSlot(u8 mode) {
                 break;
             case 2:
                 if (!first) {
-                    D_main_80037808 = 0;
+                    gRetraceWaitActive = 0;
                     osYieldThread();
                 }
-                D_main_80037808 = 1;
-                osRecvMesg(&D_main_bss_80128CF0, NULL, 1);
+                gRetraceWaitActive = 1;
+                osRecvMesg(&gRetraceWaitMesgQueue, NULL, 1);
                 break;
         }
         first = 0;
@@ -770,7 +775,7 @@ s32 acquireFreeBufferSlot(void) {
 
 /* needed to match: the data_ptr store must come first so cse derives &gspTask as (&data_ptr - 0x30). */
 void postSwapRdpReset(void) {
-    volatile u8 *flag = &D_main_bss_8011A8C8.rdpResetPending;
+    volatile u8 *flag = &gPostSwapFlags.rdpResetPending;
     s32 slot;
     u8 *msg;
 
@@ -778,62 +783,62 @@ void postSwapRdpReset(void) {
         slot = bufferArbiterAllocSlot(1);
         if (slot != 0) {
             *flag = 0;
-            emitCombinerStateAndPatch(slot, D_main_bss_80128D2C ^ 1);
+            patchFrameBufferCommands(slot, gViCurrentField ^ 1);
             computeFrameDeltaTime();
             osWritebackDCacheAll();
-            gspTask.t.data_ptr = D_main_bss_8011A4C0 - 1;
+            gspTask.t.data_ptr = gFrameDLStart - 1;
             gspTask.t.data_size = 0;
             gspTask.t.ucode_boot = (u64 *)rspbootTextStart;
             gspTask.t.ucode_boot_size = rspbootTextEnd - rspbootTextStart;
-            gspTask.t.ucode = (u64 *)D_main_800377C0;
-            gspTask.t.ucode_data = (u64 *)D_main_800377C4;
+            gspTask.t.ucode = (u64 *)gGfxUcodeText;
+            gspTask.t.ucode_data = (u64 *)gGfxUcodeData;
             osDpSetStatus(0x1C0);
-            msg = &D_main_80128CE0;
+            msg = &gRdpResetTaskMsg;
             gFrameRenderState.sched.sched.gfxSent = 1;
             gFrameRenderState.sched.sched.dpNotify = 1;
             *msg = 1;
-            D_main_bss_80128CE4 = &gspTask;
-            osSendMesg(&D_main_8011A420, (OSMesg)msg, 0);
+            gRdpResetTaskMsgTask = &gspTask;
+            osSendMesg(&gSpSchedMesgQueue, (OSMesg)msg, 0);
         }
     }
 }
 
 void setPostSwapPendingFlags(void) {
-    D_main_bss_8011A8C8.rdpResetPending = 1;
-    D_main_bss_8011A8C8.ackPending = 1;
+    gPostSwapFlags.rdpResetPending = 1;
+    gPostSwapFlags.ackPending = 1;
 }
 
 void waitForPostSwapAck(void) {
-    if (D_main_bss_8011A8C8.ackPending != 0) {
-        if (D_main_bss_8011A8C8.rdpResetPending != 0) {
+    if (gPostSwapFlags.ackPending != 0) {
+        if (gPostSwapFlags.rdpResetPending != 0) {
             do {
                 waitOnVideoQueue();
-            } while (*(volatile u8 *)&D_main_bss_8011A8C8.rdpResetPending != 0);
+            } while (*(volatile u8 *)&gPostSwapFlags.rdpResetPending != 0);
         }
-        D_main_bss_8011A8C8.ackPending = 0;
+        gPostSwapFlags.ackPending = 0;
     }
 }
 
 void clearPostSwapPendingFlags(void) {
-    D_main_bss_8011A8C8.rdpResetPending = 0;
-    D_main_bss_8011A8C8.ackPending = 0;
+    gPostSwapFlags.rdpResetPending = 0;
+    gPostSwapFlags.ackPending = 0;
 }
 
-void setGfxTaskYieldParams(s32 arg0, s32 arg1) {
-    D_main_800377C0 = arg0;
-    D_main_800377C4 = arg1;
+void setGfxUcode(s32 ucodeText, s32 ucodeData) {
+    gGfxUcodeText = ucodeText;
+    gGfxUcodeData = ucodeData;
 }
 
 void dpInterruptHandlerThread(void) {
-    osCreateMesgQueue(&D_main_bss_8011A408, &D_main_bss_8011A830, 1);
-    osSetEventMesg(OS_EVENT_DP, &D_main_bss_8011A408, NULL);
-    osCreateMesgQueue(&D_main_8011A7E8, &D_main_bss_8011DC64, 1);
+    osCreateMesgQueue(&gDpEventMesgQueue, &gDpEventMesgBuf, 1);
+    osSetEventMesg(OS_EVENT_DP, &gDpEventMesgQueue, NULL);
+    osCreateMesgQueue(&gDpDoneMesgQueue, &gDpDoneMesgBuf, 1);
     while (1) {
-        osRecvMesg(&D_main_bss_8011A408, NULL, 1);
-        D_main_bss_80128D34 = (u32)osGetTime() - D_main_bss_80128D30;
-        D_main_bss_80128EDC = getTimeSinceLastFrame();
+        osRecvMesg(&gDpEventMesgQueue, NULL, 1);
+        gGfxTaskDpTime = (u32)osGetTime() - gGfxTaskDpStartTime;
+        gDpDoneTime = getTimeSinceLastFrame();
         if (gFrameRenderState.sched.sched.dpNotify != 0) {
-            osSendMesg(&D_main_8011A7E8, NULL, 0);
+            osSendMesg(&gDpDoneMesgQueue, NULL, 0);
         }
         gFrameRenderState.sched.sched.dpDone = 0;
     }

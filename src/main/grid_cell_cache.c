@@ -176,7 +176,7 @@ void loadLevelTextureCache(s32 arg0) {
     struct GridLayerNode *layers;
     struct GridLayerNode *tail;
 
-    D_main_bss_80137A44 = (u32)(getLoadedTextureCount() - arg0) / 0x840 + 4;
+    D_main_bss_80137A44 = (u32)(getTextureArenaFreeBytes() - arg0) / 0x840 + 4;
     D_main_bss_80137614 = rs_malloc(D_main_bss_80137A44 * sizeof(struct GridLayerNode), 0);
     for (i = 5; i < D_main_bss_80137A44; i++) {
         layers = D_main_bss_80137614;
@@ -220,7 +220,7 @@ void loadLevelTextureCache(s32 arg0) {
     for (i = 5; i < D_main_bss_80137A44; i++) {
         sprintf(cache->mat.material_name, "ltex_cache_%d", i);
         D_main_bss_80137614[i].materialId = registerHmtTextureInTable(&cache->mat, &cache->tex, 0);
-        D_main_bss_80137614[i].tlutId = getTextureAttrBySlot(D_main_bss_80137614[i].materialId);
+        D_main_bss_80137614[i].tlutId = getMaterialTlutSlot(D_main_bss_80137614[i].materialId);
         D_main_bss_80137614[i].unk08 = 0xFFFF;
     }
     rs_free(cache);
@@ -231,7 +231,7 @@ void loadLevelTextureCache(s32 arg0) {
     }
     D_main_bss_80137A40 = registerServiceWorker(0x42, 0x800, 10, hudDisplayUpdateWorker);
     startServiceWorker(D_main_bss_80137A40);
-    getLoadedTextureCount();
+    getTextureArenaFreeBytes();
 }
 
 /* Entries 3 and 4 are list heads, 5.. are chained. */

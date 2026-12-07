@@ -69,7 +69,7 @@ u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *out,
         if (!(range < vec3Length(d))) {
             ctx = getNpcContextByIndex(idx);
             for (i = 0; D_mission_overlay_8010A65C[i] != NULL; i++) {
-                lookupHmtTextureByName((void *)ctx->unk0C, D_mission_overlay_8010A65C[i], 0, (u8 *)&tex, 0, 0);
+                computeAttachPointTransform((void *)ctx->unk0C, D_mission_overlay_8010A65C[i], 0, (u8 *)&tex, 0, 0);
                 d[0] = player[0] - tex.pos[0];
                 d[1] = player[1] - tex.pos[1];
                 d[2] = player[2] - tex.pos[2];
@@ -93,7 +93,7 @@ u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *out,
             if ((j & 3) == 0) {
                 j = hi;
             }
-            lookupHmtTextureByName((void *)bestCtx->unk0C, D_mission_overlay_8010A65C[j], 0, (u8 *)&out[k], 0, 0);
+            computeAttachPointTransform((void *)bestCtx->unk0C, D_mission_overlay_8010A65C[j], 0, (u8 *)&out[k], 0, 0);
         }
     }
     return best;
@@ -193,10 +193,10 @@ s32 tickActorTexturedSoundEffect(struct UnkSpawnOwner *arg0, s32 arg1) {
     u8 hit;
 
     if (arg1 == 0) {
-        lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A6D60, 0, buf, 0, 0);
+        computeAttachPointTransform(actor->unk30, D_mission_overlay_800A6D60, 0, buf, 0, 0);
         setObjectSubstructF10IfReady(actor->unk38, 0.06666667f, 0);
     } else {
-        lookupHmtTextureByName(actor->unk30, "b", 0, buf, 0, 0);
+        computeAttachPointTransform(actor->unk30, "b", 0, buf, 0, 0);
     }
     hit = tickProgressChannel(actor->unk38, buf, 0, 0);
     if (hit == 1) {
@@ -228,7 +228,7 @@ struct UnkAtAtModelHdr {
     f32 unk44;                   /* 0x44: radius */
 };
 
-/* The AT-AT mesh (walkMeshdef0List). */
+/* The AT-AT mesh (instantiateHobObjectByName). */
 struct UnkAtAtModel {
     struct UnkAtAtModelHdr *unk00;
     f32 *unk04;                  /* 0x04: LOD distances */
@@ -244,13 +244,13 @@ struct UnkAtAtObj {
     u16 unk198;
 };
 
-/* What lookupHmtMaterialByName returns (the joint_4 and head parts). */
+/* What findMeshInstanceNodeByName returns (the joint_4 and head parts). */
 struct AtAtHmtNode {
     u8 pad00[0x1C];
     Mat4x3 mtx;                  /* 0x1C */
 };
 
-/* The part definitions written through lookupHmtMaterialByName's third argument. */
+/* The part definitions written through findMeshInstanceNodeByName's third argument. */
 struct AtAtMaterial {
     u8 pad00[0x4C];
     s32 unk4C;                   /* 0x4C: 1 pivot, 2 scale, 4 rotation, 8 offset */
@@ -380,17 +380,17 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
 
         p = getObjectMeshTransformOrLocal(a->unk38, tf);
         computeAnchorRelativePositionByDistanceRatio((f32 *)a, (f32 (*)[3])p, 10.0f, AAV(rel));
-        mat34CrossRowsAndCopyPos(mtx, a, 1.0f);
+        buildMat34FromFrame(mtx, a, 1.0f);
         mat3x3InverseInto(inv, mtx);
         transformVec3ByMat34(inv, AAV(rel), AAV(from));
         from.x += a->unk54 * -0.851765f;
         from.y += a->unk54 * 55.2586f;
         from.z += a->unk54 * -33.5938f;
         vec3NormalizeInto(AAV(to), AAV(from));
-        buildRotationMatrixSlot0(mtx, a->unk5C);
-        composeRotationMatrixSlot1((f32 (*)[3])mtx, a->unk58);
+        buildRotationMatrixX(mtx, a->unk5C);
+        rotateMat34Y((f32 (*)[3])mtx, a->unk58);
         transformVec3ByMat34(mtx, AAV(D_mission_overlay_8010A618), AAV(from));
-        ang = constMinusSinfApprox(vec3Dot(AAV(from), AAV(to))) * 57.29578f;
+        ang = acosfApprox(vec3Dot(AAV(from), AAV(to))) * 57.29578f;
         if (ang > 0.001f) {
             if (ang > 5.0f) {
                 if (a->unk93 == 0) {
@@ -412,7 +412,7 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
             axis.x = to.x;
             axis.y = 0.0f;
             axis.z = to.z;
-            yaw = constMinusSinfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(axis)) / (vec3Length(AAV(D_mission_overlay_8010A618)) * vec3Length(AAV(axis)))) * 57.29578f;
+            yaw = acosfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(axis)) / (vec3Length(AAV(D_mission_overlay_8010A618)) * vec3Length(AAV(axis)))) * 57.29578f;
             *(struct AtAtVec3 *)&kf = D_mission_overlay_8010A618;
             kf.y = 0.0f;
             *(struct AtAtVec3 *)&af = *(struct AtAtVec3 *)&axis;
@@ -421,11 +421,11 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
             if (!(cr.y >= 0.0f)) {
                 yaw = -yaw;
             }
-            buildRotationMatrixSlot1(mtx, -yaw);
+            buildRotationMatrixY(mtx, -yaw);
             transformVec3ByMat34(mtx, AAV(to), AAV(axis));
             axis.x = 0.0f;
             a->unk58 = yaw;
-            pitch = constMinusSinfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(axis)) / (vec3Length(AAV(D_mission_overlay_8010A618)) * vec3Length(AAV(axis)))) * 57.29578f;
+            pitch = acosfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(axis)) / (vec3Length(AAV(D_mission_overlay_8010A618)) * vec3Length(AAV(axis)))) * 57.29578f;
             if (!(axis.y <= 0.0f)) {
                 pitch = -pitch;
             }
@@ -454,10 +454,10 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
         struct AtAtVec3 kf;
         struct AtAtVec3 af;
 
-        buildRotationMatrixSlot0(m2, a->unk5C);
-        composeRotationMatrixSlot1((f32 (*)[3])m2, a->unk58);
+        buildRotationMatrixX(m2, a->unk5C);
+        rotateMat34Y((f32 (*)[3])m2, a->unk58);
         transformVec3ByMat34(m2, AAV(D_mission_overlay_8010A618), AAV(from2));
-        ang = constMinusSinfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(from2))) * 57.29578f;
+        ang = acosfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(from2))) * 57.29578f;
         if (ang > 0.001f) {
             if (ang > 5.0f) {
                 if (a->unk93 == 0) {
@@ -479,7 +479,7 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
             axis.x = out.x;
             axis.y = 0.0f;
             axis.z = out.z;
-            yaw = constMinusSinfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(axis)) / (vec3Length(AAV(D_mission_overlay_8010A618)) * vec3Length(AAV(axis)))) * 57.29578f;
+            yaw = acosfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(axis)) / (vec3Length(AAV(D_mission_overlay_8010A618)) * vec3Length(AAV(axis)))) * 57.29578f;
             kf = D_mission_overlay_8010A618;
             kf.y = 0.0f;
             af = axis;
@@ -488,11 +488,11 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *a, f32 dt) {
             if (!(cr.y >= 0.0f)) {
                 yaw = -yaw;
             }
-            buildRotationMatrixSlot1(m2, -yaw);
+            buildRotationMatrixY(m2, -yaw);
             transformVec3ByMat34(m2, AAV(out), AAV(axis));
             axis.x = 0.0f;
             a->unk58 = yaw;
-            pitch = constMinusSinfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(axis)) / (vec3Length(AAV(D_mission_overlay_8010A618)) * vec3Length(AAV(axis)))) * 57.29578f;
+            pitch = acosfApprox(vec3Dot(AAV(D_mission_overlay_8010A618), AAV(axis)) / (vec3Length(AAV(D_mission_overlay_8010A618)) * vec3Length(AAV(axis)))) * 57.29578f;
             if (!(axis.y <= 0.0f)) {
                 pitch = -pitch;
             }
@@ -565,7 +565,7 @@ void processAtAtSubFeatureSlot(struct UnkAtAtActor *actor) {
     name[1] = 'f';
     name[2] = actor->unk6E + '1';
     name[3] = 0;
-    lookupHmtTextureByName(actor->unk30, name, 0, (u8 *)&tex, 0, 0);
+    computeAttachPointTransform(actor->unk30, name, 0, (u8 *)&tex, 0, 0);
     idx = findActiveNpcInSlotChain(D_main_bss_80139582, &iter);
     while (idx != 0xFFFF) {
         pos = getNpcContextField8(idx);
@@ -609,7 +609,7 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
 
     switch (mode) {
     case 0:
-        lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A6DCC, 0, (u8 *)&tex, 0, 0);
+        computeAttachPointTransform(actor->unk30, D_mission_overlay_800A6DCC, 0, (u8 *)&tex, 0, 0);
         pos = *(struct AtAtVec3 *)tex.pos;
         s = actor->unk54 * 23.7107296f;
         spawnEffectNpcWithRampedScale(&pos, 0xFFFF, s * 10.0f, s * 30.0f, 0.5f);
@@ -648,11 +648,11 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
             spawnDebris1Npc(&at, &dir, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
         }
         spawnSplineWalkerCraft(&tex, actor->unk54 * 38.4f, actor->unk54 * 64.0f, 12);
-        lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A6DD0, 0, (u8 *)&tex, 0, 0);
+        computeAttachPointTransform(actor->unk30, D_mission_overlay_800A6DD0, 0, (u8 *)&tex, 0, 0);
         spawnSplineWalkerCraft(&tex, actor->unk54 * 30.0f, actor->unk54 * 35.0f, 12);
         break;
     case 1:
-        lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A6DD0, 0, (u8 *)&tex, 0, 0);
+        computeAttachPointTransform(actor->unk30, D_mission_overlay_800A6DD0, 0, (u8 *)&tex, 0, 0);
         pos = *(struct AtAtVec3 *)tex.pos;
         s = actor->unk54 * 23.7107296f;
         play3DSoundEvent(0, (struct Unk3DVecCopy *)actor, (struct Unk3DVecCopy *)actor->frame.m[3], 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
@@ -775,7 +775,7 @@ void updateAtAtLegArticulation(struct UnkAtAtActor *actor) {
     s32 i;
     f32 fi;
 
-    lookupHmtTextureByName(actor->unk30, D_mission_overlay_800A6DCC, 0, (u8 *)&tex, 0, 0);
+    computeAttachPointTransform(actor->unk30, D_mission_overlay_800A6DCC, 0, (u8 *)&tex, 0, 0);
     computeWalkerLimbStrideTargets(((struct UnkAtAtObj *)actor->unk38)->unk198, base, a, b, 0.7f);
     base[0] = tex.pos[0] - a[0] * 0.5f - b[0] * 0.5f;
     base[1] = tex.pos[1] - a[1] * 0.5f - b[1] * 0.5f;
@@ -859,7 +859,7 @@ extern char D_mission_overlay_800A6ECC[];
 extern f32 D_mission_overlay_8010A610;
 extern f32 D_mission_overlay_8010A614;
 extern u8 D_mission_overlay_8010A654[];
-void composeEulerRotationXYZ(Mat4x3, f32, f32, f32);
+void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void rs_free(void *);
 void zmemcpy(u8 *, u8 *, u32);
@@ -919,23 +919,23 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
         }
         health = *(gMissionDifficulty + &ctx->unk34->unk6C);
-        ctx->unk30 = walkMeshdef0List("atat");
+        ctx->unk30 = instantiateHobObjectByName("atat");
         ctx->unk30->unk04 = &D_mission_overlay_8010A610;
-        composeEulerRotationXYZ(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+        setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
         inv = 1.0f / ctx->unk30->unk00->unk34;
         ctx->unk54 = inv * tmpl->scale[0];
-        initVec4TripletFromArgs(ctx->unk30->unk28, inv * tmpl->scale[0], inv * tmpl->scale[1], inv * tmpl->scale[2]);
-        composeRotationMatrixSlot0(ctx->unk30->unk28, tmpl->rot[0]);
-        composeRotationMatrixSlot1(ctx->unk30->unk28, tmpl->rot[1]);
-        composeRotationMatrixSlot2(ctx->unk30->unk28, tmpl->rot[2]);
-        addVec3At0x24(ctx->unk30->unk28, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
+        buildScaleMat34(ctx->unk30->unk28, inv * tmpl->scale[0], inv * tmpl->scale[1], inv * tmpl->scale[2]);
+        rotateMat34X(ctx->unk30->unk28, tmpl->rot[0]);
+        rotateMat34Y(ctx->unk30->unk28, tmpl->rot[1]);
+        rotateMat34Z(ctx->unk30->unk28, tmpl->rot[2]);
+        translateMat34(ctx->unk30->unk28, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->unk30;
         if (health > 0) {
             ctx->unk60 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
-            ctx->unk3C = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "joint_4", (s32 *)&ctx->unk44);
-            ctx->unk40 = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "head", (s32 *)&ctx->unk48);
+            ctx->unk3C = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->unk30, "joint_4", (s32 *)&ctx->unk44);
+            ctx->unk40 = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->unk30, "head", (s32 *)&ctx->unk48);
             ctx->unk66 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 7 : 9], self);
             if (tmpl->unkA4 != 0) {
                 ctx->unk68 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
@@ -963,8 +963,8 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         } else {
             ctx->unk60 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
             popNpcSlotFromTail(gNpcCategoryHeads[10], self);
-            ctx->unk3C = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "joint_4", (s32 *)&ctx->unk44);
-            ctx->unk40 = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->unk30, "head", (s32 *)&ctx->unk48);
+            ctx->unk3C = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->unk30, "joint_4", (s32 *)&ctx->unk44);
+            ctx->unk40 = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->unk30, "head", (s32 *)&ctx->unk48);
             ctx->unkE0 = 0xFFFF;
             ctx->unkE2 = 0xFFFF;
         }
@@ -1055,7 +1055,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         }
         initActorRenderDescriptorIfUninit(ctx->unk38, ctx->unk92, (void *)ctx->unk34, 0, &ctx->unk34->objective);
         clearPendingAndDestroyChildNpc(&ctx->unk38);
-        releaseMeshAsset((void *)ctx->unk30);
+        releaseMeshInstance((void *)ctx->unk30);
         return 1;
     case 3:
         dt = *(f32 *)arg2;
@@ -1107,7 +1107,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 union AtAtFrame saved;
 
                 saved = ctx->frame;
-                lookupHmtTextureByName((void *)ctx->unk30, (u8 *)D_mission_overlay_800A6D60, 0, ctx->frame.m[0], NULL, 0);
+                computeAttachPointTransform((void *)ctx->unk30, (u8 *)D_mission_overlay_800A6D60, 0, ctx->frame.m[0], NULL, 0);
                 if (validateActorTargetLOS(ctx->unk38) == 1) {
                     los = 1;
                 }
@@ -1224,7 +1224,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         if (ctx->unkE6 == 5) {
             break;
         }
-        if (checkAndReturnByteFlagAsU8(draw->render, (s32)ctx->unk30, ctx, ctx->unk50) != 0) {
+        if (isMeshSphereVisible(draw->render, (s32)ctx->unk30, ctx, ctx->unk50) != 0) {
             if (ctx->unkE6 != 4) {
                 Mat4x3 rot;
                 Mat4x3 tmp;
@@ -1245,43 +1245,43 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 d[1] = pos[1] - cam[1];
                 d[2] = pos[2] - cam[2];
                 if (sampleTerrainAtNpcPosition(cam, d, D_main_bss_80138058, NULL) == 0) {
-                    parseModelAnimType2Entry(ctx->unk78);
+                    applyModelAnimSlotToNodes(ctx->unk78);
                 }
                 mat = ctx->unk44;
                 m = ctx->unk3C->mtx;
-                addVec3At0x24(m, -mat->unk50, -mat->unk54, -mat->unk58);
-                composeRotationMatrixSlot0(m, ctx->unk5C * 0.5f);
-                addVec3At0x24(m, mat->unk50, mat->unk54, mat->unk58);
-                buildRotationMatrixSlot1(rot, ctx->unk58 * 0.25f);
+                translateMat34(m, -mat->unk50, -mat->unk54, -mat->unk58);
+                rotateMat34X(m, ctx->unk5C * 0.5f);
+                translateMat34(m, mat->unk50, mat->unk54, mat->unk58);
+                buildRotationMatrixY(rot, ctx->unk58 * 0.25f);
                 zmemcpy((u8 *)tmp, (u8 *)m, 0x30);
                 mat3x4Multiply(tmp, rot, m);
                 mat = ctx->unk48;
                 m = ctx->unk40->mtx;
-                clearVec4QuadStruct(m);
+                setMat34Identity(m);
                 if (mat->unk4C & 1) {
-                    addVec3At0x24(m, -mat->unk50, -mat->unk54, -mat->unk58);
+                    translateMat34(m, -mat->unk50, -mat->unk54, -mat->unk58);
                 }
                 if (mat->unk4C & 2) {
                     applyScaleToMat3x4(m, mat->unk5C, mat->unk60, mat->unk64);
                 }
                 if (mat->unk4C & 4) {
-                    composeQuatToMat3x4(m, mat->unk68);
+                    rotateMat34ByQuat(m, mat->unk68);
                 }
-                composeRotationMatrixSlot0(m, ctx->unk5C * 0.5f);
-                composeRotationMatrixSlot1(m, ctx->unk58);
+                rotateMat34X(m, ctx->unk5C * 0.5f);
+                rotateMat34Y(m, ctx->unk58);
                 if ((mat->unk4C & 9) == 9) {
-                    addVec3At0x24(m, mat->unk78 + mat->unk50, mat->unk7C + mat->unk54, mat->unk80 + mat->unk58);
+                    translateMat34(m, mat->unk78 + mat->unk50, mat->unk7C + mat->unk54, mat->unk80 + mat->unk58);
                 } else if ((mat->unk4C & 9) == 8) {
-                    addVec3At0x24(m, mat->unk78, mat->unk7C, mat->unk80);
+                    translateMat34(m, mat->unk78, mat->unk7C, mat->unk80);
                 } else if (mat->unk4C & 1) {
-                    addVec3At0x24(m, mat->unk50, mat->unk54, mat->unk58);
+                    translateMat34(m, mat->unk50, mat->unk54, mat->unk58);
                 }
             }
-            mat34CrossRowsAndCopyPos(ctx->unk30->unk28, ctx, ctx->unk54);
-            addNpcToVisibilityBucket(draw->render, (void *)ctx->unk30, ctx->frame.m[0], ctx->unk50);
+            buildMat34FromFrame(ctx->unk30->unk28, ctx, ctx->unk54);
+            submitMeshInstanceIfVisible(draw->render, (void *)ctx->unk30, ctx->frame.m[0], ctx->unk50);
         } else {
-            enqueueMeshTypeForCleanup((void *)ctx->unk30);
-            mat34CrossRowsAndCopyPos(ctx->unk30->unk28, ctx, ctx->unk54);
+            releaseMeshInstanceId((void *)ctx->unk30);
+            buildMat34FromFrame(ctx->unk30->unk28, ctx, ctx->unk54);
         }
         /* no braces: the call is a statement of this block, which moves the matrices above out to the switch level
            (message 5's ht then goes above them, at sp+0xB8) */
@@ -1290,7 +1290,7 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         if (ctx->unk4C != NULL) {
             struct UnkHmtTexInfo tex;
 
-            lookupHmtTextureByName((void *)ctx->unk30, (u8 *)D_mission_overlay_800A6DCC, 0, tex.pos, NULL, 0);
+            computeAttachPointTransform((void *)ctx->unk30, (u8 *)D_mission_overlay_800A6DCC, 0, tex.pos, NULL, 0);
             advanceNpcOnCurvedPath(draw->nodes, draw->render, (void *)&tex, ctx->unk4C);
             return 1;
         }

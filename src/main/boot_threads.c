@@ -59,19 +59,19 @@ extern OSThread gIdleThread;
 extern OSThread gVideoThread;
 // D_main_8010D580, 0x18
 extern OSMesg D_main_8010D598;
-// D_main_bss_8010D59C, 0x804
+// gFieldScissorCmdCount, 0x804
 // D_main_8010DDA0, 0x1B0
-// D_main_bss_8010DF50, 0x80
+// gFieldScissorCmds, 0x80
 // D_main_8010DFD0, 0x4
-// D_main_bss_8010DFD4, 0x2
-// D_main_bss_8010DFD6, 0x2
+// gMeshCommitCount, 0x2
+// gColorImageCmdCount, 0x2
 extern OSMesgQueue D_main_8010DFD8;
-// D_main_bss_8010E010, 0x80
-// D_main_bss_8010E090, 0x818
-// D_main_bss_8010E8A8, 0x4
+// gColorImageCmds, 0x80
+// gMeshCommitQueue, 0x818
+// gMaterialBuckets, 0x4
 // D_main_bss_8010E8AC, 0x4
-// D_main_bss_8010E8B0, 0x1000
-// D_main_bss_8010F8B0, 0x400
+// gDepthBucketHeads, 0x1000
+// gDepthBucketStamps, 0x400
 // D_main_bss_8010FED8, 0x08
 
 u8 isPreNmiPending(void) {
@@ -383,7 +383,7 @@ void preNmiResetThread(void) {
 void idle_thread_handle(void) {
     osCreateViManager(0xFE);
     osViBlack(1U);
-    osCreateThread(&gVideoThread, 0, thread3_video_handle, NULL, (u8 *)&D_main_bss_801143B0 + sizeof(D_main_bss_801143B0), 9);
+    osCreateThread(&gVideoThread, 0, thread3_video_handle, NULL, (u8 *)&gVideoThreadStack + sizeof(gVideoThreadStack), 9);
     osStartThread(&gVideoThread);
     osSetThreadPri(NULL, 0);
     while(1);

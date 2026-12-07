@@ -18,7 +18,7 @@ struct ObjCollShape {
     f32 max[3];     /* 0x10: box max corner / cylinder height, squared radius */
 }; /* size 0x1C */
 
-f32 *intersectSegmentWithObjectSphere(struct D_main_bss_801394E8_type *, f32 *, struct Struct3f *, f32 *);
+f32 *intersectSegmentWithObjectSphere(struct MeshInstance *, f32 *, struct Struct3f *, f32 *);
 
 /*
  * World matrix of a mesh instance node: its own matrix composed with every parent's, alternating between the two
@@ -54,7 +54,7 @@ static inline f32 (*objNodeWorldMatrix(struct meshdef0_inner *node, f32 (*bufs)[
  * x/y/z/w/t are reused for several values each, as in the original (their registers depend on it). This also keeps
  * an original quirk: in the cylinder's cap test y (the top height) is overwritten before the side test reads it.
  */
-s32 collideSegmentAgainstObjectNodes(struct D_main_bss_801394E8_type *obj, struct Struct3f *p, f32 *d,
+s32 collideSegmentAgainstObjectNodes(struct MeshInstance *obj, struct Struct3f *p, f32 *d,
                                      struct SegmentSphereHit *out) {
     f32 bufs[2][4][3];
     f32 a[3];
@@ -367,7 +367,7 @@ s32 collideSegmentAgainstObjectNodes(struct D_main_bss_801394E8_type *obj, struc
     return 0;
 }
 
-s32 findSegmentObjectSphereHit(struct D_main_bss_801394E8_type *obj, struct Struct3f *p, f32 *d, struct SegmentSphereHit *out) {
+s32 findSegmentObjectSphereHit(struct MeshInstance *obj, struct Struct3f *p, f32 *d, struct SegmentSphereHit *out) {
     f32 *s;
     f32 dx, dy, dz;
     f32 b2, b, aa, dd, t, q;
@@ -410,7 +410,7 @@ s32 findSegmentObjectSphereHit(struct D_main_bss_801394E8_type *obj, struct Stru
     return 0;
 }
 
-f32 projectPointOntoObjectSphereHit(struct D_main_bss_801394E8_type *obj, struct Struct3f *p, f32 *d) {
+f32 projectPointOntoObjectSphereHit(struct MeshInstance *obj, struct Struct3f *p, f32 *d) {
     f32 *s;
     f32 dx, dy, dz;
     f32 b2, b, aa, dd, q;
@@ -434,7 +434,7 @@ f32 projectPointOntoObjectSphereHit(struct D_main_bss_801394E8_type *obj, struct
     return -1.0f;
 }
 
-void transformMeshPartIntoWorld(struct D_main_bss_801394E8_type *obj, f32 *out) {
+void transformMeshPartIntoWorld(struct MeshInstance *obj, f32 *out) {
     transformVec3ByMat34(obj->meshdef0[0].mtx, &obj->object_entry->afloat_list[4], out);
 }
 

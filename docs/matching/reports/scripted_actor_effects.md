@@ -106,7 +106,7 @@ One permuter run (score 15 base) was started and then stopped when the hand vers
 
 ### renderNpcAnchoredProceduralEffect (743 in the queue, 721 in check_func): NEW DRAFT
 Full draft at score 51, under the INCLUDE_ASM line. Its local `struct UnkProcEffectSub` / `UnkProcEffectActor` and
-the prototypes for `raycastTerrainAndNpcs`, `mat34CrossRowsAndCopyPos`, `mat3x3InverseInto`, `rotateVec3ByMat3x3`,
+the prototypes for `raycastTerrainAndNpcs`, `buildMat34FromFrame`, `mat3x3InverseInto`, `rotateVec3ByMat3x3`,
 `quatMultiply` and `buildSineWaveEffectGeometryA` sit just above that line. Instruction count, frame (0x1B0),
 stack layout, rodata and everything after the loop already match. What still differs is regalloc inside the
 `for (i = 0; i < 3; i++)` loop: the target has normals giv s0, i s3, flags giv s4 (shared with `mode`), dist giv

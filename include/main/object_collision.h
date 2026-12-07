@@ -4,7 +4,7 @@
 #include "PR/ultratypes.h"
 #include "common_types.h"
 
-struct D_main_bss_801394E8_type;
+struct MeshInstance;
 
 /* A named node of a HOB object (the list at object_entry unknown_offsets[0], ended by an empty name). */
 struct ObjNamedNode {
@@ -23,11 +23,11 @@ struct SegmentSphereHit {
     struct ObjNamedNode *part;  /* 0x24 */
 };
 
-s32  collideSegmentAgainstObjectNodes(struct D_main_bss_801394E8_type *obj, struct Struct3f *p, f32 *d,
+s32  collideSegmentAgainstObjectNodes(struct MeshInstance *obj, struct Struct3f *p, f32 *d,
                                       struct SegmentSphereHit *out);
-s32  findSegmentObjectSphereHit(struct D_main_bss_801394E8_type *obj, struct Struct3f *p, f32 *d,
+s32  findSegmentObjectSphereHit(struct MeshInstance *obj, struct Struct3f *p, f32 *d,
                                 struct SegmentSphereHit *out);
-f32  projectPointOntoObjectSphereHit(struct D_main_bss_801394E8_type *obj, struct Struct3f *p, f32 *d);
-void transformMeshPartIntoWorld(struct D_main_bss_801394E8_type *obj, f32 *out);
+f32  projectPointOntoObjectSphereHit(struct MeshInstance *obj, struct Struct3f *p, f32 *d);
+void transformMeshPartIntoWorld(struct MeshInstance *obj, f32 *out);
 
 #endif

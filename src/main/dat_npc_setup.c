@@ -392,15 +392,15 @@ s32 load_dat_file_assets(void) {
         prefix = "imp_stuff/";
         if (gGameSettings.unk23 != 0) {
             sprintf(buf, "%strp_anm_run", prefix);
-            D_main_bss_801399E8[0] = loadAssetIntoNewSlot("st_run", buf);
+            D_main_bss_801399E8[0] = loadAnimatedTextureFrames("st_run", buf);
             sprintf(buf, "%strp_anm_sht", prefix);
-            D_main_bss_801399E8[1] = loadAssetIntoNewSlot("st_sht", buf);
+            D_main_bss_801399E8[1] = loadAnimatedTextureFrames("st_sht", buf);
             phase = 12.0f;
             setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[0], phase, 0);
             setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[1], phase, 0);
         } else {
             sprintf(buf, "%strp_anm_run_lo", prefix);
-            D_main_bss_801399E8[0] = loadAssetIntoNewSlot("st_run", buf);
+            D_main_bss_801399E8[0] = loadAnimatedTextureFrames("st_run", buf);
             setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[0], 2.4f, 0);
             D_main_bss_801399E8[1] = 0xFFFF;
         }
@@ -409,11 +409,11 @@ s32 load_dat_file_assets(void) {
         prefix = "reb_stuff/";
         if (gGameSettings.unk23 != 0) {
             sprintf(buf, "%sr_pilot_anm", prefix);
-            D_main_bss_801399E8[2] = loadAssetIntoNewSlot("rp_run", buf);
+            D_main_bss_801399E8[2] = loadAnimatedTextureFrames("rp_run", buf);
             setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[2], 12.0f, 0);
         } else {
             sprintf(buf, "%sr_pilot_anm_lo", prefix);
-            D_main_bss_801399E8[2] = loadAssetIntoNewSlot("rp_run", buf);
+            D_main_bss_801399E8[2] = loadAnimatedTextureFrames("rp_run", buf);
             setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[2], 2.4f, 0);
         }
     }
@@ -421,11 +421,11 @@ s32 load_dat_file_assets(void) {
         prefix = "gnrc_stuff/";
         if (gGameSettings.unk23 != 0) {
             sprintf(buf, "%sciv_anm_run", prefix);
-            D_main_bss_801399E8[4] = loadAssetIntoNewSlot("civ_run", buf);
+            D_main_bss_801399E8[4] = loadAnimatedTextureFrames("civ_run", buf);
             setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[4], 12.0f, 0);
         } else {
             sprintf(buf, "%sciv_anm_run_lo", prefix);
-            D_main_bss_801399E8[4] = loadAssetIntoNewSlot("civ_run", buf);
+            D_main_bss_801399E8[4] = loadAnimatedTextureFrames("civ_run", buf);
             setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[4], 2.4f, 0);
         }
     }
@@ -433,11 +433,11 @@ s32 load_dat_file_assets(void) {
         prefix = "imp_stuff/";
         if (gGameSettings.unk23 != 0) {
             sprintf(buf, "%sblk_anm_run", prefix);
-            D_main_bss_801399E8[6] = loadAssetIntoNewSlot("ibu_run", buf);
+            D_main_bss_801399E8[6] = loadAnimatedTextureFrames("ibu_run", buf);
             setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[6], 12.0f, 0);
         } else {
             sprintf(buf, "%sblk_anm_run_lo", prefix);
-            D_main_bss_801399E8[6] = loadAssetIntoNewSlot("ibu_run", buf);
+            D_main_bss_801399E8[6] = loadAnimatedTextureFrames("ibu_run", buf);
             setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[6], 2.4f, 0);
         }
     }

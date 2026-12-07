@@ -47,7 +47,7 @@ applyCraftAnimAndDetailParams (246), transformCraftAnchorsAndApplySubFx (251), b
 - `initActorMotionParams`: the second parameter is really f32. transformCraftAnchorsAndApplySubFx passes 180.0f, and it only
   scheduled right when called through `((void (*)(void *, f32, s32, s32, f32))initActorMotionParams)`. npc_at_at.c and this
   file declare it `(void *, s32, s32, s32, f32)`.
-- `mat34CrossRowsAndCopyPos(void *, actor, f32)`: the third arg is f32 (1.0f is passed). actor->unk88 is f32.
+- `buildMat34FromFrame(void *, actor, f32)`: the third arg is f32 (1.0f is passed). actor->unk88 is f32.
 - `applyToObjectSubstructByFlag(void *, f32, f32, s32)`: the third arg must be f32 0.0 (an int 0 gets CSE'd into `move a3,a2`).
 - `gLevelDat` is used here as a pointer (`lw` then `->type0_ptrs`). include/dat.h has a struct type for it, and
   src/main/dat_file_loading.c declares it as a struct object, not a pointer. I declared it locally as a pointer to {count, ptrs}.
@@ -126,7 +126,7 @@ whole handler written in one go with typed structs about 25 minutes (compiled fi
 
 ### Structs (local to the file; all earlier functions still match on them)
 - `struct AttachActor` is now the whole train car context (`self->unk04`, not malloc'd): position/forward/up/velocity
-  rows `unk0[3]`, `unkC`, `unk18`, `unk24[3]`; mesh `unk30` (now `struct D_main_bss_801394E8_type *`; the
+  rows `unk0[3]`, `unkC`, `unk18`, `unk24[3]`; mesh `unk30` (now `struct MeshInstance *`; the
   `(u8 *)actor->unk30 + 0x28` in buildDebrisTransformStack is `actor->unk30->meshdef0[0].mtx`); radius `unk84`
   (was `s32`, is `f32`); path `struct CraftNpcCtx *unkA4` (local copy of the craft_npc_spawning struct start); slot ids
   `unkA8`-`unkAE`; `s8 unkB0` out-of-range counter; `unkB1` hatch destroyed; `unkB2` kind (0 tr_engine, 1 tr_defense,
@@ -157,7 +157,7 @@ whole handler written in one go with typed structs about 25 minutes (compiled fi
   inside `if (landed == 1) {... return 1;}`, message 5's effect position). A function-level `pos` pushed the
   inline chunk to 0x38 and the frame to 0xC8.
 - **The "r_tr_dst"/"tr_destro" strings sit before tickWalkerCraftWithLimbsAndDestruction's floats**, so the wreck-mesh
-  swap (release mesh, walkMeshdef0List, update the npc context's mesh, mat34CrossRowsAndCopyPos) is `static inline
+  swap (release mesh, instantiateHobObjectByName, update the npc context's mesh, buildMat34FromFrame) is `static inline
   trainCarSwapToWreckMesh` defined at the old INCLUDE_RODATA position. It needs one call per branch
   (`if (kind == 3 || kind == 4) unk30 = walk("r_tr_dst"); else unk30 = walk("tr_destro");`, cross-jumped): a
   ternary argument gives `lui v0` + `addiu a0,v0` and a reordered reload.
@@ -235,9 +235,9 @@ Left as-is:
   as one 0x30-byte block. A matrix view inside AttachActor would need an anonymous union (or renaming every
   `unk0/unkC/unk18/unk24` access); commented in the code.
 - Casts at calls into other files' functions (their prototypes use other structs): `(void *)ctx` / `actor` as a
-  Mat4x3 (composeEulerRotationXYZ, mat34CrossRowsAndCopyPos and orthonormalizeFrame via loose local prototypes,
-  addNpcToVisibilityBucket, advanceNpcOnCurvedPath, play3DSoundEvent*, updateActive3DAudioSource), `ctx->unk38` as
-  the various `Unk*` object views of npc_actor_helpers/object_context_pool etc., `(struct meshdef0_inner *)lookupHmtMaterialByName(...)`
+  Mat4x3 (setFrameFromEulerAngles, buildMat34FromFrame and orthonormalizeFrame via loose local prototypes,
+  submitMeshInstanceIfVisible, advanceNpcOnCurvedPath, play3DSoundEvent*, updateActive3DAudioSource), `ctx->unk38` as
+  the various `Unk*` object views of npc_actor_helpers/object_context_pool etc., `(struct meshdef0_inner *)findMeshInstanceNodeByName(...)`
   (returns `u8 *`) with `(s32 *)&ctx->unk60[i]` (its out-param is `s32 *`), `(struct MovingPoint *)ctx`,
   `(s32)pos` arguments, `(void *)applyCraftAnimAndDetailParams` for createAndInitObject.
 - `name = (char *)(tmpl->nameOffset + (s32)tmpl)` (self-relative name; integer add is load-bearing, commented).

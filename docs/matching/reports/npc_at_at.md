@@ -65,7 +65,7 @@ locals; not turned into a draft this pass.
 ## Depth pass (2026-11-30): giant npcAtAtUpdate
 
 **npcAtAtUpdate (1536 insns per check_func, 1592 in the queue; two jump tables) is a complete draft whose only
-difference is one `andi v0,v0,0xff` after `checkAndReturnByteFlagAsU8` (score 25: the extra word shifts every later
+difference is one `andi v0,v0,0xff` after `isMeshSphereVisible` (score 25: the extra word shifts every later
 branch offset).** `main/mesh_objects.h` declares that function `u8`; the target uses the full return register. With the
 declaration returning `s32` (tested only with a temporary local `#define ..._hdr`, which is not in the file) the
 function is `MATCH` and the file `OBJECT MATCH` with the draft enabled. So once the header says `s32`, the draft can be
@@ -140,7 +140,7 @@ typed structs and the whole handler in one go about 25 minutes (compiled first t
   ->unk16); return 1;`. Written out three times, cross-jumping keeps state 3's copy instead (the target keeps the one in
   state 5); `if (!(F8 <= 0)) return 1;` forms changed nothing.
 - Everything else came from the sibling idioms first time: `case 0: unkE6 = 1;` falling into case 1; the `== 1 ? :`
-  slot tables (the base address CSE'd into s0 and the constant 1 into s3); `ctx->unk30 = walkMeshdef0List(..)` then
+  slot tables (the base address CSE'd into s0 and the constant 1 into s3); `ctx->unk30 = instantiateHobObjectByName(..)` then
   `ctx->unk30->unk04 = ..` (store from v0, no `mesh` variable needed here); chained `m[3][0..2] = 0.0f`; `fabsfAsm` for
   the random start time; one `f32 (*m)[3]` for the camera and both part matrices; the integer-add name pointer; the
   template reloads for initActorAsType1; `datItemSetObjectiveBooleanCount` through a block-local `t`; the `unk88 == 0
@@ -148,12 +148,12 @@ typed structs and the whole handler in one go about 25 minutes (compiled first t
   `goto body` in message 5; message 9 cases written in the order 12, 13, 14, 8.
 
 ### For the orchestrator
-- `checkAndReturnByteFlagAsU8` (main/mesh_objects.h, u8) should return `s32`; then enable this draft (npc_at_st and npc_at_pt can
+- `isMeshSphereVisible` (main/mesh_objects.h, u8) should return `s32`; then enable this draft (npc_at_st and npc_at_pt can
   drop their `#define ..._hdr` workaround at the same time).
 - `spawnInheritedNpcVariantC` has no header prototype; its definition (main/npc_slots.c, still a draft) is `u16 (s16, s32,
   s32)`, but the caller loads `self->unk16` with `lhu` and passes a name and a vector: local prototype `u16 (u16, char
-  *, f32 *)`. `spawnNpcWithRandomRotation`, `spawnHeavyMechSubEffect`, `walkMeshdef0List`, `lookupHmtMaterialByName`,
-  `sampleTerrainAtNpcPosition`, `composeEulerRotationXYZ`, `parseModelAnimType2Entry`, `mat3x4Multiply`, `zmemcpy`,
+  *, f32 *)`. `spawnNpcWithRandomRotation`, `spawnHeavyMechSubEffect`, `instantiateHobObjectByName`, `findMeshInstanceNodeByName`,
+  `sampleTerrainAtNpcPosition`, `setFrameFromEulerAngles`, `applyModelAnimSlotToNodes`, `mat3x4Multiply`, `zmemcpy`,
   `rs_free` and `seekAllModelAnimChannelsInSlotToTime` use local prototypes as in npc_at_st.c.
 - Added includes: main/bss_80139020.h, mission_overlay/object_context_pool.h, main/dat_file_loading.h, mission_overlay/dat_event_triggers.h,
   mission_overlay/scripted_actor_effects.h, main/dat_npc_setup.h, mission_overlay/slot_action_dispatch.h, main/string_utils.h.
@@ -174,7 +174,7 @@ before the `unk00` store; a `one` local assigned at the very top for the three 1
 target's trunc temporary in $f16 (ours $f10) suggests a different register-allocation picture, not only scheduling.
 Not pursued further (it has been through two permuter passes).
 
-Orchestrator follow-up (2026-11-30): `checkAndReturnByteFlagAsU8` is no longer declared in `main/mesh_objects.h`; its callers
+Orchestrator follow-up (2026-11-30): `isMeshSphereVisible` is no longer declared in `main/mesh_objects.h`; its callers
 declare it returning `s32` with a comment (the u8 definition still matches). `npcAtAtUpdate` is enabled.
 
 ## Depth pass (2026-12-03): spawnAtAtFootstepDustBurst matched

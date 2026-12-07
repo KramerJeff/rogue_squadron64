@@ -31,9 +31,9 @@ the fork's byte offsets were mapped onto real fields. Changes from the fork:
 
 - The fork's `PsHud` (raw `u8 pad` + byte-offset fields) became a local `struct PauseScreenHud`, a view of the HUD
   object (`struct func_800C0084_type`) with hud.h's names where they agree. The mini-hob part uses `Mat4x3` for the
-  matrix at 0xC94 and the real `struct meshdef1` from `hob.h` at 0xCC4, so `clearStructPair2C30(mesh1)` needs no cast.
+  matrix at 0xC94 and the real `struct meshdef1` from `hob.h` at 0xCC4, so `resetMeshFrameStamp(mesh1)` needs no cast.
   Menu tables are `struct PauseMenuEntry { u16 flags; s16 action; s16 arg; }` (6 bytes).
-- The `__asm__` aliases for `D_mission_overlay_8010CA20` / `8010C9E0`, `setVec3At0x24`,
+- The `__asm__` aliases for `D_mission_overlay_8010CA20` / `8010C9E0`, `buildTranslationMat34`,
   `serializeSettingsToSaveAndPersist` and `applyVolumeSettingsToMixer` became the real names, from
   `mission_overlay/mission_flow.h`, `main/math_vec_trig.h` and `main/game_settings_save.h`. Also included: `main/display_list_builder.h`, `main/speech_playback.h`,
   `main/musyx_synth.h` (all with this tree's prototypes; no conflicts, no new warnings).
@@ -62,7 +62,7 @@ permuter runs (one useful hint). First full draft compiled at score 341; structu
 allocation/scheduling details to 0. `check_func.py` ends in `OBJECT MATCH`.
 
 What it is: the pause-menu layout pass. It builds one text element per menu entry in the HUD object's
-`menu_elements[16]` (0x264, stride 0x30), measures them with `measurePlayerSlotTextLayout`, word-wraps objective
+`menu_elements[16]` (0x264, stride 0x30), measures them with `layoutFontText`, word-wraps objective
 text at 28 columns, then centres the column, links the elements into the render context's UI list, builds the dim
 quad's matrix and spins the medal model. Arguments: a render context (`struct PauseRenderCtx`: +0 UI target with
 +8 list head / +0x14 height / +0x24 depth, +0xC and +0x10 mesh list heads) and the HUD object.
@@ -73,7 +73,7 @@ the back link, the reverse of hud.h's `prev`/`next` names), `PauseMedalObj` (mes
 `gSceneViewSlots.cam`), `PauseLight` (`D_mission_overlay_80109F24`, Vec3f at +0x70, past its 0x58 symbol size).
 `struct PauseScreenHud` gained 0x38 `barTexId`, 0x250 `medal`, 0x254 `medalModel`, the element / texture-id /
 xy arrays at 0x264 / 0x564 / 0x7C6, and typed `mini_meshdef0` links; `initOrUpdatePauseScreenDim` still matches.
-`measurePlayerSlotTextLayout` has no header; a local prototype matching its definition in `main/font_and_player_anim.c` is used.
+`layoutFontText` has no header; a local prototype matching its definition in `main/font_and_player_anim.c` is used.
 `D_main_bss_80130B15/16` stay splat-named externs (the first loop reads them by those names; the second loop reads
 `gMissionState.hiddenObjectiveFlags` through `&gMissionState`). The trailing `INCLUDE_RODATA` of
 `D_mission_overlay_800A6724` (1.3f, only used here) became a literal; its two garbage padding words
@@ -93,7 +93,7 @@ What decided it, in order of score:
   the hoisted `buf` (s3). A `do`/`while` gave `move v1, s3` (score 1).
 - Medal block: one f32 temporary per sine (`s1..s4`), sines taken before the products; the clamp
   `2 * dimFade` reuses `f1`; the flip flag is `n` (s6); `rot[1] + (n ? 0.0f : 180.0f)` (fold distributes it, as the
-  target needs); `composeRotationMatrixSlot1(mesh->mtx, ...)` rather than `m` puts `move a0, s0` in the beqz delay
+  target needs); `rotateMat34Y(mesh->mtx, ...)` rather than `m` puts `move a0, s0` in the beqz delay
   slot (permuter find); the light's `sinf` result goes through a block temporary (delay-slot placement of `lui s0`).
 - Highlight wobble: one block-local `f32 w` per colour channel (`r = r + w`), so the call precedes the byte load
   and the sum lands in f0.
@@ -118,7 +118,7 @@ lists, 5 starts the screen fade, 12 resets the lives display.
 Types: local `struct HudState` (the whole object: `texIds[0xC]`, `fontTexIds[0x10]`, `barTexIds[2]`, `elems[9]`
 at 0x3C, `countXy[2]`/`radarXy[4]`, `colors[9]` at 0x204, radar, fade, medal, `dimState`, `cockpit[7]` at 0xD84).
 `struct PauseMenuElem` and `PauseRenderTarget`/`PauseRenderCtx` moved above handleHUD (the target gained `width` at
-0x10); `struct UnkRenderTargetObject` too. Local prototypes for `findNamedEntryInCurrentObject`, `walkMeshdef0List`,
+0x10); `struct UnkRenderTargetObject` too. Local prototypes for `findNamedEntryInCurrentObject`, `instantiateHobObjectByName`,
 `findModelChildNodeByName`, `initializeRadar`, `renderRadarMinimap`, `loadSpriteSheetTextureFrames`, `sprintf`;
 `D_main_bss_80138D1C` is a local `struct HudCamState *` (mode at +4). New includes: main/main_heap, random_numbers, string_utils, asset_subchunk_loading,
 mesh_objects, craft_npc_spawning, mission_overlay/hud_targeting.

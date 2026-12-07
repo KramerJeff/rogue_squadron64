@@ -15,20 +15,20 @@ sampleModelAnimKeyframeVec3 (84), allocateModelAnimSlot (114).
   go through `key->times` again), `if (track->keys[j].count != 0) { key = &track->keys[j]; ...; lo = 1; hi = key->count; }`.
   Tried without luck: moving frame before or after track, s32 frame with an (s16) cast, a `u32 s = slot - 1` local,
   swapping the comparison operands, if/else instead of the goto, and reordering declarations (2.7.2 ignores that here).
-- parseModelAnimType2Entry (496): score 99, same length (496). The structure and stack layout are right
+- applyModelAnimSlotToNodes (496): score 99, same length (496). The structure and stack layout are right
   (m at sp10, qr sp40, qa sp50, qb sp60). What is left: float register allocation (D_main_8003DB24 should live in
   $f14/fa1 and be spilled around the calls, not in a callee-saved register; the px/py/pz callee-saved order differs),
   plus some scheduling in the inner-loop prologue (target computes j*8 early into a2). A permuter run may help.
 
 ## Local declarations added (all in model_animation.c)
 - The slot table at 0x8013A990 (stride 0x14) is referenced in asm through per-field symbols:
-  gActiveModelAnimSlots (+0 buffer), D_main_bss_8013A994 (+4 count), D_main_bss_8013A998 (+8 header),
-  D_main_bss_8013A99C (+0xC entries), D_main_bss_8013A9A0 (+0x10 active), D_main_bss_8013A9A1 (+0x11 owns-buffer).
+  gActiveModelAnimSlots (+0 buffer), gModelAnimSlotNodeCounts (+4 count), gModelAnimSlotHeaders (+8 header),
+  gModelAnimSlotChannels (+0xC entries), gModelAnimSlotActiveFlags (+0x10 active), gModelAnimSlotOwnsBuffer (+0x11 owns-buffer).
   check_func compares external relocations by symbol name, so each field needs its own "view" struct
   (UnkAnimSlotViewA994/A99C/A9A0/A9A1, each 0x14 bytes with the field at offset 0) and its own extern.
   The older C function setModelAnimSlotCycleDuration (its reference was built from C) still uses
-  D_main_bss_8013A998[].unk4 and the old isAnimSlotActiveInline. Those were left as they were because they match.
-  Every new function uses `isAnimSlotActive` (on D_main_bss_8013A9A0).
+  gModelAnimSlotHeaders[].unk4 and the old isAnimSlotActiveInline. Those were left as they were because they match.
+  Every new function uses `isAnimSlotActive` (on gModelAnimSlotActiveFlags).
 - Structs: UnkAnimKeyState {s32 key index; f32 frac}, UnkAnimSlotEntry {f32 phase; f32 duration; u8 flags; KeyState *},
   UnkAnimKey / UnkAnimKeyFull (0x1C: count, flags, s16 *times, s16 pos[][3], scl[][3], rot[][4], piv[][3]),
   UnkAnimTrack (0x10: keys, flags, s16 vec[3], u16 nkeys), UnkAnimHeader {count, tracks}, and UnkAnimFile*
@@ -65,7 +65,7 @@ in `do { } while (0)`; wrapping one store is not enough. It scored 0 in the perm
 
 ## Depth pass (2026-12-03)
 
-`parseModelAnimType2Entry` (496): **MATCH** (draft score 99). The file is now `OBJECT MATCH` with 16 functions in C;
+`applyModelAnimSlotToNodes` (496): **MATCH** (draft score 99). The file is now `OBJECT MATCH` with 16 functions in C;
 only the `fake_func_80083C28` pad is left in assembly.
 
 - Ported the build-check fork's shape (`~/rs64_work/build-check-fork/src/main/model_animation.c`), mapped to this tree's types

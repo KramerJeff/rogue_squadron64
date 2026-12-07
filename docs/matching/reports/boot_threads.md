@@ -61,7 +61,7 @@ File-level changes (all matched functions still match):
   unset when `cfg->unk00 != 0`; the same `D_47490` size symbol; the heap-end base is a different symbol from the
   `D_main_bss_8010D200` partition pointer (the target does not reuse s0; with one symbol gcc CSEs them, checked
   with the D_47490 experiment); and the `osCreateThread` stack top is a different symbol from
-  `D_main_8010DDA0` (target reloads it; it is the end of the 0x804-byte stack `D_main_bss_8010D59C`, which ends at
+  `D_main_8010DDA0` (target reloads it; it is the end of the 0x804-byte stack `gFieldScissorCmdCount`, which ends at
   0x8010DDA0).
 
 Needs outside the file:
@@ -69,7 +69,7 @@ Needs outside the file:
   size; `rs_main` uses it and `D_238C2` the same way), so the asm references `%hi/%lo(D_47490)`; then
   `runVideoFrameTick` matches with the change above.
 - `thread3_video_handle` additionally needs separate symbols for the heap-end base (vs `D_main_bss_8010D200`) and
-  for the video stack top (`D_main_bss_8010D59C + 0x804` instead of `D_main_8010DDA0`, a `reloc_addrs.txt` entry),
+  for the video stack top (`gFieldScissorCmdCount + 0x804` instead of `D_main_8010DDA0`, a `reloc_addrs.txt` entry),
   and the owner's call on the uninitialised reads.
 - `include/game_config.h`: `struct game_config_0x10` is 10 bytes, `{u16 unk0, unk2, unk4, unk6; u8 unk8, unk9;}`
   (byte read at +8, struct copy of 10 bytes), not six u16s; with that fixed this file could use `struct
@@ -121,5 +121,5 @@ Needs outside the file (then enable both drafts; each should match at once):
 Both drafts enabled and matching. `rs_main`: `D_238C2` un-ignored and defined in `provisional.ld` as planned.
 `thread3_video_handle`: a new `D_main_bss_8010D5A0` symbol got no `dlabel` (splat labels a bss address only when
 something references it directly, even with a size on the counter before it), so the stack top is written as the
-enclosing `D_main_bss_8010D59C` + 0x4 + 0x800 (commented integer address arithmetic, `PRE_NMI_STACK_TOP`), with reloc
-lines `D_main_bss_8010D59C addend:+0x804` at rom 0x1CDC/0x1CE0. File all C.
+enclosing `gFieldScissorCmdCount` + 0x4 + 0x800 (commented integer address arithmetic, `PRE_NMI_STACK_TOP`), with reloc
+lines `gFieldScissorCmdCount addend:+0x804` at rom 0x1CDC/0x1CE0. File all C.

@@ -53,7 +53,7 @@ struct D_main_bss_80138268_view {
     void *unk74;
     u8 pad78[0x5D0 - 0x78];
 };
-#define VIEW_80138268 ((struct D_main_bss_80138268_view *)D_main_bss_80138268)
+#define VIEW_80138268 ((struct D_main_bss_80138268_view *)gPlayerViewCameras)
 
 extern u8 D_main_bss_80130B62;
 extern u16 D_main_bss_80130BA2;
@@ -100,8 +100,8 @@ void func_mission_overlay_800FA250(void) {
     initNpcSlotList();
     allocNpcContextArrays();
     allocAllInitialNpcSlots();
-    initNpcBookkeepingTables();
-    setMissionLevelInitByte(1);
+    initMeshObjectTables();
+    setFogEnabled(1);
     allocAnimationPhasePool(0x10);
     resetTextureAnimSlots();
     loadSndFiles();
@@ -145,7 +145,7 @@ void func_mission_overlay_800FA250(void) {
     D_main_bss_80138927 = 0;
     D_main_bss_80138924 = 0;
     D_main_bss_80138D10 = 0;
-    D_main_bss_8013889C = 0;
+    gFrameCounter = 0;
     rs_memset((u8 *)gObjectiveCounts, 0, 0x200);
     rs_memset(gObjectiveBooleans, 0, 0x80);
     initPlayerStructs();
@@ -160,7 +160,7 @@ void func_mission_overlay_800FA250(void) {
         }
     }
     resetSceneNodeShakeStateArray();
-    initPlayerVehicleStateTables();
+    initSceneViewSlots();
     for (i = 0; i < 1; i++) {
         struct SceneViewSlot *c = &gSceneViewSlots[i];
         if (c->active != 0) {
@@ -219,12 +219,12 @@ struct MissionTickEntry {
     s32 (*fn)(u8, f32);
 };
 
-extern s32 D_main_bss_80138260;
+extern s32 gUseActiveViewSlot;
 extern struct MissionTickEntry D_mission_overlay_8010B350[];
 struct meshdef1;
 s32 pollControllerInputs(void);
 void tickVoiceSubtitleDisplay(f32);
-void updateMultiNodeAudioListeners(void);
+void handleCameraViewButtons(void);
 f32 getDemoRecordedTimestep(f32);
 void tickPlayerHudIndicators(f32);
 void func_mission_overlay_800BF408(s32);
@@ -334,15 +334,15 @@ void func_mission_overlay_800FA6A4(void) {
         tickSpeechSubsystem(dt);
         tickVoiceSubtitleDisplay(dt);
         slotDispatcherIter(gNpcCategoryHeads[11], 3, &dtArg);
-        updateMultiNodeAudioListeners();
-        refreshAllSceneNodeInverseTransforms(dt);
+        handleCameraViewButtons();
+        updateCamerasAndViewMatrices(dt);
         updateAudioListenerVelocity(dt);
         startLevelBackgroundMusic(dt);
         lookupActivePlayerCraftGridCell();
         D_main_bss_80138D10++;
         waitForPrevFrameDone();
         frameStartReset();
-        clearSceneNodeMotionFields();
+        clearSceneViewLists();
         for (i = 0; i < 1; i++) {
             cam = &gSceneViewSlots[i];
             if (cam->active != 0) {
@@ -354,23 +354,23 @@ void func_mission_overlay_800FA6A4(void) {
                 args.ptrs[5] = &cam->layers[4];
                 cam->layers[4] = NULL;
                 cam->bufCursor = cam->buf;
-                extractOrthonormalFrameFromStruct(args.frame, cam->camera->unk28.m);
+                extractFrameFromMat34(args.frame, cam->camera->mtx.m);
                 cam->mesh.unknown_meshdef0_pointer1 = NULL;
                 cam->mesh.unknown_meshdef0_pointer0 = NULL;
                 cam->mesh.prev_meshdef0_pointer = NULL;
                 cam->mesh.next_meshdef0_pointer = NULL;
                 cam->mesh.two_floats[0] = 0.0f;
                 cam->mesh.meshdef1_pointer = &cam->meshdef1;
-                setVec3At0x24(cam->mesh.mtx, args.frame[0], args.frame[1], args.frame[2]);
-                cam->meshdef1.unk08 = 0;
+                buildTranslationMat34(cam->mesh.mtx, args.frame[0], args.frame[1], args.frame[2]);
+                cam->meshdef1.sourceMesh = 0;
                 cam->meshdef1.prev_meshdef1_pointer = NULL;
                 cam->meshdef1.next_meshdef1_pointer = NULL;
-                cam->meshdef1.unk0C = 0x49000000; /* 524288.0f */
+                cam->meshdef1.flags = 0x49000000; /* 524288.0f */
                 cam->meshdef1.unk10 = 0;
                 cam->meshdef1.vertex_counts[1] = 0;
                 cam->meshdef1.vertex_counts[0] = 0;
                 cam->meshdef1.facegroup_pointer = NULL;
-                clearStructPair2C30(&cam->meshdef1);
+                resetMeshFrameStamp(&cam->meshdef1);
                 args.meshPair = &cam->meshdef1;
                 slotDispatcherIter(gNpcCategoryHeads[3], 4, &args);
                 slotDispatcherIter(gNpcCategoryHeads[4], 4, &args);
@@ -384,7 +384,7 @@ void func_mission_overlay_800FA6A4(void) {
                 slotDispatcherIter(gNpcCategoryHeads[10], 4, &args);
                 slotDispatcherIter(gNpcCategoryHeads[26], 4, &args);
                 slotDispatcherIter(gNpcCategoryHeads[11], 4, &args);
-                if (D_main_bss_80138260 == 1 && D_main_bss_80130BA2 != 0xFFFF) {
+                if (gUseActiveViewSlot == 1 && D_main_bss_80130BA2 != 0xFFFF) {
                     slotDispatcherIter(D_main_bss_80130BA2, 4, &args);
                 }
                 linkHudNodeAndComputeScreenPos((struct subtitle_owner *)&cam->cam);
@@ -398,12 +398,12 @@ void func_mission_overlay_800FA6A4(void) {
             }
         }
         if (!(gMissionFlags & 1)) {
-            tickWrappingTimerAccumulatorList(dt);
+            tickAnimatedTextures(dt);
             tickTextureAnimSlots(dt);
         }
         loadGridCellTilesByDistance(dt);
         if (D_mission_overlay_8010C9E8 > 0) {
-            setFrameLevelStateBytes(0, 0, 0);
+            setClearColor(0, 0, 0);
             for (i = 0; i < 1; i++) {
                 cam = &gSceneViewSlots[i];
                 if (cam->active != 0) {
@@ -413,8 +413,8 @@ void func_mission_overlay_800FA6A4(void) {
                     cam->layers[3] = NULL;
                     cam->layers[4] = NULL;
                     cam->bufCursor = cam->buf;
-                    setActiveRenderListPtr(NULL);
-                    setRenderStateFlagByteOne(1);
+                    setClearRectList(NULL);
+                    setClearEnabled(1);
                     cam->cam.scene = NULL;
                     cam->cam.earlyList = NULL;
                     cam->cam.lateList = NULL;
@@ -423,10 +423,10 @@ void func_mission_overlay_800FA6A4(void) {
             }
             D_mission_overlay_8010C9E8--;
         } else {
-            setFrameLevelStateBytes(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b);
-            refreshEffectObjectCamerasAndState();
+            setClearColor(D_main_bss_80136E18.r, D_main_bss_80136E18.g, D_main_bss_80136E18.b);
+            renderSceneViewSlots();
         }
-        D_main_bss_8013889C++;
+        gFrameCounter++;
         drawFrameProfilerBars();
         submitGfxFrame();
         } while (!(gMissionFlags & 0x40));
@@ -477,7 +477,7 @@ void resetSecondaryWeaponCount(void);
 s32 beginMissionEndTransition(void) {
     s32 i;
 
-    if (countDisplayListChunks() < 15000) {
+    if (countFreeDLChunkBytes() < 15000) {
         return 0;
     }
     if (D_mission_overlay_8010CA20 != 0) {
@@ -578,7 +578,7 @@ struct D_main_bss_80138D20_view {
     f32 unk20;
 };
 
-extern s32 D_main_8009EBC0;
+extern s32 gCableCamItemName;
 extern struct D_main_bss_80138D20_view D_main_bss_80138D20;
 extern f32 D_mission_overlay_8010BFDC; // defined f32 in hud_and_pause_menu.c
 extern s32 D_mission_overlay_8010C9E8;
@@ -597,12 +597,12 @@ s32 setupMissionTransitionScreenOverlay(void) {
     if (D_mission_overlay_8010CA20 != 7 && D_mission_overlay_8010CA20 != 0) {
         return 0;
     }
-    if ((s32)D_main_8009EC10 != D_main_8009EBC0) {
+    if ((s32)D_main_8009EC10 != gCableCamItemName) {
         *(struct Vec3Copy *)D_main_bss_801375F8 = *(struct Vec3Copy *)((u8 *)getLevelDatItemByName(D_main_8009EC10) + 0x10);
         gMissionFlags |= 8;
         lookupActivePlayerCraftGridCell();
     }
-    initEffectObjectFromLevelData(0, D_main_8009EC10);
+    startLevelDatCamera(0, D_main_8009EC10);
     view = &D_main_bss_80138D20;
     setGridLayerScrollX(1.3176471f);
     view->unk20 = 49.330357f;
@@ -652,7 +652,7 @@ s32 tickMissionTransitionAndTeardown(void) {
     resetTransientPlayerStateFlags();
     despawnCraftAnimationSlotNpcs(0);
     loadPlayerStartPosition(&gPlayers[0].inner, gPlayers[0].inner.frame.v.pos);
-    deactivateEffectObject(0);
+    resetPlayerViewCamerasForCraft(0);
     view = &D_main_bss_80138D20;
     setGridLayerScrollX(1.0f);
     view->unk14 = getBootConfigField14();

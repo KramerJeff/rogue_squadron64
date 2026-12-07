@@ -97,7 +97,7 @@ struct UnkModelViewerSndCfg {
 };
 
 struct UnkModelViewerCraft {
-    struct D_main_bss_801394E8_type *unk00;
+    struct MeshInstance *unk00;
     f32 unk04;
     u8 unk08[0x44]; /* 3D audio source node */
     u8 unk4C;
@@ -125,7 +125,7 @@ struct UnkModelViewerDatXform {
 
 struct UnkModelViewerModel {
     char *unk00;
-    struct D_main_bss_801394E8_type *unk04;
+    struct MeshInstance *unk04;
     struct UnkModelViewerDatXform *unk08;
     struct Struct3f pos;   /* 0x0C */
     struct Struct3f rot;   /* 0x18 */
@@ -150,7 +150,7 @@ void releaseMeshLinkedList(struct UnkMeshListOwner *arg0);
 void freeModelViewerMeshChain(struct UnkModelViewer *arg0);
 void releaseModelViewerModelAssets(u8 arg0);
 
-void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
+void placeOnSplineWithOrientation(void *, void *, void *, void *, f32, f32, f32);
 f32 advanceWrappingPhaseAccumulator(void);
 void allocAnimationPhasePool(s32);
 u16 load_full_header_image(char *);
@@ -219,7 +219,7 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
     time = 0.0f;
     timer = 0.0f;
     fade = 0.0f;
-    initNpcBookkeepingTables();
+    initMeshObjectTables();
     load_hmt_and_hob("frontend/starwars/starwars", NULL, 0, 0);
     selectPostCrawlCraft(craft);
     loadModelViewerModels(craft);
@@ -240,16 +240,16 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
         setModelViewerObjectTransform(spin);
         updateModelViewerAudioSource(dt, spin, craft);
         VIEW_PUSH(D_menu_overlay_800D00B0[0].unk04->meshdef0);
-        setRenderStateFlagByteOne(1);
+        setClearEnabled(1);
         setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800D0370);
         initRenderStateArrays();
         D_menu_overlay_800D0370.head = NULL;
         D_menu_overlay_800D0370.unk08 = (s32)rebuildActiveDisplayObjectList(D_menu_overlay_800D0364);
         switch (state) {
         case 0:
-            setVec3At0x24(page.mtx, 0.6f, logoY, 4.2f);
-            composeRotationMatrixSlot0(page.mtx, -72.0f);
-            addVec3At0x24(page.mtx, 0.0f, -0.12f, 0.0f);
+            buildTranslationMat34(page.mtx, 0.6f, logoY, 4.2f);
+            rotateMat34X(page.mtx, -72.0f);
+            translateMat34(page.mtx, 0.0f, -0.12f, 0.0f);
             VIEW_PUSH(&page);
             state = 1;
             /* fallthrough */
@@ -276,9 +276,9 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
                 }
             }
         scroll:
-            setVec3At0x24(page.mtx, 0.2f, logoY, 4.2f);
-            composeRotationMatrixSlot0(page.mtx, -72.0f);
-            addVec3At0x24(page.mtx, 0.0f, -0.12f, 0.0f);
+            buildTranslationMat34(page.mtx, 0.2f, logoY, 4.2f);
+            rotateMat34X(page.mtx, -72.0f);
+            translateMat34(page.mtx, 0.0f, -0.12f, 0.0f);
             VIEW_PUSH(&page);
             break;
         case 3:
@@ -323,18 +323,18 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
                     r = t;
                 }
                 t = r;
-                initVec4TripletFromArgs(mtx, 0.0125f, 0.0125f, 0.0125f);
-                buildPositionAndCallTransformHelper(gPostIntroCrawlCraft[i].unk74, &gPostIntroCrawlCraft[i].unk80,
+                buildScaleMat34(mtx, 0.0125f, 0.0125f, 0.0125f);
+                placeOnSplineWithOrientation(gPostIntroCrawlCraft[i].unk74, &gPostIntroCrawlCraft[i].unk80,
                                                     &gPostIntroCrawlCraft[i].unk50, gPostIntroCrawlCraft[i].unk5C,
                                                     4.0f, 0.0125f, t);
-                composeRotationMatrixSlot2(mtx, gPostIntroCrawlCraft[i].unk5C[2]);
-                composeRotationMatrixSlot0(mtx, gPostIntroCrawlCraft[i].unk5C[0]);
-                composeRotationMatrixSlot1(mtx, gPostIntroCrawlCraft[i].unk5C[1]);
+                rotateMat34Z(mtx, gPostIntroCrawlCraft[i].unk5C[2]);
+                rotateMat34X(mtx, gPostIntroCrawlCraft[i].unk5C[0]);
+                rotateMat34Y(mtx, gPostIntroCrawlCraft[i].unk5C[1]);
                 gPostIntroCrawlCraft[i].unk50.x += 0.625f;
                 gPostIntroCrawlCraft[i].unk50.y += 1.375f;
-                addVec3At0x24(mtx, gPostIntroCrawlCraft[i].unk50.x, gPostIntroCrawlCraft[i].unk50.y,
+                translateMat34(mtx, gPostIntroCrawlCraft[i].unk50.x, gPostIntroCrawlCraft[i].unk50.y,
                               gPostIntroCrawlCraft[i].unk50.z);
-                addNpcToVisibilityBucket((struct UnkRenderCtx *)&D_menu_overlay_800D0370, gPostIntroCrawlCraft[i].unk00,
+                submitMeshInstanceIfVisible((struct UnkRenderCtx *)&D_menu_overlay_800D0370, gPostIntroCrawlCraft[i].unk00,
                                          (f32 *)&gPostIntroCrawlCraft[i].unk50,
                                          gPostIntroCrawlCraft[i].unk00->object_entry->afloat_list[2] * 0.0125f);
                 vec[0] = 0.0f;
@@ -347,23 +347,23 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
         if (showLogo == 1) {
             D_menu_overlay_800D00B0[showLogo].pos.z = logoZ;
             lmtx = D_menu_overlay_800D00B0[1].unk04->meshdef0[0].mtx;
-            initVec4TripletFromArgs(lmtx, D_menu_overlay_800D00B0[showLogo].scale.x * 0.2f, D_menu_overlay_800D00B0[showLogo].scale.y * 0.2f, D_menu_overlay_800D00B0[showLogo].scale.z * 0.2f);
-            composeRotationMatrixSlot0(lmtx, D_menu_overlay_800D00B0[showLogo].rot.x);
-            composeRotationMatrixSlot1(lmtx, D_menu_overlay_800D00B0[showLogo].rot.y);
-            composeRotationMatrixSlot2(lmtx, D_menu_overlay_800D00B0[showLogo].rot.z);
-            addVec3At0x24(lmtx, D_menu_overlay_800D00B0[showLogo].pos.x, D_menu_overlay_800D00B0[showLogo].pos.y, D_menu_overlay_800D00B0[showLogo].pos.z * 0.2f);
+            buildScaleMat34(lmtx, D_menu_overlay_800D00B0[showLogo].scale.x * 0.2f, D_menu_overlay_800D00B0[showLogo].scale.y * 0.2f, D_menu_overlay_800D00B0[showLogo].scale.z * 0.2f);
+            rotateMat34X(lmtx, D_menu_overlay_800D00B0[showLogo].rot.x);
+            rotateMat34Y(lmtx, D_menu_overlay_800D00B0[showLogo].rot.y);
+            rotateMat34Z(lmtx, D_menu_overlay_800D00B0[showLogo].rot.z);
+            translateMat34(lmtx, D_menu_overlay_800D00B0[showLogo].pos.x, D_menu_overlay_800D00B0[showLogo].pos.y, D_menu_overlay_800D00B0[showLogo].pos.z * 0.2f);
             VIEW_PUSH(D_menu_overlay_800D00B0[1].unk04->meshdef0);
         } else {
             if (++counter == 4) {
-                releaseMeshAsset(D_menu_overlay_800D00B0[1].unk04);
+                releaseMeshInstance(D_menu_overlay_800D00B0[1].unk04);
                 D_menu_overlay_800D00B0[1].unk04 = NULL;
             }
             if (counter == 8) {
                 setLookupEntryField5ByKey(D_menu_overlay_800D0360, getStructField0xC(textElem), 1);
             }
         }
-        setViewStateBytesAndFadeScale(0, 0, 0, fogNear, fogScale);
-        setRenderStateFlagByteOne(0);
+        setFogParams(0, 0, 0, fogNear, fogScale);
+        setClearEnabled(0);
         setupCameraMatrices((struct CameraSetup *)&D_menu_overlay_800D0370);
         drawFrameProfilerBars();
         submitGfxFrame();
@@ -408,11 +408,11 @@ void initModelViewer(void) {
     D_menu_overlay_800D0370.unk24 = 0.1171875f;
     D_menu_overlay_800D0370.unk28 = 78.125f;
     selectRenderPresetByIndex(0);
-    setViewStateTripletBytes(0, 0, 0);
-    setMissionLevelInitByte(1);
+    setFogColor(0, 0, 0);
+    setFogEnabled(1);
     D_menu_overlay_800D0360 = allocateSlotTable(8);
     D_menu_overlay_800D0364 = allocateSlotTable(8);
-    loadCharTextureSet((u32)D_menu_overlay_800D0360, 3, 1, 0x10);
+    loadFont((u32)D_menu_overlay_800D0360, 3, 1, 0x10);
     D_menu_overlay_800D03CC = loadDatFile("frontend/starwars");
 }
 
@@ -506,7 +506,7 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
     retry:
         mesh->verts = NULL;
         rs_memset((u8 *)mesh, 0, sizeof(struct meshdef1));
-        mesh->m.unk0C = 0x60009;
+        mesh->m.flags = 0x60009;
         nspaces = 0;
         nverts = 0;
         vbytes = 0;
@@ -532,14 +532,14 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
                     zmemcpy(buf, (u8 *)work.verts, vbytes);
                 }
                 mesh->m.vertex_counts[0] = nverts;
-                clearStructPair2C30(&mesh->m);
+                resetMeshFrameStamp(&mesh->m);
                 // TODO(revisit): dead clamp, see the i = 0 above.
                 if (i > nverts) {
                     i = nverts;
                 }
                 if (nverts != 0) {
                     w = ((f32(*)[3])(vbytes + (s32)mesh->verts))[-4][0] +
-                        findCharEntryByteByKey(3, 0) * 0.015625f * sx;
+                        getGlyphWidth(3, 0) * 0.015625f * sx;
                     if (centered) {
                         gap = (8.7f - w) * 0.5f;
                         for (i = 0; i < nverts; i++) {
@@ -594,8 +594,8 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
                 break;
             default:
                 yellow = (struct rgba *)introCrawlYellowColor;
-                alt = findCharEntryAltValueByKey(3, c);
-                tex = findCharEntryValueByKey(3, c);
+                alt = getGlyphTextureIdA(3, c);
+                tex = getGlyphTextureIdS(3, c);
                 if (alt != 0xFFFF) {
                     tex = alt;
                 }
@@ -639,13 +639,13 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
                 vbytes += 0x30;
                 nverts += 4;
                 face++;
-                x += findCharEntryByteByKey(3, c) * 0.015625f * sx;
+                x += getGlyphWidth(3, c) * 0.015625f * sx;
                 break;
             }
         }
     } while (c != '\0');
     page->two_floats[0] = 0.0f;
-    clearVec4QuadStruct(page->mtx);
+    setMat34Identity(page->mtx);
     return y;
 }
 
@@ -653,8 +653,8 @@ f32 buildModelViewerTextPage(u8 textIdx, struct meshdef0_inner *page) {
 
 /* Same body as setModelViewerObjectTransform below, which is defined too late to be inlined here. */
 static inline f32 *setModelViewerObjectTransformInline(f32 y) {
-    initVec4TripletFromArgs(D_menu_overlay_800CFFB0, 0.625f, 0.625f, 1.0f);
-    addVec3At0x24(D_menu_overlay_800CFFB0, 0.0f, y, 0.0f);
+    buildScaleMat34(D_menu_overlay_800CFFB0, 0.625f, 0.625f, 1.0f);
+    translateMat34(D_menu_overlay_800CFFB0, 0.0f, y, 0.0f);
     mat3x3InverseInto(D_menu_overlay_800D039C, D_menu_overlay_800CFFB0);
     return &D_menu_overlay_800CFFB0[0][0];
 }
@@ -806,7 +806,7 @@ void loadModelViewerModels(u8 craft) {
     D_menu_overlay_800D00B0[1].unk00 = "-starwars_logo";
     for (i = 0; i < 2; i++) {
         m = &D_menu_overlay_800D00B0[i];
-        m->unk04 = walkMeshdef0List((u8 *)extractTextBeforeFmtChar(m->unk00));
+        m->unk04 = instantiateHobObjectByName((u8 *)extractTextBeforeFmtChar(m->unk00));
         if (i == 1) {
             color[0] = introCrawlYellowColor[0] * 0.00390625f;
             color[1] = introCrawlYellowColor[1] * 0.00390625f;
@@ -821,14 +821,14 @@ void loadModelViewerModels(u8 craft) {
         m->rot = x->rot;
         m->scale = x->scale;
         mtx = m->unk04->meshdef0[0].mtx;
-        initVec4TripletFromArgs(mtx, m->scale.x, m->scale.y, m->scale.z);
-        composeRotationMatrixSlot0(mtx, m->rot.x);
-        composeRotationMatrixSlot1(mtx, m->rot.y);
-        composeRotationMatrixSlot2(mtx, m->rot.z);
-        addVec3At0x24(mtx, m->pos.x, m->pos.y, m->pos.z);
+        buildScaleMat34(mtx, m->scale.x, m->scale.y, m->scale.z);
+        rotateMat34X(mtx, m->rot.x);
+        rotateMat34Y(mtx, m->rot.y);
+        rotateMat34Z(mtx, m->rot.z);
+        translateMat34(mtx, m->pos.x, m->pos.y, m->pos.z);
     }
-    applyFlagsToMeshTreeOrList((struct UnkMeshTree *)D_menu_overlay_800D00B0[0].unk04, NULL, 0x60000, 0);
-    applyFlagsToMeshTreeOrList((struct UnkMeshTree *)D_menu_overlay_800D00B0[1].unk04, NULL, 0x60000, 0);
+    setMeshInstanceFlags((struct UnkMeshTree *)D_menu_overlay_800D00B0[0].unk04, NULL, 0x60000, 0);
+    setMeshInstanceFlags((struct UnkMeshTree *)D_menu_overlay_800D00B0[1].unk04, NULL, 0x60000, 0);
     for (i = 0; i < 4; i++) {
         if (gPostIntroCrawlHobFiles[craft][i] == NULL) {
             break;
@@ -836,8 +836,8 @@ void loadModelViewerModels(u8 craft) {
         load_hmt_and_hob(gPostIntroCrawlHobFiles[craft][i], NULL, 1, 0x10000);
     }
     for (i = 0; i < gPostIntroCrawlNumCraft[craft]; i++) {
-        gPostIntroCrawlCraft[i].unk00 = walkMeshdef0List((u8 *)gPostIntroCrawlCraftObjectNames[craft][i]);
-        gPostIntroCrawlCraft[i].unk00->unk04 = (void *)D_menu_overlay_800CD4FC;
+        gPostIntroCrawlCraft[i].unk00 = instantiateHobObjectByName((u8 *)gPostIntroCrawlCraftObjectNames[craft][i]);
+        gPostIntroCrawlCraft[i].unk00->lodDistances = (void *)D_menu_overlay_800CD4FC;
         gPostIntroCrawlCraft[i].unk04 = i * -0.05f;
         gPostIntroCrawlCraft[i].unk8C = allocAndSetupModelInstance(gPostIntroCrawlCraft[i].unk00);
         sprintf(name, "route_%d", i % 3);
@@ -924,7 +924,7 @@ void rs_free(void *);
 
 void shutdownModelViewer(void) {
     rs_free(D_menu_overlay_800D03CC);
-    resetPlayerSlotChannelTransform(3);
+    clearFontGlyphTables(3);
     rs_free(D_menu_overlay_800D0364);
     rs_free(D_menu_overlay_800D0360);
 }
@@ -975,17 +975,17 @@ void releaseModelViewerModelAssets(u8 arg0) {
 
     for (i = 0; i < 2; i++) {
         if (D_menu_overlay_800D00B0[i].unk04 != NULL) {
-            releaseMeshAsset(D_menu_overlay_800D00B0[i].unk04);
+            releaseMeshInstance(D_menu_overlay_800D00B0[i].unk04);
         }
     }
     for (i = 0; i < gPostIntroCrawlNumCraft[arg0]; i++) {
-        releaseMeshAsset(gPostIntroCrawlCraft[i].unk00);
+        releaseMeshInstance(gPostIntroCrawlCraft[i].unk00);
     }
 }
 
 Mat4x3 *setModelViewerObjectTransform(f32 arg0) {
-    initVec4TripletFromArgs(D_menu_overlay_800CFFB0, 0.625f, 0.625f, 1.0f);
-    addVec3At0x24(D_menu_overlay_800CFFB0, 0.0f, arg0, 0.0f);
+    buildScaleMat34(D_menu_overlay_800CFFB0, 0.625f, 0.625f, 1.0f);
+    translateMat34(D_menu_overlay_800CFFB0, 0.0f, arg0, 0.0f);
     mat3x3InverseInto(D_menu_overlay_800D039C, D_menu_overlay_800CFFB0);
     return D_menu_overlay_800CFFB0;
 }

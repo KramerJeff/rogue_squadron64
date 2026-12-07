@@ -10,7 +10,7 @@ Compiler: the default gcc 2.8.1 -O2. `--try-compilers` on the score-16 draft: ev
 
 What the function does: it moves the craft by `velocity * dt` in up to five steps. Each step copies the craft's
 0x30-byte frame (`posX` to `unk030`) into `probes[0]` and fills `probes[1..5]` from the mesh's `zt`/`zb`/`zl`/`zr`/`zf`
-hardpoints (`lookupHmtTextureByName`; the name table `D_mission_overlay_8010B4F0` is in this file's `.data`, still
+hardpoints (`computeAttachPointTransform`; the name table `D_mission_overlay_8010B4F0` is in this file's `.data`, still
 assembly, and points at the five string `INCLUDE_RODATA` lines, which therefore stay). It probes each point against
 the NPCs of the slot chains in `D_mission_overlay_8010B4EC` and then the terrain, keeps the nearest hit (by
 `SegmentSphereHit.t`) and turns away from it by `idx` (yaw for 3/4, pitch for 1/2, a slide/snap test on the surface

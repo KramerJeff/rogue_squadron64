@@ -41,9 +41,9 @@ void mainGameLoop(s32 *arg0) {
     s32 m800;
 
     gMainLoopWorkerId = *arg0;
-    setProfilerBarGate(0);
+    setProfilerBarsEnabled(0);
     bindControllerStatusBuffer(1, gPolledControllerPads);
-    initAllPlayerSlots();
+    initFonts();
     setRngSeed(1);
     loadOverlay(1);
     runIdleFramesAndLoadSaveData();

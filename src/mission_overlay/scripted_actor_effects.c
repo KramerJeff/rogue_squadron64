@@ -397,7 +397,7 @@ void computeRandomizedOrientationFrame(void *arg0, struct UnkOrientState *s, str
         normalize_vector(p.v);
         normalize_vector(delta.v);
         vec3Cross(axis.v, delta.v, m->fwd.v);
-        ang = constMinusSinfApprox(vec3Dot(p.v, m->fwd.v)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(p.v, m->fwd.v)) * 57.29578f;
         ang *= s->unk48 * 0.25f;
         quatFromAxisAngle(q2.v, axis.v, -ang);
         if (s->unkCC < ang) {
@@ -742,7 +742,7 @@ struct UnkType1LevelDat {
     struct UnkEffectCmd **cmds;
 };
 
-void buildPositionAndCallTransformHelper(void *, void *, void *, void *, f32, f32, f32);
+void placeOnSplineWithOrientation(void *, void *, void *, void *, f32, f32, f32);
 f32 sinf(f32);
 
 s32 executeActorType1Effect(struct UnkType1Actor *arg0, f32 dt) {
@@ -841,13 +841,13 @@ s32 executeActorType1Effect(struct UnkType1Actor *arg0, f32 dt) {
         }
     }
 anim:
-    buildPositionAndCallTransformHelper(s, s->unk24->unk10, &s->unkD0, &s->unk0C, s->unk44, 1.0f, s->unk30);
+    placeOnSplineWithOrientation(s, s->unk24->unk10, &s->unkD0, &s->unk0C, s->unk44, 1.0f, s->unk30);
     m->vel.v[0] = (s->unkD0.v[0] - prev.v[0]) / dt;
     m->vel.v[1] = (s->unkD0.v[1] - prev.v[1]) / dt;
     m->vel.v[2] = (s->unkD0.v[2] - prev.v[2]) / dt;
-    buildRotationMatrixSlot2(rm, s->unk14);
-    composeRotationMatrixSlot0(rm, s->unk0C);
-    composeRotationMatrixSlot1(rm, s->unk10);
+    buildRotationMatrixZ(rm, s->unk14);
+    rotateMat34X(rm, s->unk0C);
+    rotateMat34Y(rm, s->unk10);
     m->up.v[0] = rm[0][1];
     m->up.v[1] = rm[1][1];
     m->up.v[2] = rm[2][1];
@@ -864,7 +864,7 @@ anim:
         normalize_vector(c2);
         vec3Cross(up.v, c1, c2);
         normalize_vector(up.v);
-        quatFromAxisAngle(q, c1, sinfApprox(vec3Dot(m->fwd.v, up.v)) * 57.29578f);
+        quatFromAxisAngle(q, c1, asinfApprox(vec3Dot(m->fwd.v, up.v)) * 57.29578f);
         rotateVec3ByQuat(q, m->up.v, up.v);
         m->up = up;
         rotateVec3ByQuat(q, m->fwd.v, up.v);
@@ -952,9 +952,9 @@ anim:
         ax = w;
         vec3Cross(ax, m->up.v, m->fwd.v);
         if (s->unk24->unk50 == 0) {
-            quatFromAxisAngle(q, ax, constMinusSinfApprox(cosf(s->unkF8 * 3.1415927f)) * 57.29578f * 0.5f);
+            quatFromAxisAngle(q, ax, acosfApprox(cosf(s->unkF8 * 3.1415927f)) * 57.29578f * 0.5f);
         } else {
-            quatFromAxisAngle(q, ax, -constMinusSinfApprox(cosf(s->unkF8 * 3.1415927f)) * 57.29578f * 0.5f);
+            quatFromAxisAngle(q, ax, -acosfApprox(cosf(s->unkF8 * 3.1415927f)) * 57.29578f * 0.5f);
         }
         rotateVec3ByQuat(q, m->fwd.v, w);
         m->fwd = *(struct UnkVec3f *)w;
@@ -975,7 +975,7 @@ anim:
             f32 ang;
             m->pos.v[1] = sampleTerrainSurfaceAtWorldXz(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, terr) -
                           s->unk38 * 0.25f;
-            ang = constMinusSinfApprox(vec3Dot(s->unk18.v, &terr[3])) * 57.29578f;
+            ang = acosfApprox(vec3Dot(s->unk18.v, &terr[3])) * 57.29578f;
             if (ang > 0.0001f) {
                 if (dt * 30.0f < ang) {
                     ang = dt * 30.0f;
@@ -987,7 +987,7 @@ anim:
             } else {
                 s->unk18 = *(struct UnkVec3f *)&terr[3];
             }
-            ang = constMinusSinfApprox(vec3Dot(s->unk18.v, m->up.v)) * 57.29578f;
+            ang = acosfApprox(vec3Dot(s->unk18.v, m->up.v)) * 57.29578f;
             if (ang > 0.0001f) {
                 vec3Cross(c.v, m->up.v, s->unk18.v);
                 quatFromAxisAngleSafe(q, c.v, ang);
@@ -1003,7 +1003,7 @@ anim:
         Vec4f q;
         f32 ang;
         sampleTerrainSurfaceAtWorldXz(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, terr);
-        ang = constMinusSinfApprox(vec3Dot(s->unk18.v, &terr[3])) * 57.29578f;
+        ang = acosfApprox(vec3Dot(s->unk18.v, &terr[3])) * 57.29578f;
         if (ang > 0.0001f) {
             if (dt * 30.0f < ang) {
                 ang = dt * 30.0f;
@@ -1015,7 +1015,7 @@ anim:
         } else {
             s->unk18 = *(struct UnkVec3f *)&terr[3];
         }
-        ang = constMinusSinfApprox(vec3Dot(s->unk18.v, m->up.v)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(s->unk18.v, m->up.v)) * 57.29578f;
         if (ang > 0.0001f) {
             vec3Cross(c.v, m->up.v, s->unk18.v);
             quatFromAxisAngleSafe(q, c.v, ang);
@@ -1080,7 +1080,7 @@ void executeActorType2Effect(struct UnkType1Actor *arg0, f32 arg1) {
     dir.v[0] = d[0] / len;
     dir.v[1] = d[1] / len;
     dir.v[2] = d[2] / len;
-    ang = constMinusSinfApprox(vec3Dot(dir.v, ctx->fwd.v)) * 57.29578f;
+    ang = acosfApprox(vec3Dot(dir.v, ctx->fwd.v)) * 57.29578f;
     len = vec3Length(d);
     if (s->target->radius <= len) {
         if (s->unk34 == 0) {
@@ -1130,7 +1130,7 @@ void executeActorType2Effect(struct UnkType1Actor *arg0, f32 arg1) {
         normalize_vector(s->dir.v);
     }
     if (s->unk34 != 0) {
-        ang = constMinusSinfApprox(vec3Dot(s->dir.v, ctx->fwd.v)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(s->dir.v, ctx->fwd.v)) * 57.29578f;
         if (0.01f < ang) {
             vec3Cross(axis, ctx->fwd.v, s->dir.v);
             if (maxTurn < ang) {
@@ -1231,7 +1231,7 @@ void executeActorType3Effect(struct UnkType1Actor *arg0, f32 arg1) {
                 a[0] = -0.70710677f;
                 break;
         }
-        ang = constMinusSinfApprox(vec3Dot(e.v, ctx->fwd.v)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(e.v, ctx->fwd.v)) * 57.29578f;
         if (s->unk34 == 0) {
             if (s->unk35 == 0) {
                 quatFromAxisAngle(q, a, 180.0f);
@@ -1280,7 +1280,7 @@ void executeActorType3Effect(struct UnkType1Actor *arg0, f32 arg1) {
         normalize_vector(s->dir.v);
     }
     if (s->unk34 != 0) {
-        ang = constMinusSinfApprox(vec3Dot(s->dir.v, ctx->fwd.v)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(s->dir.v, ctx->fwd.v)) * 57.29578f;
         if (0.01f < ang) {
             vec3Cross(axis, ctx->fwd.v, s->dir.v);
             if (maxTurn < ang) {
@@ -1487,7 +1487,7 @@ void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
 
     scale = g->scale;
     k = 255.0f / scale;
-    d = (1.0f - (sinfApprox(arg1[2]) / 1.5707964f)) * arg2;
+    d = (1.0f - (asinfApprox(arg1[2]) / 1.5707964f)) * arg2;
     v[0] = arg2 + d;
     if (v[0] < 0.0f) {
         v[0] = 0.0f;
@@ -1502,7 +1502,7 @@ void buildSineWaveEffectGeometryA(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
     if (scale < v[4]) {
         v[4] = scale;
     }
-    d = (sinfApprox(arg1[0]) / 1.5707964f) * (scale - arg2);
+    d = (asinfApprox(arg1[0]) / 1.5707964f) * (scale - arg2);
     v[6] = arg2 + d;
     v[2] = arg2 - d;
     switch (arg0) {
@@ -1627,7 +1627,7 @@ void buildSineWaveEffectGeometryB(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
 
     scale = g->scale;
     k = 255.0f / scale;
-    d = (1.0f - sinfApprox(arg1[2]) / 1.5707964f) * arg2;
+    d = (1.0f - asinfApprox(arg1[2]) / 1.5707964f) * arg2;
     v[0] = arg2 + d;
     if (v[0] < 0.0f) {
         v[0] = 0.0f;
@@ -1642,7 +1642,7 @@ void buildSineWaveEffectGeometryB(s32 arg0, f32 *arg1, f32 arg2, struct UnkEffec
     if (scale < v[4]) {
         v[4] = scale;
     }
-    d = sinfApprox(arg1[0]) / 1.5707964f * (scale - arg2);
+    d = asinfApprox(arg1[0]) / 1.5707964f * (scale - arg2);
     v[6] = arg2 + d;
     v[2] = arg2 - d;
     switch (arg0) {
@@ -1718,7 +1718,7 @@ struct UnkProcEffectActor {
     u16 unk198;
 };
 
-void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
+void buildMat34FromFrame(Mat4x3, Mat4x3, f32);
 void rotateVec3ByMat3x3(Mat4x3, Vec3f, Vec3f);
 
 /* The flags test + buildSineWaveEffectGeometryB call is repeated in each case on purpose: gcc cross-jumps the
@@ -1752,7 +1752,7 @@ void renderNpcAnchoredProceduralEffect(struct UnkProcEffectActor *arg0) {
     ctx = getNpcContextField8(arg0->unk198);
     fr = &f;
     *fr = *ctx;
-    mat34CrossRowsAndCopyPos(m, (f32(*)[3])fr, 1.0f);
+    buildMat34FromFrame(m, (f32(*)[3])fr, 1.0f);
     mat3x3InverseInto(inv, m);
     rs_memset(g->cells[0], 0xFF, 0x15);
     if (!(arg0->unk110 & 0x40)) {
@@ -2266,7 +2266,7 @@ void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
             turn = 1.0f;
             k = grid->scale + 0.1f;
             near = 0;
-            if (D_main_bss_80138D1C->unk08 >= 4 || (D_main_bss_80138D1C->unk00 & 0x10)) {
+            if (D_main_bss_80138D1C->slotIndex >= 4 || (D_main_bss_80138D1C->flags & 0x10)) {
                 near = 1;
             }
             if (near) {
@@ -2369,7 +2369,7 @@ void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
     zero = 0.0f;
     if (lvl != zero) {
         normalize_vector(d);
-        ang = constMinusSinfApprox(vec3Dot(d, ctx->fwd.v)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(d, ctx->fwd.v)) * 57.29578f;
         if (ang != zero) {
             if (s->unk24 * turn * dt < ang) {
                 ang = s->unk24 * turn * dt;
@@ -2413,7 +2413,7 @@ void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
         e[2] /= lvl;
         vec3Cross(d, ctx->fwd.v, e);
         normalize_vector(d);
-        ang = -sinfApprox(vec3Dot(t, d)) * 57.29578f;
+        ang = -asinfApprox(vec3Dot(t, d)) * 57.29578f;
         if (fabsfAsm(ang) > s->unk24 * dt) {
             f32 lim = s->unk24 * dt;
             if (ang < 0.0f) {
@@ -2751,7 +2751,7 @@ struct UnkType1Frame {
     f32 unkF0;
 };
 
-void mat34CrossRowsAndCopyPos(Mat4x3, Mat4x3, f32);
+void buildMat34FromFrame(Mat4x3, Mat4x3, f32);
 void rotateVec3ByMat3x3(Mat4x3, Vec3f, Vec3f);
 f32 sinf(f32);
 
@@ -2766,7 +2766,7 @@ void syncType1ActorFrameToAnchorIfZeroGate(struct UnkType1Actor *arg0, Vec3f arg
     if (arg0->unk112 == 1) {
         f = (struct UnkType1Frame *)&arg0->sub;
         if (f->unkE8 == 0.0f) {
-            mat34CrossRowsAndCopyPos(m, getNpcContextField8(arg0->unk198), 1.0f);
+            buildMat34FromFrame(m, getNpcContextField8(arg0->unk198), 1.0f);
             mat3x3InverseInto(inv, m);
             rotateVec3ByMat3x3(inv, arg1, v);
             if (v[0] == 0.0f && v[1] == 0.0f) {

@@ -49,13 +49,13 @@ assignment) -> 13 -> 4 -> MATCH.
   the mshuttle (the words from 0xC8 depend on the kind; see npcInitWithMotionParams).
 - `ShuttleParent` (same as GtParent), `ShuttleDrawMsg`, `ShuttleHitMsg` (f32 *at 0x08 = hit position+velocity),
   `ShuttleSetMsg` (message 9, union words as CraftSetMsg plus `char *` and two u16 halves), `ShuttleEvent` (12 bytes,
-  sent with slotDispatcherIter in sub-kind 6). Added includes main/matrix_frame_math.h (composeEulerRotationXYZ,
-  mat34CrossRowsAndCopyPos) and the sibling set (common_variables, main_heap, dat_file_loading, dat_npc_setup, bss_80139020, dat_event_triggers, object_context_pool,
-  song_slots_cues, slot_action_dispatch, scripted_actor_effects); local prototypes for walkMeshdef0List, lookupHmtMaterialByName, cosf,
+  sent with slotDispatcherIter in sub-kind 6). Added includes main/matrix_frame_math.h (setFrameFromEulerAngles,
+  buildMat34FromFrame) and the sibling set (common_variables, main_heap, dat_file_loading, dat_npc_setup, bss_80139020, dat_event_triggers, object_context_pool,
+  song_slots_cues, slot_action_dispatch, scripted_actor_effects); local prototypes for instantiateHobObjectByName, findMeshInstanceNodeByName, cosf,
   wrapAngleToCyclicRange (as in the siblings).
 
 ### What decided it
-- **Missing prototypes.** composeEulerRotationXYZ and mat34CrossRowsAndCopyPos were called unprototyped (floats passed
+- **Missing prototypes.** setFrameFromEulerAngles and buildMat34FromFrame were called unprototyped (floats passed
   as doubles): include main/matrix_frame_math.h.
 - **Stack frame.** The target has three buffers shared by every message: sp+0x28 (spin quaternion, debris position,
   msg 6 vector, msg 5 hit position), sp+0x38 (rotated row, debris velocity, msg 9 slot event) and sp+0x48 (smoke
@@ -103,7 +103,7 @@ Briefs, reports, siblings, .s and m2c: 35 min; whole draft in one go: 30 min (co
 38 -> match: 30 min.
 
 ### For the orchestrator
-- None required. `walkMeshdef0List` (definition `u8 *`) and `lookupHmtMaterialByName` (definition
+- None required. `instantiateHobObjectByName` (definition `u8 *`) and `findMeshInstanceNodeByName` (definition
   `struct UnkHmtOwner *, u8 *, s32 *`, returns `u8 *`) still have local prototypes here as in npc_water_craft/textured_effect_npcs because no
   header declares them.
 

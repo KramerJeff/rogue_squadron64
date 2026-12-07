@@ -217,7 +217,7 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 s->unk50 = 0.8f;
                 s->unk54 *= 0.5f;
             } else {
-                s->mesh = (struct DebrisMesh *)walkMeshdef0List("debris1");
+                s->mesh = (struct DebrisMesh *)instantiateHobObjectByName("debris1");
             }
             popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             f = ((struct Debris1Args *)arg)->unk08;
@@ -226,7 +226,7 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
             break;
         case 2:
             if (s->mesh != NULL) {
-                releaseMeshAsset(s->mesh);
+                releaseMeshInstance(s->mesh);
             }
             return 1;
         case 3:
@@ -283,8 +283,8 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
             return 1;
         case 4:
             if (s->mesh != NULL) {
-                mat34CrossRowsAndCopyPos(s->mesh->mtx, (f32 (*)[3])s, s->unk58);
-                addNpcToVisibilityBucket(((struct DebrisVisArg *)arg)->unk00, s->mesh, (void *)s, 1.0f);
+                buildMat34FromFrame(s->mesh->mtx, (f32 (*)[3])s, s->unk58);
+                submitMeshInstanceIfVisible(((struct DebrisVisArg *)arg)->unk00, s->mesh, (void *)s, 1.0f);
             }
             break;
     }
@@ -373,7 +373,7 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             popNpcSlotFromTail(gNpcCategoryHeads[10], self);
             return 1;
         case 2:
-            releaseMeshAsset(s->mesh);
+            releaseMeshInstance(s->mesh);
             return 1;
         case 3:
             dt = *(f32 *)arg;
@@ -390,10 +390,10 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             applyRgbaTintToMeshVertices(s->mesh, &s->color);
             if ((s->flags & 0xFF) == 2) {
                 u16 *tex = (u16 *)D_main_bss_80139870;
-                setMaterialFlagByIdInMeshTree(s->mesh->unk58, 0xFFFF,
+                remapMeshFaceMaterial(s->mesh->unk58, 0xFFFF,
                                               tex[(s32)((1.0f - s->unk44) * 20.0f)]);
             } else if ((s->flags & 0xFF) == 3) {
-                setMaterialFlagByIdInMeshTree(s->mesh->unk58, 0xFFFF,
+                remapMeshFaceMaterial(s->mesh->unk58, 0xFFFF,
                                               D_main_bss_80139900[(s32)((1.0f - s->unk44) * 6.0f)]);
             }
             if (!(s->flags & 0x8000)) {
@@ -406,11 +406,11 @@ s32 orientedNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) {
             pos[0] = s->frame.m[3][0] * scale;
             pos[1] = s->frame.m[3][1] * scale;
             pos[2] = s->frame.m[3][2] * scale;
-            mat34CrossRowsAndCopyPosPtr(s->mesh->mtx, s->frame.m, pos);
+            buildMat34FromFrameScaled3(s->mesh->mtx, s->frame.m, pos);
             r = rot;
-            buildRotationMatrixSlot1(r, s->unk50);
+            buildRotationMatrixY(r, s->unk50);
             mat3x4Multiply(s->mesh->mtx, r, s->mesh->mtx);
-            addNpcToVisibilityBucket(vis->unk00, s->mesh, s->frame.m[0], scale + scale);
+            submitMeshInstanceIfVisible(vis->unk00, s->mesh, s->frame.m[0], scale + scale);
             break;
     }
     return 1;
@@ -654,7 +654,7 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                 if (frame != NULL) {
                     if (data->count == 0) {
                         data->last = frame->row[0];
-                        setVec3At0x24(data->root.unk1C, data->last.v[0], data->last.v[1], data->last.v[2]);
+                        buildTranslationMat34(data->root.unk1C, data->last.v[0], data->last.v[1], data->last.v[2]);
                     }
                     if (data->attachId >= 0) {
                         computeNamedAttachPointTransform(meAttachOwner(data), 0, data->attachIdx, &data->attachId,
@@ -662,7 +662,7 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                         vec3Cross(side, mtx.m[1], mtx.m[2]);
                         pos = mtx.row[0];
                     } else {
-                        mat34CrossRowsAndCopyPos(mat, frame->m, 1.0f);
+                        buildMat34FromFrame(mat, frame->m, 1.0f);
                         transformVec3ByMat34(mat, data->offset.v, pos.v);
                         side[0] = pos.v[0] - ME_CAMERA->pos[0];
                         side[1] = pos.v[1] - ME_CAMERA->pos[1];
@@ -687,7 +687,7 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                         pos.v[2] -= frame->m[0][2] - data->last.v[2];
                         data->last = frame->row[0];
                         v = data->verts;
-                        setVec3At0x24(data->root.unk1C, data->last.v[0], data->last.v[1], data->last.v[2]);
+                        buildTranslationMat34(data->root.unk1C, data->last.v[0], data->last.v[1], data->last.v[2]);
                         for (j = 16; j > 0; j--) {
                             v->x -= mtx.m[0][0];
                             v->y -= mtx.m[0][1];
@@ -770,7 +770,7 @@ s32 multiEventTemplateNpcHandler(struct D_80130BB8_type *self, u16 msg, void *ar
                 side[0] = v->x * 0.00390625f + data->last.v[0] + pos.v[0];
                 side[1] = v->y * 0.00390625f + data->last.v[1] + pos.v[1];
                 side[2] = v->z * 0.00390625f + data->last.v[2] + pos.v[2];
-                if (transformVec3ToNpcLocalWithScale(vis->list, NULL, side,
+                if (isSphereInViewFrustum(vis->list, NULL, side,
                                                      sqrtfAsm(pos.v[0] * pos.v[0] + pos.v[1] * pos.v[1] + pos.v[2] * pos.v[2]), NULL)) {
                     q = data->root.quads;
                     c = data->colors;
@@ -825,7 +825,7 @@ s32 walkDatTreeAndAllocSubtypeBuffers(struct DatNode *node, void *arg1, void *ar
     s32 count;
     f32 scale;
 
-    count = findNameTreeEntryIndexByName(arg1, arg2, &idx);
+    count = findAttachPointByName(arg1, arg2, &idx);
     if (count > 0) {
         if ((count >= 2 || (arg3 & 0x80)) && arg4 < 0) {
             if (node->unk00 == 0xFF) {
@@ -1011,10 +1011,10 @@ void walkDatTreeAndVisitChildren(struct DatNode *node, struct UnkDatAttachOwner 
     } else if ((arg1->unk08 & 0x20) && D_main_bss_8013A898 != 0) {
         node->unk06 = D_main_bss_8013A89C[--D_main_bss_8013A898];
         mtx = (f32 *)((u8 *)D_main_bss_8013A8A0 + node->unk06 * 0x30);
-        computeNamedAttachPointTransform((struct D_main_bss_801394E8_type *)arg1, 0, node->unk05, &idx, mtx, 0, 0);
+        computeNamedAttachPointTransform((struct MeshInstance *)arg1, 0, node->unk05, &idx, mtx, 0, 0);
     } else {
         mtx = local[0];
-        computeNamedAttachPointTransform((struct D_main_bss_801394E8_type *)arg1, 0, node->unk05, &idx, mtx, 0, 0);
+        computeNamedAttachPointTransform((struct MeshInstance *)arg1, 0, node->unk05, &idx, mtx, 0, 0);
     }
     diff[0] = mtx[0] - arg2->pos[0];
     diff[1] = mtx[1] - arg2->pos[1];
@@ -1174,7 +1174,7 @@ void loadSfxAsset(void) {
     D_main_8013A670.unk00 = 0;
     D_main_8013A670.unk10 = &D_main_8013A670.unk4C;
     D_main_8013A670.unk14 = 0;
-    clearVec4QuadStruct(D_main_8013A670.unk1C);
+    setMat34Identity(D_main_8013A670.unk1C);
     D_main_8013A670.unk58 = 0x100000;
     D_main_8013A670.unk50 = 0;
     D_main_8013A670.unk4C = 0;
@@ -1186,7 +1186,7 @@ void loadSfxAsset(void) {
     D_main_8013A670.unk6C = &D_main_8013A670.unkA8;
     D_main_8013A670.unk70 = 0;
     D_main_8013A670.unk74 = 0;
-    clearStructPair2C30((struct meshdef1 *)&D_main_8013A670.unk4C);
+    resetMeshFrameStamp((struct meshdef1 *)&D_main_8013A670.unk4C);
     D_main_8013A670.unkAC = 0;
     D_main_8013A670.unkA8 = 0;
     D_main_8013A670.unkB0 = D_main_8013A670.quads;
@@ -1222,9 +1222,9 @@ void loadSfxAsset(void) {
     D_main_bss_8013A894 = 0;
     for (i = 0; D_main_800A0C1C[i].name != NULL; i++) {
         if (isHobObjectLoaded(D_main_800A0C1C[i].name)) {
-            m = (struct UnkSfxMesh **)walkMeshdef0List(D_main_800A0C1C[i].name);
+            m = (struct UnkSfxMesh **)instantiateHobObjectByName(D_main_800A0C1C[i].name);
             (*m)->unk10->unk18 |= D_main_800A0C1C[i].flags;
-            releaseMeshAsset(m);
+            releaseMeshInstance(m);
         }
     }
     if (gGameSettings.unk23 != 0) {
@@ -1254,13 +1254,13 @@ void loadSfxAsset(void) {
 void composeRandomRotationMatrix(Vec3f arg0, Vec3f arg1, f32 arg2, s32 arg3, s32 arg4, s32 arg5) {
     Mat4x3 m;
 
-    buildRotationMatrixSlot0(m, arg3 != 0 ? (f32)((s16)rand() % arg3) : 0.0f);
-    composeRotationMatrixSlot1(m, (s16)rand());
+    buildRotationMatrixX(m, arg3 != 0 ? (f32)((s16)rand() % arg3) : 0.0f);
+    rotateMat34Y(m, (s16)rand());
     if (arg4 != 0) {
-        composeRotationMatrixSlot0(m, arg4);
+        rotateMat34X(m, arg4);
     }
     if (arg5 != 0) {
-        composeRotationMatrixSlot1(m, arg5);
+        rotateMat34Y(m, arg5);
     }
     arg1[0] = -m[0][1];
     arg1[1] = -m[1][1];
@@ -1273,13 +1273,13 @@ void composeRandomRotationMatrix(Vec3f arg0, Vec3f arg1, f32 arg2, s32 arg3, s32
 void composeRandomRotationMatrixVariant(Vec3f arg0, Vec3f arg1, f32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6) {
     Mat4x3 m;
 
-    buildRotationMatrixSlot0(m, arg3 != 0 ? arg4 + (s16)rand() % arg3 : arg4);
-    composeRotationMatrixSlot1(m, (s16)rand());
+    buildRotationMatrixX(m, arg3 != 0 ? arg4 + (s16)rand() % arg3 : arg4);
+    rotateMat34Y(m, (s16)rand());
     if (arg5 != 0) {
-        composeRotationMatrixSlot0(m, arg5);
+        rotateMat34X(m, arg5);
     }
     if (arg6 != 0) {
-        composeRotationMatrixSlot1(m, arg6);
+        rotateMat34Y(m, arg6);
     }
     arg1[0] = -m[0][1];
     arg1[1] = -m[1][1];
@@ -1365,7 +1365,7 @@ void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, void
     frame.scale.x = 1.0f;
     orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
-    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
         tmpl.unk0C = k;
         tmpl.unk00 = fp;
         tmpl.unk04 = arg2;
@@ -1397,7 +1397,7 @@ void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, v
     frame.scale.x = 1.0f;
     orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
-    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
         tmpl.unk10 = arg4;
         tmpl.unk00 = fp;
         tmpl.unk04 = arg2;
@@ -1429,7 +1429,7 @@ void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, void *a
     frame.scale.z = 1.0f;
     orthonormalizeFrame((f32 (*)[3])&frame);
     fp = &frame;
-    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
         tmpl.unk0C = arg4;
         tmpl.unk10 = arg5;
         tmpl.unk00 = fp;
@@ -1443,7 +1443,7 @@ void spawnOrientedNpc(s32 arg0, struct UnkVec3 *pos, struct UnkVec3 *up, void *a
 void gameStateByteGatedNpcHelper(s32 arg0, void *arg1, void *arg2, f32 arg3, f32 arg4, f32 arg5) {
     struct UnkOrientedNpcTemplate tmpl;
 
-    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countDisplayListChunks() >= 20000)) {
+    if (gGameSettings.unk23 != 0 || (findLargestFreeHeapChunk() >= 15000 && countFreeDLChunkBytes() >= 20000)) {
         tmpl.unk10 = arg4;
         tmpl.unk00 = arg1;
         tmpl.unk04 = arg2;
@@ -1492,7 +1492,7 @@ u16 spawnNpcChildForActivePlayerCell(u16 arg0, f32 arg1, s32 arg2, s32 arg3, u8 
     ctx = getNpcContextByIndex(arg0);
     if (ctx != NULL) {
         if (gGameSettings.unk23 != 0 || arg0 == getPlayerField2(0) || D_main_bss_8013A894 < 11) {
-            if (ctx->unk0C != 0 && computeNamedAttachPointTransform((struct D_main_bss_801394E8_type *)ctx->unk0C, (u8 *)arg3, arg4, &tmpl.unk08, (f32 *)mtx, 0, 0) != 0) {
+            if (ctx->unk0C != 0 && computeNamedAttachPointTransform((struct MeshInstance *)ctx->unk0C, (u8 *)arg3, arg4, &tmpl.unk08, (f32 *)mtx, 0, 0) != 0) {
                 tmpl.unk04 = arg4;
                 tmpl.unk00 = arg0;
                 tmpl.unk18 = arg6;

@@ -10,7 +10,7 @@ Final state: `OBJECT MATCH` (12 matched in C, 6 still asm). Compiler: default (g
 - layoutMenuTextRow (120): the old draft (score 5) indexed the screen-position table with the loop index. The original uses a separate counter `k++` that only advances for available craft. The old draft was functionally wrong; it is now fixed and matching, and the old `#if 0/#else` block is removed.
 
 ## Drafts
-- spawnOrientedEffectWithEasedSpin (322): score 59. Local initialized arrays replace the INCLUDE_RODATA lines D_menu_overlay_800A5994, bridgeOuterBlueLightPositions and D_menu_overlay_800A59C4. Those 3 INCLUDE_RODATA lines were restored above the INCLUDE_ASM, so **they must be deleted when the draft is enabled**. The rodata layout then matches. What is left is in loop 3: the target hoists `positions - 4` (sp-0x10) as a loop invariant spilled to the stack (frame 200 vs 192), and indexes it with i for the negation but with (i-4) for addVec3At0x24. The `static inline vec3NegateCopy` helper got closest (84 -> 59).
+- spawnOrientedEffectWithEasedSpin (322): score 59. Local initialized arrays replace the INCLUDE_RODATA lines D_menu_overlay_800A5994, bridgeOuterBlueLightPositions and D_menu_overlay_800A59C4. Those 3 INCLUDE_RODATA lines were restored above the INCLUDE_ASM, so **they must be deleted when the draft is enabled**. The rodata layout then matches. What is left is in loop 3: the target hoists `positions - 4` (sp-0x10) as a loop invariant spilled to the stack (frame 200 vs 192), and indexes it with i for the negation but with (i-4) for translateMat34. The `static inline vec3NegateCopy` helper got closest (84 -> 59).
 - applyPlayerSlotAnimChannelKeyframe (372): score 70, regalloc. arg0 ends up in s0 where the target has s2, and first/last are in s1/s2 where the target has s0/s1. Also, the target computes `arg0+1` after the `arg0 != 0` sltu. In alpha key 5 the target converts `(u8)conv` to float after the sinf call; mine converts before it (or the mul.s operands swap). Rodata-blocked as well: the final 2^31 conversion constant is D_menu_overlay_800A5C18, which sits in the trailing INCLUDE_RODATA together with an extra word (C4229840). That blob would need splitting before this function can match fully.
 
 ## Not attempted
@@ -19,10 +19,10 @@ Final state: `OBJECT MATCH` (12 matched in C, 6 still asm). Compiler: default (g
 
 ## Locals added to the file (no headers touched)
 - `struct MeshListNode`, `struct MeshListObj`. `struct UnkBridgeScene` is extended to unk4/unk24/unk44/unk64 (MeshListObj*) and moved to the top of the file. `struct BridgeRenderCtx` plus the macro `gBridgeRenderCtx` to view the `u8 D_menu_overlay_800CDC80[0x5C]` array (head at 0, unk8 at 8).
-- Many externs and prototypes. `isStructUninitialized` is declared returning u8 (the real one returns s32 but callers mask it with 0xFF). D_menu_overlay_800CDABB is u8.
+- Many externs and prototypes. `isTypewriterIdle` is declared returning u8 (the real one returns s32 but callers mask it with 0xFF). D_menu_overlay_800CDABB is u8.
 - Added `#include` for main/192E0.h, main/math_vec_trig.h, main/model_projection_helpers.h and mission_state.h.
-- `findCharEntryAltValueByKey`: the header (main/font_and_player_anim.h) declares the second parameter as u8, but the target passes -1 (li a1,-1). The file now wraps the include in `#define findCharEntryAltValueByKey findCharEntryAltValueByKey_hdr` and declares the function locally as `(u16, s32)`, which the applyPlayerSlotAnimChannelKeyframe draft uses. The header's prototype is probably wrong (s32 or s8 param).
-- `getPlayerAnimChannelEntryByIds` is called here with 2 args `(void *, s32)`; the C definition in font_and_player_anim.c takes 1 arg.
+- `getGlyphTextureIdA`: the header (main/font_and_player_anim.h) declares the second parameter as u8, but the target passes -1 (li a1,-1). The file now wraps the include in `#define getGlyphTextureIdA findCharEntryAltValueByKey_hdr` and declares the function locally as `(u16, s32)`, which the applyPlayerSlotAnimChannelKeyframe draft uses. The header's prototype is probably wrong (s32 or s8 param).
+- `getCrossFadeCurrentElement` is called here with 2 args `(void *, s32)`; the C definition in font_and_player_anim.c takes 1 arg.
 
 ## Reusable tricks
 - Linked-list push with `if ((x->next = head) != NULL)` avoids reloading the head global.
@@ -38,7 +38,7 @@ assigned and is still asm.
 - The draft's last problem (target keeps `positions - 4` in a stack slot, frame 200 vs 192) was a real local: the
   original has a pointer `Vec3f *pbase = positions - 4` set in the loop-3 init (`for (i = 4, pbase = positions - 4;
   ...)`), and the negation goes through a second local `f32 *src = pbase[i]; dir[k] = -src[k];`. The
-  `vec3NegateCopy` inline is gone: it was never in the original. `addVec3At0x24` still indexes `positions[i - 4]`.
+  `vec3NegateCopy` inline is gone: it was never in the original. `translateMat34` still indexes `positions[i - 4]`.
 - Its 3 INCLUDE_RODATA lines (800A5994, bridgeOuterBlueLightPositions, 800A59C4) are deleted: the initialized local
   arrays emit them.
 
@@ -51,7 +51,7 @@ assigned and is still asm.
   `D_menu_overlay_800CDB20` is `struct BridgeLight[4]`.
 - What mattered: `f32 one = 1.0f;` (fs0 is a variable used for CDB04 and the loop's 1.0 fields);
   `D_CDB14 = D_CDB18 = 0.0f;` chained (mtc1 zero + two swc1); `gBridgeRenderCtxFull.lights` stored right after
-  `D_main_bss_8013889C = 0`; `if (i != 0) prev = &l[i-1]; else prev = NULL;` (beql orientation); a `dat` local for
+  `gFrameCounter = 0`; `if (i != 0) prev = &l[i-1]; else prev = NULL;` (beql orientation); a `dat` local for
   the getDatItemByName result (otherwise reloaded after the struct copy); first loop stores chained as
   `bridgeMenuPreviousLevel = bridgeMenuDisplayLevel = bridgeMenuDesiredLevel = i;` (only this one of the 6 chain
   orders and 6 statement orders gave the hoisted lui order + registers).
@@ -98,7 +98,7 @@ assigned and is still asm.
   (`D_menu_overlay_800CD520`) in v0 and initCraftSelectScreen uses it. This file declares it locally as `char *`.
 - `printLevelSelectWeaponText` and `setupPlayerCraftDisplayAnim` are called with one more argument than their
   definitions take (both callers here, in initCraftSelectScreen and handleCraftSelectInput); worked around with casts.
-- `initPlayerSlotAnimationChannelFull` is declared here as `(u16, s8, u16, s16, s16, s16, f32)`: the caller passes
+- `createTypewriterText` is declared here as `(u16, s8, u16, s16, s16, s16, f32)`: the caller passes
   -0x94/-0x5F/0x96 sign-extended, which does not fit the u16/s8 types of the definition in main/font_and_player_anim.c.
 
 ## Port from build-check
@@ -110,7 +110,7 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, commit b470215.
   `u8 a`; the second pulse is a statement expression with an `f32 t`. Our types are kept: struct ui_element_mk2,
   with `(u16)` casts on the first/last x loads (lhu), and gMissionState.medalPerLevel. Not needed from theirs: the
   gMissionState symbol alias, an `s32 arg1` plus copy (u8 arg1 matches), and a dead `last += 0x1A`.
-- getPlayerAnimChannelEntryByIds is now declared with one argument, matching its definition in font_and_player_anim.c.
+- getCrossFadeCurrentElement is now declared with one argument, matching its definition in font_and_player_anim.c.
 - The trailing INCLUDE_RODATA D_menu_overlay_800A5C18 is replaced by the compiler literal plus
   `const u32 D_menu_overlay_800A5C1C = 0xC4229840;`.
 - runScriptedCraftCinematicEvent (tier B) was not attempted.

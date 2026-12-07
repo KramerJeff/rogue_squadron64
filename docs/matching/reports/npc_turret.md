@@ -104,7 +104,7 @@ static inline; not pursued).
     statements in `do { } while (0);` makes the loop note pin the add before the call (it fills the jal delay slot).
   - `step = dt * 4.0f` before the recoil test (as in npcWaterCraftUpdate); the inner state-1 switch has `k = 0;`
     before it plus an explicit `case 0: k = 0;` (the target keeps k in a0).
-  - Callee prototypes: lookupHmtMaterialByName `(void *, char *, s32 *)` like the siblings (result cast to the
+  - Callee prototypes: findMeshInstanceNodeByName `(void *, char *, s32 *)` like the siblings (result cast to the
     material type); `spawnByteAnimDebrisDefault(f32 *)` and `spawnByteAnimDebrisWithParam(f32 *, u8)` match their
     definitions in main/npc_cues_emitters.c; `mostlyMusyxFlagGatedHelper(void *)`. Added includes main/random_numbers.h, matrix_frame_math.h,
     random_effect_npcs.h, debris_npcs.h, explosion_effects.h, musyx_synth.h, mission_overlay/object_context_pool.h, slot_action_dispatch.h, levels.h (the file's three local mat34
@@ -131,6 +131,6 @@ Nothing needed outside the file.
 
 `TurretVec3` is now `struct { Vec3f v; }` (still copyable as a whole); every `&x.x` / `.x/.y/.z` use became `x.v` / `x.v[0..2]`,
 including the `D_mission_overlay_8010A5A0` extern and the `TURRET_AIM_HAS_LOS` macro. Region warnings 21 -> 1. Kept: line 471,
-`mat34CrossRowsAndCopyPos(m2, ctx->frame.m, 1.0f)` (48 bytes in a region of 12): the same class as the `addNpcToVisibilityBucket`
+`buildMat34FromFrame(m2, ctx->frame.m, 1.0f)` (48 bytes in a region of 12): the same class as the `submitMeshInstanceIfVisible`
 call, the prototype is the orchestrator's; adding an `f32 f[12]` member to `union TurretFrame` did not change it. The file stays
 `OBJECT MATCH`.

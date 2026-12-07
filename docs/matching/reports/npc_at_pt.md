@@ -67,9 +67,9 @@ Timings (wall clock): briefs, sibling reports and the .s about 25 minutes; whole
 
 ### Structs (all local to the file; the five earlier functions were moved onto them and still match)
 - `AtPt` (self->unk04, the AT-PT context): `AtPtFrame frame` at 0 (union of `Mat4x3`, `struct BankingBasis`,
-  `struct AtPtVec3 row[4]`; rows position, forward, up, velocity), mesh 0x30 (`struct D_main_bss_801394E8_type *`),
+  `struct AtPtVec3 row[4]`; rows position, forward, up, velocity), mesh 0x30 (`struct MeshInstance *`),
   `struct AtPtTemplate *tmpl` 0x34, `void *obj` 0x38, gun/barrel materials 0x3C/0x40 (`struct meshdef0_inner *` from
-  `lookupHmtMaterialByName`) and their part definitions 0x44/0x48 (`struct meshdef0 *`, written through the third
+  `findMeshInstanceNodeByName`) and their part definitions 0x44/0x48 (`struct meshdef0 *`, written through the third
   argument), path context 0x4C (`struct CraftNpcCtx *`), radius 0x50, scale 0x54, turn speed 0x58, `fade` 0x5C, `recoil`
   0x60 (barrel kick, ramped by `fade`), aim yaw/pitch 0x64/0x68, `s16 state` 0x6C (0 start, 1 alive, 2 dying, 3 dead),
   step-sound phase/next time/index 0x70/0x74/0x78, slot ids 0x7A/0x7C/0x80/0x82, `s16 animIdx` 0x84 (0 walk, 1 start,
@@ -107,7 +107,7 @@ Timings (wall clock): briefs, sibling reports and the .s about 25 minutes; whole
 - Phase updates as `ctx->phase += dt / ctx->dur; if (ctx->phase >= 1.0f) ctx->phase -= 1.0f;` (a `t` local shared
   with the fade code put the sum in $f2). In animIdx 1, `phase -= 1.0f` must come before `pendingState = 3` (the other
   order adds a `mov.s`).
-- `mesh = ctx->mesh = walkMeshdef0List("atpt_imp")` with an if/else into `f32 *pal` and one `mesh->unk04 = pal`
+- `mesh = ctx->mesh = instantiateHobObjectByName("atpt_imp")` with an if/else into `f32 *pal` and one `mesh->unk04 = pal`
   (store from v0, copy in a0).
 - Message 4: one `f32 (*m)[3]` for the camera view matrix and then for the gun and barrel matrices (the target keeps the
   view pointer in s2, the register of the part matrices).
@@ -115,7 +115,7 @@ Timings (wall clock): briefs, sibling reports and the .s about 25 minutes; whole
   if/else and the ternary put the 0x217 arm in the fall-through (branch sense reversed).
 - Message 9: sub-kinds 1 and 3 `break` to the shared `return 1`, 2 and 8 `return 1`; in sub-kind 1 the unkA8 store is
   written before `pendingState = 1`.
-- `checkAndReturnByteFlagAsU8` is called without the `andi 0xFF` a u8 return needs: its header prototype (u8) is
+- `isMeshSphereVisible` is called without the `andi 0xFF` a u8 return needs: its header prototype (u8) is
   renamed around `#include "main/mesh_objects.h"` and a local `s32` prototype is used.
 - Everything else (message 1 init, teardown, hit/destroy, detail change, the debris loop with `fabsfAsm`, the
   out-of-range tail) compiled to the target's code from the sibling forms the first time.
@@ -201,4 +201,4 @@ and the second load is the unnamed field read that cse could not merge.
 
 ## Vec3f cleanup, 2026-12-06
 
-at and dir locals in the destruction burst became f32[3]; 2 of 3 warnings fixed. Kept: mat34CrossRowsAndCopyPos(mtx, npc->frame.m) 48 in 12 (line 254); the Mat4x3 parameter decays to f32 (*)[3], so this is the prototype in include/main/matrix_frame_math.h (orchestrator). All functions still match.
+at and dir locals in the destruction burst became f32[3]; 2 of 3 warnings fixed. Kept: buildMat34FromFrame(mtx, npc->frame.m) 48 in 12 (line 254); the Mat4x3 parameter decays to f32 (*)[3], so this is the prototype in include/main/matrix_frame_math.h (orchestrator). All functions still match.

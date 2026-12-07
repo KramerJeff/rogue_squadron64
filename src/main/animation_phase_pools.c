@@ -1,3 +1,7 @@
+// Two kinds of texture animation. The animation phase pool (allocAnimationPhasePool, loadAnimatedTextureFrames,
+// tickAnimatedTextures) holds textures whose frames all come from one asset; each frame is uploaded
+// in turn as an 8.8 fixed-point phase advances at a set rate. The 8 texture anim slots (registerTextureAnimSlot,
+// tickTextureAnimSlots) cycle a run of entries in a texture's TLUT (palette cycling).
 #include "common.h"
 
 #include "main/animation_phase_pools.h"
@@ -9,7 +13,7 @@
 #include "main/texture_loader.h"
 
 /* Same layout as struct TextureDescriptor in main/texture_loader.c. */
-struct UnkPoolTexDesc {
+struct AnimTextureDesc {
     u16 id;
     u8 ownsData;
     u8 pad03;
@@ -20,45 +24,45 @@ struct UnkPoolTexDesc {
     u8 *data;
 }; // size 0x14
 
-struct UnkPoolEntry {
-    struct UnkPoolTexDesc *unk0;
-    s16 unk4;
-    u16 unk6;
-    u32 unk8;
-    u32 unkC;
+struct AnimTexturePoolEntry {
+    struct AnimTextureDesc *frames; /* the descriptor, followed by frameCount frames of desc.size bytes */
+    s16 frameCount;
+    u16 flags;  /* 0x8000 slot in use, 0x4000 running */
+    u32 phase;  /* frame position, 8.8 fixed point */
+    u32 rate;   /* frames per second, 8.8 fixed point */
 };
 
-extern s32 D_main_bss_80137C80;
-extern struct UnkPoolEntry *D_main_bss_80137C84;
+extern s32 gAnimationPhasePoolCount;
+extern struct AnimTexturePoolEntry *gAnimationPhasePool;
 
 
-void tickWrappingTimerAccumulatorList(f32 dt) {
+void tickAnimatedTextures(f32 dt) {
     s32 n;
-    struct UnkPoolEntry *e;
+    struct AnimTexturePoolEntry *e;
     s32 i;
     u16 idx;
 
-    n = D_main_bss_80137C80;
-    e = D_main_bss_80137C84;
+    n = gAnimationPhasePoolCount;
+    e = gAnimationPhasePool;
     for (i = n; i > 0; i--, e++) {
-        if (e->unk6 & 0x4000) {
-            idx = e->unk8 >> 8;
-            e->unk8 = e->unk8 + e->unkC * dt;
-            if (idx != (e->unk8 >> 8)) {
-                idx = (e->unk8 >> 8) % e->unk4;
-                e->unk0->data = getTextureDataByMaterialId(e->unk0->id);
-                uploadTextureDescriptorData(e->unk0, (u8 *)e->unk0 + 0x14 + e->unk0->size * idx);
+        if (e->flags & 0x4000) {
+            idx = e->phase >> 8;
+            e->phase = e->phase + e->rate * dt;
+            if (idx != (e->phase >> 8)) {
+                idx = (e->phase >> 8) % e->frameCount;
+                e->frames->data = getTextureDataByMaterialId(e->frames->id);
+                uploadTextureDescriptorData(e->frames, (u8 *)e->frames + 0x14 + e->frames->size * idx);
             }
         }
     }
 }
 
-u16 loadAssetIntoNewSlot(char *name, char *assetName) {
-    struct UnkPoolTexDesc desc;
+u16 loadAnimatedTextureFrames(char *name, char *assetName) {
+    struct AnimTextureDesc desc;
     u8 *dst;
     u16 idx;
     u16 slot;
-    struct UnkPoolEntry *e;
+    struct AnimTexturePoolEntry *e;
     u8 *file;
     u8 *p;
     s32 size;
@@ -73,126 +77,126 @@ u16 loadAssetIntoNewSlot(char *name, char *assetName) {
     if (!(u8)fillTextureDescriptorNoCopy(idx, &desc)) {
         return 0xFFFF;
     }
-    for (slot = 0; slot < D_main_bss_80137C80; slot++) {
-        if (!(D_main_bss_80137C84[slot].unk6 & 0x8000)) {
+    for (slot = 0; slot < gAnimationPhasePoolCount; slot++) {
+        if (!(gAnimationPhasePool[slot].flags & 0x8000)) {
             break;
         }
     }
-    if (slot >= D_main_bss_80137C80) {
+    if (slot >= gAnimationPhasePoolCount) {
         return 0xFFFF;
     }
-    e = &D_main_bss_80137C84[slot];
-    e->unk6 = 0x8000;
-    e->unkC = 0;
-    e->unk8 = 0;
+    e = &gAnimationPhasePool[slot];
+    e->flags = 0x8000;
+    e->rate = 0;
+    e->phase = 0;
     file = rs_malloc(get_asset_size_extra(gDataManifestSlot, assetName), 0);
     size = get_asset_size_simple(gDataManifestSlot, assetName);
     p = file;
     h = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, assetName, 0);
     setupAssetDma(gMainLoopWorkerId, NULL, (void *)h, 0, size, file);
     teardownAssetDma(gMainLoopWorkerId, (void *)h);
-    e->unk4 = 0;
+    e->frameCount = 0;
     while ((u32)(file + size - p) > 0x10) {
         p = (u8 *)(((s32)p + *(s32 *)p + 7) & ~3);
-        e->unk4++;
+        e->frameCount++;
     }
-    e->unk0 = rs_malloc(e->unk4 * desc.size + 0x14, 0);
+    e->frames = rs_malloc(e->frameCount * desc.size + 0x14, 0);
     p = file;
-    zmemcpy((u8 *)e->unk0, (u8 *)&desc, 0x14);
-    for (i = 0; i < e->unk4; i++) {
+    zmemcpy((u8 *)e->frames, (u8 *)&desc, 0x14);
+    for (i = 0; i < e->frameCount; i++) {
         full_header_image_offset_convert((struct texture_entry *)(p + 4), (u32)(p + 4));
         pal = *(u8 **)(p + 0x24);
-        dst = (u8 *)e->unk0 + (desc.size * i + 0x14);
-        loadAndDecodeTexture(e->unk0, &dst, p + 4, pal);
+        dst = (u8 *)e->frames + (desc.size * i + 0x14);
+        loadAndDecodeTexture(e->frames, &dst, p + 4, pal);
         p = (u8 *)(((s32)p + *(s32 *)p + 7) & ~3);
     }
     rs_free(file);
     return slot;
 }
 
-void allocAnimationPhasePool(s32 arg0) {
+void allocAnimationPhasePool(s32 count) {
     s32 i;
 
-    D_main_bss_80137C80 = arg0;
-    D_main_bss_80137C84 = rs_malloc(arg0 * 28, 0);
-    for (i = 0; i < arg0; i++) {
-        D_main_bss_80137C84[i].unk6 = 0;
+    gAnimationPhasePoolCount = count;
+    gAnimationPhasePool = rs_malloc(count * 28, 0);
+    for (i = 0; i < count; i++) {
+        gAnimationPhasePool[i].flags = 0;
     }
 }
 
 void freeAnimationPhasePool(void) {
     s32 i;
 
-    for (i = 0; i < D_main_bss_80137C80; i++) {
-        if (D_main_bss_80137C84[i].unk6 & 0x8000) {
-            rs_free(D_main_bss_80137C84[i].unk0);
+    for (i = 0; i < gAnimationPhasePoolCount; i++) {
+        if (gAnimationPhasePool[i].flags & 0x8000) {
+            rs_free(gAnimationPhasePool[i].frames);
         }
     }
-    rs_free(D_main_bss_80137C84);
+    rs_free(gAnimationPhasePool);
 }
 
 void setPoolEntryPhaseAndMarkActive(u16 idx, f32 phase, s32 flags) {
-    if (idx < D_main_bss_80137C80) {
-        D_main_bss_80137C84[idx].unkC = phase * 256.0f;
-        D_main_bss_80137C84[idx].unk6 = flags | 0xC000;
+    if (idx < gAnimationPhasePoolCount) {
+        gAnimationPhasePool[idx].rate = phase * 256.0f;
+        gAnimationPhasePool[idx].flags = flags | 0xC000;
     }
 }
 
 void setPoolEntryPhase(u16 idx, f32 phase) {
-    if (idx < D_main_bss_80137C80) {
-        D_main_bss_80137C84[idx].unkC = phase * 256.0f;
+    if (idx < gAnimationPhasePoolCount) {
+        gAnimationPhasePool[idx].rate = phase * 256.0f;
     }
 }
 
-u32 getPoolEntryFrameIndex(u16 arg0) {
-    return (D_main_bss_80137C84[arg0].unk8 >> 8) % D_main_bss_80137C84[arg0].unk4;
+u32 getPoolEntryFrameIndex(u16 idx) {
+    return (gAnimationPhasePool[idx].phase >> 8) % gAnimationPhasePool[idx].frameCount;
 }
 
-struct UnkTextureAnimSlot {
-    u16 unk0;
-    u8 unk2;
-    u8 unk3;
-    u16 unk4;
-    u16 unk6;
-    u16 unk8;
+struct PaletteCycleSlot {
+    u16 tlut;       /* gTextureTluts index of the texture's palette */
+    u8 firstEntry;  /* the run of palette entries that rotates */
+    u8 entryCount;
+    u16 mode;       /* 0: slot free; bit 0 picks the rotation direction */
+    u16 rate;       /* entries per second, 8.8 fixed point */
+    u16 phase;      /* 8.8 fixed point; one rotation each time it passes 0x100 */
 };
 
-extern struct UnkTextureAnimSlot D_main_bss_80137C90[8];
+extern struct PaletteCycleSlot gTextureAnimSlots[8];
 
 void resetTextureAnimSlots(void) {
     s32 i;
 
     for (i = 7; i >= 0; i--) {
-        D_main_bss_80137C90[i].unk4 = 0;
+        gTextureAnimSlots[i].mode = 0;
     }
 }
 
-s32 registerTextureAnimSlot(char *arg0, u8 arg1, u8 arg2, f32 arg3, u16 arg4) {
+s32 registerTextureAnimSlot(char *textureName, u8 firstEntry, u8 entryCount, f32 rate, u16 mode) {
     f32 v;
     u16 tex;
-    u16 attr;
-    struct UnkTextureAnimSlot *s;
+    u16 tlut;
+    struct PaletteCycleSlot *s;
     s32 i;
 
     i = 0;
-    s = D_main_bss_80137C90;
+    s = gTextureAnimSlots;
     for (; i < 8; i++, s++) {
-        if (s->unk4 != 0) {
+        if (s->mode != 0) {
             continue;
         }
-        tex = findTextureByName(arg0);
+        tex = findTextureByName(textureName);
         if (tex == 0xFFFF) {
             continue;
         }
-        attr = getTextureAttrBySlot(tex);
-        if (attr != 0xFFFF) {
-            v = arg3 * 256.0f;
-            s->unk0 = attr;
-            s->unk2 = arg1;
-            s->unk3 = arg2;
-            s->unk6 = (u32)v;
-            s->unk8 = 0;
-            s->unk4 = arg4;
+        tlut = getMaterialTlutSlot(tex);
+        if (tlut != 0xFFFF) {
+            v = rate * 256.0f;
+            s->tlut = tlut;
+            s->firstEntry = firstEntry;
+            s->entryCount = entryCount;
+            s->rate = (u32)v;
+            s->phase = 0;
+            s->mode = mode;
             return i & 0xFFFF;
         }
     }
@@ -203,20 +207,20 @@ void tickTextureAnimSlots(f32 dt) {
     s32 i;
     f32 v;
     u32 val;
-    struct UnkTextureAnimSlot *s;
+    struct PaletteCycleSlot *s;
 
     i = 0;
-    s = D_main_bss_80137C90;
+    s = gTextureAnimSlots;
     do {
-        if (s->unk4 != 0) {
-            v = (f32)s->unk8 + dt * (f32)s->unk6;
+        if (s->mode != 0) {
+            v = (f32)s->phase + dt * (f32)s->rate;
             val = (u32)v;
-            s->unk8 = val;
+            s->phase = val;
             if (val & 0xFF00) {
                 do {
-                    s->unk8 -= 0x100;
-                    shiftTlutEntryWithinChunk(s->unk0, s->unk2, s->unk3, (s->unk4 & 1) ? 1 : -1);
-                } while (s->unk8 & 0xFF00);
+                    s->phase -= 0x100;
+                    rotateTlutEntries(s->tlut, s->firstEntry, s->entryCount, (s->mode & 1) ? 1 : -1);
+                } while (s->phase & 0xFF00);
             }
         }
         i++;

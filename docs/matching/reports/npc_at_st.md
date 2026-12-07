@@ -101,7 +101,7 @@ File ends at `OBJECT MATCH` (7 matched in C). All four drafts compile when enabl
   function scope), reordered/split products, constant locals before the switch (CSE folds them), inline helpers of
   several shapes, and one permuter run (900 s, no candidate).
 - **playerAtStUpdate (597), new draft, score 9**. Everything matches except case 3's
-  `computeBootConfigScaledVec4(0, 0x3D400000, 0x3D400000, D_main_bss_8013800C, 1.0f, *dt)`: the target loads *dt
+  `setCameraFollowDistances(0, 0x3D400000, 0x3D400000, D_main_bss_8013800C, 1.0f, *dt)`: the target loads *dt
   first and stores it (0x14) before the 1.0f (0x10, delay slot) - the same arg-order shape as
   spawnScaledBootVec4Effect, so they probably share a cause. What mattered to get here:
   - `at` (case 5's first vec3) at function scope, the case-5 tmpl/pos and case-4 matrices block-scoped (stack layout).
@@ -181,12 +181,12 @@ rom:0xD1C94 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
   - Footstep sounds are written out in all 8 places; cross-jumping makes the shared tails.
   Tried for the last swap: a local for unk64, volatile reads of stick/unk64 (ordered), a row pointer, reordering the
   declarations and the if/else, `!= 0.0f` with swapped branches.
-- **playerAtStUpdate, score 16 -> 11 (incl. relocation names)**. computeBootConfigScaledVec4's real prototype is
+- **playerAtStUpdate, score 16 -> 11 (incl. relocation names)**. setCameraFollowDistances's real prototype is
   `(s32, f32, f32, void *, f32, f32)`: every other caller passes one f32 variable twice via `mfc1 a1; move a2,a1`.
   The local prototype is changed to that. The target's `lui a1,0x3d40; move a2,a1` for the 0.046875f constant only
   comes out of an *inlined* call (in a normal call gcc precomputes the SF constant into a pseudo, which regclass
   puts in an FPR -> pool load + mfc1; in an inline expansion the constant is substituted directly into a1). So case 3
-  is now `bootScaleInl(dt)` with `static inline void bootScaleInl(f32 *dt) { computeBootConfigScaledVec4(0, 0.046875f,
+  is now `bootScaleInl(dt)` with `static inline void bootScaleInl(f32 *dt) { setCameraFollowDistances(0, 0.046875f,
   0.046875f, D_main_bss_8013800C, 1.0f, *dt); }`. Left: the `*dt` load is late (`$f0` instead of `$f2`), and the two
   stack stores come out 0x10 then 0x14 where the target has 0x14 before 0x10 with `move a2,a1` between them. A
   by-value `bootScaleInl(f32 dt)` gets the `$f2` load but a worse order (16). One permuter run (900 s) found
@@ -337,8 +337,8 @@ minutes.
 - **One variable for two matrices.** Message 4's camera matrix pointer (`D_main_bss_80138D1C->unk28`) and the head/chin
   part matrix are the same `f32 (*m)[3]`: the target keeps the camera pointer in s3, which only happens when it shares
   the pseudo with the part matrix that lives across calls.
-- **`mesh` reused (the npc_water_craft rule).** `ctx->unk30 = walkMeshdef0List(...); mesh = ctx->unk30; mesh->unk04 = ...` and
-  `mesh = ctx->unk30;` again before addNpcToVisibilityBucket in message 4: the store then goes from v0 with the copy
+- **`mesh` reused (the npc_water_craft rule).** `ctx->unk30 = instantiateHobObjectByName(...); mesh = ctx->unk30; mesh->unk04 = ...` and
+  `mesh = ctx->unk30;` again before submitMeshInstanceIfVisible in message 4: the store then goes from v0 with the copy
   in a0. With `mesh` used only in message 1 (or no variable), the store was from v1 (score 6 -> 0).
 - **`f32 size = 0.15f;` in the hit-spark branch** (message 5): one literal loaded into an FPR and `mfc1`'d into a1/a2
   of both calls. A literal at each call (or a static inline taking the size) is passed as `li.s` (lui/ori); the local
@@ -346,7 +346,7 @@ minutes.
 - `step = dt * 4.0f;` before `if (unk64 < 1.0f)` (the target multiplies before the branch, as in npc_water_craft's loop).
 - Message 1: `ctx->unk50 = ...` before the four zero stores, and `unkFB = 0; unkAB = 0;` after the `unkB0` store
   (scheduling); case 1 of the anim switch is `unk94 -= 1.0f; unkAB = 3;`; set kind 1 stores `unkA0` before `unkAB`.
-- `checkAndReturnByteFlagAsU8` is called with the full return register (no `andi`): the same `#define ..._hdr` around
+- `isMeshSphereVisible` is called with the full return register (no `andi`): the same `#define ..._hdr` around
   `main/mesh_objects.h` plus a local `s32` prototype as in npc_at_pt.c.
 - Adding `common_variables.h` (for `gCinematicActive`) brings `levels.h`, whose `enum Level gCurrentLevel` is
   unsigned in this compiler; npcAtStHandleDestruction's switch needs `(s32)gCurrentLevel` to keep its `slti` (the old

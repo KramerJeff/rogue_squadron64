@@ -102,7 +102,7 @@ union CueFrame {
 
 /* The state of a weapon cue (laser bolt, missile, torpedo), rs_malloc'ed in message 1. */
 struct CueTracker {
-    struct D_main_bss_801394E8_type mesh; /* 0x00 */
+    struct MeshInstance mesh; /* 0x00 */
     union CueFrame frame;                 /* 0xB4 */
     f32 scale[3];                         /* 0xE4 */
     f32 age;                              /* 0xF0 */
@@ -138,7 +138,7 @@ void checkTrackedNpcProximityForCue(struct CueTracker *arg0, f32 arg1) {
             ctx = getNpcContextByIndex(idx);
             blk = *(struct Blk30 *)ctx->unk08;
             if (ctx->unk0C != 0) {
-                transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)ctx->unk0C, (f32 *)&blk);
+                transformMeshPartIntoWorld((struct MeshInstance *)ctx->unk0C, (f32 *)&blk);
             }
             d.x = ((f32 *)&blk)[0] - arg0->frame.r.pos.x;
             d.y = ((f32 *)&blk)[1] - arg0->frame.r.pos.y;
@@ -147,7 +147,7 @@ void checkTrackedNpcProximityForCue(struct CueTracker *arg0, f32 arg1) {
             if (vec3Length(axis) > 0.00001f) {
                 lim = arg0->turnRate * 30.0f * arg1;
                 normalize_vector((f32 *)&d);
-                ang = constMinusSinfApprox(vec3Dot((f32 *)&d, arg0->frame.m[1])) * 57.29578f;
+                ang = acosfApprox(vec3Dot((f32 *)&d, arg0->frame.m[1])) * 57.29578f;
                 if (lim < ang) {
                     ang = lim;
                 } else if (ang < -lim) {
@@ -275,7 +275,7 @@ static inline s32 findNpcInScaledBoxRegionInl(f32 *arg0, f32 arg1, u16 arg2, u16
     while (idx != 0xFFFF) {
         if (arg2 == 0xFFFF || arg2 != idx) {
             obj = getNpcContextByIndex(idx)->unk0C;
-            if (obj != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)obj, (struct Struct3f *)arg0, box, (struct SegmentSphereHit *)arg4)) {
+            if (obj != 0 && findSegmentObjectSphereHit((struct MeshInstance *)obj, (struct Struct3f *)arg0, box, (struct SegmentSphereHit *)arg4)) {
                 if (arg4[6] < bestDist) {
                     bestDist = arg4[6];
                     best = idx;
@@ -318,9 +318,9 @@ s32 audioCueDispatcherNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
         }
         createMeshInstanceFromSource(D_main_bss_801395E0[t->type], &s->mesh);
         if (t->owner == player) {
-            s->mesh.unk04 = &D_main_8009ED3C[2];
+            s->mesh.lodDistances = &D_main_8009ED3C[2];
         } else {
-            s->mesh.unk04 = D_main_8009ED3C;
+            s->mesh.lodDistances = D_main_8009ED3C;
         }
         s->frame = *t->frame;
         s->frame.r.vel.x = s->frame.r.fwd.x * t->unk10;
@@ -441,7 +441,7 @@ s32 audioCueDispatcherNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
                 return 1;
             }
         }
-        phase = D_main_bss_8013889C % 3;
+        phase = gFrameCounter % 3;
         if (phase == 0 && (self->unk14 & 0x600) == 0) {
             step = *dt * 3.5f;
             excl = s->age < 1.0f ? s->owner : -1;
@@ -577,8 +577,8 @@ s32 audioCueDispatcherNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
         break;
     }
     case 4:
-        mat34CrossRowsAndCopyPosPtr(s->mesh.meshdef0[0].mtx, s->frame.m, s->scale);
-        addNpcToVisibilityBucket(((struct CueDrawMsg *)arg2)->ctx, &s->mesh, s->frame.m[0], 1.0f);
+        buildMat34FromFrameScaled3(s->mesh.meshdef0[0].mtx, s->frame.m, s->scale);
+        submitMeshInstanceIfVisible(((struct CueDrawMsg *)arg2)->ctx, &s->mesh, s->frame.m[0], 1.0f);
         return 1;
     case 10: {
         struct CueSetMsg *msg = arg2;
@@ -677,7 +677,7 @@ void collectNearbyNpcsForEffect(struct EffectSource *arg0, u16 arg1) {
         if (idx != arg1) {
             obj = getNpcContextByIndex(idx)->unk0C;
             if (obj != 0) {
-                transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)obj, d);
+                transformMeshPartIntoWorld((struct MeshInstance *)obj, d);
                 d[0] -= arg0->pos[0];
                 d[1] -= arg0->pos[1];
                 d[2] -= arg0->pos[2];
@@ -912,7 +912,7 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
     case 4: {
         struct SprayDrawMsg *msg = arg2;
 
-        if (transformVec3ToNpcLocalWithScale(msg->unk00, 0, &s->pos, 0.5f, NULL)) {
+        if (isSphereInViewFrustum(msg->unk00, 0, &s->pos, 0.5f, NULL)) {
             s->seg0.off[0] = (s->pos.x - msg->cam[0]) * 256.0f;
             s->seg0.off[1] = (s->pos.y - msg->cam[1]) * 256.0f;
             s->seg0.off[2] = (s->pos.z - msg->cam[2]) * 256.0f;
@@ -1118,7 +1118,7 @@ void loadWeaponsHobObjects(void) {
     for (i = 0; i < 15; i++) {
         if (D_main_8009ED00[i] != NULL) {
             D_main_bss_801395E0[i] = getHobObjectByName((u8 *)D_main_8009ED00[i]);
-            D_main_bss_801395E0[i]->meshdef0->inner.meshdef1_pointer->unk0C |= 0x10000;
+            D_main_bss_801395E0[i]->meshdef0->inner.meshdef1_pointer->flags |= 0x10000;
         } else {
             D_main_bss_801395E0[i] = NULL;
         }
@@ -1162,7 +1162,7 @@ u16 findNpcInScaledBoxRegion(f32 *arg0, f32 arg1, u16 arg2, u16 arg3, f32 *arg4)
     while (idx != 0xFFFF) {
         if (arg2 == 0xFFFF || arg2 != idx) {
             obj = getNpcContextByIndex(idx)->unk0C;
-            if (obj != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)obj, (struct Struct3f *)arg0, box, (struct SegmentSphereHit *)arg4)) {
+            if (obj != 0 && findSegmentObjectSphereHit((struct MeshInstance *)obj, (struct Struct3f *)arg0, box, (struct SegmentSphereHit *)arg4)) {
                 if (arg4[6] < bestDist) {
                     bestDist = arg4[6];
                     best = idx;
@@ -1188,7 +1188,7 @@ u16 findNpcInScaledBoxRegionExcludingPair(f32 *arg0, u16 arg1, f32 arg2, s32 arg
     while (idx != 0xFFFF) {
         if (idx != arg1 && (excl == 0xFFFF || excl != idx)) {
             obj = getNpcContextByIndex(idx)->unk0C;
-            if (obj != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)obj, (struct Struct3f *)arg0, box, arg5)) {
+            if (obj != 0 && findSegmentObjectSphereHit((struct MeshInstance *)obj, (struct Struct3f *)arg0, box, arg5)) {
                 return idx;
             }
         }
@@ -1266,7 +1266,7 @@ s32 findNpcAlongDirectionRay(struct RayCaster *arg0, s32 arg1, f32 *arg2, u16 ar
     while (idx != 0xFFFF) {
         if (arg0->selfIdx != idx) {
             obj = getNpcContextByIndex(idx)->unk0C;
-            if (obj != 0 && findSegmentObjectSphereHit((struct D_main_bss_801394E8_type *)obj, (struct Struct3f *)arg0->pos, D_main_bss_801395A0, (struct SegmentSphereHit *)D_main_bss_801395B0)) {
+            if (obj != 0 && findSegmentObjectSphereHit((struct MeshInstance *)obj, (struct Struct3f *)arg0->pos, D_main_bss_801395A0, (struct SegmentSphereHit *)D_main_bss_801395B0)) {
                 arg2[0] = D_main_bss_801395B0[3];
                 arg2[1] = D_main_bss_801395B0[4];
                 arg2[2] = D_main_bss_801395B0[5];

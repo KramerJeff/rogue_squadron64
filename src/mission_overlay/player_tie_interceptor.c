@@ -37,7 +37,7 @@ void playerTieInterceptorInit(void *argv, s32 arg1, s32 arg2) {
 
     p->unk180.flags = arg2;
     arg0[0] = arg1;
-    p->unk0B4 = 6;
+    p->craftType = 6;
     initPlayerCraftMovementMode(p);
     hp = 50.0f;
     if (D_main_bss_80130B58 & 0x40) {
@@ -91,7 +91,7 @@ typedef struct {
 } TieState;
 
 void updatePlayerCraftPhysics(struct inner_player_struct *, f32);
-void computeBootConfigScaledVec4(s32, f32, f32, void *, f32, f32);
+void setCameraFollowDistances(s32, f32, f32, void *, f32, f32);
 
 void computeTieInterceptorTransform(TieState *e, f32 dt) {
     struct inner_player_struct *p;
@@ -151,7 +151,7 @@ void computeTieInterceptorTransform(TieState *e, f32 dt) {
     }
     updatePlayerCraftPhysics(p, dt);
     k = 0.375f;
-    computeBootConfigScaledVec4(e->idx, k, k, &D_main_bss_8013800C[e->idx], (p->unk0CC[7] - e->f4 * 2.25f) / (e->f4 * 2.25f) + 1.0f, dt);
+    setCameraFollowDistances(e->idx, k, k, &D_main_bss_8013800C[e->idx], (p->unk0CC[7] - e->f4 * 2.25f) / (e->f4 * 2.25f) + 1.0f, dt);
 }
 
 typedef struct {
@@ -174,7 +174,7 @@ void triggerTieInterceptorEffect(TieFire *, u32);
 void triggerTieInterceptorEffect(TieFire *e, u32 side) {
     u32 sd = side; /* matching trick: a copy of the argument swaps the saved registers of e and side */
     struct inner_player_struct *p;
-    Mat4x3 m; /* position, forward, up, filled by lookupHmtTextureByName */
+    Mat4x3 m; /* position, forward, up, filled by computeAttachPointTransform */
     f32 dir[3];
     f32 axis[3];
     f32 quat[4];
@@ -183,18 +183,18 @@ void triggerTieInterceptorEffect(TieFire *e, u32 side) {
     p = &gPlayers[e->idx].inner;
     /* matching trick: the call is written out in both arms so the string address goes straight into a1 */
     if (sd & 2) {
-        lookupHmtTextureByName((void *)p->object, (u8 *)"c_d", sd & 1, m[0], NULL, 0);
+        computeAttachPointTransform((void *)p->object, (u8 *)"c_d", sd & 1, m[0], NULL, 0);
     } else {
-        lookupHmtTextureByName((void *)p->object, (u8 *)"a_b", sd & 1, m[0], NULL, 0);
+        computeAttachPointTransform((void *)p->object, (u8 *)"a_b", sd & 1, m[0], NULL, 0);
     }
-    if (gSceneViewSlots[e->idx].camera->unk04 == 3) {
+    if (gSceneViewSlots[e->idx].camera->viewMode == 3) {
         accumulateVectorInObjectFrame(m[0], &D_mission_overlay_801099C4[(sd & 3) * 3], p);
         if (e->h8 != 0xFFFF) {
             dir[0] = e->target[0] - m[0][0];
             dir[1] = e->target[1] - m[0][1];
             dir[2] = e->target[2] - m[0][2];
             normalize_vector(dir);
-            angle = constMinusSinfApprox(vec3Dot(m[1], dir)) * 57.295776f;
+            angle = acosfApprox(vec3Dot(m[1], dir)) * 57.295776f;
             vec3Cross(axis, m[1], dir);
             quatFromAxisAngleSafe(quat, axis, angle * 0.8f);
             *(TieVec3 *)dir = *(TieVec3 *)m[1];
@@ -288,7 +288,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         state = rs_malloc(0x18, 0);
         self->unk04 = state;
         p = &gPlayers[(s32)arg2[0]].inner;
-        p->object = walkMeshdef0List("tie_inter");
+        p->object = instantiateHobObjectByName("tie_inter");
         p->unk0B6 = self->unk16;
         self->unk0C = (u32)p->object;
         self->unk08 = p->frame.f;
@@ -307,7 +307,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         popNpcSlotFromTail(gNpcCategoryHeads[14], self);
         p->unk0BC = allocateAndInitCraftNpcContext(0.125f, 0.125f, 7);
         args[0] = self->unk16;
-        args[1] = p->unk0B4;
+        args[1] = p->craftType;
         spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, args, 1, 0x64);
         spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->unk16, 1, 0x64);
         return 1;
@@ -325,7 +325,7 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         destroySceneNpcsAndUnlink(p);
         cancelSceneQueueHandle(p);
         rs_free(p->unk0BC);
-        releaseMeshAsset((struct D_main_bss_801394E8_type *)p->object);
+        releaseMeshInstance((struct MeshInstance *)p->object);
         teardownHudInstancesAndUnbindNpcs();
         freePlayerAuxBuffersIfActive(0);
         return 1;
@@ -341,10 +341,10 @@ s32 playerTieInterceptorUpdate(struct D_80130BB8_type *self, u16 arg1, f32 *arg2
         return 1;
     case 4:
         p = &gPlayers[state[0]].inner;
-        enqueueMeshTypeForCleanup(p->object);
+        releaseMeshInstanceId(p->object);
         if (!(p->unk180.flags & 0x100)) {
-            if (gSceneViewSlots[p->unk0B8].camera->unk04 != 3) {
-                addNpcToVisibilityBucket(((struct NpcRenderMsg *)arg2)->ctx, p->object, p->frame.v.pos, 1.0f);
+            if (gSceneViewSlots[p->unk0B8].camera->viewMode != 3) {
+                submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg2)->ctx, p->object, p->frame.v.pos, 1.0f);
                 if (!(p->unk180.flags & 0x80)) {
                     advanceNpcOnCurvedPath(((struct NpcRenderMsg *)arg2)->path, ((struct NpcRenderMsg *)arg2)->ctx, (struct BankingBasis *)&p->frame, p->unk0BC);
                 }

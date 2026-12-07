@@ -27,7 +27,7 @@ Compiler: default (SN gcc 2.8.1 -O2), no override needed. `check_func.py` follow
   with `if (lo != 0xFFFF) st->unk10C = lock; else st->unk10C = lo;` reproduces the two different store registers.
   `findNearestNpcWithinRange` result is used as `(st->unkF0 = f(...)) == 0xFFFF` (andi after the sh).
   `rand()` after `st->unk2D = 0` (the store sits in the delay slot of the jal).
-- `playerSnowSpeederUpdate`: two switches. The `D_main_8009EBBC` path has its own small switch (cases 2, 3, 4, 9) and
+- `playerSnowSpeederUpdate`: two switches. The `gCableCamActive` path has its own small switch (cases 2, 3, 4, 9) and
   its case 2 jumps into the table switch's case 2 after `cancelSceneQueueHandle` (`goto L_destroy`). The main switch
   is written after `if (arg1 != 2 && (gMissionFlags & 4)) return 1;` (an `else if` makes gcc CSE the
   `andi`). Case 4 of the table switch needs a copy of `arg2` (`a4 = arg2`), like `spawnArgs` in case 1. In case 1 the
@@ -43,15 +43,15 @@ Compiler: default (SN gcc 2.8.1 -O2), no override needed. `check_func.py` follow
 `struct SnowSpeederState` (the 0x120-byte state at `self->unk04`: player index, `unk2C..2F`, `Mat4x3 unk30`, `unkF0`,
 `unkF4`, `unkF8`, `unkFC[3]`, `unk108[2]`, `unk10A`, `unk10C`, `unk110[3]`, `unk11C`; the material pointers/ints at 0x0C-0x28),
 `EffectV3`, `EffectM43`, `EffectSceneSlot`, `EffectSlotEvent`, `fabsfAsm` (approved helper), and local prototypes for
-`lookupHmtMaterialByName`, `findNearestNpcWithinRange`, `playSpeechClipOncePerChange`, `beginCameraViewTransition`,
+`findMeshInstanceNodeByName`, `findNearestNpcWithinRange`, `playSpeechClipOncePerChange`, `beginCameraViewTransition`,
 `scheduleSceneFormatMessageTimed`, `updateCinematicCameraStateMachine`, `emitEffectParticlesAlongPath`,
-`getEffectModelPoolHandle`, `walkMeshdef0List`, `tryPlaySpatialSoundWithGates`, `updatePlayerHudFrame`,
+`getEffectModelPoolHandle`, `instantiateHobObjectByName`, `tryPlaySpatialSoundWithGates`, `updatePlayerHudFrame`,
 `attached3DSoundEmitterNpcHandler`, `attachedMeshOverlayNpcHandler`, `advanceCameraTransitionOnCue`,
 `composeEffectObjectTransformMatrix`, `accumulateVectorInObjectFrame`. The state struct is the same object that the
 older `UnkVehicleSlotState` view (used by `triggerPlayerVehicleSpecialSlotEffect`) describes.
 
 ## Header fixes wanted
-- `include/main/mesh_objects.h`, `lookupHmtTextureByName(struct D_main_bss_801394E8_type *, u8 *, s32, f32 *, Mat4x3, s32)`:
+- `include/main/mesh_objects.h`, `computeAttachPointTransform(struct MeshInstance *, u8 *, s32, f32 *, Mat4x3, s32)`:
   callers here pass a Vec3/Mat4x3 buffer for the 4th argument and a `NULL`/Mat4x3 for the 5th; works with casts.
 - Several prototypes used here only exist locally in `.c` files (`findNearestNpcWithinRange` in npc_at_at,
   `playSpeechClipOncePerChange` in player_craft_physics, `beginCameraViewTransition` / `emitEffectParticlesAlongPath` /
@@ -98,7 +98,7 @@ What the function does: the snow speeder's per-frame flap/speed update. Brakes2/
 lower flaps over 0.5 s and slow the craft to `min + (max - min) / 3`, both brakes give `min`, thrust gives the
 boost speed; the speed limits are halved while the tow cable is attached (`unk2D`). The upper flaps follow the
 stick roll (`gStickNormalized[i][0]`) through `1 - cos(x * pi/2)` when look-around is not held. Then
-the usual accel/decel step on `unk0CC[7..10]`, `updatePlayerCraftPhysics`, `computeBootConfigScaledVec4`.
+the usual accel/decel step on `unk0CC[7..10]`, `updatePlayerCraftPhysics`, `setCameraFollowDistances`.
 
 Score history: 89 (first compile, two instructions short) -> 61 -> 47 -> 7 -> 5 -> 3 -> 2. Permuter: two runs
 (the first could not compile the base: its printer misreads `sizeof(struct x) + 0x180`; write the size
@@ -106,10 +106,10 @@ multiplication last or parenthesised).
 
 ### What decided it
 - **Struct fields**: `SnowSpeederState` 0x0C-0x18 are now `u8 *` materials (their 4x3 matrix at +0x1C) and
-  0x1C-0x28 `struct meshdef0 *` nodes (the init passes `(s32 *)&st->unk1C` to `lookupHmtMaterialByName`, whose
+  0x1C-0x28 `struct meshdef0 *` nodes (the init passes `(s32 *)&st->unk1C` to `findMeshInstanceNodeByName`, whose
   definition declares `s32 *`). `unk04`/`unk08` are the flap timers.
 - **Flap inline** `poseSpeederFlap(obj, node, angle)`: the same node transform as player_awing's `poseAwingNode` but with
-  `composeRotationMatrixSlot0` before the quaternion. Called with a literal `0.0f` it gives `move a1,zero`; the one
+  `rotateMat34X` before the quaternion. Called with a literal `0.0f` it gives `move a1,zero`; the one
   call right after `cosf` in the positive-roll arm gets the 0.0 pseudo of the `rot < 0.0f` test from cse
   (`mfc1 a1,$fs2`), as in the target.
 - **Speed macros** `SPEEDER_MAX/MIN/BOOST(st)` = `st->unk2D == 0 ? a : b`: fold distributes `x < (c ? a : b)` into

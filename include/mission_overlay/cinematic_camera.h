@@ -10,7 +10,7 @@ struct D_mission_overlay_8010B6E0_type {
     Vec3f  unk00; /* 0x00 */
     f32    unk0C; /* 0x0C */
     Mat4x3 unk10; /* 0x10 */
-    struct D_main_bss_801394E8_type unk40; /* 0x40 */
+    struct MeshInstance unk40; /* 0x40 */
     u8     unkF4; /* 0xF4 */
     u8     unkF5; /* 0xF5 */
     u8     unkF6; /* 0xF6 */

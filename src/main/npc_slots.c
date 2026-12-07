@@ -510,7 +510,7 @@ s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg
         case 0:
             PARENT_MTX(par, a->parentSlot);
             one = 1.0f;
-            mat34CrossRowsAndCopyPos(sp20, par, one);
+            buildMat34FromFrame(sp20, par, one);
             sp20[3][2] = zero;
             sp20[3][1] = zero;
             sp20[3][0] = zero;
@@ -521,7 +521,7 @@ s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg
             transformVec3ByMat34(sp50, sp80, sp90[0]);
             transformVec3ByMat34(sp50, buf->mtx[1], sp90[1]);
             transformVec3ByMat34(sp50, buf->mtx[2], sp90[2]);
-            mat34CrossRowsAndCopyPos(buf->localMtx, sp90, one);
+            buildMat34FromFrame(buf->localMtx, sp90, one);
             break;
         case 1:
             if (buf->flags & 1) {
@@ -567,9 +567,9 @@ s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg
                 switch (buf->type) {
                 case 0:
                     PARENT_MTX(par, pid);
-                    mat34CrossRowsAndCopyPos(spC0, par, 1.0f);
+                    buildMat34FromFrame(spC0, par, 1.0f);
                     mat3x4Multiply(spC0, buf->localMtx, spF0);
-                    extractOrthonormalFrameFromStruct(buf->mtx, spF0);
+                    extractFrameFromMat34(buf->mtx, spF0);
                 tail:
                     *(ChildVec3 *)buf->mtx[3] = *(ChildVec3 *)par[3];
                     return 1;
@@ -585,7 +585,7 @@ s32 spawnChildNpcWithTransform(struct D_80130BB8_type *self, u16 arg1, void *arg
                     break;
                 case 2:
                     PARENT_MTX(par, pid);
-                    mat34CrossRowsAndCopyPos(spC0, par, 1.0f);
+                    buildMat34FromFrame(spC0, par, 1.0f);
                     transformVec3ByMat34(spC0, buf->offset, buf->mtx[0]);
                     *(ChildVec3 *)buf->mtx[1] = *(ChildVec3 *)par[1];
                     *(ChildVec3 *)buf->mtx[2] = *(ChildVec3 *)par[2];

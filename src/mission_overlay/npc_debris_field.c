@@ -66,7 +66,7 @@ union NpcDebrisFrame {
 
 struct NpcDebrisContext {
     union NpcDebrisFrame frame;           /* 0x00 */
-    struct D_main_bss_801394E8_type *mesh; /* 0x30 */
+    struct MeshInstance *mesh; /* 0x30 */
     struct NpcDebrisTemplate *tmpl;       /* 0x34 */
     void *object;                         /* 0x38 */
     f32 unk3C;                            /* 0x3C */
@@ -245,14 +245,14 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 ctx->frame.m[0][2] = 0.0f;
             }
         }
-        ctx->mesh = walkMeshdef0List(tmpl->meshName);
-        composeEulerRotationXYZ(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+        ctx->mesh = instantiateHobObjectByName(tmpl->meshName);
+        setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
-        initVec4TripletFromArgs(ctx->mesh->meshdef0[0].mtx, tmpl->scale[0], tmpl->scale[1], tmpl->scale[2]);
-        composeRotationMatrixSlot0(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
-        composeRotationMatrixSlot1(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
-        composeRotationMatrixSlot2(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
-        addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
+        buildScaleMat34(ctx->mesh->meshdef0[0].mtx, tmpl->scale[0], tmpl->scale[1], tmpl->scale[2]);
+        rotateMat34X(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+        rotateMat34Y(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+        rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+        translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->mesh;
         ctx->unk40 = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
@@ -293,7 +293,7 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         initActorRenderDescriptorIfUninit(ctx->object, getNpcCurrentHealth(ctx->object) < 1, (void *)ctx->tmpl, 0, &ctx->tmpl->objective);
         clearPendingAndDestroyChildNpc(&ctx->object);
         walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
-        releaseMeshAsset(ctx->mesh);
+        releaseMeshInstance(ctx->mesh);
         return 1;
     case 3:
         dt = *(f32 *)arg2;
@@ -342,8 +342,8 @@ s32 npcDebrisFieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         destroyObjectOwnedNpcSlot(ctx->object);
         return 1;
     case 4:
-        mat34CrossRowsAndCopyPosPtr(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->tmpl->scale);
-        if (addNpcToVisibilityBucket(*(void **)arg2, ctx->mesh, ctx->frame.m[0], ctx->unk3C) != 0 && ctx->dat.unk00 != 0xFF) {
+        buildMat34FromFrameScaled3(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->tmpl->scale);
+        if (submitMeshInstanceIfVisible(*(void **)arg2, ctx->mesh, ctx->frame.m[0], ctx->unk3C) != 0 && ctx->dat.unk00 != 0xFF) {
             walkDatTreeAndVisitChildren(&ctx->dat, (void *)ctx->mesh, arg2);
         }
         if (ctx->unkC8 == 1) {

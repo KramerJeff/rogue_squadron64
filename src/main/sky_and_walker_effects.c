@@ -175,8 +175,8 @@ void loadTopCloudsAsset(struct SkyWalker *walker) {
         p->nodes[i].two_floats[0] = 0.0f;
         p->meshes[i].prev_meshdef1_pointer = NULL;
         p->meshes[i].next_meshdef1_pointer = NULL;
-        p->meshes[i].unk08 = 0;
-        p->meshes[i].unk0C = 4;
+        p->meshes[i].sourceMesh = 0;
+        p->meshes[i].flags = 4;
         p->meshes[i].some_float = 0.0f;
         p->meshes[i].unk10 = 0;
         p->meshes[i].vertex_counts[0] = 4;
@@ -184,23 +184,23 @@ void loadTopCloudsAsset(struct SkyWalker *walker) {
         p->meshes[i].facegroup_pointer = NULL;
         p->meshes[i].vertex_pointers[0] = D_main_8009ECC0;
         p->meshes[i].vertex_pointers[1] = NULL;
-        clearStructPair2C30(&p->meshes[i]);
+        resetMeshFrameStamp(&p->meshes[i]);
         p->unk2B7A[i] = i;
         p->unk2B48[i] = 0xFF;
     }
     for (i = 0, f = p->faces; i < 14; i++, f++) {
-        p->cloudMeshes[i].unk0C = 0x02970008;
+        p->cloudMeshes[i].flags = 0x02970008;
         p->cloudMeshes[i].vertex_counts[0] = 4;
         p->meshes[i].prev_meshdef1_pointer = NULL; /* sic: the original clears meshes[i], not cloudMeshes[i] */
         p->cloudMeshes[i].next_meshdef1_pointer = NULL;
-        p->cloudMeshes[i].unk08 = 0;
+        p->cloudMeshes[i].sourceMesh = 0;
         p->cloudMeshes[i].some_float = 0.0f;
         p->cloudMeshes[i].unk10 = 0;
         p->cloudMeshes[i].vertex_counts[1] = 0;
         p->cloudMeshes[i].facegroup_pointer = &p->groups[i];
         p->cloudMeshes[i].vertex_pointers[0] = D_main_8009ECC0;
         p->cloudMeshes[i].vertex_pointers[1] = NULL;
-        clearStructPair2C30(&p->cloudMeshes[i]);
+        resetMeshFrameStamp(&p->cloudMeshes[i]);
         p->groups[i].prev_facegroup = NULL;
         p->groups[i].next_facegroup = NULL;
         p->groups[i].face_offset = (struct face *)&p->faces[i];
@@ -339,7 +339,7 @@ void updateWalkerParticlePositions(void *list, void *camera, struct SkyWalker *w
         l->prevZ = pos[2] * l->parallax;
         t = fabsfAsm(view[4]);
         if (t < 0.999f) {
-            tilt = 1.0f - sinfApprox(t) * 0.63661975f;
+            tilt = 1.0f - asinfApprox(t) * 0.63661975f;
             t = 1.0f - sinf((0.5f - tilt) * 3.1415927f);
             dir[0] = view[3];
             dir[1] = 0.0f;
@@ -351,7 +351,7 @@ void updateWalkerParticlePositions(void *list, void *camera, struct SkyWalker *w
             axis[2] = -dir[0];
             quatFromAxisAngle(quat, axis, D_main_8009ECE0[layer] * tilt);
             quatToRotationMatrix(quat, (f32 (*)[3])rot);
-            addVec3At0x24((f32 (*)[3])rot, view[0], view[1], view[2]);
+            translateMat34((f32 (*)[3])rot, view[0], view[1], view[2]);
         } else {
             tilt = 0.0f;
         }
@@ -365,13 +365,13 @@ void updateWalkerParticlePositions(void *list, void *camera, struct SkyWalker *w
                 }
                 cellPos[0] = pos[0] - l->x + xoff;
                 cellPos[2] = pos[2] - l->z + zoff;
-                if (transformVec3ToNpcLocalWithScale(camera, NULL, cellPos, 30.0f, NULL)) {
+                if (isSphereInViewFrustum(camera, NULL, cellPos, 30.0f, NULL)) {
                     node = &p->nodes[count];
-                    p->meshes[count].unk08 = (u32)&clouds[layer >= 3 ? l->grid.cells[j] + 7 : l->grid.cells[j]];
-                    initVec4TripletFromArgs(node->mtx, 30.0f, 1.0f, 30.0f);
-                    addVec3At0x24(node->mtx, cellPos[0], cellPos[1], cellPos[2]);
+                    p->meshes[count].sourceMesh = (u32)&clouds[layer >= 3 ? l->grid.cells[j] + 7 : l->grid.cells[j]];
+                    buildScaleMat34(node->mtx, 30.0f, 1.0f, 30.0f);
+                    translateMat34(node->mtx, cellPos[0], cellPos[1], cellPos[2]);
                     if (tilt != 0.0f) {
-                        addVec3At0x24(node->mtx, -view[0], -view[1], -view[2]);
+                        translateMat34(node->mtx, -view[0], -view[1], -view[2]);
                         mat3x4Multiply((f32 (*)[3])rot, node->mtx, node->mtx);
                     }
                     head = *(struct meshdef0_inner **)list;
@@ -493,13 +493,13 @@ void loadSkyHorizonHob(struct SkyWalker *walker) {
         walker->segments[i].next_meshdef1_pointer = NULL;
         walker->segments[i].prev_meshdef1_pointer = NULL;
         if (i < 8) {
-            walker->segments[i].unk0C = colorA;
+            walker->segments[i].flags = colorA;
         } else {
-            walker->segments[i].unk0C = colorB;
+            walker->segments[i].flags = colorB;
         }
         walker->segments[i].facegroup_pointer = &walker->groups[i];
         walker->segments[i].some_float = 1.0f;
-        clearStructPair2C30(&walker->segments[i]);
+        resetMeshFrameStamp(&walker->segments[i]);
         walker->groups[i].next_facegroup = NULL;
         walker->groups[i].prev_facegroup = NULL;
         walker->groups[i].face_offset = f;
@@ -685,8 +685,8 @@ void setupWalkerSpriteTileQuad(struct SkyDrawCtx *ctx, struct SkyWalker *walker,
         } else {
             angle = -25.0f;
         }
-        buildRotationMatrixSlot1(mp, angle);
-        addVec3At0x24((f32 (*)[3])m, *(f32 *)(walker->mesh + 0x4C), *(f32 *)(walker->mesh + 0x50),
+        buildRotationMatrixY(mp, angle);
+        translateMat34((f32 (*)[3])m, *(f32 *)(walker->mesh + 0x4C), *(f32 *)(walker->mesh + 0x50),
                       *(f32 *)(walker->mesh + 0x54));
         transformVec3ByMat34((f32 (*)[3])m, dir, tmp);
         transformVec3ByMat34(ctx->cam->mtx, tmp, proj);
@@ -872,10 +872,10 @@ static inline void orientSkyBody(f32 *v, f32 *out, struct SkyLightDir *light, f3
     }
     v[1] = -sqrtfAsm(v[0] * v[0] + v[2] * v[2]) / k;
     normalize_vector(v);
-    initVec4TripletFromArgs(m, 18.0f, 18.0f, 18.0f);
-    composeRotationMatrixSlot0((f32 (*)[3])m, r0);
-    composeRotationMatrixSlot2((f32 (*)[3])m, r2);
-    composeRotationMatrixSlot1((f32 (*)[3])m, r1);
+    buildScaleMat34(m, 18.0f, 18.0f, 18.0f);
+    rotateMat34X((f32 (*)[3])m, r0);
+    rotateMat34Z((f32 (*)[3])m, r2);
+    rotateMat34Y((f32 (*)[3])m, r1);
     rotateVec3ByMat3x3((f32 (*)[3])m, v, out);
 }
 
@@ -919,7 +919,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         }
         sprintf(path, "level/sky_%c", (i < 10) ? i + '0' : i + 'W');
         load_hmt_and_hob(path, 0, isCraftAvailableByIdx(0) != 0 ? 2 : 0, 0);
-        walker->mesh = (u8 *)walkMeshdef0List("sky");
+        walker->mesh = (u8 *)instantiateHobObjectByName("sky");
         loadSkyHorizonHob(walker);
         if (gCinematicActive != 0 && D_main_bss_80130B38 != 0) {
             walker->horizonY = 7.0f;
@@ -942,31 +942,31 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
                 name = "gnrc_stuff/jade_moon";
             }
             load_hmt_and_hob(name, 0, 0, 0);
-            *(u8 **)((u8 *)walker + 0xED4) = (u8 *)walkMeshdef0List("jade_moon");
+            *(u8 **)((u8 *)walker + 0xED4) = (u8 *)instantiateHobObjectByName("jade_moon");
             orientSkyBody(v, walker->bodyOffset[0], (struct SkyLightDir *)D_main_bss_80136E08, 2.0f, 0.0f, 13.0f, 0.0f);
             walker->bodyScale[0] = 2.0f;
-            applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x470000, 0);
+            setMeshInstanceFlags(walker->bodyMesh[0], 0, 0x470000, 0);
             walker->bodyCount = 1;
             break;
         case 0:
         case 0x10:
             load_hmt_and_hob("gnrc_stuff/tat_sun", 0, 0, 0);
-            walker->bodyMesh[0] = (u8 *)walkMeshdef0List("tat_sun");
+            walker->bodyMesh[0] = (u8 *)instantiateHobObjectByName("tat_sun");
             orientSkyBody(v, walker->bodyOffset[0], ((struct SkyLightDir *)gLevelTerrain.lights[0]), 1.8f, 0.0f, 0.0f, 0.0f);
             walker->bodyScale[0] = 1.4f;
-            applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x9070000, 0);
-            walker->bodyMesh[1] = (u8 *)walkMeshdef0List("tat_sun2");
+            setMeshInstanceFlags(walker->bodyMesh[0], 0, 0x9070000, 0);
+            walker->bodyMesh[1] = (u8 *)instantiateHobObjectByName("tat_sun2");
             orientSkyBody(v, walker->bodyOffset[1], ((struct SkyLightDir *)gLevelTerrain.lights[0]), 1.8f, -10.0f, 0.0f, 15.0f);
             walker->bodyScale[1] = 1.5f;
-            applyFlagsToMeshTreeOrList(walker->bodyMesh[1], 0, 0x9070000, 0);
+            setMeshInstanceFlags(walker->bodyMesh[1], 0, 0x9070000, 0);
             walker->bodyCount = 2;
             break;
         case 1:
             load_hmt_and_hob("gnrc_stuff/bark_moon", 0, 0, 0);
-            *(u8 **)((u8 *)walker + 0xED4) = (u8 *)walkMeshdef0List("moon");
+            *(u8 **)((u8 *)walker + 0xED4) = (u8 *)instantiateHobObjectByName("moon");
             orientSkyBody(v, walker->bodyOffset[0], (struct SkyLightDir *)D_main_bss_80136E08, 1.8f, 5.0f, 0.0f, 30.0f);
             walker->bodyScale[0] = 1.0f;
-            applyFlagsToMeshTreeOrList(walker->bodyMesh[0], 0, 0x70000, 0);
+            setMeshInstanceFlags(walker->bodyMesh[0], 0, 0x70000, 0);
             walker->bodyCount = 1;
             break;
         }
@@ -975,9 +975,9 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         break;
     case 2:
         for (i = 0; i < walker->bodyCount; i++) {
-            releaseMeshAsset(walker->bodyMesh[i]);
+            releaseMeshInstance(walker->bodyMesh[i]);
         }
-        releaseMeshAsset(walker->mesh);
+        releaseMeshInstance(walker->mesh);
         if (walker->particles != NULL) {
             rs_free(*(void **)(walker->particles + 0x2B44));
             rs_free(walker->particles);
@@ -990,7 +990,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
         f32 frame[12];
         u8 **ctx = arg2;
 
-        extractOrthonormalFrameFromStruct((f32 (*)[3])view, (f32 (*)[3])((u8 *)D_main_bss_80138D1C + 0x28));
+        extractFrameFromMat34((f32 (*)[3])view, (f32 (*)[3])((u8 *)D_main_bss_80138D1C + 0x28));
         if (walker->mesh != NULL) {
             walker->scale = 18.0f;
             for (i = 0; i < 16; i++) {
@@ -1017,7 +1017,7 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
                     frame[7] = 1.0f;
                 }
                 orthonormalizeFrame((f32 (*)[3])frame);
-                mat34CrossRowsAndCopyPos((f32 (*)[3])((u8 *)node + 0x1C), (f32 (*)[3])frame, walker->bodyScale[i]);
+                buildMat34FromFrame((f32 (*)[3])((u8 *)node + 0x1C), (f32 (*)[3])frame, walker->bodyScale[i]);
                 head = ((struct SkyObjectList *)ctx[1])->head;
                 node->next = head;
                 if (head != NULL) {
@@ -1030,8 +1030,8 @@ s32 cinematicSplineWalkerNpcHandler(struct SkyNpc *npc, u16 action, u8 **arg2) {
                 updateWalkerParticlePositions(ctx[1], ctx[0], walker, view, v);
             }
             mesh = walker->mesh;
-            initVec4TripletFromArgs(mesh + 0x28, walker->scale, walker->scale, walker->scale);
-            addVec3At0x24(mesh + 0x28, v[0], v[1], v[2]);
+            buildScaleMat34(mesh + 0x28, walker->scale, walker->scale, walker->scale);
+            translateMat34(mesh + 0x28, v[0], v[1], v[2]);
             linkDirectionalTrailSegments(view, (struct SkyTrailState *)walker);
             setupWalkerSpriteTileQuad((struct SkyDrawCtx *)ctx, walker, view);
             node = (struct SkyListNode *)(mesh + 0xC);

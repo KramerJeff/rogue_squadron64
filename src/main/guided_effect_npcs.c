@@ -47,7 +47,7 @@ typedef struct {
 
 /* The state of a guided weapon effect (missile, torpedo), the context of guidedEffectNpcHandler. */
 typedef struct {
-    struct D_main_bss_801394E8_type *mesh; /* 0x00 */
+    struct MeshInstance *mesh; /* 0x00 */
     GuidedFrame frame;                     /* 0x04 */
     GuidedVec3 scale;                      /* 0x34 */
     f32 age;                               /* 0x40 */
@@ -140,7 +140,7 @@ void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
         vec3Cross(c, s->frame.m[1], n.v);
         if (vec3Length(c) > 0.00001f) {
             lim = s->turnRate * 30.0f * dt;
-            ang = constMinusSinfApprox(vec3Dot(n.v, s->frame.m[1])) * 57.29578f;
+            ang = acosfApprox(vec3Dot(n.v, s->frame.m[1])) * 57.29578f;
             if (ang > lim) {
                 ang = lim;
             } else if (ang < -lim) {
@@ -211,7 +211,7 @@ void levelOrientationToReferenceAxis(GuidedEffect *s, f32 dt) {
     f32 x;
     f32 y;
 
-    ang = constMinusSinfApprox(vec3Dot(ref.v, s->frame.m[1])) * 57.29578f;
+    ang = acosfApprox(vec3Dot(ref.v, s->frame.m[1])) * 57.29578f;
     if (1.0f < fabsfAsm(ang)) {
         vec3Cross(cr.v, s->frame.m[1], ref.v);
         if (vec3Length(cr.v) > 0.00001f) {
@@ -445,8 +445,8 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         GuidedFrame *src;
         u8 *pal;
 
-        s->mesh = walkMeshdef0List((u8 *)D_main_8009ED00[t->type]);
-        s->mesh->unk04 = D_main_8009ED60;
+        s->mesh = instantiateHobObjectByName((u8 *)D_main_8009ED00[t->type]);
+        s->mesh->lodDistances = D_main_8009ED60;
         self->unk08 = &s->frame;
         self->unk0C = (u32)s->mesh;
         src = t->frame;
@@ -540,7 +540,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         if (s->homing == 1 && s->targetChain != 0xFFFF && findActiveNpcInSlotChain(s->targetChain, NULL) != 0xFFFF) {
             unregisterAndFreeNpcSlot(s->targetLink, getNpcContextByIndex(s->targetLink));
         }
-        releaseMeshAsset(s->mesh);
+        releaseMeshInstance(s->mesh);
         return 1;
     case 3: {
         f32 dt = *(f32 *)arg2;
@@ -579,7 +579,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 if (npc->unk0C != 0) {
                     GuidedFrame blk = *(GuidedFrame *)npc->unk08;
 
-                    transformMeshPartIntoWorld((struct D_main_bss_801394E8_type *)npc->unk0C, blk.m[0]);
+                    transformMeshPartIntoWorld((struct MeshInstance *)npc->unk0C, blk.m[0]);
                     steerOrientationTowardTarget(s, blk.m[0], dt);
                 } else {
                     steerOrientationTowardTarget(s, npc->unk08, dt);
@@ -668,8 +668,8 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         break;
     }
     case 4:
-        mat34CrossRowsAndCopyPosPtr(s->mesh->meshdef0[0].mtx, s->frame.m, s->scale.v);
-        addNpcToVisibilityBucket(((GuidedDrawMsg *)arg2)->ctx, s->mesh, s->frame.m[0], 1.0f);
+        buildMat34FromFrameScaled3(s->mesh->meshdef0[0].mtx, s->frame.m, s->scale.v);
+        submitMeshInstanceIfVisible(((GuidedDrawMsg *)arg2)->ctx, s->mesh, s->frame.m[0], 1.0f);
         if (s->lockToneOn != 0) {
             updateActive3DAudioSource((struct Unk3DAudioSource *)&s->lockTone, (struct Unk3DVec *)s->frame.m[0],
                                       (struct Unk3DVec *)s->frame.m[3], 0x28);

@@ -37,8 +37,8 @@ loadNamedTextureDescriptor (361).
   freeJfifDecodeState.
 
 ## Wrong header declarations (worked around locally)
-- `findMatchingTextureRecursive` returns u16, but include/main/texture_loader.h says void. I used the
-  `#define findMatchingTextureRecursive findMatchingTextureRecursive_hdr` workaround around the include, which src/main/texture_loader.c also uses.
+- `reloadMaterialSlot` returns u16, but include/main/texture_loader.h says void. I used the
+  `#define reloadMaterialSlot findMatchingTextureRecursive_hdr` workaround around the include, which src/main/texture_loader.c also uses.
 - `spawnProjectileObject(u16,u16,u16,u32)`: buildScaledFormatTextElement only matches if it calls through an
   `(s32,s32,s32,u32)` cast (no andi on the arguments) and takes `s32 arg1`.
 - `createHudSpritePair` really is `(void*, HudSpritePair*, s32, s32, s32, f32, u8)`. spawnHudReticleAtMeshBounds keeps its old

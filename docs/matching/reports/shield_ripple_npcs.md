@@ -20,8 +20,8 @@ and stores `unk14` twice; all of it is overwritten.
 Not attempted: `transformMeshVerticesForNpc` (their version uses a register pin and an alias), `npcShieldUpdate`
 (no C there).
 
-Local declarations (no header declares them): `walkMeshdef0List`, `play3DSoundEvent`,
-`spawnRandomScaleColoredEffectFromCaller`, `checkAndReturnByteFlagAsU8`, `transformMeshVerticesForNpc`,
+Local declarations (no header declares them): `instantiateHobObjectByName`, `play3DSoundEvent`,
+`spawnRandomScaleColoredEffectFromCaller`, `isMeshSphereVisible`, `transformMeshVerticesForNpc`,
 `D_main_800A0D80/84/88`, `D_main_bss_8013A970`. Local types: `HaSlot`, `HaBlk48`, `HaV3`, `HaMesh`.
 
 ## Legitimacy fixes
@@ -32,7 +32,7 @@ Wrong or implicit shared declarations replaced by the owning header or a matchin
 
 ### heavyAttachedAudioEmitterNpcHandler: back to assembly
 
-The original passes `mm[9..11]` (sp+0xBC..0xC7) to `mat34CrossRowsAndCopyPos` without ever writing them, and that
+The original passes `mm[9..11]` (sp+0xBC..0xC7) to `buildMat34FromFrame` without ever writing them, and that
 function copies them into the position row of the matrix at `d+0x148`. Valid C cannot reproduce this. The draft zeroes
 the three values (score 99); the intended value is not known, and what later reads that row was not traced.
 
@@ -88,7 +88,7 @@ result is discarded except in phase 0; phase 2 does not check that it found a sl
 ripple with speed 0, so it never expires and `i` stays below 4).
 
 ### heavyAttachedAudioEmitterNpcHandler (404) - MATCHED
-The earlier note was wrong: `mat34CrossRowsAndCopyPos` reads rows 0-2 of its second argument only (position from
+The earlier note was wrong: `buildMat34FromFrame` reads rows 0-2 of its second argument only (position from
 row 0, see its definition in main/matrix_frame_math.c), so the unset row 3 of `mm` is never read. No uninitialised read; the
 draft matches without the three zero stores. Retyped onto the shared structs (no byte offsets): `ShieldState`,
 `HeavySpawn` (the spawn block, `HeavyEmitterSpawn_7CEA0` in textured_effect_npcs), `HaFrame`/`HaV3` for the two block copies,
@@ -106,8 +106,8 @@ draft matches without the three zero stores. Retyped onto the shared structs (no
 
 ### For the orchestrator
 - Header: `heavyAttachedAudioEmitterNpcHandler` is declared K&R `s32 ...();` in main/textured_effect_npcs.c and cast at its use;
-  it can now get a real prototype with the handler signature. `walkMeshdef0List` is declared locally here as
-  `struct D_main_bss_801394E8_type *walkMeshdef0List(u8 *)` (matches its definition in mesh_objects.c; not in mesh_objects.h).
+  it can now get a real prototype with the handler signature. `instantiateHobObjectByName` is declared locally here as
+  `struct MeshInstance *instantiateHobObjectByName(u8 *)` (matches its definition in mesh_objects.c; not in mesh_objects.h).
 - Note for the owner: no UB left in the two new matches (the heavy "unset matrix row" was a misreading).
 
 ## Depth pass (2026-12-03)

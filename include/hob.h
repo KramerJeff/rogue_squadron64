@@ -22,7 +22,7 @@ struct face {
     //     u32 texture_coordiante_offset : 6; // multiply by 4 to get the actual offset
     // } stuffed_data;               /* 0x04 */
     u32 stuffed_data;
-    // I hate this, but its required to match `setMaterialFlagByIdInMeshTree`
+    // I hate this, but its required to match `remapMeshFaceMaterial`
     union {
         struct {
             u16 material_index;      /* 0x08 */
@@ -64,8 +64,8 @@ struct meshdef0 {
 struct meshdef1 {
     struct meshdef1 *next_meshdef1_pointer; /* 0x00 */
     struct meshdef1 *prev_meshdef1_pointer; /* 0x04 */
-    u32 unk08;                              /* 0x08 */
-    u32 unk0C;                              /* 0x0C */
+    u32 sourceMesh;                         /* 0x08 */
+    u32 flags;                              /* 0x0C */
     u32 unk10;                              /* 0x10 */
     u32 vertex_counts[2];                   /* 0x14 */
     f32 some_float;                         /* 0x1C */

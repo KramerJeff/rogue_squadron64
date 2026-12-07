@@ -45,7 +45,7 @@ node 0xFF) it builds the world matrix of the shape's node (only when the node ch
   node at 0x09).
 - `struct SegmentSphereHit`: `pos` is now a `struct Struct3f` (the hit copies `*p` as a 12-byte struct: lw/sw, not
   lwc1/swc1), `unk24` is now `struct ObjNamedNode *part`.
-- All four C functions take `struct D_main_bss_801394E8_type *` (the mesh instance, main/bss_80139020.h) instead of
+- All four C functions take `struct MeshInstance *` (the mesh instance, main/bss_80139020.h) instead of
   `u8 **`, and `struct Struct3f *p`; `findSegmentObjectSphereHit`, `projectPointOntoObjectSphereHit` and
   `transformMeshPartIntoWorld` lost their byte offsets (`afloat_list[3]` = sphere at 0x48, `afloat_list[4]` at 0x4C,
   `header_end_offset` at 0x58) and still match. `main/192E0.h` is included for mat3x4Multiply /
@@ -79,6 +79,6 @@ node 0xFF) it builds the world matrix of the shape's node (only when the node ch
 - Other files declare these functions with `u32` / `u8 *` parameters (main/effect_objects.c, npc_cues_emitters.c:
   `findSegmentObjectSphereHit(u32, f32 *, f32 *, void *)`, `transformMeshPartIntoWorld(u32, f32 *)`; main/craft_npc_spawning.c
   `transformMeshPartIntoWorld(u8 *, void *)`). Their definitions now take
-  `(struct D_main_bss_801394E8_type *, struct Struct3f *, f32 *, struct SegmentSphereHit *)` and
-  `(struct D_main_bss_801394E8_type *, f32 *)`; a shared header (e.g. include/main/object_collision.h) would need
+  `(struct MeshInstance *, struct Struct3f *, f32 *, struct SegmentSphereHit *)` and
+  `(struct MeshInstance *, f32 *)`; a shared header (e.g. include/main/object_collision.h) would need
   SegmentSphereHit / ObjNamedNode moved to a header too.

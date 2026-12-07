@@ -54,7 +54,7 @@ static inline void buildTrackedPointMatrix(f32 *dir, f32 *pos, f32 len, struct D
     m[0][1] = up[0];
     m[1][1] = up[1];
     m[2][1] = up[2];
-    initVec4TripletFromArgs(scale, 0.00065f, 0.00065f, len);
+    buildScaleMat34(scale, 0.00065f, 0.00065f, len);
     mat3x4Multiply(m, scale, dst->unk10);
 }
 
@@ -249,12 +249,12 @@ void submitCameraTrackedObjectToRender(s32 *arg0) {
                 idx += 60;
             }
             if (gTowCableSegments[idx].unkF4 != 0) {
-                struct UnkEffectObject *cam;
+                struct CameraObject *cam;
                 inst = &gTowCableSegments[idx];
                 cam = gSceneViewSlots[0].camera;
-                d[0] = inst->unk00[0] - cam->unk10.f[0];
-                d[1] = inst->unk00[1] - cam->unk10.f[1];
-                d[2] = inst->unk00[2] - cam->unk10.f[2];
+                d[0] = inst->unk00[0] - cam->pos.f[0];
+                d[1] = inst->unk00[1] - cam->pos.f[1];
+                d[2] = inst->unk00[2] - cam->pos.f[2];
                 f = (vec3Length(d) - 1.2f) * 6.2f;
                 if (f < 1.0f) {
                     f = 1.0f;
@@ -264,10 +264,10 @@ void submitCameraTrackedObjectToRender(s32 *arg0) {
                 pos[0] = inst->unk00[0] + inst->unk10[2][0] * 0.165f;
                 pos[1] = inst->unk00[1] + inst->unk10[2][1] * 0.165f;
                 pos[2] = inst->unk00[2] + inst->unk10[2][2] * 0.165f;
-                initVec4TripletFromArgs(m, f, f, 1.0f);
+                buildScaleMat34(m, f, f, 1.0f);
                 /* the destination is the matrix at 0x28 inside the mesh instance unk40 */
                 mat3x4Multiply(inst->unk10, m, (f32 (*)[3])((u8 *)inst + 0x68));
-                addNpcToVisibilityBucket(*(struct UnkRenderCtx **)arg0, &inst->unk40, pos, 0.33f);
+                submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)arg0, &inst->unk40, pos, 0.33f);
             }
             i++;
         } while (i < st->unk02);
@@ -359,7 +359,7 @@ void loadEffectModelInstancePool(void) {
         createMeshInstanceFromSource(obj, &gTowCableSegments[i].unk40);
     }
     if (!(D_main_bss_80130B50 & 1)) {
-        applyFlagsToMeshTreeOrList(&gTowCableSegments->unk40, NULL, 0x30000000, 0);
+        setMeshInstanceFlags(&gTowCableSegments->unk40, NULL, 0x30000000, 0);
     }
     D_mission_overlay_8010B738 = 0;
 }
@@ -373,7 +373,7 @@ void freeEffectModelInstancePool(void) {
     u32 var_s1;
 
     for (var_s1 = 0; var_s1 < 0x3C; var_s1++) {
-        releaseMeshAsset(&gTowCableSegments[var_s1].unk40);
+        releaseMeshInstance(&gTowCableSegments[var_s1].unk40);
     }
     rs_free(gTowCableSegments);
 }

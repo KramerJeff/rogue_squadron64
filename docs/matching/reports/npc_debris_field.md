@@ -22,7 +22,7 @@ Score history: first compiling draft 176 (890 insns) -> 22 (886 insns, after thr
 Structs (all local to the file; the two earlier functions were rewritten onto them and still match):
 - `NpcDebrisContext` (0x104, `rs_malloc`ed in message 1/8): `union NpcDebrisFrame frame` at 0 (a `Mat4x3` whose rows are
   position, forward, up, velocity; also viewable as `struct NpcDebrisVec3 row[4]` for the 12-byte struct copies), mesh
-  0x30 (`struct D_main_bss_801394E8_type *`), tmpl 0x34, object 0x38 (`void *`), radius 0x3C, four NPC slot ids
+  0x30 (`struct MeshInstance *`), tmpl 0x34, object 0x38 (`void *`), radius 0x3C, four NPC slot ids
   0x40-0x46, out-of-range counter 0x4C, health max/current 0x50/0x54, spin state 0x58-0x68, saved forward/up 0x6C/0x78
   (now `struct NpcDebrisVec3`, which removed the old `*(struct NpcDebrisVec3 *)` casts), audio node 0x84 (0x44
   bytes), audio-active flag 0xC8, state 0xC9 (0 idle, 1 active, 2 spinning, 3 destroyed), `struct DatNode` 0xCC

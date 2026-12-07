@@ -75,7 +75,7 @@ struct AtPtTemplate {
 /* Object record handled by this file (self->unk04). */
 typedef struct {
     /* 0x00 */ AtPtFrame frame;
-    /* 0x30 */ struct D_main_bss_801394E8_type *mesh;
+    /* 0x30 */ struct MeshInstance *mesh;
     /* 0x34 */ struct AtPtTemplate *tmpl;
     /* 0x38 */ void *obj;
     /* 0x3C */ struct meshdef0_inner *gunMat;
@@ -213,7 +213,7 @@ s32 spawnObjectImpactEffectWithSound(struct AtPtSlot *arg0, s32 arg1) {
     AtPt *obj;
 
     obj = arg0->ctx;
-    lookupHmtTextureByName(obj->mesh, (u8 *)"a_b", arg1, (f32 *)sp28, 0, 0);
+    computeAttachPointTransform(obj->mesh, (u8 *)"a_b", arg1, (f32 *)sp28, 0, 0);
     if (arg1 == 0) {
         setObjectSubstructF10IfReady(obj->obj, 0.06666667f, 0);
         obj->fade = 0.0f;
@@ -253,17 +253,17 @@ void computeNpcOrientationFromAimVectors(AtPt *npc, f32 dt) {
         f32 t2[4];
 
         computeAnchorRelativePositionByDistanceRatio(npc->frame.m[0], (void *)getObjectMeshTransformOrLocal(npc->obj, (u8 *)meshbuf), 10.0f, v90);
-        mat34CrossRowsAndCopyPos((void *)mtx, npc->frame.m, 1.0f);
+        buildMat34FromFrame((void *)mtx, npc->frame.m, 1.0f);
         mat3x3InverseInto((void *)inv, (void *)mtx);
         transformVec3ByMat34((void *)inv, v90, v80);
         v80[0] += npc->scale * -0.033912f;
         v80[1] += npc->scale * 13.6147f;
         v80[2] += npc->scale * -6.70809f;
         vec3NormalizeInto(dir, v80);
-        buildRotationMatrixSlot0((void *)mtx, npc->unk68);
-        composeRotationMatrixSlot1((void *)mtx, npc->unk64);
+        buildRotationMatrixX((void *)mtx, npc->unk68);
+        rotateMat34Y((void *)mtx, npc->unk64);
         transformVec3ByMat34((void *)mtx, D_mission_overlay_8010B16C, v80);
-        ang = constMinusSinfApprox(vec3Dot(v80, dir)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(v80, dir)) * 57.29578f;
         if (0.001f < ang) {
             lim = npc->unk58 * dt;
             if (lim < ang) {
@@ -276,7 +276,7 @@ void computeNpcOrientationFromAimVectors(AtPt *npc, f32 dt) {
             axis[1] = 0.0f;
             axis[0] = dir[0];
             axis[2] = dir[2];
-            ang = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010B16C, axis) / (vec3Length(D_mission_overlay_8010B16C) * vec3Length(axis))) * 57.29578f;
+            ang = acosfApprox(vec3Dot(D_mission_overlay_8010B16C, axis) / (vec3Length(D_mission_overlay_8010B16C) * vec3Length(axis))) * 57.29578f;
             *(AimVec3 *)t1 = *(AimVec3 *)D_mission_overlay_8010B16C;
             t1[1] = 0.0f;
             *(AimVec3 *)t2 = *(AimVec3 *)axis;
@@ -285,11 +285,11 @@ void computeNpcOrientationFromAimVectors(AtPt *npc, f32 dt) {
             if (!(0.0f <= cr[1])) {
                 ang = -ang;
             }
-            buildRotationMatrixSlot1((void *)mtx, -ang);
+            buildRotationMatrixY((void *)mtx, -ang);
             transformVec3ByMat34((void *)mtx, dir, axis);
             axis[0] = 0.0f;
             npc->unk64 = ang;
-            b = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010B16C, axis) / (vec3Length(D_mission_overlay_8010B16C) * vec3Length(axis))) * 57.29578f;
+            b = acosfApprox(vec3Dot(D_mission_overlay_8010B16C, axis) / (vec3Length(D_mission_overlay_8010B16C) * vec3Length(axis))) * 57.29578f;
             if (!(axis[1] <= 0.0f)) {
                 b = -b;
             }
@@ -315,10 +315,10 @@ void computeNpcOrientationFromAimVectors(AtPt *npc, f32 dt) {
         f32 t1[4];
         f32 t2[4];
 
-        buildRotationMatrixSlot0((void *)m, npc->unk68);
-        composeRotationMatrixSlot1((void *)m, npc->unk64);
+        buildRotationMatrixX((void *)m, npc->unk68);
+        rotateMat34Y((void *)m, npc->unk64);
         transformVec3ByMat34((void *)m, D_mission_overlay_8010B16C, v);
-        ang = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010B16C, v)) * 57.29578f;
+        ang = acosfApprox(vec3Dot(D_mission_overlay_8010B16C, v)) * 57.29578f;
         if (0.001f < ang) {
             if (npc->unk58 * (dt * 30.0f) < ang) {
                 ang = npc->unk58 * (dt * 30.0f);
@@ -330,7 +330,7 @@ void computeNpcOrientationFromAimVectors(AtPt *npc, f32 dt) {
             axis[1] = 0.0f;
             axis[0] = r[0];
             axis[2] = r[2];
-            ang = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010B16C, axis) / (vec3Length(D_mission_overlay_8010B16C) * vec3Length(axis))) * 57.29578f;
+            ang = acosfApprox(vec3Dot(D_mission_overlay_8010B16C, axis) / (vec3Length(D_mission_overlay_8010B16C) * vec3Length(axis))) * 57.29578f;
             *(AimVec3 *)t1 = *(AimVec3 *)D_mission_overlay_8010B16C;
             t1[1] = 0.0f;
             *(AimVec3 *)t2 = *(AimVec3 *)axis;
@@ -339,11 +339,11 @@ void computeNpcOrientationFromAimVectors(AtPt *npc, f32 dt) {
             if (!(0.0f <= cr[1])) {
                 ang = -ang;
             }
-            buildRotationMatrixSlot1((void *)m, -ang);
+            buildRotationMatrixY((void *)m, -ang);
             transformVec3ByMat34((void *)m, r, axis);
             axis[0] = 0.0f;
             npc->unk64 = ang;
-            b = constMinusSinfApprox(vec3Dot(D_mission_overlay_8010B16C, axis) / (vec3Length(D_mission_overlay_8010B16C) * vec3Length(axis))) * 57.29578f;
+            b = acosfApprox(vec3Dot(D_mission_overlay_8010B16C, axis) / (vec3Length(D_mission_overlay_8010B16C) * vec3Length(axis))) * 57.29578f;
             if (!(axis[1] <= 0.0f)) {
                 b = -b;
             }
@@ -446,8 +446,8 @@ static inline s32 atPtAimHasLos(AtPt *ctx) {
     hit = 0;
     if (isPendingChildNpcActive(ctx->obj) == 1) {
         saved = ctx->frame;
-        buildRotationMatrixSlot0(mtx, ctx->unk68);
-        composeRotationMatrixSlot1(mtx, ctx->unk64);
+        buildRotationMatrixX(mtx, ctx->unk68);
+        rotateMat34Y(mtx, ctx->unk64);
         transformVec3ByMat34(mtx, saved.m[1], ctx->frame.m[1]);
         transformVec3ByMat34(mtx, saved.m[2], ctx->frame.m[2]);
         if (validateActorTargetLOS(ctx->obj) == 1) {
@@ -468,7 +468,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     f32 inv;
     f32 step;
     f32 *pal;
-    struct D_main_bss_801394E8_type *mesh;
+    struct MeshInstance *mesh;
 
     ctx = self->unk04;
     switch (msg) {
@@ -497,28 +497,28 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
         }
         /* The mesh store comes from v0 and the copy in a0 is used for the palette. */
-        mesh = ctx->mesh = walkMeshdef0List("atpt_imp");
+        mesh = ctx->mesh = instantiateHobObjectByName("atpt_imp");
         if (gGameSettings.unk23 != 0) {
             pal = D_mission_overlay_8010B160;
         } else {
             pal = &D_mission_overlay_8010B160[2];
         }
-        mesh->unk04 = pal;
-        composeEulerRotationXYZ(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
+        mesh->lodDistances = pal;
+        setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
         inv = 1.0f / ctx->mesh->object_entry->afloat;
         ctx->scale = inv * tmpl->scale[0];
-        initVec4TripletFromArgs(ctx->mesh->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1], inv * tmpl->scale[2]);
-        composeRotationMatrixSlot0(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
-        composeRotationMatrixSlot1(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
-        composeRotationMatrixSlot2(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
-        addVec3At0x24(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
+        buildScaleMat34(ctx->mesh->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1], inv * tmpl->scale[2]);
+        rotateMat34X(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+        rotateMat34Y(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+        rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+        translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         self->unk08 = ctx;
         self->unk0C = (u32)ctx->mesh;
         ctx->slot7A = popNpcSlotFromTail(gNpcCategoryHeads[14], self);
         ctx->slot7C = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0x17 : 0x16], self);
-        ctx->gunMat = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "rohr_tra", (s32 *)&ctx->gunPart);
-        ctx->barrelMat = lookupHmtMaterialByName((struct UnkHmtOwner *)ctx->mesh, "barrel_t", (s32 *)&ctx->barrelPart);
+        ctx->gunMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "rohr_tra", (s32 *)&ctx->gunPart);
+        ctx->barrelMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "barrel_t", (s32 *)&ctx->barrelPart);
         ctx->slot80 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 7 : 9], self);
         if (tmpl->unkA8 != 0) {
             ctx->slot82 = popNpcSlotFromTail(gNpcCategoryHeads[tmpl->unkA0 == 1 ? 0xD : 0xC], self);
@@ -567,7 +567,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         rs_free(ctx->path);
         initActorRenderDescriptorIfUninit(ctx->obj, getNpcCurrentHealth(ctx->obj) < 1, (void *)ctx->tmpl, 0, &ctx->tmpl->objective);
         clearPendingAndDestroyChildNpc(&ctx->obj);
-        releaseMeshAsset(ctx->mesh);
+        releaseMeshInstance(ctx->mesh);
         return 1;
     case 3:
         dt = *(f32 *)arg2;
@@ -707,7 +707,7 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         {
             struct AtPtDrawMsg *draw = arg2;
 
-            if (checkAndReturnByteFlagAsU8(draw->render, (s32)ctx->mesh, ctx, ctx->radius) != 0) {
+            if (isMeshSphereVisible(draw->render, (s32)ctx->mesh, ctx, ctx->radius) != 0) {
                 if (ctx->state != 3) {
                     struct AtPtVec3 below;
                     struct AtPtVec3 cam;
@@ -728,42 +728,42 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     ray.y = below.y - cam.y;
                     ray.z = below.z - cam.z;
                     if (sampleTerrainAtNpcPosition(&cam.x, &ray.x, D_main_bss_80138058, NULL) == 0) {
-                        parseModelAnimType2Entry(ctx->animSlot);
+                        applyModelAnimSlotToNodes(ctx->animSlot);
                     }
                     part = ctx->gunPart;
                     m = ctx->gunMat->mtx;
-                    addVec3At0x24(m, -part->somevector0[0], -part->somevector0[1], -part->somevector0[2]);
-                    composeRotationMatrixSlot0(m, ctx->unk68);
-                    composeRotationMatrixSlot1(m, ctx->unk64);
-                    addVec3At0x24(m, part->somevector0[0], part->somevector0[1], part->somevector0[2]);
+                    translateMat34(m, -part->somevector0[0], -part->somevector0[1], -part->somevector0[2]);
+                    rotateMat34X(m, ctx->unk68);
+                    rotateMat34Y(m, ctx->unk64);
+                    translateMat34(m, part->somevector0[0], part->somevector0[1], part->somevector0[2]);
                     part = ctx->barrelPart;
                     m = ctx->barrelMat->mtx;
-                    clearVec4QuadStruct(m);
+                    setMat34Identity(m);
                     if (part->flags & 1) {
-                        addVec3At0x24(m, -part->somevector0[0], -part->somevector0[1], -part->somevector0[2]);
+                        translateMat34(m, -part->somevector0[0], -part->somevector0[1], -part->somevector0[2]);
                     }
                     if (part->flags & 2) {
                         applyScaleToMat3x4(m, part->somevector1[0], part->somevector1[1], part->somevector1[2]);
                     }
                     if (part->flags & 4) {
-                        composeQuatToMat3x4(m, part->somequat0);
+                        rotateMat34ByQuat(m, part->somequat0);
                     }
-                    addVec3At0x24(m, 0.0f, 0.0f, ctx->recoil * -2.0f);
+                    translateMat34(m, 0.0f, 0.0f, ctx->recoil * -2.0f);
                     fl = part->flags;
                     if ((fl & 9) == 9) {
-                        addVec3At0x24(m, part->somevector2[0] + part->somevector0[0], part->somevector2[1] + part->somevector0[1],
+                        translateMat34(m, part->somevector2[0] + part->somevector0[0], part->somevector2[1] + part->somevector0[1],
                                       part->somevector2[2] + part->somevector0[2]);
                     } else if ((fl & 9) == 8) {
-                        addVec3At0x24(m, part->somevector2[0], part->somevector2[1], part->somevector2[2]);
+                        translateMat34(m, part->somevector2[0], part->somevector2[1], part->somevector2[2]);
                     } else if (fl & 1) {
-                        addVec3At0x24(m, part->somevector0[0], part->somevector0[1], part->somevector0[2]);
+                        translateMat34(m, part->somevector0[0], part->somevector0[1], part->somevector0[2]);
                     }
                 }
-                mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
-                addNpcToVisibilityBucket(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
+                buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
+                submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
             } else {
-                enqueueMeshTypeForCleanup((void *)ctx->mesh);
-                mat34CrossRowsAndCopyPos(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
+                releaseMeshInstanceId((void *)ctx->mesh);
+                buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
             }
             if (ctx->path != NULL) {
                 advanceNpcOnCurvedPath(draw->nodes, draw->render, &ctx->frame.basis, ctx->path);

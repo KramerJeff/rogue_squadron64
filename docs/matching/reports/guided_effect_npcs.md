@@ -86,5 +86,5 @@ spawnMultiEventNpcWrapper / spawnRandomScaleEffectDefault / spawnNpcType0xAFromT
 - `findNpcInScaledBoxRegionExcludingPair` (defined in main/npc_cues_emitters.c with `u16 arg3`, no header prototype): the
   caller here needs arg 3 as `s32`. A header prototype with `s32` (and, if it still matches, the definition changed
   to `s32`) would remove the local prototype here.
-- `walkMeshdef0List` has no header prototype (defined in mesh_objects.c as `struct D_main_bss_801394E8_type *(u8 *)`;
+- `instantiateHobObjectByName` has no header prototype (defined in mesh_objects.c as `struct MeshInstance *(u8 *)`;
   several files declare `u8 *(char *)`). Declared locally here to match the definition.

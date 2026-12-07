@@ -38,7 +38,7 @@ MissionStatsLocal (a local view of `missionStats` with only the first 3 u32 fiel
 the same first fields).
 Prototypes declared locally: revalidateNpcSlotIterator, findSegmentObjectSphereHit, transformMeshPartIntoWorld,
 the vec3/quat helpers, rs_memset, spawnScaledOrientedEffectTriple, play3DSoundEvent, wrapAngleToCyclicRange,
-isTerrainCellBlockedAtWorldXz, spawnWaterSprayDebrisAndBurst, transformVec3ToNpcLocalWithScale, rs_malloc,
+isTerrainCellBlockedAtWorldXz, spawnWaterSprayDebrisAndBurst, isSphereInViewFrustum, rs_malloc,
 getPlayerField2, func_mission_overlay_800EFD6C(s32) (it takes 0xFA here, but song_slots_cues.c defines it as `void(void)`),
 the three effect handlers, and the asset loaders used by loadWeaponsHobObjects.
 Added `#include "PR/os.h"` for OSId.
@@ -67,7 +67,7 @@ Score history: first compiling draft 146 (1080 insns) -> 92 (1078) -> 59 -> 18 -
 
 ### Structs (local to the file)
 - `struct CueTracker` (the context, `self->unk04`, rs_malloc(0x120) for kinds 1/4/5) is now the full layout:
-  `struct D_main_bss_801394E8_type mesh` 0x00 (its `meshdef0[0].mtx` at 0x28 is the draw matrix),
+  `struct MeshInstance mesh` 0x00 (its `meshdef0[0].mtx` at 0x28 is the draw matrix),
   `union CueFrame frame` 0xB4 (`Mat4x3 m` / `struct CueRows r` = pos, fwd, up, vel as `struct Vec3s`), scale 0xE4,
   age 0xF0, lifetime 0xF4, owner 0xF8, trail NPC slot 0xFA, strength 0xFC, kind 0xFE (category, 0x40 "explode at
   end of life", 0x80 "ignore ground"), audio node index 0xFF (0xFF = none), homing data 0x100-0x11C (`unk100`
@@ -82,7 +82,7 @@ Score history: first compiling draft 146 (1080 insns) -> 92 (1078) -> 59 -> 18 -
 - Moved above the giant (unchanged): `sqrtfAsm`, `SprayHit`, `SprayHitMsg`, `UnkByteDebrisTemplate`,
   `MissionStatsLocal`, and the `findNpcInScaledBoxRegionInl` static inline, which the giant expands three times (the
   three hit-search blocks are exactly that inline). Added includes `factor5_list.h`, `levels.h`
-  (`LEVEL_TALORAAN`); local prototypes for cosf, mat34CrossRowsAndCopyPosPtr (main/matrix_frame_math.h would clash with this
+  (`LEVEL_TALORAAN`); local prototypes for cosf, buildMat34FromFrameScaled3 (main/matrix_frame_math.h would clash with this
   file's `orthonormalizeFrame(void *)`) and spawnByteAnimDebrisWithParam (defined later in the file).
 
 ### What decided it

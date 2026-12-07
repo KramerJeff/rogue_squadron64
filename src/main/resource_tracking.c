@@ -182,7 +182,7 @@ void dispatchOverlaySetupByParentAssetName(s32 model, struct AnimTexState *self,
     self->unk08 = n;
     if (n != NULL) {
         (*n)->flags &= ~8;
-        setMaterialFlagByIdInMeshTree((void *)*self->unk08, 0xFFFF, D_main_bss_80137C70);
+        remapMeshFaceMaterial((void *)*self->unk08, 0xFFFF, D_main_bss_80137C70);
     }
     self->unk0C = NULL;
     self->unk10 = NULL;
@@ -284,7 +284,7 @@ void updateAnimatedTextureStreaming(struct AnimTexState *self, f32 *eye, f32 spe
             trackResourceListWithMappingTables(*self->unk10, self->unk04 + 10, (f32 *)&v);
         }
     }
-    if (D_main_bss_8013889C & 1) {
+    if (gFrameCounter & 1) {
         if (self->unk14[0] != NULL) {
             src = self->unk1C[0];
             modulus = frames;

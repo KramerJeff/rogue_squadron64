@@ -216,7 +216,7 @@ Only with no worker running. Batch every reloc and symbol fix of the wave into o
   left.
 - **A new symbol inside a bss block.** splat only emits a `dlabel` for a bss address that something references
   directly. A new symbol that is only reached through addend relocs (a thread stack's top) gets no label, and the
-  link fails with an undefined reference. Use the enclosing symbol plus an addend instead (`D_main_bss_8011A920
+  link fails with an undefined reference. Use the enclosing symbol plus an addend instead (`gDpBufBusyTime
   addend:+0x2008` for `initVideoSubsystem`), with commented integer address arithmetic in the C, or define the name
   in `provisional.ld` (as `preNmiThreadStack` is). Giving the enclosing symbol a smaller size in the symbol file does
   not make splat split there either (tried for `thread3_video_handle`, wave 16).
@@ -229,7 +229,7 @@ Only with no worker running. Batch every reloc and symbol fix of the wave into o
   avoids hand edits on files of several thousand lines. `try_enable_drafts.py <file.c>` does it for every draft that
   now matches.
 - **Prototype requests.** Try them, then check every file that includes the header (`bash tools/check_all.sh`).
-  When the definition and a caller need different parameter types (`checkAndReturnByteFlagAsU8`,
+  When the definition and a caller need different parameter types (`isMeshSphereVisible`,
   `findNpcInScaledBoxRegionExcludingPair`), leave no header prototype and keep commented local declarations. When
   moving a prototype into a header, find **every** local declaration form
   (`grep -rn -E '^[a-z].*name\(.*\);' src`, since callers declare it with different parameter lists) and add the
@@ -280,16 +280,16 @@ them. These are worked around in the C with `#define name name_hdr` around the `
 | Declaration | Where worked around | What differs |
 |---|---|---|
 | `findActiveNpcInSlotChain`, `revalidateNpcSlotIterator` (`include/main/npc_slots.h`, return `u16`) | `cinematic_overlay/cutscene_player.c` | `spawnCutsceneDebrisField`'s target masks the index at every use, not after the call: it saw an `s32` return |
-| `findCharEntryAltValueByKey(u16, u8)` (`include/main/font_and_player_anim.h`) | `menu_overlay/craft_select_menus.c` | the `u8` second parameter adds masking (DIFF 2); ISSUES C20 |
+| `getGlyphTextureIdA(u16, u8)` (`include/main/font_and_player_anim.h`) | `menu_overlay/craft_select_menus.c` | the `u8` second parameter adds masking (DIFF 2); ISSUES C20 |
 | `hangarInitialize(s32, u8, s32, u8)` (`include/menu_overlay/hangar_scene.h`) | `menu_overlay/hangar_scene.c` | the definition takes a `u8` first parameter |
 | `load_hmt_and_hob` | `menu_overlay/hangar_scene.c` (local prototype) | the header's `s16` turns `0x8000` into `-32768` (DIFF 1); ISSUES C20 |
 | `func_mission_overlay_800EFDE0(s32, s32, s32, f32)` (`include/mission_overlay/npc_actor_helpers.h`) | `mission_overlay/npc_actor_helpers.c` | callers pass the object as `s32`; the definition uses its real type. Another caller calls it through an `s32`-returning cast |
 | `printLevelSelectWeaponText(u8)`, `setupPlayerCraftDisplayAnim(void)` (`include/menu_overlay/craft_select_menus.h`) | `menu_overlay/craft_select_menus.c` | called with one argument more than they declare, through a cast function pointer |
 | `enqueueMeshForDeferredRelease` | `main/display_list_builder.c` | the header now returns `s32` like the definition; the `_hdr` rename around its include is left over and can go |
 
-The other entries of the 2026-11-28 list (`findMatchingTextureRecursive`, the `MAIN_1D000_H` guard,
-`normalize_vector`, `resolvePlayerAnimChannelKeyValue`, `load_level_hmp`, `isHudSecondaryWeaponActive`,
-`dispatchAudioCommand`, `initActorMotionParams`, `mat34CrossRowsAndCopyPos`, `initPlayerSlotAnimationChannelFull`,
+The other entries of the 2026-11-28 list (`reloadMaterialSlot`, the `MAIN_1D000_H` guard,
+`normalize_vector`, `getGlyphWidthByTextureId`, `load_level_hmp`, `isHudSecondaryWeaponActive`,
+`dispatchAudioCommand`, `initActorMotionParams`, `buildMat34FromFrame`, `createTypewriterText`,
 `extractTextBeforeFmtChar`) are fixed in the headers.
 
 ## The permuter batch

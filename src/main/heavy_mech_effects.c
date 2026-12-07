@@ -66,7 +66,7 @@ s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg
         void *dst;
 
         k = 0;
-        *(HmNode **)(d + 4) = lookupHmtMaterialByName((struct UnkHmtOwner *)getNpcContextByIndex(*(u16 *)arg)->unk0C,
+        *(HmNode **)(d + 4) = findMeshInstanceNodeByName((struct UnkHmtOwner *)getNpcContextByIndex(*(u16 *)arg)->unk0C,
                                                       (u8 *)*(s32 *)(arg + 4), 0);
         *(u16 *)d = findFreeNpcSlotByKey(npc->unk16, *(u16 *)arg);
         node = *(HmNode **)(d + 4);
@@ -241,14 +241,14 @@ s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg
     case 0xE: {
         HmNode *mesh = *(HmNode **)(d + 4);
 
-        mat34CrossRowsAndCopyPos((f32 (*)[3])mm, (f32 (*)[3])(d + 8), 1.0f);
-        addVec3At0x24(mm, HF(0x74), HF(0x78), HF(0x7C));
+        buildMat34FromFrame((f32 (*)[3])mm, (f32 (*)[3])(d + 8), 1.0f);
+        translateMat34(mm, HF(0x74), HF(0x78), HF(0x7C));
         mat3x4Multiply((f32 (*)[3])mm, (f32 (*)[3])(d + 0x44), (f32 (*)[3])mesh->m);
         if (arg != NULL) {
             u.ce.p[0] = HF(0x8) + HF(0x74);
             u.ce.p[1] = HF(0xC) + HF(0x78);
             u.ce.p[2] = HF(0x10) + HF(0x7C);
-            if (transformVec3ToNpcLocalWithScale(*(void **)arg, 0, u.ce.p, 5.0f, 0)) {
+            if (isSphereInViewFrustum(*(void **)arg, 0, u.ce.p, 5.0f, 0)) {
                 if ((mesh->next = **(HmNode ***)arg) != NULL) {
                     mesh->next->prev = mesh;
                 }
@@ -306,8 +306,8 @@ void initWaterSprayEffectAndSfx(void) {
 static inline void setRandomFacingDirectionInline(f32 *arg0, s16 arg1) {
     f32 m[4][3];
 
-    buildRotationMatrixSlot0(m, (s16)rand() % arg1);
-    composeRotationMatrixSlot1(m, (s16)rand());
+    buildRotationMatrixX(m, (s16)rand() % arg1);
+    rotateMat34Y(m, (s16)rand());
     arg0[0] = -m[0][1];
     arg0[1] = -m[1][1];
     arg0[2] = -m[2][1];
@@ -352,8 +352,8 @@ u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *arg0, struct UnkHeavyMe
 void setRandomFacingDirection(f32 *arg0, s16 arg1) {
     f32 m[4][3];
 
-    buildRotationMatrixSlot0(m, (s16)rand() % arg1);
-    composeRotationMatrixSlot1(m, (s16)rand());
+    buildRotationMatrixX(m, (s16)rand() % arg1);
+    rotateMat34Y(m, (s16)rand());
     arg0[0] = -m[0][1];
     arg0[1] = -m[1][1];
     arg0[2] = -m[2][1];
