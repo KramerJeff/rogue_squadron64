@@ -41,7 +41,7 @@ assignment) -> 13 -> 4 -> MATCH.
   CraftBone in npc_water_craft), radius 0x4C, scale 0x50, four slot ids 0x54-0x5A, lampFrame 0x5C, `s16 state` 0x5E (0 idle,
   1 active, 2 falling, 3 crashed, 4 gone), wing angle/position/rate 0x60/0x64/0x68, `s32 outOfRange` 0x6C, spin
   axis/speed 0x70/0x7C (set by npcShuttleHandleDestruction), audio node 0x80 (0x44 bytes), audio-on 0xC4, `type` 0xC5
-  (0 imp_shuttle 0x24, 1 v_hls_hi 0x2C, 2 mshuttle 0x48, 3 raptor 0x4D), `struct DatNode` 0xC8.
+  (0 imp_shuttle 0x24, 1 v_hls_hi 0x2C, 2 mshuttle 0x48, 3 raptor 0x4D), `struct GlowNode` 0xC8.
   The five earlier functions still use the old partial `ShuttleNpc` / byte-offset view; they were not touched.
 - `ShuttleTmpl` (dat item): pos/rot/scale 0x10/0x1C/0x28, `u16 unk34[]`, health 0x6C, objective 0x70, out-of-range
   flag 0x88, name offset 0x8C, actor floats 0x90-0x9C, flags 0xA0/0xA4, 0xA8, f32 0xAC, wings-open 0xB0, 0xB4, 0xB8,
@@ -52,7 +52,7 @@ assignment) -> 13 -> 4 -> MATCH.
   sent with slotDispatcherIter in sub-kind 6). Added includes main/matrix_frame_math.h (setFrameFromEulerAngles,
   buildMat34FromFrame) and the sibling set (common_variables, main_heap, dat_file_loading, dat_npc_setup, bss_80139020, dat_event_triggers, object_context_pool,
   song_slots_cues, slot_action_dispatch, scripted_actor_effects); local prototypes for instantiateHobObjectByName, findMeshInstanceNodeByName, cosf,
-  wrapAngleToCyclicRange (as in the siblings).
+  sampleTerrainHeightAtWorldXz (as in the siblings).
 
 ### What decided it
 - **Missing prototypes.** setFrameFromEulerAngles and buildMat34FromFrame were called unprototyped (floats passed

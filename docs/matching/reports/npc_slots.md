@@ -59,7 +59,7 @@ ahead.
   bounds check, so a large positive value would read far past the list. This follows from the code; it has not been
   seen in the running game.
 
-**Can it happen?** Not established. The callers are `func_main_80077AF0` (`cb1` to `cb8`) and `npcAtAtUpdate`
+**Can it happen?** Not established. The callers are `npcPowerGeneratorUpdate` (`cb1` to `cb8`) and `npcAtAtUpdate`
 (`sb` and `sh`). Whether every model they are used
 with has those attach points depends on the game's assets, which were not checked.
 

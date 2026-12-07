@@ -8,7 +8,7 @@ in the repository.
 
 | Investigator | Items |
 |---|---|
-| [s5threads](#p2a-and-p5c-s5threads) | P2a (`teardownGridLayerWorker`, `shutdownFormatMessageWorker`), P5c (`tickSpeechSubsystem`) |
+| [s5threads](#p2a-and-p5c-s5threads) | P2a (`freeTerrainTextureCache`, `shutdownFormatMessageWorker`), P5c (`tickSpeechSubsystem`) |
 | [s5nulls](#p3b-and-p14-s5nulls) | P3b (`applyMeshDLPatches`), P14 (`spawnChildNpcWithTransform`) |
 | [s5cuts](#p6b-s5cuts) | P6b (`cutsceneDispatchSlotsByFlag`) |
 | [s5data](#p9-p12-p13-p15-s5data) | P9, P12, P13, P15 |
@@ -17,28 +17,28 @@ in the repository.
 
 ## P2a and P5c (s5threads)
 
-### P2a (first half): `teardownGridLayerWorker`, `src/main/grid_cell_cache.c`
+### P2a (first half): `freeTerrainTextureCache`, `src/main/grid_cell_cache.c`
 
 #### Question
 
-`teardownGridLayerWorker` frees the layer table, unregisters the HUD texture worker (`D_main_bss_80137A40`) and
+`freeTerrainTextureCache` frees the layer table, unregisters the HUD texture worker (`gTerrainTexLoaderWorker`) and
 then calls `teardownAssetDma`. If the worker is blocked inside `setupAssetDma` at that moment, waiting for the event
 queue worker's reply, the reply is later sent to a dead id. Can level teardown run while such a request is in
 flight?
 
 #### How the pieces fit (from the C)
 
-- **Request path.** During the render dispatch, `processGridCellByDistance` claims a free busy slot
-  (`D_main_bss_80137A20[i] = 1`, at most 0x20), fills `D_main_bss_80137620[i]` and posts it to the HUD worker with
-  a non-blocking `sendServiceMessage`. The HUD worker (`hudDisplayUpdateWorker`, priority 10, mailbox 0x42) takes
+- **Request path.** During the render dispatch, `touchGridCell` claims a free busy slot
+  (`gTerrainTexLoadBusy[i] = 1`, at most 0x20), fills `gTerrainTexLoadRequests[i]` and posts it to the HUD worker with
+  a non-blocking `sendServiceMessage`. The HUD worker (`terrainTextureLoaderWorker`, priority 10, mailbox 0x42) takes
   one request at a time and calls `setupAssetDma(*arg0, NULL, ...)`. That call is synchronous: it posts a 0x8002
   request to the event queue worker and blocks in `recvServiceMessage` until the 0x80FF reply. The worker clears
   the busy flag only after the reply. So at most one HUD request is ever in the event queue, and at most 0x20 are
   waiting in the HUD mailbox.
-- **Nothing waits on the busy flags.** The only reads of `D_main_bss_80137A20` are the free-slot search in
-  `processGridCellByDistance`; `loadLevelTextureCache` resets them. No teardown code reads them.
+- **Nothing waits on the busy flags.** The only reads of `gTerrainTexLoadBusy` are the free-slot search in
+  `touchGridCell`; `loadLevelTextureCache` resets them. No teardown code reads them.
 - **Event queue worker** (`mainEventQueueWorker`, priority 0x20). It handles its ring strictly in order (the head
-  `D_main_bss_80111240`), and replies with `sendServiceMessage(self, req->unk14, ...)`. That call looks the target
+  `gAssetRequestReadIndex`), and replies with `sendServiceMessage(self, req->unk14, ...)`. That call looks the target
   up by id. For an unregistered id the lookup leaves `s0 = NULL`, and the target asm does
   `addiu a0,s0,464` / `jal osSendMesg` (0x80006FF8, `sendServiceMessage`), so `osSendMesg` gets queue address
   0x1D0. `osSendMesg` reads `validCount` and `msgCount` there. KUSEG is unmapped (only `osMapTLBRdb`'s 0xC0000000
@@ -52,7 +52,7 @@ flight?
 
 #### Callers of the teardown and what runs before it
 
-`teardownGridLayerWorker` has one caller, `teardownAnimatedMapGridLayer` (`terrain_grid_raster.c`, under
+`freeTerrainTextureCache` has one caller, `teardownLevelTerrain` (`terrain_grid_raster.c`, under
 `gCurrentLevel != 10`). That function has two callers:
 
 1. `endMissionCleanup` (`mission_flow.c:823`). It runs after `func_mission_overlay_800FA6A4` (the mission loop)
@@ -82,12 +82,12 @@ flight?
   starts after the main thread's own synchronous `freeTxtFile` request, and the worker only starts one if its
   mailbox is not empty.
 - A worker that has had its reply but not yet run, or that has unprocessed mail, is also harmless. It cannot run
-  between `rs_free(D_main_bss_80137614)` and `unregisterServiceWorker`, because the main thread does not block
+  between `rs_free(gTerrainTexCache)` and `unregisterServiceWorker`, because the main thread does not block
   there, and the mail is dropped with the thread. `loadLevelTextureCache` clears the busy flags on the next load.
 
 #### Verdict: **Original game bug, not reached**
 
-The code has no drain: nothing waits on `D_main_bss_80137A20` or on the worker. A HUD request still in flight at
+The code has no drain: nothing waits on `gTerrainTexLoadBusy` or on the worker. A HUD request still in flight at
 unregister would kill the event queue worker (TLB miss at queue address 0x1D0, `sendServiceMessage` 0x80006FF8)
 and hang the game. In the shipped game the backlog is bounded: at most 32 uncompressed reads of 0x820 bytes, about
 13-15 ms. That is shorter than the time the main thread is always blocked in `bufferArbiterProducerScanWait`
@@ -96,7 +96,7 @@ example a large compressed asset load from another thread) is at the head of the
 frame. Static reading cannot rule that out, and the host harness cannot model it (`host_sanitizers.md`: threads
 are single-threaded shims). An emulator trace of the last mission frame would settle it.
 
-Suggested comment for `teardownGridLayerWorker`:
+Suggested comment for `freeTerrainTextureCache`:
 `// original game bug, kept to match: unregisters the HUD texture worker without waiting for an in-flight setupAssetDma reply (safe only because the mailbox drains during the last frame's wait)`
 
 ### P2a (second half): `shutdownFormatMessageWorker`, `src/menu_overlay/format_text_elements.c`
@@ -335,7 +335,7 @@ other reference in `src/`, `asm/` or the symbol files), and each wrapper has cal
 | `spawnInheritedNpcVariantA` (2) | `npc_at_st.c:729` | `self->unk16` | `self->unk08 = ctx` at line 713 (known safe) |
 | `spawnInheritedNpcVariantB` (0) | `textured_effect_npcs.c:710` `spawnNamedTexturedEmitterNpc` | `arg0->unk38->unk198` | see below |
 | `spawnInheritedNpcVariantC` (1) | `npc_at_at.c:966`, `:968` | `self->unk16` | `self->unk08 = ctx` at line 948 |
-| `spawnInheritedNpcVariantC` (1) | `explosion_effects.c:2375` (`func_main_80077AF0`) | `self->unk16` | `self->unk08 = ctx` at line 2362 |
+| `spawnInheritedNpcVariantC` (1) | `explosion_effects.c:2375` (`npcPowerGeneratorUpdate`) | `self->unk16` | `self->unk08 = ctx` at line 2362 |
 
 **The `textured_effect_npcs.c:710` parent.** `spawnNamedTexturedEmitterNpc` calls VariantB only when
 `gCinematicActive == 0`; the cinematic caller (`cutscene_player.c:1091`) passes `arg0 = NULL` under that flag and
@@ -359,7 +359,7 @@ none sends message 3. After the unlink `linkSlot`'s `next_idx` is 0xFFFF, `pid` 
 destroys itself instead of reading `par`. So whenever the link test passes, the parent is live and its `unk08` is
 the ctx it stored in message 1.
 
-**Verdict: Not a problem.** Every parent (AT-ST, AT-AT, the `func_main_80077AF0` NPC, World Devastator) stores a
+**Verdict: Not a problem.** Every parent (AT-ST, AT-AT, the `npcPowerGeneratorUpdate` NPC, World Devastator) stores a
 non-NULL `unk08` before it spawns a child, never clears it, and the link-chain test in message 3 fails before
 `unk08` is cleared by `destroyNpcSlotByIndex`. `PARENT_MTX`'s NULL result is never produced on a path that is used.
 
@@ -659,7 +659,7 @@ level DAT files from the ROM (parsed with the s5data investigator's `~/rs64_work
 
 | Holder | Where stored | Target dies how | Holder told / guarded? | Verdict |
 |---|---|---|---|---|
-| `s->trail` (guided missile) | `guided_effect_npcs.c:513`, spawned in case 1 | Only by the holder (case 2 destroys it), teardown, or eviction. The trail has no lifetime: its spawn flags are 0x100, case 1 adds 3, and only flag 0x200 makes `byteAnimatedDebrisNpcHandler` destroy itself (0x8004CA2C `andi 0x200`, 0x8004CA3C) | The holder owns it; priority is holder + 10 (22 or 45) | Not a problem, except by eviction |
+| `s->trail` (guided missile) | `guided_effect_npcs.c:513`, spawned in case 1 | Only by the holder (case 2 destroys it), teardown, or eviction. The trail has no lifetime: its spawn flags are 0x100, case 1 adds 3, and only flag 0x200 makes `terrainPointLightNpcHandler` destroy itself (0x8004CA2C `andi 0x200`, 0x8004CA3C) | The holder owns it; priority is holder + 10 (22 or 45) | Not a problem, except by eviction |
 | `s->trail` (cue tracker) | `npc_cues_emitters.c:395` | Same; the lifetime path destroys it and sets 0xFFFF (:437-439) | Same | Not a problem, except by eviction |
 | `s->owner` (cue tracker, guided missile) | `t->owner` at spawn | Its shooter can die while the bolt flies (common) | Never sent to after spawn. Later uses are comparisons only (`excl`, `== getPlayerField2(0)`, the `owner` field of a kind-5 message, `triggerObjectDestructionEffects` arg2), and no kind-5 receiver sends to the owner field (`p8_messages.md`, dispatch kind 5 table). The one send, `slotDispatcherIter(s->owner, 0xB, &q)` (:380), is in case 1, synchronous with the shooter's own call | Not a problem |
 | `ctx->unkE8` (AT-AT) | `npc_at_at.c:1408`, from the speeder's sub-14 message = speeder's `p->unk0B6 = self->unk16` | The player speeder | Sent once (:1105), on the AT-AT's next tick (`unk6C = 1` forces `unk80 = 1.0`), then `unkE6 = 2`; the player cannot be destroyed in between | Not a problem |
@@ -681,7 +681,7 @@ low-water mark of `gNpcNextOpenSlot` (0x80130BC8) per level, e.g. an emulator br
 What a stale id would do if eviction did happen: the evicting spawn takes the freed context and primary id at once,
 so the stale id names that new NPC. For the guided missile the evicting spawns are its own case 1 to 3 spawns
 (multi-event, cue, debris, random-scale effect) or the hit target's explosion bursts; its case 2 would then destroy
-that new NPC, and its 0x1000 sends would go to it (only `byteAnimatedDebrisNpcHandler` and
+that new NPC, and its 0x1000 sends would go to it (only `terrainPointLightNpcHandler` and
 `randomBurstNpcHandlerVariant` handle 0x1000; no asm-only function has the constant).
 
 ### P8-D2-3: 4-byte type query answered with 8 bytes
@@ -712,7 +712,7 @@ dead. Suggested comment at the `struct ProbeQueryMsg q;` in `findProbeNpcHit`:
 
 ### P8-D2-5: the two message-0x1000 payloads
 
-**Question.** Can a `void **` (4-byte) 0x1000 send reach `byteAnimatedDebrisNpcHandler` (which would read flags at
+**Question.** Can a `void **` (4-byte) 0x1000 send reach `terrainPointLightNpcHandler` (which would read flags at
 +0x10 and pos/frames beyond the object), or a `DebrisMsg` reach `randomBurstNpcHandlerVariant`?
 
 **Verdict: Not a problem.** The harmful direction cannot happen. All five `void **` senders
@@ -781,7 +781,7 @@ return 0 and write nothing. These callers ignore the result, so a missing name w
 | `spawnNamedTexturedEmitterNpc`, cinematic (`cutscene_player.c:1091`) | same | `gCutsceneEntries[i].unk050` for asset index 14 | "01" .. "04" |
 | `spawnInheritedNpcVariantC` (`main/npc_slots.c`, section 4 row) | `0x8003FA64` | `parent->unk0C` of its two callers, below | see below |
 | `spawnInheritedNpcVariantC` from the AT-AT (`npc_at_at.c:966`, `:968`) | | `self->unk0C = ctx->unk30` = "atat" | "sb", "sh" |
-| `spawnInheritedNpcVariantC` from the power generator `func_main_80077AF0` (`explosion_effects.c:2375`) | | `self->unk0C = ctx->mesh = instantiateHobObjectByName(tmpl->meshName)` | "cb1" .. "cb8" |
+| `spawnInheritedNpcVariantC` from the power generator `npcPowerGeneratorUpdate` (`explosion_effects.c:2375`) | | `self->unk0C = ctx->mesh = instantiateHobObjectByName(tmpl->meshName)` | "cb1" .. "cb8" |
 
 #### Which files the lookup can be made against
 
@@ -838,7 +838,7 @@ generator, level d), and all ten names are present, so `computeNamedAttachPointT
 
 ### Also found
 
-#### A1: the coil index in `func_main_80077AF0` is bounded by the shipped data
+#### A1: the coil index in `npcPowerGeneratorUpdate` is bounded by the shipped data
 
 Section 4 (`findNpcInScaledBoxRegion`, P8-D1-2) says the coil handler computes `name[7] - '1'` as an index with no
 range check, and that the hit part may belong to another NPC. The index is taken only when the part name starts

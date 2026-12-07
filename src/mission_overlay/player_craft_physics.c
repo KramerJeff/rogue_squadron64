@@ -410,7 +410,7 @@ struct PlayerNormalView {
     struct Struct3f n[2];
 };
 
-/* view of the camera effect object D_main_bss_80138D1C points to: only the mode word at 0x4 is read */
+/* view of the camera effect object gPrimaryViewCamera points to: only the mode word at 0x4 is read */
 struct CutsceneCamSlot {
     u16 unk0;
     u16 unk2;
@@ -454,7 +454,7 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
         updateActive3DAudioSource((struct Unk3DAudioSource *)&arg0->unk208, (struct Unk3DVec *)arg0->frame.v.pos,
                                   (struct Unk3DVec *)arg0->frame.v.fwd, 0x7D);
     }
-    h = wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, 0) - arg0->frame.v.pos[1];
+    h = sampleTerrainHeightAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, 0) - arg0->frame.v.pos[1];
     a = 0.4f;
     b = 0.7f;
     thresh = 0.2f;
@@ -473,7 +473,7 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
             a = -0.2f;
             b = 0.2f;
             if (h < thresh) {
-                if (((struct CutsceneCamSlot *)D_main_bss_80138D1C)->unk4 != 3) {
+                if (((struct CutsceneCamSlot *)gPrimaryViewCamera)->unk4 != 3) {
                     spawnGatedDistanceEffectPair(arg0->unk0B6, arg0->frame.v.pos, a, 4.0f, -85.0f, 0.05f, 0.2f, (s32)buf, b);
                 }
                 playCutsceneObjectImpactSound(arg0);
@@ -502,7 +502,7 @@ void tickCutsceneObject(struct inner_player_struct *arg0, f32 dt, f32 *arg2, f32
             break;
     }
     if (h < thresh) {
-        if (((struct CutsceneCamSlot *)D_main_bss_80138D1C)->unk4 != 3) {
+        if (((struct CutsceneCamSlot *)gPrimaryViewCamera)->unk4 != 3) {
             spawnGatedDistanceEffectPair(arg0->unk0B6, arg0->frame.v.pos, a, 10.0f, 60.0f, 0.2f, 0.5f, (s32)buf, b);
         }
         playCutsceneObjectImpactSound(arg0);
@@ -736,8 +736,8 @@ struct SceneObjectEntry *findNearestSceneObjectToPoint(f32 *arg0) {
 
     bestDist = 1e7f;
     best = NULL;
-    for (i = 0; i < ((struct SceneObjectList *)gLevelDat.unk00)->count; i++) {
-        obj = ((struct SceneObjectList *)gLevelDat.unk00)->items[i];
+    for (i = 0; i < ((struct SceneObjectList *)gLevelDat.file)->count; i++) {
+        obj = ((struct SceneObjectList *)gLevelDat.file)->items[i];
         if (obj->type != 2) {
             continue;
         }
@@ -785,10 +785,10 @@ void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
             arg0->frame.v.pos[1] = item->pos.y;
             arg0->frame.v.pos[2] = item->pos.z;
             rot = item->rot;
-            D_mission_overlay_8010B790 = gLevelTerrain.unk20[0] + item->margin;
-            D_mission_overlay_8010B794 = gLevelTerrain.unk20[1] - item->margin;
-            D_mission_overlay_8010B798 = gLevelTerrain.unk2C[0] + item->margin;
-            D_mission_overlay_8010B79C = gLevelTerrain.unk2C[1] - item->margin;
+            D_mission_overlay_8010B790 = gLevelTerrain.extentX[0] + item->margin;
+            D_mission_overlay_8010B794 = gLevelTerrain.extentX[1] - item->margin;
+            D_mission_overlay_8010B798 = gLevelTerrain.extentZ[0] + item->margin;
+            D_mission_overlay_8010B79C = gLevelTerrain.extentZ[1] - item->margin;
             if (item->rangeMin < item->rangeMax) {
                 D_mission_overlay_8010B7A0 = item->rangeMin;
                 D_mission_overlay_8010B7A4 = item->rangeMax;
@@ -797,18 +797,18 @@ void loadPlayerStartPosition(struct inner_player_struct *arg0, f32 *arg1) {
                 D_mission_overlay_8010B7A4 = 15.0f;
             }
         } else {
-            arg0->frame.v.pos[0] = gLevelTerrain.unk20[0] + (gLevelTerrain.unk20[1] - gLevelTerrain.unk20[0]) * 0.5f;
-            arg0->frame.v.pos[2] = gLevelTerrain.unk2C[0] + (gLevelTerrain.unk2C[1] - gLevelTerrain.unk2C[0]) * 0.5f;
-            arg0->frame.v.pos[1] = wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, 0) - 10.0f;
+            arg0->frame.v.pos[0] = gLevelTerrain.extentX[0] + (gLevelTerrain.extentX[1] - gLevelTerrain.extentX[0]) * 0.5f;
+            arg0->frame.v.pos[2] = gLevelTerrain.extentZ[0] + (gLevelTerrain.extentZ[1] - gLevelTerrain.extentZ[0]) * 0.5f;
+            arg0->frame.v.pos[1] = sampleTerrainHeightAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, 0) - 10.0f;
             D_mission_overlay_8010B7A0 = -15.0f;
             D_mission_overlay_8010B7A4 = 15.0f;
             rot.x = 0.0f;
             rot.y = 0.0f;
             rot.z = 1.0f;
-            D_mission_overlay_8010B790 = gLevelTerrain.unk20[0] + 15.0f;
-            D_mission_overlay_8010B794 = gLevelTerrain.unk20[1] - 15.0f;
-            D_mission_overlay_8010B798 = gLevelTerrain.unk2C[0] + 15.0f;
-            D_mission_overlay_8010B79C = gLevelTerrain.unk2C[1] - 15.0f;
+            D_mission_overlay_8010B790 = gLevelTerrain.extentX[0] + 15.0f;
+            D_mission_overlay_8010B794 = gLevelTerrain.extentX[1] - 15.0f;
+            D_mission_overlay_8010B798 = gLevelTerrain.extentZ[0] + 15.0f;
+            D_mission_overlay_8010B79C = gLevelTerrain.extentZ[1] - 15.0f;
         }
     } else {
         arg0->frame.v.pos[0] = obj->pos[0];
@@ -902,7 +902,7 @@ void spawnSceneDebrisAndEffectCluster(struct inner_player_struct *arg0, u8 arg1)
     triggerPlayerVehicleSpecialSlotEffect();
     destroySceneNpcsAndUnlinkInline(arg0);
     arg0->unk1CC = allocateNpcSlot(NULL);
-    wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
+    sampleTerrainHeightAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
     if (ground[1] <= arg0->frame.v.pos[1]) {
         arg0->frame.v.pos[1] = ground[1] - 0.125f;
     }
@@ -943,7 +943,7 @@ skip:
     *(f32 *)((u8 *)arg0 + 0xC0) = 0.0f;
 
     scheduleSceneFormatMessageTimedInline(arg0, 12);
-    wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
+    sampleTerrainHeightAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
     if (ground[1] <= arg0->frame.v.pos[1]) {
         arg0->frame.v.pos[1] = ground[1] - 0.125f;
     }
@@ -1146,7 +1146,7 @@ void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1
         arg0->currentHealth = 0.0f;
         arg0->unk184 = 20.0f;
         orthonormalizeFrame(arg0->frame.m);
-        wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
+        sampleTerrainHeightAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
         if (ground[1] <= arg0->frame.v.pos[1]) {
             arg0->frame.v.pos[1] = ground[1] - 0.125f;
         }
@@ -1167,7 +1167,7 @@ void computeOrientedTransformFromQuat(struct inner_player_struct *arg0, f32 arg1
             arg0->unk0CC[7] = 0.0f;
         }
     }
-    wrapAngleToCyclicRange(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
+    sampleTerrainHeightAtWorldXz(arg0->frame.v.pos[0], arg0->frame.v.pos[2], D_main_bss_80138058, (f32 *)ground);
     if (ground[1] <= arg0->frame.v.pos[1]) {
         arg0->frame.v.pos[1] = ground[1] - 0.125f;
     }

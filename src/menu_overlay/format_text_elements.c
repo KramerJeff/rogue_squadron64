@@ -475,7 +475,7 @@ void tickFormatMessageWorker(OSId *arg0) {
         rs_free(glyphs.tex.pixel_offsets[0]);
         freeJfifDecodeState((struct JfifState *)glyphs.unk6C);
         reply.unk14 = msg->unk5C;
-        sendServiceMessage(*arg0, msg->unk58, (struct D_80111100_type *)&reply, 0);
+        sendServiceMessage(*arg0, msg->unk58, (struct ServiceMessage *)&reply, 0);
         rs_free(msg);
     }
 }
@@ -650,7 +650,7 @@ u8 enqueueFormatMessage(struct some_texture_context *arg0, char *arg1) {
     msg->unk58 = gMainLoopWorkerId;
     msg->unk5C = D_menu_overlay_800CC854;
     rs_strcpy(msg->unk18, arg1);
-    sendServiceMessage(gMainLoopWorkerId, D_menu_overlay_800CC858, (struct D_80111100_type *)msg, 0);
+    sendServiceMessage(gMainLoopWorkerId, D_menu_overlay_800CC858, (struct ServiceMessage *)msg, 0);
     D_menu_overlay_800CC854++;
     return msg->unk5C;
 }
@@ -698,7 +698,7 @@ void updateTextOverlayLookupEntry(struct some_ui_list_root *arg0, struct TextOve
         temp_s0->flags |= 0x02400003;
         temp_s0->ypos = -halfY;
         insertLookupEntry(arg0, (struct ui_element_mk2 *) temp_s0, 0U);
-        setLookupEntryField5ByKey(arg0, (struct ui_element_mk2 *) temp_s0, 1U);
+        setLookupEntryActive(arg0, (struct ui_element_mk2 *) temp_s0, 1U);
     }
     if (!(gBootConfig.unk2C.unk18 & 0x80)) {
         requestViFlagsClear(8);
@@ -886,13 +886,13 @@ void layoutHudSpriteScreenRect(struct some_ui_list_root *arg0, struct some_ui_li
     b->rgba.a = alpha;
     a->rgba.a = alpha;
     if (alpha) {
-        var_v0 = getLookupEntryField5(arg0, (struct ui_element_mk2 *)ref);
+        var_v0 = getLookupEntryActive(arg0, (struct ui_element_mk2 *)ref);
     } else {
         var_v0 = 0;
     }
     field = var_v0;
-    setLookupEntryField5ByKey(arg1, (struct ui_element_mk2 *)a, field);
-    setLookupEntryField5ByKey(arg1, (struct ui_element_mk2 *)b, field);
+    setLookupEntryActive(arg1, (struct ui_element_mk2 *)a, field);
+    setLookupEntryActive(arg1, (struct ui_element_mk2 *)b, field);
 }
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/format_text_elements", fake_func_800B47C4);

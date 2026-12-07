@@ -48,7 +48,7 @@ Required oddities (each checked by removing it):
 - `cnt = s->inputLatch = 1;` in the B-button "back" branch: without it the dead-looking `addu v0, s3, zero` /
   `addiu s3, zero, 1` pair goes and the score is 37.
 - `(u8)` casts on every `evalPauseMenuInputMode` call (target masks with `andi 0xFF`), commented in place.
-- `D_main_bss_80138928 |= ~0xC;` in the init path is what the target does (`or` with -0xD), probably an original bug.
+- `gSceneViClearFlags |= ~0xC;` in the init path is what the target does (`or` with -0xD), probably an original bug.
 
 Header notes for the orchestrator (not changed, worked around with the local view): in `include/hud.h`,
 `struct func_800C0084_type` has 0x258 (u8 dim state), 0x25C and 0x260 (f32) buried in `rest01`, 0x7BC..0x7C5
@@ -120,7 +120,7 @@ at 0x3C, `countXy[2]`/`radarXy[4]`, `colors[9]` at 0x204, radar, fade, medal, `d
 `struct PauseMenuElem` and `PauseRenderTarget`/`PauseRenderCtx` moved above handleHUD (the target gained `width` at
 0x10); `struct UnkRenderTargetObject` too. Local prototypes for `findNamedEntryInCurrentObject`, `instantiateHobObjectByName`,
 `findModelChildNodeByName`, `initializeRadar`, `renderRadarMinimap`, `loadSpriteSheetTextureFrames`, `sprintf`;
-`D_main_bss_80138D1C` is a local `struct HudCamState *` (mode at +4). New includes: main/main_heap, random_numbers, string_utils, asset_subchunk_loading,
+`gPrimaryViewCamera` is a local `struct HudCamState *` (mode at +4). New includes: main/main_heap, random_numbers, string_utils, asset_subchunk_loading,
 mesh_objects, craft_npc_spawning, mission_overlay/hud_targeting.
 
 What decided it, roughly by score:

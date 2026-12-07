@@ -22,7 +22,7 @@ There are A LOT of sub-types for this data type, no idea what any of them are.
 
 The player's start position is always `player_StartPosition`.
 
-Some extra parsing of these items happens in `func_80065790` and `func_80046620`
+`getDatItemSpawnMode` (main/dat_npc_setup.c) decides how each item spawns: 0 never (a hi-detail-only item without hi-detail, or a subtype with no NPC), 1 by proximity, 2 once its objective condition holds (`isDatItemConditionMet`). `loadDatFile` puts the proximity items in a grid of 4x4-unit cells (`insertDatItemIntoGrid`) and keeps the others in `gConditionalSpawnItems`; `updateActiveGridCellState` spawns them through `setupNpcUpdateFunctions`, which picks the NPC handler by subtype.
 
 ### Type 2
 
@@ -43,13 +43,13 @@ The name is suggestive but I don't know what exactly they are.
 
 There are A LOT of sub-types for this data type, no idea what any of them are.
 
-Some extra parsing of these items happens in `func_800653B4`
+Items with flag 0x80 at 0x34 get an NPC handler from `setupNpcUpdateFunctions` (main/dat_npc_setup.c). Subtypes `DAT_TYPE_6_HIGH_LOD_BOX` and `DAT_TYPE_6_LOW_LOD_BOX` mark grid cells for the high or low LOD models (`markHighLodCellsInGrid`, `markLowLodCellsInGrid`); the box is position (0x10) plus size (0x28, 0x2C, 0x30).
 
 ### Type 7
 
 Events, or maybe more accurately event triggers (or at least their locations)?
 
-Some extra parsing of these items happens in `func_800AA870` and `func_80046620`
+They are parsed by `parseDatEventTriggers` (mission_overlay/dat_event_triggers.c); items without flag 4 at 0x20 are placed in the spawn grid (`insertDatItemIntoGrid`).
 
 ### Item Hash Map
 

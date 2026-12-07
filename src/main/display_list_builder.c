@@ -753,12 +753,12 @@ s32 resetMeshFrameStamp(struct meshdef1 *mesh) {
 }
 
 void waitForPostSwapAck(void);
-void clearFrameReadyFlag(void);
+void discardFramebufferHeap(void);
 
 s32 waitForPrevFrameDone(void) {
     waitForPostSwapAck();
     gFrameRenderState.sched.unk0 = 1;
-    clearFrameReadyFlag();
+    discardFramebufferHeap();
     return 1;
 }
 

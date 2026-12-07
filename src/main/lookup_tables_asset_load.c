@@ -1,3 +1,7 @@
+// Priority-sorted lists of UI elements (struct some_ui_list_root, in hud.h): insert, remove, re-prioritise,
+// get/set an entry's active byte, and rebuildActiveDisplayObjectList, which links the active, visible elements
+// through their next/prev pointers. Also load_asset / load_asset_with_malloc_flags, which allocate a buffer
+// and read a whole asset from the data blob into it (the synchronous open/read/close requests of asset_dma_manifest.c).
 #include "common.h"
 
 #include "main/bss_80130BD0.h"
@@ -6,137 +10,137 @@
 #include "main/lookup_tables_asset_load.h"
 #include "main/asset_dma_manifest.h"
 
-void insertLookupEntry(struct some_ui_list_root *arg0, struct ui_element_mk2 *arg1, u8 arg2) {
-    u8 var_t0;
-    u8 var_t1;
+void insertLookupEntry(struct some_ui_list_root *table, struct ui_element_mk2 *elem, u8 priority) {
+    u8 i;
+    u8 j;
 
-    for (var_t0 = 0; var_t0 < arg0->size; var_t0++) {
-        if (arg0->list[var_t0].elem == arg1) return;
+    for (i = 0; i < table->size; i++) {
+        if (table->list[i].elem == elem) return;
     }
 
-    for (var_t0 = 0; var_t0 < arg0->size; var_t0++) {
-        if (arg0->list[var_t0].priority >= arg2) break;
+    for (i = 0; i < table->size; i++) {
+        if (table->list[i].priority >= priority) break;
     }
 
-    for (var_t1 = arg0->size; var_t1 > var_t0 ; var_t1--) {
-        arg0->list[var_t1].elem     = arg0->list[var_t1 - 1].elem;
-        arg0->list[var_t1].priority = arg0->list[var_t1 - 1].priority;
-        arg0->list[var_t1].active   = arg0->list[var_t1 - 1].active;
+    for (j = table->size; j > i ; j--) {
+        table->list[j].elem     = table->list[j - 1].elem;
+        table->list[j].priority = table->list[j - 1].priority;
+        table->list[j].active   = table->list[j - 1].active;
     }
 
-    arg0->list[var_t0].elem     = arg1;
-    arg0->list[var_t0].priority = arg2;
-    arg0->list[var_t0].active   = 0;
-    arg0->size++;
+    table->list[i].elem     = elem;
+    table->list[i].priority = priority;
+    table->list[i].active   = 0;
+    table->size++;
 }
 
-void removeLookupTableEntry(struct some_ui_list_root *arg0, struct ui_element_mk2 *arg1) {
-    u8 var_a2;
-    u8 var_a3;
+void removeLookupTableEntry(struct some_ui_list_root *table, struct ui_element_mk2 *elem) {
+    u8 i;
+    u8 j;
 
-    if (arg0->size != 0) {
-        for (var_a2 = 0; var_a2 < arg0->size; var_a2++) {
-            if (arg0->list[var_a2].elem == arg1) break;
+    if (table->size != 0) {
+        for (i = 0; i < table->size; i++) {
+            if (table->list[i].elem == elem) break;
         }
 
-        if (var_a2 != arg0->size) {
-            for (var_a3 = var_a2; var_a3 < arg0->size - 1; var_a3++) {
-                arg0->list[var_a3].elem     = arg0->list[var_a3 + 1].elem;
-                arg0->list[var_a3].priority = arg0->list[var_a3 + 1].priority;
-                arg0->list[var_a3].active   = arg0->list[var_a3 + 1].active;
+        if (i != table->size) {
+            for (j = i; j < table->size - 1; j++) {
+                table->list[j].elem     = table->list[j + 1].elem;
+                table->list[j].priority = table->list[j + 1].priority;
+                table->list[j].active   = table->list[j + 1].active;
             }
         }
-        arg0->size--;
+        table->size--;
     }
 }
 
-struct ui_element_mk2 *rebuildActiveDisplayObjectList(struct some_ui_list_root *arg0) {
-    u8 var_a1;
-    u8 var_a2;
-    struct ui_element_mk2 *temp_s0;
-    struct ui_element_mk2 *temp_s1;
-    struct ui_element_mk2 **temp_v0;
+struct ui_element_mk2 *rebuildActiveDisplayObjectList(struct some_ui_list_root *table) {
+    u8 count;
+    u8 i;
+    struct ui_element_mk2 *elem;
+    struct ui_element_mk2 *cur;
+    struct ui_element_mk2 **active;
 
-    temp_v0 = rs_malloc(0x100 * sizeof(struct ui_element_mk2*), 0U);
-    temp_v0[0] = NULL;
-    var_a1 = 0;
-    for (var_a2 = 0; var_a2 < arg0->size; var_a2++) {
-        if (arg0->list[var_a2].active == 0) continue;
-        temp_s0 = arg0->list[var_a2].elem;
-        if (((temp_s0->flags & 1) != 0) && (temp_s0->rgba.a == 0)) continue;
-        if (temp_s0->texture_count == 0) continue;
-        if (temp_s0->unknown0A == 0) continue;
-        temp_v0[var_a1++] = temp_s0;
+    active = rs_malloc(0x100 * sizeof(struct ui_element_mk2*), 0U);
+    active[0] = NULL;
+    count = 0;
+    for (i = 0; i < table->size; i++) {
+        if (table->list[i].active == 0) continue;
+        elem = table->list[i].elem;
+        if (((elem->flags & 1) != 0) && (elem->rgba.a == 0)) continue;
+        if (elem->texture_count == 0) continue;
+        if (elem->unknown0A == 0) continue;
+        active[count++] = elem;
     }
 
-    for (var_a2 = 0; var_a2 < var_a1; var_a2++) {
-        temp_s1 = temp_v0[var_a2];
-        if (var_a2 != 0) {
-            temp_s1->next = temp_v0[var_a2 - 1];
+    for (i = 0; i < count; i++) {
+        cur = active[i];
+        if (i != 0) {
+            cur->next = active[i - 1];
         } else {
-            temp_s1->next = NULL;
+            cur->next = NULL;
         }
-        temp_s1 = temp_v0[var_a2];
-        if (var_a2 != (var_a1 - 1)) {
-            temp_s1->prev = temp_v0[var_a2 + 1];
+        cur = active[i];
+        if (i != (count - 1)) {
+            cur->prev = active[i + 1];
         } else {
-            temp_s1->prev = NULL;
+            cur->prev = NULL;
         }
     }
 
-    temp_s0 = temp_v0[0];
-    rs_free(temp_v0);
-    return temp_s0;
+    elem = active[0];
+    rs_free(active);
+    return elem;
 }
 
 
-struct some_ui_list_root *allocateSlotTable(u16 arg0) {
-    struct some_ui_list_root *temp_s1;
+struct some_ui_list_root *allocateSlotTable(u16 capacity) {
+    struct some_ui_list_root *table;
 
-    temp_s1 = rs_malloc(sizeof(struct some_ui_list_root), 0U);
-    temp_s1->list = rs_malloc(arg0 * sizeof(struct some_ui_list_entry), 0U);
-    temp_s1->size = 0;
-    temp_s1->capacity = arg0;
-    return temp_s1;
+    table = rs_malloc(sizeof(struct some_ui_list_root), 0U);
+    table->list = rs_malloc(capacity * sizeof(struct some_ui_list_entry), 0U);
+    table->size = 0;
+    table->capacity = capacity;
+    return table;
 }
 
-void destroyLookupTable(struct some_ui_list_root *arg0) {
-    rs_free(arg0->list);
-    rs_free(arg0);
+void destroyLookupTable(struct some_ui_list_root *table) {
+    rs_free(table->list);
+    rs_free(table);
 }
 
-u32 getLookupEntryField5(struct some_ui_list_root *arg0, struct ui_element_mk2 *arg1) {
-    u8 var_a2;
+u32 getLookupEntryActive(struct some_ui_list_root *table, struct ui_element_mk2 *elem) {
+    u8 i;
 
-    for (var_a2 = 0; var_a2 < arg0->size; var_a2++) {
-        if (arg0->list[var_a2].elem == arg1) return arg0->list[var_a2].active;
+    for (i = 0; i < table->size; i++) {
+        if (table->list[i].elem == elem) return table->list[i].active;
     }
     return 0;
 }
 
-void setLookupEntryField5ByKey(struct some_ui_list_root *arg0, struct ui_element_mk2 *arg1, u8 arg2) {
-    u8 var_a2;
+void setLookupEntryActive(struct some_ui_list_root *table, struct ui_element_mk2 *elem, u8 active) {
+    u8 i;
 
-    for (var_a2 = 0; var_a2 < arg0->size; var_a2++) {
-        if (arg0->list[var_a2].elem == arg1) {
-            arg0->list[var_a2].active = arg2;
+    for (i = 0; i < table->size; i++) {
+        if (table->list[i].elem == elem) {
+            table->list[i].active = active;
             return;
         }
     }
 }
 
-void relocateLookupEntryToNewKey(struct some_ui_list_root *arg0, struct ui_element_mk2 *arg1, u8 arg2) {
-    u8 var_a0;
-    u8 temp_s1;
+void setLookupEntryPriority(struct some_ui_list_root *table, struct ui_element_mk2 *elem, u8 priority) {
+    u8 i;
+    u8 active;
 
-    for (var_a0 = 0; var_a0 < arg0->size; var_a0++) {
-        if (arg0->list[var_a0].elem == arg1) {
-            temp_s1 = arg0->list[var_a0].active;
-            removeLookupTableEntry(arg0, arg1);
-            insertLookupEntry(arg0, arg1, arg2);
-            for (var_a0 = 0; var_a0 < arg0->size; var_a0++) {
-                if (arg0->list[var_a0].elem == arg1) {
-                    arg0->list[var_a0].active = temp_s1;
+    for (i = 0; i < table->size; i++) {
+        if (table->list[i].elem == elem) {
+            active = table->list[i].active;
+            removeLookupTableEntry(table, elem);
+            insertLookupEntry(table, elem, priority);
+            for (i = 0; i < table->size; i++) {
+                if (table->list[i].elem == elem) {
+                    table->list[i].active = active;
                     break;
                 }
             }
@@ -145,30 +149,30 @@ void relocateLookupEntryToNewKey(struct some_ui_list_root *arg0, struct ui_eleme
     }
 }
 
-void *load_asset_with_malloc_flags(char *arg0, u16 arg1) {
-    u32 temp_v0;
-    void *temp_s2;
-    void *temp_v0_2;
+void *load_asset_with_malloc_flags(char *name, u16 mallocFlags) {
+    u32 size;
+    void *buf;
+    void *handle;
 
-    temp_v0 = get_asset_size_extra(gDataManifestSlot, arg0);
-    temp_s2 = rs_malloc(temp_v0, arg1);
-    temp_v0_2 = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, arg0, 0U);
-    setupAssetDma(gMainLoopWorkerId, NULL, temp_v0_2, 0U, temp_v0, temp_s2);
-    teardownAssetDma(gMainLoopWorkerId, temp_v0_2);
-    return temp_s2;
+    size = get_asset_size_extra(gDataManifestSlot, name);
+    buf = rs_malloc(size, mallocFlags);
+    handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, name, 0U);
+    setupAssetDma(gMainLoopWorkerId, NULL, handle, 0U, size, buf);
+    teardownAssetDma(gMainLoopWorkerId, handle);
+    return buf;
 }
 
-void *load_asset(char *arg0) {
-    u32 temp_v0;
-    void *temp_s2;
-    void *temp_v0_2;
+void *load_asset(char *name) {
+    u32 size;
+    void *buf;
+    void *handle;
 
-    temp_v0 = get_asset_size_extra(gDataManifestSlot, arg0);
-    temp_s2 = rs_malloc(temp_v0, 0U);
-    temp_v0_2 = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, arg0, 0U);
-    setupAssetDma(gMainLoopWorkerId, NULL, temp_v0_2, 0U, temp_v0, temp_s2);
-    teardownAssetDma(gMainLoopWorkerId, temp_v0_2);
-    return temp_s2;
+    size = get_asset_size_extra(gDataManifestSlot, name);
+    buf = rs_malloc(size, 0U);
+    handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, name, 0U);
+    setupAssetDma(gMainLoopWorkerId, NULL, handle, 0U, size, buf);
+    teardownAssetDma(gMainLoopWorkerId, handle);
+    return buf;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/lookup_tables_asset_load", fake_func_80064934);

@@ -25,7 +25,7 @@ Structs (all local to the file; the two earlier functions were rewritten onto th
   0x30 (`struct MeshInstance *`), tmpl 0x34, object 0x38 (`void *`), radius 0x3C, four NPC slot ids
   0x40-0x46, out-of-range counter 0x4C, health max/current 0x50/0x54, spin state 0x58-0x68, saved forward/up 0x6C/0x78
   (now `struct NpcDebrisVec3`, which removed the old `*(struct NpcDebrisVec3 *)` casts), audio node 0x84 (0x44
-  bytes), audio-active flag 0xC8, state 0xC9 (0 idle, 1 active, 2 spinning, 3 destroyed), `struct DatNode` 0xCC
+  bytes), audio-active flag 0xC8, state 0xC9 (0 idle, 1 active, 2 spinning, 3 destroyed), `struct GlowNode` 0xCC
   (copied from main/debris_npcs.c, size 0x38).
 - `NpcDebrisTemplate` (the level dat item): pos 0x10, rot 0x1C, scale 0x28, `u16 unk34[]` (passed to
   func_mission_overlay_800AA6D0), mesh name 0x5C, health s32 0x6C, two `struct UnkObjectiveArgs` (6 words, same

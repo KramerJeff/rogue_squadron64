@@ -62,12 +62,12 @@ All five remaining functions match; the file is `OBJECT MATCH` with 22/22 functi
   the prologue). The angle clamps are ternaries in the call argument, `quatFromAxisAngleSafe(q3, axis, ang > 0.6f ?
   0.6f : ang)`; an if/else or `a = ang; if (a > ..)` gives a `bc1tl` with the move in the delay slot. The terrain
   height reuses `ang`. `up` is a local `{0, 1, 0}` initializer, so `INCLUDE_RODATA D_mission_overlay_800A7954` is
-  deleted. The second arm reads the terrain normal at `terr[3]` (sp+0x44) of the `wrapAngleToCyclicRange` output.
+  deleted. The second arm reads the terrain normal at `terr[3]` (sp+0x44) of the `sampleTerrainHeightAtWorldXz` output.
 - `npcTieVariantHandleDestruction` (353): signature `(u8 *s, u16 a, u16 b, s32 c)` (`c` compared unmasked, `a`/`b`
   masked). Switch is `case 0`, `case 1`, `case 2: default:`; the case-0 debris loop reuses `mode` (known 0) as the
   counter, which is what keeps the constant 1 in `s3`. `fabsfAsm` for the three `abs.s`.
 
-Local prototypes fixed in the file: `wrapAngleToCyclicRange` now `(f32, f32, void *, f32 *)` as defined in
+Local prototypes fixed in the file: `sampleTerrainHeightAtWorldXz` now `(f32, f32, void *, f32 *)` as defined in
 `main/terrain_sampling.c` (was `s32` last argument), and local `vec3Cross` / `orthonormalizeFrame` prototypes added (their
 headers `main/192E0.h`, `main/matrix_frame_math.h` are not included). `D_main_bss_8013973C`, `D_mission_overlay_8010A8B0`,
 `D_mission_overlay_8010A938` declared `extern` locally.

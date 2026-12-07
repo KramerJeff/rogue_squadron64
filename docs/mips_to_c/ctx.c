@@ -378,7 +378,7 @@ struct manifest_entry {
     /* 0x10 */ u8 name[16];
 }; // size 0x20
 
-struct D_80110A80_entry {
+struct ManifestSegment {
     /* 0x00 */ u32 unk00[16];
     /* 0x40 */ struct manifest_entry *manifest;
     /* 0x44 */ u8 *data; // pointer to the data block that the manifest refers to. Is a ROM pointer as well, weirdly
@@ -389,7 +389,7 @@ struct D_80110A80_entry {
 }; // size 0x50
 
 // Fake variable D_80110AA0 <- 0x20
-struct D_80110A80_entry D_80110A80[4];
+struct ManifestSegment D_80110A80[4];
 
 struct manifest_entry *find_manifest_entry(u32 idx, u8 *entry_name);
 

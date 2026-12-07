@@ -1,3 +1,6 @@
+// gBootConfig, the game_config the boot code starts from (main loop entry, video mode, heap sizes), and
+// loadOverlay, which DMAs one of the three overlays (0 mission, 1 menu, 2 cinematic) into the shared overlay region
+// unless it is already loaded (gCurrentLoadedOverlay).
 #include "common.h"
 
 #include "game_config.h"
@@ -48,44 +51,44 @@ struct game_config gBootConfig = {
 
 s32 gCurrentLoadedOverlay = -1;
 
-void loadOverlay(s32 arg0) {
-    struct overlay_dma local0;
+void loadOverlay(s32 overlay) {
+    struct overlay_dma dma;
 
-    if (arg0 == gCurrentLoadedOverlay) return;
+    if (overlay == gCurrentLoadedOverlay) return;
 
-    switch (arg0) {
+    switch (overlay) {
     case 0:
-        local0.src_addrs[0]  = mission_overlay_BASEROM_START;
-        local0.dest_addrs[0] = mission_overlay_VRAM;
-        local0.dma_size[0]   = (u32)mission_overlay_ROM_SIZE;
-        local0.transaction_count = 1;
-        local0.bss_addr = (u32)mission_overlay_BSS_START;
-        local0.bss_size = (u32)mission_overlay_BSS_SIZE;
+        dma.src_addrs[0]  = mission_overlay_BASEROM_START;
+        dma.dest_addrs[0] = mission_overlay_VRAM;
+        dma.dma_size[0]   = (u32)mission_overlay_ROM_SIZE;
+        dma.transaction_count = 1;
+        dma.bss_addr = (u32)mission_overlay_BSS_START;
+        dma.bss_size = (u32)mission_overlay_BSS_SIZE;
         break;
     case 1:
-        local0.src_addrs[0]  = menu_overlay_BASEROM_START;
-        local0.dest_addrs[0] = menu_overlay_VRAM;
-        local0.dma_size[0]   = (u32)menu_overlay_ROM_SIZE;
-        local0.transaction_count = 1;
-        local0.bss_addr = (u32)menu_overlay_BSS_START;
-        local0.bss_size = (u32)menu_overlay_BSS_SIZE;
+        dma.src_addrs[0]  = menu_overlay_BASEROM_START;
+        dma.dest_addrs[0] = menu_overlay_VRAM;
+        dma.dma_size[0]   = (u32)menu_overlay_ROM_SIZE;
+        dma.transaction_count = 1;
+        dma.bss_addr = (u32)menu_overlay_BSS_START;
+        dma.bss_size = (u32)menu_overlay_BSS_SIZE;
         break;
     case 2:
-        local0.src_addrs[0]  = cinematic_overlay_BASEROM_START;
-        local0.dest_addrs[0] = cinematic_overlay_VRAM;
-        local0.dma_size[0]   = (u32)cinematic_overlay_ROM_SIZE;
-        local0.transaction_count = 1;
-        local0.bss_addr = (u32)cinematic_overlay_BSS_START;
-        local0.bss_size = (u32)cinematic_overlay_BSS_SIZE;
+        dma.src_addrs[0]  = cinematic_overlay_BASEROM_START;
+        dma.dest_addrs[0] = cinematic_overlay_VRAM;
+        dma.dma_size[0]   = (u32)cinematic_overlay_ROM_SIZE;
+        dma.transaction_count = 1;
+        dma.bss_addr = (u32)cinematic_overlay_BSS_START;
+        dma.bss_size = (u32)cinematic_overlay_BSS_SIZE;
         break;
     default:
         break;
     }
-    processOverlayDmaStruct(&local0);
-    gCurrentLoadedOverlay = arg0;
+    processOverlayDmaStruct(&dma);
+    gCurrentLoadedOverlay = overlay;
 }
 
-struct game_config *getGameConfig(s32 arg0) {
+struct game_config *getGameConfig(s32 unused) {
     return &gBootConfig;
 }
 

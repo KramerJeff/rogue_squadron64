@@ -318,13 +318,13 @@ initDmaSlots            = 0x800045E8;
 // submits a DMA via osPiStartDma; round-robin slot allocator
 submitDmaSlot           = 0x80003480;
 // walks 32B manifest entries at 0x80110A74 by name string
-findManifestEntryByName = 0x800047F4;
+loadDataBlockManifest = 0x800047F4; // was findManifestEntryByName
 // loads "dbg_data"/"dbg_font" assets at boot
 loadDebugAssets         = 0x800246E8;
 // producer for 8-slot x 116B ring at 0x80111D60 (likely DMA-related)
-pushEventToRingBuffer   = 0x80003BCC;
+queueAssetRequest   = 0x80003BCC; // was pushEventToRingBuffer
 // claims slot in 0x80111BC0 table (likely DMA-related)
-subscribeEventHandler   = 0x80003C98;
+openAssetHandle   = 0x80003C98; // was subscribeEventHandler
 
 // Event/object workers
 // worker that drains service msgs into ring buffer
@@ -338,7 +338,7 @@ dispatchPendingPiDmaToWorker = 0x800058C0;
 // MISNAMED-IN-RECOMP. Not a service worker — per-frame texture-material-expiry walker called from frameStartReset (funcs_3.c:8096). Reads count at MEM_HU[0x80128EF0]; if 0, early-exits. Walks materialListHead[] at MEM_W[0x80128F00] (same head used by unlinkTextureMaterialList at 0x80021F78). Per entry: bumps +0x8 age halfword, when over threshold MEM_BU[0x80128EAD] calls func_800079A4(entry+0x14) (cleanup), unlinks via +0x0/+0x4 prev-next, splices into free-list at MEM_W[0x80128EF8]. Stubbed in toml as "unidentifiedServiceWorker" — early-exit defended against AV that's already handled by the zero-count gate. Re-enabling should be safe but the stub is redundant when count is properly inited.
 tickTextureMaterialExpiry    = 0x80022048;
 // level-time HUD worker; processes material/texture update msgs (per docs/hud_stuff/hud_stuff.md)
-hudDisplayUpdateWorker       = 0x800495FC;
+terrainTextureLoaderWorker       = 0x800495FC; // was hudDisplayUpdateWorker
 // material_id -> D_8011A444 -> D_80128F08 -> texture_data ptr
 getTextureDataByMaterialId   = 0x800232F8;
 
@@ -876,7 +876,7 @@ tickAudioChannel                 = 0x8008BC10;
 // iterates 0x17C-stride active-channel array at 0x8013D880 (count at byte 0x80141AD0), calling tickAudioChannel for each populated slot. Outer MusyX sequencer tick.
 tickAllAudioChannels             = 0x8008C9AC;
 // parses DAT file Type 0 (spawn positions)
-parseDatSpawnPositions           = 0x80065790;
+getDatItemSpawnMode           = 0x80065790; // was parseDatSpawnPositions
 // sets up NPC update function pointers (DAT Type 6)
 setupNpcUpdateFunctions          = 0x800653B4;
 // mallocs gNpcContextArray (0xC0 × 0x3C) + gNpcContextArrayPtrs
@@ -914,7 +914,7 @@ waitDmaSlotComplete           = 0x80003638;
 // non-blocking DMA-slot step: returns 1 when chain done per docs/dma_slots
 pollDmaSlotStep               = 0x80003824;
 // common DAT-item subroutine (called from Type 0 and Type 7 parsers) per docs/dat_files
-parseDatItemCommon            = 0x80046620;
+insertDatItemIntoGrid            = 0x80046620; // was parseDatItemCommon
 // walks 0x4C-sized meshdef0 linked list per docs/hob_files
 instantiateHobObjectByName              = 0x80056EB0; // was walkMeshdef0List
 // loads 4 SND files (pool/proj/sdir/samp) per docs/snd_files
@@ -1055,7 +1055,7 @@ applyCentripetalBankingToNpcCorners = 0x8006B844;
 // height + orientation pair to a3_out+0x18/+0x1C. Returns 1 on success.
 // 10 callers — ground walkers (npcAtAt/AtSt/AtPt), advanceNpcOnCurvedPath,
 // and a few other path-following helpers (npcAtPt-related funcs).
-sampleTerrainAtNpcPosition = 0x80068D5C;
+raycastTerrain = 0x80068D5C; // was sampleTerrainAtNpcPosition
 
 // Bicubic terrain-height interpolation from an HMP tile heightmap.
 // 4x4 nested loop: outer a2 iterates 0..3 (rows), inner a1 iterates 0..3
@@ -1067,7 +1067,7 @@ sampleTerrainAtNpcPosition = 0x80068D5C;
 //        sp+0x44 weight_z, sp+0x48 tile_base_ptr). Returns interpolated
 // height in f0. Bounds-checked against constants at 0x80037628..0x80037638
 // (origin / scale / half_cell / inv_scale).
-sampleHmpTileHeightBicubic = 0x80068A90;
+intersectRayWithHmpTile = 0x80068A90; // was sampleHmpTileHeightBicubic
 
 // DAT subtype dispatcher (subtypes 0x01..0x05) — invoked via vtable (no direct callers in .c).
 // 5-way switch on (a1-1) where a1 = DAT subtype byte:
@@ -1077,7 +1077,7 @@ sampleHmpTileHeightBicubic = 0x80068A90;
 //   case 3 (0x04): DAT_TYPE_6_HIGH_LOD_BOX → L_80047AA0
 //   case 4 (0x05): DAT_TYPE_6_LOW_LOD_BOX → L_80047A88
 // Each case calls parseDatItemCommon + subtype-specific setup.
-parseDatItemSubtypes1To5 = 0x800477A0;
+npcStaticPropUpdate = 0x800477A0; // was parseDatItemSubtypes1To5
 
 // Per-craft record table accessor — returns pointer to a 672-byte (0x2A0) stride record at
 // gCraftRecordTable+4 + idx*0x2A0 (base at 0x80137DBC; records start at +4). Math:
@@ -1285,7 +1285,7 @@ waitForPrevFrameDone = 0x8000A86C;
 // resets per-frame counters at 0x8011A90A/0C/0E/10, calls heapWalker, slot dispatch
 frameStartReset      = 0x8000A6CC;
 // clears word at 0x8010FEFC to 0 (used by waitForPrevFrameDone)
-clearFrameReadyFlag  = 0x80001880;
+discardFramebufferHeap  = 0x80001880; // was clearFrameReadyFlag
 // zeros 12 floats in struct (offsets 0x00-0x2C) — looks like 4x vec3 or 3x vec4 setup
 setMat34Identity  = 0x8001CA50; // was clearVec4QuadStruct
 
@@ -1335,11 +1335,11 @@ buildTranslationMat34             = 0x8001CAC4; // was setVec3At0x24
 // 222 callers: walks gNpcSlotListTail (0x80130BB4) via "next" halfword at slot+0x4 in gNpcContextArray (0x80130BB0); marks freed slot's +0x6 = 0xFFFF
 popNpcSlotFromTail        = 0x8003E684;
 // tiny wrapper: func_80001820(0,0) — clears the deferred-clear-region flag at 0x8010FF00 (counterpart to clearFrameReadyFlag at 0x8010FEFC)
-clearDeferredClearRequest = 0x8003DF78;
+releaseOverlayGapHeap = 0x8003DF78; // was clearDeferredClearRequest
 // if (addr,size) non-zero: posts (addr, addr+size, 1) to deferred-clear handler at 0x8010FF00 via func_80001F8C; else clears the flag
-queueDeferredClearRequest = 0x80001820;
+setOverlayGapHeap = 0x80001820; // was queueDeferredClearRequest
 // takes scene_id arg: clears BSS region 0x800B1EF0..0x8010D200 (scene 2) or 0x800D03E0..0x8010D200 (scene 1) before scene-init by queueDeferredClearRequest
-clearSceneBssRegion       = 0x8003DF20;
+addOverlayGapToHeap       = 0x8003DF20; // was clearSceneBssRegion
 
 // Batch 40: vec3 math primitives + affine transform + NPC slot destroy (2026-05-11)
 // Tiny pure-math leaf functions called 100-200+ times across the codebase.
@@ -1571,7 +1571,7 @@ loadAndRelocateAsset      = 0x800554D8;
 // 17 callers: zeros 4 entries × 0x180-byte stride render-state array at 0x8011D498, plus globals at 0x8011A460/0x8011A4A8/0x80117C00
 initRenderStateArrays     = 0x8000B654;
 // 56 callers: walks 8-byte-stride table at *(a0+0x0) count=*(u16*)(a0+0x4); when entry.field0 == a1, sets entry.byte_at_0x5 = a2 and returns
-setLookupEntryField5ByKey = 0x800646AC;
+setLookupEntryActive = 0x800646AC; // was setLookupEntryField5ByKey
 
 // Batch 53: quadratic ease-in-out curve (2026-05-11)
 // Classic smoothstep/easing function used 59 times across animation code.
@@ -1659,7 +1659,7 @@ isPointXzWithinRangeOfRef          = 0x80047DAC;
 // (npc) — selects "active reference point" per scene state: (1) cinematic camera if scene byte 0x80130B39 nonzero (calls func_800AEA18); (2) fixed point 0x801375F8 if bit 3 of 0x8010CA1C set; (3) player slot 0 (func_8006C8F0) otherwise. Forwards (ref, npc) to isPointXzWithinRangeOfRef. Called by 25+ NPC update funcs to gate distant-NPC simulation.
 isNpcWithinActiveReferenceRange    = 0x80047D40;
 // 60 callers: f12 = input angle; subtracts global cycle-start at 0x80136DE0; if <0 wraps by adding range (modulo-style); if >=cycle-end-at-0x80136DE4 wraps too. Returns wrapped value in f0.
-wrapAngleToCyclicRange             = 0x80067D90;
+sampleTerrainHeightAtWorldXz             = 0x80067D90; // was wrapAngleToCyclicRange
 
 // Batch 57: sinf approximation + quaternion-vector rotation (2026-05-11)
 // Final big math wins. sinfApprox is the game's custom Taylor-series sine,
@@ -1721,7 +1721,7 @@ removeLookupTableEntry    = 0x800643C4;
 // (table) — rs_frees the entries array at table+0x0, then rs_frees the table struct itself. Companion destructor to the table allocator.
 destroyLookupTable        = 0x80064628;
 // (table, key) — searches 8-byte-stride table for entry matching key (+0x0 word); returns the byte at +0x5 of the matching entry (0 if not found). Read-only companion to setLookupEntryField5ByKey.
-getLookupEntryField5      = 0x8006465C;
+getLookupEntryActive      = 0x8006465C; // was getLookupEntryField5
 
 // Batch 65: random scale + factor5 audio wrapper variants (2026-05-11)
 // More high-call utility functions discovered in 0x80072* (effects/particles)
@@ -2241,7 +2241,7 @@ flattenAnimTreeAndAllocateSlot          = 0x80082B00;
 // Per-slot keyframe vec3 sampler. (a0 = high 16 bits = 1-based slot index in gActiveModelAnimSlots, low 16 bits = sub-entry index; a1 = output vec3 ptr). Validates slot_idx in (0, 32] and slot[slot_idx-1]+0x10 (active byte) == 1. Reads slot+0x08 (entryCountSrc) then deref +0x4 for sub-entry table base, indexes by sub_idx*16 to get the 16-byte sub-entry. Checks bit 0x1 of MEM[sub_entry+0x4] — if clear, returns 0. Else reads 3 raw s16 halfwords at sub_entry+0x8/+0xA/+0xC, scales each by float at slot+0x0C (secondaryTable per project_actor_effect_struct.md) entry base (sub_idx*16 offset), then by constant float at 0x8003DB20 (likely fixed-point→float scale). Writes the resulting vec3 to a1+0x0/+0x4/+0x8. The "secondary-secondary-table" referenced in the actor-effect memory note is this 16-byte-stride sub-entry table reached through slot+0x08→deref+0x4.
 sampleModelAnimKeyframeVec3             = 0x80083318;
 // **THE canonical NPC slot handler** documented in project_npc_handler_protocol.md. Signature: (a0=slot, a1=action_code, a2=msg). Dispatches on a1: action 1 = spawn (popNpcSlotFromTail + recursive self-call to 0x1000 if msg non-null), action 2 = destroy, action 3 = tick, action 4 = active-check (returns v0=1), action 0x1000 = position-update (reads vec3 from msg+0x0/+0x4/+0x8, subtracts global scene origin at 0x801396D4, writes scaled into slot+0x10/+0x14/+0x18). Tick path (action 3) branches on bit 0x100 of slot+0xA0: when set, plays back a byte-encoded animation table at slot+0xA4 (4-byte-stride entries, b/u8/u8 = x/y/z per frame), advancing time accumulator at slot+0xB0 by (msg+0x0 * slot+0xAC speed), with slot+0xA8 = anim length and slot+0xA9 = max frames, wrapping or destroying on overrun (bit 0x200 of slot+0xA0 = "destroy on anim end"); when clear, walks child slot chain at slot+0x20. Used by 11+ wrappers (spawnByteAnimDebris*) in destruction handlers. The handler is the most common "lightweight pre-baked animation" NPC in the engine.
-byteAnimatedDebrisNpcHandler            = 0x8004C6C8;
+terrainPointLightNpcHandler            = 0x8004C6C8; // was byteAnimatedDebrisNpcHandler
 // 11 callers, mostly NPC destruction handlers + a few update funcs. Args: (a0=position_vec3_ptr). Builds a 16-byte spawn descriptor with pos.y-offset (subtracts constant float at MEM[0x8003B1A4]) and stores at sp+0x10..+0x18, fills additional fields (float at sp+0x1C from constant 0x8003B1A8, halfword 0x300 at sp+0x20, gActiveScene/effects ptr from MEM[0x80139740] at sp+0x24, byte 0 at sp+0x28, byte 0x10 at sp+0x29, float constant at sp+0x2C). Calls spawnNpcOfType(handler=byteAnimatedDebrisNpcHandler, descriptor=sp+0x10, type=2, idx=0xF). Thin wrapper that spawns the default-config byte-animated debris NPC at the supplied position with grounding Y-offset.
 spawnByteAnimDebrisDefault              = 0x8005EBD8;
 // Sister of spawnByteAnimDebrisDefault. Same handler (byteAnimatedDebrisNpcHandler) and same descriptor shape, but takes (a0=pos, a1=byte_param) — stores a1 at sp+0x28 and a1+0x10 at sp+0x29 (vs both bytes hardcoded 0/0x10 in the default variant). Uses a different set of float scale constants from 0x8003B1B0/0x8003B1B4/0x8003B1B8 area, suggesting a different debris visual variant tuned by the caller-supplied byte param.
@@ -2253,13 +2253,13 @@ spawnSplineWalkerCraft                  = 0x8006C6FC;
 // NPC slot handler per project_npc_handler_protocol.md. 9 spawn-sites from playerSnowSpeederUpdate (snow speeder's mesh attachments). Action 1: reads parent_slot_idx from msg+0x0, fetches parent context via getNpcContextByIndex; if parent_ctx+0xC (mesh part ref) is NULL, self-destructs. Otherwise calls dispatchOverlaySetupByParentAssetName(parentMeshPart, slot, parent_slot_idx) to per-asset-name route the overlay setup, then writes constant data pointer D_8009EBD0 (mesh template?) into parentMeshPart+0x4 — replacing the parent's mesh component with this attachment's geometry. Action 2 (destroy): iterates 2 buffers at slot+0x1C/+0x20 and rs_free's each (geometry buffers allocated during overlay setup). Used to attach detachable cosmetic / visual components to a parent NPC (tow cable rigging, weapon mounts, exhaust trails, etc.).
 attachedMeshOverlayNpcHandler           = 0x8005427C;
 // Inner helper for attachedMeshOverlayNpcHandler (Action 1). (a0=overlay_slot, a1=parent_slot_id_hw). Reads parent NPC's HMT asset name string at MEM[overlay_slot+0x0+0x0], then does cascading rs_strcmp comparisons against a series of asset-name constants at 0x8003ABFC/0x8003AC04/0x8003AC0C/etc. — per-craft routing of the overlay setup (different code path for snow speeder vs other parent vehicles). The string-keyed dispatch is how the snow speeder's 9 distinct mesh attachments get configured: same handler, parent-asset-name selects which sub-handler logic runs.
-dispatchOverlaySetupByParentAssetName   = 0x80053C04;
+setupCraftEnvMapAndEngineNodes   = 0x80053C04; // was dispatchOverlaySetupByParentAssetName
 // **THE oriented-NPC handler** used by spawnOrientedNpc (54 callers via that wrapper, plus 4 direct spawn-sites). Per project_npc_handler_protocol.md signature. Action 1 (spawn): copies 4 words (a position-and-orientation matrix block) from msg+0x0..+0xC to slot's mesh-state at s2+0x4. Action 2 (destroy): cleanup path. Action 3 (tick) and Action 4 (active-check) handled. The defining feature is that this handler expects the caller to supply BOTH a position AND a pre-orthonormalized 3x3 frame in the spawn descriptor — used for debris/effects that need custom orientation at spawn time (e.g. impact sparks aligned with surface normals, oriented engine trails, surface-decals). Per project_recomp_function_map.md and existing spawnOrientedNpc docs, this is the most commonly-used NPC handler in the engine (54+ usages just through spawnOrientedNpc).
 orientedNpcHandler                      = 0x8006FC90;
 // NPC slot handler per project_npc_handler_protocol.md. 3 spawn-sites from func_80074600 (an explosion-trigger function). Action 1 (spawn): stamps type id 0x201 at slot+0x40, copies position vec3 from msg+0x0/+0x4/+0x8, copies asset name strings (unaligned 4-byte words) at msg+0x4→slot+0x5C and msg+0x8→slot+0x60, stores velocity floats at slot+0x4C/+0x50/+0x54, calls composeRandomRotationMatrix(slot+0x18, ..., 0x32) for tumbling orientation, then orthonormalizeFrame on slot+0xC. Crucially, the Action 1 path then internally calls spawnDebris1Npc + spawnOrientedNpc + spawnNpcOfType (multiple) + rand_recomp + play3DSoundEvent — the full destruction-effect-burst signature from project_spline_based_architecture.md. So this handler IS a self-sustaining "explosion controller" NPC: a single spawn creates the controller plus all its debris/spray/oriented-decal children, and the controller persists to manage the explosion lifecycle.
 explosionEffectNpcHandler               = 0x8007413C;
 // NPC slot handler per project_npc_handler_protocol.md. 2 spawn-sites, primary caller setupCutsceneLevel. Action 1 (spawn): rs_malloc(0x118=280 bytes) for a cinematic-actor context, stores at slot+0x4. Initializes TWO parallel sub-blocks in the 280-byte ctx: (1) first block at ctx+0x4C..+0xB0 with callback fn ptr at ctx+0x58 (a 0x80040000-range function), inner-pointer at ctx+0xAC = ctx+0x4C (self-ref), zeroes accumulators at +0x5C/+0x60/+0x64/+0x6C/+0x70/+0x74, calls clearStructPair2C30 (clears a paired sub-struct). (2) second block at ctx+0xB4..+0xD0 with callback fn ptr at ctx+0xB4 (a 0x80050000-range function), zeroes accumulators at +0xB8/+0xBC/+0xC0/+0xC8/+0xCC/+0xD0, calls clearStructPair2C30 again. Also clears ctx+0x0..+0x14 (early vec4-like fields). Calls func_8006B3F0 + func_8006B458 (other init helpers). The dual-callback structure suggests a scripted cinematic actor with separate transform-channel and behavior-channel state machines — likely the per-actor cinematic playback NPC instantiated for each Cutscene actor.
-cutsceneActorNpcHandler                 = 0x80044724;
+terrainRenderNpcHandler                 = 0x80044724; // was cutsceneActorNpcHandler
 // NPC slot handler per project_npc_handler_protocol.md. 2 spawn-sites (via func_80061268 caller wrapper, used by 6+ callers in funcs_13/36/37). Action 1 (spawn): two rand_recomp calls — first stamps random halfword at slot+0x10, second ORs random bits (0x1C00 mask, 3 bits) into the same halfword giving 8 random sub-states. Reads scale float f6 = msg+0x8, computes f0 = (rand_byte/const_at_0x8003B304 + const_at_0x8003B308) * f6 → stores at slot+0x20 AND slot+0x24 (current scale + max scale). Reads vec3 from MEM[msg+0x0] → slot+0x30/+0x34/+0x38 (position). Calls popNpcSlotFromTail to claim. The random-bit init + random scale + per-instance position pattern is characteristic of bursty particle/effect children spawned in groups — likely smoke puffs, sparks, or small debris with per-instance scale variation. Sibling wrapper `spawnNpcType0xAFromTemplate` (already named at 0x800612A4) takes a caller-supplied scale float; this handler is invoked from both that and `spawnRandomScaleEffectDefault`.
 randomlyScaledEffectNpcHandler          = 0x80060690;
 // 6+ callers (across funcs_13/36/37). Sister of spawnNpcType0xAFromTemplate (0x800612A4). Args: (a0=position vec3 ptr). Stores a0 at sp+0x10, fixed-constant float MEM[0x8003B3F8] at sp+0x18 (the default scale param), then calls spawnNpcOfType(handler=randomlyScaledEffectNpcHandler, descriptor=sp+0x10, type=1, subtype=0xA). The "default-scale" wrapper — for callers that don't need to tune the scale individually.
@@ -2267,7 +2267,7 @@ spawnRandomScaleEffectDefault           = 0x80061268;
 // Sister of randomlyScaledEffectNpcHandler (0x80060690), identical dispatch shape per project_npc_handler_protocol.md. 2 spawn-sites via func_800612E0 caller wrapper. Action 1: same rand_recomp + OR 0x1C00 mask pattern as the sibling, but also stamps a per-pixel RGBA = (0xFF, 0xFF, 0xFF, 0xFF) at slot+0x2C/+0x2D/+0x2E/+0x2F — initial color is white opaque, presumably modulated over the effect's lifetime. Stamps type id 0x300 at slot+0x2C (vs 0x100 in the sister). The "colored variant" of the random-scale particle handler — used for effects that need their tint to fade or pulse over time (e.g. spark trails, glow halos, alpha-faded smoke).
 randomlyScaledColoredEffectNpcHandler   = 0x80060900;
 // NPC slot handler per project_npc_handler_protocol.md. 1 spawn-site from cutsceneActorNpcHandler (i.e., spawned BY cutscene actors as a sub-NPC). Action 1 allocates rs_malloc(0xF14=3860 bytes) — the largest NPC context observed, much bigger than craft NPCs (484 bytes). Reads game-state bytes at MEM[0x80130B39] (scene-state) and MEM[0x80130B40] (cutscene-active flag, checks for value 0x13). Body uses heavy spline-walker math primitives (sqrt + normalize_vector + initVec4TripletFromArgs + composeRotationMatrixSlot0 + composeRotationMatrixSlot2) — same pattern as the spline-following NPC update functions per project_spline_based_architecture.md. The 3860-byte context + cinematic-actor spawn lineage + spline math => this is a heavy cinematic NPC that follows a pre-defined path through a cutscene (scripted craft flybys, scripted enemy movements).
-cinematicSplineWalkerNpcHandler         = 0x8005BCC4;
+skyNpcHandler         = 0x8005BCC4; // was cinematicSplineWalkerNpcHandler
 // NPC slot handler per project_npc_handler_protocol.md, no enumerable spawnNpcOfType callers (vtable-reached). Action 1: walkMeshdef0List(D_8003D7E0) for a fixed mesh asset → stores at slot+0x30. Then reads TWO source pointers (msg+0x0 and msg+0x4) representing two parent NPC positions, and writes the per-axis sum (parent1.x+parent2.x, parent1.y+parent2.y, parent1.z+parent2.z) into slot+0x0/+0x4/+0x8. Initializes a 6-float block at slot+0xC..+0x20 with constants (probably an identity-ish transform from the +0x14/+0x1C reads of 0.0/constant). Computes a scaled parameter (halfword at parent1+0x70 multiplied by two constants at 0x8003D7EC/0x8003D7F0) and writes to slot+0x34. Pattern of "two source positions + fixed mesh asset" is characteristic of bridging/connecting visuals between two NPCs (e.g., tow-cable segments, weapon links, animated tether visuals).
 twoPointPositionedNpcHandler            = 0x8007E504;
 // NPC slot handler with extended 12-action dispatch (vs standard 4 — actions 1..12 in range, fallthrough for 5-10). 2 spawn-sites from func_80072870. Action 1 rs_malloc(0x2E0=736 bytes) + getNpcContextField8 + getNpcContextByIndex for parent lookup. Heavier event-set than basic NPCs — likely a scripted entity (weapon, projectile, or sub-game-state) that responds to many events.
@@ -2335,7 +2335,7 @@ heavyMechSubEffectNpcHandler            = 0x80079280;
 // 10 callers in funcs_11.c (per-player-vehicle update cluster). Takes (a0=player_vehicle_slot). Reads owner_idx at slot+0xC, looks up parent_entry = gPlayerVehicleSlots[owner_idx] (324-byte stride at 0x80138D18 per `initPlayerVehicleStateTables` doc). Reads parent_entry+0x4 (linked data block ptr), reads halfword type at *ptr+0x4 — early-exits if type==3. Then checks bit 0x20 of slot+0x0 flags; if set, reads slot+0x4 (type); if type==3, exits. Else does kinematic update on slot+0x18 (negated, scaled by double-precision constant at 0x80038D60) — likely a velocity/momentum integration step against the owner's frame.
 keepCameraAboveTerrain           = 0x8004CD00; // was applyPlayerVehicleStateUpdate
 // 5 callers in funcs_11/32/33. Initializes 16 halfwords at MEM[0x80137AB0] and 16 halfwords at MEM[0x80137AD0] to 0xFFFF (two parallel sentinels). Then iterates an array at MEM[a0+0x20]+0xC (count), reading packed-bitfield entries with shift-masks (0xFC0>>4, 0xFC00>>16, 0x3F<<2). Used to track resource/command-list usage and build per-resource indexing.
-trackResourceListWithMappingTables      = 0x800538B0;
+computeEnvMapUvs      = 0x800538B0; // was trackResourceListWithMappingTables
 // 3 callers in funcs_11/32/33. Iterates an array at MEM[0x80137C84] of count MEM[0x80137C80], stride 0x4 per entry. For each entry with bit 0x4000 of halfword+0x2 set, reads entry+0x4/+0x8 as ints, converts to doubles, advances a timer by f12 input and wraps when > threshold f22. Per-entry timer accumulator update with wrap-around.
 tickAnimatedTextures        = 0x80054650; // was tickWrappingTimerAccumulatorList
 // 6 callers. Args: (a0, a1, a2, a3, sp+0xC0=f20). Reads several float constants from 0x8003C260 area (constants for orientation matrix construction). Multiplies f12=f20*const, adds another constant, calls func_80018F98 (math/transform helper at sp+0x10 + various pointer args). The 6-caller fan-in + math-heavy + transform-helper pattern matches a "build oriented transform from caller args and dispatch to math layer" primitive.
@@ -2441,7 +2441,7 @@ renderSceneViewSlots      = 0x80052F94; // was refreshEffectObjectCamerasAndStat
 // behavior dispatch wrapper: picks an fn-ptr by entity index and forwards
 setupPlayerViewCamerasByCraft            = 0x800531BC; // was dispatchEffectObjectBehavior
 // advances an animated-texture frame index and lazy-loads/registers the HMT texture
-updateAnimatedTextureStreaming          = 0x80053F7C;
+updateCraftEnvMapAndEngineFlicker          = 0x80053F7C; // was updateAnimatedTextureStreaming
 
 // === batch2 2026-06-01: funcs_38 (NPC behavior), funcs_34 (HUD/menu), funcs_30 (front-end/text)
 // decrements the text-texture refcount byte
@@ -2449,33 +2449,33 @@ updateAnimatedTextureStreaming          = 0x80053F7C;
 // === batch3 2026-06-01: funcs_31/32 player-craft, funcs_28 cinematic/hangar
 
 // === batch4 2026-06-01: funcs_40 music-mgr, funcs_10 map-grid, funcs_36 NPC/debris
-computeGridLayerScrollOffset        = 0x800455C8;
-teardownAnimatedMapGridLayer        = 0x80045708;
-setGridLayerScrollX                 = 0x800457AC;
-setGridLayerScrollBounds            = 0x800457B8;
-updateGridLayerScroll               = 0x80045B60;
-selectGridCellTileVariant           = 0x80046030;
-buildGridCellLabel                  = 0x80046214;
-populateCraftSelectGrid             = 0x80046310;
+updateTerrainViewDistance        = 0x800455C8; // was computeGridLayerScrollOffset
+teardownLevelTerrain        = 0x80045708; // was teardownAnimatedMapGridLayer
+setTerrainViewDistanceScale                 = 0x800457AC; // was setGridLayerScrollX
+setTerrainViewDistanceRange            = 0x800457B8; // was setGridLayerScrollBounds
+updateWaterWaves               = 0x80045B60; // was updateGridLayerScroll
+applyWaterTileHeights           = 0x80046030; // was selectGridCellTileVariant
+getWaterCellColors                  = 0x80046214; // was buildGridCellLabel
+initTerrainTextureAnims             = 0x80046310; // was populateCraftSelectGrid
 freeLevelDatBuffers                 = 0x80047AF8;
 findDatItemInTableByName            = 0x80047C38;
 allocAndInitGridCellArray           = 0x80047E50;
 getGridCellValueAt                  = 0x80048508;
 clampGridCellLookup                 = 0x80048948;
-processGridCellByDistance           = 0x80048BAC;
+touchGridCell           = 0x80048BAC; // was processGridCellByDistance
 recycleGridCellToFreeList           = 0x80049304;
 freeGridCellBuffers                 = 0x8004955C;
-teardownGridLayerWorker             = 0x800495B0;
-emitGridCellTileStrip               = 0x80049814;
-emitGridCellTileStripAdjacent       = 0x80049BBC;
-emitGridCellTileStripDiagonal       = 0x80049FB8;
-transformWorldPosToGridSpace        = 0x8004A6C0;
-mapCellGeometryToGridSpace          = 0x8004AA94;
-scaleObjectPosToGridUnits           = 0x8004B1E4;
-unpackGridVertexBytes               = 0x8004B644;
-buildGridCellMesh                   = 0x8004B930;
-getGridCellFromWorldPos             = 0x8004C2D4;
-buildGridCellMeshNoLabel            = 0x8004CBFC;
+freeTerrainTextureCache             = 0x800495B0; // was teardownGridLayerWorker
+computeGridCellCornerNormals               = 0x80049814; // was emitGridCellTileStrip
+computeGridCellHalfNormals       = 0x80049BBC; // was emitGridCellTileStripAdjacent
+computeGridCellQuarterNormals       = 0x80049FB8; // was emitGridCellTileStripDiagonal
+computeTerrainVertexColor        = 0x8004A6C0; // was transformWorldPosToGridSpace
+lightGridCellVertices          = 0x8004AA94; // was mapCellGeometryToGridSpace
+linkLightToGridCells           = 0x8004B1E4; // was scaleObjectPosToGridUnits
+addPointLightsToVertexColor               = 0x8004B644; // was unpackGridVertexBytes
+updateGridCellColors                   = 0x8004B930; // was buildGridCellMesh
+linkPointLightToGridCells             = 0x8004C2D4; // was getGridCellFromWorldPos
+updateEdgeCellColors            = 0x8004CBFC; // was buildGridCellMeshNoLabel
 orbitCameraAroundTarget   = 0x8004D078; // was rotateObjectMatrixAboutStoredAxis
 
 // === batch5: funcs_19 actor/effect, funcs_3 gfx-DL, funcs_14 player-anim
@@ -2840,9 +2840,9 @@ processMeshTreeExcludingList                 = 0x80059A80;
 computeFrameEulerAngles                 = 0x80059E00; // was computeBillboardFacingVector
 orthonormalizeFrameAndSnapToZero             = 0x80059F70;
 isPointWithinBoundingBox                     = 0x8005A070;
-updateWalkerParticlePositions                = 0x8005A4B4;
-linkDirectionalTrailSegments                 = 0x8005B3A8;
-setupWalkerSpriteTileQuad                    = 0x8005B51C;
+updateCloudLayers                = 0x8005A4B4; // was updateWalkerParticlePositions
+linkVisibleSkySectors                 = 0x8005B3A8; // was linkDirectionalTrailSegments
+addSkyHorizonScreenRects                    = 0x8005B51C; // was setupWalkerSpriteTileQuad
 collectNearbyNpcsForEffect                   = 0x8005D94C;
 sprayEffectEmitterNpcHandler                 = 0x8005DAD8;
 findNpcInScaledBoxRegion                     = 0x8005E97C;
@@ -2856,11 +2856,11 @@ initWeaponSlotIndexTable                     = 0x80060660;
 isPreNmiPending                              = 0x80000C50;
 partitionFramebufferMemory                   = 0x80000DD4;
 preNmiResetThread                            = 0x800016AC;
-ensureHeapInitialized                        = 0x80001890;
+ensureFramebufferHeap                        = 0x80001890; // was ensureHeapInitialized
 getTotalFreeHeapSize                         = 0x800019CC;
 buildHeapFreeList                            = 0x80001F8C;
 initMainHeap                                 = 0x80002150;
-coalesceFreeHeapBlocks                       = 0x800022F8;
+rebuildMainHeap                       = 0x800022F8; // was coalesceFreeHeapBlocks
 getResetVectorRegion                         = 0x800025B0;
 fatalErrorHalt                               = 0x800025D4;
 getUsableRdramSize                           = 0x80002664;
@@ -2900,16 +2900,16 @@ playSpeechClipGated                          = 0x80067D38;
 sampleTerrainSurfaceAtWorldXz                = 0x80068180;
 isTerrainCellBlockedAtWorldXz                = 0x800698F4;
 findSegmentObjectSphereHit                   = 0x8006A944;
-projectPointOntoObjectSphereHit              = 0x8006AB78;
-getLevelCutsceneActorCallbackPrimary         = 0x8006B3F0;
-getLevelCutsceneActorCallbackSecondary       = 0x8006B458;
-getLevelConfigWordA                          = 0x8006B4B8;
-getLevelConfigWordB                          = 0x8006B4E4;
-getLevelConfigFloatA                         = 0x8006B510;
-getLevelConfigFloatB                         = 0x8006B53C;
-copyLevelConfigColorTriple                   = 0x8006B568;
-copyLevelConfigPackedWord                    = 0x8006B5CC;
-getLevelConfigHalfword                       = 0x8006B604;
+getSegmentSphereEntryT              = 0x8006AB78; // was projectPointOntoObjectSphereHit
+getLevelMeshFlagsPrimary         = 0x8006B3F0; // was getLevelCutsceneActorCallbackPrimary
+getLevelMeshFlagsSecondary       = 0x8006B458; // was getLevelCutsceneActorCallbackSecondary
+getLevelSkySectorMeshFlags                          = 0x8006B4B8; // was getLevelConfigWordA
+getLevelHorizonMeshFlags                          = 0x8006B4E4; // was getLevelConfigWordB
+getLevelSkyHorizonY                         = 0x8006B510; // was getLevelConfigFloatA
+getLevelSkyPitchDivisor                         = 0x8006B53C; // was getLevelConfigFloatB
+copyLevelClearColor                   = 0x8006B568; // was copyLevelConfigColorTriple
+copyLevelHorizonColor                    = 0x8006B5CC; // was copyLevelConfigPackedWord
+getLevelHorizonBandHeight                       = 0x8006B604; // was getLevelConfigHalfword
 getLevelExpansionMemoryBudget                = 0x8006B630;
 getPlayerCraftRecordByIdx                    = 0x8006C918;
 getPlayerRecordTargetBuffer                  = 0x8006C96C;
@@ -2925,7 +2925,7 @@ clearSceneViewLists                   = 0x8005368C; // was clearSceneNodeMotionF
 updateCamerasAndViewMatrices         = 0x80053700; // was refreshAllSceneNodeInverseTransforms
 computeAimAnglesFromPoints                   = 0x800537C4;
 allocAndSetupModelInstance                   = 0x80054500;
-randomizeListEntrySpacing                    = 0x80054550;
+jitterEngineNodeDepths                    = 0x80054550; // was randomizeListEntrySpacing
 freeListEntryPointers                        = 0x80054600;
 allocAnimationPhasePool                      = 0x80054A18;
 freeAnimationPhasePool                       = 0x80054A7C;
@@ -2933,7 +2933,7 @@ setPoolEntryPhaseAndMarkActive               = 0x80054B0C;
 setPoolEntryPhase                            = 0x80054BA0;
 getPoolEntryFrameIndex                       = 0x80054C18;
 rebuildActiveDisplayObjectList               = 0x80064488;
-relocateLookupEntryToNewKey                  = 0x800646F8;
+setLookupEntryPriority                  = 0x800646F8; // was relocateLookupEntryToNewKey
 spawnDatStructureNpcByType                   = 0x800656B4;
 isDatItemConditionMet                        = 0x80065828;
 applyDatObjectiveTriggerEffect               = 0x80065980;
@@ -2953,8 +2953,8 @@ getSpeechPlaybackElapsedTime                 = 0x800679D0;
 getTypewriterCursor      = 0x80063F70; // was getPlayerSlotAnimChannelCount
 getFontTextureHeight        = 0x80064154; // was getPlayerSlotEntryBaseShort
 getFontTextHeight = 0x80064178; // was samplePlayerSlotChannelScaledShort
-loadGridCellTilesByDistance        = 0x80046484;
-buildGridCellAdjacencyTable        = 0x80048434;
+updateTerrainTextureAnims        = 0x80046484; // was loadGridCellTilesByDistance
+resetTerrainTextureCacheLists        = 0x80048434; // was buildGridCellAdjacencyTable
 lv4_anchorActorsToDatItems         = 0x80103B34;
 lv4_setMissionFlagA                = 0x80103C30;
 lv4_setMissionFlagB                = 0x80103C40;
@@ -3003,12 +3003,12 @@ findModelChildNodeByName               = 0x800594F8;
 clearDmaReadyFlag                      = 0x80003390;
 processAssetLoadStep                   = 0x80003D64;
 teardownAssetManifestService           = 0x80004FD8;
-setManifestEntryName                   = 0x80005018;
+setManifestPathPrefix                   = 0x80005018; // was setManifestEntryName
 mallocWithFallbackStrategy             = 0x80005224;
-resolveAssetRamAddress                 = 0x800052F4;
+resolveAssetRomAddress                 = 0x800052F4; // was resolveAssetRamAddress
 allocRsHeapBlock                       = 0x80005414;
 freeRsHeapBlock                        = 0x800054C4;
-getAssetRamAddress                     = 0x8000591C;
+getAssetRomAddress                     = 0x8000591C; // was getAssetRamAddress
 convertMat3x4ToQuat                    = 0x8001D678;
 slerpQuaternions                       = 0x8001D850;
 popMaterialNodeIntoBucket              = 0x8002230C;
@@ -3146,12 +3146,12 @@ fake_func_80041EEC = 0x80041EEC; // defined:true type:u32
 allocAndInitDoublyLinkedNodePool12 = 0x80041EF0;
 
 fake_func_800457CC         = 0x800457CC; // defined:true type:u32
-initGridLayerFromLevelData = 0x800457D0;
+initWaterFromLevelData = 0x800457D0; // was initGridLayerFromLevelData
 
 fake_func_8004661C = 0x8004661C; // defined:true type:u32
 
 fake_func_800496F4        = 0x800496F4; // defined:true type:u32
-flushPendingGridCellTiles = 0x80049700;
+reclaimGridNormalBlocks = 0x80049700; // was flushPendingGridCellTiles
 
 fake_func_8004CCF8 = 0x8004CCF8; // defined:true type:u32
 
@@ -3326,9 +3326,9 @@ D_main_8003DEE0       = 0x8003DEE0; // type:f32 size:0x4
 D_main_8003DEF0       = 0x8003DEF0; // type:f32 size:0x4
 rspbootTextStart      = 0x800825D0; // size:0x0D0 name_end:rspbootTextEnd
 aspMainTextStart      = 0x80099FE0; // size:0xF80 name_end:aspMainTextEnd
-D_main_8009DEB4       = 0x8009DEB4; // type:f32 size:0x4
-D_main_8009DEC0       = 0x8009DEC0; // type:s32 size:0x4
-D_main_8009DED0       = 0x8009DED0; // type:s32 size:0x4
+gTerrainNearListDistSq       = 0x8009DEB4; // type:f32 size:0x4 was D_main_8009DEB4
+gWaterBlendCountMax       = 0x8009DEC0; // type:s32 size:0x4 was D_main_8009DEC0
+gTerrainTexLoadCount       = 0x8009DED0; // type:s32 size:0x4 was D_main_8009DED0
 // type_size:0x08 count:0x61
 D_main_8009FCD4       = 0x8009FCD4; // size:0x308
 D_main_800A05C8       = 0x800A05C8; // size:0x4
@@ -3348,7 +3348,7 @@ D_8009EC44            = 0x8009EC44; // size:0xC
 // type_size:0x04 count:0x13
 dDefaultCraftForLevel = 0x8009EC50; // type:u32 size:0x4C
 languageData          = 0x8009ECA0; // type:u32
-D_main_8009ECA4       = 0x8009ECA4; // type:u32
+gVoiceTxtFileHandle       = 0x8009ECA4; // type:u32 was D_main_8009ECA4
 languageStringOffsets = 0x8009ECA8; // type:u32 size:0x4
 
 D_main_8009ED3C = 0x8009ED3C; // type:f32 size:0x1C
@@ -3387,13 +3387,13 @@ D_main_8009F9B0 = 0x8009F9B0; // type:u32 size:0x104
 D_main_8009FAB4 = 0x8009FAB4; // type:u32 size:0x58
 D_main_8009FB0C = 0x8009FB0C; // type:u32 size:0x104
 
-D_main_8009FC40 = 0x8009FC40; // type:f32 size:0xC
+gConstYardWalkerLightColor = 0x8009FC40; // type:f32 size:0xC was D_main_8009FC40
 gUnitCubeEdges = 0x8009FCB0; // size:0x18 was D_main_8009FCB0
 
 voiceIdtoTextIdMap = 0x8009FFE0; // type:u16 size:0x5E8
 
 // type_size:0x30 count:0x15
-D_main_800A05D0 = 0x800A05D0; // size:0x3F0
+gLevelConfigTable = 0x800A05D0; // size:0x3F0 was D_main_800A05D0
 // type_size:0x28 count:0x04
 D_main_800A09C0 = 0x800A09C0; // size:0xA0
 
@@ -3434,7 +3434,7 @@ D_main_8010DDA0 = 0x8010DDA0; // type:OSThread    size:0x1B0
 D_main_8010DFD8 = 0x8010DFD8; // type:OSMesgQueue size:0x18
 D_main_8010D598 = 0x8010D598; // type:OSMesg      size:0x4
 
-D_main_8010FEE0      = 0x8010FEE0; // type:OSMesgQueue  size:0x18
+gHeapLockQueue      = 0x8010FEE0; // type:OSMesgQueue  size:0x18 was D_main_8010FEE0
 rsViModeType         = 0x8010FF20; // type:u8
 gControllerPads      = 0x8010FF30; // type:OSContPad    size:0x18
 gSIEventMesgBuf      = 0x8010FF48; // type:OSMesg       size:0x4
@@ -3452,10 +3452,10 @@ gSIEventMesgQueue    = 0x80110770; // type:OSMesgQueue  size:0x1800
 gControllerStatuses  = 0x80110788; // type:OSContStatus size:0x10
 gControllerBits      = 0x80110798; // type:u8           size:0x08
 // type_size:0x04 count:0x08
-D_main_801107A0      = 0x801107A0; // type:OSMesg       size:0x20
-D_main_801107C0      = 0x801107C0; // type:OSMesgQueue  size:0x18
+gPiMgrMesgBuf      = 0x801107A0; // type:OSMesg       size:0x20 was D_main_801107A0
+gPiMgrMesgQueue      = 0x801107C0; // type:OSMesgQueue  size:0x18 was D_main_801107C0
 // type_size:0x18 count:0x08
-D_main_801107E0      = 0x801107E0; // type:OSIoMesg     size:0xC0
+dmaSlotIoMesg      = 0x801107E0; // type:OSIoMesg     size:0xC0 was D_main_801107E0
 // type_size:0x04 count:0x08
 dmaSlotMesgBuffer    = 0x801108A0; // type:OSMesg       size:0x20
 // type_size:0x18 count:0x08
@@ -3481,13 +3481,13 @@ dmaSlotMutex         = 0x80110A70; // type:u8
 // - array of {manifest_entry*, entry_count} per segment; renamed from D_80110A80 (2026-05-11)
 gManifestTable                   = 0x80110A80; // size:0x140
 // type_size:0x18 count:0x10
-D_main_80110BC0           = 0x80110BC0; // size:0x180
+gAssetHandles           = 0x80110BC0; // size:0x180 was D_main_80110BC0
 // type_size:0x74 count:0x08
-D_main_bss_80110D60       = 0x80110D60; // size:0x3A0
+gAssetRequestRing       = 0x80110D60; // size:0x3A0 was D_main_bss_80110D60
 // type_size:0x18 count:0x08
 // - DMA-related OSMesg buffer used by service-worker entries (per docs/dma_linked_list)
 gServiceWorkerMesgBuf     = 0x80111100; // size:0x140
-D_main_bss_80111240       = 0x80111240; // size:0x04
+gAssetRequestReadIndex       = 0x80111240; // size:0x04 was D_main_bss_80111240
 dmaSlotMaxTxStepSize      = 0x80111254; // type:u32
 // - rs_malloc heap base (head node ptr); set by initRsMallocHeap
 gRsHeapBase               = 0x80111260;
@@ -3497,10 +3497,10 @@ gRsHeapTail               = 0x80111264;
 gRsHeapTotalFree          = 0x80111268; // type:u32
 // - rs_malloc max single-allocation size (size - 0x36 overhead); read by getRsHeapMaxAllocSize
 gRsHeapMaxAlloc           = 0x8011126C; // type:u32
-D_main_80111288           = 0x80111288; // type:OSMesg       size:0x04
-D_main_80111290           = 0x80111290; // type:OSMesgQueue  size:0x18
+gPiDmaWorkerMesgBuf           = 0x80111288; // type:OSMesg       size:0x04 was D_main_80111288
+gPiDmaWorkerMesgQueue           = 0x80111290; // type:OSMesgQueue  size:0x18 was D_main_80111290
 // type_size:0x14 count:0x100
-D_main_801112B0           = 0x801112B0; // size:0x1400
+gPiDmaRing           = 0x801112B0; // size:0x1400 was D_main_801112B0
 // - DMA'd "gamesave" asset (game_code/save_file_size/save_data_size/company_code/game_name) per docs/save_data
 gGamesaveAsset            = 0x801126C0; // size:0x20
 // - malloc'd save buffer (0x1C8 bytes, oddly large per docs/save_data); read by freeSaveDataBuffer
@@ -3544,7 +3544,7 @@ gLevelTerrain        = 0x80136DC0; // size:0x58 was D_main_bss_80136DC0
 hmpFile                    = 0x80136FC4; // type:u32
 // - ptr to stride-12 doubly-linked node pool (entry: {h:prev, h:next, w:val0 at +8}) allocated by allocAndInitDoublyLinkedNodePool12 (0x80041EF0); 4 readers in funcs_10 DAT cluster.
 gDoublyLinkedNodePool12    = 0x80136FCC; // type:u32 size:0x4
-D_main_bss_80137450        = 0x80137450; // size:0x58
+gWaterTerrain        = 0x80137450; // size:0x58 was D_main_bss_80137450
 // - level dat state read by loadDatFile/updateActiveGridCellState (main/dat_file_loading); grid width/depth at +0x14/+0x18
 gLevelDat        = 0x801375D8; // size:0x20 was D_main_bss_801375D8
 gPlayers                   = 0x80137DB8; // size:0x2A0
@@ -3885,3 +3885,118 @@ gUnitDiagonalVec3 = 0x8003784C; // was D_main_8003784C
 gAnimationPhasePoolCount = 0x80137C80; // was D_main_bss_80137C80
 gAnimationPhasePool = 0x80137C84; // was D_main_bss_80137C84
 gTextureAnimSlots = 0x80137C90; // was D_main_bss_80137C90
+gTerrainLodDistSq = 0x8009DE94; // was D_main_8009DE94
+gTerrainViewDistance = 0x8009DEAC; // was D_main_8009DEAC
+gTerrainFrustumEdgeLength = 0x8009DEB0; // was D_main_8009DEB0
+gTerrainViewFrustum = 0x80130C10; // was D_main_bss_80130C10
+gMaxVisibleTerrainCells = 0x80130C4C; // was D_main_bss_80130C4C
+gTerrainViewDistanceScale = 0x80130C50; // was D_main_bss_80130C50
+gTerrainViewDistUpper = 0x80130C54; // was D_main_bss_80130C54
+gTerrainViewDistLower = 0x80130C58; // was D_main_bss_80130C58
+gTerrainViewDistUpperY = 0x80130C5C; // was D_main_bss_80130C5C
+gTerrainViewDistLowerY = 0x80130C60; // was D_main_bss_80130C60
+gTerrainSpanMinX = 0x80130C70; // was D_main_bss_80130C70
+gTerrainSpanMaxX = 0x80130D10; // was D_main_bss_80130D10
+gTerrainViewMaxHeights = 0x80130DB0; // was D_main_bss_80130DB0
+gTerrainViewMinHeights = 0x80131DB0; // was D_main_bss_80131DB0
+gTerrainViewMinCellX = 0x80132DB0; // was D_main_bss_80132DB0
+gTerrainViewCellCountX = 0x80132DB4; // was D_main_bss_80132DB4
+gTerrainViewMinCellZ = 0x80132DB8; // was D_main_bss_80132DB8
+gTerrainViewCellCountZ = 0x80132DBC; // was D_main_bss_80132DBC
+gTerrainViewCellNodes = 0x80132DC0; // was D_main_bss_80132DC0
+gLevelTerrainTiles = 0x80136DC4; // was D_main_bss_80136DC4
+gLevelTerrainHeightScale = 0x80136DD0; // was D_main_bss_80136DD0
+gLevelTerrainBaseHeight = 0x80136DD8; // was D_main_bss_80136DD8
+gLevelTerrainWidth = 0x80136DF8; // was D_main_bss_80136DF8
+gTerrainGridNodePool = 0x80136E1C; // was D_main_bss_80136E1C
+gLevelLights = 0x80136E20; // was D_main_bss_80136E20
+gLevelDirPath = 0x80136F80; // was D_main_bss_80136F80
+gWorldLightColor = 0x80136FB0; // was D_main_bss_80136FB0
+gFogStartFraction = 0x80136FBC; // was D_main_bss_80136FBC
+gSceneViSetFlags = 0x80138898; // was D_main_bss_80138898
+gSceneViClearFlags = 0x80138928; // was D_main_bss_80138928
+gPrimaryViewCamera = 0x80138D1C; // was D_main_bss_80138D1C
+gPrimaryViewLights = 0x80138D24; // was D_main_bss_80138D24
+gDoublyLinkedNodePool12FreeHead = 0x80136FC0; // was D_main_bss_80136FC0
+gGridCellCount = 0x80137610; // was D_main_bss_80137610
+gGridCells = 0x80137A5C; // was D_main_bss_80137A5C
+gGridCellNormals = 0x80137A54; // was D_main_bss_80137A54
+gGridNormalBlockCount = 0x80137A70; // was D_main_bss_80137A70
+gGridNormalBlockStack = 0x80137A4C; // was D_main_bss_80137A4C
+gGridNormalBlockStackCount = 0x80137A58; // was D_main_bss_80137A58
+gGridLitColorBufCount = 0x80137A60; // was D_main_bss_80137A60
+gGridLitColorBufs = 0x80137A68; // was D_main_bss_80137A68
+gGridLitColorBufsFrame = 0x80137A50; // was D_main_bss_80137A50
+gGridLitColorBufsLeft = 0x80137A74; // was D_main_bss_80137A74
+gTerrainTexCache = 0x80137614; // was D_main_bss_80137614
+gTerrainTexCacheSize = 0x80137A44; // was D_main_bss_80137A44
+gTerrainTexLoadRequests = 0x80137620; // was D_main_bss_80137620
+gTerrainTexLoadBusy = 0x80137A20; // was D_main_bss_80137A20
+gTerrainTexLoaderWorker = 0x80137A40; // was D_main_bss_80137A40
+gLevelTexAsset = 0x80137A48; // was D_main_bss_80137A48
+gLevelTerrainTexMap = 0x80136DCC; // was D_main_bss_80136DCC
+gLevelTerrainHeight = 0x80136DFA; // was D_main_bss_80136DFA
+gWaterLevel = 0x801375C0; // was D_main_bss_801375C0
+gWaterEnabled = 0x80137150; // was D_main_bss_80137150
+gWaterWaveAmplitude = 0x80137164; // was D_main_bss_80137164
+gWaterWaveSpeedX = 0x8013715C; // was D_main_bss_8013715C
+gWaterWaveSpeedZ = 0x80137160; // was D_main_bss_80137160
+gWaterWavePhaseX = 0x80137154; // was D_main_bss_80137154
+gWaterWavePhaseZ = 0x80137158; // was D_main_bss_80137158
+gWaterWaveSinX = 0x80136FD0; // was D_main_bss_80136FD0
+gWaterBufferIndex = 0x80137151; // was D_main_bss_80137151
+gWaterTiles = 0x801374D0; // was D_main_bss_801374D0
+gWaterTile0Heights = 0x801374D5; // was D_main_bss_801374D5
+gWaterTile2 = 0x8013750C; // was D_main_bss_8013750C
+gWaterTileIndices = 0x801374B0; // was D_main_bss_801374B0
+gWaterCells = 0x80137170; // was D_main_bss_80137170
+gWaterCellColors = 0x801371C4; // was D_main_bss_801371C4
+gWaterBlendBufs = 0x80137148; // was D_main_bss_80137148
+gWaterBlendCount = 0x80137168; // was D_main_bss_80137168
+gTerrainTexAnims = 0x80136FF0; // was D_main_bss_80136FF0
+gTerrainTexAnimCount = 0x80137140; // was D_main_bss_80137140
+gTerrainTexAnimOrder = 0x80137130; // was D_main_bss_80137130
+rodata_padding_grid_layer = 0x8003A608; // was D_main_8003A608
+gConditionalSpawnItems = 0x801375D0; // was D_main_bss_801375D0
+gConditionalSpawnCount = 0x801375D4; // was D_main_bss_801375D4
+gCameraItemReferencePos = 0x801375F8; // was D_main_bss_801375F8
+gDatSubtypeAssetsLoaded = 0x80139990; // was D_main_bss_80139990
+gShieldAssetsLoaded = 0x801399C2; // was D_main_bss_801399C2
+gTrooperAssetsLoaded = 0x801399CB; // was D_main_bss_801399CB
+gRebelPilotAssetsLoaded = 0x801399CC; // was D_main_bss_801399CC
+gCivilianAssetsLoaded = 0x801399CD; // was D_main_bss_801399CD
+gBlackSoldierAssetsLoaded = 0x801399E0; // was D_main_bss_801399E0
+gGroundTroopAnimSlots = 0x801399E8; // was D_main_bss_801399E8
+npcPowerGeneratorUpdate = 0x80077AF0; // was func_main_80077AF0
+gCloudQuadVertices = 0x8009ECC0; // was D_main_8009ECC0
+gCloudLayerTiltDegrees = 0x8009ECE0; // was D_main_8009ECE0
+gLevelTerrainLight0 = 0x80136E08; // was D_main_bss_80136E08
+gDataBlockHeaders = 0x80110A74; // was D_main_bss_80110A74
+gDataBlockHeaderCount = 0x80110D40; // was D_main_bss_80110D40
+gDataBlocksRomStart = 0x80110D44; // was D_main_bss_80110D44
+gRsHeapSize = 0x80110D48; // was D_main_bss_80110D48
+gRsHeapRequestedSize = 0x80110D4C; // was D_main_bss_80110D4C
+gRsHeapBuffer = 0x80110D50; // was D_main_bss_80110D50
+gAssetWorkerId = 0x80110D54; // was D_main_bss_80110D54
+gAssetRequestWriteIndex = 0x80111244; // was D_main_bss_80111244
+gAssetRequestFreeCount = 0x8011124C; // was D_main_bss_8011124C
+gServiceWorkerMesgBufNext = 0x80111248; // was D_main_bss_80111248
+gServiceWorkerMesgBufFree = 0x80111250; // was D_main_bss_80111250
+gPiDmaWorkerIoMesg = 0x80111270; // was D_main_bss_80111270
+gPiDmaRingReadIndex = 0x801126B0; // was D_main_bss_801126B0
+gPiDmaRingWriteIndex = 0x801126B4; // was D_main_bss_801126B4
+gPiDmaWorkerBusy = 0x801126B8; // was D_main_bss_801126B8
+gPiDmaWorkerId = 0x801126BC; // was D_main_bss_801126BC
+gHeapLockMesg = 0x8010FEF8; // was D_main_bss_8010FEF8
+gFramebufferHeap = 0x8010FEFC; // was D_main_bss_8010FEFC
+gOverlayGapHeap = 0x8010FF00; // was D_main_bss_8010FF00
+gMainHeapFixedRegions = 0x8010FF08; // was D_main_bss_8010FF08
+gMainHeapFixedRegionCount = 0x8010FF0C; // was D_main_bss_8010FF0C
+gMainHeapStart = 0x8010FF10; // was D_main_bss_8010FF10
+gMainHeapEnd = 0x8010FF14; // was D_main_bss_8010FF14
+gMainHeap = 0x8010FF18; // was D_main_bss_8010FF18
+gEnvMapNormalCacheIds = 0x80137AB0; // was D_main_bss_80137AB0
+gEnvMapViewDirCacheIds = 0x80137AD0; // was D_main_bss_80137AD0
+gEnvMapNormalCache = 0x80137AF0; // was D_main_bss_80137AF0
+gEnvMapViewDirCache = 0x80137BB0; // was D_main_bss_80137BB0
+gEnvMapTextureId = 0x80137C70; // was D_main_bss_80137C70

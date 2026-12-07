@@ -426,7 +426,7 @@ s32 npcShieldUpdate(struct D_80130BB8_type *npc, u16 msg, void *arg) {
         rs_free(d->ms.out);
         d->item->unk06 = 0xFFFF;
         if (d->phase == 0) {
-            parseDatItemCommon(d->item, d->item->pos);
+            insertDatItemIntoGrid(d->item, d->item->pos);
         }
         releaseMeshInstance(d->mesh);
         return 1;

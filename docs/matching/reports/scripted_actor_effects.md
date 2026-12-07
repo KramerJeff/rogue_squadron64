@@ -41,7 +41,7 @@ The count of 11 still in asm includes the `fake_func_800FA248` padding.
 - Prototypes are declared locally to match the asm:
   - `u8 returnZero_800F3258(owner*, s32)`. The header `mission_overlay/npc_actor_helpers.h` declares it `(void)`, but callers pass two args and use the result as u8. The header is not included here, so there is no conflict.
   - `u16 findNpcInScaledBoxRegionExcludingPair(void *, u16, f32, u16, u16, s32)`.
-  - `wrapAngleToCyclicRange(f32, f32, void *, s32)`; `rand` returns u16.
+  - `sampleTerrainHeightAtWorldXz(f32, f32, void *, s32)`; `rand` returns u16.
 - Externs: `D_mission_overlay_8010C4A4` (u8[]), `D_mission_overlay_8010C480` (cursor struct), `D_main_bss_80138058`, `D_main_bss_8013957C`.
 
 ## Reusable tricks
@@ -179,7 +179,7 @@ The build-check fork has it as `executeActorType1EffectS` (an `__asm__("executeA
 
 ### executeActorType4Effect (1079 in total): NEW DRAFT, code identical, BLOCKED on a stray label
 The fork has no C for it. A full draft is under the `INCLUDE_ASM` line. Its local structs (`UnkType4Event`,
-`UnkType4Cam` + `D_main_bss_80138D1C`, `UnkType4Npc`) sit just above that line. `UnkType4Sub` was filled in
+`UnkType4Cam` + `gPrimaryViewCamera`, `UnkType4Npc`) sit just above that line. `UnkType4Sub` was filled in
 (the `union UnkType4Vec` fields `unk00`/`unk0C`/`unk70`, `unk40`/`unk44`, `unk7C`..`unk96`, `unkE0.a[3]`, `unkF0`,
 `unkF4`..`unk100` as `f32`; `unkEC` is `s16`, read with `lh`). `initActorAsType4` still matches. The file now
 includes `main/craft_npc_spawning.h` and `main/matrix_frame_math.h`.

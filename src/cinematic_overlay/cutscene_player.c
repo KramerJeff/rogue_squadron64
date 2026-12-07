@@ -327,9 +327,9 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
         slotDispatcherIter(gNpcCategoryHeads[4], 3, &dtArg);
         slotDispatcherIter(gNpcCategoryHeads[7], 3, &dtArg);
         slotDispatcherIter(gNpcCategoryHeads[27], 3, &dtArg);
-        updateGridLayerScroll(dt);
+        updateWaterWaves(dt);
         tickAnimatedTextures(dt);
-        loadGridCellTilesByDistance(dt);
+        updateTerrainTextureAnims(dt);
         if (cutType == 2) {
             if (level != 3) {
                 if (level == 0x13) {
@@ -379,7 +379,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
         }
         setUnlockBitAndPersist(unlockBit);
     }
-    clearDeferredClearRequest();
+    releaseOverlayGapHeap();
 }
 
 struct cuts_file_constant *load_cutscene(u8 level_id, u8 cutscene_type) {
@@ -501,7 +501,7 @@ extern u8 D_main_bss_80130B38;
 extern u8 D_main_bss_80130B62;
 extern u16 D_main_bss_80130BA2;
 extern f32 D_main_bss_80136FAC;
-extern f32 D_main_bss_80136FBC;
+extern f32 gFogStartFraction;
 void loadWeaponsHobObjects(void);
 struct UnkCinematicFade *loadBackdropAsset(char *, s32, s32, u8);
 void *getCinematicStateSubObject(struct UnkCinematicFade *arg0);
@@ -509,16 +509,16 @@ void buildCutsceneGradientBuffers(void);
 
 void setupCutsceneLevel(u32 arg0, u8 arg1) {
     initMeshObjectTables();
-    D_main_bss_80136FBC = 0.9f;
+    gFogStartFraction = 0.9f;
     D_main_bss_80136FAC = 5.0f;
     setFogEnabled(1);
     loadLevelAssets(D_cinematic_overlay_800B090C[arg0]);
-    setGridLayerScrollBounds(16.0f, 24.0f);
-    setGridLayerScrollX(1.4117647f);
-    D_main_bss_80130BA2 = spawnNpcOfType(cutsceneActorNpcHandler, NULL, 4, 100);
+    setTerrainViewDistanceRange(16.0f, 24.0f);
+    setTerrainViewDistanceScale(1.4117647f);
+    D_main_bss_80130BA2 = spawnNpcOfType(terrainRenderNpcHandler, NULL, 4, 100);
     switch (arg0) {
         case 2:
-            D_main_bss_80136FBC = 0.3f;
+            gFogStartFraction = 0.3f;
             break;
         case 3:
             if (D_main_bss_80130B38 != 0) {
@@ -538,7 +538,7 @@ void setupCutsceneLevel(u32 arg0, u8 arg1) {
             load_hmt_and_hob("imp_stuff/wrld_dvfx", NULL, 0, 0);
             break;
         case 19:
-            setGridLayerScrollX(1.0f);
+            setTerrainViewDistanceScale(1.0f);
             D_main_bss_80136E18.r = 0xFF;
             D_main_bss_80136E18.g = 0xFF;
             D_main_bss_80136E18.b = 0xFF;
@@ -548,7 +548,7 @@ void setupCutsceneLevel(u32 arg0, u8 arg1) {
             insertLookupEntry(D_cinematic_overlay_800B0B00, getCinematicStateSubObject(D_cinematic_overlay_800B0B04), 0x14);
             insertLookupEntry(D_cinematic_overlay_800B0B00, getCinematicStateSubObject(D_cinematic_overlay_800B0B08), 0x16);
             insertLookupEntry(D_cinematic_overlay_800B0B00, getCinematicStateSubObject(D_cinematic_overlay_800B0B0C), 0x14);
-            D_main_bss_80136FBC = 0.975f;
+            gFogStartFraction = 0.975f;
             D_main_bss_80136FAC = 5.0f;
             break;
     }
@@ -798,7 +798,7 @@ struct CinematicVec3 *cutscenePopulateSlotsFromLevelLists(u8 *arg0, struct cuts_
     quatFromAxisAngleSafe(quat, axis, angle);
     rotateMat34ByQuat(arg3, quat);
     translateMat34(arg3, D_cinematic_overlay_800B0940.x, D_cinematic_overlay_800B0940.y, D_cinematic_overlay_800B0940.z);
-    D_main_bss_80138D1C = (struct CameraObject *)&D_cinematic_overlay_800B1910;
+    gPrimaryViewCamera = (struct CameraObject *)&D_cinematic_overlay_800B1910;
     D_cinematic_overlay_800B1910.pos = D_cinematic_overlay_800B0940;
     mat3x3InverseInto((f32 (*)[3])(arg0 + 0x2C), arg3);
     buildBobbingObjectMatrix((f32 *)&D_cinematic_overlay_800B0940, quat);
@@ -1230,7 +1230,7 @@ void cutsceneDispatchSlotsByFlag(struct CutsceneSceneNode **arg0, struct cuts_fi
                 applyModelAnimSlotToNodes(ENTRY_U32(i, 0x58));
             }
             if (gCutsceneEntries[i].unk003 & 1) {
-                updateAnimatedTextureStreaming(gCutsceneEntries[i].unk060, (f32 *)D_cinematic_overlay_800B1A08, 6.0f);
+                updateCraftEnvMapAndEngineFlicker(gCutsceneEntries[i].unk060, (f32 *)D_cinematic_overlay_800B1A08, 6.0f);
             }
             if (gCutsceneEntries[i].unk054 == NULL && *(dat = &gCutsceneEntries[i].unk0BC[0x48]) != 0xFF) {
                 walkDatTreeAndScaleLeafByFloat(dat, gCutsceneEntries[i].unk050, arg3);
@@ -1465,7 +1465,7 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                 spawnNpcBurstAlongSegment((u8)e->unk08, (u8)e->unk0C, NULL, NULL);
                 break;
             case 17:
-                setGridLayerScrollBounds((f32)e->unk08, (f32)e->unk0C);
+                setTerrainViewDistanceRange((f32)e->unk08, (f32)e->unk0C);
                 break;
             case 19:
                 D_cinematic_overlay_800B0B22 = (u16)e->unk08;
@@ -1666,8 +1666,8 @@ extern u16 D_cinematic_overlay_800B09B4;
 extern u16 D_cinematic_overlay_800B09B6;
 extern u16 D_cinematic_overlay_800B09B8;
 extern struct CinematicVideoMode D_800B072C[][20];
-s32 findManifestEntryByName(char *);
-void clearSceneBssRegion(u8);
+s32 loadDataBlockManifest(char *);
+void addOverlayGapToHeap(u8);
 void allocAllInitialNpcSlots(void);
 void loadGameOrFrontTxtFile(u8 *);
 void initVoiceSubtitleSystem(void);
@@ -1723,8 +1723,8 @@ void initSceneForMission(struct CinematicViewSetup *arg0, u8 arg1, u8 arg2) {
         } while (0);
     }
     runVideoFrameTick(&gBootConfig.unk10, &gBootConfig.unk2C, &gBootConfig.unk1C);
-    gDataManifestSlot = findManifestEntryByName("data");
-    clearSceneBssRegion(2);
+    gDataManifestSlot = loadDataBlockManifest("data");
+    addOverlayGapToHeap(2);
     initNpcSlotList();
     allocNpcContextArrays();
     allocAllInitialNpcSlots();
@@ -2930,8 +2930,8 @@ void processCutsceneActions(struct cuts_file_constant *arg0, u8 arg1) {
     }
 }
 
-extern s32 D_main_bss_80138898;
-extern s32 D_main_bss_80138928;
+extern s32 gSceneViSetFlags;
+extern s32 gSceneViClearFlags;
 
 f32 computeCutsceneScreenScale(u32 frame) {
     struct ui_element_mk2 *e;
@@ -2947,7 +2947,7 @@ f32 computeCutsceneScreenScale(u32 frame) {
     e->flags |= 0x02400001;
     e->xpos = e->width_scale * -256.0f;
     e->ypos = e->height_scale * -48.0f + 5.0f;
-    setLookupEntryField5ByKey(D_cinematic_overlay_800B0B00, e, frame >= 996);
+    setLookupEntryActive(D_cinematic_overlay_800B0B00, e, frame >= 996);
     // Permuter: going through a void * temporary here (and only here) fixes the register choice.
     sub = getCinematicStateSubObject(D_cinematic_overlay_800B0B08);
     e = sub;
@@ -2956,14 +2956,14 @@ f32 computeCutsceneScreenScale(u32 frame) {
     e->flags |= 0x02400001;
     e->xpos = e->width_scale * -96.0f;
     e->ypos = e->height_scale * -128.0f;
-    setLookupEntryField5ByKey(D_cinematic_overlay_800B0B00, e, frame >= 996);
+    setLookupEntryActive(D_cinematic_overlay_800B0B00, e, frame >= 996);
     e = getCinematicStateSubObject(D_cinematic_overlay_800B0B04);
     e->width_scale = D_cinematic_overlay_800B09B2 * 0.28f / 240.0f;
     e->height_scale = D_cinematic_overlay_800B09B6 * 0.37f / 240.0f;
     e->flags |= 0x02400000;
     e->xpos = e->width_scale * -128.0f;
     e->ypos = e->height_scale * -128.0f;
-    setLookupEntryField5ByKey(D_cinematic_overlay_800B0B00, e, frame < 95);
+    setLookupEntryActive(D_cinematic_overlay_800B0B00, e, frame < 95);
     v = 0.0f;
     if (frame >= 745 && frame < 776) {
         v = ((f32)frame - 745.0f) / 30.0f;
@@ -2973,7 +2973,7 @@ f32 computeCutsceneScreenScale(u32 frame) {
         D_main_bss_80136E18.b = v;
     }
     if (frame >= 301 && frame < 320) {
-        setGridLayerScrollBounds(19.75f, 19.75f);
+        setTerrainViewDistanceRange(19.75f, 19.75f);
     }
     D_cinematic_overlay_800B09B0 = 0;
     ret = 1.0f;
@@ -2988,11 +2988,11 @@ f32 computeCutsceneScreenScale(u32 frame) {
     }
     if (!(D_main_bss_80130B50 & 1)) {
         if (frame >= 780 && frame < 996) {
-            D_main_bss_80138898 |= 0x11;
-            D_main_bss_80138928 &= ~0x11;
+            gSceneViSetFlags |= 0x11;
+            gSceneViClearFlags &= ~0x11;
         } else {
-            D_main_bss_80138898 &= ~0x11;
-            D_main_bss_80138928 |= 0x11;
+            gSceneViSetFlags &= ~0x11;
+            gSceneViClearFlags |= 0x11;
         }
     }
     return ret;
@@ -3017,7 +3017,7 @@ void tickCutsceneCameraFromTimeline(u32 frame, f32 dt) {
     e->flags |= 0x02400003;
     e->xpos = e->width_scale * -64.0f + 4.0f;
     e->ypos = e->height_scale * -64.0f + 5.0f;
-    setLookupEntryField5ByKey(D_cinematic_overlay_800B0B00, e, D_cinematic_overlay_800B0B1E ? frame < 200 : frame < 420);
+    setLookupEntryActive(D_cinematic_overlay_800B0B00, e, D_cinematic_overlay_800B0B1E ? frame < 200 : frame < 420);
     v = 1.0f;
     e->rgba.r = 0xFF;
     e->rgba.g = 0xFF;
@@ -3615,7 +3615,7 @@ void buildBobbingObjectMatrix(Vec3f arg0, Vec4f arg1) {
 
 void cinematicShutdownAudioAndAssets(void) {
     finalizeCurrentSpeechBuffer();
-    teardownAnimatedMapGridLayer(); 
+    teardownLevelTerrain(); 
 }
 
 s32 bytesDiffer(u8 *arg0, u8 *arg1, u32 arg2) {
@@ -3711,7 +3711,7 @@ void cinematicInitializer(struct some_ui_list_root *arg0, struct CinematicViewpo
         elem->flags |= 0x02400003;
         elem->zero = -100.0f;
         insertLookupEntry(arg0, elem, 0);
-        setLookupEntryField5ByKey(arg0, elem, 1);
+        setLookupEntryActive(arg0, elem, 1);
     }
     if (!(gBootConfig.unk2C.unk18 & 0x80)) {
         requestViFlagsClear(8);

@@ -83,7 +83,7 @@ s32 datItemActorNpcHandler(struct D_80130BB8_type *npc, u16 action, void *arg) {
     case 2:
         c->item->f6 = 0xFFFF;
         if (c->item->f30 < c->item->f6C || c->item->f6C <= 0) {
-            parseDatItemCommon(c->item, &c->item->x);
+            insertDatItemIntoGrid(c->item, &c->item->x);
         }
         return 1;
     case 3:

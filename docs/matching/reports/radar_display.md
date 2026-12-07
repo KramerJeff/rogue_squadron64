@@ -4,8 +4,8 @@ Final: `check_func.py src/mission_overlay/radar_display.c` -> 12 matched in C, 3
 
 ## Matched (7 new)
 - plotRadarBlipColumn (107), plotRadarBlipRow (93): the CI4 radar is drawn from HMP tile heights, `(h[0]+0x80)*16/22 & ~0xF | (u8)(h[2]-0x80)/22`.
-  - The asm reaches `gLevelTerrain` (struct hmp_context) and also the separate symbols `D_main_bss_80136DF8` (= .width) and `D_main_bss_80136DC4` (= .tiles). I declared them as separate externs (`u16`, `struct hmp_tile *`) because relocs are compared by name.
-  - Column: compute `col = &colorIndexes[x & 0x1F]` early, and load `tiles = D.tiles` before the loop. Row: `tiles = D_main_bss_80136DC4`. Use `if (x >= width)` for the clamp branch order.
+  - The asm reaches `gLevelTerrain` (struct hmp_context) and also the separate symbols `gLevelTerrainWidth` (= .width) and `gLevelTerrainTiles` (= .tiles). I declared them as separate externs (`u16`, `struct hmp_tile *`) because relocs are compared by name.
+  - Column: compute `col = &colorIndexes[x & 0x1F]` early, and load `tiles = D.tiles` before the loop. Row: `tiles = gLevelTerrainTiles`. Use `if (x >= width)` for the clamp branch order.
 - getAvailableShipsForLevel (43): the old `#if 0` draft ("matches but return type of getCraftRecordByIdx is wrong") matches as written with the header's `f32 *getCraftRecordByIdx(s32)`, so I enabled it.
 - renderRadarMinimap (207): for the dot-restore loop, index `radar->dotBackups[i].field` directly. A temp pointer moved the 0xC38 offset into the pointer. The matrix copy is a struct copy through `struct RadarMat43 { f32 m[4][3]; }`. Bare `sqrt.s` uses `sqrtfAsm`.
 - placeRadarDots (235): `pix` must be `u16`, which fixes the CSE of the backup indices. Write `count = i = 0;` for the init order. Write each bound as the full expression `2.0f * (craft[0] * 0.5f) - 28.8f` rather than through x/z temps; that fixes the float regalloc. Use a separate pointer `q` for the last nibble write so it does not cross-jump with the 0xE single-pixel path.
@@ -18,7 +18,7 @@ Final: `check_func.py src/mission_overlay/radar_display.c` -> 12 matched in C, 3
 
 ## Local types and externs added (all in the .c)
 - `struct RadarVec3`, `struct RadarTargetSource` (u16 npcIdx @6, pos @0x10), and an extended `struct UnkRegisteredObject` (pos @0x10, unk2C, objective requirement fields @0x30-0x44). I moved it to the top of the file; registerObjectAndResolveDatItem still matches.
-- `struct RadarFaceView` (radar_face with s16 vi/tc and rgba color), `struct RadarMat43`, `struct RadarCamRef` (u16 @4 of D_main_bss_80138D1C).
+- `struct RadarFaceView` (radar_face with s16 vi/tc and rgba color), `struct RadarMat43`, `struct RadarCamRef` (u16 @4 of gPrimaryViewCamera).
 - Externs: gLevelTerrain/DC4/DF8, D_main_bss_80137F3C (u16), D_mission_overlay_8010BFDC (f32), gObjectiveCounts/Booleans, gMissionFlags, `gCurrentLevel` (as s32).
 - New includes: hmp.h, game_settings.h, main/npc_slots.h, main/bss_80139020.h, rs_math.h.
 

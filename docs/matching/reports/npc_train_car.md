@@ -16,7 +16,7 @@ applyCraftAnimAndDetailParams (246), transformCraftAnchorsAndApplySubFx (251), b
 - slerpFrameTowardTargetAxis, score 4: `abs.s` of the angle is scheduled after the 1.0f literal load (f0/f2 swapped).
   Tried `fabsf(a) > 1`, `1 < fabsf(a)`, a temp, `angle *= RAD2DEG` split. The ternary clamp form
   `quatFromAxisAngle(q, axis, (angle < -5.0f) ? -5.0f : angle)` in both branches fixed everything else. It reuses `angle`
-  for the wrapAngleToCyclicRange result (that is why it lands in $f20). NOTE: the draft uses a local initializer
+  for the sampleTerrainHeightAtWorldXz result (that is why it lands in $f20). NOTE: the draft uses a local initializer
   `AttVec3 target = {0, 1, 0}`, so when it is enabled the `INCLUDE_RODATA(... D_mission_overlay_800A805C)` line just above it
   must be deleted. (Only this function uses 805C.)
 - tickCraftSplineOrientation (445), score 37: right structure and right float registers. What is left is s-register

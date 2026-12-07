@@ -4,7 +4,7 @@
 
 Source: fork MikeSemicolonD/rogue_squadron64, branch build-check (b470215). File ends in OBJECT MATCH.
 
-- Matched: findSegmentObjectSphereHit (141), projectPointOntoObjectSphereHit (65), both on the first try with
+- Matched: findSegmentObjectSphereHit (141), getSegmentSphereEntryT (65), both on the first try with
   `sqrtfAsm` (volatile form).
 - Local type: `struct SegmentSphereHit` (0x28). Local prototypes for `intersectSegmentWithObjectSphere`,
   `collideSegmentAgainstObjectNodes`, `normalize_vector`.
@@ -34,9 +34,9 @@ For each collision shape of the object (`object_entry->header_end_offset` points
 node 0xFF) it builds the world matrix of the shape's node (only when the node changes), then:
 - type 0, box: transforms both corners, slab test along the three matrix columns (normalised), keeps the entry face
   (0-2 positive, 3-5 negative side). Hit: position, face normal (or -d if the start is inside), t, distance, and
-  `unk20` = box volume (`(max - min) * column length` per axis, written through `a[]`).
+  `volume` = box volume (`(max - min) * column length` per axis, written through `a[]`).
 - type 1, vertical cylinder: base centre `min`, height `max[0]` (scaled by the Y column), squared radius `max[1]`
-  (scaled by the squared X column). Cap test, start-inside test, then side (quadratic) test; `unk20` = cylinder volume.
+  (scaled by the squared X column). Cap test, start-inside test, then side (quadratic) test; `volume` = cylinder volume.
 - any other type: return 0. On a hit `out->part` is the object's named node (unknown_offsets[0] list, 10-byte entries)
   for that node, or NULL.
 
@@ -46,7 +46,7 @@ node 0xFF) it builds the world matrix of the shape's node (only when the node ch
 - `struct SegmentSphereHit`: `pos` is now a `struct Struct3f` (the hit copies `*p` as a 12-byte struct: lw/sw, not
   lwc1/swc1), `unk24` is now `struct ObjNamedNode *part`.
 - All four C functions take `struct MeshInstance *` (the mesh instance, main/bss_80139020.h) instead of
-  `u8 **`, and `struct Struct3f *p`; `findSegmentObjectSphereHit`, `projectPointOntoObjectSphereHit` and
+  `u8 **`, and `struct Struct3f *p`; `findSegmentObjectSphereHit`, `getSegmentSphereEntryT` and
   `transformMeshPartIntoWorld` lost their byte offsets (`afloat_list[3]` = sphere at 0x48, `afloat_list[4]` at 0x4C,
   `header_end_offset` at 0x58) and still match. `main/192E0.h` is included for mat3x4Multiply /
   transformVec3ByMat34 (the local `void *` prototype is gone). intersectSegmentWithObjectSphere has a matching local

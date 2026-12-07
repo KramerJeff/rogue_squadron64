@@ -35,4 +35,4 @@ The last 2 words of the stack are filled with the value `0xCDCDCDCD`.
 `func_80004E70` and `func_80004C70` appear to be the primary users of the linked list.
 They respecitvely look like setup and teardown for DMAs related to asset loading.
 Although the internals of all that is unclear to me.
-Namely I don't understand `D_80111100`, which where the actual messages related to the DMA's are housed.
+The messages themselves are `gServiceWorkerMesgBuf` (8 `ServiceMessage` entries, taken round-robin through `gServiceWorkerMesgBufNext`): `findAssetAcrossSegments` sends an open request (type 0, answered with an index into `gAssetHandles`), `setupAssetDma` (`func_80004E70`) a read (type 2) and `teardownAssetDma` (`func_80004C70`) a close (type 1). The asset worker `mainEventQueueWorker` queues them in `gAssetRequestRing` and replies through each message's `next` field.

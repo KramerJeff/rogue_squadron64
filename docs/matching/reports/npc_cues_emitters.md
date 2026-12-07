@@ -37,7 +37,7 @@ SprayListOwner/SprayDrawMsg/SprayParamMsg/SprayHitMsg/SprayProbe/SprayHit, CueSp
 MissionStatsLocal (a local view of `missionStats` with only the first 3 u32 fields; the header's `struct mission_stats` has
 the same first fields).
 Prototypes declared locally: revalidateNpcSlotIterator, findSegmentObjectSphereHit, transformMeshPartIntoWorld,
-the vec3/quat helpers, rs_memset, spawnScaledOrientedEffectTriple, play3DSoundEvent, wrapAngleToCyclicRange,
+the vec3/quat helpers, rs_memset, spawnScaledOrientedEffectTriple, play3DSoundEvent, sampleTerrainHeightAtWorldXz,
 isTerrainCellBlockedAtWorldXz, spawnWaterSprayDebrisAndBurst, isSphereInViewFrustum, rs_malloc,
 getPlayerField2, func_mission_overlay_800EFD6C(s32) (it takes 0xFA here, but song_slots_cues.c defines it as `void(void)`),
 the three effect handlers, and the asset loaders used by loadWeaponsHobObjects.

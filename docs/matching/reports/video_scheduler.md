@@ -23,7 +23,7 @@ Final state: `OBJECT MATCH` (21 matched in C, 9 still asm incl. fake_func paddin
 Externs for D_main_bss_80128EAA[], EAD, EAE, EAF, EA4[] (s16), E98[], EC0[], ECC[], 8011A890, 8011A408 (queue),
 8011A830, 8011A7E8 (queue), 8011DC64, 8011A89B/89D/89E, 80128D30, 8011A4C0 (u64*), 80128CE0 (u8 msg), 80128CE4,
 gspTask, rspbootTextStart[], findModelAnimKeyframeByPhase[] (used as rspboot text end, so the symbol is probably
-misnamed), prototypes for clearFrameReadyFlag/computeFrameDeltaTime/getTimeSinceLastFrame/patchFrameBufferCommands.
+misnamed), prototypes for discardFramebufferHeap/computeFrameDeltaTime/getTimeSinceLastFrame/patchFrameBufferCommands.
 PR/sptask.h is not in include/, so I declared a local `RsOSTask_t`/`RsOSTask` copy of libultra's OSTask.
 
 ## Drafts (all `#if 0` under INCLUDE_ASM)

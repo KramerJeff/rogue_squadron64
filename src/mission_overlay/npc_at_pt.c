@@ -720,14 +720,14 @@ s32 npcAtPtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     below.y = ctx->frame.m[0][1] - ctx->scale * 20.0f;
                     below.z = ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->scale * 0.3f;
                     /* One matrix pointer for the camera view and the part matrices (s2 in the target). */
-                    m = ((struct AtPtCamera *)D_main_bss_80138D1C)->view;
+                    m = ((struct AtPtCamera *)gPrimaryViewCamera)->view;
                     cam.x = m[3][0];
                     cam.y = m[3][1];
                     cam.z = m[3][2];
                     ray.x = below.x - cam.x;
                     ray.y = below.y - cam.y;
                     ray.z = below.z - cam.z;
-                    if (sampleTerrainAtNpcPosition(&cam.x, &ray.x, D_main_bss_80138058, NULL) == 0) {
+                    if (raycastTerrain(&cam.x, &ray.x, D_main_bss_80138058, NULL) == 0) {
                         applyModelAnimSlotToNodes(ctx->animSlot);
                     }
                     part = ctx->gunPart;

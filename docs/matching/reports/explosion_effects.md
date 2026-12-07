@@ -114,7 +114,7 @@ function: UnkExplosionNode/State/Args/List/Vis and `UnkWaterSprayTemplate3` (the
 pointer at 0x08), plus the inline `spawnColoredWaterSprayInline` (same as spawnWaterSprayInline with the
 unk20[1] store second, as in spawnWaterSprayDebrisAndBurst, and `unk08 = color`). INCLUDE_RODATA D_main_8003D088
 deleted: it is the `{0, -1, 0}` initializer of the case-3 local, which must be declared inside a `case 3: { }`
-block, after `cross` (slot order). The wrapAngleToCyclicRange result reuses the `angle` variable (keeps it in
+block, after `cross` (slot order). The sampleTerrainHeightAtWorldXz result reuses the `angle` variable (keeps it in
 f20). Last fix: in case 1 the `s->unk64 = 0.0f` store sat in popNpcSlotFromTail's delay slot; reading
 D_main_bss_80139574 through a struct-typed alias
 (`extern struct { u16 v; } D_main_bss_80139574_s __asm__("D_main_bss_80139574");`) makes the load in-struct, so
@@ -327,9 +327,9 @@ value with `+=` (50). No permuter run (five already).
 - Birthing insns (pseudo set once) are sunk to their first use by sched1. If the target has such a set far
   above its use, either a `do { } while (0)` barrier or a second set of the same pseudo explains it.
 
-## Depth pass: giant func_main_80077AF0 (2026-11-30)
+## Depth pass: giant npcPowerGeneratorUpdate (2026-11-30)
 
-Assigned: func_main_80077AF0 only (distanceAndDopplerNpcHelper left alone). **MATCHED** (1235 insns per
+Assigned: npcPowerGeneratorUpdate only (distanceAndDopplerNpcHelper left alone). **MATCHED** (1235 insns per
 check_func, 1283 in the queue; one jump table). File ends `OBJECT MATCH`, 33 functions in C; only
 distanceAndDopplerNpcHelper and the `fake_func_80079278` padding stay asm. No permuter run.
 
@@ -349,7 +349,7 @@ burst; the NPC destroys itself after both bursts (`debrisDone == 2`).
   0xA8, beam scale 0xC8, coil health `s32[8]` 0xD4, coil slots `u16[8]` 0xF4, fx `u16[2]` 0x104, debris `u16[2]`
   0x108, `PgVec3 debrisPos[2]` 0x10C, debrisDone 0x124, state 0x125, coilsDown `s16` 0x126, radius, scale, three
   angles, t, ease (0x128-0x140), four slot ids 0x144-0x14A, out-of-range counter 0x14C, audio 0x150 (0x88 bytes),
-  audio flag 0x1D8, `DatNode dat` 0x1DC. This is the same object that `UnkDebrisBurstOwner`
+  audio flag 0x1D8, `GlowNode dat` 0x1DC. This is the same object that `UnkDebrisBurstOwner`
   (spawnDebrisBurstFromTemplate) and `UnkSpawnedNpcCtx` (initSpawnedNpcHealthAndDetail) view partially; they were
   not touched (not assigned), the call passes `(struct UnkDebrisBurstOwner *)ctx`.
 - `PgHeavyTmpl` (same layout as WdHeavyTmpl_7CEA0), `PgTickMsg`, `PgDrawMsg`, `PgHitSrc`/`PgHitMsg` (as in textured_effect_npcs),

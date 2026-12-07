@@ -71,7 +71,7 @@ struct RadarDish {
     u8 audioOn;                             /* 0xB0 */
     u8 state;                               /* 0xB1: 1 alive, 2 destroyed */
     s16 outOfRange;                         /* 0xB2 */
-    struct DatNode dat;                     /* 0xB4 */
+    struct GlowNode dat;                     /* 0xB4 */
 };
 
 extern RadarVec3 D_mission_overlay_8010A950;

@@ -27,7 +27,7 @@ s32 func_800045E8(s32 arg0) {
     s32 var_s0;
     s32 var_s0_2;
     s32 var_s0_3;
-    struct D_80110A80_entry *var_v0;
+    struct ManifestSegment *var_v0;
     struct data_block_header_entry *temp_v0_2;
     void **var_s2;
 

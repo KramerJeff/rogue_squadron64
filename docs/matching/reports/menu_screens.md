@@ -91,7 +91,7 @@ updateVwingTrailGeometry score 23, runMenuContentStateMachine score 5. Each sits
 - Moved within the file (declaration only): `struct UnkMenuMat`, `UnkMenuRenderCtx`, `UnkFourBytes`,
   `UnkMaterialTextureEffectSlot` (+extern). New local prototypes: `computeNabooBankingOrientation`,
   `initMenuElementScrollAnimParams` (inside the draft), `tickMenuSelectionEnterState` / `tickMenuSelectionActiveState`,
-  `allocMenuScreenState`, `trackResourceListWithMappingTables` (declared in resource_tracking.c only, not in a header).
+  `allocMenuScreenState`, `computeEnvMapUvs` (declared in resource_tracking.c only, not in a header).
 
 ## Permuter pass (2026-11-29)
 
@@ -225,7 +225,7 @@ That fits the draft's explicit `off` / `sp14` offsets better than plain indexing
 - Includes: `main/snd_file_parsing.h`, `main/song_sequencer.h`, `main/controller_si_polling.h`, `menu_overlay/menu_init_and_unlocks.h`, `main/video_scheduler.h`, `main/debris_npcs.h`.
 - Local prototypes: `freeMenuScreenState`, `createMenuTextElement`, `cueMenuScreenAudioC`,
   `initMenuScreenRenderContext`, `initMenuScreenCameraViewport`, `updateMenuItemAnimationState`,
-  `allocAndSetupModelInstance` (`s32` → `void *`, as in main/resource_tracking.c), `updateAnimatedTextureStreaming`,
+  `allocAndSetupModelInstance` (`s32` → `void *`, as in main/resource_tracking.c), `updateCraftEnvMapAndEngineFlicker`,
   `composeInterpolatedNodeMatrices` (defined in menu_overlay/hangar_scene.c; no header declares it).
 
 Nothing outside the file needs to change.
@@ -322,7 +322,7 @@ nothing usable, and a run on allocT16EffectContext was stopped when a hand fix m
     allocation.
   - `u8 done` and the three timers declared in spill-slot order.
   - `skip = 0; restarted = skip; state = 0;` after the sprintf.
-  - `state = 3` after the case-2 `setLookupEntryField5ByKey`.
+  - `state = 3` after the case-2 `setLookupEntryActive`.
   - An own `f32 t` for the `kind != 0` branch.
   - `postLevelStatScreen`'s result into an `s32 kind`.
 

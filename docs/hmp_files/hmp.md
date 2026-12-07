@@ -10,7 +10,8 @@ The file starts with a header-like section, specifying a bunch of global setting
 ```cpp
 struct hmp_header {
     // ReRogue suggests these are always 0 which seems plausible
-    // They are read and saved in `load_level_hmp.c`, and those saved values are referenced elsewhere, but their use is unknown
+    // load_level_hmp (main/terrain_grid_raster.c) uses them as the world x/y/z origin of the grid: gLevelTerrain.origin,
+    // and the minimum x / z in gLevelTerrain.extentX[0] / extentZ[0]. One tile covers 2 world units.
     /* 0x00 */ f32 floats[3];
     // I wonder if these are meant to be X/Y/Z scales.
     // If that's correct, only the Y scale (height_scale) is read/used by the game, the other 2 go entirely unused
@@ -33,7 +34,21 @@ Presumably this is something akin to the color indices in a palletted imaged; ra
 
 The game code suggests that the top 3 bits of the `u16` are used as bit-flags.
 Everytime a value from this list is used to access the tile array proper it gets and'd with `0x1FFF`.
-I have no idea what the bit-flags represent though, and presumably they are all 0 in the `hmp` file itself.
+They are presumably all 0 in the `hmp` file itself: the game sets them at load time. `load_level_hmp` sets `0x8000` on
+every cell whose tile is flat (tile flag 1, set when the summed height differences of its inner points are under 20),
+and `markLowLodCellsInGrid` / `markHighLodCellsInGrid` set `0x8000` / `0x4000` over a level-data rectangle (and tile
+flags 1 / 2). `computeGridTileEdgeAdjacencyMasks` then rewrites those tiles' inner heights by interpolation, and their edge heights too where a neighbouring cell lacks the bits.
+On a level with water, `initWaterFromLevelData` (`main/grid_layer.c`) sets `0x2000` and clears `0x4000` / `0x8000`
+on every cell whose tile reaches the water (see "Water" below).
+
+## Water
+
+The water level comes from the level `.dat`, not the `hmp`. The "player_StartPosition" item holds at 0x60 a value `v`
+(water level `0x7F - v` in tile height units; 0 means no water), at 0x64 the wave amplitude and at 0x68 / 0x6C the wave
+speeds along x and z. Tiles whose `min_height` is at or above the level get tile flag `0x08` (fully in water), tiles
+that straddle it `0x10`, and both get their height range widened by the amplitude. Height samples at or above the
+level are drawn at an animated sine-wave height instead (`gWaterLevel`, `gWaterTiles`, `updateWaterWaves`), and
+`terrain_sampling.c` uses the same test to tell whether a point is in water.
 
 ## Lighting Data
 

@@ -593,7 +593,7 @@ s32 npcWingmanSteerToward(u8 *s, f32 dt) {
         p[2] += p[11] * dt;
         spawnNpcAnchoredEffectSlot(*(struct UnkType1Actor **)(s + 0x38), dt, 10);
         orthonormalizeFrame((void *)s);
-        ang = wrapAngleToCyclicRange(p[0], p[2], D_main_bss_80138058, terr);
+        ang = sampleTerrainHeightAtWorldXz(p[0], p[2], D_main_bss_80138058, terr);
         if (ang <= p[1] - WF(0x58)) {
             WF(0x64) = ang;
             p[1] = ang - WF(0x58);
@@ -615,7 +615,7 @@ s32 npcWingmanSteerToward(u8 *s, f32 dt) {
         if (WF(0x54) < 3.0f) {
             WF(0x0) += WF(0x24) * dt;
             WF(0x8) += WF(0x2C) * dt;
-            WF(0x4) = wrapAngleToCyclicRange(WF(0x0), WF(0x8), D_main_bss_80138058, terr) - WF(0x58);
+            WF(0x4) = sampleTerrainHeightAtWorldXz(WF(0x0), WF(0x8), D_main_bss_80138058, terr) - WF(0x58);
             if (WF(0x4) < WF(0x64)) {
                 if (WF(0x54) < 2.0f) {
                     quatFromAxisAngle(q, (f32 *)(s + 0x18), 2.0f);
@@ -1284,7 +1284,7 @@ void npcTieVariantSteerToward(u8 *arg0, f32 dt) {
         arg0[0x87] = 3;
     }
     *(f32 *)(arg0 + 0x28) += dt * 2.2f;
-    h = wrapAngleToCyclicRange(*(f32 *)(arg0 + 0), *(f32 *)(arg0 + 8), D_main_bss_80138058, 0);
+    h = sampleTerrainHeightAtWorldXz(*(f32 *)(arg0 + 0), *(f32 *)(arg0 + 8), D_main_bss_80138058, 0);
     if (h < *(f32 *)(arg0 + 4)) {
         *(f32 *)(arg0 + 4) = h;
         if (isTerrainCellBlockedAtWorldXz(*(f32 *)(arg0 + 0), *(f32 *)(arg0 + 8), D_main_bss_80138058) == 0) {

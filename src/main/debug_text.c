@@ -151,7 +151,7 @@ void loadDebugAssets(OSId threadId) {
 
     gDebugTextEnabled = 0;
     gDebugTextGlyphCount = 0;
-    manifestIdx = findManifestEntryByName(dbgdata);
+    manifestIdx = loadDataBlockManifest(dbgdata);
     if (manifestIdx != -1) {
         fontSize = get_asset_size_extra(manifestIdx, dbgfont);
         font = rs_malloc(fontSize, 8U);

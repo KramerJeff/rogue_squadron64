@@ -4,7 +4,7 @@ struct _m2c_stack_get_asset_size_extra {
 
 s32 get_asset_size_extra(u32 arg0, u8 *arg1) {
     s32 var_a0;
-    struct D_80110A80_entry *var_s1;
+    struct ManifestSegment *var_s1;
     struct manifest_entry *var_a1;
     struct manifest_entry *var_v0;
     u32 var_s0;

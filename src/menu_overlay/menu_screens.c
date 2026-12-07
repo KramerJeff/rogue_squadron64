@@ -1243,7 +1243,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
                     bioT = 0.0f;
                     startTypewriterText(D_menu_overlay_800CF158, getGameOrFrontText(D_menu_overlay_800CC89C[D_menu_overlay_800CF150].unk12), 8);
                     setTextLayout(2, 0x200, 0);
-                    setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)e, 1);
+                    setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)e, 1);
                     bioStep = 2;
                     e->rgba.a = 0;
                     e->flags |= 3;
@@ -1304,7 +1304,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
                 }
                 e->rgba.a = (u32)((1.0f - bioT) * 255.0f);
                 if (bioT == 1.0f && isTypewriterIdle((struct UnkInitOnceStruct *)D_menu_overlay_800CF158)) {
-                    setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)e, 0);
+                    setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)e, 0);
                     if (bioBack == 0) {
                         goto startTransition;
                     }
@@ -1370,7 +1370,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
                 e->flags |= 1;
                 e->rgba.a = (u32)(D_menu_overlay_800CCC4C * 255.0f);
                 if (D_menu_overlay_800CCC4C == 0.0f) {
-                    setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)e, 0);
+                    setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)e, 0);
                     delStep = 1;
                     setCraftMaterialTextureByName(D_menu_overlay_800CF162, "level0");
                 }
@@ -1575,7 +1575,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
                 bsearchFactor5TableByU16Key(0x6D, 0x64, 0x40);
             }
             if (D_menu_overlay_800CFA60 == 0.0f && D_menu_overlay_800CFA64 < 0.0f) {
-                setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)getStructField0xC(D_menu_overlay_800CF114), 0);
+                setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)getStructField0xC(D_menu_overlay_800CF114), 0);
             previous:
                 next = view->unk05;
                 goto startTransition;
@@ -1746,7 +1746,7 @@ void menuControllerInput(u8 arg0, u8 flags) {
         tickMenuOptionEntry(0);
         driveFalconAnimationKeyframes(view, dt);
         e = getStructField0xC((struct some_texture_context *)gMenuSaveSlots[D_menu_overlay_800CF162].unk00);
-        if (getLookupEntryField5(gMenuUiElementTable, (struct ui_element_mk2 *)e) & 0xFF) {
+        if (getLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)e) & 0xFF) {
             applyCraftSlotAnimations(((struct ui_element_mk2 *)e)->rgba.a / 255.0f * D_menu_overlay_800CF16C);
         }
         for (i = 0; i < 3; i++) {
@@ -1771,12 +1771,12 @@ void menuControllerInput(u8 arg0, u8 flags) {
         if (!(flags & 2) || idle < 0.0f) {
             e = getStructField0xC(D_menu_overlay_800CF104);
             ((struct ui_element_mk2 *)e)->rgba.a = (u32)(fade * 255.0f);
-            setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)e, view->unk04 == 0);
+            setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)e, view->unk04 == 0);
             D_menu_overlay_800CF120.rgba.a = (u32)(fade * 128.0f);
-            setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)&D_menu_overlay_800CF120, view->unk04 == 0);
+            setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)&D_menu_overlay_800CF120, view->unk04 == 0);
             e = getStructField0xC(D_menu_overlay_800CF110);
             ((struct ui_element_mk2 *)e)->rgba.a = (u32)(fade * 255.0f);
-            setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)e, view->unk04 == 0);
+            setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)e, view->unk04 == 0);
             updateShipPartAnimation(view, fade);
         }
         if (state == 4) {
@@ -2186,7 +2186,7 @@ void setMaterialTextureByName(u8 a, char *b, f32 c) {
         q = (u32)(f * 255.0f);
         i++;
         dst->rgba.a = q;
-        setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)dst, (q & 0xFF) != 0);
+        setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)dst, (q & 0xFF) != 0);
     } while ((u8)i < 3);
 }
 
@@ -2303,9 +2303,9 @@ void setupCraftAnimationFlagSet(u8 *arg0) {
     setFontText(8U, "\04\n\n\n\03\n\n\n\02", 1U, -0x74, -0x7F);
     setFontText(8U, sp18, 2U, -0x7C, -0x7F);
     setFontText(8U, sp18, 3U, -0x7B, -0x7D);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(8U, 1U), 0xFU);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(8U, 2U), 0xAU);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(8U, 3U), 0xCU);
+    setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(8U, 1U), 0xFU);
+    setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(8U, 2U), 0xAU);
+    setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(8U, 3U), 0xCU);
     setFontTextColor(8U, 1U, &mainMenuGreyColor);
     setFontTextColor(8U, 2U, &mainMenuGreyColor);
     setFontTextColor(8U, 3U, &mainMenuBlackColor);
@@ -2357,9 +2357,9 @@ void initVwingHudAndSlotState(void) {
     setFontTextColor(5, 0xC, &mainMenuBlackColor);
     insertFontTextElements(8, 0x14);
     insertFontTextElements(5, 0x14);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, 8), 0x19);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, 0xA), 0x19);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, 0xC), 0x19);
+    setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(5, 8), 0x19);
+    setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(5, 0xA), 0x19);
+    setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(5, 0xC), 0x19);
     setTextLineStartCallback(getCraftStatIfThresholdMet);
     D_menu_overlay_800CF158 = createTypewriterText(8, 0x28, 0xE, -0xC8, -0x80, 0xB4, 1.35f);
     setFontTextColor(8, 0xE, &mainMenuGreyColor);
@@ -2578,7 +2578,7 @@ void updateVwingTrailGeometry(struct UnkVwingTrailList *arg0, f32 arg1, f32 arg2
         sp10[0] = cosf((arg2 * 1.1f * 3.1415927f) / 180.0f) * 0.4f;
         sp10[1] = sinf((arg2 * 1.3f * 3.1415927f) / 180.0f) * 0.4f;
         sp10[2] = (sinf((arg2 * 3.1415927f) / 180.0f) * 0.1f) + 8.0f;
-        trackResourceListWithMappingTables((struct OverlayMeshModel *)D_menu_overlay_800CFE10->mesh, D_menu_overlay_800CF0F0[0]->mat[0], sp10);
+        computeEnvMapUvs((struct OverlayMeshModel *)D_menu_overlay_800CFE10->mesh, D_menu_overlay_800CF0F0[0]->mat[0], sp10);
         temp_fv0 = arg1 * 1.65f * 1.075f;
         buildScaleMat34(VWING_MAT, temp_fv0, temp_fv0, temp_fv0);
         s39 = sinf(arg2 / 39.0f);
@@ -4541,7 +4541,7 @@ void eliteRoguesMenuHandler(struct EliteRogueData *scores, struct EliteRoguesSta
         setFontTabStops(8, ys, 7);
         setFontText(8, "\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2\n\n\n\t\4\t\3\t\2",
                                    1, -0xC4, -0x5E);
-        relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(8, 1), 0x19);
+        setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(8, 1), 0x19);
         setFontTextColor(8, 1, &mainMenuWhiteColor);
         scaleFontTextAboutCenter(8, 1, 1.0f);
         setTextLayout(2, 0x200, 0);
@@ -4613,7 +4613,7 @@ void eliteRoguesMenuHandler(struct EliteRogueData *scores, struct EliteRoguesSta
         break;
     }
     for (i = 0; i < 8; i++) {
-        setLookupEntryField5ByKey(D_menu_overlay_800CF080, getFontTextElement(0xB, i), 0);
+        setLookupEntryActive(D_menu_overlay_800CF080, getFontTextElement(0xB, i), 0);
     }
     t = level * fade / 254.0f;
     for (i = 0; i < 5; i++) {
@@ -4657,9 +4657,9 @@ void eliteRoguesMenuHandler(struct EliteRogueData *scores, struct EliteRoguesSta
             hl->ypos = hl->height_scale * -16.0f - 93.0f + (f32)(gGameSettings.unk24 - st->start - 1) * 51.0f;
             q = (sinf(D_menu_overlay_800CF074 / 5.5f) * 15.0f + 75.0f) * level / 254.0f * fade;
             hl->rgba.a = q;
-            setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)hl, (q & 0xFF) != 0);
+            setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)hl, (q & 0xFF) != 0);
         } else {
-            setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)hl, 0);
+            setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)hl, 0);
         }
     }
 }
@@ -4750,7 +4750,7 @@ void runMenuRandomBackdropScreen(u8 arg0, struct mission_stats *arg1, u8 arg2, u
     D_menu_overlay_800CF108 = buildScaledFormatTextElement(buf, 2, 0x40, 0x20, 0, gMainLoopWorkerId);
     insertLookupEntry(D_menu_overlay_800CF07C, (struct ui_element_mk2 *)getStructField0xC(D_menu_overlay_800CF108), 0xA);
     frame = scene;
-    setLookupEntryField5ByKey(D_menu_overlay_800CF07C, (struct ui_element_mk2 *)getStructField0xC(D_menu_overlay_800CF108), 1);
+    setLookupEntryActive(D_menu_overlay_800CF07C, (struct ui_element_mk2 *)getStructField0xC(D_menu_overlay_800CF108), 1);
     setChildPosFromI16Pair(D_menu_overlay_800CF108, -0x100, -0xE0);
     fadeIn = scene;
     postLevelSaveInit(arg3);
@@ -4794,7 +4794,7 @@ void runMenuRandomBackdropScreen(u8 arg0, struct mission_stats *arg1, u8 arg2, u
             setMenuAnimGroupFrame(frame, dt);
             D_menu_overlay_800CFE34->rgba.a = (1.0f - frame) * 255.0f;
             if (frame == 1.0f) {
-                setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)D_menu_overlay_800CFE34, 0);
+                setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)D_menu_overlay_800CFE34, 0);
                 state = 3;
             }
             break;
@@ -4824,7 +4824,7 @@ void runMenuRandomBackdropScreen(u8 arg0, struct mission_stats *arg1, u8 arg2, u
             gMedalShSprite->height_scale = quadraticEaseInOut(zoom) * 3.2f;
             gMedalShSprite->xpos = gMedalShSprite->width_scale * -128.0f;
             gMedalShSprite->ypos = gMedalShSprite->height_scale * -128.0f;
-            setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)gMedalShSprite, 1);
+            setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)gMedalShSprite, 1);
             break;
         }
         if (!isSongHandleActive(D_menu_overlay_800CF070)) {
@@ -5093,7 +5093,7 @@ void postLevelSaveInit(u8 arg0) {
     D_menu_overlay_800CFE34->xpos = D_menu_overlay_800CFE34->width_scale * -224.0f;
     D_menu_overlay_800CFE34->ypos = D_menu_overlay_800CFE34->height_scale * -96.0f;
     insertLookupEntry(gMenuUiElementTable, (struct ui_element_mk2 *)D_menu_overlay_800CFE34, 0xF);
-    setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)D_menu_overlay_800CFE34, 1);
+    setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)D_menu_overlay_800CFE34, 1);
 }
 
 extern u16 missionResultTextIds[];
@@ -5248,7 +5248,7 @@ u8 postLevelStatScreen(struct mission_stats *stats, u8 level, u8 failed) {
         scaleFontTextAboutCenter(8, i, 1.0f);
         setFontTextColor(8, i, &mainMenuBlackColor);
         if (i & 1) {
-            relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(8, i), 0x19);
+            setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(8, i), 0x19);
         }
     }
     setFontTextColor(8, 2, &mainMenuGreyColor);
@@ -5263,7 +5263,7 @@ u8 postLevelStatScreen(struct mission_stats *stats, u8 level, u8 failed) {
     for (i = 0; i < 4; i++) {
         if (i & 1) {
             setFontTextColor(5, i, &mainMenuBlackColor);
-            relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, i), 0x19);
+            setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(5, i), 0x19);
         } else {
             setFontTextColor(5, i, &mainMenuGreyColor);
         }
@@ -5304,7 +5304,7 @@ void runMenuShipSelectScreen(s32 unused) {
     alpha = 1.0f;
     insertLookupEntry(gMenuUiElementTable, (struct ui_element_mk2 *)getStructField0xC(D_menu_overlay_800CF108), 0xA);
     scale = 1.0f;
-    setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)getStructField0xC(D_menu_overlay_800CF108), 1);
+    setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)getStructField0xC(D_menu_overlay_800CF108), 1);
     setChildPosFromI16Pair(D_menu_overlay_800CF108, -0x140, -0x96);
     gMedalShSprite = getStructField0xC(loadNamedTextureDescriptor(strMenuMedalSh, 0x40, 0x40, 1));
     gMedalShSprite->flags |= 0x02400003;
@@ -5366,7 +5366,7 @@ void runMenuShipSelectScreen(s32 unused) {
             gMedalShSprite->xpos = gMedalShSprite->width_scale * -128.0f;
             gMedalShSprite->ypos = gMedalShSprite->height_scale * -128.0f;
         }
-        setLookupEntryField5ByKey(D_menu_overlay_800CF07C, (struct ui_element_mk2 *)gMedalShSprite, scale > 0.05f);
+        setLookupEntryActive(D_menu_overlay_800CF07C, (struct ui_element_mk2 *)gMedalShSprite, scale > 0.05f);
         if (done == 1) {
             break;
         }
@@ -5451,7 +5451,7 @@ void runMenuContentStateMachine(struct UnkMenuContent *arg0, f32 arg1, f32 arg2)
         if (enter != 0) {
             for (i = 0; i < 0x10; i++) {
                 if (!(arg0->unk10 & (1 << i))) {
-                    setLookupEntryField5ByKey(gMenuUiElementTable, getFontTextElement(9, i), 0);
+                    setLookupEntryActive(gMenuUiElementTable, getFontTextElement(9, i), 0);
                 }
             }
             arg0->unkC = 0.0f;
@@ -5704,7 +5704,7 @@ u8 tickMenuSelectionActiveState(struct UnkMenuContent *arg0, f32 arg1) {
         lines[i] = arg0->unk20[i - 2];
     }
     for (i = 0; i < 16; i++) {
-        setLookupEntryField5ByKey(gMenuUiElementTable, getFontTextElement(9, i), 0);
+        setLookupEntryActive(gMenuUiElementTable, getFontTextElement(9, i), 0);
         lines[i][0] = 0;
         lens[i] = 0;
     }
@@ -5942,7 +5942,7 @@ void runMenuModelViewerScreen(s32 unused) {
         tickMenuOptionEntry(1);
         if (state != 0) {
             if (!gGameSettings.unk23) {
-                setLookupEntryField5ByKey(gMenuUiElementTable, getFontTextElement(9, 9), 0);
+                setLookupEntryActive(gMenuUiElementTable, getFontTextElement(9, 9), 0);
             } else {
                 s = sinf(D_menu_overlay_800CF074 * 10.0f) * wobble * 0.3f + 1.0f;
                 if (D_menu_overlay_800CF074 > 1.0f) {
@@ -6146,7 +6146,7 @@ void menuSubtype02Handler(u8 port) {
     wait = fade;
     menuFade = 0.0f;
     titleFade = menuFade;
-    setLookupEntryField5ByKey(D_menu_overlay_800CF07C, (struct ui_element_mk2 *)getStructField0xC(D_menu_overlay_800CF108), 1);
+    setLookupEntryActive(D_menu_overlay_800CF07C, (struct ui_element_mk2 *)getStructField0xC(D_menu_overlay_800CF108), 1);
     setChildPosFromI16Pair(D_menu_overlay_800CF108, -0x100, -0x96);
     gMedalShSprite = getStructField0xC(loadNamedTextureDescriptor(strMenuMedalSh, 0x40, 0x40, 1));
     gMedalShSprite->flags |= 0x02400003;
@@ -6351,7 +6351,7 @@ void menuSubtype02Handler(u8 port) {
                 req->unk14 = bank;
                 req->unk18 = song;
                 req->unk1C = gMainLoopWorkerId;
-                sendServiceMessage(gMainLoopWorkerId, D_menu_overlay_800CCE18, (struct D_80111100_type *)req, 0);
+                sendServiceMessage(gMainLoopWorkerId, D_menu_overlay_800CCE18, (struct ServiceMessage *)req, 0);
                 musicState = 1; // after the send: puts the a3 = 0 argument right after a2 = req, as in the target
             }
             break;
@@ -6390,7 +6390,7 @@ void menuSubtype02Handler(u8 port) {
             gMedalShSprite->xpos = gMedalShSprite->width_scale * -128.0f;
             gMedalShSprite->ypos = gMedalShSprite->height_scale * -128.0f;
         }
-        setLookupEntryField5ByKey(gMenuUiElementTable, (struct ui_element_mk2 *)gMedalShSprite, fade > 0.05f);
+        setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)gMedalShSprite, fade > 0.05f);
         if (!musicStarted && !isSongHandleActive(D_menu_overlay_800CF070)) {
             wait -= dt;
             if (wait < 0.0f) {
@@ -6469,9 +6469,9 @@ void initInteractiveSceneContext(void) {
     loadFont((u32)gMenuUiElementTable, 5, 0xD, 0x80);
     setTextLayout(2, 0x200, 0);
     insertFontTextElements(5, 0x14);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, 8), 0x19);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, 0xA), 0x19);
-    relocateLookupEntryToNewKey(gMenuUiElementTable, getFontTextElement(5, 0xC), 0x19);
+    setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(5, 8), 0x19);
+    setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(5, 0xA), 0x19);
+    setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(5, 0xC), 0x19);
     initMeshObjectTables();
     initSpeechSubsystem(0, D_main_bss_80130B62);
     initFormatMessageWorker(5);
@@ -6573,11 +6573,11 @@ void setupCraftPreviewModel(struct UnkVwingTrailNode **arg0, struct UnkMenuBackd
             eye[0] = cosf((D_menu_overlay_800CF074 * 1.1f * 3.1415927f) / 180.0f) * 0.4f;
             eye[1] = sinf((D_menu_overlay_800CF074 * 1.3f * 3.1415927f) / 180.0f) * 0.4f;
             eye[2] = (sinf((D_menu_overlay_800CF074 * 3.1415927f) / 180.0f) * 0.1f) + 8.0f;
-            updateAnimatedTextureStreaming(arg1->unk14, eye, 3.0f);
+            updateCraftEnvMapAndEngineFlicker(arg1->unk14, eye, 3.0f);
         }
         if (arg1->unk18 != 0xFF) {
-            walkDatTreeAndScaleLeafByFloat((struct DatNode *)&arg1->unk18, arg1->unk10, arg3);
-            walkDatTreeAndVisitChildren((struct DatNode *)&arg1->unk18, (struct UnkDatAttachOwner *)arg1->unk10,
+            walkDatTreeAndScaleLeafByFloat((struct GlowNode *)&arg1->unk18, arg1->unk10, arg3);
+            walkDatTreeAndVisitChildren((struct GlowNode *)&arg1->unk18, (struct UnkDatAttachOwner *)arg1->unk10,
                                         (struct UnkDatCamera *)&D_menu_overlay_800CFE40);
         }
         arg1->unk4 += arg3;
@@ -6603,7 +6603,7 @@ void setupCraftPreviewModel(struct UnkVwingTrailNode **arg0, struct UnkMenuBackd
                 rs_free(arg1->unk14);
                 arg1->unk14 = NULL;
             }
-            dispatchDatSubtypeByRandomIndex((struct DatNode *)&arg1->unk18, (struct UnkDatMesh **)arg1->unk10);
+            dispatchDatSubtypeByRandomIndex((struct GlowNode *)&arg1->unk18, (struct UnkDatMesh **)arg1->unk10);
             if (rs_strcmp((u8 *)strMenuImpShuttle, (u8 *)D_menu_overlay_800CD184[arg1->unk1].name) == 0) {
                 matA = (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)arg1->unk10, "wngrot_a", &keyA);
                 composeInterpolatedNodeMatrices(matA, (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)arg1->unk10, "wngrot_b", &keyB),
@@ -6932,12 +6932,12 @@ void updateUiSpriteScrollAndAlpha(struct some_ui_list_root *arg0, f32 arg1, f32 
     if (arg1 != 0.0f && obj->width_scale != 0.0f) {
         flag = 1;
     }
-    setLookupEntryField5ByKey(arg0, (struct ui_element_mk2 *)obj, flag);
+    setLookupEntryActive(arg0, (struct ui_element_mk2 *)obj, flag);
     flag = 1;
     if (arg1 == 0.0f) {
         flag = 0;
     }
-    setLookupEntryField5ByKey(arg0, (struct ui_element_mk2 *)s0, flag);
+    setLookupEntryActive(arg0, (struct ui_element_mk2 *)s0, flag);
     layoutHudSpriteScreenRect(arg0, arg0, (void *)(D_menu_overlay_800CFA68 + 0x60), 0.0f);
 }
 
@@ -7042,7 +7042,7 @@ void updateMenuElementTimedPosition(f32 dt, u8 flag) {
         y = D_menu_overlay_800CFE2C->height_scale * -128.0f + 18.0f;
         setChildPosFromI16Pair(D_menu_overlay_800CFE38, (s16)x, (s16)y);
     }
-    setLookupEntryField5ByKey(D_menu_overlay_800CF07C, (struct ui_element_mk2 *)D_menu_overlay_800CFE2C, dt > 0.05f);
+    setLookupEntryActive(D_menu_overlay_800CF07C, (struct ui_element_mk2 *)D_menu_overlay_800CFE2C, dt > 0.05f);
 }
 
 void applyCraftSlotAnimations(f32 arg0) {
@@ -7111,7 +7111,7 @@ void tickSongAssetLoadWorker(OSId *arg0) {
         req = recvServiceMessage(*arg0);
         ((s32 (*)(s32))parseLoadedSndSection)(req->unk14);
         loadSongAssetByName(*arg0, req->unk18);
-        sendServiceMessage(*arg0, req->unk1C, (struct D_80111100_type *)reply, 0);
+        sendServiceMessage(*arg0, req->unk1C, (struct ServiceMessage *)reply, 0);
         rs_free(req);
     }
 }

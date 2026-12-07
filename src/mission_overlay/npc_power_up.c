@@ -109,7 +109,7 @@ s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     case 2:
         npc->tmpl->unk06 = 0xFFFF;
         if (npc->taken == 0) {
-            parseDatItemCommon(npc->tmpl, npc->tmpl->pos);
+            insertDatItemIntoGrid(npc->tmpl, npc->tmpl->pos);
         }
         releaseMeshInstance(npc->mesh);
         return 1;

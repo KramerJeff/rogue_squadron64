@@ -96,7 +96,7 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
   `convertMat3x4ToQuat` (main/math_vec_trig) and `buildOrientedFaceGeometry` (main/display_list_builder). Statement
   order can change once the barrier is gone: `normalize_vector` needed its divides back in v[0], v[1], v[2] order.
   A target with a loop init or `i++` right after the `sqrt.s` wants the volatile one, and then any address
-  computation the target mixes in before the sqrt comes before the call in the source (`emitGridCellTileStripDiagonal`,
+  computation the target mixes in before the sqrt comes before the call in the source (`computeGridCellQuarterNormals`,
   main/grid_cell_mesh). Check which helper the file already uses before blaming the scheduler.
 - `fabsfAsm` (approved 2026-11-28, first used in mission_overlay/player_craft_physics
   `computeCraftSelectTurnFromInput`): when the target's `abs.s` stays where the source puts it (not moved into a
@@ -192,7 +192,7 @@ A draft is the `#if 0 // NON_MATCHING: score N - why` block under an `INCLUDE_AS
 
 1. Before anything else, check the `build-check` fork for the function (see "Leads from the build-check fork"): its
    shape matched four stuck drafts on 2026-12-03 and two more in wave 16 on the first compile
-   (`dispatchOverlaySetupByParentAssetName` 2 -> 0, `initObjectAnimAndDetail` 3 -> 0).
+   (`setupCraftEnvMapAndEngineNodes` 2 -> 0, `initObjectAnimAndDetail` 3 -> 0).
 2. Switch it on (remove the `INCLUDE_ASM` line and the `#if 0` / comment / `#endif` wrapper) and run
    `check_func.py <file> <func>`. Confirm you see the score and the difference the comment describes. If the draft
    needs an `INCLUDE_RODATA` line removed to be enabled, its comment or the report says so.
@@ -509,7 +509,7 @@ Conflicts, not only priorities:
   (`str = arg3;` after `x = getTextLineStartX(0);`) is the natural C shape; a copy at the top of the
   function is just coalesced (`layoutFontText`, main/font_and_player_anim, wave 17: 37 -> 0 after two
   passes tried to flip priorities).
-- Two more conflict levers (`processGridCellByDistance`, main/grid_cell_cache, wave 20, after about 450
+- Two more conflict levers (`touchGridCell`, main/grid_cell_cache, wave 20, after about 450
   priority-only compiles in wave 17): a variable that plays two roles inherits the first role's hard-register
   preference (an offset `ofs` later reused for an address put the address in a2), and a dead store behind a NULL
   check on a value keeps that value live past another pseudo's birth without emitting code, so the other pseudo
@@ -559,7 +559,7 @@ Priorities:
   the same value (`p->inner.x` for `pl->x`) to drop one ref (`handleCameraViewButtons`, main/effect_objects).
 - gcc 2.8.1 measures live lengths after sched1, so reordering independent stores can flip a near-tie in global-alloc
   priority with no other change in the code. When two pseudos' priorities are within about 1%, enumerate the store
-  orders in the block (`setupWalkerSpriteTileQuad`, main/sky_and_walker_effects).
+  orders in the block (`addSkyHorizonScreenRects`, main/sky_and_walker_effects).
 - A `void *` parameter copied into a typed local is a pseudo with an ordinary live length; the typed parameter itself
   has about twice the live length in `.lreg` and half the priority, which can decide a t4/t5 swap. Re-test the typed
   parameter once the other differences are fixed (`transformMeshVerticesForNpc`, main/shield_ripple_npcs: 77 -> 0).
@@ -627,7 +627,7 @@ Reload and spill registers:
 - Target stores a spilled value and reloads it at once for a compare (`swc1 f0,X(sp); lwc1 f6,X(sp); c.eq.s f6`)
   where yours compares the register: at reload time the store and the use were in different blocks (reload
   inheritance stops at a CODE_LABEL). Compute the value in each arm of the if/else, not into a shared temporary
-  assigned once after it; jump2 merges the tails later (`sampleTerrainAtNpcPosition`, main/terrain_sampling: 55 -> 0,
+  assigned once after it; jump2 merges the tails later (`raycastTerrain`, main/terrain_sampling: 55 -> 0,
   no permuter).
 - reload_cse forgets register values only at a CODE_LABEL, not at a jump. If the target has `move sN,zero` where
   yours has `move sN,sM` (a copy of another register holding 0), a label must sit between the two constant sets. A
@@ -819,7 +819,7 @@ Copies and cse:
   instead makes the copy cse's canonical register, and the source's later uses are rewritten to it
   (`spawnChildNpcWithTransform`, main/npc_slots; a draft, see the identical-arms test rule below).
 - A missing `move t1,a1` around an early-return check: compute the value into one variable before the branch and copy
-  it into another after it; combine cannot merge across the block (`processGridCellByDistance`, main/grid_cell_cache).
+  it into another after it; combine cannot merge across the block (`touchGridCell`, main/grid_cell_cache).
 - **A field copied into a local ahead of unrelated stores** (`e = t->uE;` before two constant stores, used later) can
   bring back a missing instruction and its `bnel`. Check the instruction count first (`menuOverlayInit`,
   menu_init_and_unlocks: 318 -> 319, score 50 -> 46 on its own; it is required, since taking it out again gives 29).
@@ -943,7 +943,7 @@ Invariant hoisting (loop.c):
   uses that register last and the hoist stops (`handleCameraViewButtons`).
 - loop.c puts hoisted invariants at the end of the preheader: a user-written init there comes before them, a giv
   init after them. If the target's walker init follows the hoisted `lui`/`li`, the walker was a giv (an indexed
-  array), not a user pointer (`dispatchOverlaySetupByParentAssetName`, main/resource_tracking).
+  array), not a user pointer (`setupCraftEnvMapAndEngineNodes`, main/resource_tracking).
 - The target hoists a user-visible address **after** loop.c's own invariants (after the jump-table address): a user
   init before the loop cannot do that. Set the value inside the loop, use it only in that block, and use two
   consecutive sets of one block-local variable: `u8 *p = (u8 *)&G; p += off; f(p);`. Loop's substitution of a

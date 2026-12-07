@@ -373,8 +373,8 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         case 0x3B:
             ctx->anim = 0;
             meshName = "gt_strun";
-            setPoolEntryPhase(((struct GtAnimPair *)D_main_bss_801399E8)[0].run, speed * tmpl->unk90);
-            setPoolEntryPhase(((struct GtAnimPair *)D_main_bss_801399E8)[0].shoot, speed * tmpl->unk90);
+            setPoolEntryPhase(((struct GtAnimPair *)gGroundTroopAnimSlots)[0].run, speed * tmpl->unk90);
+            setPoolEntryPhase(((struct GtAnimPair *)gGroundTroopAnimSlots)[0].shoot, speed * tmpl->unk90);
             break;
         case 0x3C:
             ctx->anim = 1;
@@ -448,7 +448,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                             ctx->frame.m[0][2] = item->pos[2] + d[2] * (item->rot[0] / len);
                         }
                     }
-                    ctx->frame.m[0][1] = wrapAngleToCyclicRange(ctx->frame.m[0][0], ctx->frame.m[0][2], D_main_bss_80138058, NULL);
+                    ctx->frame.m[0][1] = sampleTerrainHeightAtWorldXz(ctx->frame.m[0][0], ctx->frame.m[0][2], D_main_bss_80138058, NULL);
                     ctx->frame.m[1][0] = ((f32)(rand() & 0x7F) - 64.0f) * 0.015625f;
                     ctx->frame.m[1][1] = 0.0f;
                     ctx->frame.m[1][2] = ((f32)(rand() & 0x7F) - 64.0f) * 0.015625f;
@@ -461,7 +461,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 if (self->unk14 & 0x20) {
                     ctx->frame.m[0][0] = item->pos[0] + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / item->scale[0]));
                     ctx->frame.m[0][2] = item->pos[2] + fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / (64.0f / item->scale[2]));
-                    ctx->frame.m[0][1] = wrapAngleToCyclicRange(ctx->frame.m[0][0], ctx->frame.m[0][2], D_main_bss_80138058, NULL);
+                    ctx->frame.m[0][1] = sampleTerrainHeightAtWorldXz(ctx->frame.m[0][0], ctx->frame.m[0][2], D_main_bss_80138058, NULL);
                     ctx->frame.m[1][0] = ((f32)(rand() & 0x7F) - 64.0f) * 0.015625f;
                     ctx->frame.m[1][1] = 0.0f;
                     ctx->frame.m[1][2] = ((f32)(rand() & 0x7F) - 64.0f) * 0.015625f;
@@ -499,7 +499,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         case 0:
             ctx->state = 1;
         case 1:
-            ctx->frameIdx = getPoolEntryFrameIndex(((struct GtAnimPair *)D_main_bss_801399E8)[ctx->anim].run);
+            ctx->frameIdx = getPoolEntryFrameIndex(((struct GtAnimPair *)gGroundTroopAnimSlots)[ctx->anim].run);
             func_mission_overlay_800AA6D0((void *)ctx, dt, ctx->tmpl->unk34);
             dispatchEffectByActorType(ctx->obj, dt);
             if (ctx->anim == 0) {
@@ -525,7 +525,7 @@ s32 npcGroundTroopUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             }
             break;
         case 3:
-            if ((ctx->frameIdx = getPoolEntryFrameIndex(((struct GtAnimPair *)D_main_bss_801399E8)[0].run)) == 0) {
+            if ((ctx->frameIdx = getPoolEntryFrameIndex(((struct GtAnimPair *)gGroundTroopAnimSlots)[0].run)) == 0) {
                 gtSwapMesh(ctx, 1);
                 ctx->state = 4;
                 ctx->unk66 = 0;

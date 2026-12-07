@@ -130,7 +130,7 @@ conversion is implementation-defined and assumes 32-bit pointers (commented in t
 ### runScriptedCraftCinematicEvent (719 insns) - draft, score 2, relocation-blocked
 - Ported from the build-check fork (no `__asm__`, no register variables there). Mapped onto this tree's types:
   `D_menu_overlay_800CDB20[2].f2C/f24/f28` are `.color[2]/[0]/[1]` and `[3].f10` is `.dir[1]` of `struct BridgeLight`;
-  the fork's `csModels[i].mesh` is `gBridgeScenes[i].mesh`; `setLookupEntryField5ByKey` takes a
+  the fork's `csModels[i].mesh` is `gBridgeScenes[i].mesh`; `setLookupEntryActive` takes a
   `(struct ui_element_mk2 *)` cast; `rand()` (u16 in `main/random_numbers.h`) is cast `(s16)` before `% 63` (target has the
   sll/sra sign extension).
 - First compile: 719/719 instructions, rodata layout right (no PROBLEM lines), frame right.

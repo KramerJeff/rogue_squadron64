@@ -760,8 +760,8 @@ void preloadSceneReferencedSongs(void) {
     }
     used = rs_malloc(n, 0);
     rs_memset(used, 0, n);
-    for (i = 0; i < ((struct SceneDat *)gLevelDat.unk00)->count; i++) {
-        item = ((struct SceneDat *)gLevelDat.unk00)->items[i];
+    for (i = 0; i < ((struct SceneDat *)gLevelDat.file)->count; i++) {
+        item = ((struct SceneDat *)gLevelDat.file)->items[i];
         if (item->flags & 0x80) {
             if (item->unk3C >= 2) {
                 used[item->unk3C - 2] = 1;

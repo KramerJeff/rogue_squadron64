@@ -340,7 +340,7 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
                 vec[0] = 0.0f;
                 vec[1] = spin;
                 vec[2] = 0.0f;
-                updateAnimatedTextureStreaming((struct AnimTexState *)gPostIntroCrawlCraft[i].unk8C, vec, 6.0f);
+                updateCraftEnvMapAndEngineFlicker((struct AnimTexState *)gPostIntroCrawlCraft[i].unk8C, vec, 6.0f);
             }
             break;
         }
@@ -359,7 +359,7 @@ void runModelViewerLoop(u8 ctrl, u8 craft) {
                 D_menu_overlay_800D00B0[1].unk04 = NULL;
             }
             if (counter == 8) {
-                setLookupEntryField5ByKey(D_menu_overlay_800D0360, getStructField0xC(textElem), 1);
+                setLookupEntryActive(D_menu_overlay_800D0360, getStructField0xC(textElem), 1);
             }
         }
         setFogParams(0, 0, 0, fogNear, fogScale);

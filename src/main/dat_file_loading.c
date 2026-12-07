@@ -1,3 +1,9 @@
+// Level dat file (level.dat) loading and the dat-item spawn grid. loadDatFile turns the file's offsets into pointers,
+// sizes a 4-unit grid (gLevelDat) over the items, puts each proximity-spawned type-0 item in its cell list and keeps
+// the condition-spawned ones in gConditionalSpawnItems. Each frame lookupActivePlayerCraftGridCell /
+// updateActiveGridCellState spawn the items near the active reference point (craft 0, a camera item or the cutscene
+// camera). Also: the dat item name hash lookup (getDatItemByName), the range test used by every NPC handler
+// (isNpcWithinActiveReferenceRange) and npcStaticPropUpdate, the NPC handler for generic placed props.
 #include "common.h"
 
 #include "main/dat_file_loading.h"
@@ -56,7 +62,7 @@ struct DatType6Item {
     Vec3f pos;                     /* 0x10 */
     u8 pad1C[0xC];
     f32 sizeX;                     /* 0x28 */
-    f32 unk2C;                     /* 0x2C */
+    f32 sizeY;                     /* 0x2C */
     f32 sizeZ;                     /* 0x30 */
     u32 flags;                     /* 0x34: 0x80 = has an NPC handler */
 };
@@ -69,10 +75,10 @@ struct DatType7Item {
     u32 flags;                     /* 0x20: 4 = not placed in the grid */
 };
 
-extern u16 D_main_bss_80136FC0;
+extern u16 gDoublyLinkedNodePool12FreeHead;
 extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
 
-void parseDatItemCommon(void *item, f32 *pos) {
+void insertDatItemIntoGrid(void *item, f32 *pos) {
     s32 x;
     s32 z;
     s32 cell;
@@ -92,31 +98,31 @@ void parseDatItemCommon(void *item, f32 *pos) {
         z = gLevelDat.depth - 1;
     }
     cell = x + z * gLevelDat.width;
-    head = D_main_bss_80136FC0;
+    head = gDoublyLinkedNodePool12FreeHead;
     if (head != 0xFFFF) {
         node = &gDoublyLinkedNodePool12[head];
-        D_main_bss_80136FC0 = node->next;
-        if (D_main_bss_80136FC0 != 0xFFFF) {
-            gDoublyLinkedNodePool12[D_main_bss_80136FC0].prev = 0xFFFF;
+        gDoublyLinkedNodePool12FreeHead = node->next;
+        if (gDoublyLinkedNodePool12FreeHead != 0xFFFF) {
+            gDoublyLinkedNodePool12[gDoublyLinkedNodePool12FreeHead].prev = 0xFFFF;
         }
-        node->next = gLevelDat.unk1C[cell];
+        node->next = gLevelDat.cellHeads[cell];
         if (node->next != 0xFFFF) {
             gDoublyLinkedNodePool12[node->next].prev = head;
         }
         node->prev = 0xFFFF;
-        node->unk06 = cell;
-        node->unk04 = 3;
-        node->ukn08 = (u32)item;
-        gLevelDat.unk1C[cell] = head;
+        node->cellIndex = cell;
+        node->kind = 3;
+        node->payload = (u32)item;
+        gLevelDat.cellHeads[cell] = head;
     }
 }
 
-extern Vec3f D_main_bss_80136FB0;
+extern Vec3f gWorldLightColor;
 extern u8 D_main_bss_80130B3A;
 extern u8 D_main_bss_80130BA0;
 extern s32 gMissionDifficulty;
-extern s32 D_main_bss_801375D4;
-extern struct DatType0Item **D_main_bss_801375D0;
+extern s32 gConditionalSpawnCount;
+extern struct DatType0Item **gConditionalSpawnItems;
 
 int sprintf(char *, const char *, ...);
 void parseDatEventTriggers(u8 **, s32);                         /* mission_overlay/dat_event_triggers */
@@ -124,19 +130,19 @@ struct MeshInstance *instantiateHobObjectByName(u8 *name);    /* main/mesh_objec
 
 struct dat_file_header *loadDatFile(char *levelDir) {
     char path[40];
-    Vec3f mn;
-    Vec3f mx;
+    Vec3f minPos;
+    Vec3f maxPos;
     struct dat_file_header *dat;
     s32 i;
     f32 v;
 
     sprintf(path, "%s/dat", levelDir);
     dat = load_asset(path);
-    mn[0] = gLevelTerrain.unk20[0];
-    mn[2] = gLevelTerrain.unk2C[0];
-    mx[0] = gLevelTerrain.unk20[1];
-    mx[2] = gLevelTerrain.unk2C[1];
-    mn[1] = mx[1] = 0.0f;
+    minPos[0] = gLevelTerrain.extentX[0];
+    minPos[2] = gLevelTerrain.extentZ[0];
+    maxPos[0] = gLevelTerrain.extentX[1];
+    maxPos[2] = gLevelTerrain.extentZ[1];
+    minPos[1] = maxPos[1] = 0.0f;
 
     i = 0;
     if (dat->type0_count != 0) {
@@ -192,22 +198,22 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                     item->header.subtype = DAT_TYPE_0_TIE_BOMBER;
                 }
                 v = item->pos[0];
-                if (v < mn[0]) {
-                    mn[0] = v;
-                } else if (mx[0] < v) {
-                    mx[0] = v;
+                if (v < minPos[0]) {
+                    minPos[0] = v;
+                } else if (maxPos[0] < v) {
+                    maxPos[0] = v;
                 }
                 v = item->pos[1];
-                if (v < mn[1]) {
-                    mn[1] = v;
-                } else if (mx[1] < v) {
-                    mx[1] = v;
+                if (v < minPos[1]) {
+                    minPos[1] = v;
+                } else if (maxPos[1] < v) {
+                    maxPos[1] = v;
                 }
                 v = item->pos[2];
-                if (v < mn[2]) {
-                    mn[2] = v;
-                } else if (mx[2] < v) {
-                    mx[2] = v;
+                if (v < minPos[2]) {
+                    minPos[2] = v;
+                } else if (maxPos[2] < v) {
+                    maxPos[2] = v;
                 }
                 i++;
             } while (i < dat->type0_count);
@@ -231,22 +237,22 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                     item->header.item_name = (char *)item + (u32)item->header.item_name;
                 }
                 v = item->pos[0];
-                if (v < mn[0]) {
-                    mn[0] = v;
-                } else if (mx[0] < v) {
-                    mx[0] = v;
+                if (v < minPos[0]) {
+                    minPos[0] = v;
+                } else if (maxPos[0] < v) {
+                    maxPos[0] = v;
                 }
                 v = item->pos[1];
-                if (v < mn[1]) {
-                    mn[1] = v;
-                } else if (mx[1] < v) {
-                    mx[1] = v;
+                if (v < minPos[1]) {
+                    minPos[1] = v;
+                } else if (maxPos[1] < v) {
+                    maxPos[1] = v;
                 }
                 v = item->pos[2];
-                if (v < mn[2]) {
-                    mn[2] = v;
-                } else if (mx[2] < v) {
-                    mx[2] = v;
+                if (v < minPos[2]) {
+                    minPos[2] = v;
+                } else if (maxPos[2] < v) {
+                    maxPos[2] = v;
                 }
                 i++;
             } while (i < dat->type2_count);
@@ -379,45 +385,45 @@ struct dat_file_header *loadDatFile(char *levelDir) {
     if (D_main_bss_80130B3A == 1) {
         return dat;
     }
-    gLevelDat.unk00 = dat;
+    gLevelDat.file = dat;
 
-    if (mn[0] < 0.0f) {
-        v = mn[0] - 4.0f - floatModulo(mn[0], 4.0f);
+    if (minPos[0] < 0.0f) {
+        v = minPos[0] - 4.0f - floatModulo(minPos[0], 4.0f);
     } else {
-        v = mn[0] - floatModulo(mn[0], 4.0f);
+        v = minPos[0] - floatModulo(minPos[0], 4.0f);
     }
-    mn[0] = v;
-    if (mn[2] < 0.0f) {
-        v = mn[2] - 4.0f - floatModulo(mn[2], 4.0f);
+    minPos[0] = v;
+    if (minPos[2] < 0.0f) {
+        v = minPos[2] - 4.0f - floatModulo(minPos[2], 4.0f);
     } else {
-        v = mn[2] - floatModulo(mn[2], 4.0f);
+        v = minPos[2] - floatModulo(minPos[2], 4.0f);
     }
-    mn[2] = v;
-    if (mx[0] < 0.0f) {
-        v = mx[0] - floatModulo(mx[0], 4.0f);
+    minPos[2] = v;
+    if (maxPos[0] < 0.0f) {
+        v = maxPos[0] - floatModulo(maxPos[0], 4.0f);
     } else {
-        v = mx[0] + 4.0f - floatModulo(mx[0], 4.0f);
+        v = maxPos[0] + 4.0f - floatModulo(maxPos[0], 4.0f);
     }
-    mx[0] = v;
-    if (mx[2] < 0.0f) {
-        v = mx[2] - floatModulo(mx[2], 4.0f);
+    maxPos[0] = v;
+    if (maxPos[2] < 0.0f) {
+        v = maxPos[2] - floatModulo(maxPos[2], 4.0f);
     } else {
-        v = mx[2] + 4.0f - floatModulo(mx[2], 4.0f);
+        v = maxPos[2] + 4.0f - floatModulo(maxPos[2], 4.0f);
     }
-    mx[2] = v;
+    maxPos[2] = v;
 
-    gLevelDat.width = (s32)((mx[0] - mn[0]) * 0.25f);
+    gLevelDat.width = (s32)((maxPos[0] - minPos[0]) * 0.25f);
     if (gLevelDat.width <= 0) {
         gLevelDat.width = 1;
     }
-    gLevelDat.depth = (s32)((mx[2] - mn[2]) * 0.25f);
+    gLevelDat.depth = (s32)((maxPos[2] - minPos[2]) * 0.25f);
     if (gLevelDat.depth <= 0) {
         gLevelDat.depth = 1;
     }
-    gLevelDat.originX = mn[0];
-    gLevelDat.originZ = mn[2];
-    gLevelDat.maxX = mx[0];
-    gLevelDat.maxZ = mx[2];
+    gLevelDat.originX = minPos[0];
+    gLevelDat.originZ = minPos[2];
+    gLevelDat.maxX = maxPos[0];
+    gLevelDat.maxZ = maxPos[2];
 
     if (gCinematicActive == 0) {
         parseDatEventTriggers((u8 **)dat->type7_ptrs, dat->type7_count);
@@ -425,8 +431,8 @@ struct dat_file_header *loadDatFile(char *levelDir) {
     load_dat_file_assets();
 
     if (gCinematicActive != 0) {
-        for (i = 0; i < gLevelDat.unk00->type0_count; i++) {
-            struct DatType0Item *item = (struct DatType0Item *)gLevelDat.unk00->type0_ptrs[i];
+        for (i = 0; i < gLevelDat.file->type0_count; i++) {
+            struct DatType0Item *item = (struct DatType0Item *)gLevelDat.file->type0_ptrs[i];
             u16 subtype = item->header.subtype;
 
             if (subtype != 0xFFFF && subtype != DAT_TYPE_0_GENERIC_BUILDING && subtype != DAT_TYPE_0_SHIELD &&
@@ -439,45 +445,45 @@ struct dat_file_header *loadDatFile(char *levelDir) {
         }
     }
 
-    gLevelDat.unk1C = rs_malloc(gLevelDat.width * gLevelDat.depth * 2, 0);
+    gLevelDat.cellHeads = rs_malloc(gLevelDat.width * gLevelDat.depth * 2, 0);
     for (i = 0; i < gLevelDat.width * gLevelDat.depth; i++) {
-        gLevelDat.unk1C[i] = 0xFFFF;
+        gLevelDat.cellHeads[i] = 0xFFFF;
     }
 
-    D_main_bss_801375D4 = 0;
+    gConditionalSpawnCount = 0;
     for (i = 0; i < dat->type0_count; i++) {
         struct DatType0Item *item = (struct DatType0Item *)dat->type0_ptrs[i];
-        s32 kind;
+        s32 spawnMode;
 
         if (!(item->flags & 4)) {
             if (gCinematicActive == 0) {
-                kind = parseDatSpawnPositions((u8 *)item, gMissionDifficulty);
+                spawnMode = getDatItemSpawnMode((u8 *)item, gMissionDifficulty);
             } else {
-                kind = 1;
+                spawnMode = 1;
             }
-            if (kind == 1) {
+            if (spawnMode == 1) {
                 item = (struct DatType0Item *)dat->type0_ptrs[i];
-                parseDatItemCommon(item, item->pos);
-            } else if (kind == 2) {
-                D_main_bss_801375D4++;
+                insertDatItemIntoGrid(item, item->pos);
+            } else if (spawnMode == 2) {
+                gConditionalSpawnCount++;
             }
         }
     }
 
-    if (D_main_bss_801375D4 != 0) {
+    if (gConditionalSpawnCount != 0) {
         s32 n;
 
-        D_main_bss_801375D0 = rs_malloc(D_main_bss_801375D4 * 4, 0);
+        gConditionalSpawnItems = rs_malloc(gConditionalSpawnCount * 4, 0);
         n = 0;
         for (i = 0; i < dat->type0_count; i++) {
             struct DatType0Item *item = (struct DatType0Item *)dat->type0_ptrs[i];
 
-            if (!(item->flags & 4) && parseDatSpawnPositions((u8 *)item, gMissionDifficulty) == 2) {
-                D_main_bss_801375D0[n++] = (struct DatType0Item *)dat->type0_ptrs[i];
+            if (!(item->flags & 4) && getDatItemSpawnMode((u8 *)item, gMissionDifficulty) == 2) {
+                gConditionalSpawnItems[n++] = (struct DatType0Item *)dat->type0_ptrs[i];
             }
         }
     } else {
-        D_main_bss_801375D0 = NULL;
+        gConditionalSpawnItems = NULL;
     }
 
     if (gCinematicActive == 0) {
@@ -485,7 +491,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
             struct DatType7Item *item = (struct DatType7Item *)dat->type7_ptrs[i];
 
             if (!(item->flags & 4)) {
-                parseDatItemCommon(item, item->pos);
+                insertDatItemIntoGrid(item, item->pos);
             }
         }
         for (i = 0; i < dat->type6_count; i++) {
@@ -498,10 +504,10 @@ struct dat_file_header *loadDatFile(char *levelDir) {
     }
 
     sprintf(path, "%s/opkg", levelDir);
-    load_hmt_and_hob(path, D_main_bss_80136FB0, 1, 0);
+    load_hmt_and_hob(path, gWorldLightColor, 1, 0);
     if (gGameSettings.unk23 != 0) {
         sprintf(path, "%s/opkg2", levelDir);
-        load_hmt_and_hob(path, D_main_bss_80136FB0, 1, 0);
+        load_hmt_and_hob(path, gWorldLightColor, 1, 0);
     }
     if (gCurrentLevel == LEVEL_TALORAAN) {
         struct MeshInstance *mesh = instantiateHobObjectByName((u8 *)"b_tsp_hi");
@@ -526,10 +532,10 @@ void updateActiveGridCellState(Vec3f pos) {
     f32 fz;
     f32 quarter = 0.25f;
     f32 ten = 10.0f;
-    u16 n;
+    u16 node;
     u16 next;
     u16 prev;
-    s32 kind;
+    s32 subtype;
     u8 hit;
     struct DatPosItem *item;
 
@@ -563,54 +569,54 @@ void updateActiveGridCellState(Vec3f pos) {
         x = x0;
         cell = x + z * gLevelDat.width;
         for (; x < x1; x++, cell++) {
-            n = gLevelDat.unk1C[(u16)cell];
-            while (n != 0xFFFF) {
-                item = (struct DatPosItem *)gDoublyLinkedNodePool12[n].ukn08;
-                kind = item->header.subtype;
+            node = gLevelDat.cellHeads[(u16)cell];
+            while (node != 0xFFFF) {
+                item = (struct DatPosItem *)gDoublyLinkedNodePool12[node].payload;
+                subtype = item->header.subtype;
                 if (gCinematicActive == 0) {
                     hit = 0;
-                    if (gDoublyLinkedNodePool12[n].unk04 == 3) {
+                    if (gDoublyLinkedNodePool12[node].kind == 3) {
                         if (isPointXzWithinRangeOfRef(pos, item->pos)) {
-                            hit = isDatItemConditionMet((u8 *)gDoublyLinkedNodePool12[n].ukn08) != 0;
+                            hit = isDatItemConditionMet((u8 *)gDoublyLinkedNodePool12[node].payload) != 0;
                         }
                     }
                 } else {
                     hit = 0;
-                    if (gDoublyLinkedNodePool12[n].unk04 == 3) {
+                    if (gDoublyLinkedNodePool12[node].kind == 3) {
                         hit = isPointXzWithinRangeOfRef(pos, item->pos) != 0;
                     }
                 }
                 if (hit) {
-                    next = gDoublyLinkedNodePool12[n].next;
-                    prev = gDoublyLinkedNodePool12[n].prev;
+                    next = gDoublyLinkedNodePool12[node].next;
+                    prev = gDoublyLinkedNodePool12[node].prev;
                     if (next != 0xFFFF) {
                         gDoublyLinkedNodePool12[next].prev = prev;
                     }
                     if (prev != 0xFFFF) {
                         gDoublyLinkedNodePool12[prev].next = next;
                     } else {
-                        gLevelDat.unk1C[(u16)cell] = next;
+                        gLevelDat.cellHeads[(u16)cell] = next;
                     }
-                    if (kind != 0xFFFF) {
-                        setupNpcUpdateFunctions((u8 *)gDoublyLinkedNodePool12[n].ukn08);
+                    if (subtype != 0xFFFF) {
+                        setupNpcUpdateFunctions((u8 *)gDoublyLinkedNodePool12[node].payload);
                     }
-                    gDoublyLinkedNodePool12[n].next = D_main_bss_80136FC0;
-                    if (D_main_bss_80136FC0 != 0xFFFF) {
-                        gDoublyLinkedNodePool12[D_main_bss_80136FC0].prev = n;
+                    gDoublyLinkedNodePool12[node].next = gDoublyLinkedNodePool12FreeHead;
+                    if (gDoublyLinkedNodePool12FreeHead != 0xFFFF) {
+                        gDoublyLinkedNodePool12[gDoublyLinkedNodePool12FreeHead].prev = node;
                     }
-                    D_main_bss_80136FC0 = n;
-                    gDoublyLinkedNodePool12[n].prev = 0xFFFF;
-                    n = next;
+                    gDoublyLinkedNodePool12FreeHead = node;
+                    gDoublyLinkedNodePool12[node].prev = 0xFFFF;
+                    node = next;
                 } else {
-                    n = gDoublyLinkedNodePool12[n].next;
+                    node = gDoublyLinkedNodePool12[node].next;
                 }
             }
         }
     }
-    for (i = 0; i < D_main_bss_801375D4; i++) {
-        if (D_main_bss_801375D0[i] != NULL && isDatItemConditionMet((u8 *)D_main_bss_801375D0[i])) {
-            setupNpcUpdateFunctions((u8 *)D_main_bss_801375D0[i]);
-            D_main_bss_801375D0[i] = NULL;
+    for (i = 0; i < gConditionalSpawnCount; i++) {
+        if (gConditionalSpawnItems[i] != NULL && isDatItemConditionMet((u8 *)gConditionalSpawnItems[i])) {
+            setupNpcUpdateFunctions((u8 *)gConditionalSpawnItems[i]);
+            gConditionalSpawnItems[i] = NULL;
         }
     }
 }
@@ -619,7 +625,7 @@ extern s32 D_8010CA1C;
 
 s32 applyNamedEffectParameterDefault(char *name, char *out, s32 arg2, u8 arg3); /* cinematic_overlay/cutscene_player */
 
-/* Body of isNpcWithinActiveReferenceRange (defined below), inlined into parseDatItemSubtypes1To5. */
+/* Body of isNpcWithinActiveReferenceRange (defined below), inlined into npcStaticPropUpdate. */
 static inline s32 isNpcWithinActiveReferenceRangeInline(Vec3f pos) {
     f32 *ref;
 
@@ -627,7 +633,7 @@ static inline s32 isNpcWithinActiveReferenceRangeInline(Vec3f pos) {
         if (!(D_8010CA1C & 8)) {
             ref = getCraftRecordByIdx(0);
         } else {
-            ref = D_main_bss_801375F8;
+            ref = gCameraItemReferencePos;
         }
     } else {
         ref = (f32 *)getCutsceneRuntimeContext();
@@ -635,7 +641,7 @@ static inline s32 isNpcWithinActiveReferenceRangeInline(Vec3f pos) {
     return isPointXzWithinRangeOfRef(ref, pos);
 }
 
-/* Context of parseDatItemSubtypes1To5 (self->unk04): a static prop placed from a type 0 dat item. */
+/* Context of npcStaticPropUpdate (self->unk04): a static prop placed from a type 0 dat item. */
 struct DatPropCtx {
     struct MeshInstance *mesh; /* 0x00 */
     struct DatType0Item *item;             /* 0x04 */
@@ -643,10 +649,10 @@ struct DatPropCtx {
     u8 pad14[0x24];
     s32 outOfRange;                        /* 0x38: ticks spent out of range */
     f32 radius;                            /* 0x3C */
-    struct DatNode dat;                    /* 0x40 */
+    struct GlowNode dat;                    /* 0x40 */
 };
 
-/* The message argument of parseDatItemSubtypes1To5. */
+/* The message argument of npcStaticPropUpdate. */
 union DatPropMsg {
     struct DatType0Item item;    /* 1: spawn */
     f32 dt;                      /* 3: tick */
@@ -654,22 +660,22 @@ union DatPropMsg {
     u16 slot;                    /* 5: hit, projectile slot */
 };
 
-s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPropMsg *arg) {
+s32 npcStaticPropUpdate(struct D_80130BB8_type *self, u16 msg, union DatPropMsg *arg) {
     struct DatPropCtx *ctx = self->unk04;
     struct DatType0Item *item;
     char *name;
     u8 found;
-    f32 s;
-    char buf[16];
+    f32 maxScale;
+    char nameBuf[16];
 
     switch (msg) {
         case 1:
             item = &arg->item;
             name = arg->item.meshName;
             if (gCinematicActive == 1) {
-                found = applyNamedEffectParameterDefault(name, buf, (s32)arg->item.pos, 0);
+                found = applyNamedEffectParameterDefault(name, nameBuf, (s32)arg->item.pos, 0);
                 if (found) {
-                    name = buf;
+                    name = nameBuf;
                 }
             }
             ctx->mesh = instantiateHobObjectByName((u8 *)name);
@@ -694,23 +700,23 @@ s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPro
             if (ctx->item->scale[1] > ctx->item->scale[0]) {
                 if (ctx->item->scale[2] < ctx->item->scale[1]) {
                     ctx->mesh->flags |= 0x400;
-                    s = ctx->item->scale[1];
+                    maxScale = ctx->item->scale[1];
                 } else {
                     ctx->mesh->flags |= 0x800;
-                    s = ctx->item->scale[2];
+                    maxScale = ctx->item->scale[2];
                 }
             } else if (ctx->item->scale[0] < ctx->item->scale[2]) {
                 ctx->mesh->flags |= 0x800;
-                s = ctx->item->scale[2];
+                maxScale = ctx->item->scale[2];
             } else {
-                s = ctx->item->scale[0];
+                maxScale = ctx->item->scale[0];
             }
-            ctx->radius = ctx->mesh->object_entry->afloat_list[2] * s;
+            ctx->radius = ctx->mesh->object_entry->afloat_list[2] * maxScale;
             dispatchDatSubtypeByRandomIndex(&ctx->dat, (struct UnkDatMesh **)ctx->mesh);
             return 1;
         case 2:
             if (ctx->mesh != NULL) {
-                parseDatItemCommon(ctx->item, ctx->item->pos);
+                insertDatItemIntoGrid(ctx->item, ctx->item->pos);
                 walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
                 releaseMeshInstance(ctx->mesh);
             }
@@ -744,15 +750,15 @@ s32 parseDatItemSubtypes1To5(struct D_80130BB8_type *self, u16 msg, union DatPro
 }
 
 void freeLevelDatBuffers(void) {
-    rs_free(D_main_bss_801375D0);
-    D_main_bss_801375D0 = NULL;
-    rs_free(gLevelDat.unk00);
-    rs_free(gLevelDat.unk1C);
+    rs_free(gConditionalSpawnItems);
+    gConditionalSpawnItems = NULL;
+    rs_free(gLevelDat.file);
+    rs_free(gLevelDat.cellHeads);
 }
 
 
-void *getLevelDatItemByName(char *arg0) {
-    return getDatItemByName(gLevelDat.unk00, arg0);
+void *getLevelDatItemByName(char *name) {
+    return getDatItemByName(gLevelDat.file, name);
 }
 
 static inline void *getDatItemInline(struct dat_file_header *hdr, char *name) {
@@ -801,16 +807,16 @@ void *findDatItemInTableByName(struct dat_file_header *hdr, u32 *out, char *name
     return item;
 }
 
-s32 isNpcWithinActiveReferenceRange(Vec3f arg0) {
-    return isNpcWithinActiveReferenceRangeInline(arg0);
+s32 isNpcWithinActiveReferenceRange(Vec3f pos) {
+    return isNpcWithinActiveReferenceRangeInline(pos);
 }
 
-s32 isPointXzWithinRangeOfRef(Vec3f arg0, Vec3f arg1) {
+s32 isPointXzWithinRangeOfRef(Vec3f ref, Vec3f pos) {
     f32 xdist;
     f32 zdist;
 
-    xdist = (arg0[0] - arg1[0]) * 0.25f;
-    zdist = (arg0[2] - arg1[2]) * 0.25f;
+    xdist = (ref[0] - pos[0]) * 0.25f;
+    zdist = (ref[2] - pos[2]) * 0.25f;
     if (144.0f < ((xdist * xdist) + (zdist * zdist))) {
         return 0;
     } else {
@@ -826,7 +832,7 @@ void lookupActivePlayerCraftGridCell(void) {
     if (!(D_8010CA1C & 8)) {
         pos = getCraftRecordByIdx(0);
     } else {
-        pos = D_main_bss_801375F8;
+        pos = gCameraItemReferencePos;
     }
     updateActiveGridCellState(pos);
 }

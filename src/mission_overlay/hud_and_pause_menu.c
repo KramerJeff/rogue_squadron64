@@ -638,7 +638,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
 
         if (gCurrentLevel != 0x14) {
             renderRadarMinimap(hud->radar);
-            if (D_main_bss_80138D1C->viewMode == 3 && (D_main_bss_80130B4C & 0x10) && getDisplayItemStateByte(hud->radar)) {
+            if (gPrimaryViewCamera->viewMode == 3 && (D_main_bss_80130B4C & 0x10) && getDisplayItemStateByte(hud->radar)) {
                 struct meshdef0_inner *m = hud->radarMesh;
 
                 if ((m->next_meshdef0_pointer = (struct meshdef0 *)*ctx->meshList) != NULL) {
@@ -649,7 +649,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                 *ctx->meshList = m;
             }
             if (!(gMissionFlags & 0x180) || !(D_mission_overlay_8010BFDC <= 0.0f) ||
-                D_main_bss_80138D1C->viewMode == 3) {
+                gPrimaryViewCamera->viewMode == 3) {
                 if (!drawn) {
                     struct meshdef0_inner *m = hud->radarMesh;
 
@@ -716,7 +716,7 @@ s32 handleHUD(struct D_80130BB8_type *self, u16 msg, UNIDENTIFIED_TYPE *arg2) {
                         hud->elems[idx].prev = NULL;
                         ctx->ui->uiHead = &hud->elems[idx];
                     }
-                    if (hud->hasCockpit && D_main_bss_80138D1C->viewMode == 3) {
+                    if (hud->hasCockpit && gPrimaryViewCamera->viewMode == 3) {
                         switch (i) {
                         case 5:
                             if (getPlayerVehicleId(0) != 4 && gMissionState.secondaryWeapon != 0xFF) {
@@ -920,8 +920,8 @@ extern u8 D_main_bss_80130B60;  // gGameSettings.musicVolume
 extern u8 D_main_bss_80130B61;  // gGameSettings.soundFxVolume
 extern u8 D_main_bss_80130B62;  // gGameSettings.speechVolume
 extern u8 D_main_bss_80130B14;
-extern s32 D_main_bss_80138898;
-extern s32 D_main_bss_80138928;
+extern s32 gSceneViSetFlags;
+extern s32 gSceneViClearFlags;
 extern u8 D_main_bss_80138838;
 extern u8 D_main_bss_80138926;
 extern struct PauseMenuEntry pauseMenuMissionObjectives[];
@@ -1013,11 +1013,11 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
             D_mission_overlay_8010BFA8[i] = 0;
         }
         if (!(D_main_bss_80130B50 & 1)) {
-            D_main_bss_80138898 = (D_main_bss_80138898 & ~0x11) | 4;
-            D_main_bss_80138928 = (D_main_bss_80138928 | 0x11) & ~4;
+            gSceneViSetFlags = (gSceneViSetFlags & ~0x11) | 4;
+            gSceneViClearFlags = (gSceneViClearFlags | 0x11) & ~4;
         } else {
-            D_main_bss_80138898 |= 0xC;
-            D_main_bss_80138928 |= ~0xC;
+            gSceneViSetFlags |= 0xC;
+            gSceneViClearFlags |= ~0xC;
         }
     }
     s->dimPhase = s->dimPhase + dt * 0.25f * 3.1415927f;
@@ -1042,11 +1042,11 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
                 D_mission_overlay_8010BFA8[i] = s->savedBFA8[i];
             }
             if (!(D_main_bss_80130B50 & 1)) {
-                D_main_bss_80138898 &= ~0x15;
-                D_main_bss_80138928 |= 0x15;
+                gSceneViSetFlags &= ~0x15;
+                gSceneViClearFlags |= 0x15;
             } else {
-                D_main_bss_80138898 &= ~0xC;
-                D_main_bss_80138928 |= 0xC;
+                gSceneViSetFlags &= ~0xC;
+                gSceneViClearFlags |= 0xC;
             }
         }
         if (D_mission_overlay_8010C9F1 != 0 && (gMissionFlags & 0x100) && s->dimFade < 0.5f) {
@@ -1113,8 +1113,8 @@ void initOrUpdatePauseScreenDim(struct PauseScreenHud *s, f32 dt) {
     s->unkD7C = s->unkD7C - dt;
     s->medal_timer = s->medal_timer + dt * 0.75f;
     if (D_main_bss_80138838 != 0) {
-        D_main_bss_80138898 &= ~0x1D;
-        D_main_bss_80138928 |= 0x1D;
+        gSceneViSetFlags &= ~0x1D;
+        gSceneViClearFlags |= 0x1D;
         if (D_main_bss_80138926 != 0) {
             gMissionFlags &= ~1;
         } else {
@@ -1678,7 +1678,7 @@ void runPauseMenuStateMachine(struct PauseRenderCtx *ctx, struct PauseScreenHud 
                 rot[0] = cosf(s->medal_timer * 30.0f * 1.1f * 3.1415927f / 180.0f) * 0.1f;
                 rot[1] = sinf(s->medal_timer * 30.0f * 1.3f * 3.1415927f / 180.0f) * 0.1f;
                 rot[2] = sinf(s->medal_timer * 30.0f * 3.1415927f / 180.0f) * 0.1f - 0.0f; // target subtracts 0.0f
-                trackResourceListWithMappingTables((struct OverlayMeshModel *)*s->medalModel,
+                computeEnvMapUvs((struct OverlayMeshModel *)*s->medalModel,
                                                    (f32 *)s->medal->mesh.mtx, rot);
             }
             ctx->ui->unk04 = NULL;

@@ -1,3 +1,6 @@
+// A boot flag nothing reads (set by setVideoReadyFlag, cleared by clearDmaReadyFlag), and
+// processOverlayDmaStruct, which runs the DMA transfers of an overlay_dma description and clears its bss.
+// Called by loadOverlay (overlay_loading.c).
 #include "common.h"
 
 #include "main/overlay_dma_flags.h"
@@ -16,14 +19,14 @@ s32 clearDmaReadyFlag(void) {
     return 1;
 }
 
-s32 processOverlayDmaStruct(struct overlay_dma *arg0) {
-    s32 var_s1;
+s32 processOverlayDmaStruct(struct overlay_dma *dma) {
+    s32 i;
 
-    for (var_s1 = 0; var_s1 < arg0->transaction_count; var_s1++) {
-        synchronousDmaTransfer(arg0->src_addrs[var_s1], arg0->dest_addrs[var_s1], arg0->dma_size[var_s1]);
+    for (i = 0; i < dma->transaction_count; i++) {
+        synchronousDmaTransfer(dma->src_addrs[i], dma->dest_addrs[i], dma->dma_size[i]);
     }
-    if (arg0->bss_addr != 0) {
-        rs_memset((u8 *)arg0->bss_addr, 0U, arg0->bss_size);
+    if (dma->bss_addr != 0) {
+        rs_memset((u8 *)dma->bss_addr, 0U, dma->bss_size);
     }
     return 1;
 }

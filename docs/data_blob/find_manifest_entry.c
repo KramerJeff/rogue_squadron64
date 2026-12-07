@@ -11,7 +11,7 @@ extern ? D_80110AA0;
 struct manifest_entry *find_manifest_entry(s32 arg0, u8 *arg1) {
     u8 sp110;
     u8 sp10;
-    struct D_80110A80_entry *temp_v0;
+    struct ManifestSegment *temp_v0;
     struct manifest_entry *var_s2;
     u16 temp_v0_3;
     u32 temp_s0;

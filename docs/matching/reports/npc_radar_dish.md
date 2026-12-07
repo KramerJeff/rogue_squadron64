@@ -10,7 +10,7 @@ Local types added at the top of the file:
 - `struct RadarDish` (the NPC context: frame `Mat4x3` at 0, mesh 0x30, template 0x34, object 0x38, top/dish
   materials 0x3C/0x40, top/dish `struct meshdef0 *` nodes 0x44/0x48, radius 0x4C, scale 0x50, yaw 0x54, pitch 0x58,
   eye height 0x5C, turn speed 0x60, four NPC slots 0x64, audio node 0x6C, audio flag 0xB0, state 0xB1,
-  out-of-range counter 0xB2, `struct DatNode` 0xB4).
+  out-of-range counter 0xB2, `struct GlowNode` 0xB4).
 - `struct RadarDishTmpl` (the level dat item), `struct RadarDishHit` (message 5), `RadarVec3` / `RadarVec4`
   (12-byte vector in a 16-byte stack slot; the struct copies of `D_mission_overlay_8010A950` need the struct type).
 - Local prototypes: `instantiateHobObjectByName`, `findMeshInstanceNodeByName`, `spawnByteAnimDebrisDefault`, `rand`,

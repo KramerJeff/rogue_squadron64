@@ -365,8 +365,8 @@ void initCraftSelectScreen(s32 arg0, s32 arg1, s32 arg2) {
     ((void (*)(u8)) setupPlayerCraftDisplayAnim)(bridgeMenuDesiredLevel);
     insertLookupEntry(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) D_menu_overlay_800CDD74, 10);
     insertLookupEntry(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) D_menu_overlay_800CDD78, 10);
-    setLookupEntryField5ByKey(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) D_menu_overlay_800CDD74, 1);
-    setLookupEntryField5ByKey(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) D_menu_overlay_800CDD78, 1);
+    setLookupEntryActive(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) D_menu_overlay_800CDD74, 1);
+    setLookupEntryActive(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) D_menu_overlay_800CDD78, 1);
     layoutMenuTextRow(D_menu_overlay_800CDCDC, bridgeMenuDesiredLevel);
     initFormatMessageWorker(5);
     bridgeTransitionState = 0;
@@ -914,7 +914,7 @@ void runScriptedCraftCinematicEvent(f32 dt) {
             bridgeShipBlueprints[i].height_scale = h * bridgeShipBlueprintHeightScales[i];
             bridgeShipBlueprints[i].xpos = D_menu_overlay_800CDF80[i].x - (bridgeShipBlueprints[i].width_scale * 64.0f - 64.0f) * 0.5f;
             bridgeShipBlueprints[i].ypos = D_menu_overlay_800CDF80[i].y - (bridgeShipBlueprints[i].height_scale * 64.0f - 64.0f) * 0.5f;
-            setLookupEntryField5ByKey(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) &bridgeShipBlueprints[i], wave != 0.0f);
+            setLookupEntryActive(D_menu_overlay_800CDCDC, (struct ui_element_mk2 *) &bridgeShipBlueprints[i], wave != 0.0f);
         }
     }
     a = 1.0f - (D_menu_overlay_800CDB08 - 0.09f) * 1.4084506f;
@@ -1104,7 +1104,7 @@ void layoutMenuTextRow(struct some_ui_list_root *arg0, u8 arg1) {
         } else {
             bridgeShipBlueprints[var_s0].rgba = bridgeRedColor;
         }
-        setLookupEntryField5ByKey(arg0, &bridgeShipBlueprints[var_s0], (temp_s4 & (1 << var_s0)) != 0);
+        setLookupEntryActive(arg0, &bridgeShipBlueprints[var_s0], (temp_s4 & (1 << var_s0)) != 0);
     }
 }
 
@@ -1198,8 +1198,8 @@ void setupPlayerCraftDisplayAnim(void) {
     setFontText(0U, "XX", 9U, -0x100, 0x72);
     scaleFontTextAboutCenter(0U, 6U, 1.0f);
     scaleFontTextAboutCenter(0U, 9U, 1.0f);
-    relocateLookupEntryToNewKey(D_menu_overlay_800CDCDC, getFontTextElement(0U, 6U), 0x19U);
-    relocateLookupEntryToNewKey(D_menu_overlay_800CDCDC, getFontTextElement(0U, 9U), 0x19U);
+    setLookupEntryPriority(D_menu_overlay_800CDCDC, getFontTextElement(0U, 6U), 0x19U);
+    setLookupEntryPriority(D_menu_overlay_800CDCDC, getFontTextElement(0U, 9U), 0x19U);
     setFontText(0U, "{", 4U, -0x100, 0x76);
     setFontText(0U, "{", 7U, -0x100, 0x76);
     setFontText(0U, "}", 5U, -0x100, 0x76);
@@ -1245,7 +1245,7 @@ extern u32 D_menu_overlay_800CDAD0;
             a = (u32) (arg2 * 254.0f);                                                                   \
         }                                                                                                \
         setFontTextAlpha(0, K0, a);                                                             \
-        setLookupEntryField5ByKey(D_menu_overlay_800CDCDC, (void *) p, p->texture_id_pointer[0] != 0xFFFF); \
+        setLookupEntryActive(D_menu_overlay_800CDCDC, (void *) p, p->texture_id_pointer[0] != 0xFFFF); \
         setFontTextAlpha(0, K1,                                                                 \
             showLeft ? (u8) (u32) (a * (sinf(D_menu_overlay_800CDB14 / 9.0f) * 0.5f + 0.5f)) : 0);       \
         setFontTextAlpha(0, K2,                                                                 \

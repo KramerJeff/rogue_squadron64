@@ -225,12 +225,12 @@ Composite types essentially, telling splat first how/if it should decompress the
 ### Getting a handle to a manifest entry
 
 [find_manifest_entry.c](/docs/data_blob/find_manifest_entry.c) is the function used by the game to get a `manifest_entry` pointer to a specific asset.
-It takes 2 arguments, the first being an index into an array of structures that I don't really understand (`D_80110AA0`).
+It takes 2 arguments, the first being an index into `gManifestTable`, one entry per loaded data block (its manifest, its ROM address and an optional path prefix).
 The 2nd is the name of the asset its searching for.
 For example, you could give it `pl_crafts/xwing_HOB` to find the X-Wing's HOB file.
 
-Its also possible (in theory at least) to have entries in `D_80110AA0` contain a path in them that is prepended to all search names.
-So, plausibly, you could stuff `pl_crafts` into an entry in `D_80110AA0` and then your search string would only need to be `xwing_HOB`.
+Its also possible (in theory at least) to have entries in `gManifestTable` contain a path (`pathPrefix`, set by `setManifestPathPrefix`) that is prepended to all search names.
+So, plausibly, you could stuff `pl_crafts` into an entry in `gManifestTable` and then your search string would only need to be `xwing_HOB`.
 I don't think this ever happens in the game though, at least not that I've ever seen.
 
 ### Other assorted functions

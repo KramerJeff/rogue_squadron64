@@ -681,7 +681,7 @@ s32 gatherAndSortNearbyNpcViewPoints(f32 *arg0, u16 arg1, struct UnkViewPointSet
     {
         struct UnkViewHit hit;
 
-        if (sampleTerrainAtNpcPosition((f32 *)&set->origin, set->dir, D_main_bss_80138058, (f32 *)&hit)) {
+        if (raycastTerrain((f32 *)&set->origin, set->dir, D_main_bss_80138058, (f32 *)&hit)) {
         set->dir[0] = hit.pos[0] - ((f32 *)&set->origin)[0];
         set->dir[1] = hit.pos[1] - ((f32 *)&set->origin)[1];
         set->dir[2] = hit.pos[2] - ((f32 *)&set->origin)[2];
@@ -966,7 +966,7 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
     ray[0] = dir[0] * len;
     ray[1] = dir[1] * len;
     ray[2] = dir[2] * len;
-    if ((flags & 1) && sampleTerrainAtNpcPosition(origin, ray, D_main_bss_80138058, (f32 *)&hit)) {
+    if ((flags & 1) && raycastTerrain(origin, ray, D_main_bss_80138058, (f32 *)&hit)) {
         ray[0] = hit.pos[0] - origin[0];
         ray[1] = hit.pos[1] - origin[1];
         ray[2] = hit.pos[2] - origin[2];
@@ -1003,7 +1003,7 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
                     }
                     ctx = getNpcContextByIndex(idx);
                     if (ctx->unk0C != 0) {
-                        d = projectPointOntoObjectSphereHit((struct MeshInstance *)ctx->unk0C, (struct Struct3f *)origin, ray);
+                        d = getSegmentSphereEntryT((struct MeshInstance *)ctx->unk0C, (struct Struct3f *)origin, ray);
                         if (0.0f < d && d < len) {
                             len = d;
                             *outIdx = idx;
@@ -1051,7 +1051,7 @@ s32 initActorRenderDescriptorIfUninit(struct UnkActorRenderOwner *arg0, u8 arg1,
             if (arg3 == 1) {
                 arg2->unk10 = *(struct UnkARVec3 *)getNpcContextField8(arg0->unk198);
             }
-            parseDatItemCommon(arg2, &arg2->unk10);
+            insertDatItemIntoGrid(arg2, &arg2->unk10);
         }
     } else {
         if (arg2->unk06 == arg0->unk198) {

@@ -18,8 +18,8 @@ normal for 0/5). Afterwards it clamps to the terrain height and sends a damage m
 
 Local types (in the `.c`): `ProbeFrame` (0x30), `ProbeHit` (0x2C: type, idx, npc, `SegmentSphereHit`), the 0xB query
 message, the type-6 owner message and the type-5 damage message (same shape as `SprayHitMsg` in `npc_cues_emitters`). Local
-externs: `D_main_bss_80138D1C` (only `unk4` used), `D_main_bss_8013800C` (0x2A0 stride), and prototypes for
-`sampleTerrainAtNpcPosition` / `wrapAngleToCyclicRange` (as in `effect_objects`).
+externs: `gPrimaryViewCamera` (only `unk4` used), `D_main_bss_8013800C` (0x2A0 stride), and prototypes for
+`raycastTerrain` / `sampleTerrainHeightAtWorldXz` (as in `effect_objects`).
 
 What moved the score (first compile 425):
 - 425 -> 136: the five-step outer loop is a `goto` loop. As `do { } while (++iter < 5)`, loop.c hoisted `0.0f` and a

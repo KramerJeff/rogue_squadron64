@@ -27,7 +27,7 @@ typedef struct {
     u8 tree[1];
 } NpcA;
 
-s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, void *arg) {
+s32 npcStaticStructureUpdate(struct D_80130BB8_type *self, u16 arg1, void *arg) {
     u8 *arg2 = arg;
     NpcA *s1 = (NpcA *)self->unk04;
     u8 *s0;
@@ -97,7 +97,7 @@ s32 func_mission_overlay_800E4070(struct D_80130BB8_type *self, u16 arg1, void *
         break;
     case 2:
         *(u16 *)(s1->rec + 6) = 0xFFFF;
-        parseDatItemCommon(s1->rec, (u8 *)s1 + 4);
+        insertDatItemIntoGrid(s1->rec, (u8 *)s1 + 4);
         walkDatTreeAndCollectSubtypes((u8 *)s1 + 0x40, s1->mesh);
         releaseMeshInstance(s1->mesh);
         return 1;

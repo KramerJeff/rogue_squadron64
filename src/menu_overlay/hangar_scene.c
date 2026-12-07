@@ -1526,7 +1526,7 @@ void hangarTickCameraOrbit(void) {
         translateMat34((void *)BAY(i).model->unk28, BAY(i).pos.v[0], BAY(i).pos.v[1], BAY(i).pos.v[2]);
         if (BAY(i).flags.h & 1) {
             if (BAY(i).flags.h & 0x200) {
-                updateAnimatedTextureStreaming((struct AnimTexState *)BAY(i).unk20C, D_menu_overlay_800CC3EC,
+                updateCraftEnvMapAndEngineFlicker((struct AnimTexState *)BAY(i).unk20C, D_menu_overlay_800CC3EC,
                                                (i == gHangarCurrentBayCraft) ? D_menu_overlay_800CD70C : 3.0f);
             }
             if (BAY(i).unk230 != 0) {

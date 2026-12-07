@@ -239,7 +239,7 @@ s32 npcDebris1Update(struct D_80130BB8_type *self, u16 msg, void *arg) {
                 }
             }
             s->unk44 += dt;
-            if (wrapAngleToCyclicRange(s->pos.v[0], s->pos.v[2], D_main_bss_80138058, (f32 *)&ground) < s->pos.v[1]) {
+            if (sampleTerrainHeightAtWorldXz(s->pos.v[0], s->pos.v[2], D_main_bss_80138058, (f32 *)&ground) < s->pos.v[1]) {
                 if (isTerrainCellBlockedAtWorldXz(s->pos.v[0], s->pos.v[2], 0) == 1) {
                     triggerObjectDestructionEffects(s, &s->fwd, 0xFFFF, 0);
                     s->unk54 = 0.0f;
@@ -524,7 +524,7 @@ struct MeDrawMsg {
     struct MeDrawList *list;
 };
 
-#define ME_CAMERA ((struct MeCamera *)D_main_bss_80138D1C)
+#define ME_CAMERA ((struct MeCamera *)gPrimaryViewCamera)
 extern s32 D_main_bss_8013A894;
 
 
@@ -820,7 +820,7 @@ void *rs_malloc(u32, u16);
 extern struct UnkColor4b D_main_800A0B38[];
 extern f32 D_main_800A0B84[];
 
-s32 walkDatTreeAndAllocSubtypeBuffers(struct DatNode *node, void *arg1, void *arg2, s32 arg3, s32 arg4, s32 arg5) {
+s32 walkDatTreeAndAllocSubtypeBuffers(struct GlowNode *node, void *arg1, void *arg2, s32 arg3, s32 arg4, s32 arg5) {
     s32 idx;
     s32 count;
     f32 scale;
@@ -884,7 +884,7 @@ struct UnkDatMesh {
     struct UnkDatMeshInfo *info;
 };
 
-s32 dispatchDatSubtypeByRandomIndex(struct DatNode *node, struct UnkDatMesh **mesh) {
+s32 dispatchDatSubtypeByRandomIndex(struct GlowNode *node, struct UnkDatMesh **mesh) {
     s32 ret;
     s32 rnd;
     s32 flags;
@@ -989,7 +989,7 @@ struct UnkDatAttachOwner {
 extern void *D_main_bss_8013A8A0;
 extern f32 D_main_800A0BD0[];
 
-void walkDatTreeAndVisitChildren(struct DatNode *node, struct UnkDatAttachOwner *arg1, struct UnkDatCamera *arg2) {
+void walkDatTreeAndVisitChildren(struct GlowNode *node, struct UnkDatAttachOwner *arg1, struct UnkDatCamera *arg2) {
     Mat4x3 local;
     Vec3f n;
     Vec3f diff;
@@ -1520,7 +1520,7 @@ void sendSlotActionTwelve(u16 arg0) {
     }
 }
 
-void walkDatTreeAndCollectSubtypes(struct DatNode *node, void *arg1) {
+void walkDatTreeAndCollectSubtypes(struct GlowNode *node, void *arg1) {
     s32 i;
 
     if (node->unk00 == 0xFF) {
@@ -1539,7 +1539,7 @@ void walkDatTreeAndCollectSubtypes(struct DatNode *node, void *arg1) {
     }
 }
 
-void walkDatTreeAndScaleLeafByFloat(struct DatNode *node, void *arg1, f32 arg2) {
+void walkDatTreeAndScaleLeafByFloat(struct GlowNode *node, void *arg1, f32 arg2) {
     s32 i;
 
     if (node->unk00 & 0x80) {

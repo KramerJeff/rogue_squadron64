@@ -4,35 +4,35 @@
 
 Source: MikeSemicolonD/rogue_squadron64, branch `build-check`, commit b470215.
 
-Matched: `selectGridCellTileVariant`, `buildGridCellLabel`, `populateCraftSelectGrid`,
-`loadGridCellTilesByDistance`. File ends in OBJECT MATCH. None of the four needs their file-level asm.
+Matched: `applyWaterTileHeights`, `getWaterCellColors`, `initTerrainTextureAnims`,
+`updateTerrainTextureAnims`. File ends in OBJECT MATCH. None of the four needs their file-level asm.
 
-- `selectGridCellTileVariant`: their body; a duplicated `arg0->tile = ...` statement was removed. The `u8 *d`
+- `applyWaterTileHeights`: their body; a duplicated `arg0->tile = ...` statement was removed. The `u8 *d`
   temporary in the loop was kept as they had it.
-- `buildGridCellLabel`: their version and several rewrites scored 16 (register choice, placement of `i = 0`).
+- `getWaterCellColors`: their version and several rewrites scored 16 (register choice, placement of `i = 0`).
   Matched by indexing `src[i]` in the loop instead of `*src` with `src++`.
-- `populateCraftSelectGrid`: their body, with the local view merged into one `CraftGridEnt` type. The sub-entry
+- `initTerrainTextureAnims`: their body, with the local view merged into one `CraftGridEnt` type. The sub-entry
   store has to stay as `*(u16 *)((((j * 4) | 2) + (u8 *)p + 0xC))`; plain u16 indexing is 2 instructions short.
   The index-array fill has to be a pointer walk (`*q-- = i`).
-- `loadGridCellTilesByDistance`: their body.
+- `updateTerrainTextureAnims`: their body.
 - Rodata: removed `INCLUDE_RODATA D_main_8003A604`; the two padding words are now
-  `const u32 D_main_8003A608[2]` after `populateCraftSelectGrid`.
+  `const u32 rodata_padding_grid_layer[2]` after `initTerrainTextureAnims`.
 - Local types: `GridTileEnt`, `GridTileSet`, `GridCellEnt`, `GridHdr` (view of `gLevelTerrain`),
   `SelCell`, `GridVariantSrc`, `GridColor`, `GridColorSet`, `LblCell`, `CraftGridEnt`.
-- Not touched: `initGridLayerFromLevelData`, `updateGridLayerScroll` (tier B).
-- Header note: `src/main/terrain_grid_raster.c` declares `selectGridCellTileVariant` with 4 arguments; the definition uses
+- Not touched: `initWaterFromLevelData`, `updateWaterWaves` (tier B).
+- Header note: `src/main/terrain_grid_raster.c` declares `applyWaterTileHeights` with 4 arguments; the definition uses
   only the first. No change needed for matching.
 
 ## Depth pass
 
 Both remaining functions matched; the file is at OBJECT MATCH with every function in C.
 
-- `initGridLayerFromLevelData` (228): matched on the first compile from the build-check fork's body, mapped onto
+- `initWaterFromLevelData` (228): matched on the first compile from the build-check fork's body, mapped onto
   this tree's `struct hmp_context` / `struct hmp_tile` (`include/hmp.h`). Kept from the fork: the integer address
   arithmetic `cp = (u16 *)(i * 2 + (s32)arg0->tile_indices)` (commented), and the `f32 z = 0.0f` block that stores
-  one register into both `D_main_bss_80137158` and `D_main_bss_80137154` (two `= 0.0f` stores make the object
+  one register into both `gWaterWavePhaseZ` and `gWaterWavePhaseX` (two `= 0.0f` stores make the object
   differ). The level .dat item "player_StartPosition" is the local `GridStartPosItem` (fields 0x60-0x6C).
-- `updateGridLayerScroll` (308): two natural forms failed. Pointer walks `a[0..4]`, `b[0..4]` with `a += 5` scored
+- `updateWaterWaves` (308): two natural forms failed. Pointer walks `a[0..4]`, `b[0..4]` with `a += 5` scored
   62 (the tile-1 base folds into one `sym+0x1E` constant, and the j counter lands in another saved register).
   Indexing everything with `j * 5 + k` scored 158 (loop.c combines the givs differently, 15 instructions short).
   The fork's loop shape scored 11: per row two pointer bivs (`row0`, `row1`) plus two pointers indexed with
@@ -44,7 +44,7 @@ Both remaining functions matched; the file is at OBJECT MATCH with every functio
   (`flags`, `x`, `z`, `unk1E`, `unk30`, `heights` at 0x44, `unk57`); `GridStartPosItem`; externs for
   `D_main_bss_80136FA8`, `80137150`-`80137164`, `801374B0`, `80136FD0`; local prototypes for `sinf` and the four
   `main/grid_cell_mesh.c` grid-cell functions taking `GridVariantSrc *` (grid_cell_mesh's `GridCell` is file-local).
-- Symbols: the target addresses the tile buffer `D_main_bss_801374D0` through two split labels,
-  `D_main_bss_801374D5` (tile 0 heights) and `D_main_bss_8013750C` (tile 2), used only by this function. They are
-  declared as `u8[]` externs. Optional cleanup for the orchestrator: addend relocs onto `D_main_bss_801374D0` would
-  let the C use `D_main_bss_801374D0[sel].e[k]`; not needed for the match.
+- Symbols: the target addresses the tile buffer `gWaterTiles` through two split labels,
+  `gWaterTile0Heights` (tile 0 heights) and `gWaterTile2` (tile 2), used only by this function. They are
+  declared as `u8[]` externs. Optional cleanup for the orchestrator: addend relocs onto `gWaterTiles` would
+  let the C use `gWaterTiles[sel].e[k]`; not needed for the match.

@@ -334,7 +334,7 @@ void setFontTextAlpha(u16 fontId, u16 slot, u8 alpha) {
             if (elem->rgba.a) {
                 visible = elem->texture_count > 0;
             }
-            setLookupEntryField5ByKey(font->uiList, elem, visible);
+            setLookupEntryActive(font->uiList, elem, visible);
         }
     }
 }
@@ -521,7 +521,7 @@ static inline struct ui_element_mk2 *setPlayerSlotAnimationFlagInline(u16 fontId
     elem->texture_id_pointer = (u16 *)font->glyphIdPool + *(u16 *)&font->maxGlyphs * slot;
     layoutFontText(fontId, elem, *(u16 *)&font->maxGlyphs, text, x, y);
     if (font->uiList != NULL) {
-        setLookupEntryField5ByKey(font->uiList, font->slots[slot], elem->texture_count != 0);
+        setLookupEntryActive(font->uiList, font->slots[slot], elem->texture_count != 0);
     }
     if (font->makeTexturesS == 0) {
         elem->flags |= 1;
@@ -660,8 +660,8 @@ struct AnimChannelFull *createTypewriterText(u16 fontId, s8 glyphsPerSecond, u16
     if (font->uiList != NULL) {
         insertLookupEntry(font->uiList, (struct ui_element_mk2 *)tw, 10);
         insertLookupEntry(font->uiList, tw->cursor, 10);
-        setLookupEntryField5ByKey(font->uiList, (struct ui_element_mk2 *)tw, 0);
-        setLookupEntryField5ByKey(font->uiList, tw->cursor, 0);
+        setLookupEntryActive(font->uiList, (struct ui_element_mk2 *)tw, 0);
+        setLookupEntryActive(font->uiList, tw->cursor, 0);
     }
     setPlayerSlotAnimationFlagInline(tw->fontId, strEmptyText, tw->slot, tw->x, tw->y);
     return tw;
@@ -677,7 +677,7 @@ void startTypewriterText(struct AnimChannelFull *tw, char *text, s8 trailGlyphs)
         tw->doneReported = 0;
         setPlayerSlotAnimationFlagInline(tw->fontId, text, tw->slot, tw->x, tw->y);
         elem = gFonts[tw->fontId]->slots[tw->slot];
-        setLookupEntryField5ByKey(tw->uiList, elem, 0);
+        setLookupEntryActive(tw->uiList, elem, 0);
         tw->glyphCount = elem->texture_count;
         tw->active = 1;
     }
@@ -730,9 +730,9 @@ u8 updateTypewriterText(struct AnimChannelFull *tw, f32 dt) {
             if (src->texture_count == i) {
                 tw->scrolling = 0;
                 if (tw->uiList != NULL) {
-                    setLookupEntryField5ByKey(tw->uiList, gFonts[tw->fontId]->slots[tw->slot], 0);
-                    setLookupEntryField5ByKey(tw->uiList, cursor, 0);
-                    setLookupEntryField5ByKey(tw->uiList, (struct ui_element_mk2 *)tw, 0);
+                    setLookupEntryActive(tw->uiList, gFonts[tw->fontId]->slots[tw->slot], 0);
+                    setLookupEntryActive(tw->uiList, cursor, 0);
+                    setLookupEntryActive(tw->uiList, (struct ui_element_mk2 *)tw, 0);
                 }
                 return 5;
             }
@@ -807,13 +807,13 @@ u8 updateTypewriterText(struct AnimChannelFull *tw, f32 dt) {
     }
     cursor->rgba.a = alpha;
     if (tw->uiList != NULL) {
-        setLookupEntryField5ByKey(tw->uiList, cursor, cursor->rgba.a != 0);
-        setLookupEntryField5ByKey(tw->uiList, (struct ui_element_mk2 *)tw, e->texture_count != 0);
-        setLookupEntryField5ByKey(tw->uiList, src, tw->revealed != 0);
+        setLookupEntryActive(tw->uiList, cursor, cursor->rgba.a != 0);
+        setLookupEntryActive(tw->uiList, (struct ui_element_mk2 *)tw, e->texture_count != 0);
+        setLookupEntryActive(tw->uiList, src, tw->revealed != 0);
     }
     if (tw->scrolling == 0 && tw->revealed == tw->glyphCount) {
         if (tw->uiList != NULL) {
-            setLookupEntryField5ByKey(tw->uiList, cursor, 0);
+            setLookupEntryActive(tw->uiList, cursor, 0);
         }
         if (tw->doneReported == 0) {
             tw->doneReported = 1;
@@ -964,7 +964,7 @@ struct ui_element *setFontText(u16 fontId, char *text, u16 slot, s16 x, s16 y) {
     elem->texture_id_pointer = (u16 *)font->glyphIdPool + *(u16 *)&font->maxGlyphs * slot;
     layoutFontText(fontId, elem, *(u16 *)&font->maxGlyphs, text, x, y);
     if (font->uiList != NULL) {
-        setLookupEntryField5ByKey(font->uiList, font->slots[slot], elem->texture_count != 0);
+        setLookupEntryActive(font->uiList, font->slots[slot], elem->texture_count != 0);
     }
     if (font->makeTexturesS == 0) {
         elem->flags |= 1;

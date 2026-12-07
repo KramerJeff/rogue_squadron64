@@ -98,7 +98,7 @@ void runIdleFramesAndLoadSaveData(void) {
     } while (i < 0x20);
     rs_memset((u8 *)&gSaveDataBody, 0, 0xB0);
     resetGameSettingsAndMissionStats();
-    gDataManifestSlot = findManifestEntryByName("data");
+    gDataManifestSlot = loadDataBlockManifest("data");
     D_main_bss_8013A5B0 = 0;
     D_main_bss_8013A5B1 = 0;
     asset = load_asset("gamesave");
@@ -719,7 +719,7 @@ void persistSaveDataBody(void) {
 }
 
 void triggerSaveMessage(void) {
-    struct D_80111100_type *msg = rs_malloc(0x14, 0);
+    struct ServiceMessage *msg = rs_malloc(0x14, 0);
 
     rs_memset((u8 *)msg, 0, 0x14);
     sendServiceMessage(gMainLoopWorkerId, D_main_800A0A60, msg, 0);

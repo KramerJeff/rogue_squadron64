@@ -12,9 +12,9 @@ extern struct hmp_context gLevelTerrain; /* the level's HMP terrain header */
 extern struct rgba D_main_bss_80136E18;
 
 struct GridCellNode;
-extern void *D_main_bss_80136E08;
-extern void *D_main_bss_80137A54;
-extern struct GridCellNode *D_main_bss_80137A5C;
-extern void *D_main_bss_80137A68[2];
+extern void *gLevelTerrainLight0;
+extern void *gGridCellNormals;
+extern struct GridCellNode *gGridCells;
+extern void *gGridLitColorBufs[2];
 
 #endif

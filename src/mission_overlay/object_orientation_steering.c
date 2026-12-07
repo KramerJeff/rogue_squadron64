@@ -133,7 +133,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
             for (i = 1; i < 6; i++) {
                 computeAttachPointTransform(self->object, D_mission_overlay_8010B4F0[i - 1], 0, probes[i].pos, NULL, 0);
             }
-            if (D_main_bss_80138D1C->viewMode == 3) {
+            if (gPrimaryViewCamera->viewMode == 3) {
                 switch (self->craftType) {
                     case 0:
                         off[0] = off[2] = 0.0f;
@@ -170,7 +170,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
                 }
             }
             for (i = 0; i < 6; i++) {
-                if (sampleTerrainAtNpcPosition(probes[i].pos, delta, D_main_bss_80138058,
+                if (raycastTerrain(probes[i].pos, delta, D_main_bss_80138058,
                                                (f32 *)&hits[count].hit)) {
                     hits[count].type = 1;
                     hits[count].idx = i;
@@ -230,7 +230,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
                         if (ang < 90.0f) {
                             switch (rec->type) {
                                 case 0:
-                                    if (rec->hit.unk20 < 0.7f) {
+                                    if (rec->hit.volume < 0.7f) {
                                         goto steep;
                                     }
                                 case 1:
@@ -293,7 +293,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
             }
         }
     ground:
-        h = wrapAngleToCyclicRange(self->frame.v.pos[0] + delta[0], self->frame.v.pos[2] + delta[2], D_main_bss_80138058, (f32 *)&gnd);
+        h = sampleTerrainHeightAtWorldXz(self->frame.v.pos[0] + delta[0], self->frame.v.pos[2] + delta[2], D_main_bss_80138058, (f32 *)&gnd);
         if (h < getWeaponChargeLevel()) {
             h = getWeaponChargeLevel();
         }
@@ -329,7 +329,7 @@ u8 stepObjectOrientationTowardTarget(struct inner_player_struct *self, f32 dt, f
                 om.flag = 0;
                 slotDispatcherIter(dn->npc, 6, (UNIDENTIFIED_TYPE *)&om);
                 if (om.flag == 0) {
-                    f = (5.0f - dn->hit.unk20) * 8.0f;
+                    f = (5.0f - dn->hit.volume) * 8.0f;
                     f = (f < 6.0f) ? 6.0f : (f > 40.0f) ? 40.0f : f;
                     dm.unk0 = 0xFFFF;
                     dm.unk2 = 0xFFFF;

@@ -100,8 +100,8 @@ u32 data_junk_0C4DB0 D_mission_overlay_8010A088[] = {
 };
 */
 
-extern u16 D_main_bss_80136DF8;
-extern struct hmp_tile *D_main_bss_80136DC4;
+extern u16 gLevelTerrainWidth;
+extern struct hmp_tile *gLevelTerrainTiles;
 
 void plotRadarBlipColumn(struct Radar *radar, s32 x) {
     s32 y;
@@ -126,9 +126,9 @@ void plotRadarBlipColumn(struct Radar *radar, s32 x) {
     }
     if (y > 0) {
         if (y <= maxY) {
-            idx += y * D_main_bss_80136DF8;
+            idx += y * gLevelTerrainWidth;
         } else {
-            idx += maxY * D_main_bss_80136DF8;
+            idx += maxY * gLevelTerrainWidth;
         }
     }
     tiles = gLevelTerrain.tiles;
@@ -172,7 +172,7 @@ void plotRadarBlipRow(struct Radar *radar, s32 y) {
             idx += maxX;
         }
     }
-    tiles = D_main_bss_80136DC4;
+    tiles = gLevelTerrainTiles;
     while (x < end) {
         tile = &tiles[*idx & 0x1FFF];
         px = &row[x & 0x1F];
@@ -763,7 +763,7 @@ void renderRadarMinimap(struct Radar *radar) {
         }
     }
     speed = sqrtfAsm(craft[3] * craft[3] + craft[5] * craft[5]);
-    if (D_main_bss_80138D1C->viewMode != 3 || !(gGameSettings.unlockAndSettingsFlags[0] & 0x10) || radar->unkDD0 == 0) {
+    if (gPrimaryViewCamera->viewMode != 3 || !(gGameSettings.unlockAndSettingsFlags[0] & 0x10) || radar->unkDD0 == 0) {
         radar->radarmeshdef1.vertex_pointers[0] = radar->hudOctagonCorners;
         *(struct RadarMat43 *)radar->radarmeshdef0.mtx = *(struct RadarMat43 *)radar->matrix1;
         alpha = D_mission_overlay_8010BFDC;

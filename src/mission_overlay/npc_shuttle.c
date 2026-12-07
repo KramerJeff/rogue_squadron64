@@ -147,7 +147,7 @@ typedef struct ShuttleCtx {
     u8 audioOn;                             /* 0xC4 */
     u8 type;                                /* 0xC5: 0 imp_shuttle, 1 v_hls_hi, 2 mshuttle, 3 raptor */
     u8 padC6[2];
-    struct DatNode dat;                     /* 0xC8 */
+    struct GlowNode dat;                     /* 0xC8 */
 } ShuttleCtx; // size = 0x100
 
 typedef struct {
@@ -704,7 +704,7 @@ s32 npcShuttleUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                     ctx->state = 3;
                 }
                 ctx->frame.m[3][1] += dt * 2.2f;
-                ground = wrapAngleToCyclicRange(ctx->frame.m[0][0], ctx->frame.m[0][2], D_main_bss_80138058, NULL);
+                ground = sampleTerrainHeightAtWorldXz(ctx->frame.m[0][0], ctx->frame.m[0][2], D_main_bss_80138058, NULL);
                 if (ground < ctx->frame.m[0][1]) {
                     ctx->frame.m[0][1] = ground;
                     ctx->state = 3;

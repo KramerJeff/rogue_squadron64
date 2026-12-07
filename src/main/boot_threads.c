@@ -273,7 +273,7 @@ void thread3_video_handle(void *arg0) {
         base = NULL;
         heapTop = spill;
     }
-    initMainHeap(n, (struct D_main_bss_8010FF08_type *)base, (struct heapBlockHeader *)mainBssEnd(), (struct heapBlockHeader *)heapTop);
+    initMainHeap(n, (struct HeapFixedRegion *)base, (struct heapBlockHeader *)mainBssEnd(), (struct heapBlockHeader *)heapTop);
     if (!(u8)initServiceRegistry()) {
         while (1) {}
     }
@@ -312,11 +312,11 @@ s32 runVideoFrameTick(struct game_config_0x10 *mode, struct game_config_0x2C *fb
         depth = 0x20;
     }
     if (partitionFramebufferMemory(&D_main_bss_8010D208, &spill, width, height, depth, ((fb->unk18 >> 9) ^ 1) & 1)) {
-        coalesceFreeHeapBlocks(1, (struct D_main_bss_8010FF08_type *)&D_main_bss_8010D208,
+        rebuildMainHeap(1, (struct HeapFixedRegion *)&D_main_bss_8010D208,
                                (struct heapBlockHeader *)((u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE),
                                (struct heapBlockHeader *)D_main_bss_801163D8[3]);
     } else {
-        coalesceFreeHeapBlocks(0, NULL, (struct heapBlockHeader *)((u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE),
+        rebuildMainHeap(0, NULL, (struct heapBlockHeader *)((u8 *)D_main_bss_8010D200 + (u32)main_bss_BSS_SIZE),
                                (struct heapBlockHeader *)spill);
     }
     if (advanceVideoFrame(width, height, sx, sy, depth, (s32)&D_main_bss_801163D8[0], D_main_bss_801163D8[3],

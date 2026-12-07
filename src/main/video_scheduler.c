@@ -26,7 +26,7 @@ extern u8 gRdpResetTaskMsg;
 extern OSTask *gRdpResetTaskMsgTask;
 extern u8 rspbootTextStart[];
 extern u8 rspbootTextEnd[]; // end of rspboot .text (splat labels it from name_end in symbol_files/main_overlay.txt)
-void clearFrameReadyFlag(void);
+void discardFramebufferHeap(void);
 u32 getTimeSinceLastFrame(void);
 void patchFrameBufferCommands(u32 framebuffer, u8 field);
 
@@ -732,7 +732,7 @@ s32 bufferArbiterAllocSlot(u8 mode) {
             if (gFbArbiter.state[i] == 0) {
                 gFbArbiter.state[i] = 1;
                 gFbArbiter.frameId[i] = gFrameRenderState.frameCounter;
-                clearFrameReadyFlag();
+                discardFramebufferHeap();
                 ret = gFbArbiter.fb[i];
                 goto out;
             }

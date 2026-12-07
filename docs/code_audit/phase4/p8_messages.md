@@ -101,14 +101,14 @@ No finding.
 
 **Contract.** Broadcasts pass a 0x4C camera block {void *ptrs[6] @0x00; f32 frame[12] @0x18; void *meshPair
 @0x48} (CamDispatchArgs in mission_flow.c; CinematicDispatchCtx `D_cinematic_overlay_800B0A00` has the same
-layout). Two forwarders pass the block on (cutsceneActorNpcHandler → `s->unk104`) or build their own 0x10 block
+layout). Two forwarders pass the block on (terrainRenderNpcHandler → `s->unk104`) or build their own 0x10 block
 for one private handler (computeNpcGroupCentroidAndCull).
 
 | Sender | Target | Arg |
 |---|---|---|
 | func_mission_overlay_800FA6A4 | lists 3,4,1,5,0,6,8,7,9,10,26,11 and D_main_bss_80130BA2 | CamDispatchArgs (0x4C, all fields set) |
 | cinematicSlotBatchDispatch (cutscene_player.c 596-642) | 3,4,6,8,10,7 and 80130BA2 | &D_cinematic_overlay_800B0A00 |
-| cutsceneActorNpcHandler | `s->unk104` (cinematicSplineWalker) | forwards its own arg unchanged |
+| terrainRenderNpcHandler | `s->unk104` (cinematicSplineWalker) | forwards its own arg unchanged |
 | randomBurstNpcHandlerVariant (npc_spawn_groups.c 113-246) | forwards a2 | unchanged |
 | computeNpcGroupCentroidAndCull (npc_spawn_groups.c 520-526) | H(part,0x24) particle handler | st[4] = {ctx, part, dt (f32), arg4} |
 
@@ -151,7 +151,7 @@ that f32.
 | Shield, AtSt, Phased, GroundTroop, Turret, TrainCar, Shuttle, VortexKill, ShieldDamage, RadarDish, NpcHit, AtPt | msg +0..+0x0B; hit fields only after a NULL check |
 | AtAt | hit->part->name (hit +0x24), NULL-guarded |
 | npcWordDevastator (textured_effect_npcs.c 1676) | hit->part (+0x24) → partHealth index |
-| func_main_80077AF0 (explosion_effects.c 2333-2681) | hit->part name[0..2]=="cb_"; idx = name[7]-'1' into coilHealth |
+| npcPowerGeneratorUpdate (explosion_effects.c 2333-2681) | hit->part name[0..2]=="cb_"; idx = name[7]-'1' into coilHealth |
 | debris (DebrisHitMsg) | proj->power at +0x20 |
 | tryPlaySpatialSoundWithGates (player_craft_physics.c 1976) | type +4, strength +6, src +8 (NULL-guarded) |
 | extrapolateNpcPositionForCurrentMode (explosion_effects.c 1557) | msg +4 and +8 |
@@ -208,7 +208,7 @@ No finding.
 | ID | Status | Kind | Sender | Receiver | Offset/width | Problem | Reach | Evidence |
 |---|---|---|---|---|---|---|---|---|
 | P8-D1-1 | Confirmed | 6 | spawnNpcAnchoredEffectSlot (scripted_actor_effects.c ~2800) | npcProbeDriod case 6 (npc_probe_droid.c `m6[2] = 1;`) | +2, u8 write | The sender's object is a 2-byte `u16 ev6`. Whenever the probe replies, it stores a byte at +2, past the end of the object. In the binary this lands in frame padding at sp+0x2A, so there is no visible effect; in C it is an out-of-object write. The same write happens for the other u16-only senders (falling object, shuttle, wingman x2, tie variant). | Reached when the NPC found on [14] is a probe droid (probes register in [14] via b+0x1C). Data-dependent: needs a probe to collide with or anchor such an object. The steering sender is fine (it supplies the flag). | Sender: `lhu v0,408(s2)` 0x800F9DD8, `addiu a2,sp,40` 0x800F9DDC, `jal slotDispatcherIter` 0x800F9DE0, `sh v0,40(sp)` (delay slot) 0x800F9DE4; nothing else is stored at sp+0x2A. Receiver: reply `jal` 0x800CB8C0, then `sb v0,2(s3)` in the delay slot of `j` at 0x800CB8D0 (s3 = arg). |
-| P8-D1-2 | Confirmed | 5 | findNpcInScaledBoxRegion (+ExcludingPair) and the inline copies in audioCueDispatcherNpcHandler / sprayEffectEmitterNpcHandler (npc_cues_emitters.c 264, 1144, 1173) | every kind-5 hit reader: pos users, AtAt part name, func_main_80077AF0 coil index, npcWordDevastator partHealth | hit +0x00..+0x27 | The search passes the caller's `&hit` to findSegmentObjectSphereHit for every candidate. A later, worse candidate still overwrites `*out`, even though `found`/best is not updated. The kind-5 message then sends `found` a hit that may describe another NPC's part. Pg reads `name[7]-'1'` as a coilHealth index with no range check, so a foreign part name can index out of bounds. The audioCue dist phase test also uses the overwritten hit. The original game does the same. | Any frame where two or more [14] NPCs intersect the segment and a later one is farther. Likely in normal play. | 0x8005EA2C `jal findSegmentObjectSphereHit` with `move a3,s5` (out = the caller's hit) in the delay slot at 0x8005EA30; the best compare `lwc1 $f0,24(s5)` at 0x8005EA3C reads the already-overwritten out. |
+| P8-D1-2 | Confirmed | 5 | findNpcInScaledBoxRegion (+ExcludingPair) and the inline copies in audioCueDispatcherNpcHandler / sprayEffectEmitterNpcHandler (npc_cues_emitters.c 264, 1144, 1173) | every kind-5 hit reader: pos users, AtAt part name, npcPowerGeneratorUpdate coil index, npcWordDevastator partHealth | hit +0x00..+0x27 | The search passes the caller's `&hit` to findSegmentObjectSphereHit for every candidate. A later, worse candidate still overwrites `*out`, even though `found`/best is not updated. The kind-5 message then sends `found` a hit that may describe another NPC's part. Pg reads `name[7]-'1'` as a coilHealth index with no range check, so a foreign part name can index out of bounds. The audioCue dist phase test also uses the overwritten hit. The original game does the same. | Any frame where two or more [14] NPCs intersect the segment and a later one is farther. Likely in normal play. | 0x8005EA2C `jal findSegmentObjectSphereHit` with `move a3,s5` (out = the caller's hit) in the delay slot at 0x8005EA30; the best compare `lwc1 $f0,24(s5)` at 0x8005EA3C reads the already-overwritten out. |
 | P8-D1-3 | Possible | 4 | computeNpcGroupCentroidAndCull (npc_spawn_groups.c 520-526) via randomBurstNpcHandlerVariant case 2 | twoPointPositionedNpcHandler (`*st[3]`) | st +0x0C, pointer deref | The kind-2 caller passes arg4 = NULL, so a kind 4 send would hand the particle handler a NULL that it dereferences. | Probably unreachable: dt = 10000 culls the group before the send. | Source only. Not verified in the binary because the path is dead. |
 | P8-D1-4 | Possible | 5 | cutscene debris (cutscene_player.c 2108-2280) | b_* receivers on [14] | msg +0x0C (s32) | CutsceneDebrisMsg.unk0C is never written. No receiver of these names reads it, so it is harmless. The fake hit's part is a `char*` (NULL for b_fac_hi), which matches the receivers' char* view. | Cutscenes with those objects | Source only |
 
@@ -218,7 +218,7 @@ No finding.
   stored from C (textured_effect_npcs.c:1451). Other templates may install other handlers from data tables that
   were not walked, and their st[] reads are unchecked.
 - **Cutscene names to handler.** It is not confirmed which [14] handlers own "b_fac_hi", "b_pwrtran_hi" and
-  "b_20sb_hi" (b_pwrtran_hi is likely func_main_80077AF0). Doing so needs the level data that binds names to
+  "b_20sb_hi" (b_pwrtran_hi is likely npcPowerGeneratorUpdate). Doing so needs the level data that binds names to
   handlers. If a Pg coil receiver got a fake hit whose part name is not "cb_N", the coil index check would decide
   safety; with part = char* the name is read through one fewer indirection.
 - **Probe collision reach (P8-D1-1).** Whether any shipped level puts a probe droid where a u16-only kind-6 sender
@@ -407,7 +407,7 @@ The only receiver, `heavyMechSubEffectNpcHandler`, NULL-checks `arg` (`beqz s5` 
 
 **Contract.** `HmMsg {u16 id; u16 pad; f32 pos[3]}` (0x10 bytes; pad unset and never read). The receiver may write
 `id = 0xFFFF` to stop the effect. Sender: heavy_mech_effects.c:172, to the parent through a private link anchor.
-Receivers: `func_main_80077AF0` (`PgDebrisMsg`: u16@0, pos@4; writes @0), `npcWordDevastatorUpdate`
+Receivers: `npcPowerGeneratorUpdate` (`PgDebrisMsg`: u16@0, pos@4; writes @0), `npcWordDevastatorUpdate`
 (`WdPartDoneMsg`: u16@0, pos@4; does not write) and `playerAtStUpdate` (writes u16@0). No finding.
 
 ### Kind 0x1000: two unrelated contracts
@@ -421,9 +421,9 @@ Every caller passes an id returned by `spawnRandomBurstNpcVariantWrapper` / `spa
 next slot after its link anchor (`tickCutsceneNpcSlots`).
 
 **(b) "Trail update".** `arg` is a `DebrisMsg` (0x20): pos f32@0..8, radius@0xC, u16 flags@0x10, frames ptr@0x14,
-u8@0x18/0x19, rate@0x1C. `byteAnimatedDebrisNpcHandler` NULL-checks `arg` (0x8004C790), reads flags (`lhu 16(s2)`
+u8@0x18/0x19, rate@0x1C. `terrainPointLightNpcHandler` NULL-checks `arg` (0x8004C790), reads flags (`lhu 16(s2)`
 0x8004C798), and reads pos/radius if flags&1 and frames/rate if flags&2. Senders: guided_effect_npcs.c:644 and
-npc_cues_emitters.c:549. They write 0x00-0x0C and flags = 1 to `s->trail` (a `byteAnimatedDebrisNpcHandler` slot).
+npc_cues_emitters.c:549. They write 0x00-0x0C and flags = 1 to `s->trail` (a `terrainPointLightNpcHandler` slot).
 The handler's own case-1 self-call passes the spawn template with flags |= 3.
 
 No handler handles both meanings. Each sender targets the right type at creation (see D2-5 for stale ids).
@@ -438,7 +438,7 @@ No handler handles both meanings. Each sender targets the right type at creation
 | P8-D2-2 | **Confirmed** (code path); effect **Possible** | 9 | any message 9 to a dat type-20 NPC | `updateDestructionDebrisNpc` | writes u16@2 = 0x14, s32@4 = health | Case 9 has no `break` and falls into case 11 for every sub-kind, which overwrites bytes 2-7 of the sender's message-9 buffer. Every message-9 object is at least 0x19 bytes, so nothing outside the object is written. It changes fields: sub-5 `unk04` (f32), sub-0/1/4 words @4; on the global `D_mission_overlay_8010C480` it would overwrite bytes 2-3 of the stored `char *` (re-set by cmd 0x4E before each send). It matters only if a sender reuses the buffer or the walk continues to another NPC. | Type-20 NPCs get message 9 only from `spawnEffectOnNamedDatItem` (train-engine names) and are on none of the anchor lists used by kind-9 senders. Not reached in current code or level calls | 0x8006D76C `lbu v1,24(s0)`; 0x8006D774 `bne` and 0x8006D794 `blez` → 0x8006D890; the end of the sub-8 body at 0x8006D88C runs on into 0x8006D890 `li v0,20`, 0x8006D894 `sh v0,2(s0)`, 0x8006D8B8 `sw v1,4(s0)` |
 | P8-D2-3 | Possible | 11 | npc_cues_emitters.c:377 (`CueTypeQuery`, 4 bytes at sp+0x80); object_orientation_steering.c:89 (`ProbeQueryMsg`, 4 bytes) | `updateDestructionDebrisNpc` | s32 write @+4 | The debris receiver writes 8 bytes, but these two senders pass 4-byte objects, so the reply overwrites the next stack word (sp+0x84 in `audioCueDispatcherNpcHandler`). | Not reached normally: the cue owner is the firing actor (debris fires no cues), and debris never joins list 14. It needs a stale or reused `s->owner` id | 0x8005CBF4/0x8005CBF8 (`sh` to 128/130(sp)); 0x8006D8B8 `sw v1,4(s0)` |
 | P8-D2-4 | Possible | 11 | `getDatItemHealth` (dat_item_helpers.c:158), objective_tracking.c:186 | `npcTurretUpdate`, `npcWingmanUpdate` | read s32@4 | When `type != -1` the sender takes the health from +4, which only the debris receiver writes. A turret or wingman reply sets the type but leaves +4 unset, so the sender returns an uninitialised stack word as the health. | Both senders query only NPCs whose `unk10` (pooled object) is NULL. Turret and wingman get it from `createAndInitObject`, which fails only if the object pool is empty | 0x800C7BC8 `lh v1,18(sp)`, 0x800C7BD8 `lw v0,20(sp)` |
-| P8-D2-5 | Possible | 0x1000 | (a) npc_spawn_groups.c ×5 (`void **`, 4 bytes); (b) guided_effect_npcs.c:644, npc_cues_emitters.c:549 (`DebrisMsg`, 0x20) | `randomBurstNpcHandlerVariant` / `byteAnimatedDebrisNpcHandler` | (a) payload into the debris handler: `lhu` @0x10, then @0..0x1C, beyond the 4-byte object; (b) payload into the burst handler: pointer stored @0 | One kind carries two incompatible payloads. A crossed delivery makes the debris handler read 0x10+ past a 4-byte local (and use those bytes as pos/frames). The other way overwrites the trail template's x with a pointer (harmless). | Only with a stale id. `s->trail` is not revalidated, and the trail can be evicted by `spawnNpcOfType` when the context pool is empty | 0x8004C798 `lhu v0,16(s2)`; 0x8004045C `sw s1,0(s0)` |
+| P8-D2-5 | Possible | 0x1000 | (a) npc_spawn_groups.c ×5 (`void **`, 4 bytes); (b) guided_effect_npcs.c:644, npc_cues_emitters.c:549 (`DebrisMsg`, 0x20) | `randomBurstNpcHandlerVariant` / `terrainPointLightNpcHandler` | (a) payload into the debris handler: `lhu` @0x10, then @0..0x1C, beyond the 4-byte object; (b) payload into the burst handler: pointer stored @0 | One kind carries two incompatible payloads. A crossed delivery makes the debris handler read 0x10+ past a 4-byte local (and use those bytes as pos/frames). The other way overwrites the trail template's x with a pointer (harmless). | Only with a stale id. `s->trail` is not revalidated, and the trail can be evicted by `spawnNpcOfType` when the context pool is empty | 0x8004C798 `lhu v0,16(s2)`; 0x8004045C `sw s1,0(s0)` |
 
 ### Checked, not a problem
 
@@ -488,7 +488,7 @@ excluded `spawnInheritedNpcVariantA/B/C`; line 838 is the definition), `src/main
 - Which records reach each handler: type 0 items not flagged 4, type 7 items not flagged 4 (only subtype 0x19,
   flags 3), and type 6 items flagged 0x80 (only subtype 0x10, flags 0x87). All NPC subtypes that reach a handler
   that calls `setNpcHealth` (reads `+0x54`) are named, so `unk54` is always initialised. Unnamed subtypes 0 and
-  0x52 go only to `parseDatItemSubtypes1To5`, which reads `0x10`-`0x30` and `0x5C` (all non-zero and converted).
+  0x52 go only to `npcStaticPropUpdate`, which reads `0x10`-`0x30` and `0x5C` (all non-zero and converted).
 - Every path name offset (`+0x8C`, `+0x94` for 0x27, `+0x90` for 0x46) in every DAT resolves to a string, and every
   non-`-`/`+` name resolves to a DAT item (type 3, 6 or 7), so the `getLevelDatItemByName` results used without a
   NULL check (`npcGroundTroopUpdate` reads `item->kind`) are never NULL with the shipped data.
@@ -546,19 +546,19 @@ its init callback read at d = 0.
 | idem 25 | `datItemActorNpcHandler` | DAT type 7 0x19, 0x84 | Message 1 reads only `+0x10`-`+0x18`; later fields stop at `+0x83`. |
 | idem 47/48/49/52/53 | `npcTrainCarUpdate` (+ `applyCraftAnimAndDetailParams`) | DAT 0x2F (0x140), 0x30 (0x124), 0x31 (0xD4), 0x34 (0xE0), 0x35 (0xD0) | Gun kinds 0/1 read to 0x117; kinds 2-4 read to 0xAB. |
 | idem 50 | `npcShieldUpdate` | DAT 0x32, 0x84 | Reads pos and `+0x28`. |
-| idem 51/54/68/75/79 | `func_mission_overlay_800E4070` | DAT 0x33/0x36/0x44/0x4B (0x74), 0x4F (0x8C) | Reads to 0x73 (`+0x70`); `meshName` non-zero and converted (flags 0). |
+| idem 51/54/68/75/79 | `npcStaticStructureUpdate` | DAT 0x33/0x36/0x44/0x4B (0x74), 0x4F (0x8C) | Reads to 0x73 (`+0x70`); `meshName` non-zero and converted (flags 0). |
 | idem 62, 64 | `npcWaterCraftUpdate` (+ `resetCraftInstanceMotionState`) | DAT 0x3E/0x40, 0xE0 | Max read 0xDB. |
 | idem 55 | `npcWordDevastatorUpdate` (+ `npcSpawnInitTimedEffect`, `spawnDatDrivenAudioVisualEmitters`) | DAT 0x37, 0xF8 | Max read 0xF7 (`+0xF4` name offset); names resolve. |
 | idem 70 | `tickCraftWithPhasedDestruction` (+ `initNpcHealthAndDetailFromChild`) | DAT 0x46, 0xB4 | Max read 0xB3 (`fB0`). |
-| idem 74 | `func_main_80077AF0` (+ `initSpawnedNpcHealthAndDetail`) | DAT 0x4A, 0x98 | Max read 0x97. |
+| idem 74 | `npcPowerGeneratorUpdate` (+ `initSpawnedNpcHealthAndDetail`) | DAT 0x4A, 0x98 | Max read 0x97. |
 | idem 76 | `npcPowerUpUpdate` | DAT 0x4C, 0x90 | Max read 0x77. |
-| idem 81/82/default | `parseDatItemSubtypes1To5` | DAT 0x00 (0x6C, unnamed), 0x52 (0x78, unnamed); in cinematic mode most subtypes rewritten to 0 | Reads 0x10-0x33 and `meshName` 0x5C; non-zero for 0/0x52, filled by `getAssetNameForNpcType` for rewritten items (raw `+0x5C` is 0 for every `flags & 2` subtype). |
-| `setupCutsceneLevel` (`cutscene_player.c:520`) | `cutsceneActorNpcHandler` | NULL | Message 1 never reads `argp`. |
-| `cutsceneActorNpcHandler` (`terrain_grid_raster.c:1124`) | `cinematicSplineWalkerNpcHandler` | NULL | Message 1 never reads `arg2` (first use is message 4). |
+| idem 81/82/default | `npcStaticPropUpdate` | DAT 0x00 (0x6C, unnamed), 0x52 (0x78, unnamed); in cinematic mode most subtypes rewritten to 0 | Reads 0x10-0x33 and `meshName` 0x5C; non-zero for 0/0x52, filled by `getAssetNameForNpcType` for rewritten items (raw `+0x5C` is 0 for every `flags & 2` subtype). |
+| `setupCutsceneLevel` (`cutscene_player.c:520`) | `terrainRenderNpcHandler` | NULL | Message 1 never reads `argp`. |
+| `terrainRenderNpcHandler` (`terrain_grid_raster.c:1124`) | `skyNpcHandler` | NULL | Message 1 never reads `arg2` (first use is message 4). |
 | `spawnSplineWalkerCraft` (`craft_npc_spawning.c:560`) | `splineWalkerCraftNpcHandler` | stack `{ptr, f32, f32, s16}`, 0x10 | Writes 0x00-0x0D; reads `+0x0` ptr, `+0x4`, `+0x8` f32, `+0xC` u16. Pointee: see P8-S1-2. |
 | `spawnStubMarkerNpc` (`craft_npc_spawning.c:581`) | `stubNpcHandler` | stack `{f32 x4, s16}`, 0x18 | Writes 0x00-0x11; reads 0x0, 0x4, 0x8, 0xC, 0x10 (u16). Its own `params.v[9..11]` are unset but `advanceNpcOnCurvedPath` reads only `v[0..8]`. |
 | `spawnHeavyMechSubEffect` (`heavy_mech_effects.c:351`) | `heavyMechSubEffectNpcHandler` | caller template, 0x30 | Handler reads `+0x0` u16, `+0x4` s32, `+0x8`-`+0x2F` f32 (`0x80079300`-`0x80079484`). `spawnHeavyMechSubEffect` writes 0x0/0x4; all 6 callers fill 0x08-0x2F, 5 through `spawnNpcWithRandomRotation` (writes `arg0[2..11]`) and `npc_at_st.c:1627` field by field plus `buildRandomCameraFacingOrientation` (arg5 = 1, arg3 = 5 branch writes `unk08[0..2]`). Only `pad02` is unset; never read. |
-| `guided_effect_npcs.c:513` (homing projectile spawn) | `byteAnimatedDebrisNpcHandler` | stack `GuidedTrailTmpl`, 0x20 | Writes 0x00-0x10, 0x14, 0x18, 0x19, 0x1C; message 1 recurses into 0x1000, which reads flags `+0x10` (0x103 after the handler ORs in 3), pos, radius, `frames`, `frameStart`, `frameEnd`, `rate`. Pads 0x12, 0x1A never read. The handler writes `flags` back into the sender's stack copy; the sender resets it to 1 before reusing the struct. |
+| `guided_effect_npcs.c:513` (homing projectile spawn) | `terrainPointLightNpcHandler` | stack `GuidedTrailTmpl`, 0x20 | Writes 0x00-0x10, 0x14, 0x18, 0x19, 0x1C; message 1 recurses into 0x1000, which reads flags `+0x10` (0x103 after the handler ORs in 3), pos, radius, `frames`, `frameStart`, `frameEnd`, `rate`. Pads 0x12, 0x1A never read. The handler writes `flags` back into the sender's stack copy; the sender resets it to 1 before reusing the struct. |
 
 ### Not resolved
 
@@ -604,7 +604,7 @@ Background fact used below: `computeAttachPointTransform` (mesh_objects.c:926) w
 | P8-S2-6 | Possible | `spawnDatDrivenAudioVisualEmitters` ("shld", :601), `spawnNamedTexturedEmitterNpc` ("01".."04", :696) | `npcShieldGeneratorUpdate`, `npcVortexUpdate`, `heavyAttachedAudioEmitterNpcHandler` | the whole frame (+0x00..0x23) | `computeAttachPointTransform`'s return value is ignored; if the name is missing from the model's attach-point list, `sh.unk00` / `v.tex` stay unset (first iteration) or keep the previous vortex's frame, and are sent as the NPC's position and axes. P8-S2-1's "pointers" would then be unset stack words | Depends on HOB asset data, not checked. (The `av` loop in the same function cannot miss: its names come from the same list via `readFirstAttachPoint`.) | C: textured_effect_npcs.c:601, :696 |
 
 Handlers that write into the sender's stack message (no reader afterwards, recorded for completeness):
-`byteAnimatedDebrisNpcHandler` msg 1 does `arg->flags |= 3`; `npcDebris1Update` negates `arg->unk10`;
+`terrainPointLightNpcHandler` msg 1 does `arg->flags |= 3`; `npcDebris1Update` negates `arg->unk10`;
 `audioCueDispatcherNpcHandler` does `t->type &= 0x1F` and, on Taloraan, `t->unk1A = 0`. None of the senders reads the
 message again.
 
@@ -617,7 +617,7 @@ Offsets are message offsets. "all set" means every byte the handler's message-1 
 | explosion_effects.c:768 | `spawnColoredWaterSprayInline` (from `explosionEffectNpcHandler` msg 3) | `npcWaterSprayUpdate` | `UnkWaterSprayTemplate3` (0x2C) | Type 3 reads +0x00 (-> `unk20`, 3 floats set), +0x04, +0x08 colour, +0x0C, +0x10, +0x18, +0x1C, +0x1F: all set. +0x14 unread |
 | explosion_effects.c:906 | `triggerDistanceScaledExplosion` | `explosionEffectNpcHandler` | `UnkExplosionTemplate` | Reads pos, color0, color1, scale (+0..+0xC): all set (scale each iteration) |
 | explosion_effects.c:932 | `spawnWaterSprayInline` (type 1, from `triggerObjectDestructionEffects`) | `npcWaterSprayUpdate` | `UnkWaterSprayTemplate2` | Type 1 reads +0x00, +0x04, +0x0C, +0x10, +0x1C, +0x1F: set. +0x08 (colour) is read only for type 3 |
-| explosion_effects.c:1279 | `spawnScaledOrientedEffectTriple` | `byteAnimatedDebrisNpcHandler` (grid_cell_mesh.c) | `UnkDebrisTemplate` | flags 0x300 (+3): reads pos, radius, +0x14 frames, +0x18, +0x19, +0x1C: all set; +0x12 unread |
+| explosion_effects.c:1279 | `spawnScaledOrientedEffectTriple` | `terrainPointLightNpcHandler` (grid_cell_mesh.c) | `UnkDebrisTemplate` | flags 0x300 (+3): reads pos, radius, +0x14 frames, +0x18, +0x19, +0x1C: all set; +0x12 unread |
 | explosion_effects.c:1708 | `npcPowerGeneratorHandleDestruction` | `explosionEffectNpcHandler` | `UnkExplosionTemplate` | `tpos[1]` set before the loop, `tpos[0]`/`[2]` and scale set in it before each spawn |
 | explosion_effects.c:1978 | `spawnGatedDistanceEffectPair` | `npcWakeUpdate` | `UnkTrailTemplate` (0x30) | Reads +0x00 (0x30 frame), +0x04, +0x08, +0x0C, +0x10..+0x28, +0x2C: all 12 fields set on both colour branches |
 | explosion_effects.c:2009 | `spawnGatedDistanceEffectPair` | `explosionEffectNpcHandler` | `UnkExplosionTemplate` | As :906 |
@@ -626,12 +626,12 @@ Offsets are message offsets. "all set" means every byte the handler's message-1 
 | explosion_effects.c:2123 | `spawnWaterSprayNpc` | `npcWaterSprayUpdate` | `UnkWaterSprayTemplate` | Type 0 reads +0x00, +0x1C, +0x1F (from `unk1E = 0`): set; the pad bytes are type 1-3 fields |
 | explosion_effects.c:2145 | `spawnWaterSprayDebrisAndBurst` | `npcWaterSprayUpdate` | `UnkWaterSprayTemplate2` | Type 2 reads +0x00, +0x04, +0x0C, +0x10, +0x18, +0x1C, +0x1F: set; +0x08 type 3 only |
 | explosion_effects.c:2172 | `spawnSpeedGatedTrailEffect` | `npcWakeUpdate` | `UnkTrailTemplate` | All 12 fields set (+0x0C = 0) |
-| npc_cues_emitters.c:392 | `audioCueDispatcherNpcHandler` msg 1 | `byteAnimatedDebrisNpcHandler` | `UnkByteDebrisTemplate` | flags 0x100 (+3): pos, radius, +0x14, +0x18, +0x19, +0x1C set |
+| npc_cues_emitters.c:392 | `audioCueDispatcherNpcHandler` msg 1 | `terrainPointLightNpcHandler` | `UnkByteDebrisTemplate` | flags 0x100 (+3): pos, radius, +0x14, +0x18, +0x19, +0x1C set |
 | npc_cues_emitters.c:1058, :1063 | `dispatchCueByCategory` (types 11; 10/13/14) | `guidedEffectNpcHandler` (guided_effect_npcs.c) | `CueSpawnTmpl` = `GuidedSpawnTmpl` | Reads scale (+0..8), frame +0x0C, speed +0x10, type +0x14, owner +0x18, amount +0x1C: every switch arm sets amount and scale; the rest set before the switch. `D_main_8009ED00[10,11,13,14]` are non-NULL |
 | npc_cues_emitters.c:1066, :1069 | `dispatchCueByCategory` (9, 8) | `sprayEffectEmitterNpcHandler` | `CueSpawnTmpl` read as `SprayInitMsg` | Reads +0x00, +0x0C (frame pos and +0x24 vel), +0x17 (see P8-S2-5b), +0x18, +0x1C: set |
 | npc_cues_emitters.c:1072, :1076, :1079, :1087 | `dispatchCueByCategory` (12; 4/5; 1; default) | `audioCueDispatcherNpcHandler` | `CueSpawnTmpl` | Reads +0x14, +0x18, +0x0C (0x30 frame), +0x10, scale, +0x1C, +0x1A: all set on every path (case 12 goes to `common`) |
-| npc_cues_emitters.c:1216 | `spawnByteAnimDebrisDefault` | `byteAnimatedDebrisNpcHandler` | `UnkByteDebrisTemplate` | flags 0x300: all read fields set |
-| npc_cues_emitters.c:1231 | `spawnByteAnimDebrisWithParam` | `byteAnimatedDebrisNpcHandler` | `UnkByteDebrisTemplate` | As above |
+| npc_cues_emitters.c:1216 | `spawnByteAnimDebrisDefault` | `terrainPointLightNpcHandler` | `UnkByteDebrisTemplate` | flags 0x300: all read fields set |
+| npc_cues_emitters.c:1231 | `spawnByteAnimDebrisWithParam` | `terrainPointLightNpcHandler` | `UnkByteDebrisTemplate` | As above |
 | textured_effect_npcs.c:568-588 (5) | `spawnDatDrivenAudioVisualEmitters` | `attachedAudioVisualEmitterNpcHandler` | `AVEmitterSpawn_7CEA0` | Reads +0x00, +0x04..+0x33 (see P8-S2-2a), +0x34, +0x38, +0x3A (0..4): set |
 | textured_effect_npcs.c:602 | `spawnDatDrivenAudioVisualEmitters` | `npcShieldGeneratorUpdate` (+ `createAndInitObject`, `npcSpawnInitMarkActive`) | `ShieldSpawn_7CEA0` (0x48) | +0x30 f32, +0x44 u16 set; `setNpcHealth` reads `sh+0x34` as `s32[gMissionDifficulty]`, the 0x10 bytes copied from `unkBC` (in range for an index of 0..3); see P8-S2-1, -2b |
 | textured_effect_npcs.c:702, :706 | `spawnNamedTexturedEmitterNpc` | `npcVortexUpdate` | `VortexSpawn_7CEA0` | scale, parent, idx set; `src` is U2 (section 8); row 3 is P8-S2-2c. Its nested `spawnWaterSprayNpc` passes a fully set `spray[3]` |
@@ -707,7 +707,7 @@ that changes a value was found at any of the 25 sites.
 | `choosePlayerCraftAssets` (mission_flow.c:797) | `hangarVehicleDisplayNpcHandler` (hangar_display_npc.c:235) | same `pos`, `pos[0] = i` | Msg 1 reads only `lwc1 0(s0)` (0x800C6920); `s0` is reloaded with a constant at 0x800C6924, so no further arg read. |
 | `choosePlayerCraftAssets` level 0x14 path (mission_flow.c:772) | `playerAtStUpdate` (npc_at_st.c:1480) | `pos`, `pos[0] = 0.0f` (0x800FB798 `sw zero,96(sp)`) | Msg 1 body (0x800D2294..0x800D25F4) never reads the saved arg register `s5`; first use is 0x800D2628, in another case. Flag 2 gives `self->unk04` a 0x100 pool block, which msg 1 uses as `pl`. |
 | `choosePlayerCraftAssets` level 0x14 path (mission_flow.c:775) | `hangarVehicleDisplayNpcHandler` | `pos`, `pos[0] = 0.0f` | As above: reads only the f32 at +0, which is set. |
-| `func_mission_overlay_800FA250` (mission_flow.c:209) | `cutsceneActorNpcHandler` (src/main/terrain_grid_raster.c:1074) | NULL | Msg 1 does not read the arg: `s1 = a2` at 0x80044774 is overwritten (0x8004478C) before any use in the msg-1 path; the arg is used only in message 4. |
+| `func_mission_overlay_800FA250` (mission_flow.c:209) | `terrainRenderNpcHandler` (src/main/terrain_grid_raster.c:1074) | NULL | Msg 1 does not read the arg: `s1 = a2` at 0x80044774 is overwritten (0x8004478C) before any use in the msg-1 path; the arg is used only in message 4. |
 | `spawnHudNpc` (hud_and_pause_menu.c:1715) | `handleHUD` (hud_and_pause_menu.c:442) | NULL | Msg 1 (0x800C00F8) overwrites `a0` (the copy of the arg made at 0x800C00D8) right away with the malloc size; the arg is used only in messages 3/5 and later. |
 
 Side note (not an arg read, not counted): `attached3DSoundEmitterNpcHandler` loads `c->desc` (`lw s3,76(s1)`,
@@ -722,5 +722,5 @@ overwritten at 0x800BF53C before any use, so it has no effect.
   `asm/data/mission_overlay/mission_flow.data.s`, and the rest are direct symbols. The spawn wrappers that
   mission_overlay calls in main (`spawnOrientedNpc`, `spawnRandomBurstNpcVariantWrapper`,
   `spawnInheritedNpcVariantA/C`, `spawnNpcChildForActivePlayerCell` and others) build their messages in main and
-  belong to parts 1 and 2. The nested NULL spawn of `cinematicSplineWalkerNpcHandler` inside
-  `cutsceneActorNpcHandler` is also main code.
+  belong to parts 1 and 2. The nested NULL spawn of `skyNpcHandler` inside
+  `terrainRenderNpcHandler` is also main code.

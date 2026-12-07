@@ -784,11 +784,11 @@ void updateAtAtLegArticulation(struct UnkAtAtActor *actor) {
         fi = i;
         p[0] = base[0] + b[0] * 0.5f * fi;
         p[2] = base[2] + b[2] * 0.5f * fi;
-        p[1] = wrapAngleToCyclicRange(p[0], p[2], D_main_bss_80138058, 0);
+        p[1] = sampleTerrainHeightAtWorldXz(p[0], p[2], D_main_bss_80138058, 0);
         spawnAtAtFootstepDustBurst(p);
         p[0] = base[0] + a[0] + b[0] * 0.5f * fi;
         p[2] = base[2] + a[2] + b[2] * 0.5f * fi;
-        p[1] = wrapAngleToCyclicRange(p[0], p[2], D_main_bss_80138058, 0);
+        p[1] = sampleTerrainHeightAtWorldXz(p[0], p[2], D_main_bss_80138058, 0);
         spawnAtAtFootstepDustBurst(p);
     }
 }
@@ -1237,14 +1237,14 @@ s32 npcAtAtUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 pos[0] = ctx->frame.m[0][0];
                 pos[1] = ctx->frame.m[0][1] - ctx->unk54 * 80.0f;
                 pos[2] = ctx->frame.m[0][2];
-                m = ((struct UnkAtAtModel *)D_main_bss_80138D1C)->unk28; /* same variable as the part matrices below */
+                m = ((struct UnkAtAtModel *)gPrimaryViewCamera)->unk28; /* same variable as the part matrices below */
                 cam[0] = m[3][0];
                 cam[1] = m[3][1];
                 cam[2] = m[3][2];
                 d[0] = pos[0] - cam[0];
                 d[1] = pos[1] - cam[1];
                 d[2] = pos[2] - cam[2];
-                if (sampleTerrainAtNpcPosition(cam, d, D_main_bss_80138058, NULL) == 0) {
+                if (raycastTerrain(cam, d, D_main_bss_80138058, NULL) == 0) {
                     applyModelAnimSlotToNodes(ctx->unk78);
                 }
                 mat = ctx->unk44;

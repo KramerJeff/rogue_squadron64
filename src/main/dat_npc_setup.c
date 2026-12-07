@@ -1,3 +1,8 @@
+// Level dat items to NPCs. load_dat_file_assets loads the models and ground-troop animations of every type-0
+// subtype the level uses (gDatSubtypeAssetsLoaded, gGroundTroopAnimSlots). setupNpcUpdateFunctions and
+// spawnDatStructureNpcByType spawn the NPC handler for an item's subtype. getDatItemSpawnMode says whether an item
+// spawns by proximity or on an objective condition; isDatItemConditionMet, datItemSetObjectiveBooleanCount and
+// applyDatObjectiveTriggerEffect read and write the objective booleans and counters the items refer to.
 #include "common.h"
 #include "game_settings.h"
 #include "main/bss_80130B10.h"
@@ -40,16 +45,16 @@ s32 npcTrainCarUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcShieldUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcWaterCraftUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcWordDevastatorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
-s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg);
+s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 s32 npcPowerUpUpdate(struct D_80130BB8_type *self, u16 msg, void *arg);
 
 /* A level dat item as load_dat_file_assets reads it (dat.h `dat_item_header` plus two subtype fields). */
 struct LdDatItem {
     struct dat_item_header header; /* 0x00: subtype, type, hi-detail-only flag */
     u8 pad10[0x60];
-    s32 unk70;                     /* 0x70: shield, nonzero for the "shield_h" model */
+    s32 useShieldH;                /* 0x70: shield, nonzero for the "shield_h" model */
     u8 pad74[0x18];
-    u32 unk8C;                     /* 0x8C: wingman craft kind */
+    u32 wingmanCraft;              /* 0x8C: wingman craft kind */
 };
 
 /* The level's type-0 item list (first two words of `struct dat_file_header`). */
@@ -59,13 +64,13 @@ struct LdDatList {
 };
 
 extern u8 D_main_bss_801399F8[];
-extern u8 D_main_bss_80139990[];     /* one "assets loaded" byte per dat subtype */
-extern u8 D_main_bss_801399C2;       /* D_main_bss_80139990[0x32], shield */
-extern u8 D_main_bss_801399CB;       /* [0x3B], trooper */
-extern u8 D_main_bss_801399CC;       /* [0x3C], rebel pilot */
-extern u8 D_main_bss_801399CD;       /* [0x3D], civilian */
-extern u8 D_main_bss_801399E0;       /* [0x50], black soldier */
-extern f32 D_main_8009FC40[3];
+extern u8 gDatSubtypeAssetsLoaded[];     /* one "assets loaded" byte per dat subtype */
+extern u8 gShieldAssetsLoaded;       /* gDatSubtypeAssetsLoaded[0x32], shield */
+extern u8 gTrooperAssetsLoaded;       /* [0x3B], trooper */
+extern u8 gRebelPilotAssetsLoaded;       /* [0x3C], rebel pilot */
+extern u8 gCivilianAssetsLoaded;       /* [0x3D], civilian */
+extern u8 gBlackSoldierAssetsLoaded;       /* [0x50], black soldier */
+extern f32 gConstYardWalkerLightColor[3];
 
 void loadShieldPalette(void);
 int sprintf(char *, const char *, ...);
@@ -73,28 +78,28 @@ int sprintf(char *, const char *, ...);
 s32 load_dat_file_assets(void) {
     char buf[0x28];
     u32 i;
-    f32 *anim;
+    f32 *lightColor;
     char *name;
     char *prefix;
-    u8 full;
-    s32 id;
-    s32 n;
+    u8 copyMesh;
+    s32 subtype;
+    s32 shadowCraft;
     f32 phase;
 
-    anim = NULL;
+    lightColor = NULL;
     rs_memset(D_main_bss_801399F8, 1, 6);
-    rs_memset(D_main_bss_80139990, 0, 0x53);
-    rs_memset((u8 *)D_main_bss_801399E8, 0xFF, 0x10);
+    rs_memset(gDatSubtypeAssetsLoaded, 0, 0x53);
+    rs_memset((u8 *)gGroundTroopAnimSlots, 0xFF, 0x10);
     name = NULL;
-    for (i = 0; i < ((struct LdDatList *)gLevelDat.unk00)->count; i++) {
-        if (((struct LdDatList *)gLevelDat.unk00)->items[i]->header.unk03 == 0 || gGameSettings.unk23 != 0) {
-            anim = NULL;
-            id = ((struct LdDatList *)gLevelDat.unk00)->items[i]->header.subtype;
+    for (i = 0; i < ((struct LdDatList *)gLevelDat.file)->count; i++) {
+        if (((struct LdDatList *)gLevelDat.file)->items[i]->header.unk03 == 0 || gGameSettings.unk23 != 0) {
+            lightColor = NULL;
+            subtype = ((struct LdDatList *)gLevelDat.file)->items[i]->header.subtype;
             prefix = "";
-            full = 1;
-            if (D_main_bss_80139990[id] == 0) {
-                D_main_bss_80139990[id] = 1;
-                switch (id) {
+            copyMesh = 1;
+            if (gDatSubtypeAssetsLoaded[subtype] == 0) {
+                gDatSubtypeAssetsLoaded[subtype] = 1;
+                switch (subtype) {
                     case 0xC:
                         prefix = "imp_stuff/";
                         name = "tiefighter";
@@ -174,15 +179,15 @@ s32 load_dat_file_assets(void) {
                         break;
                     case 0x32:
                         prefix = "gnrc_stuff/";
-                        if (((struct LdDatList *)gLevelDat.unk00)->items[i]->unk70 != 0) {
+                        if (((struct LdDatList *)gLevelDat.file)->items[i]->useShieldH != 0) {
                             name = "shield_h";
                         } else {
                             name = "shield";
                         }
-                        full = 0;
+                        copyMesh = 0;
                         break;
                     case 0x37:
-                        load_hmt_and_hob("imp_stuff/wrld_dvfx", anim, 0, 0);
+                        load_hmt_and_hob("imp_stuff/wrld_dvfx", lightColor, 0, 0);
                         prefix = "imp_stuff/";
                         name = "wrld_dvstr";
                         break;
@@ -215,7 +220,7 @@ s32 load_dat_file_assets(void) {
                         name = "cloudcar";
                         break;
                     case 0x44:
-                        load_hmt_and_hob(isCraftAvailableByIdx(3) != 0 ? "imp_stuff/lplatformlo" : "imp_stuff/lplatform", anim, 1, 0x10000);
+                        load_hmt_and_hob(isCraftAvailableByIdx(3) != 0 ? "imp_stuff/lplatformlo" : "imp_stuff/lplatform", lightColor, 1, 0x10000);
                         continue;
                     case 0x4A:
                         prefix = "imp_stuff/";
@@ -224,7 +229,7 @@ s32 load_dat_file_assets(void) {
                     case 0x4C:
                         prefix = "gnrc_stuff/";
                         name = "powerup";
-                        full = 0;
+                        copyMesh = 0;
                         break;
                     case 0x4D:
                         prefix = "imp_stuff/";
@@ -246,7 +251,7 @@ s32 load_dat_file_assets(void) {
                             name = "atat_lo";
                         }
                         if (gCurrentLevel == LEVEL_CONST_YARD) {
-                            anim = D_main_8009FC40;
+                            lightColor = gConstYardWalkerLightColor;
                         }
                         load_model_animation("imp_stuff/atat_walk");
                         load_model_animation("imp_stuff/atat_die");
@@ -259,7 +264,7 @@ s32 load_dat_file_assets(void) {
                             name = "atst";
                         }
                         if (gCurrentLevel == LEVEL_CONST_YARD) {
-                            anim = D_main_8009FC40;
+                            lightColor = gConstYardWalkerLightColor;
                         }
                         load_model_animation("imp_stuff/atst_walk");
                         load_model_animation("imp_stuff/atst_start");
@@ -295,9 +300,9 @@ s32 load_dat_file_assets(void) {
                     case 0x31:
                         prefix = "imp_stuff/";
                         name = "train";
-                        D_main_bss_80139990[0x31] = 1;
-                        D_main_bss_80139990[0x30] = 1;
-                        D_main_bss_80139990[0x2F] = 1;
+                        gDatSubtypeAssetsLoaded[0x31] = 1;
+                        gDatSubtypeAssetsLoaded[0x30] = 1;
+                        gDatSubtypeAssetsLoaded[0x2F] = 1;
                         break;
                     case 0x33:
                         prefix = "imp_stuff/";
@@ -307,55 +312,55 @@ s32 load_dat_file_assets(void) {
                     case 0x35:
                         prefix = "reb_stuff/";
                         name = "r_train";
-                        D_main_bss_80139990[0x35] = 1;
-                        D_main_bss_80139990[0x34] = 1;
+                        gDatSubtypeAssetsLoaded[0x35] = 1;
+                        gDatSubtypeAssetsLoaded[0x34] = 1;
                         break;
                     case 0x36:
                         prefix = "reb_stuff/";
                         name = "r_tr_pil";
                         break;
                     case 0x27:
-                        D_main_bss_80139990[id] = 0;
-                        switch (((struct LdDatList *)gLevelDat.unk00)->items[i]->unk8C) {
+                        gDatSubtypeAssetsLoaded[subtype] = 0;
+                        switch (((struct LdDatList *)gLevelDat.file)->items[i]->wingmanCraft) {
                             default:
                             case 0:
                                 name = "wmxwng";
-                                n = 2;
+                                shadowCraft = 2;
                                 break;
                             case 1:
                                 name = "wmywng";
-                                n = 3;
+                                shadowCraft = 3;
                                 break;
                             case 2:
                                 name = "wmawng";
-                                n = 0;
+                                shadowCraft = 0;
                                 break;
                             case 3:
                                 name = "wmvwng";
-                                n = 1;
+                                shadowCraft = 1;
                                 break;
                             case 4:
                                 name = "wmspdr";
-                                n = 4;
+                                shadowCraft = 4;
                                 break;
                             case 5:
                                 name = "wmfalc";
-                                n = 5;
+                                shadowCraft = 5;
                                 break;
                             case 6:
                                 name = "tie";
-                                n = 7;
+                                shadowCraft = 7;
                                 break;
                             case 7:
                                 name = "t16";
-                                n = 6;
+                                shadowCraft = 6;
                                 break;
                         }
                         if (!isHobObjectLoaded(name)) {
                             sprintf(buf, "pl_crafts/%s", name);
-                            load_hmt_and_hob(buf, anim, 1, 0);
+                            load_hmt_and_hob(buf, lightColor, 1, 0);
                         }
-                        loadCraftShadowTextures(n);
+                        loadCraftShadowTextures(shadowCraft);
                         continue;
                     case 0x45:
                         break;
@@ -365,10 +370,10 @@ s32 load_dat_file_assets(void) {
                 }
                 if (name != NULL) {
                     sprintf(buf, "%s%s", prefix, name);
-                    if (full) {
-                        load_hmt_and_hob(buf, anim, 1, 0);
+                    if (copyMesh) {
+                        load_hmt_and_hob(buf, lightColor, 1, 0);
                     } else {
-                        load_hmt_and_hob(buf, anim, 0, 0);
+                        load_hmt_and_hob(buf, lightColor, 0, 0);
                     }
                 }
             }
@@ -381,64 +386,64 @@ s32 load_dat_file_assets(void) {
         case LEVEL_FEST:
         case LEVEL_SULLUST:
         case LEVEL_THYFERRA:
-            load_hmt_and_hob("gnrc_stuff/lamps", anim, 1, 0x10000);
+            load_hmt_and_hob("gnrc_stuff/lamps", lightColor, 1, 0x10000);
             break;
     }
-    name = NULL; // needed to match: keeps name live past anim, so CSE ties the loop-entry zero to name
-    if (D_main_bss_801399C2 != 0 || gCurrentLevel == LEVEL_CALAMARI) {
+    name = NULL; // needed to match: keeps name live past lightColor, so CSE ties the loop-entry zero to name
+    if (gShieldAssetsLoaded != 0 || gCurrentLevel == LEVEL_CALAMARI) {
         loadShieldPalette();
     }
-    if (D_main_bss_801399CB != 0) {
+    if (gTrooperAssetsLoaded != 0) {
         prefix = "imp_stuff/";
         if (gGameSettings.unk23 != 0) {
             sprintf(buf, "%strp_anm_run", prefix);
-            D_main_bss_801399E8[0] = loadAnimatedTextureFrames("st_run", buf);
+            gGroundTroopAnimSlots[0] = loadAnimatedTextureFrames("st_run", buf);
             sprintf(buf, "%strp_anm_sht", prefix);
-            D_main_bss_801399E8[1] = loadAnimatedTextureFrames("st_sht", buf);
+            gGroundTroopAnimSlots[1] = loadAnimatedTextureFrames("st_sht", buf);
             phase = 12.0f;
-            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[0], phase, 0);
-            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[1], phase, 0);
+            setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[0], phase, 0);
+            setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[1], phase, 0);
         } else {
             sprintf(buf, "%strp_anm_run_lo", prefix);
-            D_main_bss_801399E8[0] = loadAnimatedTextureFrames("st_run", buf);
-            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[0], 2.4f, 0);
-            D_main_bss_801399E8[1] = 0xFFFF;
+            gGroundTroopAnimSlots[0] = loadAnimatedTextureFrames("st_run", buf);
+            setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[0], 2.4f, 0);
+            gGroundTroopAnimSlots[1] = 0xFFFF;
         }
     }
-    if (D_main_bss_801399CC != 0) {
+    if (gRebelPilotAssetsLoaded != 0) {
         prefix = "reb_stuff/";
         if (gGameSettings.unk23 != 0) {
             sprintf(buf, "%sr_pilot_anm", prefix);
-            D_main_bss_801399E8[2] = loadAnimatedTextureFrames("rp_run", buf);
-            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[2], 12.0f, 0);
+            gGroundTroopAnimSlots[2] = loadAnimatedTextureFrames("rp_run", buf);
+            setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[2], 12.0f, 0);
         } else {
             sprintf(buf, "%sr_pilot_anm_lo", prefix);
-            D_main_bss_801399E8[2] = loadAnimatedTextureFrames("rp_run", buf);
-            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[2], 2.4f, 0);
+            gGroundTroopAnimSlots[2] = loadAnimatedTextureFrames("rp_run", buf);
+            setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[2], 2.4f, 0);
         }
     }
-    if (D_main_bss_801399CD != 0) {
+    if (gCivilianAssetsLoaded != 0) {
         prefix = "gnrc_stuff/";
         if (gGameSettings.unk23 != 0) {
             sprintf(buf, "%sciv_anm_run", prefix);
-            D_main_bss_801399E8[4] = loadAnimatedTextureFrames("civ_run", buf);
-            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[4], 12.0f, 0);
+            gGroundTroopAnimSlots[4] = loadAnimatedTextureFrames("civ_run", buf);
+            setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[4], 12.0f, 0);
         } else {
             sprintf(buf, "%sciv_anm_run_lo", prefix);
-            D_main_bss_801399E8[4] = loadAnimatedTextureFrames("civ_run", buf);
-            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[4], 2.4f, 0);
+            gGroundTroopAnimSlots[4] = loadAnimatedTextureFrames("civ_run", buf);
+            setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[4], 2.4f, 0);
         }
     }
-    if (D_main_bss_801399E0 != 0) {
+    if (gBlackSoldierAssetsLoaded != 0) {
         prefix = "imp_stuff/";
         if (gGameSettings.unk23 != 0) {
             sprintf(buf, "%sblk_anm_run", prefix);
-            D_main_bss_801399E8[6] = loadAnimatedTextureFrames("ibu_run", buf);
-            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[6], 12.0f, 0);
+            gGroundTroopAnimSlots[6] = loadAnimatedTextureFrames("ibu_run", buf);
+            setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[6], 12.0f, 0);
         } else {
             sprintf(buf, "%sblk_anm_run_lo", prefix);
-            D_main_bss_801399E8[6] = loadAnimatedTextureFrames("ibu_run", buf);
-            setPoolEntryPhaseAndMarkActive(D_main_bss_801399E8[6], 2.4f, 0);
+            gGroundTroopAnimSlots[6] = loadAnimatedTextureFrames("ibu_run", buf);
+            setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[6], 2.4f, 0);
         }
     }
     return 1;
@@ -505,7 +510,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(npcShieldUpdate, item, 4, 0x64);
         break;
     case 51: case 54: case 68: case 75: case 79:
-        slot = spawnNpcOfType((npc_update)func_mission_overlay_800E4070, item, 1, 0x28);
+        slot = spawnNpcOfType((npc_update)npcStaticStructureUpdate, item, 1, 0x28);
         break;
     case 62:
         slot = spawnNpcOfType(npcWaterCraftUpdate, item, 4, 0x55);
@@ -520,14 +525,14 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType((npc_update)tickCraftWithPhasedDestruction, item, 2, 0x28);
         break;
     case 74:
-        slot = spawnNpcOfType(func_main_80077AF0, item, 4, 0x64);
+        slot = spawnNpcOfType(npcPowerGeneratorUpdate, item, 4, 0x64);
         break;
     case 76:
         slot = spawnNpcOfType(npcPowerUpUpdate, item, 1, 0x64);
         break;
     case 81: case 82:
     default:
-        slot = spawnNpcOfType((npc_update)parseDatItemSubtypes1To5, item, 1, 0x28);
+        slot = spawnNpcOfType((npc_update)npcStaticPropUpdate, item, 1, 0x28);
         break;
     }
     id = slot;
@@ -581,21 +586,21 @@ u16 spawnDatStructureNpcByType(u8 *item) {
     return id;
 }
 
-s32 parseDatSpawnPositions(u8 *arg0, s32 arg1) {
-    if (gGameSettings.unk23 == 0 && arg0[3] != 0) {
+s32 getDatItemSpawnMode(u8 *item, s32 difficulty) {
+    if (gGameSettings.unk23 == 0 && item[3] != 0) {
         return 0;
     }
-    switch (*(u16 *)arg0) {
+    switch (*(u16 *)item) {
         case 0x0: case 0x14: case 0x18: case 0x4C: case 0x52:
             return 1;
         case 0xC: case 0xD: case 0xE: case 0xF: case 0x12: case 0x13: case 0x1E: case 0x1F: case 0x21: case 0x24: case 0x25: case 0x27: case 0x28: case 0x29: case 0x2A: case 0x2B: case 0x2C: case 0x2D: case 0x2E: case 0x2F: case 0x30: case 0x31: case 0x34: case 0x35: case 0x37: case 0x3B: case 0x3C: case 0x3D: case 0x3E: case 0x40: case 0x41: case 0x42: case 0x43: case 0x46: case 0x47: case 0x48: case 0x4A: case 0x4D: case 0x50:
-            return (*(s32 *)(arg0 + 0x88) != 0) ? 1 : 2;
+            return (*(s32 *)(item + 0x88) != 0) ? 1 : 2;
         case 0x33: case 0x36: case 0x44: case 0x4B: case 0x4F:
-            return (*(s32 *)(arg0 + 0x6C) != 0) ? 1 : 2;
+            return (*(s32 *)(item + 0x6C) != 0) ? 1 : 2;
         case 0x32:
-            return (*(s32 *)(arg0 + 0x6C) != 0) ? 1 : 2;
+            return (*(s32 *)(item + 0x6C) != 0) ? 1 : 2;
         case 0x19:
-            return (*(s32 *)(arg0 + 0x40) != 0) ? 1 : 2;
+            return (*(s32 *)(item + 0x40) != 0) ? 1 : 2;
         default:
             return 0;
     }

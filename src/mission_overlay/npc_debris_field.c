@@ -94,7 +94,7 @@ struct NpcDebrisContext {
     u8 audio[0x44];                       /* 0x84 */
     u8 unkC8;                             /* 0xC8 */
     u8 unkC9;                             /* 0xC9 */
-    struct DatNode dat;                   /* 0xCC */
+    struct GlowNode dat;                   /* 0xCC */
 }; // size = 0x104
 
 struct NpcDebrisSlot {

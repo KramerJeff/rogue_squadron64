@@ -15,7 +15,7 @@ struct UnkColor4b {
 };
 
 /* A level.dat item node. */
-struct DatNode {
+struct GlowNode {
     u8 unk00;
     u8 unk01;
     s16 unk02;
@@ -23,7 +23,7 @@ struct DatNode {
     u8 unk05;
     u8 unk06;
     u8 unk07;
-    struct DatNode *unk08;
+    struct GlowNode *unk08;
     void *unk0C;
     s16 unk10;
     s16 unk12;

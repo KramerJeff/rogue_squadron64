@@ -4,7 +4,7 @@
 
 Compiler: Makefile default. Final: OBJECT MATCH.
 
-- sendServiceMessageAwaitReply (69): MATCH. Uses our `struct D_80111100_type` (unk02 id, unk04 flags, unk08 reply
+- sendServiceMessageAwaitReply (69): MATCH. Uses our `struct ServiceMessage` (unk02 id, unk04 flags, unk08 reply
   queue). The send retry needs the `goto loop_send` form; a plain `while` duplicates the code.
 - registerServiceWorker (93): draft, score 1. Added `#include "main/main_heap.h"`. The size computation needs the
   two-step `t` block and the `e` temporary. The single difference is at rom 0x7950: the target `.s` has a raw

@@ -324,7 +324,7 @@ minutes.
   probably always 0 for this template. Open question, not resolved.
 - `struct AtStModel` gained `f32 *unk04` (LOD distances; `D_mission_overlay_8010A680` is now `f32[]`, +8 = `[2]`) and
   `Mat4x3 unk28`; `AtStModelHdr` gained `unk44`. `AtStParent` (= GtParent), `AtStDrawMsg`, `AtStHitMsg`, `AtStSetMsg`
-  as in the siblings. `extern struct AtStModel *D_main_bss_80138D1C` (the camera mesh; it is
+  as in the siblings. `extern struct AtStModel *gPrimaryViewCamera` (the camera mesh; it is
   `gSceneViewSlots[0].unk004`, but the target relocates against this name).
 
 ### What decided the match
@@ -334,7 +334,7 @@ minutes.
   0x68); the three message-4 vectors then get new slots at 0x98/0xA8/0xB8. Message 4 must declare the matrices before
   the vectors (vectors first: score 14). Written as a plain block in case 3 instead: score 38 (+2 insns, `&m` CSE'd into
   s0). Same rule as textured_effect_npcs: block locals are carved from freed inline chunks, inline addresses are not CSE'd.
-- **One variable for two matrices.** Message 4's camera matrix pointer (`D_main_bss_80138D1C->unk28`) and the head/chin
+- **One variable for two matrices.** Message 4's camera matrix pointer (`gPrimaryViewCamera->unk28`) and the head/chin
   part matrix are the same `f32 (*m)[3]`: the target keeps the camera pointer in s3, which only happens when it shares
   the pseudo with the part matrix that lives across calls.
 - **`mesh` reused (the npc_water_craft rule).** `ctx->unk30 = instantiateHobObjectByName(...); mesh = ctx->unk30; mesh->unk04 = ...` and
@@ -369,7 +369,7 @@ once playerAtStUpdate matches they can all become literals and the five INCLUDE_
 ### Declarations (for the orchestrator)
 - `spawnInheritedNpcVariantA` has no header prototype; its definition (main/npc_slots.c) is `u16 (s16, s32)`, but the
   caller loads `self->unk16` with `lhu` and passes a vector address, so the local prototype here is `u16 (u16, f32 *)`.
-- `sampleTerrainAtNpcPosition` has no header prototype (the local one matches main/terrain_sampling.c).
+- `raycastTerrain` has no header prototype (the local one matches main/terrain_sampling.c).
 - The local `mat3x4Multiply` prototype is now the header's `(Mat4x3, Mat4x3, Mat4x3)` (192E0.h still cannot be included
   because of this file's older `transformVec3ByMat34` prototype); the playerAtStUpdate draft only warns.
 - Added includes: object_context_pool.h, dat_file_loading.h, dat_event_triggers.h, song_slots_cues.h, dat_npc_setup.h, slot_action_dispatch.h, common_variables.h.

@@ -80,7 +80,7 @@ Timings (wall clock): briefs, sibling reports and the .s about 25 minutes; whole
   0xAC/0xB0 (to func_mission_overlay_800EFDE0), `f32 unkB4[9]` (read index-first as `(gMissionDifficulty + t->unkB4)[k]`
   for k = 0..4, plainly for 5..8), `f32 unkD8[3]` (per-difficulty cue range, index-first).
 - `AtPtSlot` (the slot record the callbacks get: ctx at +4), `AtPtParent`, `AtPtDrawMsg`, `AtPtHitMsg`, `AtPtSetMsg`
-  (same layouts as the sibling handlers), `AtPtCamera` (D_main_bss_80138D1C: view matrix at 0x28, position in row 3).
+  (same layouts as the sibling handlers), `AtPtCamera` (gPrimaryViewCamera: view matrix at 0x28, position in row 3).
 - `D_mission_overlay_8010C0C0` is an `f32` (next speech time); `resetObjectPoolListHead` stores `0.0f` and still
   matches. `D_mission_overlay_8010B160` is `f32[3]` (6, 12, 12); the mesh's unk04 points at [0] or [2] by
   gGameSettings.unk23.

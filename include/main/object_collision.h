@@ -19,15 +19,15 @@ struct SegmentSphereHit {
     f32 delta[3];               /* 0x0C */
     f32 t;                      /* 0x18 */
     f32 distance;               /* 0x1C */
-    f32 unk20;                  /* 0x20 */
+    f32 volume;                 /* 0x20 */
     struct ObjNamedNode *part;  /* 0x24 */
 };
 
-s32  collideSegmentAgainstObjectNodes(struct MeshInstance *obj, struct Struct3f *p, f32 *d,
+s32  collideSegmentAgainstObjectNodes(struct MeshInstance *obj, struct Struct3f *start, f32 *dir,
                                       struct SegmentSphereHit *out);
-s32  findSegmentObjectSphereHit(struct MeshInstance *obj, struct Struct3f *p, f32 *d,
+s32  findSegmentObjectSphereHit(struct MeshInstance *obj, struct Struct3f *start, f32 *dir,
                                 struct SegmentSphereHit *out);
-f32  projectPointOntoObjectSphereHit(struct MeshInstance *obj, struct Struct3f *p, f32 *d);
+f32  getSegmentSphereEntryT(struct MeshInstance *obj, struct Struct3f *start, f32 *dir);
 void transformMeshPartIntoWorld(struct MeshInstance *obj, f32 *out);
 
 #endif

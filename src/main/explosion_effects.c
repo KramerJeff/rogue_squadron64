@@ -69,7 +69,7 @@ struct UnkCameraObject {
     struct UnkCameraView view;
 };
 
-#define CAM_OBJ ((struct UnkCameraObject *)D_main_bss_80138D1C)
+#define CAM_OBJ ((struct UnkCameraObject *)gPrimaryViewCamera)
 extern u8 D_main_bss_80138058[];
 
 
@@ -243,7 +243,7 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                     s->mesh = (struct MeshInstance *)instantiateHobObjectByName((char *)D_main_8003CF04);
                     setMeshInstanceFlags((struct UnkMeshTree *)s->mesh, NULL, 0x09010000, 0);
                     *(struct UnkSprayMat *)s->m = *(struct UnkSprayMat *)getNpcContextField8(s->unk64);
-                    s->m[0][1] = wrapAngleToCyclicRange(s->m[0][0], s->m[0][2], D_main_bss_80138058, 0);
+                    s->m[0][1] = sampleTerrainHeightAtWorldXz(s->m[0][0], s->m[0][2], D_main_bss_80138058, 0);
                     s->m[3][0] = s->m[3][1] = s->m[3][2] = 0.0f;
                     s->unk66 = findFreeNpcSlotByKey(0xFFFF, s->unk64);
                     if (s->unk66 == 0xFFFF) {
@@ -327,7 +327,7 @@ s32 npcWaterSprayUpdate(struct D_80130BB8_type *self, u16 msg, void *arg) {
                     s->m[2][2] = 0.0f;
                     s->m[1][2] = 1.0f;
                     s->m[2][1] = 1.0f;
-                    s->m[0][1] = wrapAngleToCyclicRange(s->m[0][0], s->m[0][2], D_main_bss_80138058, 0);
+                    s->m[0][1] = sampleTerrainHeightAtWorldXz(s->m[0][0], s->m[0][2], D_main_bss_80138058, 0);
                     s->unk69 = isTerrainCellBlockedAtWorldXz(s->m[0][0], s->m[0][2], D_main_bss_80138058) != 0;
                     if (s->unk69 == 0) {
                         s->unk58 -= dt + dt;
@@ -827,7 +827,7 @@ s32 explosionEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg) 
                     s->unk68 = 5.0f;
                 }
             }
-            angle = wrapAngleToCyclicRange(s->m[0][0], s->m[0][2], D_main_bss_80138058, 0);
+            angle = sampleTerrainHeightAtWorldXz(s->m[0][0], s->m[0][2], D_main_bss_80138058, 0);
             if (s->m[0][1] > angle) {
                 v[0] = s->m[0][0];
                 v[1] = angle - 0.2f;
@@ -891,7 +891,7 @@ void triggerDistanceScaledExplosion(f32 *arg0, f32 arg1, f32 arg2, f32 arg3) {
     }
     pos[0] = arg0[0];
     pos[2] = arg0[2];
-    pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, 0);
+    pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, 0);
     tmpl.pos = pos;
     tmpl.unk10 = 0xFFFF;
     tmpl.color0 = &color0;
@@ -959,7 +959,7 @@ s32 triggerObjectDestructionEffects(f32 *arg0, f32 *arg1, u16 arg2, s32 arg3) {
     if (v == 1) {
         pos[0] = arg0[0];
         pos[2] = arg0[2];
-        pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, 0) - D_main_bss_80136FA8;
+        pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, 0) - D_main_bss_80136FA8;
         if (gCurrentLevel != 13) {
             spawnDistanceScaledDebrisBurst(pos, 0.1f, 0.4f);
             spawnMinimalRandomNpc(pos, 0.5f, (u8 *)D_main_bss_801398C0);
@@ -1257,7 +1257,7 @@ void spawnScaledOrientedEffectTriple(f32 *arg0, f32 arg1) {
 
     spawnOrientedNpc(3, arg0, 0, &color, arg1 * 0.1f, arg1 * 0.7f, arg1 * 0.7f, arg1 * 0.37f);
     spawnOrientedNpc(1, arg0, 0, &color, arg1 * 0.15f, arg1 * 1.5f, arg1 * 0.5f, arg1 * 0.7f);
-    y = wrapAngleToCyclicRange(arg0[0], arg0[2], D_main_bss_80138058, 0) - 2.0f;
+    y = sampleTerrainHeightAtWorldXz(arg0[0], arg0[2], D_main_bss_80138058, 0) - 2.0f;
     if (y < arg0[1]) {
         tmpl.pos[0] = arg0[0];
         tmpl.pos[1] = y;
@@ -1268,7 +1268,7 @@ void spawnScaledOrientedEffectTriple(f32 *arg0, f32 arg1) {
         tmpl.unk19 = 0x40;
         tmpl.unk10 = 0x300;
         tmpl.unk1C = 30.0f;
-        spawnNpcOfType(byteAnimatedDebrisNpcHandler, &tmpl, 2, 15);
+        spawnNpcOfType(terrainPointLightNpcHandler, &tmpl, 2, 15);
     }
 }
 
@@ -1439,7 +1439,7 @@ void buildNpcAnchoredCameraEffectTransform(u16 arg0, void *arg1, s32 arg2, f32 a
     Vec3f c;
     Vec3f anchor;
     Mat4x3 mtx;
-    struct UnkCameraObject *cam = D_main_bss_80138D1C;
+    struct UnkCameraObject *cam = gPrimaryViewCamera;
     f32 (*m)[3] = getNpcContextField8(arg0);
     f32 len; // needed to match: also holds the first dot product
     f32 dotB;
@@ -1635,10 +1635,10 @@ void npcPowerGeneratorHandleDestruction(void) {
         found = 0;
         more = 1;
         while (more) {
-            if ((u32)i >= gLevelDat.unk00->type2_count) {
+            if ((u32)i >= gLevelDat.file->type2_count) {
                 break;
             }
-            obj = (struct UnkGeneratorDatEntry *)gLevelDat.unk00->type2_ptrs[i];
+            obj = (struct UnkGeneratorDatEntry *)gLevelDat.file->type2_ptrs[i];
             d[0] = obj->pos[0] - cam[0];
             d[1] = obj->pos[1] - cam[1];
             d[2] = obj->pos[2] - cam[2];
@@ -1655,7 +1655,7 @@ void npcPowerGeneratorHandleDestruction(void) {
         if (found != 0) {
             color0 = D_main_8003D220;
             color1 = D_main_8003D224;
-            obj = (struct UnkGeneratorDatEntry *)gLevelDat.unk00->type2_ptrs[idx[(s16)rand() % found]];
+            obj = (struct UnkGeneratorDatEntry *)gLevelDat.file->type2_ptrs[idx[(s16)rand() % found]];
             scale = 0.2f;
             len = distanceFromCameraToPointInline(obj->pos);
             if (len > 4.0f) {
@@ -1673,7 +1673,7 @@ void npcPowerGeneratorHandleDestruction(void) {
             }
             ep[0] = obj->pos[0];
             ep[2] = obj->pos[2];
-            ep[1] = wrapAngleToCyclicRange(ep[0], ep[2], D_main_bss_80138058, 0);
+            ep[1] = sampleTerrainHeightAtWorldXz(ep[0], ep[2], D_main_bss_80138058, 0);
             tmpl.unk10 = 0xFFFF;
             tmpl.color0 = &color0;
             tmpl.color1 = &color1;
@@ -1979,7 +1979,7 @@ void spawnGatedDistanceEffectPair(u16 arg0, struct UnkTrailSource *arg1, f32 arg
             }
             pos[0] = ((f32 *)arg1)[0];
             pos[2] = ((f32 *)arg1)[2];
-            pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, 0);
+            pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, 0);
             etmpl.pos = pos;
             etmpl.unk10 = 0xFFFF;
             etmpl.color0 = &color0;
@@ -2162,7 +2162,7 @@ void forwardToNpcGeneratorSpawn(u16 arg0, s32 arg1, f32 arg2) {
     buildNpcAnchoredCameraEffectTransform(arg0, transform, arg1, arg2);
 }
 
-/* func_main_80077AF0: the power generator (level.dat item type 74). Its spinning base / main transmitter / top, eight
+/* npcPowerGeneratorUpdate: the power generator (level.dat item type 74). Its spinning base / main transmitter / top, eight
  * coils ("cb_trns1".."cb_trns8", each with its own health and child NPC "cb1".."cb8") and an energy beam
  * ("engybeam"). Destroying all eight coils sets state 1: the parts spin down, two heavy-mech effects spawn debris
  * bursts (spawnDebrisBurstFromTemplate) and the NPC is removed once both are done. */
@@ -2222,7 +2222,7 @@ struct PgCtx {
     s32 outOfRange;                          /* 0x14C */
     u8 audio[0x88];                          /* 0x150 */
     u8 audioActive;                          /* 0x1D8 */
-    struct DatNode dat;                      /* 0x1DC */
+    struct GlowNode dat;                      /* 0x1DC */
 };
 
 /* Same layout as WdHeavyTmpl_7CEA0 in main/textured_effect_npcs.c. */
@@ -2311,7 +2311,7 @@ static inline u8 pgIsAlive(struct PgCtx *ctx) {
 /* Stack layout: block locals whose address is passed to a call keep their slot for the rest of the function (the
  * "cb_trns1" name at sp+0x28); those of a block that ends normally are freed and reused by later messages, which
  * is why message 1's template and texts sit in the inner block. */
-s32 func_main_80077AF0(struct D_80130BB8_type *self, u16 msg, void *arg2) {
+s32 npcPowerGeneratorUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
     struct PgCtx *ctx = (struct PgCtx *)self->unk04;
 
     switch (msg) {

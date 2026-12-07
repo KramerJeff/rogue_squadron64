@@ -172,10 +172,10 @@ What decided the structure (first compile 224 -> 4):
 - In the sinf/cosf heading block the swap is `t = tmp.z; tmp.z = -tmp.x; tmp.x = t;`.
 - `57.295776f` (0x42652EE0), not `57.29578f` (0x42652EE1, used elsewhere in the file).
 - spawnGatedDistanceEffectPair is called with a `lhu` first argument: local prototype with `u16` (defined `s16` in
-  main/explosion_effects.c; no header declares it). D_main_bss_80138D1C is a local extern (pointer to a slot whose u16 at +4 is
+  main/explosion_effects.c; no header declares it). gPrimaryViewCamera is a local extern (pointer to a slot whose u16 at +4 is
   compared to 3). D_mission_overlay_8010BC6C/8010BC70 are f32 (the old local `extern s32` in front of
   initPlayerCraftMovementMode was removed; that function still matches with the float stores).
-Left: the 0.4f default (`a`, $f20) is scheduled before the `posX`/`posZ` argument loads of wrapAngleToCyclicRange
+Left: the 0.4f default (`a`, $f20) is scheduled before the `posX`/`posZ` argument loads of sampleTerrainHeightAtWorldXz
 instead of after them (0.7f is already after). sched1 picks it by "potential hazard"; tried: a/b order (5),
 a/b after the memset (8), thresh before the call (64), `h` split in two statements, arguments through locals,
 declaration order, an inline for the ground height, `do {} while (0)` around the call (48). One permuter run.
@@ -260,10 +260,10 @@ fake_func), OBJECT MATCH.
 
 ### tickCutsceneObject (810): MATCH
 The score-4 draft matched with one change: `a = 0.4f; b = 0.7f;` go **after** the
-`h = wrapAngleToCyclicRange(...) - arg0->posY;` call, not before it. Found from the `.sched` dump (cpp, then
+`h = sampleTerrainHeightAtWorldXz(...) - arg0->posY;` call, not before it. Found from the `.sched` dump (cpp, then
 `cc1n64 -dsLtjflgcSR`), not by trial:
 - `a` and `b` are live across later calls (`REG_N_CALLS_CROSSED > 0`), so sched1 adds no dependence that ties
-  them to their side of the `wrapAngleToCyclicRange` call. Scheduling backwards from the block end, both constant
+  them to their side of the `sampleTerrainHeightAtWorldXz` call. Scheduling backwards from the block end, both constant
   loads are ready from the first cycle and are placed just before the call only because higher-priority insns win
   every cycle until then.
 - Once there, they compete with the `$f12`/`$f14` argument loads: all have priority 1 and the same potential hazard,

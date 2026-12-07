@@ -130,7 +130,7 @@ struct DebrisState {
     u8 outOfRange;                         /* 0x44 */
     u8 destroyed;                          /* 0x45 */
     u8 visible;                            /* 0x46 */
-    struct DatNode dat;                    /* 0x48 */
+    struct GlowNode dat;                    /* 0x48 */
 };
 
 /* The projectile of message 5. */
@@ -259,10 +259,10 @@ void applyCentripetalBankingToNpcCorners(f32 *pos, struct CraftNpcCtx *ctx, stru
     g[6][2] = -basis->fwd[2] * l - side[2];
     g[8][0] = -basis->fwd[0] * l + side[0];
     g[8][2] = -basis->fwd[2] * l + side[2];
-    g[0][1] = wrapAngleToCyclicRange(pos[0] + g[0][0], pos[2] + g[0][2], D_main_bss_80138058, NULL) - pos[1];
-    g[2][1] = wrapAngleToCyclicRange(pos[0] + g[2][0], pos[2] + g[2][2], D_main_bss_80138058, NULL) - pos[1];
-    g[6][1] = wrapAngleToCyclicRange(pos[0] + g[6][0], pos[2] + g[6][2], D_main_bss_80138058, NULL) - pos[1];
-    g[8][1] = wrapAngleToCyclicRange(pos[0] + g[8][0], pos[2] + g[8][2], D_main_bss_80138058, NULL) - pos[1];
+    g[0][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[0][0], pos[2] + g[0][2], D_main_bss_80138058, NULL) - pos[1];
+    g[2][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[2][0], pos[2] + g[2][2], D_main_bss_80138058, NULL) - pos[1];
+    g[6][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[6][0], pos[2] + g[6][2], D_main_bss_80138058, NULL) - pos[1];
+    g[8][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[8][0], pos[2] + g[8][2], D_main_bss_80138058, NULL) - pos[1];
     g[1][0] = g[0][0] + (g[2][0] - g[0][0]) * 0.5f;
     g[1][2] = g[0][2] + (g[2][2] - g[0][2]) * 0.5f;
     g[3][0] = g[0][0] + (g[6][0] - g[0][0]) * 0.5f;
@@ -273,11 +273,11 @@ void applyCentripetalBankingToNpcCorners(f32 *pos, struct CraftNpcCtx *ctx, stru
     g[5][2] = g[8][2] + (g[2][2] - g[8][2]) * 0.5f;
     g[7][0] = g[8][0] + (g[6][0] - g[8][0]) * 0.5f;
     g[7][2] = g[8][2] + (g[6][2] - g[8][2]) * 0.5f;
-    g[1][1] = wrapAngleToCyclicRange(pos[0] + g[1][0], pos[2] + g[1][2], D_main_bss_80138058, NULL) - pos[1];
-    g[3][1] = wrapAngleToCyclicRange(pos[0] + g[3][0], pos[2] + g[3][2], D_main_bss_80138058, NULL) - pos[1];
-    g[4][1] = wrapAngleToCyclicRange(pos[0] + g[4][0], pos[2] + g[4][2], D_main_bss_80138058, NULL) - pos[1];
-    g[5][1] = wrapAngleToCyclicRange(pos[0] + g[5][0], pos[2] + g[5][2], D_main_bss_80138058, NULL) - pos[1];
-    g[7][1] = wrapAngleToCyclicRange(pos[0] + g[7][0], pos[2] + g[7][2], D_main_bss_80138058, NULL) - pos[1];
+    g[1][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[1][0], pos[2] + g[1][2], D_main_bss_80138058, NULL) - pos[1];
+    g[3][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[3][0], pos[2] + g[3][2], D_main_bss_80138058, NULL) - pos[1];
+    g[4][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[4][0], pos[2] + g[4][2], D_main_bss_80138058, NULL) - pos[1];
+    g[5][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[5][0], pos[2] + g[5][2], D_main_bss_80138058, NULL) - pos[1];
+    g[7][1] = sampleTerrainHeightAtWorldXz(pos[0] + g[7][0], pos[2] + g[7][2], D_main_bss_80138058, NULL) - pos[1];
 }
 
 struct CraftNpcCtx *allocateAndInitCraftNpcContext(f32 a, f32 b, u16 type) {
@@ -337,11 +337,11 @@ void advanceNpcOnCurvedPath(struct CraftNode **head, void *ref, struct BankingBa
     if (path != NULL) {
         pos[0] = path->pos[0] + path->fwd[0] * ctx->unk4 + (path->up[1] * path->fwd[2] - path->up[2] * path->fwd[1]) * ctx->unk0;
         pos[2] = path->pos[2] + path->fwd[2] * ctx->unk4 + (path->up[0] * path->fwd[1] - path->up[1] * path->fwd[0]) * ctx->unk0;
-        pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, NULL);
+        pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, NULL);
         t = (pos[1] - path->pos[1]) * ctx->unk10;
-        pos[0] += ((struct CurvedPathRefA *)D_main_bss_80136E08)->unk10 * t;
-        pos[2] += ((struct CurvedPathRefA *)D_main_bss_80136E08)->unk18 * t;
-        pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, NULL);
+        pos[0] += ((struct CurvedPathRefA *)gLevelTerrainLight0)->unk10 * t;
+        pos[2] += ((struct CurvedPathRefA *)gLevelTerrainLight0)->unk18 * t;
+        pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, NULL);
     } else {
         pos[0] = ctx->unk60;
         pos[1] = ctx->unk64;
@@ -356,11 +356,11 @@ void advanceNpcOnCurvedPath(struct CraftNode **head, void *ref, struct BankingBa
             D_main_bss_8013A520 = 0;
         }
         if (D_main_bss_8013A520 < 3) {
-            delta[0] = ((struct CurvedPathRefB *)D_main_bss_80138D1C)->pos[0] - pos[0];
-            delta[1] = ((struct CurvedPathRefB *)D_main_bss_80138D1C)->pos[1] - pos[1];
-            delta[2] = ((struct CurvedPathRefB *)D_main_bss_80138D1C)->pos[2] - pos[2];
+            delta[0] = ((struct CurvedPathRefB *)gPrimaryViewCamera)->pos[0] - pos[0];
+            delta[1] = ((struct CurvedPathRefB *)gPrimaryViewCamera)->pos[1] - pos[1];
+            delta[2] = ((struct CurvedPathRefB *)gPrimaryViewCamera)->pos[2] - pos[2];
             D_main_bss_8013A520++;
-            if (sampleTerrainAtNpcPosition(pos, delta, D_main_bss_80138058, NULL)) {
+            if (raycastTerrain(pos, delta, D_main_bss_80138058, NULL)) {
                 ctx->unk1E = -ABS(ctx->unk1E);
             } else if (ctx->unk1E <= 0) {
                 if (ctx->unk1E != 0) {
@@ -784,7 +784,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
     case 2:
         ctx->params->unk06 = 0xFFFF;
         if (ctx->destroyed == 0) {
-            parseDatItemCommon(ctx->params, ctx->params->pos);
+            insertDatItemIntoGrid(ctx->params, ctx->params->pos);
         }
         walkDatTreeAndCollectSubtypes(&ctx->dat, ctx->mesh);
         if (ctx->mesh != NULL) {
@@ -922,7 +922,7 @@ s32 updateDestructionDebrisNpc(struct D_80130BB8_type *self, u16 msg, union Dest
                         e = 3.0f;
                     }
                     transformMeshPartIntoWorld(ctx->mesh, pos.v);
-                    pos.v[1] = wrapAngleToCyclicRange(pos.v[0], pos.v[2], D_main_bss_80138058, NULL);
+                    pos.v[1] = sampleTerrainHeightAtWorldXz(pos.v[0], pos.v[2], D_main_bss_80138058, NULL);
                     k = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f) + 1.5f;
                     spawnDestructionEffectBurst(pos.v, 0xFFFF, (D_main_bss_80130B50 & 1) ? e / 1.5f : e, c * 0.8f,
                                                 c * 0.8f, k);

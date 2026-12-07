@@ -1392,3 +1392,10 @@ fields. The commit message of each wave lists its global renames.
   workers gave the same name to different symbols three times, so `merge.py`-style duplicate checks come before
   `rename_symbols.py`; renaming a shared-header field is safest by renaming it in the header and following the
   "has no member named" compile errors, which find exactly the uses of that struct.
+- **Wave 2, terrain and level data** (21 files, 6 workers). 171 globals and functions from phase 1, 28 wrong
+  function names from phase 2, and the fields of `hmp_context`, `LevelDat` (was `UnkLevelDat`),
+  `hmp_related_linked_list`, `SegmentSphereHit`, `heapBlockHeader` and `ServiceMessage`, with tags `ManifestSegment`,
+  `AssetHandle`, `AssetRequest`, `HeapFixedRegion`, `DataBlockHeader` and `GlowNode`. Finds: `grid_layer.c` is the
+  level's animated water, `grid_cell_mesh.c` is terrain vertex lighting, `sky_and_walker_effects.c` is the sky, and
+  the "cutscene actor" handler is the terrain renderer. Lesson: phase 1 of the next wave can run (read-only) while
+  this wave's workers are in phase 2; only the applies and gates have to wait for a quiet tree.

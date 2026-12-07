@@ -116,11 +116,11 @@ s32 paserJfifSOSMarker(JfifState *s);
 struct UnkJfifCellOwner;
 void allocZeroedCellRecord(struct UnkJfifCellOwner *arg0);
 
-struct D_80111100_type;
-s32 findAssetAcrossSegments(OSId, struct D_80111100_type *, s32, char *, u16);
+struct ServiceMessage;
+s32 findAssetAcrossSegments(OSId, struct ServiceMessage *, s32, char *, u16);
 s32 teardownAssetDma(OSId, void *);
 s32 get_asset_size_extra(s32, char *);
-u8 setupAssetDma(OSId, struct D_80111100_type *, void *, u32, u32, void *);
+u8 setupAssetDma(OSId, struct ServiceMessage *, void *, u32, u32, void *);
 extern s32 gDataManifestSlot;
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/jfif_handling", D_menu_overlay_800A76E0);

@@ -24,7 +24,7 @@ union UnkEffectF0 {
 };
 
 /* A camera object (main/effect_objects.c). A scene view slot points at the one its view follows
- * (SceneViewSlot.camera; D_main_bss_80138D1C is that pointer of slot 0). */
+ * (SceneViewSlot.camera; gPrimaryViewCamera is that pointer of slot 0). */
 struct CameraObject {
     /* 0x00 */ u16 flags; /* 0x10, 0x20, 0x80 tested by the player crafts */
     /* 0x02 */ u16 motionMode;
@@ -89,8 +89,8 @@ struct SceneViewCamera {
 /* One player view (scene / camera) slot, set up by initSceneViewSlots and rendered by
  * renderSceneViewSlots. The game has one (loops run i < 1; the next symbol is at 0x80138E60). Bytes
  * 0x9C-0x144 are the slot's own mesh node, which func_mission_overlay_800FA6A4 links at the head of the scene list
- * each frame. Separately declared symbols inside it: D_main_bss_80138D1C (camera), D_main_bss_80138D20 (cam.scene),
- * D_main_bss_80138D24 (cam.lights). */
+ * each frame. Separately declared symbols inside it: gPrimaryViewCamera (camera), D_main_bss_80138D20 (cam.scene),
+ * gPrimaryViewLights (cam.lights). */
 struct SceneViewSlot {
     /* 0x000 */ u8 active; /* nonzero: the slot is rendered; slot 0 holds the mode initSceneViewSlots gets */
     /* 0x001 */ u8 pad001[3];
@@ -121,7 +121,7 @@ struct SceneEffectSlot {
 extern struct ScenePlayerMtxSlot D_main_bss_8013800C[];
 extern struct CameraObject gPlayerViewCameras[][6];
 extern struct SceneEffectSlot gCrashCameras[];
-extern struct CameraObject *D_main_bss_80138D1C; /* the camera of scene view slot 0 (gSceneViewSlots[0].camera) */
+extern struct CameraObject *gPrimaryViewCamera; /* the camera of scene view slot 0 (gSceneViewSlots[0].camera) */
 extern struct SceneViewSlot *gActiveViewSlot; /* the active slot */
 
 #endif

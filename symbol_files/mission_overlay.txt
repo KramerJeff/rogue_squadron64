@@ -117,7 +117,6 @@ D_mission_overlay_800A9B60 = 0x800A9B60; // type:asciz size:0x18 segment:mission
 ////////////////////////////////// Functions ///////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////
 
-npcPowerGeneratorUpdate = 0x80077AF0; // segment:mission_overlay
 
 npcWorldDevastator = 0x8007EF1C; // segment:mission_overlay
 
@@ -1131,7 +1130,7 @@ fake_func_800DD2C4 = 0x800DD2C4; // segment:mission_overlay type:u32
 fake_func_800DFB8C = 0x800DFB8C; // segment:mission_overlay type:u32
 
 fake_func_800E406C            = 0x800E406C; // segment:mission_overlay type:u32
-func_mission_overlay_800E4070 = 0x800E4070; // segment:mission_overlay
+npcStaticStructureUpdate = 0x800E4070; // segment:mission_overlay was func_mission_overlay_800E4070
 
 fake_func_800E447C = 0x800E447C; // segment:mission_overlay type:u32
 
@@ -1322,7 +1321,7 @@ gRadarPaletteAtSt          = 0x8010A058; // type:u32 size:0x30 segment:mission_o
 D_mission_overlay_8010A090 = 0x8010A090; // type:f32           segment:mission_overlay
 D_mission_overlay_8010A120 = 0x8010A120; // type:f32 size:0x24 segment:mission_overlay
 // 9 Vec3fs
-D_mission_overlay_8010A144 = 0x8010A144; // type:f32 size:0x6C segment:mission_overlay
+craftCockpitLookLimits = 0x8010A144; // type:f32 size:0x6C segment:mission_overlay was D_mission_overlay_8010A144
 D_mission_overlay_8010A204 = 0x8010A204; // type:f32 size:0x30 segment:mission_overlay
 
 D_mission_overlay_8010A234 = 0x8010A234; // type:u32 size:0x38 segment:mission_overlay

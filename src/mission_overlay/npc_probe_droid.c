@@ -259,7 +259,7 @@ void updateProbeDroidHopState(Probe *o, f32 dt) {
             FREE_CTX(o);
             break;
         }
-        ang = wrapAngleToCyclicRange(o->pos.v[0], o->pos.v[2], D_main_bss_80138058, 0);
+        ang = sampleTerrainHeightAtWorldXz(o->pos.v[0], o->pos.v[2], D_main_bss_80138058, 0);
         if (ang < o->pos.v[1]) {
             o->deathKind = 2;
             o->pos.v[1] = ang;

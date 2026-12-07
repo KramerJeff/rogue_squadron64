@@ -876,7 +876,7 @@ anim:
         /* the table sits at a byte offset from the source */
         struct UnkType1CmdRef *tb = (struct UnkType1CmdRef *)((u8 *)p + (p->unkD8 + 0xD4));
         fired = updateNpcEffectIntensity((struct UnkEffectActor *)arg0,
-                                         ((struct UnkType1LevelDat *)gLevelDat.unk00)->cmds[tb[p->unk2C[s->unk3C].cmdIdx].idx]);
+                                         ((struct UnkType1LevelDat *)gLevelDat.file)->cmds[tb[p->unk2C[s->unk3C].cmdIdx].idx]);
         idx = s->unk3C + 1;
         s->unk3C = idx;
         if (idx < s->unk24->unk28) {
@@ -915,7 +915,7 @@ anim:
             m->pos.v[0] += w[0];
             m->pos.v[1] += w[1];
             m->pos.v[2] += w[2];
-            if (wrapAngleToCyclicRange(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, 0) < m->pos.v[1]) {
+            if (sampleTerrainHeightAtWorldXz(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, 0) < m->pos.v[1]) {
                 struct UnkSlotEvent5 msg2;
                 msg2.unk00 = 0xFFFF;
                 msg2.unk02 = 0xFFFF;
@@ -967,7 +967,7 @@ anim:
     }
     if (arg0->unk110 & 4) {
         if (!(arg0->unk110 & 0x10)) {
-            m->pos.v[1] = wrapAngleToCyclicRange(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, 0) - s->unk38 * 0.25f;
+            m->pos.v[1] = sampleTerrainHeightAtWorldXz(m->pos.v[0], m->pos.v[2], D_main_bss_80138058, 0) - s->unk38 * 0.25f;
         } else {
             f32 terr[10];
             struct UnkVec3f c;
@@ -1155,7 +1155,7 @@ void executeActorType2Effect(struct UnkType1Actor *arg0, f32 arg1) {
     ctx->pos.v[1] += ctx->vel.v[1] * arg1;
     ctx->pos.v[2] += ctx->vel.v[2] * arg1;
     if (arg0->unk110 & 4) {
-        ctx->pos.v[1] = wrapAngleToCyclicRange(ctx->pos.v[0], ctx->pos.v[2], D_main_bss_80138058, 0);
+        ctx->pos.v[1] = sampleTerrainHeightAtWorldXz(ctx->pos.v[0], ctx->pos.v[2], D_main_bss_80138058, 0);
     }
 }
 
@@ -1305,7 +1305,7 @@ void executeActorType3Effect(struct UnkType1Actor *arg0, f32 arg1) {
     ctx->pos.v[1] += ctx->vel.v[1] * arg1;
     ctx->pos.v[2] += ctx->vel.v[2] * arg1;
     if (arg0->unk110 & 4) {
-        ctx->pos.v[1] = wrapAngleToCyclicRange(ctx->pos.v[0], ctx->pos.v[2], D_main_bss_80138058, 0);
+        ctx->pos.v[1] = sampleTerrainHeightAtWorldXz(ctx->pos.v[0], ctx->pos.v[2], D_main_bss_80138058, 0);
     }
 }
 
@@ -2186,7 +2186,7 @@ void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
         }
         s->unk2C = 0.0f;
     }
-    ground = wrapAngleToCyclicRange(ctx->pos.v[0], ctx->pos.v[2], D_main_bss_80138058, 0);
+    ground = sampleTerrainHeightAtWorldXz(ctx->pos.v[0], ctx->pos.v[2], D_main_bss_80138058, 0);
     if (ground <= ctx->pos.v[1] + 0.5f) {
         s->unk0C.f[0] = ctx->pos.v[0];
         s->unk0C.f[1] = ground - 10.0f;
@@ -2266,7 +2266,7 @@ void executeActorType4Effect(struct UnkType1Actor *arg0, f32 dt) {
             turn = 1.0f;
             k = grid->scale + 0.1f;
             near = 0;
-            if (D_main_bss_80138D1C->slotIndex >= 4 || (D_main_bss_80138D1C->flags & 0x10)) {
+            if (gPrimaryViewCamera->slotIndex >= 4 || (gPrimaryViewCamera->flags & 0x10)) {
                 near = 1;
             }
             if (near) {

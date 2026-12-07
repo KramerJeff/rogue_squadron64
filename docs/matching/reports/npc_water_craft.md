@@ -79,7 +79,7 @@ instruction count) -> MATCH.
   0x3C-0x6B, radius 0x6C, scale 0x70, aim angles 0x74/0x7C, bobbing phase/speed 0x84/0x88, wake path
   (`struct CraftNpcCtx *`) 0x8C, four NPC slot ids 0x90-0x96, `s8` out-of-range counter 0x98, kind 0x99 (0 assault
   boat, 1 waveskimmer), state 0x9A (0 start, 1 alive, 2 destroyed), audio node 0xB4 (0x44 bytes), audio-active flag
-  0xF8, audio param 0xF9, wake timer 0xFC, `struct DatNode dat` 0x100 (copied from main/debris_npcs.c).
+  0xF8, audio param 0xF9, wake timer 0xFC, `struct GlowNode dat` 0x100 (copied from main/debris_npcs.c).
 - `struct CraftTmpl` (level dat item, type 0x3E/0x40): pos 0x10, rot 0x1C, scale 0x28, `u16 unk34[]`, health 0x6C,
   `struct UnkObjectiveArgs objective` 0x70, out-of-range flag 0x88, name offset 0x8C, floats 0x90-0xA4 (0xA0 goes to
   `setType1ActorField40`, 0xA4 is the bobbing amplitude), detail level 0xA8, 0xAC (fourth slot wanted), 0xB0/0xB4

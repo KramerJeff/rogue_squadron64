@@ -814,7 +814,7 @@ struct WdCtx_7CEA0 {
     union WdFrame_7CEA0 savedFrame;        /* 0x1F8 */
     struct VacuumSeg_7CEA0 seg[4];         /* 0x228 */
     f32 vacuumTimer;                       /* 0x2B8 */
-    struct DatNode dat;                    /* 0x2BC */
+    struct GlowNode dat;                    /* 0x2BC */
 }; // size = 0x2F4
 
 /* Looks up the World Devastator's "vacu0" node (the vacuum mouth: position row, then facing row). The target has
@@ -1119,22 +1119,22 @@ void updateWalkerLegStrideAndDust(struct WalkerCtx_7CEA0 *arg0) {
         fi = i;
         p[0] = base[0] + a[0] / 3.0f * fi;
         p[2] = base[2] + a[2] / 3.0f * fi;
-        p[1] = wrapAngleToCyclicRange(p[0], p[2], D_main_bss_80138058, 0);
+        p[1] = sampleTerrainHeightAtWorldXz(p[0], p[2], D_main_bss_80138058, 0);
         emitPresetSparkBurst(p);
         p[0] = base[0] + b[0] + a[0] / 3.0f * fi;
         p[2] = base[2] + b[2] + a[2] / 3.0f * fi;
-        p[1] = wrapAngleToCyclicRange(p[0], p[2], D_main_bss_80138058, 0);
+        p[1] = sampleTerrainHeightAtWorldXz(p[0], p[2], D_main_bss_80138058, 0);
         emitPresetSparkBurst(p);
     }
     for (i = 1; i < 4; i++) {
         fi = i;
         p[0] = base[0] + b[0] / 5.0f * fi;
         p[2] = base[2] + b[2] / 5.0f * fi;
-        p[1] = wrapAngleToCyclicRange(p[0], p[2], D_main_bss_80138058, 0);
+        p[1] = sampleTerrainHeightAtWorldXz(p[0], p[2], D_main_bss_80138058, 0);
         emitPresetSparkBurst(p);
         p[0] = base[0] + a[0] + b[0] / 5.0f * fi;
         p[2] = base[2] + a[2] + b[2] / 5.0f * fi;
-        p[1] = wrapAngleToCyclicRange(p[0], p[2], D_main_bss_80138058, 0);
+        p[1] = sampleTerrainHeightAtWorldXz(p[0], p[2], D_main_bss_80138058, 0);
         emitPresetSparkBurst(p);
     }
 }
@@ -1162,7 +1162,7 @@ void npcWalkerUpdate(struct WalkerCtx_7CEA0 *arg0, f32 arg1) {
     arg0->unk00[0] += arg0->unk24[0] * arg1;
     arg0->unk00[1] += arg0->unk24[1] * arg1;
     arg0->unk00[2] += arg0->unk24[2] * arg1;
-    g = wrapAngleToCyclicRange(arg0->unk00[0], arg0->unk00[2], D_main_bss_80138058, 0);
+    g = sampleTerrainHeightAtWorldXz(arg0->unk00[0], arg0->unk00[2], D_main_bss_80138058, 0);
     if (g <= arg0->unk00[1]) {
         arg0->unk00[1] = g;
         arg0->unk1B2 = 3;
@@ -1367,7 +1367,7 @@ void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *arg0) {
         computeAttachPointTransform(arg0->unk30, name, 0, (u8 *)&tex, 0, 0);
         pos[0] = tex.pos[0] + tex.unk0C[0] * 6.0f;
         pos[2] = tex.pos[2] + tex.unk0C[2] * 6.0f;
-        pos[1] = wrapAngleToCyclicRange(pos[0], pos[2], D_main_bss_80138058, 0);
+        pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, 0);
 
         arg0->seg[0].pos = *(Vec3s_7CEA0 *)tex.pos;
         arg0->seg[0].vel[0] = 0.0f;
@@ -2613,7 +2613,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *arg0, u16 arg1, void *arg2) {
             quatFromAxisAngle(q, s->tex.rot, s->unk48);
             rotateVec3ByQuat(q, s->tex.unk0C, s->tex.unk0C);
             if (s->unk99 == 0) {
-                s->unk38[1] = (wrapAngleToCyclicRange(s->tex.pos[0], s->tex.pos[2], D_main_bss_80138058, 0) -
+                s->unk38[1] = (sampleTerrainHeightAtWorldXz(s->tex.pos[0], s->tex.pos[2], D_main_bss_80138058, 0) -
                                s->tex.pos[1] + 0.7f) / s->unk34;
                 if (gCinematicActive != 0) {
                     s->unk38[1] *= sinf(D_main_bss_80130BA4 * 3.0f) * 0.3f + 2.5f;

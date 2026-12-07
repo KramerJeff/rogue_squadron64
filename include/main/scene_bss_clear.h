@@ -3,7 +3,7 @@
 
 #include "PR/ultratypes.h"
 
-void clearSceneBssRegion(u8);
-void clearDeferredClearRequest(void);
+void addOverlayGapToHeap(u8);
+void releaseOverlayGapHeap(void);
 
 #endif

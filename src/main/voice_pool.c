@@ -368,7 +368,7 @@ f32 getVoicePlaybackProgressByKey(s32 key, f32 *out) {
     return 0.0f;
 }
 
-u8 *getAssetRamAddress(s32);
+u8 *getAssetRomAddress(s32);
 
 s32 loadSpeechFile(s32 file, OSId id) {
     s32 *header;
@@ -378,7 +378,7 @@ s32 loadSpeechFile(s32 file, OSId id) {
             rs_free(speechSampleOffsets);
         }
         if ((file & 0xF0000000) != 0x80000000) {
-            speechFile = getAssetRamAddress(file);
+            speechFile = getAssetRomAddress(file);
             header = rs_malloc(4, 8);
             if (header != NULL) {
                 setupAssetDma(id, NULL, (void *)file, 0, 4, header);

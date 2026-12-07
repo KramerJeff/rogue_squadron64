@@ -386,7 +386,7 @@ s32 audioCueDispatcherNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
                 tmpl.unk19 = D_main_8009ECF0[s->kind] + 0x10;
                 tmpl.unk1C = 60.0f;
                 tmpl.unk10 = 0x100;
-                s->trail = spawnNpcOfType(byteAnimatedDebrisNpcHandler, &tmpl, 2, self->unk19 + 10);
+                s->trail = spawnNpcOfType(terrainPointLightNpcHandler, &tmpl, 2, self->unk19 + 10);
             }
         } else {
             s->trail = 0xFFFF;
@@ -503,7 +503,7 @@ s32 audioCueDispatcherNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
             }
         }
         if (!(s->kind & 0x80)) {
-            if (wrapAngleToCyclicRange(s->frame.r.pos.x, s->frame.r.pos.z, D_main_bss_80138058, 0) <=
+            if (sampleTerrainHeightAtWorldXz(s->frame.r.pos.x, s->frame.r.pos.z, D_main_bss_80138058, 0) <=
                 s->frame.r.pos.y) {
             boom:
                 explode = 1;
@@ -892,7 +892,7 @@ s32 sprayEffectEmitterNpcHandler(struct D_80130BB8_type *self, u16 msgId, void *
             slotDispatcherIter(found, 5, &hmsg);
             s->done = 1;
         } else {
-            f32 h = wrapAngleToCyclicRange(s->pos.x, s->pos.z, D_main_bss_80138058, 0);
+            f32 h = sampleTerrainHeightAtWorldXz(s->pos.x, s->pos.z, D_main_bss_80138058, 0);
 
             if (!(h <= s->pos.y)) {
                 break;
@@ -1218,7 +1218,7 @@ void spawnByteAnimDebrisDefault(f32 *arg0) {
     tmpl.unk18 = 0;
     tmpl.unk10 = 0x300;
     tmpl.unk1C = 20.0f;
-    spawnNpcOfType(byteAnimatedDebrisNpcHandler, &tmpl, 2, 15);
+    spawnNpcOfType(terrainPointLightNpcHandler, &tmpl, 2, 15);
 }
 
 void spawnByteAnimDebrisWithParam(f32 *arg0, u8 arg1) {
@@ -1233,7 +1233,7 @@ void spawnByteAnimDebrisWithParam(f32 *arg0, u8 arg1) {
     tmpl.unk0C = 6.0f;
     tmpl.unk10 = 0x300;
     tmpl.unk1C = 20.0f;
-    spawnNpcOfType(byteAnimatedDebrisNpcHandler, &tmpl, 2, 15);
+    spawnNpcOfType(terrainPointLightNpcHandler, &tmpl, 2, 15);
 }
 
 void loadTieBomberSprite(void) {

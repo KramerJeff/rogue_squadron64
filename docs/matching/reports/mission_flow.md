@@ -20,7 +20,7 @@ tickMissionTransitionAndTeardown (132), choosePlayerCraftAssets (201), func_miss
 - View structs: `D_main_bss_80138268_view` (stride 0x5D0: unk0 u16, unk2 u16, unk74 ptr), `D_main_bss_80138D18_view`
   (stride 0x144 camera node, with fields 0x0 active, 0x4, 0x8 list head, 0x10/0x14, 0x64-0x78, 0x9C list node, 0xA4-0xB0,
   0xB8 frame, 0xE8-0x108), `CamListNode`, `D_main_bss_80138D20_view` (unk14 s32, unk20 f32), `D_main_bss_80136DC0_view`
-  (f32 at 0x20/0x24/0x2C/0x30), `Vec3Copy` (3-word struct copy into D_main_bss_801375F8), `TimeSnapshot` (0x28 bytes,
+  (f32 at 0x20/0x24/0x2C/0x30), `Vec3Copy` (3-word struct copy into gCameraItemReferencePos), `TimeSnapshot` (0x28 bytes,
   f32 at 0x1C/0x20), `CamDispatchArgs` (6 ptrs + 12 floats + ptr, passed to slotDispatcherIter mode 4), and
   `MissionTickEntry` (D_mission_overlay_8010B350: {u8 id; s32 (*fn)(u8, f32);}, terminated by id 0xFF).
 - Externs: D_main_bss_80137DBC as `struct inner_player_struct` (= gPlayers[0].inner, but the asm uses this separate symbol),

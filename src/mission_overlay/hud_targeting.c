@@ -339,7 +339,7 @@ s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct MeshI
         delta.v[0] = next.v[0] - pos.v[0];
         delta.v[1] = next.v[1] - pos.v[1];
         delta.v[2] = next.v[2] - pos.v[2];
-        if (!sampleTerrainAtNpcPosition(pos.v, delta.v, D_main_bss_80138058, &hit)) {
+        if (!raycastTerrain(pos.v, delta.v, D_main_bss_80138058, &hit)) {
             t += 0.1f;
             pos = next;
         } else {

@@ -121,8 +121,8 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
             gBootConfig.unk2C.unk08 = x << 11;
         }
         runVideoFrameTick(&gBootConfig.unk10, &gBootConfig.unk2C, &gBootConfig.unk1C);
-        clearSceneBssRegion(1);
-        gDataManifestSlot = findManifestEntryByName("data");
+        addOverlayGapToHeap(1);
+        gDataManifestSlot = loadDataBlockManifest("data");
         loadSndFiles();
         loadGameOrFrontTxtFile("front_TXT");
         registerSaveService(6);
@@ -229,7 +229,7 @@ void menuOverlayInit(struct GameSettings *arg0, u8 arg1, s32 arg2) {
         freeTxtFile();
         freeManifestSegmentAssets(gDataManifestSlot);
         stopSaveServiceWorker();
-        clearDeferredClearRequest();
+        releaseOverlayGapHeap();
     } while ((u32)(D_menu_overlay_800CFF50 - 11) >= 2);
     arg0->secondaryWeapon = getSecondaryWeaponForLevelAndCraft(arg0->currentLevel, arg0->vehicleId, 0);
     zmemcpy((u8 *)&gBootConfig, D_menu_overlay_800CFF60, 0x50);

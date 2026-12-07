@@ -17,7 +17,7 @@ orientedNpcHandler (278), dispatchDatSubtypeByRandomIndex (392).
 - npcDebris1Update, score 16: everything matches except (a) in the msg-3 bounce code the zero constant and `speed` get
   $f4/$f6 swapped, and (b) in msg 1 the `fwd.x` load is scheduled after the `fwd.z = 0` store (the target loads it before).
   Tried declaration order, block-scope locals, reusing `f`/`e` and `0.0f < d2`. Notes: the ground-info struct passed to
-  wrapAngleToCyclicRange must be 0x28 bytes (normal at +0xC) to get the 0x80 frame. The bounce threshold literal is
+  sampleTerrainHeightAtWorldXz must be 0x28 bytes (normal at +0xC) to get the 0x80 frame. The bounce threshold literal is
   0x3D23D70B, which is `0.2f * 0.2f` and not `0.04f`. `if (s->unk58 < 0 || !(rand() & 3)) {...} else mesh = ...` gives the
   right block layout and keeps 0.5f in $f22.
 
@@ -38,7 +38,7 @@ orientedNpcHandler (278), dispatchDatSubtypeByRandomIndex (392).
   avoid conflicts between uses.
 
 ## Local structs added (all in debris_npcs.c)
-DatNode (0x38: branch nodes use +0x08 as a child array, leaves use +0x08/+0x0C as a list link, plus +0x10..0x14 s16 offsets,
+GlowNode (0x38: branch nodes use +0x08 as a child array, leaves use +0x08/+0x0C as a list link, plus +0x10..0x14 s16 offsets,
 +0x24 f32 angle, +0x34 RGBA), DatLink, UnkDatCamera (+0x18 pos, +0x24 dir, +0x48 list owner), UnkBurstVariantTemplate
 (copied from explosion_effects.c with unk64 as `void *` and unk7C as u16), UnkMultiEventTemplate (0x1C), UnkOrientFrame and UnkVec3,
 UnkOrientedNpcState (0x54) and UnkOrientedNpcArgs, UnkSfxRoot / UnkSfxQuad (D_main_8013A670 render state and 7 quads),
@@ -120,12 +120,12 @@ into the draw list unless it is the player's own trail in a cockpit/first-person
 - `struct UnkSfxRoot` (0x224) and `struct UnkSfxQuad` (0x34) moved above the handler. Quad 0x0C-0x12 are four `u16`
   vertex indices (was `pad0C[8]`) and `col` is `struct UnkColor4b col[4]` (loadSfxAsset now writes `.r/.g/.b/.a`;
   still matches). Root 0x00/0x04 are the draw-list links (`struct UnkSfxRoot *`), 0x70 the vertex buffer (`void *`).
-- `struct UnkColor4b` is now a top-level struct (it was defined inside `struct DatNode`; the permuter's parser
+- `struct UnkColor4b` is now a top-level struct (it was defined inside `struct GlowNode`; the permuter's parser
   could not see it there).
 - `struct UnkMultiEventTemplate`: 0x10 is `struct MeVec3 *` (offset) and 0x14 `struct UnkColor4b *` (colour or
   colour array if 0x19); the two spawn wrappers cast their s32 parameters (the header types them s32).
 - `union MeFrame` (Mat4x3 / 4 rows) for the npc frame from getNpcContextField8 and the local scratch matrix,
-  `struct MeVtx`, `struct MeCamera` (D_main_bss_80138D1C: mode u16 0x04, position 0x4C), `MeDrawMsg/MeDrawList`.
+  `struct MeVtx`, `struct MeCamera` (gPrimaryViewCamera: mode u16 0x04, position 0x4C), `MeDrawMsg/MeDrawList`.
 
 ### What decided it
 - **Loop forms.** msg 1 colour loop: pointer `q` + `for (i = 0; i < 7; i++)` (count up); msg 3 alpha loop and the

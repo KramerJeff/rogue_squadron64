@@ -180,7 +180,7 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
                     struct D_mission_overlay_8010B6E0_type *cur = &gTowCableSegments[idx];
                     cur->unk00[1] += cur->unk0C * dt;
                     cur->unk0C += dt * 0.22f;
-                    w = wrapAngleToCyclicRange(cur->unk00[0], cur->unk00[2], D_main_bss_80138058, 0);
+                    w = sampleTerrainHeightAtWorldXz(cur->unk00[0], cur->unk00[2], D_main_bss_80138058, 0);
                     if (w < cur->unk00[1]) {
                         gTowCableSegments[idx].unk00[1] = w;
                         gTowCableSegments[idx].unkF5 = 1;
@@ -191,7 +191,7 @@ void updateCinematicCameraStateMachine(f32 *arg0, Mat4x3 *arg1, f32 dt) {
         }
         st->unk44[1] += *(f32 *)&st->unk4C * dt;
         *(f32 *)&st->unk4C += dt * 0.22f;
-        w = wrapAngleToCyclicRange(st->unk44[0], st->unk44[2], D_main_bss_80138058, 0);
+        w = sampleTerrainHeightAtWorldXz(st->unk44[0], st->unk44[2], D_main_bss_80138058, 0);
         if (w < st->unk44[1]) {
             st->unk44[1] = w;
         }

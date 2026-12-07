@@ -26,7 +26,7 @@ The whole .rodata of this file is still in separate asm segments (`asm/data/main
 - `applyCentripetalBankingToNpcCorners` is called with 5 args (two extra f32 0.5f in a3 and on the stack), so the prototype is `(f32 *, struct CraftNpcCtx *, struct BankingBasis *, f32, f32)`.
 
 ## Local types added in the file
-CraftShadowQuad (0x28: tex at 0x8, u/v shorts, alpha at 0x27), CraftNpcCtx (0x1E4: grid[9][3] at 0x178, bitfield/union flags at 0x78, quads[4] at 0xD8, mtx at 0x3C overlapping unk60..68, so it is accessed by a cast), SplineWalkerState/Args, StubMarkerState/Args, CurvePathParams, BankingBasis (pos/fwd/up), CraftNode, CraftPrimList, CurvedPathRefA/B (D_main_bss_80136E08 / 80138D1C), DebrisMesh/Obj/Params/State. Externs for the 3D560/3D5D0 strings as `extern char[]`.
+CraftShadowQuad (0x28: tex at 0x8, u/v shorts, alpha at 0x27), CraftNpcCtx (0x1E4: grid[9][3] at 0x178, bitfield/union flags at 0x78, quads[4] at 0xD8, mtx at 0x3C overlapping unk60..68, so it is accessed by a cast), SplineWalkerState/Args, StubMarkerState/Args, CurvePathParams, BankingBasis (pos/fwd/up), CraftNode, CraftPrimList, CurvedPathRefA/B (gLevelTerrainLight0 / 80138D1C), DebrisMesh/Obj/Params/State. Externs for the 3D560/3D5D0 strings as `extern char[]`.
 
 ## To unblock
 Migrate main/3D560 + main/3D5D0 rodata into craft_npc_spawning.c (remove those yaml rodata segments, or give them to this file). The 6 rodata-blocked drafts should then match as written (allocateAndInit still has the 1-insn scheduling issue). Literal order in each draft follows the rodata order.
@@ -64,7 +64,7 @@ register swap about 30 minutes (one `-dg -dl` RTL dump to read the allocation pr
   position, forward, up, velocity), mesh 0x30 (now `struct MeshInstance *`, so the old
   `DebrisMesh`/`DebrisMeshObj` views are gone: attachDebrisModelVariant reads `object_entry->afloat` and
   `meshdef0[0].mtx` and still matches), params 0x34, radius 0x38, four NPC slot ids 0x3C-0x42, `u8` out-of-range
-  counter 0x44, destroyed flag 0x45, visible flag 0x46, `struct DatNode dat` 0x48 (copied from main/debris_npcs.c).
+  counter 0x44, destroyed flag 0x45, visible flag 0x46, `struct GlowNode dat` 0x48 (copied from main/debris_npcs.c).
 - `struct DebrisParams` (dat item spawned from main/dat_npc_setup.c): `u16 unk06` (set to 0xFFFF on teardown), pos 0x10,
   rot, scale, name 0x5C, the turret-style union at 0x6C of `s32 health[4]` (per difficulty) and the
   `struct UnkObjectiveArgs` at 0x70, detail level 0x88, fourth-slot flag 0x8C, variant 0x90 (passed as `u8`, which

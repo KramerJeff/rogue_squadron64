@@ -1,3 +1,8 @@
+// Per-level settings: gLevelConfigTable holds one LevelConfig (include/main/level_config.h) per level, with the
+// craft availability flags, three gBootConfig display values, the level mesh flags and the sky and horizon setup.
+// Entry points: applyLevelScreenAndCameraSettings (fills gBootConfig for the current level), isCraftAvailableByIdx,
+// the getLevel*/copyLevelConfig* accessors read by the terrain and sky code, getLevelExpansionMemoryBudget and
+// getLevelTimeLimit.
 #include "common.h"
 #include "main/bss_80130B10.h"
 #include "game_config.h"
@@ -10,7 +15,7 @@
 #include "main/level_config.h"
 
 
-struct D_main_800A05D0_type D_main_800A05D0[] = {
+struct LevelConfig gLevelConfigTable[] = {
     {0x00000000,
     0x01D6,
     0x0226,
@@ -352,10 +357,10 @@ struct D_main_800A05D0_type D_main_800A05D0[] = {
 // They are hand-written assembly (the hasm segment main/6B8B0_hasm in roguesquadron.yaml).
 
 void applyLevelScreenAndCameraSettings(void) {
-    struct D_main_800A05D0_type *level;
+    struct LevelConfig *level;
 
-    gBootConfig.unk2C.unk04 = D_main_800A05D0[gGameSettings.currentLevel].unk04 << 10;
-    level = &D_main_800A05D0[gGameSettings.currentLevel]; // the entry pointer after the first store gives the target's register use
+    gBootConfig.unk2C.unk04 = gLevelConfigTable[gGameSettings.currentLevel].unk04 << 10;
+    level = &gLevelConfigTable[gGameSettings.currentLevel]; // the entry pointer after the first store gives the target's register use
     gBootConfig.unk2C.unk0C = level->unk06 << 10;
     gBootConfig.unk2C.unk08 = level->unk08 << 10;
     gBootConfig.unk2C.unk18 = 0;
@@ -399,42 +404,42 @@ s32 isCraftAvailableByIdx(s32 craftId) {
     switch (craftId) {
     case CRAFT_XWING:
         if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
-            return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_XWING);
+            return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_XWING);
         }
         return 0;
     case CRAFT_YWING:
         if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
-            return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_YWING);
+            return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_YWING);
         }
         return 1;
     case CRAFT_AWING:
         if (gGameSettings.unk23 == 0) {
-            return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_AWING);
+            return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_AWING);
         }
         return 1;
     case CRAFT_FALCON:
         if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
-            return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_FALCON);
+            return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_FALCON);
         }
         return 1;
     case CRAFT_TIEINTER:
         if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
-            return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_TIEINTER);
+            return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_TIEINTER);
         }
         return 0;
     case CRAFT_T16:
         if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
-            return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_T16);
+            return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_T16);
         }
         return 0;
     case CRAFT_VWING:
         if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
-            return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_VWING);
+            return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_VWING);
         }
         return 0;
     case CRAFT_SNOWSPEEDER:
         if ((gGameSettings.unk23 == 0) && (gCinematicActive == 0)) {
-            return D_main_800A05D0[gGameSettings.currentLevel].craftAvailabiltyFlags & CRAFT_FLAG(CRAFT_SNOWSPEEDER);
+            return gLevelConfigTable[gGameSettings.currentLevel].craftAvailabilityFlags & CRAFT_FLAG(CRAFT_SNOWSPEEDER);
         }
         return 0;
     default:
@@ -450,7 +455,7 @@ u16 getBootConfigField14(void) {
     return *(u16 *)((u8 *)&gBootConfig + 0x14);
 }
 
-s32 getLevelCutsceneActorCallbackPrimary(void) {
+s32 getLevelMeshFlagsPrimary(void) {
     if ((gGameSettings.unlockAndSettingsFlags[1] & 1) &&
         ((gGameSettings.currentLevel == LEVEL_SULLUST) ||
          (gGameSettings.currentLevel == LEVEL_CONST_YARD) ||
@@ -459,10 +464,10 @@ s32 getLevelCutsceneActorCallbackPrimary(void) {
     ) {
         return 0;
     }
-    return D_main_800A05D0[gGameSettings.currentLevel].unk0C;
+    return gLevelConfigTable[gGameSettings.currentLevel].meshFlags;
 }
 
-s32 getLevelCutsceneActorCallbackSecondary(void) {
+s32 getLevelMeshFlagsSecondary(void) {
     if ((gGameSettings.unlockAndSettingsFlags[1] & 1) &&
         ((gGameSettings.currentLevel == LEVEL_SULLUST) ||
          (gGameSettings.currentLevel == LEVEL_CONST_YARD)
@@ -470,37 +475,37 @@ s32 getLevelCutsceneActorCallbackSecondary(void) {
     ) {
         return 0;
     }
-    return D_main_800A05D0[gGameSettings.currentLevel].unk0C;
+    return gLevelConfigTable[gGameSettings.currentLevel].meshFlags;
 }
 
-s32 getLevelConfigWordA(void) {
-    return D_main_800A05D0[gGameSettings.currentLevel].unk14;
+s32 getLevelSkySectorMeshFlags(void) {
+    return gLevelConfigTable[gGameSettings.currentLevel].skySectorMeshFlags;
 }
 
-s32 getLevelConfigWordB(void) {
-    return D_main_800A05D0[gGameSettings.currentLevel].unk18;
+s32 getLevelHorizonMeshFlags(void) {
+    return gLevelConfigTable[gGameSettings.currentLevel].horizonMeshFlags;
 }
 
-f32 getLevelConfigFloatA(void) {
-    return D_main_800A05D0[gGameSettings.currentLevel].unk1C;
+f32 getLevelSkyHorizonY(void) {
+    return gLevelConfigTable[gGameSettings.currentLevel].skyHorizonY;
 }
 
-f32 getLevelConfigFloatB(void) {
-    return D_main_800A05D0[gGameSettings.currentLevel].unk20;
+f32 getLevelSkyPitchDivisor(void) {
+    return gLevelConfigTable[gGameSettings.currentLevel].skyPitchDivisor;
 }
 
-void copyLevelConfigColorTriple(u8 *arg0) {
-    arg0[0] = D_main_800A05D0[gGameSettings.currentLevel].unk28.r;
-    arg0[1] = D_main_800A05D0[gGameSettings.currentLevel].unk28.g;
-    arg0[2] = D_main_800A05D0[gGameSettings.currentLevel].unk28.b;
+void copyLevelClearColor(u8 *out) {
+    out[0] = gLevelConfigTable[gGameSettings.currentLevel].clearColor.r;
+    out[1] = gLevelConfigTable[gGameSettings.currentLevel].clearColor.g;
+    out[2] = gLevelConfigTable[gGameSettings.currentLevel].clearColor.b;
 }
 
-void copyLevelConfigPackedWord(struct rgba *arg0) {
-    *arg0 = D_main_800A05D0[gGameSettings.currentLevel].unk24;
+void copyLevelHorizonColor(struct rgba *out) {
+    *out = gLevelConfigTable[gGameSettings.currentLevel].horizonColor;
 }
 
-s16 getLevelConfigHalfword(void) {
-    return D_main_800A05D0[gGameSettings.currentLevel].unk2C;
+s16 getLevelHorizonBandHeight(void) {
+    return gLevelConfigTable[gGameSettings.currentLevel].horizonBandHeight;
 }
 
 s32 getLevelExpansionMemoryBudget(void) {

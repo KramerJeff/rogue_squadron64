@@ -252,7 +252,7 @@ Score history: first compiling draft 304 (1170 insns: callees without prototypes
   0x104 (dead vortex), 0x10C (shield parts), 0x114, 0x11C (heavy-mech effect per part), out-of-range counter 0x124,
   two 0x44 audio nodes 0x128/0x16C with flags 0x1B0/0x1B1, state `s16` 0x1B2 (0 start, 1 active, 2 walking, 3
   falling, 4 explode), emitter count `s16` 0x1B4 + `u16[0x20]` 0x1B6, shield generator slot 0x1F6, saved frame
-  0x1F8, `VacuumSeg_7CEA0 seg[4]` 0x228, vacuum timer 0x2B8, `struct DatNode` 0x2BC. The other functions of the
+  0x1F8, `VacuumSeg_7CEA0 seg[4]` 0x228, vacuum timer 0x2B8, `struct GlowNode` 0x2BC. The other functions of the
   file still view this object through their own partial structs; calls pass `(void *)ctx`.
 - `WdTemplate_7CEA0` (dat item): pos/rot/scale 0x10/0x1C/0x28, `u16 unk34[]`, objective 0x70 (death), 0x88
   out-of-range flag, name offset 0x8C, actor floats 0x90-0xA0, sway amplitude 0xA4, detail 0xB4, 0xB8, objective2
@@ -261,7 +261,7 @@ Score history: first compiling draft 304 (1170 insns: callees without prototypes
   src+0x24, "f_?<n>"), `WdSetMsg_7CEA0` (9; union of the float for kind 1 and sender/sub-kind for kind 15),
   `WdPartDoneMsg_7CEA0` (15), `WdEvent_7CEA0` (sent with message 9), `WdHeavyTmpl_7CEA0` (same layout as
   AtStHeavyMechTmpl in npc_at_st), `WdObj_7CEA0` (only the byte at 0x112).
-- `UnkObjectiveArgs` and `DatNode` copied from npc_actor_helpers / debris_npcs as the siblings do. `VacuumSeg_7CEA0` moved above
+- `UnkObjectiveArgs` and `GlowNode` copied from npc_actor_helpers / debris_npcs as the siblings do. `VacuumSeg_7CEA0` moved above
   them (unchanged).
 - Added includes `mission_overlay/scripted_actor_effects.h`, `mission_overlay/dat_event_triggers.h`, `main/craft_npc_spawning.h`; local prototypes for
   setFrameFromEulerAngles (matrix_frame_math.h clashes with this file's local mat34 prototypes), setPlayerSlotPositionVec3,

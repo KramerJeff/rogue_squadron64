@@ -887,14 +887,14 @@ s32 npcAtStUpdate(struct D_80130BB8_type *self, u16 msg, void *arg2) {
                 pos[0] = ctx->frame.m[0][0] - ctx->frame.m[1][0] * ctx->unk54 * 0.3f;
                 pos[1] = ctx->frame.m[0][1] - ctx->unk54 * 2.6f;
                 pos[2] = ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->unk54 * 0.3f;
-                m = ((struct AtStModel *)D_main_bss_80138D1C)->unk28; /* same variable as the part matrices below (keeps it in s3) */
+                m = ((struct AtStModel *)gPrimaryViewCamera)->unk28; /* same variable as the part matrices below (keeps it in s3) */
                 cam[0] = m[3][0];
                 cam[1] = m[3][1];
                 cam[2] = m[3][2];
                 d[0] = pos[0] - cam[0];
                 d[1] = pos[1] - cam[1];
                 d[2] = pos[2] - cam[2];
-                if (sampleTerrainAtNpcPosition(cam, d, D_main_bss_80138058, NULL) == 0) {
+                if (raycastTerrain(cam, d, D_main_bss_80138058, NULL) == 0) {
                     applyModelAnimSlotToNodes(ctx->unk8C);
                 }
                 m = ctx->unk3C->mtx;
@@ -1183,7 +1183,7 @@ u8 advancePlayerAtStLocomotion(struct AtStPlayer *arg0, f32 dt) {
         u = -arg0->vel[2];
         pos.z = arg0->pos.z + u;
     }
-    if (wrapAngleToCyclicRange(pos.x, pos.z, D_main_bss_80138058, 0) < 0.8f) {
+    if (sampleTerrainHeightAtWorldXz(pos.x, pos.z, D_main_bss_80138058, 0) < 0.8f) {
         return 1;
     }
     pos = arg0->pos;
@@ -1378,7 +1378,7 @@ void updatePlayerAtStBehavior(struct AtStPlayer *arg0, f32 dt) {
     arg0->unk24[2] = arg0->vel[2] * arg0->unk60 * 0.1f;
     arg0->pos.x += arg0->unk24[0] * dt;
     arg0->pos.z += arg0->unk24[2] * dt;
-    arg0->pos.y = wrapAngleToCyclicRange(arg0->pos.x, arg0->pos.z, D_main_bss_80138058, 0);
+    arg0->pos.y = sampleTerrainHeightAtWorldXz(arg0->pos.x, arg0->pos.z, D_main_bss_80138058, 0);
     if (arg0->unk58 != 0.0f) {
         arg0->unk58 -= dt;
         if (arg0->unk58 < 0.0f) {

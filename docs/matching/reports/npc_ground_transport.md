@@ -73,10 +73,10 @@ Structs (all local to the file; the eight earlier functions were moved onto them
 - `struct NpcTmpl` is the full dat item (type 0x2B/0x2D/0x2E; pos/rot/scale, `u16 unk34[]`, health 0x6C, objective
   0x70, out-of-range flag 0x88, name offset 0x8C, floats 0x90-0xA4 (0xA4 bobbing amplitude), detail 0xA8, 0xAC, 0xB0,
   0xB4), same layout as the water craft's `CraftTmpl`.
-- `struct NpcObjState` (object +0x1A8) gained `struct DatNode dat` at 0x48: this handler keeps its dat tree in the
+- `struct NpcObjState` (object +0x1A8) gained `struct GlowNode dat` at 0x48: this handler keeps its dat tree in the
   object state, not in the context. `struct NpcBobDef` (D_8010AA04) gained the two material-name pairs at 0x00/0x08.
 - New: `struct NpcPathDef` (D_mission_overlay_8010A970, stride 0x1C, same as npc_water_craft's CraftPathDef), `NpcDrawMsg`,
-  `NpcHitMsg`, `NpcSetMsg`, local copies of `UnkObjectiveArgs`, `DatNode`, `CraftNpcCtx`, `BankingBasis`.
+  `NpcHitMsg`, `NpcSetMsg`, local copies of `UnkObjectiveArgs`, `GlowNode`, `CraftNpcCtx`, `BankingBasis`.
 - `func_mission_overlay_800DE4EC` now takes `(actor, f32 dt)`: the handler passes dt in a1; dt is unused and the
   function still matches. `D_mission_overlay_8010C0A0` is `f32` (the handler loads/stores it with lwc1/swc1;
   resetCraftSubsystemGlobal's `= 0.0f` is still `sw zero`).

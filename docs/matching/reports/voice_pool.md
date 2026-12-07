@@ -46,7 +46,7 @@ allocAndConfigureNewVoice (136), serviceStreamingVoice (203).
 View structs UnkSpeechVoiceSlotView/ByteView/U32View/F32View/U16View; struct UnkVoiceStreamAlloc,
 UnkVoicePoolStream, UnkVoicePoolStreamFull, UnkVoiceStreamSvc; asm-aliases D_main_80153420_alloc/_pool/_full,
 speechSampleOffsetsU32, numSpeechSamplesU32, speechFileU32, D_speechSlotsVol, D_speechSlot18Vol;
-prototypes for setVoiceVolumePanLocked, setupAssetDma, getAssetRamAddress, startStreamedSampleVoice,
+prototypes for setVoiceVolumePanLocked, setupAssetDma, getAssetRomAddress, startStreamedSampleVoice,
 stopStreamedVoice, decodeAndFillVoiceBlock, serviceStreamingVoice(u8 *), advanceVoiceStateToPlaying,
 accumulateVoiceSampleOffset. Externs speechFile (void *), numSpeechSamples (s32), D_main_bss_8015466C/78/80 (u32),
 D_main_8003DF00 (const f32).

@@ -153,7 +153,7 @@ typed structs and the whole handler in one go about 25 minutes (compiled first t
 - `spawnInheritedNpcVariantC` has no header prototype; its definition (main/npc_slots.c, still a draft) is `u16 (s16, s32,
   s32)`, but the caller loads `self->unk16` with `lhu` and passes a name and a vector: local prototype `u16 (u16, char
   *, f32 *)`. `spawnNpcWithRandomRotation`, `spawnHeavyMechSubEffect`, `instantiateHobObjectByName`, `findMeshInstanceNodeByName`,
-  `sampleTerrainAtNpcPosition`, `setFrameFromEulerAngles`, `applyModelAnimSlotToNodes`, `mat3x4Multiply`, `zmemcpy`,
+  `raycastTerrain`, `setFrameFromEulerAngles`, `applyModelAnimSlotToNodes`, `mat3x4Multiply`, `zmemcpy`,
   `rs_free` and `seekAllModelAnimChannelsInSlotToTime` use local prototypes as in npc_at_st.c.
 - Added includes: main/bss_80139020.h, mission_overlay/object_context_pool.h, main/dat_file_loading.h, mission_overlay/dat_event_triggers.h,
   mission_overlay/scripted_actor_effects.h, main/dat_npc_setup.h, mission_overlay/slot_action_dispatch.h, main/string_utils.h.

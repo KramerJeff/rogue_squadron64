@@ -118,7 +118,7 @@ struct CraftActor {
     u8 unkF8;                   /* 0xF8: audio active */
     u8 unkF9;                   /* 0xF9 */
     f32 unkFC;                  /* 0xFC: wake timer */
-    struct DatNode dat;         /* 0x100 */
+    struct GlowNode dat;         /* 0x100 */
 }; // size = 0x138
 
 struct CraftOwner {

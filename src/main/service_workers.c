@@ -132,7 +132,7 @@ OSMesg recvServiceMessage(OSId arg0) {
     return var_s0->mesg2[0];
 }
 
-s32 sendServiceMessage(OSId arg0, OSId arg1, struct D_80111100_type *arg2, s32 arg3) {
+s32 sendServiceMessage(OSId arg0, OSId arg1, struct ServiceMessage *arg2, s32 arg3) {
     OSMesgQueue *var_a0;
     s32 var_v0;
     struct D_801128D0_type *var_a1;
@@ -208,7 +208,7 @@ s32 unregisterServiceWorker(OSId arg0) {
     return 1;
 }
 
-s32 sendServiceMessageAwaitReply(OSId from, OSId to, struct D_80111100_type *msg, s32 block) {
+s32 sendServiceMessageAwaitReply(OSId from, OSId to, struct ServiceMessage *msg, s32 block) {
     struct D_801128D0_type *dst;
     struct D_801128D0_type *src;
 
@@ -234,7 +234,7 @@ loop_send:
     }
     while (1) {
         osRecvMesg(&src->mq, src->mesg2, 1);
-        if (((struct D_80111100_type *)src->mesg2[0])->unk02 == msg->unk02) break;
+        if (((struct ServiceMessage *)src->mesg2[0])->unk02 == msg->unk02) break;
         osSendMesg(&src->mq, src->mesg2, 1);
     }
     return 1;
@@ -284,8 +284,8 @@ s32 restartServiceWorker(OSId arg0) {
     return 1;
 }
 
-u32 getServiceMessagePayload(struct D_80111100_type *arg0) {
-    return arg0->unk0C;
+u32 getServiceMessagePayload(struct ServiceMessage *arg0) {
+    return arg0->result;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/service_workers", fake_func_80007378);

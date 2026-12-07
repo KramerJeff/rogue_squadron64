@@ -7,7 +7,7 @@ One function plus the `fake_func_800EC10C` padding. Compiler: default (gcc 2.8.1
 ### npcPowerUpUpdate (479 insns): MATCHED
 
 The NPC handler for bonus power-ups (`r_pow` mesh). Message 1 sets it up, 2 removes it (restores the dat item
-with `parseDatItemCommon` if it was not taken), 3 rises/bobs it and checks the player craft's distance against
+with `insertDatItemIntoGrid` if it was not taken), 3 rises/bobs it and checks the player craft's distance against
 `radius` (on pickup: `missionStats.bonus_collected++`, a 3D sound, an unlock bit in
 `gGameSettings.unlockAndSettingsFlags[0]` chosen by `tmpl->kind`, and the objective count), then shrinks it away. 4
 poses the `rot_a` node and submits the mesh.

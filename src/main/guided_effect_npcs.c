@@ -157,7 +157,7 @@ void steerOrientationTowardTarget(GuidedEffect *s, f32 *tgt, f32 dt) {
             pr[0] = s->frame.r.pos.v[0] + ((s->frame.r.vel.v[0] == 0.0f) ? 0.0f : 1.0f / s->frame.r.vel.v[0] * 4.0f) * (dt * 30.0f);
             pr[1] = s->frame.r.pos.v[1] + ((s->frame.r.vel.v[1] == 0.0f) ? 0.0f : 1.0f / s->frame.r.vel.v[1] * 4.0f) * (dt * 30.0f);
             pr[2] = s->frame.r.pos.v[2] + ((s->frame.r.vel.v[2] == 0.0f) ? 0.0f : 1.0f / s->frame.r.vel.v[2] * 4.0f) * (dt * 30.0f);
-            if (wrapAngleToCyclicRange(pr[0], pr[2], D_main_bss_80138058, 0) - s->frame.r.pos.v[1] < 0.1f) {
+            if (sampleTerrainHeightAtWorldXz(pr[0], pr[2], D_main_bss_80138058, 0) - s->frame.r.pos.v[1] < 0.1f) {
                 lim = (s->turnRate + 2.0f) * s->speed * (dt * 30.0f);
                 v[0] = s->frame.r.dir.v[0];
                 v[1] = 0.0f;
@@ -367,7 +367,7 @@ typedef struct {
     u16 amount;          /* 0x1C */
 } GuidedSpawnTmpl;
 
-/* The template of byteAnimatedDebrisNpcHandler (the smoke trail); also its message 0x1000. */
+/* The template of terrainPointLightNpcHandler (the smoke trail); also its message 0x1000. */
 typedef struct {
     f32 unk00;
     f32 unk04;
@@ -503,7 +503,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
         tmpl.unk19 = D_main_8009ECF0[s->type] + 0x10;
         tmpl.unk1C = 60.0f;
         tmpl.unk10 = 0x100;
-        s->trail = spawnNpcOfType((npc_update)byteAnimatedDebrisNpcHandler, &tmpl, 2, self->unk19 + 10);
+        s->trail = spawnNpcOfType((npc_update)terrainPointLightNpcHandler, &tmpl, 2, self->unk19 + 10);
         switch (s->type) {
         case 0xA:
         case 0xE:
@@ -610,7 +610,7 @@ s32 guidedEffectNpcHandler(struct D_80130BB8_type *self, u16 msg, void *arg2) {
             levelOrientationToReferenceAxis(s, dt);
         }
         {
-            f32 h = wrapAngleToCyclicRange(s->frame.r.pos.v[0], s->frame.r.pos.v[2], D_main_bss_80138058, 0);
+            f32 h = sampleTerrainHeightAtWorldXz(s->frame.r.pos.v[0], s->frame.r.pos.v[2], D_main_bss_80138058, 0);
 
             if (h <= s->frame.r.pos.v[1]) {
                 f32 v[3];

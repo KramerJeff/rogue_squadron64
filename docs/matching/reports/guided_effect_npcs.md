@@ -77,7 +77,7 @@ go (compiled first time) about 25 min; 90 -> 19 about 30 min; the last s3/s4 swa
   npc_cues_emitters), `0.03f` / `24.0f` / `0.4f` straight in the calls (integer immediates).
 - Message bodies in source order 1, 2, 3, 4, 10, 5, 11 (the literal order in `.rodata` and the text layout).
 
-Casts left, all at call boundaries: `(npc_update)byteAnimatedDebrisNpcHandler` (grid_cell_mesh.h declares it with a
+Casts left, all at call boundaries: `(npc_update)terrainPointLightNpcHandler` (grid_cell_mesh.h declares it with a
 `struct DebrisMsg *`), the audio pointer types of the streamed_voices_3d_audio.h prototypes, `(s32)` for the `s32` pointer parameters of
 spawnMultiEventNpcWrapper / spawnRandomScaleEffectDefault / spawnNpcType0xAFromTemplate, and `npc->unk08` / `unk0C`
 (`void *` / `u32` fields of `struct D_80130BB8_type`).

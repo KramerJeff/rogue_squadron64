@@ -172,7 +172,7 @@ void func_mission_overlay_800FA250(void) {
     }
     loadWeaponsHobObjects();
     loadLevelAssets(getLevelExpansionMemoryBudget());
-    D_main_bss_80130BA2 = spawnNpcOfType(cutsceneActorNpcHandler, NULL, 4, 100);
+    D_main_bss_80130BA2 = spawnNpcOfType(terrainRenderNpcHandler, NULL, 4, 100);
     for (i = 0; i < 1; i++) {
         crafts[i] = gGameSettings.vehicleId;
     }
@@ -326,10 +326,10 @@ void func_mission_overlay_800FA6A4(void) {
             slotDispatcherIter(gNpcCategoryHeads[27], 3, &dtArg);
             slotDispatcherIter(gNpcCategoryHeads[28], 3, &dtArg);
             slotDispatcherIter(gNpcCategoryHeads[30], 3, &dtArg);
-            updateGridLayerScroll(dt);
+            updateWaterWaves(dt);
             checkObjectiveHandles(dt);
         } else {
-            updateGridLayerScroll(0.0f);
+            updateWaterWaves(0.0f);
         }
         tickSpeechSubsystem(dt);
         tickVoiceSubtitleDisplay(dt);
@@ -401,7 +401,7 @@ void func_mission_overlay_800FA6A4(void) {
             tickAnimatedTextures(dt);
             tickTextureAnimSlots(dt);
         }
-        loadGridCellTilesByDistance(dt);
+        updateTerrainTextureAnims(dt);
         if (D_mission_overlay_8010C9E8 > 0) {
             setClearColor(0, 0, 0);
             for (i = 0; i < 1; i++) {
@@ -586,7 +586,7 @@ extern u8 D_main_bss_80130B41;
 u16 getBootConfigField12(void);
 u16 getBootConfigField14(void);
 void setSubtitleOverlayScreenPos(s16, s16);
-void buildGridCellAdjacencyTable(void);
+void resetTerrainTextureCacheLists(void);
 void resetTransientPlayerStateFlags(void);
 
 s32 setupMissionTransitionScreenOverlay(void) {
@@ -598,13 +598,13 @@ s32 setupMissionTransitionScreenOverlay(void) {
         return 0;
     }
     if ((s32)D_main_8009EC10 != gCableCamItemName) {
-        *(struct Vec3Copy *)D_main_bss_801375F8 = *(struct Vec3Copy *)((u8 *)getLevelDatItemByName(D_main_8009EC10) + 0x10);
+        *(struct Vec3Copy *)gCameraItemReferencePos = *(struct Vec3Copy *)((u8 *)getLevelDatItemByName(D_main_8009EC10) + 0x10);
         gMissionFlags |= 8;
         lookupActivePlayerCraftGridCell();
     }
     startLevelDatCamera(0, D_main_8009EC10);
     view = &D_main_bss_80138D20;
-    setGridLayerScrollX(1.3176471f);
+    setTerrainViewDistanceScale(1.3176471f);
     view->unk20 = 49.330357f;
     view->unk14 = (getBootConfigField14() * 170) / 224;
     half = (getBootConfigField14() - view->unk14) / 2;
@@ -617,7 +617,7 @@ s32 setupMissionTransitionScreenOverlay(void) {
     D_mission_overlay_8010C9EC = 0.0f;
     gMissionFlags |= 0x104;
     D_mission_overlay_8010C9E8 = 3;
-    buildGridCellAdjacencyTable();
+    resetTerrainTextureCacheLists();
     releaseFlaggedMeshInstanceMeshes(NULL);
     despawnCraftAnimationSlotNpcs(0);
     return 1;
@@ -654,7 +654,7 @@ s32 tickMissionTransitionAndTeardown(void) {
     loadPlayerStartPosition(&gPlayers[0].inner, gPlayers[0].inner.frame.v.pos);
     resetPlayerViewCamerasForCraft(0);
     view = &D_main_bss_80138D20;
-    setGridLayerScrollX(1.0f);
+    setTerrainViewDistanceScale(1.0f);
     view->unk14 = getBootConfigField14();
     view->unk20 = 65.0f;
     disableScreenColorOverlay();
@@ -665,7 +665,7 @@ s32 tickMissionTransitionAndTeardown(void) {
     D_mission_overlay_8010C9E8 = 3;
     gMissionFlags &= ~4;
     gMissionFlags &= ~0x100;
-    buildGridCellAdjacencyTable();
+    resetTerrainTextureCacheLists();
     releaseFlaggedMeshInstanceMeshes(NULL);
     if (gPlayers[0].inner.unk180.word & 0x780000) {
         resetSecondaryWeaponCount();
@@ -709,8 +709,8 @@ void choosePlayerCraftAssets(enum PlayerCraft *crafts) {
     s32 i;
 
     D_main_bss_80137CE8[1] = 0.0f;
-    D_main_bss_80137CE8[0] = gLevelTerrain.unk20[0] + (gLevelTerrain.unk20[1] - gLevelTerrain.unk20[0]) * 0.5f;
-    D_main_bss_80137CE8[2] = gLevelTerrain.unk2C[0] + (gLevelTerrain.unk2C[1] - gLevelTerrain.unk2C[0]) * 0.5f;
+    D_main_bss_80137CE8[0] = gLevelTerrain.extentX[0] + (gLevelTerrain.extentX[1] - gLevelTerrain.extentX[0]) * 0.5f;
+    D_main_bss_80137CE8[2] = gLevelTerrain.extentZ[0] + (gLevelTerrain.extentZ[1] - gLevelTerrain.extentZ[0]) * 0.5f;
     if (gCurrentLevel == 0x14) {
         gPlayers[0].inner.vehicleId = CRAFT_XWING;
         sprintf(path, "imp_stuff/atst_hi");
@@ -764,7 +764,7 @@ void endMissionCleanup(void) {
     freeAllHobFiles();
     freeNpcSlotArray();
     freeLevelDatBuffers();
-    teardownAnimatedMapGridLayer();
+    teardownLevelTerrain();
     stopMusicAndResetAudio();
     reset_and_free_model_animations();
     calculateFriendliesSaved();

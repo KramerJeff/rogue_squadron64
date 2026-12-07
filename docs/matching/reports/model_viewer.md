@@ -103,7 +103,7 @@ a variable assigned on only one path plus a `volatile` pad, which is not usable.
   argument is a string), `getStructField0xC` (returns the `ui_element_mk2 *` that `insertLookupEntry` takes),
   `accumulateShipThrottleCharge`/`isPlayerShipActive` return `u8` (the caller masks with `andi 0xFF`).
 - Missing prototypes declared locally: `placeOnSplineWithOrientation`, `setupCameraMatrices`,
-  `updateAnimatedTextureStreaming`, `strlen` (unsigned compare, so `u32`), `instantiateHobObjectByName`,
+  `updateCraftEnvMapAndEngineFlicker`, `strlen` (unsigned compare, so `u32`), `instantiateHobObjectByName`,
   `allocAndSetupModelInstance`.
 
 ## Original-bug reproduction (2026-12-01)

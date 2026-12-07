@@ -178,7 +178,7 @@ extern Vec3f D_main_bss_80139B30;
 extern Vec3f D_main_bss_80139B40;
 
 void initAudioListenerFromCamera(void) {
-    struct UnkListenerSource *src = (struct UnkListenerSource *)D_main_bss_80138D1C;
+    struct UnkListenerSource *src = (struct UnkListenerSource *)gPrimaryViewCamera;
 
     D_main_bss_80139B58[0] = src->unk4C;
     D_main_bss_80139B58[1] = src->unk50;
@@ -239,7 +239,7 @@ struct UnkListenerVec {
 extern Vec3f D_main_bss_80139B20;
 
 void updateAudioListenerVelocity(f32 arg0) {
-    struct UnkListenerSource *src = (struct UnkListenerSource *)D_main_bss_80138D1C;
+    struct UnkListenerSource *src = (struct UnkListenerSource *)gPrimaryViewCamera;
     f32 len;
     f32 scale;
 
@@ -326,7 +326,7 @@ struct SNG_file_header *findAudioChannelById(s32 arg0) {
 
 
 void updateAudioListenerPosFromPlayer(void) {
-    struct UnkListenerSource *src = (struct UnkListenerSource *)D_main_bss_80138D1C;
+    struct UnkListenerSource *src = (struct UnkListenerSource *)gPrimaryViewCamera;
 
     D_main_bss_80139B58[0] = D_main_bss_80139B10[0] = src->unk4C;
     D_main_bss_80139B58[1] = D_main_bss_80139B10[1] = src->unk50;

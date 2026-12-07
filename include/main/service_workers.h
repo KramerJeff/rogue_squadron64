@@ -31,11 +31,11 @@ OSMesg tryRecvServiceMessage(OSId);
 OSMesg recvServiceMessage(OSId);
 s32    postMessageToServiceWorker(OSId, OSMesg);
 s32    unregisterServiceWorker(OSId);
-s32    sendServiceMessage(OSId, OSId, struct D_80111100_type*, s32);
+s32    sendServiceMessage(OSId, OSId, struct ServiceMessage*, s32);
 s32    setServiceWorkerPriority(OSId, u8);
 s32    yieldThreadRet1(OSId);
 s32    stopServiceWorker(OSId);
 s32    restartServiceWorker(OSId);
-u32    getServiceMessagePayload(struct D_80111100_type*);
+u32    getServiceMessagePayload(struct ServiceMessage*);
 
 #endif

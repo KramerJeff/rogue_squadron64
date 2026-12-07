@@ -181,7 +181,7 @@ s32 heavyMechSubEffectNpcHandler(struct D_80130BB8_type *npc, u16 msg, void *arg
             break;
         }
         HF(0x90) = HF(0x90) + dt;
-        r = wrapAngleToCyclicRange(HF(0x8) + HF(0x74), HF(0x10) + HF(0x7C), D_main_bss_80138058, u.c3.buf);
+        r = sampleTerrainHeightAtWorldXz(HF(0x8) + HF(0x74), HF(0x10) + HF(0x7C), D_main_bss_80138058, u.c3.buf);
         zero = 0.0f;
         if (r < HF(0xC) + HF(0x78) + zero) {
             kk = vec3NormalizeInto(&v18, d + 0x2C);

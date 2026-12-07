@@ -43,7 +43,7 @@ with typed structs about 20 minutes (compiled first time); 83 -> match about 10 
 - `GtDatItem` (what the troop is placed on: kind 3 static, 7 circle with radius rot[0], 6 box with extents
   scale[0]/scale[2]), `GtParent` (same layout as NpcDebrisParent), `GtDrawMsg` (msg 4: render ctx 0, CraftNode ** 8),
   `GtHitMsg` (msg 5), `GtSetMsg` (msg 9, same as NpcDebrisSetMsg), `GtObject` (only the u16 at 0x198),
-  `GtAnimPair` (`D_main_bss_801399E8[4]` = {run, shoot} pool entries per anim).
+  `GtAnimPair` (`gGroundTroopAnimSlots[4]` = {run, shoot} pool entries per anim).
 - Local copies of `struct CraftNpcCtx` (first 7 floats) and `struct BankingBasis` from main/craft_npc_spawning.c, so the path
   context and `advanceNpcOnCurvedPath(..., &ctx->frame.basis, ...)` need no casts.
 - Separate externs `D_main_bss_801399EA/EC/F0/F4` and `D_main_bss_80139582`: the target references them as their own
@@ -66,7 +66,7 @@ with typed structs about 20 minutes (compiled first time); 83 -> match about 10 
   in message 1) put it in `s2` instead of `a0`.
 - `ctx->radius = ...` written before the five zero stores, not after them (scheduling of the `createAndInitObject`
   argument setup).
-- The scatter tail (wrapAngleToCyclicRange, random forward vector, normalize) is written out in both the kind 7 and
+- The scatter tail (sampleTerrainHeightAtWorldXz, random forward vector, normalize) is written out in both the kind 7 and
   the kind 6 branch; cross-jumping merges them and drops the second copy's `0.015625f`, which matches the single
   literal in the target. The kind 6 offsets use `fabsfAsm`.
 

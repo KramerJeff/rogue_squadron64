@@ -148,7 +148,7 @@ void keepCameraAboveTerrain(struct CameraObject *obj) {
                 buf[10] = q[0] - obj->pos.f[0];
                 buf[11] = q[1] - obj->pos.f[1];
                 buf[12] = q[2] - obj->pos.f[2];
-                if (sampleTerrainAtNpcPosition(obj->pos.f, &buf[10], D_main_bss_80138058, buf)) {
+                if (raycastTerrain(obj->pos.f, &buf[10], D_main_bss_80138058, buf)) {
                     clampVec3ToUnitIfLongerThan(&buf[10]);
                     buf[10] = -buf[10];
                     buf[11] = -buf[11];
@@ -164,7 +164,7 @@ void keepCameraAboveTerrain(struct CameraObject *obj) {
             return;
         }
     }
-    f = wrapAngleToCyclicRange(obj->mtx.m[3][0], obj->mtx.m[3][2], D_main_bss_80138058, &buf[26]) -
+    f = sampleTerrainHeightAtWorldXz(obj->mtx.m[3][0], obj->mtx.m[3][2], D_main_bss_80138058, &buf[26]) -
         obj->mtx.m[3][1];
     buf[36] = obj->pos.f[0] - buf[26];
     buf[37] = obj->pos.f[1] - buf[27];
@@ -485,7 +485,7 @@ void updateCameraLineOfSight(struct CameraObject *obj, f32 dt) {
         q[0] = obj->pos.f[0] - p[0];
         q[1] = obj->pos.f[1] - p[1];
         q[2] = obj->pos.f[2] - p[2];
-        if (sampleTerrainAtNpcPosition(p, q, D_main_bss_80138058, hit)) {
+        if (raycastTerrain(p, q, D_main_bss_80138058, hit)) {
             obj->unkB4 = obj->unkB4 + dt;
             if (obj->unkB4 > 0.5f) {
                 obj->pos = *(struct UnkEffVec3 *)hit;

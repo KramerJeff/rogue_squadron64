@@ -17,7 +17,7 @@ moved since. The status of each kept trick is in [`../ISSUES.md`](../ISSUES.md) 
 
 | file:line (pre-edit) | function | what it was | outcome | what was tried |
 |---|---|---|---|---|
-| src/main/asset_dma_manifest.c:345 | find_manifest_entry (inventory: subscribeEventHandler) | `__asm__` .rodata block defining `D_main_80000470` = "/" + `extern char[]` | replaced | literal `"/"` at both `rs_strcat` calls; gcc pools them into one word before `zlib_version`. First try matched. |
+| src/main/asset_dma_manifest.c:345 | find_manifest_entry (inventory: openAssetHandle) | `__asm__` .rodata block defining `D_main_80000470` = "/" + `extern char[]` | replaced | literal `"/"` at both `rs_strcat` calls; gcc pools them into one word before `zlib_version`. First try matched. |
 | src/main/asset_dma_manifest.c:609 | initDmaSlots / mainEventQueueWorker | `asm(".set dataBlockHeaderSize, 0x40")` | left for orchestrator (per instructions) | - |
 | src/main/asset_dma_manifest.c:30 | file scope | `volatile u8 dmaSlotMutex` (legitimate) | comment added | says it is polled via getDmaSlotMutex from pi_dma_worker.c |
 | src/main/font_and_player_anim.c:341 | loadFontIcons (inventory: setFontTextAlpha) | `__asm__` .rodata block defining `D_main_8003B730` = "fonts/%s" + extern | replaced | literal in the `sprintf`; first try matched |

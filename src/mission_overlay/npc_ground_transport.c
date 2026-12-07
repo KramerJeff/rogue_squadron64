@@ -332,7 +332,7 @@ struct NpcObjState {
     u8 node[0x44];       /* 0x00: audio node */
     u16 unk44;           /* 0x44 */
     u8 unk46;            /* 0x46: audio active */
-    struct DatNode dat;  /* 0x48 */
+    struct GlowNode dat;  /* 0x48 */
 };
 
 struct NpcObj {

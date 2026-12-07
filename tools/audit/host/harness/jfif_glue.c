@@ -4,7 +4,7 @@
 #include "common.h"
 #include "PR/os.h"
 
-struct D_80111100_type;
+struct ServiceMessage;
 void *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx);
 s32 buildDebrisMeshFromCells(void *s, u8 *dst);
 void freeJfifDecodeState(void *s);
@@ -36,11 +36,11 @@ s32 get_asset_size_extra(s32 seg, char *name) {
     return gAssetLen; /* a raw (uncompressed) asset: decompressed_size, no extra */
 }
 
-s32 findAssetAcrossSegments(OSId id, struct D_80111100_type *msg, s32 seg, char *name, u16 flags) {
+s32 findAssetAcrossSegments(OSId id, struct ServiceMessage *msg, s32 seg, char *name, u16 flags) {
     return 1;
 }
 
-u8 setupAssetDma(OSId id, struct D_80111100_type *msg, void *h, u32 offset, u32 size, void *dst) {
+u8 setupAssetDma(OSId id, struct ServiceMessage *msg, void *h, u32 offset, u32 size, void *dst) {
     u8 *d = dst;
     u32 i;
 

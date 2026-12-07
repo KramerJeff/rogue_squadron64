@@ -5,6 +5,6 @@
 
 extern u32 gPreviousButtonsPressed[];
 extern u32 gNewButtonsPressed[];
-extern u16 D_main_bss_801399E8[];
+extern u16 gGroundTroopAnimSlots[];
 
 #endif

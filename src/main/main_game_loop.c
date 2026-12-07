@@ -125,7 +125,7 @@ void mainGameLoop(s32 *arg0) {
             }
             applyLevelScreenAndCameraSettings();
             runVideoFrameTick(boot, (void *)((u8 *)boot + 0x1C), (void *)((u8 *)boot + 0xC));
-            gDataManifestSlot = findManifestEntryByName("data");
+            gDataManifestSlot = loadDataBlockManifest("data");
             func_mission_overlay_800FA250();
             func_mission_overlay_800FA6A4();
             endMissionCleanup();
@@ -148,7 +148,7 @@ void mainGameLoop(s32 *arg0) {
             func_mission_overlay_800BF358();
             applyLevelScreenAndCameraSettings();
             runVideoFrameTick(boot, (void *)((u8 *)boot + 0x1C), (void *)((u8 *)boot + 0xC));
-            gDataManifestSlot = findManifestEntryByName("data");
+            gDataManifestSlot = loadDataBlockManifest("data");
             func_mission_overlay_800FA250();
             func_mission_overlay_800FA6A4();
             endMissionCleanup();

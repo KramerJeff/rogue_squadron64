@@ -917,7 +917,7 @@ struct TrainDat {
     s32 count;
     struct CraftTemplate **ptrs;
 };
-#define TRAIN_DAT ((struct TrainDat *)gLevelDat.unk00)
+#define TRAIN_DAT ((struct TrainDat *)gLevelDat.file)
 
 /* The first link of a dat item's self-relative list. */
 #define DAT_REL_LINKS(list) ((struct DatLink *)((u8 *)&(list) + (list).offset))
@@ -1085,7 +1085,7 @@ s32 slerpFrameTowardTargetAxis(struct AttachActor *frame, f32 dt) {
     frame->unk0[0] += frame->unk24[0] * dt;
     frame->unk0[1] += frame->unk24[1] * dt;
     frame->unk0[2] += frame->unk24[2] * dt;
-    angle = wrapAngleToCyclicRange(frame->unk0[0], frame->unk0[2], D_main_bss_80138058, 0);
+    angle = sampleTerrainHeightAtWorldXz(frame->unk0[0], frame->unk0[2], D_main_bss_80138058, 0);
     if (angle <= frame->unk0[1]) {
         frame->unk0[1] = angle;
         return 1;
