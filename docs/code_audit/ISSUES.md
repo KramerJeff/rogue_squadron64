@@ -482,6 +482,12 @@ sections of the per-file reports) removed three of the five and confirmed why th
 | `rebuildMeshInstanceNodesInline`, `src/main/mesh_objects.c` | four `do {} while (0)` nests, 10 levels, used as loop weights | 23 (setMesh/addNpc/selectMesh), registers only | global-alloc ranks pseudos by weighted refs / live length; `count` needs about 21 weighted refs to take `v1` first, and plain code gives it 7. The permuter's best (140 from 170) only added fake uses of `count`. |
 | `submitSceneNodeRender`, `src/main/display_list_builder.c` | an empty `do {} while (0);` | 2 | gcc 2.7.2 sched gives the 256.0f constant priority 1, so it always fills the reload's latency slot; only a note or label between the two changes that. The permuter's only score-0 candidate was the trick. |
 
+**Added 2026-12-07, accepted by the owner with `TODO(revisit)`:** `macHandleActive`, `src/main/musyx_synth.c`. The
+local `word` is a one-member union (`MacroWord`) and the switch's default case ends with `word = (MacroWord){ 0 };`.
+gcc 2.7.2 expands that to a lone `(clobber (reg))`: no code, but jump2 does not cross-jump the other cases into the
+default block past it, and it counts as a second set of `word` for sched1. Score without it: 58. The constructor is
+a GNU extension (section 7).
+
 **Removed by the 2026-12-06 investigation:**
 
 - `sndFXPedal`, `sndFXReverb` (`musyx_synth.c`): the always-true `if (array)` with

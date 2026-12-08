@@ -916,6 +916,17 @@ Identical-arms branches and dead stores (see "Dead code and no-op branches" for 
 - A dead-looking `npc = NULL` plus a constant field store in a caller's tail can be an inlined call to a matched
   helper (`attachEmitterToNpc(..., NULL, 0.0f)` in `spawnRandomBurstNpc`). Look for one first.
 - **`do {} while (0)` before a `goto end`:** often just `return`.
+- **An insn that cross-jumping cannot see (gcc 2.7.2, owner approval needed per use).** jump2 merges a block into
+  identical tails that jump to it; a `(clobber (reg))` after the block's last real insn stops that and emits no
+  code. A constructor assigned to a union held in a register makes one: `typedef union { u32 w; } U; U v; ...
+  v = (U){ 0 };` (a struct with every field initialised makes none). Two things decide whether it is free:
+  - Clobber a variable that is used in real insns elsewhere and is dead at that point. A union declared only for
+    the clobber appears in no recognised insn, so regclass gives it "ST_REGS or none", it gets no hard register
+    and reload gives it a stack slot (the frame grows by 8). Check the `.lreg` line `Register N used ...; <class>`.
+  - The clobber counts in `REG_N_SETS`, so it also turns a set-once variable into a set-twice one: its other set is
+    no longer a sched1 "register birth" (see "Scheduling"). In `macHandleActive` that let the loop top use a
+    block-local while the init tail's load kept its place.
+  sched1 may move the clobber, so write it after the statement it must follow and check the `.lreg` order.
 
 ## Loops
 
@@ -1175,7 +1186,8 @@ So that nobody pays for them twice:
 - Longer permuter runs on a draft that did not move at all in 40 minutes.
 - Changing a file's compiler or flags to fix one function.
 - The default-case cross-jump in `macHandleActive` (a separate `done = 0` block that jump2 always merges) survived
-  every C form tried.
+  every plain C form. It matched with the owner-approved union-constructor clobber ("cse, combine and jump"); that
+  trick needs the owner's approval each time.
 - A symbol size in `symbol_files` to fold a `sym+N` label, or a smaller size to make splat split a bss block: use
   `addend:` reloc lines.
 - One struct-array view over parallel per-field globals in a loop (see "Loops").

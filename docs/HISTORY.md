@@ -1484,3 +1484,21 @@ each object's `.bss` replaces the per-file `.bss` splat already split, in the sa
 only `__osThreadSave` in a final-ROM build). `provisional.ld` names `build/ultralib/<dir>/<file>.o` for all 121
 files (115 with code, six data-only); the Makefile builds exactly those and no longer assembles `asm/libultra`
 or `asm/data/libultra`. Clean build hash and `check_all.sh` (157 files, 0 failing) unchanged.
+
+## macHandleActive (2026-12-07)
+
+`macHandleActive` (`main/musyx_synth`, 953 instructions, the last giant) matches. Two functions are left in assembly:
+`destroyCutsceneEntryEmitter` and `mat3x3InverseInto`.
+
+The draft had been at score 58 since wave 16 because the default case's `done = 0` block has to sit last without
+jump2 cross-jumping other cases into it. The known fix, a union local initialised in the default case, left a
+`(clobber (reg))` that cross-jumping cannot pass, but cost a stack slot. The `.lreg` dump showed the reason: a
+register that appears only in a CLOBBER has no register class (`ST_REGS or none`). Clobbering the existing local
+`word` (now a one-member union, assigned `(MacroWord){ 0 }` in the default case) gives the clobber a register for
+free, and as a second set of `word` it also settled the loop-top rows. The owner approved the trick the same day; it
+is marked `TODO(revisit)` and listed in `ISSUES.md` section 11. The lesson is in `WORKER_BRIEF.md`, "cse, combine and
+jump".
+
+Also tried that day, without a match (details in the reports' and the roadmap's notes): a 96-setting compiler and
+flag sweep of the three files, 12 shapes of `destroyCutsceneEntryEmitter` (best 8, unchanged), and three batches of
+shared-temporary variants of `mat3x3InverseInto` (4,044 compiles; best 24 with the `neg.s` kept, against the draft's 12).

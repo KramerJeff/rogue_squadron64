@@ -6,12 +6,13 @@ what was done, and how, is in [`HISTORY.md`](HISTORY.md). How to match a functio
 [`matching/HANDOFF.md`](matching/HANDOFF.md), and the code-quality work list is
 [`code_audit/ISSUES.md`](code_audit/ISSUES.md).
 
-## Where it stands (2026-12-06, branch `claude/code-audit-2`)
+## Where it stands (2026-12-07)
 
-- **3 of the 2,216 functions in the C files are left in assembly** (1,124 instructions), all near-miss drafts
-  that dedicated passes could not close: `destroyCutsceneEntryEmitter` (`cutscene_player.c`, score 8),
-  `mat3x3InverseInto` (`math_vec_trig.c`, 12) and `macHandleActive` (`musyx_synth.c`, 58). Their notes are in the per-file reports
-  under [`matching/reports/`](matching/reports/).
+- **2 of the 2,216 functions in the C files are left in assembly** (171 instructions), both near-miss drafts
+  that dedicated passes could not close: `destroyCutsceneEntryEmitter` (`cutscene_player.c`, score 8) and
+  `mat3x3InverseInto` (`math_vec_trig.c`, 12). Their notes are in the per-file reports
+  under [`matching/reports/`](matching/reports/). `macHandleActive` (`musyx_synth.c`) matched on 2026-12-07 with an
+  owner-approved union-constructor trick (`HISTORY.md`, "macHandleActive").
 - Every C file matches and the ROM hash matches. The README's progress table has the per-segment numbers.
 - Both code audits are done; [`code_audit/ISSUES.md`](code_audit/ISSUES.md) lists what is still open.
 
@@ -43,10 +44,12 @@ In rough order of value.
      function pointer because the original files disagreed (`load_hmt_and_hob`'s `0x8000` in `hangar_scene.c`, C20).
      Call sites that still pass a differently typed pointer without a cast warn under `-W`; that belongs with section 7.
    - Section 7 (portability to current compilers): the clang warnings.
-   - The 21 `TODO(revisit)` matching tricks (ISSUES section 11): the two kept with an owner decision and the
+   - The 22 `TODO(revisit)` matching tricks (ISSUES section 11): the two kept with an owner decision and the
      identical-arms branches.
-2. **The three drafts.** Each has been through a dedicated pass and the permuter; only a new idea is worth a
-   session. Notes in the reports and the last-four pass in `HISTORY.md`.
+2. **The two drafts.** Each has been through a dedicated pass and the permuter; only a new idea is worth a
+   session. Notes in the reports and the last-four pass in `HISTORY.md`. Tried on 2026-12-07 without success: a
+   whole-file compiler and flag sweep (96 settings per file), 12 more shapes of `destroyCutsceneEntryEmitter`, and a
+   4,044-variant search over shared temporaries in `mat3x3InverseInto` (best 24 with the `neg.s` kept).
 3. **Phase 6, beyond functions.** Not needed for "every function in C", but needed for a finished project:
    - Names and documentation: see [the plan below](#naming-and-documentation-plan).
    - Data and bss in C instead of splat's assembly.

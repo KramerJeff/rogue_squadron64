@@ -31,30 +31,29 @@ This repository contains no game code or assets from the ROM. You need your own 
 
 ## Progress
 
-Counts as of 2026-12-06, from the built objects. Functions are the `FUNC` symbols in each C file's object, without
+Counts as of 2026-12-07, from the built objects. Functions are the `FUNC` symbols in each C file's object, without
 the padding `fake_func_*` stubs; "in asm" are those still `INCLUDE_ASM`. "Code bytes" is the `.text` of the C files
 minus the size of the functions still in assembly. To compare with earlier dates, use the asm column: 293 on
-2026-11-28, 111 on 2026-12-01, 47 on 2026-12-03, 4 on 2026-12-04, 3 now.
+2026-11-28, 111 on 2026-12-01, 47 on 2026-12-03, 4 on 2026-12-04, 3 on 2026-12-06, 2 now.
 
 | Segment | C files | Files fully in C | Functions in C | Functions in asm | Function % | Code bytes % |
 |---|---:|---:|---:|---:|---:|---:|
-| `main` | 70 | 68 | 1,137 | 2 | 99.8% | 99.1% |
+| `main` | 70 | 69 | 1,138 | 1 | 99.9% | 99.9% |
 | `zlib` (inflate only) | 8 | 8 | 27 | 0 | **100%** | **100%** |
 | `mission_overlay` | 69 | 69 | 782 | 0 | **100%** | **100%** |
 | `menu_overlay` | 9 | 9 | 210 | 0 | **100%** | **100%** |
 | `cinematic_overlay` | 1 | 0 | 57 | 1 | 98.3% | 99.6% |
-| **Total** | **157** | **154** | **2,213** | **3** | **99.9%** | **99.6%** |
+| **Total** | **157** | **155** | **2,214** | **2** | **99.9%** | **99.9%** |
 
 `main` has two fewer C files than before 2026-12-04: `main/080E0` and `main/94A80` turned out to be hand-written
 assembly and are now built as splat `hasm` segments, together with the first three functions of `main/level_config`
 (14 functions in all).
 
-The three functions left in assembly are 1,124 instructions. Each has a draft below its `INCLUDE_ASM` line and has
+The two functions left in assembly are 171 instructions. Each has a draft below its `INCLUDE_ASM` line and has
 been through a dedicated pass and the permuter:
 
 | Function | File | Instructions | Why it is still in assembly |
 |---|---|---:|---|
-| `tickAudioChannel` | `main/musyx_synth` | 953 | MusyX's `macHandleActive`. Draft at score 58: the default case's `done = 0` needs an instruction that gcc's cross-jumping cannot see. |
 | `mat3x3InverseInto` | `main/math_vec_trig` | 133 | Draft at score 12; no plain-C version without register pins or a barrier. |
 | `despawnCutsceneNpcSlot` | `cinematic_overlay/cutscene_player` | 38 | Draft at score 8: register allocation of the `0xFFFF` constant, a dead end since wave 20. |
 
