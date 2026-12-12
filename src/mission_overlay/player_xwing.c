@@ -38,17 +38,29 @@
 u32 gXwingSFoilsClosed[4];
 f32 gXwingSFoilProgress[4];
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_xwing", strXwingGlwb);
+f32 gXwingShotScale[3] = { 2.0f, 2.0f, 4.0f };
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_xwing", strXwingGlwa);
+struct CraftAnimEntry gXwingCraftAnimEntries[8] = {
+    { "trl1", 0, 2, { 0, 0 }, 0.5f, 0.75f },
+    { "trl2", 0, 2, { 0, 0 }, 0.5f, 0.75f },
+    { "trl3", 0, 2, { 0, 0 }, 0.5f, 0.75f },
+    { "trl4", 0, 2, { 0, 0 }, 0.5f, 0.75f },
+    { "glwa", 0, 0x11, { 0, 0 }, 4.0f, 0.4f },
+    { "glwa", 1, 0x11, { 0, 0 }, 4.0f, 0.4f },
+    { "glwb", 0, 0x11, { 0, 0 }, 4.0f, 0.4f },
+    { "glwb", 1, 0x11, { 0, 0 }, 4.0f, 0.4f },
+};
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_xwing", strXwingTrl4);
+struct CraftAnimList gXwingCraftAnimList = { 8, { 0, 0, 0 }, gXwingCraftAnimEntries };
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_xwing", strXwingTrl3);
+f32 gXwingCockpitBlasterOffsets[12] = {
+    -0.5f, -0.4f, -0.8f,
+    0.5f, -0.1f, -0.8f,
+    -0.5f, -0.1f, -0.8f,
+    0.5f, -0.4f, -0.8f,
+};
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_xwing", strXwingTrl2);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_xwing", strXwingTrl1);
+u32 D_mission_overlay_801097F4[3] = { 0x0C009F60, 0x00000000, 0x46000087 };
 
 // Per-craft state of the X-wing player NPC (self->ctx).
 typedef struct {
@@ -271,8 +283,6 @@ void playerXwingUpdateFlight(XwState *state, f32 dt) {
     setCameraFollowDistances(state->playerIndex, k, k, &gPlayerCraftMatrices[state->playerIndex], scale, dt);
 }
 
-extern f32 gXwingCockpitBlasterOffsets[];
-extern f32 gXwingShotScale[];
 
 
 typedef struct {
@@ -409,7 +419,6 @@ void playerXwingUpdateWeapons(XwState *state, f32 dt) {
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u8 gXwingCraftAnimList[];
 
 void playerXwingUpdateFlight(XwState *, f32);
 
@@ -443,7 +452,7 @@ s32 playerXwingUpdate(struct NpcContext *self, u16 msg, f32 *arg) {
         loadPlayerStartPosition(p, NULL);
         playerXwingInit(state, (s32)spawnArgs[0], hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot(p, 0, gXwingCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, &gXwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.25f, 0.25f, 2);
