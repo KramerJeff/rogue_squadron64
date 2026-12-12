@@ -28,6 +28,13 @@
 #include "main/sky.h"
 #include "main/string_utils.h"
 
+u32 D_main_8009DE90 = 0;
+f32 gTerrainLodDistSq[6] = { 256.0f, 49.0f, 30.25f, 16.0f, 6.25f, 0.0f };
+f32 gTerrainViewDistance = 14.5f;
+f32 gTerrainFrustumEdgeLength = 16.0f;
+f32 gTerrainNearListDistSq = 0.0f;
+u32 D_main_8009DEB8[2] = { 0x00000000, 0x00001021 };
+
 extern f32 gTerrainViewDistanceScale;
 extern f32 gTerrainViewDistUpper;
 extern f32 gTerrainViewDistLower;
@@ -303,8 +310,6 @@ struct GridNode {
 }; // size 0x18
 
 extern struct GridNode *gTerrainViewCellNodes[][0x40];
-extern f32 gTerrainLodDistSq[];
-extern f32 gTerrainNearListDistSq;
 
 extern void *gTerrainGridNodePool;
 extern u16 gMaxVisibleTerrainCells;
@@ -661,8 +666,6 @@ void recycleGridCellToFreeList(void);
 extern Vec3f gTerrainViewFrustum[5];
 extern s32 gGridLitColorBufCount;
 extern s32 gGridLitColorBufsLeft;
-extern f32 gTerrainViewDistance;
-extern f32 gTerrainFrustumEdgeLength;
 
 s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDegrees) {
     struct Mat4x3Box camMtx;
@@ -1339,7 +1342,6 @@ extern f32 D_main_bss_80136FAC;
 extern f32 gFogStartFraction;
 extern f32 gTerrainViewDistUpperY;
 extern f32 gTerrainViewDistLowerY;
-extern f32 gTerrainViewDistance;
 extern void *gTerrainGridNodePool;
 extern s32 gSceneViSetFlags;
 extern s32 gSceneViClearFlags;
@@ -1390,8 +1392,6 @@ void loadLevelAssets(s32 maxCells) {
     gSceneViSetFlags = 0;
 }
 
-extern f32 gTerrainViewDistance;
-extern f32 gTerrainNearListDistSq;
 extern f32 gTerrainViewDistUpperY;
 extern f32 gTerrainViewDistLowerY;
 extern f32 gFogStartFraction;

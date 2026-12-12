@@ -170,3 +170,9 @@ Wrong or implicit shared declarations replaced by the owning header or a matchin
   often leaving a `nop` before the branch): declare the parameter `const`. Its stack home becomes
   `RTX_UNCHANGING_P` and sched2 drops the store->load dependences. Check the `.sched2` dump for
   `insn_list` dependences from the reload insn on the stores first (`load_level_hmp`, main/terrain_grid_raster: 5 -> 0).
+
+## Data and bss in C (2026-12-12)
+
+Owns `9E9D0.data.s` 0xC0-0xF0 (0x30 bytes): filler `D_main_8009DE90` (u32 zero word at 0x9EA90), `gTerrainLodDistSq[6]`, `gTerrainViewDistance` 14.5f, `gTerrainFrustumEdgeLength` 16.0f, `gTerrainNearListDistSq` 0.0f, and the pad `D_main_8009DEB8` (u32[2] = 0, 0x00001021). The file-local `extern` lines for these were deleted. OBJECT MATCH.
+
+Filler invented: `D_main_8009DE90`.
