@@ -280,7 +280,8 @@ void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 struct UnkRenderCtx;
 struct MeshInstance;
 extern u16 gNpcCategoryHeadPlayers;
-extern u8 gProbeDroidLodDistances[];
+f32 gProbeDroidLodDistances = 5.4f;
+u32 D_mission_overlay_8010A604[3] = { 0x00041880, 0x00621821, 0x00032080 };
 
 typedef struct {
     u16 a, b;
@@ -314,7 +315,7 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
         self->ctx = probe;
         probe->rec = data;
         probe->mesh = instantiateHobObjectByName("probe_droid");
-        probe->mesh->lodDistances = gProbeDroidLodDistances;
+        probe->mesh->lodDistances = &gProbeDroidLodDistances;
         setFrameFromEulerAngles((f32 (*)[3])probe, *(f32 *)(data + 0x1C), *(f32 *)(data + 0x20), *(f32 *)(data + 0x24));
         probe->pos = *(ProbeVec3 *)(data + 0x10);
         probe->vel.v[0] = probe->vel.v[1] = probe->vel.v[2] = 0.0001f;
