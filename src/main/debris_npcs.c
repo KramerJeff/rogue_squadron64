@@ -83,7 +83,7 @@ u16 spawnDebrisSmokeEmitter(u16 attachSlot, void *origin, f32 arg2, f32 arg3, f3
     u16 idx;
     f32 zero;
 
-    initEmitterTemplate(&tmpl, origin, 0);
+    initEmitterTemplate((struct NpcCtxInit *)&tmpl, origin, 0);
     tmpl.unk64 = gExplosionTextures;
     tmpl.unk6C = 11;
     tmpl.unk6E = 0x1E00;
@@ -117,7 +117,7 @@ u16 spawnDebrisSmokeEmitter(u16 attachSlot, void *origin, f32 arg2, f32 arg3, f3
         target.x = zero;
         target.z = zero;
         target.y = zero;
-        attachEmitterToNpc(idx, attachSlot, &target, zero);
+        attachEmitterToNpc(idx, attachSlot, (struct UnkTargetVec3Words *)&target, zero);
     }
     return idx;
 }
@@ -134,17 +134,13 @@ struct Debris1Args {
     f32 unk10;
 };
 
-struct DebrisMesh {
-    u8 pad00[0x28];
-    Mat4x3 mtx;
-};
 
 struct Debris1State {
     struct DebrisVec3 pos;
     struct DebrisVec3 fwd;
     struct DebrisVec3 up;
     struct DebrisVec3 vel;
-    struct DebrisMesh *mesh;
+    struct MeshInstance *mesh;
     struct DebrisVec3 axis;
     f32 spin;
     f32 airTime;
@@ -223,7 +219,7 @@ s32 npcDebris1Update(struct NpcContext *self, u16 msg, void *arg) {
                 s->drag = 0.8f;
                 s->lifetime *= 0.5f;
             } else {
-                s->mesh = (struct DebrisMesh *)instantiateHobObjectByName("debris1");
+                s->mesh = instantiateHobObjectByName("debris1");
             }
             linkNpcIntoChain(gNpcCategoryHeads[10], self);
             f = ((struct Debris1Args *)arg)->unk08;
@@ -247,7 +243,7 @@ s32 npcDebris1Update(struct NpcContext *self, u16 msg, void *arg) {
             s->airTime += dt;
             if (sampleTerrainHeightAtWorldXz(s->pos.v[0], s->pos.v[2], D_main_bss_80138058, (f32 *)&ground) < s->pos.v[1]) {
                 if (isTerrainCellBlockedAtWorldXz(s->pos.v[0], s->pos.v[2], 0) == 1) {
-                    triggerObjectDestructionEffects(s, &s->fwd, 0xFFFF, 0);
+                    triggerObjectDestructionEffects(s->pos.v, s->fwd.v, 0xFFFF, 0);
                     s->lifetime = 0.0f;
                     break;
                 }
@@ -289,7 +285,7 @@ s32 npcDebris1Update(struct NpcContext *self, u16 msg, void *arg) {
             return 1;
         case 4:
             if (s->mesh != NULL) {
-                buildMat34FromFrame(s->mesh->mtx, (f32 (*)[3])s, s->meshScale);
+                buildMat34FromFrame(s->mesh->meshdef0[0].mtx, (f32 (*)[3])s, s->meshScale);
                 submitMeshInstanceIfVisible(((struct DebrisVisArg *)arg)->unk00, s->mesh, s->pos.v, 1.0f);
             }
             break;
@@ -316,15 +312,9 @@ struct UnkOrientedNpcArgs {
     f32 duration;
 };
 
-struct UnkOrientedMesh {
-    u8 pad00[0x28];
-    Mat4x3 mtx;
-    u8 unk58[0xC];
-    s32 unk64;
-};
 
 struct UnkOrientedNpcState {
-    struct UnkOrientedMesh *mesh;
+    struct MeshInstance *mesh;
     struct UnkMtxBlock frame;
     struct Color4b color;
     s32 flags;
@@ -362,7 +352,7 @@ s32 shockwaveNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             self->frame = (void *)&s->frame;
             s->flags = ONH_ARG->flags;
             s->mesh = instantiateNamedMeshInstance(shockwaveMeshNames[s->flags & 0xFF]);
-            s->mesh->unk64 = (s->mesh->unk64 & 0xF03FFFFF) | 0x09000000;
+            s->mesh->meshdef1[0].flags = (s->mesh->meshdef1[0].flags & 0xF03FFFFF) | 0x09000000;
             s->baseScale = ONH_ARG->startScale;
             s->scaleRange = ONH_ARG->endScale - ONH_ARG->startScale;
             s->life = 1.0f;
@@ -393,13 +383,13 @@ s32 shockwaveNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
         case 4:
             vis = arg;
             s->color.a = s->life * 255.0f;
-            applyRgbaTintToMeshVertices(s->mesh, &s->color);
+            applyRgbaTintToMeshVertices(s->mesh, (struct rgba *)&s->color);
             if ((s->flags & 0xFF) == 2) {
                 u16 *tex = (u16 *)gExplosionTextures;
-                remapMeshFaceMaterial(s->mesh->unk58, 0xFFFF,
+                remapMeshFaceMaterial(s->mesh->meshdef1, 0xFFFF,
                                               tex[(s32)((1.0f - s->life) * 20.0f)]);
             } else if ((s->flags & 0xFF) == 3) {
-                remapMeshFaceMaterial(s->mesh->unk58, 0xFFFF,
+                remapMeshFaceMaterial(s->mesh->meshdef1, 0xFFFF,
                                               gIonExplosionTextures[(s32)((1.0f - s->life) * 6.0f)]);
             }
             if (!(s->flags & 0x8000)) {
@@ -412,10 +402,10 @@ s32 shockwaveNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             pos[0] = s->frame.m[3][0] * scale;
             pos[1] = s->frame.m[3][1] * scale;
             pos[2] = s->frame.m[3][2] * scale;
-            buildMat34FromFrameScaled3(s->mesh->mtx, s->frame.m, pos);
+            buildMat34FromFrameScaled3(s->mesh->meshdef0[0].mtx, s->frame.m, pos);
             r = rot;
             buildRotationMatrixY(r, s->spinAngle);
-            mat3x4Multiply(s->mesh->mtx, r, s->mesh->mtx);
+            mat3x4Multiply(s->mesh->meshdef0[0].mtx, r, s->mesh->meshdef0[0].mtx);
             submitMeshInstanceIfVisible(vis->unk00, s->mesh, s->frame.m[0], scale + scale);
             break;
     }
@@ -1230,7 +1220,7 @@ void loadSfxAsset(void) {
         if (isHobObjectLoaded(hobGlowFlags[i].name)) {
             m = (struct UnkSfxMesh **)instantiateHobObjectByName(hobGlowFlags[i].name);
             (*m)->unk10->unk18 |= hobGlowFlags[i].flags;
-            releaseMeshInstance(m);
+            releaseMeshInstance((struct MeshInstance *)m);
         }
     }
     if (gGameSettings.expansionPakPresent != 0) {

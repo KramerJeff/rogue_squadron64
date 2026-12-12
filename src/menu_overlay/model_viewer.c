@@ -110,7 +110,7 @@ typedef union {
 struct UnkModelViewerCraft {
     struct MeshInstance *mesh;
     f32 routeT;
-    u8 emitter[0x44]; /* MusyX 3D emitter */
+    struct SndEmitter emitter; /* MusyX 3D emitter */
     u8 maxVolume;
     u8 pad4D[3];
     MvVec3 pos;
@@ -125,7 +125,7 @@ extern struct UnkModelViewerCraft gPostIntroCrawlCraft[];
 extern u8 gPostIntroCrawlNumCraft[];
 extern struct UnkModelViewerSndCfg gIntroCrawlSongConfig;
 extern s32 gIntroCrawlSongHandle;
-extern u8 gIntroCrawlListener[];
+extern struct SndListener gIntroCrawlListener;
 
 struct UnkModelViewerDatXform {
     u8 pad00[0x10];
@@ -390,7 +390,7 @@ void runIntroCrawl(u8 ctrl, u8 crawlId) {
         if ((skip || done) && !isScreenFadeActive()) {
             sndSeqVolume(0, 300, gIntroCrawlSongHandle, 1);
             sndVolume(0, 300, 0xFE);
-            startScreenFade(gIntroCrawlOverlayUiTable, &gIntroCrawlCameraSetup, 16.0f);
+            startScreenFade(gIntroCrawlOverlayUiTable, (struct TextOverlayDims *)&gIntroCrawlCameraSetup, 16.0f);
         }
     }
     sndSilence();
@@ -707,35 +707,35 @@ void startIntroCrawlAudio(u8 crawlId) {
         }
         switch (name[0]) {
         case 'a':
-            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.3f, 15, 15, 0, 0);
+            sndAddEmitter(&gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.3f, 15, 15, 0, 0);
             gPostIntroCrawlCraft[i].maxVolume = 0x78;
             break;
         case 'x':
-            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.5f, 15, 0xE, 0, 0);
+            sndAddEmitter(&gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.5f, 15, 0xE, 0, 0);
             gPostIntroCrawlCraft[i].maxVolume = 0x78;
             break;
         case 's':
-            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.0f, 15, 0x13, 0x78, 0);
+            sndAddEmitter(&gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.0f, 15, 0x13, 0x78, 0);
             gPostIntroCrawlCraft[i].maxVolume = 0x5A;
             break;
         case 'v':
-            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.3f, 15, 0x12, 0x78, 0);
+            sndAddEmitter(&gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.3f, 15, 0x12, 0x78, 0);
             gPostIntroCrawlCraft[i].maxVolume = 0x64;
             break;
         case 'y':
-            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.3f, 15, 0x11, 0x78, 0);
+            sndAddEmitter(&gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.3f, 15, 0x11, 0x78, 0);
             gPostIntroCrawlCraft[i].maxVolume = 0x64;
             break;
         case 't':
-            sndAddEmitterEx(gPostIntroCrawlCraft[i].emitter, pos, vel, 21.0f, 0.6f, 15, 7, 1, 0x7F, 0x28);
+            sndAddEmitterEx(&gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 21.0f, 0.6f, 15, 7, 1, 0x7F, 0x28);
             gPostIntroCrawlCraft[i].maxVolume = 0x7F;
             break;
         case 'f':
-            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 12.0f, 0.6f, 15, 0x2E, 0x78, 0);
+            sndAddEmitter(&gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 12.0f, 0.6f, 15, 0x2E, 0x78, 0);
             gPostIntroCrawlCraft[i].maxVolume = 0x78;
             break;
         case 'k':
-            sndAddEmitter((struct SndEmitter *)gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.7f, 15, 0x6F, 0x5A, 0);
+            sndAddEmitter(&gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)pos, (struct SndFVector *)vel, 10.0f, 0.7f, 15, 0x6F, 0x5A, 0);
             gPostIntroCrawlCraft[i].maxVolume = 0x6E;
             break;
         }
@@ -752,7 +752,7 @@ void startIntroCrawlAudio(u8 crawlId) {
     v3[0] = -m[1];
     v3[1] = -m[4];
     v3[2] = -m[7];
-    sndAddListener(gIntroCrawlListener, v1, v2, v2, v3, 2.0f, 2.0f, 50.0f, 0, 0x7F);
+    sndAddListener(&gIntroCrawlListener, v1, v2, v2, v3, 2.0f, 2.0f, 50.0f, 0, 0x7F);
 }
 
 extern f32 gIntroCrawlCraftVolumeRamp;
@@ -789,7 +789,7 @@ void updateIntroCrawlAudio(f32 dt, f32 spin, u8 crawlId) {
     fw[0] = -m[1];
     fw[1] = -m[4];
     fw[2] = -m[7];
-    sndUpdateListener(gIntroCrawlListener, pos.v, vel.v, up, fw, 0x7F);
+    sndUpdateListener(&gIntroCrawlListener, pos.v, vel.v, up, fw, 0x7F);
     for (i = 0; i < gPostIntroCrawlNumCraft[crawlId]; i++) {
         MvVec3 *a = &gPostIntroCrawlCraft[i].pos;
         MvVec3 *b = &gPostIntroCrawlCraft[i].prevPos;
@@ -798,7 +798,7 @@ void updateIntroCrawlAudio(f32 dt, f32 spin, u8 crawlId) {
         d.s.y = a->s.y - b->s.y;
         d.s.z = a->s.z - b->s.z;
         gPostIntroCrawlCraft[i].prevPos = gPostIntroCrawlCraft[i].pos;
-        sndUpdateEmitter(gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)a->v, (struct SndFVector *)d.v,
+        sndUpdateEmitter(&gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)a->v, (struct SndFVector *)d.v,
                                   (u8)(u32)(gPostIntroCrawlCraft[i].maxVolume * gIntroCrawlCraftVolumeRamp));
     }
 }
@@ -998,7 +998,7 @@ Mat4x3 *setIntroCrawlListenerMtx(f32 y) {
     buildScaleMat34(gIntroCrawlListenerMtx, 0.625f, 0.625f, 1.0f);
     translateMat34(gIntroCrawlListenerMtx, 0.0f, y, 0.0f);
     mat3x3InverseInto(gIntroCrawlListenerInvMtx, gIntroCrawlListenerMtx);
-    return gIntroCrawlListenerMtx;
+    return &gIntroCrawlListenerMtx;
 }
 
 void runMusyXTaskWrapper(u8 crawlId) {

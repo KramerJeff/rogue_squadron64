@@ -163,8 +163,8 @@ extern struct HangarView gHangarView;
 void addHangarBayToDrawList(u16 index) {
 
     if ((gHangarBayDescriptorArrayPtr[index].flags.h & 8) ||
-        projectModelBoundsToScreen((struct BoundsView *)&gHangarView, gHangarBayDescriptorArrayPtr[index].model->mtx, gHangarBayDescriptorArrayPtr[index].model->unk0 + 0x5C,
-                                   gHangarBayDescriptorArrayPtr[index].model->unk0 + 0x68, (gHangarBayDescriptorArrayPtr[index].flags.h >> 4) & 1, gHangarBayDescriptorArrayPtr[index].name)) {
+        projectModelBoundsToScreen((struct BoundsView *)&gHangarView, gHangarBayDescriptorArrayPtr[index].model->mtx, (f32 *)(gHangarBayDescriptorArrayPtr[index].model->unk0 + 0x5C),
+                                   (f32 *)(gHangarBayDescriptorArrayPtr[index].model->unk0 + 0x68), (gHangarBayDescriptorArrayPtr[index].flags.h >> 4) & 1, gHangarBayDescriptorArrayPtr[index].name)) {
         // needed to match: the head read through a pointer (a scalar mem, not gHangarView.head in-struct) is not reloaded after the link.next store
         struct HangarModelLink **head = &gHangarView.head;
 
@@ -547,7 +547,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
         gHangarBayDescriptorArrayPtr[i].unk224 = (route != NULL) ? route->unk44 : 1.0f;
         gHangarBayDescriptorArrayPtr[i].timer = 0.0f;
         if (gHangarBayDescriptorArrayPtr[i].flags.h & 4) {
-            setMeshInstanceFlags(gHangarBayDescriptorArrayPtr[i].model, NULL, 0x40000, 0);
+            setMeshInstanceFlags((struct MeshInstance *)gHangarBayDescriptorArrayPtr[i].model, NULL, 0x40000, 0);
         }
         if (gHangarBayDescriptorArrayPtr[i].flags.h & 2) {
             buildScaleMat34((void *)gHangarBayDescriptorArrayPtr[i].model->mtx, gHangarBayDescriptorArrayPtr[i].scale,
@@ -564,10 +564,10 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
                                           hangarRedColor);
         }
     }
-    setMeshInstanceFlags(gHangarBayDescriptorArrayPtr[gHangarTransport1BayIndex].model, NULL, 0x60000, 0);
-    setMeshInstanceFlags(gHangarBayDescriptorArrayPtr[gHangarTransport2BayIndex].model, NULL, 0x60000, 0);
+    setMeshInstanceFlags((struct MeshInstance *)gHangarBayDescriptorArrayPtr[gHangarTransport1BayIndex].model, NULL, 0x60000, 0);
+    setMeshInstanceFlags((struct MeshInstance *)gHangarBayDescriptorArrayPtr[gHangarTransport2BayIndex].model, NULL, 0x60000, 0);
     if (gHangarBayCount == 0x30) {
-        setMeshInstanceFlags(gHangarBayDescriptorArrayPtr[gHangarPlanetBayIndex].model, NULL, 0x60000, 0);
+        setMeshInstanceFlags((struct MeshInstance *)gHangarBayDescriptorArrayPtr[gHangarPlanetBayIndex].model, NULL, 0x60000, 0);
     }
     for (i = 0; i < 6; i++) {
         sprintf(buf, "camroute_%ld", i);
@@ -835,7 +835,7 @@ void updateHangarShadows(void) {
             rotateMat34Z(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rot.v[2]);
             translateMat34(desc->node.mtx, pos.v[0], 29.35f, pos.v[2]);
             // needed to match: model->unk0 written twice, not through the bounds local (target loads it into a3)
-            if (projectModelBoundsToScreen((struct BoundsView *)&gHangarView, desc->node.mtx, gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x5C, gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x68, 0, 0)) {
+            if (projectModelBoundsToScreen((struct BoundsView *)&gHangarView, desc->node.mtx, (f32 *)(gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x5C), (f32 *)(gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x68), 0, 0)) {
                 // needed to match: the head read through a pointer (a scalar mem, not gHangarView.head in-struct) is not reloaded after the link.next store
                 struct HangarModelLink **head = &gHangarView.head;
 
@@ -867,7 +867,7 @@ struct HangarMaterial {
 void sndSeqVolume(u8, u16, s32, u8);
 s32 requestViFlagsClear(s32);
 s32 requestViFlagsSet(s32);
-void rs_memset(u8 *, u8, u32);
+void rs_memset(void *, u8, u32);
 void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
 void updateHangarVoiceLines(void);
 s32 tickEasedCameraKeyframeBlend(Vec3f, Vec3f, f32);
@@ -1098,7 +1098,7 @@ void updateHangarBayScene(u8 level) {
                 startSelect:
                     beginHangarCameraBlend((struct UnkCraftVec3Words *)gHangarCameraEye, (struct UnkCraftVec3Words *)gHangarCameraTarget);
                     gHangarLaunchProgress = 0.0f;
-                    setMeshInstanceFlags(HBAY(gHangarXwingBayIndex).model, NULL, 0x10000000, 0x20000000);
+                    setMeshInstanceFlags((struct MeshInstance *)HBAY(gHangarXwingBayIndex).model, NULL, 0x10000000, 0x20000000);
                     hangarCameraState = 5;
                     if (gHangarVoiceLine != NULL) {
                         requestVoiceLineFadeOut(gHangarVoiceLine);
@@ -1418,7 +1418,7 @@ void updateHangarBayScene(u8 level) {
         vi = 1;
         if (gHangarFocusedBay != gHangarCurrentBayCraft) {
             if (hangarMap1ToCraftIdMap[gHangarCurrentBayCraft] != 0) {
-                setMeshInstanceFlags(HBAY(gHangarCurrentBayCraft).model, NULL, 0x20000000, 0x10000000);
+                setMeshInstanceFlags((struct MeshInstance *)HBAY(gHangarCurrentBayCraft).model, NULL, 0x20000000, 0x10000000);
                 releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)HBAY(gHangarCurrentBayCraft).model);
                 gHangarFocusedBay = gHangarCurrentBayCraft;
             } else {
@@ -1433,7 +1433,7 @@ void updateHangarBayScene(u8 level) {
         render |= 1;
         if (gHangarFocusedBay != 0) {
             if (hangarMap1ToCraftIdMap[gHangarFocusedBay] != 0) {
-                setMeshInstanceFlags(HBAY(gHangarFocusedBay).model, NULL, 0x10000000, 0x20000000);
+                setMeshInstanceFlags((struct MeshInstance *)HBAY(gHangarFocusedBay).model, NULL, 0x10000000, 0x20000000);
                 releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)HBAY(gHangarFocusedBay).model);
                 gHangarFocusedBay = 0;
             } else {

@@ -170,7 +170,7 @@ struct BridgeDatItem {
 
 struct BridgeSceneEntry {
     char *name;                 /* 0x00 */
-    struct MeshListObj *mesh;   /* 0x04 */
+    struct MeshInstance *mesh; /* 0x04 */
     struct BridgeDatItem *dat;  /* 0x08 */
     struct BridgeVec3 pos;      /* 0x0C */
     void *unk18;                /* 0x18 */
@@ -324,7 +324,7 @@ void initLevelSelectScreen(s32 controllerIndex, s32 startLevelMask, s32 unlocked
     load_hmt_and_hob("frontend/bridge/bridge", NULL, 0, 0);
     for (i = 0; i < 4; i++) {
         scene = &gBridgeScenes[i];
-        scene->mesh = (struct MeshListObj *)instantiateHobObjectByName((char *)extractTextBeforeFmtChar(scene->name));
+        scene->mesh = instantiateHobObjectByName((char *)extractTextBeforeFmtChar(scene->name));
         setMat34Identity((void *) ((u8 *) scene->mesh + 0x28));
         setMeshInstanceFlags(scene->mesh, NULL, 0x14800000, 0);
         dat = getDatItemByName(bridgeDatFilePointer, scene->name + 1);
@@ -374,13 +374,14 @@ void initLevelSelectScreen(s32 controllerIndex, s32 startLevelMask, s32 unlocked
     bridgeMenuState = 0;
 }
 
+#define BRIDGE_NODE(obj) (((struct MeshListObj *)(obj))->node)
 #define BRIDGE_LIST_PUSH(obj)                                       \
     do {                                                            \
-        if (((obj)->node.next = gBridgeRenderCtx.head) != NULL) {   \
-            (obj)->node.next->prev = &(obj)->node;                  \
+        if ((BRIDGE_NODE(obj).next = gBridgeRenderCtx.head) != NULL) { \
+            BRIDGE_NODE(obj).next->prev = &BRIDGE_NODE(obj);         \
         }                                                           \
-        (obj)->node.prev = NULL;                                    \
-        gBridgeRenderCtx.head = &(obj)->node;                       \
+        BRIDGE_NODE(obj).prev = NULL;                               \
+        gBridgeRenderCtx.head = &BRIDGE_NODE(obj);                  \
     } while (0)
 
 s32 tickLevelSelectScreen(void) {
@@ -962,7 +963,7 @@ void initBridgeBlueLightHobs(void) {
         hob->mini_meshdef1.some_float = 0.0f;
         hob->mini_meshdef1.unk10 = 0;
         hob->mini_meshdef1.vertex_counts[1] = 0;
-        hob->mini_meshdef1.vertex_pointers[0] = hob->vertices;
+        hob->mini_meshdef1.vertex_pointers[0] = (struct vertex *)hob->vertices;
         hob->mini_meshdef1.vertex_pointers[1] = NULL;
         resetMeshFrameStamp(&hob->mini_meshdef1);
         hob->facegroup.face_offset = (struct face *) &hob->face;
@@ -1019,7 +1020,7 @@ void initBridgeBlueLightHobs(void) {
                 hob->face.vertex_colors[2].a = 0x9B;
             }
         }
-        verts = hob->mini_meshdef1.vertex_pointers[0];
+        verts = (Vec3f *)hob->mini_meshdef1.vertex_pointers[0];
         verts[0][0] = 1.0f;
         verts[0][1] = -2.0f;
         verts[0][2] = 0;
@@ -1302,7 +1303,7 @@ void playExitSoundAndToggleScreenMeshes(void) {
     releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[2].mesh);
     releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[3].mesh);
     requestViFlagsClear(1);
-    startScreenFade(bridgeUiList, bridgeCameraSetup, 24.0f);
+    startScreenFade(bridgeUiList, (struct TextOverlayDims *)bridgeCameraSetup, 24.0f);
 }
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/craft_select_menus", fake_func_800B2628);

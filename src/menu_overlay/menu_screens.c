@@ -2000,8 +2000,8 @@ void loadLogoAndPilotHead(void) {
     if (gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_FLYDODGE) {
         headIndex = 0xC;
     }
-    sprintf(&headName, "the_head%d", headIndex);
-    gMenuPilotHeadTexture = loadNamedTextureDescriptor(&headName, 0x20U, 0x20U, 0U);
+    sprintf(headName, "the_head%d", headIndex);
+    gMenuPilotHeadTexture = loadNamedTextureDescriptor(headName, 0x20U, 0x20U, 0U);
     elem = getTextureContextUiElement(gMenuPilotHeadTexture);
     elem->flags |= 3;
     elem->width_scale = 0.8f;
@@ -2304,7 +2304,7 @@ void showAccountMedalCounts(u8 *medals) {
             counts[medals[level]]++;
         }
     }
-    sprintf(&text, "~%d\n\n~~~~~~~~~%d\n\n~~~~~~~~%d", counts[3], counts[2], counts[1]);
+    sprintf(text, "~%d\n\n~~~~~~~~~%d\n\n~~~~~~~~%d", counts[3], counts[2], counts[1]);
     // wtf is up with this string?
     setFontText(8U, "\04\n\n\n\03\n\n\n\02", 1U, -0x74, -0x7F);
     setFontText(8U, text, 2U, -0x7C, -0x7F);
@@ -4911,7 +4911,7 @@ void loadMedalModel(void **list) {
         mat = ((struct UnkHelmetMat *)findMeshInstanceNodeByName(gMedalModel, buf, NULL))->unk10->unk8;
         gMedalLayerMeshes[i] = mat;
         mat->unkC &= ~8;
-        remapMeshFaceMaterial(gMedalLayerMeshes[i], 0xFFFF, gGoldTmImage);
+        remapMeshFaceMaterial((struct meshdef1 *)gMedalLayerMeshes[i], 0xFFFF, gGoldTmImage);
     }
     loadRogueLogoModels(0, 1);
 }
@@ -6885,7 +6885,7 @@ void createVolumeSlider(struct UiLookupTable *table, u8 priority) {
     gVolumeSlider = createUiSpriteAt(allocBlankTextureContext(0x80, 0x10), -0x40, 0x50);
     insertLookupEntry(table, gVolumeSlider, priority - 1);
     insertLookupEntry(table, (gVolumeSlider + 0x30), priority);
-    createDropShadowSprites(table, gVolumeSlider + 0x60, gVolumeSlider + 0x30, 0x80, 0x10, 5.0f, priority);
+    createDropShadowSprites(table, (struct DropShadow *)(gVolumeSlider + 0x60), (struct ui_element *)(gVolumeSlider + 0x30), 0x80, 0x10, 5.0f, priority);
     gVolumeSlider[0x74] = 0;
 }
 

@@ -161,7 +161,7 @@ void initWaterSprayParticles(void) {
     matId = registerHmtTextureInTable(&mat, &img->ent, 0);
     rs_free(img);
     remapMeshFaceMaterial(mesh->unk1C->unk08, texId, matId);
-    releaseMeshInstance(mesh);
+    releaseMeshInstance((struct MeshInstance *)mesh);
     setPoolEntryPhaseAndMarkActive(loadAnimatedTextureFrames((char *)strWaterwhite1, (char *)strGnrcStuffWtrsprayAnm), 12.0f, 0);
     gWaterSprayLoaded = 1;
     gNextSullustBurstTime = 0.0f;
@@ -909,7 +909,7 @@ void triggerDistanceScaledExplosion(f32 *origin, f32 scale, f32 arg2, f32 arg3) 
         }
         spawnNpcOfType(explosionEffectNpcHandler, &tmpl, 1, 10);
     }
-    spawnOrientedNpc(0x8002, pos, 0, &color0, 0.05f, 0.18f, 0.4f, 0.5f);
+    spawnOrientedNpc(0x8002, (struct UnkVec3 *)pos, 0, &color0, 0.05f, 0.18f, 0.4f, 0.5f);
     spawnCameraConeSparkBurst(pos, 0.1f, 0.4f);
 }
 
@@ -1261,8 +1261,8 @@ void spawnScaledOrientedEffectTriple(f32 *pos, f32 scale) {
     struct UnkDebrisTemplate tmpl;
     f32 y;
 
-    spawnOrientedNpc(3, pos, 0, &color, scale * 0.1f, scale * 0.7f, scale * 0.7f, scale * 0.37f);
-    spawnOrientedNpc(1, pos, 0, &color, scale * 0.15f, scale * 1.5f, scale * 0.5f, scale * 0.7f);
+    spawnOrientedNpc(3, (struct UnkVec3 *)pos, 0, &color, scale * 0.1f, scale * 0.7f, scale * 0.7f, scale * 0.37f);
+    spawnOrientedNpc(1, (struct UnkVec3 *)pos, 0, &color, scale * 0.15f, scale * 1.5f, scale * 0.5f, scale * 0.7f);
     y = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, 0) - 2.0f;
     if (y < pos[1]) {
         tmpl.pos[0] = pos[0];
@@ -1445,7 +1445,7 @@ void buildNpcAnchoredCameraEffectTransform(u16 npc, void *outPos, s32 outLocal, 
     Vec3f c;
     Vec3f anchor;
     Mat4x3 mtx;
-    struct UnkCameraObject *cam = gPrimaryViewCamera;
+    struct UnkCameraObject *cam = CAM_OBJ;
     f32 (*m)[3] = getNpcFrame(npc);
     f32 len; // needed to match: also holds the first dot product
     f32 dotB;
@@ -2136,7 +2136,7 @@ void spawnWaterSprayDebrisAndBurst(f32 *pos, f32 width, f32 endWidth, f32 height
         tmpl.scaleBuf[0] = pos[0];
         tmpl.scaleBuf[1] = (pos[1] - gWaterWaveAmplitudeWorld) - 0.05f;
         tmpl.scaleBuf[2] = pos[2];
-        spawnOrientedEffectIfBudgetOkAlt(tmpl.scaleBuf, 0, 0, width * 0.3f, endWidth * 0.6f, duration * 2.2f);
+        spawnOrientedEffectIfBudgetOkAlt((struct UnkVec3 *)tmpl.scaleBuf, 0, 0, width * 0.3f, endWidth * 0.6f, duration * 2.2f);
     }
 }
 
@@ -2750,7 +2750,7 @@ void initSpawnedNpcHealthAndDetail(struct UnkSpawnedNpcOwner *owner) {
     for (i = 0; i < 8; i++) {
         ctx->coilHealth[i] = *(gMissionDifficulty + ctx->tmpl->unk6C);
     }
-    setNpcHealth(ctx->obj, ctx->tmpl->unk6C, ctx->tmpl);
+    setNpcHealth(ctx->obj, ctx->tmpl->unk6C, (struct UnkNpcHealthStats *)ctx->tmpl);
     setObjectDetailLevel(ctx->obj, ctx->tmpl->unk8C);
 }
 
