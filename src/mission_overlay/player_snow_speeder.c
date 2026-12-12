@@ -36,6 +36,15 @@
 #include "main/bss_80139020.h"
 #include "mission_overlay/hud_targeting.h"
 
+struct UnkVehicleSlotState;
+
+f32 gSnowSpeederShotScale[3] = { 0.9f, 0.9f, 1.8f };
+struct CraftAnimList gSnowSpeederCraftAnimList = { 0, { 0, 0, 0 }, NULL };
+f32 gSnowSpeederCockpitBlasterOffsets[6] = { -0.19f, 0.0f, -0.3f, 0.19f, 0.0f, -0.3f };
+u32 D_mission_overlay_8010966C = 0x244301A4;
+
+struct UnkVehicleSlotState *gSnowSpeederState;
+
 struct SnowSpeederState {
     s32 playerIndex;   /* 0x00 */
     f32 leftBrakeTimer;  /* 0x04: left flap (brakes2) timer, 0 to 0.5 */
@@ -346,8 +355,6 @@ typedef struct {
     EffectV3 r0, r1, r2, r3;
 } EffectM43;
 
-extern f32 gSnowSpeederShotScale[];
-extern f32 gSnowSpeederCockpitBlasterOffsets[];
 
 /* Turns a shot's forward and up vectors toward the lock-on target; inlined twice in the target. */
 static inline void turnShotTowardLockTarget(struct SnowSpeederState *st, f32 *pos) {
@@ -556,8 +563,6 @@ L_CFC:
 }
 
 struct UnkVehicleSlotState;
-extern struct UnkVehicleSlotState *gSnowSpeederState;
-extern u8 gSnowSpeederCraftAnimList[];
 void dropTowCableOnAtAtFall(s32);
 void playerSnowSpeederUpdateFlight(void *, f32);
 
@@ -623,7 +628,7 @@ s32 playerSnowSpeederUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
         playerSnowSpeederInit(state, (s32)spawnArgs[0], hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
         loadTowCableSegments();
-        allocateCraftAnimationStateForSlot(p, 0, (void *)gSnowSpeederCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, &gSnowSpeederCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.125f, 0.125f, 4);
@@ -700,7 +705,6 @@ struct UnkVehicleSlotEvent {
     u8 pad19[7];
 };
 
-extern struct UnkVehicleSlotState *gSnowSpeederState;
 
 void releaseSnowSpeederTowCable(void) {
     struct UnkVehicleSlotEvent event;
