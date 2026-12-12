@@ -229,3 +229,19 @@ fold it in with a small wrapper around `check_func.Elf.functions` to score the r
 reference with a ROM scan for `lui X,hi; addiu/lw X,lo`. Here it was a `fake_func` padding word pair.
 
 **Orchestrator (2026-11-30):** `D_mission_overlay_800F93B0 = 0x800F93B0; // ignore:true segment:mission_overlay` in `symbol_files/ignored_symbols.txt` removed the stray label; after the re-split the draft matched unchanged and `executeActorType4Effect` (1079) MATCHES.
+
+## Data and bss
+
+Defined in C: bss `gActorType4NameMsg`, `gModelAnimationCache[16]`, `simpleCheckHandles[0x30]`.
+`include/level_objectives.h` already declares `simpleCheckHandles` with `extern`, and gcc emits common symbols in
+order of first declaration, so the header's declaration put it first in `.bss`. The two structs
+(`UnkScriptCursor`, `UnkModelAnimation`) and the two other definitions therefore sit before
+`#include "level_objectives.h"`; `simpleCheckHandles` is defined next to `checkObjectiveHandles`.
+
+## Aliases
+
+- `gModelAnimationCacheNames` is `gModelAnimationCache[0].name`, the bytes at +4 of the 0x240-byte cache. In
+  `load_model_animation` it is now `gModelAnimationCache[freeSlot].name`, and the slot pointer is
+  `&gModelAnimationCache[freeSlot].anim`. Still MATCH.
+
+`OBJECT MATCH`.
