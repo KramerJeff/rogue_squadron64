@@ -30,7 +30,15 @@ struct SpeechSlot {
 };
 
 extern struct SpeechSlot gSpeechSlots[];
-extern u8 gSpeechActive;
+u8 speechSampleOffsetsAllocated = 0;
+u8 gSpeechActive = 0;
+u16 junk_800A5122 = 0x1021;
+u16 D_main_800A5124 = 0xA3C2;
+u16 D_main_800A5126 = 0x0010;
+u16 D_main_800A5128 = 0x0C02;
+u16 D_main_800A512A = 0x942B;
+u16 D_main_800A512C = 0;
+u16 D_main_800A512E = 0;
 extern s32 gSpeechNextHandle;
 
 struct UnkSpeechVoiceSlotView {
@@ -161,7 +169,6 @@ s32 allocAndConfigureNewVoice(u32 sample, u32 rate, u8 prio, u8 vol, u8 pan, u8 
 extern OSMesgQueue gSpeechMutexQueue;
 extern OSMesg gSpeechMutexMsg[];
 extern void *gSpeechPcmBuffer;
-extern u8 speechSampleOffsetsAllocated;
 struct SpeechStreamDecoder;
 s32 sndStreamAllocLength(s32);
 void *rs_malloc(u32, u16);

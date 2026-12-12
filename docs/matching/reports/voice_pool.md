@@ -106,3 +106,7 @@ clamps and adds through `avail`. Without the final `queued = avail; return queue
   functions that used the non-volatile view (`assignSpeechSlotHandle`, `waitForSpeechSlotsIdle`...) still match with a
   volatile field (gcc 2.7.2).
 - `isVoiceHandleActive`'s identical-arm `if` now carries `TODO(revisit)`.
+
+## Data and bss
+
+Defined `speechSampleOffsetsAllocated`, `gSpeechActive` and the pad bytes at `junk_800A5122` as seven u16 globals (`junk_800A5122`, `D_main_800A5124..512E`): a u8[14] or a struct of it was aligned to 4 and moved the symbol. OBJECT MATCH.
