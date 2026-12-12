@@ -23,7 +23,9 @@
 #include "main/streamed_voices_3d_audio.h"
 #include "game_settings.h"
 #include "controller_settings.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/player_awing.h"
 #include "mission_overlay/player_xwing.h"
@@ -33,7 +35,9 @@
 #include "main/musyx_synth.h"
 #include "main/random_numbers.h"
 #include "main/main_heap.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/hud_targeting.h"
 
 struct UnkVehicleSlotState;

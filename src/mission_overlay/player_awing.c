@@ -5,6 +5,7 @@
 // gun aim). acquireLockOnTarget scores the NPCs of gLockOnTargetCategories ahead of a frame, leading by the shot
 // speed; findLockOnTarget is its no-hemisphere wrapper, called by every craft.
 #include "common.h"
+#include "game_settings.h"
 #include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
@@ -18,9 +19,13 @@
 #include "main/math_vec_trig.h"
 #include "main/mesh_objects.h"
 #include "main/npc_slots.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/random_effect_npcs.h"
 #include "main/main_heap.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/hud_targeting.h"
 #include "mission_overlay/craft_animation_slots.h"
@@ -68,7 +73,7 @@ void playerAwingInit(s32 *state, s32 playerIndex, s32 flags) {
     p->craftType = 2;
     initPlayerCraftMovementMode(p);
     hp = 75.0f;
-    if (gGameSettingsCheatCodeFlags & 0x40) {
+    if (gGameSettings.cheatCodeFlags[0] & 0x40) {
         hp = 40.0f;
     }
     a = 0.046875f;

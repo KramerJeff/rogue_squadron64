@@ -3,6 +3,7 @@
 // and playerT16UpdateWeapons (blasters from the "a_b" attach points, secondary weapon, fire mode).
 // T16State is the 8-byte per-player state; playerT16FireBlaster has no caller (its body is inlined in the update).
 #include "common.h"
+#include "game_settings.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
 #include "main/scene_slots.h"
@@ -16,8 +17,13 @@
 #include "main/main_heap.h"
 #include "main/npc_slots.h"
 #include "main/mesh_objects.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80139020.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/hud_targeting.h"
 #include "mission_overlay/craft_animation_slots.h"
@@ -50,7 +56,7 @@ void playerT16Init(void *stateBuf, s32 player, s32 flags) {
     p->craftType = 7;
     initPlayerCraftMovementMode(p);
     hp = 80.0f;
-    if (gGameSettingsCheatCodeFlags & 0x40) {
+    if (gGameSettings.cheatCodeFlags[0] & 0x40) {
         hp = 40.0f;
     }
     p->currentHealth = hp;

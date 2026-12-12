@@ -24,8 +24,11 @@
 #include "main/npc_slots.h"
 #include "main/mesh_objects.h"
 #include "main/streamed_voices_3d_audio.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80139020.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/player_xwing.h"
 #include "mission_overlay/hud_targeting.h"
@@ -86,7 +89,7 @@ void playerXwingInit(XwState *state, s32 playerIndex, s32 flags) {
     p->craftType = 0;
     initPlayerCraftMovementMode(p);
     health = 150.0f;
-    if (gGameSettingsCheatCodeFlags & 0x40) {
+    if (gGameSettings.cheatCodeFlags[0] & 0x40) {
         health = 40.0f;
     }
     p->currentHealth = health;

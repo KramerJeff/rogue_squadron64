@@ -20,8 +20,13 @@
 #include "main/main_heap.h"
 #include "main/npc_slots.h"
 #include "main/mesh_objects.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80139020.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/hud_targeting.h"
 #include "mission_overlay/craft_animation_slots.h"
@@ -61,7 +66,7 @@ void playerVwingInit(s32 *state, s32 player, s32 flags) {
     p->craftType = 3;
     initPlayerCraftMovementMode(p);
     hp = 150.0f;
-    if (gGameSettingsCheatCodeFlags & 0x40) {
+    if (gGameSettings.cheatCodeFlags[0] & 0x40) {
         hp = 40.0f;
     }
     p->currentHealth = hp;
@@ -488,7 +493,7 @@ s32 playerVwingUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
         allocateCraftAnimationStateForSlot(p, 0, &gVwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
-        if (gGameSettingsCheatCodeFlags & 2) {
+        if (gGameSettings.cheatCodeFlags[0] & 2) {
             ctx = allocateCraftShadow(0.13f, 0.26f, 0xB);
         } else {
             ctx = allocateCraftShadow(0.2f, 0.15f, 1);
@@ -532,7 +537,7 @@ s32 playerVwingUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
         releaseMeshInstanceId(p->object);
         if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
-                if (gGameSettingsCheatCodeFlags & 2) {
+                if (gGameSettings.cheatCodeFlags[0] & 2) {
                     f32 sp18[0x30 / 4];
                     buildScaleMat34((void *)sp18, 1.4f, 1.4f, 1.4f);
                     mat3x4Multiply((void *)p->object->meshdef0[0].mtx, (void *)sp18, (void *)p->object->meshdef0[0].mtx);

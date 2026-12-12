@@ -7,16 +7,28 @@
 #include "main/192E0.h"
 #include "main/matrix_frame_math.h"
 #include "main/scene_slots.h"
-#include "main/bss_80136FD0.h"
-#include "main/bss_80130B10.h"
+#include "PR/ultratypes.h"
+#include "hmp.h"
+#include "common_types.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "mission_overlay/mission_flow.h"
 
 #include "controller_settings.h"
 #include "game_settings.h"
+#include "mission_state.h"
 #include "hmp.h"
 #include "levels.h"
 #include "player.h"
-#include "main/bss_80139020.h"
+#include "hob.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 
 #include "main/controller_si_polling.h"
 #include "main/math_vec_trig.h"
@@ -38,7 +50,7 @@
 #include "main/string_utils.h"
 #include "mission_overlay/song_slots_cues.h"
 #include "main/terrain_sampling.h"
-#include "main/bss_80130BD0.h"
+#include "main/terrain_grid_raster.h"
 
 u32 gOnceSpeechClipIds[16];
 u8 gOnceSpeechClipPlayed[16];
@@ -164,7 +176,7 @@ struct PlayerRumblePattern {
 
 
 static inline void startPlayerRumblePatternInline(struct inner_player_struct *craft, s32 patternId) {
-    if (gGameSettingsFlags1 & 0x60) {
+    if (gGameSettings.unlockAndSettingsFlags[1] & 0x60) {
         return;
     }
     if (gMissionMode != 0) {
@@ -421,7 +433,7 @@ struct PlayerNormalView {
     struct Struct3f n[2];
 };
 
-/* view of the camera effect object gPrimaryViewCamera points to: only the mode word at 0x4 is read */
+/* view of the camera effect object gSceneViewSlots[0].camera points to: only the mode word at 0x4 is read */
 struct CameraViewModeView {
     u16 unk0;
     u16 unk2;
@@ -480,7 +492,7 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
             effectScaleA = -0.2f;
             effectScaleB = 0.2f;
             if (heightAboveGround < groundEffectHeight) {
-                if (((struct CameraViewModeView *)gPrimaryViewCamera)->viewMode != 3) {
+                if (((struct CameraViewModeView *)gSceneViewSlots[0].camera)->viewMode != 3) {
                     spawnGatedDistanceEffectPair(craft->npcSlot, (struct UnkTrailSource *)craft->frame.v.pos, effectScaleA, 4.0f, -85.0f, 0.05f, 0.2f, (s32)buf, effectScaleB);
                 }
                 startCraftGroundWashSound(craft);
@@ -509,7 +521,7 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
             break;
     }
     if (heightAboveGround < groundEffectHeight) {
-        if (((struct CameraViewModeView *)gPrimaryViewCamera)->viewMode != 3) {
+        if (((struct CameraViewModeView *)gSceneViewSlots[0].camera)->viewMode != 3) {
             spawnGatedDistanceEffectPair(craft->npcSlot, (struct UnkTrailSource *)craft->frame.v.pos, effectScaleA, 10.0f, 60.0f, 0.2f, 0.5f, (s32)buf, effectScaleB);
         }
         startCraftGroundWashSound(craft);
@@ -841,7 +853,6 @@ struct UnkPlayerVec2A0 {
     u8 pad0C[0x294];
 };
 
-extern struct UnkPlayerVec2A0 gPlayerCraftAngles[];
 extern u8 gDyingPlayerIndex;
 void scaleVec3ByScalar(Vec3f, f32, Vec3f);
 
@@ -859,7 +870,7 @@ static inline void updateCraftScaledMatrix(struct inner_player_struct *craft) {
         buildScaleMat34(scaleMtx, 0.0125f, 0.0125f, 0.0125f);
     }
     mat3x4Multiply((void *)m, (void *)scaleMtx, (void *)craft->object->meshdef0[0].mtx);
-    gPlayerCraftAngles[craft->playerIndex].angles = *(struct UnkVec3f *)craft->flightParams;
+    *(struct UnkVec3f *)&gPlayers[craft->playerIndex].inner.craftAngles = *(struct UnkVec3f *)craft->flightParams;
 }
 
 static inline void destroySceneNpcsAndUnlinkInline(struct inner_player_struct *craft) {
@@ -930,7 +941,7 @@ void crashPlayerCraft(struct inner_player_struct *craft, u8 hitGround) {
     if (!(camera->flags & 0x10) && camera->viewMode == 2 && cameraDist < 0.75f) {
         goto burst;
     }
-    crashCamera = &gCrashCameras[craft->playerIndex];
+    crashCamera = &gPlayerAuxCameras[craft->playerIndex][1];
     if (camera == crashCamera) {
         goto skip;
     }
@@ -1851,7 +1862,6 @@ void applyCraftCapabilityFlags(struct inner_player_struct *craft) {
     gPressOnlyButtonMask[craft->playerIndex] |= gControllerBindings[craft->playerIndex].asStruct.fire_mode;
 }
 
-extern u32 gMissionStateActiveUnlockFlags;
 
 void initPlayerCraftMovementMode(struct inner_player_struct *craft) {
     f32 shield;
@@ -1878,7 +1888,7 @@ void initPlayerCraftMovementMode(struct inner_player_struct *craft) {
         craft->blasterDamageMultiplier = 1.0f;
     }
     shield = 0.0f;
-    if (gMissionStateActiveUnlockFlags & 0x10000) {
+    if (gMissionState.activeUnlockFlags & 0x10000) {
         shield = 1.0f;
     }
     craft->advancedShieldTimer = shield;
@@ -1923,7 +1933,6 @@ struct UnkSlotEvent {
 
 extern u8 gDebugFreeCameraActive;
 extern u8 D_main_bss_80138926;
-extern u16 D_main_bss_8013957E;
 s32 damagePlayerCraft(struct inner_player_struct *, f32);
 
 void handlePlayerCraftHit(struct inner_player_struct *craft, void *msg) {
@@ -2015,12 +2024,12 @@ void handlePlayerCraftHit(struct inner_player_struct *craft, void *msg) {
     }
     func_mission_overlay_800EFD64(0, 0);
     event.eventType = 11;
-    slotDispatcherIter(D_main_bss_8013957E, 9, &event);
+    slotDispatcherIter(gNpcCategoryHeads[0xF], 9, &event);
 }
 
 
 void startPlayerRumblePattern(struct inner_player_struct *craft, s32 patternId) {
-    if (gGameSettingsFlags1 & 0x60) {
+    if (gGameSettings.unlockAndSettingsFlags[1] & 0x60) {
         return;
     }
     if (gMissionMode != 0) {

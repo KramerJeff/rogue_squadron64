@@ -4,6 +4,7 @@
 // flaps posed from stick X) and playerNabooStarfighterUpdateWeapons (single/linked blasters from "a_b", secondary
 // weapon, lock-on). The 0x24-byte state is NabooState, then the two flap nodes and materials at words 5-8.
 #include "common.h"
+#include "game_settings.h"
 #include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
@@ -15,7 +16,11 @@
 #include "main/main_heap.h"
 #include "main/npc_slots.h"
 #include "main/craft_npc_spawning.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/hud_targeting.h"
 #include "main/math_vec_trig.h"
@@ -23,7 +28,9 @@
 #include "main/mesh_objects.h"
 #include "main/npc_cues_emitters.h"
 #include "main/streamed_voices_3d_audio.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "mission_overlay/player_awing.h"
 #include "mission_overlay/craft_animation_slots.h"
 #include "mission_overlay/player_xwing.h"
@@ -63,7 +70,7 @@ void playerNabooStarfighterInit(void *argv, s32 playerIndex, s32 flags) {
     p->craftType = 8;
     initPlayerCraftMovementMode(p);
     hp = 150.0f;
-    if (gGameSettingsCheatCodeFlags & 0x40) {
+    if (gGameSettings.cheatCodeFlags[0] & 0x40) {
         hp = 40.0f;
     }
     p->currentHealth = hp;

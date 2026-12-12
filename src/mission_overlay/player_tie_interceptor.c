@@ -4,6 +4,7 @@
 // playerTieInterceptorUpdateWeapons (single, linked and quad blaster modes over four guns "a_b"/"c_d", secondary
 // weapon, lock-on). The 0x18-byte state is seen as TieState (flight) and TieFire (weapons).
 #include "common.h"
+#include "game_settings.h"
 #include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
@@ -17,10 +18,15 @@
 #include "main/main_heap.h"
 #include "main/npc_slots.h"
 #include "main/mesh_objects.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "mission_overlay/player_xwing.h"
 #include "mission_overlay/player_awing.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/hud_targeting.h"
@@ -57,7 +63,7 @@ void playerTieInterceptorInit(void *argv, s32 playerIndex, s32 flags) {
     p->craftType = 6;
     initPlayerCraftMovementMode(p);
     hp = 50.0f;
-    if (gGameSettingsCheatCodeFlags & 0x40) {
+    if (gGameSettings.cheatCodeFlags[0] & 0x40) {
         hp = 40.0f;
     }
     p->currentHealth = hp;
