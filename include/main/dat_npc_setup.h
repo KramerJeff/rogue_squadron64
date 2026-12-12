@@ -4,6 +4,7 @@
 #include "PR/ultratypes.h"
 
 extern u16 gGroundTroopAnimSlots[];
+extern u8 gTurretFireEnabled[];
 
 s32  load_dat_file_assets(void);
 s32  missionCleanupNoopHook(void);

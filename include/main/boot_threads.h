@@ -13,8 +13,6 @@ struct FramebufferPartition {
 
 /* The heap region pair at the start of the main BSS (gRebuildHeapFixedRegion is the second one). */
 extern struct FramebufferPartition gBootHeapFixedRegion[];
-/* The boot game config the game was started with (main/boot_threads.c sets it). */
-extern struct game_config *gBootConfigPtr;
 
 u8   isPreNmiPending(void);
 s32  returnZeroStub(void);

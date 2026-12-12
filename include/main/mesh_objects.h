@@ -16,9 +16,9 @@ struct MeshInstance {
     struct meshdef1 meshdef1[1];       /* 0x58 */
 }; // size = 0xB4
 
-extern struct MeshInstance *gMeshInstancePool;
-
-#include "main/bss_80139020.h"
+#include "main/scene_slots.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 
 struct hobObjectListItem {
     u16 nextIndex;                     /* 0x00 */
