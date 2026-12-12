@@ -142,3 +142,7 @@ includes hob.h. allocateCraftShadow, updateCraftShadow and the two shadow handle
 link stays, since meshdef0's `prev` is a plain pointer while the list stores the address of the previous `next`.
 Only this file touched the fields. `check_func.py`: 17 matched in C, 1 still asm, OBJECT MATCH; `check_all.sh` shows
 only files with no reference object failing.
+
+## Data and bss
+
+Defined `craftShadowQuadTemplate` as `u32[40]` (was `extern u8[]`). OBJECT MATCH.
