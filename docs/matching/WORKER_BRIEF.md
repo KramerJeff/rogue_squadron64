@@ -402,6 +402,25 @@ Rules that decide the layout:
   `## Aliases` (name and `struct.field`). The orchestrator deletes those names from `symbol_files/` at the flip.
   `check_func.py` resolves a reference relocation to an alias as `struct+offset`, and it does not ask for the
   alias symbol. Never shrink the struct to make room for an alias, and never use a byte-offset cast for that.
+- **Header order you cannot fix by reordering.** Reordering the externs inside a header does not help when other
+  symbols of your range sit between them: every symbol in between would have to be declared before the later one.
+  And definitions cannot go above a header whose typedefs they need. The Task 8 fixes (orchestrator side): move the
+  types into a types-only header (`main/video_types.h` from display_list_builder.h and video_scheduler.h,
+  `main/scene_slot_types.h` from scene_slots.h) and include only that before the definitions; or move a lone
+  out-of-order `extern` to another header (`gBootConfigPtr` to `game_config.h`) and include the rest after the
+  definitions. Never rename a symbol with `#define` around an include to hide its declaration.
+- **Fillers are genuine.** An object over 4 bytes on a 16-byte line with an unlabelled 8-byte gap before it needs a
+  filler: a 2026-12-12 survey of every file found 59 such gaps and 46 same-sized objects at 8 mod 16 with no gap,
+  in the same files and under both compilers, so no alignment rule produces both. Name the filler `D_<seg>_<addr>`
+  and list it in the report.
+- **A sub-object the code reads as its own symbol** (Ruling 18). Sometimes the original reaches part of an object
+  through a separate symbol: the low byte of a word (`curSeqIdByte` = `curSeqId+3`), the low halfword
+  (`gTerrainTexCacheSizeLow` = `gTerrainTexCacheSize+2`), or an interior array (`gPlayerCraftMatrices` =
+  `gPlayers+0x254`, stride 0x2A0). The field form then changes the code: `curSeqId.bytes[3]` hoists an `addiu`,
+  a union reloads the word after stores, `&gPlayers[i].inner.craftMatrix` adds an `addiu`. Try the field first; if
+  every field form differs, keep `extern T name;` (in the file, or the owner header if other files use it), leave
+  the name in the symbol file, and ask the orchestrator for a `provisional.ld` assignment (`curSeqIdByte = curSeqId
+  + 3;`). `check_func.py` matches a candidate's undefined name to the splat label of that name inside your piece.
 - **`extern` only in headers.** A header declares a global with `extern`. A definition without `extern` in a header
   becomes a `.comm` in every file that includes it. Delete your file's own `extern` lines for symbols it now defines.
 - **Strings reached through data.** A table that points at strings makes those strings this file's `.rodata`:

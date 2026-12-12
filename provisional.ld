@@ -2,12 +2,12 @@
  * table, whose address initDmaSlots (main/asset_dma_manifest.c) uses as a number. */
 dataBlockHeaderSize = 0x40;
 
-/* Thread stacks that splat gives no label (no code names them except through their end address): the pre-NMI
- * thread's (in main/boot_threads.c's bss range) and the VI retrace thread's (in main/display_list_builder.c's
- * bss range; main/video_scheduler.c uses it). */
-preNmiThreadStack = 0x8010D5A0;    /* 0x800 bytes, up to the thread struct gPreNmiThread */
-viRetraceThreadStack = 0x8011A928; /* 0x2000 bytes, up to the DP interrupt stack dpInterruptThreadStack */
 osMemSize = 0x80000318;            /* libultra: RDRAM size, written by the boot code (D_80000318) */
+
+curSeqIdByte = curSeqId + 3;
+gTerrainTexCacheSizeLow = gTerrainTexCacheSize + 2;
+gGridNormalBlockCountLow = gGridNormalBlockCount + 2;
+gPlayerCraftMatrices = gPlayers + 0x254;
 
 SECTIONS
 {
@@ -1184,14 +1184,18 @@ SECTIONS
     {
         FILL(0x00000000);
         main_bss_BSS_START = .;
-        build/asm/data/main/8010D200.bss.o(.bss);
+        build/src/main/boot_threads.o(.bss);
         build/src/main/main_heap.o(.bss);
         build/src/main/vi_mode_timing.o(.bss);
         build/src/main/controller_si_polling.o(.bss);
         build/src/main/asset_dma_manifest.o(.bss);
-        build/asm/data/main/80111260.bss.o(.bss);
+        build/src/main/rs_heap_blocks.o(.bss);
+        build/src/main/pi_dma_worker.o(.bss);
+        build/src/main/save_eeprom_pak.o(.bss);
         build/src/main/service_workers.o(.bss);
-        build/asm/data/main/801128E0.bss.o(.bss);
+        build/src/main/periodic_callback.o(.bss);
+        build/src/main/display_list_builder.o(.bss);
+        build/src/main/video_scheduler.o(.bss);
         build/src/main/texture_loader.o(.bss);
         build/src/main/render_mode_profiler.o(.bss);
         build/src/main/debug_text.o(.bss);
@@ -1212,21 +1216,41 @@ SECTIONS
         build/ultralib/io/sptask.o(.bss);
         build/ultralib/os/timerintr.o(.bss);
         build/ultralib/io/vimgr.o(.bss);
-        build/asm/data/main/80130B10.bss.o(.bss);
+        build/src/main/main_game_loop.o(.bss);
         build/src/main/npc_slots.o(.bss);
-        build/asm/data/main/80130BD0.bss.o(.bss);
-        build/asm/data/main/80130C10.bss.o(.bss);
-        build/asm/data/main/80136FD0.bss.o(.bss);
+        build/src/main/npc_spawn_groups.o(.bss);
+        build/src/main/terrain_grid_raster.o(.bss);
+        build/src/main/grid_layer.o(.bss);
+        build/src/main/dat_file_loading.o(.bss);
+        build/src/main/grid_cell_cache.o(.bss);
+        build/src/main/effect_objects.o(.bss);
+        build/src/main/resource_tracking.o(.bss);
+        build/src/main/animation_phase_pools.o(.bss);
+        build/src/main/player_struct_init.o(.bss);
         build/src/main/text_files.o(.bss);
         build/src/main/voice_subtitles.o(.bss);
-        build/asm/data/main/80139020.bss.o(.bss);
+        build/src/main/mesh_objects.o(.bss);
+        build/src/main/npc_cues_emitters.o(.bss);
         build/src/main/guided_effect_npcs.o(.bss);
-        build/asm/data/main/80139870.bss.o(.bss);
+        build/src/main/random_effect_npcs.o(.bss);
         build/src/main/font_and_player_anim.o(.bss);
-        build/asm/data/main/80139990.bss.o(.bss);
+        build/src/main/dat_npc_setup.o(.bss);
+        build/src/main/audio_listener_snd_load.o(.bss);
+        build/src/main/speech_playback.o(.bss);
+        build/src/main/craft_npc_spawning.o(.bss);
+        build/src/main/game_settings_save.o(.bss);
+        build/src/main/debris_npcs.o(.bss);
+        build/src/main/explosion_effects.o(.bss);
+        build/src/main/controller_input.o(.bss);
+        build/src/main/shield_ripple_npcs.o(.bss);
+        build/src/main/world_devastator.o(.bss);
+        build/src/main/model_animation.o(.bss);
+        build/src/main/musyx_synth.o(.bss);
         build/asm/data/main/8F970.bss.o(.bss);
-        build/asm/data/main/801499F0.bss.o(.bss);
-        build/asm/data/main/80153420.bss.o(.bss);
+        build/src/main/song_sequencer.o(.bss);
+        build/src/main/snd_file_parsing.o(.bss);
+        build/src/main/streamed_voices_3d_audio.o(.bss);
+        build/src/main/voice_pool.o(.bss);
         main_bss_BSS_END = .;
         main_bss_BSS_SIZE = ABSOLUTE(main_bss_BSS_END - main_bss_BSS_START);
         D_238C2 = ABSOLUTE(0x238C2); /* a size rs_main passes to func_entry_8000040C, origin unknown */

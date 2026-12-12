@@ -737,14 +737,18 @@ segments:
     bss_size: 0x47490
     vram: 0x8010D200
     subsegments:
-      - {type: bss, vram: 0x8010D200, name: "main/8010D200"              }
+      - {type: .bss, vram: 0x8010D200, name: "main/boot_threads"}
       - {type: .bss, vram: 0x8010FEE0, name: "main/main_heap"                }
       - {type: .bss, vram: 0x8010FF20, name: "main/vi_mode_timing"                }
       - {type: .bss, vram: 0x8010FF30, name: "main/controller_si_polling"                }
       - {type: .bss, vram: 0x801107A0, name: "main/asset_dma_manifest"                }
-      - {type: bss, vram: 0x80111260, name: "main/80111260"              }
+      - {type: .bss, vram: 0x80111260, name: "main/rs_heap_blocks"}
+      - {type: .bss, vram: 0x80111270, name: "main/pi_dma_worker"}
+      - {type: .bss, vram: 0x801126C0, name: "main/save_eeprom_pak"}
       - {type: .bss, vram: 0x801128D0, name: "main/service_workers"                }
-      - {type: bss, vram: 0x801128E0, name: "main/801128E0"              }
+      - {type: .bss, vram: 0x801128E0, name: "main/periodic_callback"}
+      - {type: .bss, vram: 0x80112AE0, name: "main/display_list_builder"}
+      - {type: .bss, vram: 0x80128C70, name: "main/video_scheduler"}
       - {type: .bss, vram: 0x80128EF0, name: "main/texture_loader"                }
       - {type: .bss, vram: 0x80128F10, name: "main/render_mode_profiler"                }
       - {type: .bss, vram: 0x80128F20, name: "main/debug_text"                }
@@ -765,20 +769,40 @@ segments:
       - {type: bss, vram: 0x8012F870, name: "libultra/io/sptask"         }
       - {type: bss, vram: 0x8012F8B0, name: "libultra/os/timerintr"      }
       - {type: bss, vram: 0x8012F8F0, name: "libultra/io/vimgr"          }
-      - {type: bss, vram: 0x80130B10, name: "main/80130B10"              }
+      - {type: .bss, vram: 0x80130B10, name: "main/main_game_loop"}
       - {type: .bss, vram: 0x80130BB0, name: "main/npc_slots"                }
-      - {type: bss, vram: 0x80130BD0, name: "main/80130BD0"              }
-      - {type: bss, vram: 0x80130C10, name: "main/80130C10"              } # terrain_grid_raster.c
-      - {type: bss, vram: 0x80136FD0, name: "main/80136FD0"              }
+      - {type: .bss, vram: 0x80130BD0, name: "main/npc_spawn_groups"}
+      - {type: .bss, vram: 0x80130C10, name: "main/terrain_grid_raster"}
+      - {type: .bss, vram: 0x80136FD0, name: "main/grid_layer"}
+      - {type: .bss, vram: 0x801375D0, name: "main/dat_file_loading"}
+      - {type: .bss, vram: 0x80137610, name: "main/grid_cell_cache"}
+      - {type: .bss, vram: 0x80137A80, name: "main/effect_objects"}
+      - {type: .bss, vram: 0x80137AB0, name: "main/resource_tracking"}
+      - {type: .bss, vram: 0x80137C80, name: "main/animation_phase_pools"}
+      - {type: .bss, vram: 0x80137CE0, name: "main/player_struct_init"}
       - {type: .bss, vram: 0x80138E60, name: "main/text_files"                }
       - {type: .bss, vram: 0x80139010, name: "main/voice_subtitles"                }
-      - {type: bss, vram: 0x80139020, name: "main/80139020"              }
+      - {type: .bss, vram: 0x80139020, name: "main/mesh_objects"}
+      - {type: .bss, vram: 0x80139560, name: "main/npc_cues_emitters"}
       - {type: .bss, vram: 0x80139750, name: "main/guided_effect_npcs"                }
-      - {type: bss, vram: 0x80139870, name: "main/80139870"              }
+      - {type: .bss, vram: 0x80139870, name: "main/random_effect_npcs"}
       - {type: .bss, vram: 0x80139960, name: "main/font_and_player_anim"                }
-      - {type: bss, vram: 0x80139990, name: "main/80139990"              }
+      - {type: .bss, vram: 0x80139990, name: "main/dat_npc_setup"}
+      - {type: .bss, vram: 0x80139A00, name: "main/audio_listener_snd_load"}
+      - {type: .bss, vram: 0x80139B70, name: "main/speech_playback"}
+      - {type: .bss, vram: 0x8013A520, name: "main/craft_npc_spawning"}
+      - {type: .bss, vram: 0x8013A550, name: "main/game_settings_save"}
+      - {type: .bss, vram: 0x8013A670, name: "main/debris_npcs"}
+      - {type: .bss, vram: 0x8013A8B0, name: "main/explosion_effects"}
+      - {type: .bss, vram: 0x8013A950, name: "main/controller_input"}
+      - {type: .bss, vram: 0x8013A970, name: "main/shield_ripple_npcs"}
+      - {type: .bss, vram: 0x8013A980, name: "main/world_devastator"}
+      - {type: .bss, vram: 0x8013A990, name: "main/model_animation"}
+      - {type: .bss, vram: 0x8013AC20, name: "main/musyx_synth"}
       - {type: bss, vram: 0x80149470, name: "main/8F970"                 }
-      - {type: bss, vram: 0x801499F0, name: "main/801499F0"              }
-      - {type: bss, vram: 0x80153420, name: "main/80153420"              } # voice_pool
+      - {type: .bss, vram: 0x801499F0, name: "main/song_sequencer"}
+      - {type: .bss, vram: 0x801529D0, name: "main/snd_file_parsing"}
+      - {type: .bss, vram: 0x80152A20, name: "main/streamed_voices_3d_audio"}
+      - {type: .bss, vram: 0x80153420, name: "main/voice_pool"}
 
   - [0x1000000]

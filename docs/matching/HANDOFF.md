@@ -310,6 +310,25 @@ decides, and after the snapshot the file checks against itself. Do not keep such
 Main's first-half data owners (`display_list_builder` ... `texture_loader`) also appear in the second `(.data)` list
 of `provisional.ld`; the first occurrence places the section and the later line is a no-op.
 
+**Flipping a shared bss blob** (Task 8, main's 12 blobs into 36 owners, 2026-12-12). What decided it:
+
+- Rewrite every alias user before the flip, not after. Users in non-owner files cannot be checked against
+  `build/ref` (the reference names the alias, the candidate the struct). Compare them resolved instead: map each
+  relocation in both objects to an address through the old `tyler.elf` and diff the text; equal means the rewrite is
+  exact. A rewrite that needs the field as its own symbol shows up as an extra `addiu` (gPlayerCraftMatrices: +4
+  bytes in 14 files); revert those and keep the name under Ruling 18.
+- Ruling 18 names (`curSeqIdByte`, `gTerrainTexCacheSizeLow`, `gGridNormalBlockCountLow`, `gPlayerCraftMatrices`)
+  are `provisional.ld` assignments after `osMemSize`, and stay in the symbol files so splat keeps writing them.
+- Asm that reaches into the middle of a struct by an offset that splat labels on its own (`synthInfoPbInfo+5`,
+  `+0x106`): a `size:` attribute in the symbol file does not stop spimdisasm's bss auto-labels. Add `reloc_addrs.txt`
+  entries (rom, HI16/LO16, `sym`, `addend`) instead. Re-point every existing override whose symbol leaves the files
+  (`gVtxLoad+4` became `gVtxLoadCmd+8`).
+- When a header declares a range out of order and also holds the typedefs the definitions need, split the types into
+  a types-only header; moving externs around inside the header does not fix the order.
+- After the flip: delete the blobs' `asm/data/main/*.bss.s` and `build/asm` objects, re-split, restore
+  `roguesquadron.ld` and `undefined_syms_auto.txt`, clean build, hash, then snapshot (it drops the old blob refs).
+  The ad-hoc `include/main/bss_*.h` headers were replaced by the headers they included and deleted.
+
 ## Orchestrator fixes after a wave
 
 Only with no worker running. Batch every reloc and symbol fix of the wave into one re-split.
