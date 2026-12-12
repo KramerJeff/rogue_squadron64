@@ -183,8 +183,8 @@ The file defines its data and bss; `check_func.py` ends in `OBJECT MATCH`.
   to the top of the file (`UnkSongTableEntry`, `UnkSoundDescriptorEntry`, `SongParams` are defined before the data).
 - The song descriptors are 0x24 bytes but sit 0x30 apart (the tool only 8-aligns), so each is followed by filler
   globals `D_mission_overlay_<addr+0x24>` (`u32`) and `<addr+0x28>` (`u8[8]`). Other fillers keep later offsets:
-  `D_mission_overlay_8010C2FE[2]`, `8010C311[3]` + `C314` + `C318` + `C31C`, `8010C425[3]` + `C428` + `C42C`,
-  `8010C458[8]`. These are new names for unused bytes (no references).
+  `D_mission_overlay_8010C2FE[2]`, `8010C314` + `C318` + `C31C`, `8010C428` + `C42C`, `8010C458[8]`
+  (`8010C311[3]` and `8010C425[3]` are gone: modern-asn64 now 4-aligns 4-byte objects). These are new names for unused bytes (no references).
 - `gMusicLevelCondSong` is `gMusicLevelParams.condSongIndex` (+0x22; `SongParams` is 0x28 bytes); its one use now
   reads the field.
 - No `INCLUDE_RODATA` lines (no strings).
