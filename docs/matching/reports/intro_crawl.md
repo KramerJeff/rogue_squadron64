@@ -237,3 +237,11 @@ Nothing outside the file needs changing.
 ## B11 fix, 2026-12-07
 
 MvVec3 union (f32 v[3] / struct Struct3f s) for the craft pos/prevPos members and the locals of updateIntroCrawlAudio; sound calls get .v (sndUpdateEmitter via (struct Unk3DVec *)). Object still matches.
+
+## Data and bss
+
+All data and bss defined. Fillers: D_menu_overlay_800D0118, D_menu_overlay_800D0368 (u8[8] each). Alias: gIntroCrawlListenerInvMtx = gIntroCrawlCameraSetup.invMtx. INCLUDE_RODATA removed: strVwing, strAwing, strXwing, strPlCraftsVwing, strPlCraftsAwing, strPlCraftsXwing (literals in the tables; selectPostCrawlCraft uses literals too). OBJECT MATCH.
+
+## Aliases
+
+- gIntroCrawlListenerInvMtx = gIntroCrawlCameraSetup.invMtx
