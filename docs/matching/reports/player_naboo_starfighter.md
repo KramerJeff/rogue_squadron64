@@ -113,3 +113,7 @@ The coordinator's lead from player_t16 (set-once vs multi-set registers and sche
 this function was already matched when it arrived.
 
 File: `OBJECT MATCH`, 5 matched in C. Nothing needed outside the file.
+
+## Data and bss
+
+Defined: gNabooStarfighterShotScale, gNabooStarfighterCraftAnimEntries[4], gNabooStarfighterCraftAnimList, gNabooStarfighterCockpitBlasterOffsets NabooVec[2] (typedef moved to the top), D_mission_overlay_80109ACC (pad word). No aliases. INCLUDE_RODATA removed: strNabooStarfighterGlwa, strNabooStarfighterTrl. Strings in the craft anim table are literals now; their INCLUDE_RODATA lines are gone. check_func.py prints a .data first-difference PROBLEM and 'symbol str...: other objects reference it' because the target relocation names the string symbol while ours names .rodata+offset (tool gap, not a code difference). Checked by hand: rodata size and bytes match, and every string reloc offset equals the original symbol's offset in build/ref.
