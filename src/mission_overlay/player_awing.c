@@ -546,8 +546,8 @@ s32 playerAwingUpdate(struct NpcContext *self, u16 msg, u32 *arg) {
         p->craftShadow = allocateCraftShadow(0.125f, 0.125f, 0);
         emitterArgs[0] = self->slot;
         emitterArgs[1] = p->craftType;
-        spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
+        spawnNpcOfType(attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
+        spawnNpcOfType(attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[*state].inner;

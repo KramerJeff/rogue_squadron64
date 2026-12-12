@@ -6,6 +6,6 @@
 void allocAllInitialNpcSlots(void);
 
 struct SkyNpc;
-s32 skyNpcHandler(struct SkyNpc *, u16, u8 **);
+s32 skyNpcHandler(struct NpcContext *, u16, void *);
 
 #endif

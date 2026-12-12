@@ -885,7 +885,9 @@ static inline void orientSkyBody(f32 *v, f32 *out, struct SkyLightDir *light, f3
     rotateVec3ByMat3x3((f32 (*)[3])m, v, out);
 }
 
-s32 skyNpcHandler(struct SkyNpc *npc, u16 action, u8 **args) {
+s32 skyNpcHandler(struct NpcContext *self, u16 action, void *payload) {
+    struct SkyNpc *npc = (struct SkyNpc *)self;
+    u8 **args = payload;
     char path[0x28];
     f32 v[3];
     struct SkyState *walker;

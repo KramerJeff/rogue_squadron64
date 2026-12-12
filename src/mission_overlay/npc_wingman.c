@@ -745,7 +745,7 @@ struct NpcContext;
 extern u16 gNpcCategoryHeadWingmen;
 
 s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
-    WmObj *wm = *(WmObj **)(((u8 *)self) + 4);
+    WmObj *wm = self->ctx;
     s32 act = action;
     WmSpawn spawn;
     f32 v[4];
@@ -1495,7 +1495,7 @@ void npcTieVariantResetState(struct NpcContext *, void *, struct UnkObjectSpawnD
 
 s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
     s32 act = action;
-    TvObj *tie = *(TvObj **)(((u8 *)self) + 4);
+    TvObj *tie = self->ctx;
     union {
         TvVec v;
         TvMsg m;

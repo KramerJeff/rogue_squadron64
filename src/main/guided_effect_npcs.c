@@ -507,7 +507,7 @@ s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
         tmpl.unk19 = weaponLightFrameStarts[s->type] + 0x10;
         tmpl.unk1C = 60.0f;
         tmpl.unk10 = 0x100;
-        s->trail = spawnNpcOfType((npc_update)terrainPointLightNpcHandler, &tmpl, 2, self->priority + 10);
+        s->trail = spawnNpcOfType(terrainPointLightNpcHandler, &tmpl, 2, self->priority + 10);
         switch (s->type) {
         case 0xA:
         case 0xE:

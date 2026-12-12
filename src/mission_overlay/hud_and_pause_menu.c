@@ -438,7 +438,7 @@ static inline void initHudElement(struct HudState *hud, s32 idx, u16 *tex, struc
  * into the render lists (arg2 = render context), 5 starts the fade (arg2 = &rate), 12 resets the lives display.
  * hud_and_pause_menu.h declares msg as s32 while npc_update passes a u16; the (u16) cast gives the target's andi.
  */
-s32 handleHUD(struct NpcContext *self, u16 msg, UNIDENTIFIED_TYPE *payload) {
+s32 handleHUD(struct NpcContext *self, u16 msg, void *payload) {
     char buf[24];
     struct HudState *hud = (struct HudState *)self->ctx;
     char *name;
@@ -1702,7 +1702,7 @@ void spawnHudNpc(void) {
         if (missionObjectiveTextIds[gCurrentLevel][i] != 0) objectiveCount++;
     }
     gMissionState.numMissionObjectives = objectiveCount;
-    gHudNpcSlot = spawnNpcOfType((npc_update)handleHUD, NULL, 4U, 0x64U);
+    gHudNpcSlot = spawnNpcOfType(handleHUD, NULL, 4U, 0x64U);
 }
 
 void resetHudLivesAndRadar(void) {

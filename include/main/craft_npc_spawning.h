@@ -28,7 +28,7 @@ f32 *getPlayerCraftPosition(s32);
 u16 *getPlayerRecordTargetBuffer(s32);
 u8   attachDebrisModelVariant(struct NpcContext *, struct DebrisState *);
 union DestructionDebrisMsg;
-s32  updateDestructionDebrisNpc(struct NpcContext *, u16, union DestructionDebrisMsg *);
+s32  updateDestructionDebrisNpc(struct NpcContext *, u16, void *);
 
 extern u16 gCraftShadowTextureIds[14];
 

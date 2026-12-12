@@ -716,7 +716,8 @@ union DestructionDebrisMsg {
     struct DebrisInfoMsg info; /* 11: report type and health */
 };
 
-s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, union DestructionDebrisMsg *arg) {
+s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, void *payload) {
+    union DestructionDebrisMsg *arg = payload;
     struct DebrisState *ctx;
     struct DebrisVec3 hitpos;
     struct DebrisVec3 spawnPos;

@@ -660,7 +660,8 @@ union DatPropMsg {
     u16 slot;                    /* 5: hit, projectile slot */
 };
 
-s32 npcStaticPropUpdate(struct NpcContext *self, u16 msg, union DatPropMsg *arg) {
+s32 npcStaticPropUpdate(struct NpcContext *self, u16 msg, void *payload) {
+    union DatPropMsg *arg = payload;
     struct DatPropCtx *ctx = self->ctx;
     struct DatType0Item *item;
     char *name;

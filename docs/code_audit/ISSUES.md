@@ -387,8 +387,13 @@ These do not affect the SN compiler that builds the ROM.
     three private views in the NPC files. `setObjectFlagBit4`/`clearObjectFlagBit4` take `struct NpcContext *` (the
     flags at 0x14 are the context's). 81 casts at callers went with it. Some NPC files keep their own structs for
     the handler data (`payload`), which is not this object.
-  - **Left:** NPC update handlers should take `struct NpcContext *self` instead of `u8 *self`;
-    `resolveNpcAttachmentPos`'s second parameter is a position, not a `Mat4x3`; `ActorObject.health` holds either a
+  - **Handlers as `npc_update`** (2026-12-12): `handleHUD`, `updateDestructionDebrisNpc`, `npcStaticPropUpdate`,
+    `skyNpcHandler` and `npcProbeDroid` now have the exact `npc_update` signature, so 24 `(npc_update)` casts at
+    `spawnNpcOfType` calls are gone. 11 remain, on handlers whose retype changes code: `npcTankDroidUpdate`
+    (score 2 with a `u8 *self` local), `npcPhasedCraftUpdate` (55), `npcWingmanUpdate`/`npcTieVariantUpdate`
+    (`u16 action` scores 41/47; they keep `s32`), `worldDevastatorTurretNpcHandler` and `npcShieldGeneratorUpdate`
+    (not tried).
+  - **Left:** `resolveNpcAttachmentPos`'s second parameter is a position, not a `Mat4x3`; `ActorObject.health` holds either a
     value or an `s32 *` table by `status.b.hasSpawnData` and wants a union. Then the files with fewer warnings
     (`craft_select_menus`, `player_vwing`, `menu_screens`, `debris_npcs`, the player crafts).
 - **Before tranche 3** (2026-12-07, after the B11 fixes: 1,873 in all, 1,044 `-Wincompatible-pointer-types`, 378

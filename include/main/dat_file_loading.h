@@ -21,6 +21,6 @@ void lookupActivePlayerCraftGridCell(void);
 
 struct NpcContext;
 union DatPropMsg;
-s32 npcStaticPropUpdate(struct NpcContext *, u16, union DatPropMsg *);
+s32 npcStaticPropUpdate(struct NpcContext *, u16, void *);
 
 #endif

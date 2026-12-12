@@ -629,8 +629,8 @@ s32 playerSnowSpeederUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
         p->craftShadow = allocateCraftShadow(0.125f, 0.125f, 4);
         buf.args[0] = self->slot;
         buf.args[1] = p->craftType;
-        spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, buf.args, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
+        spawnNpcOfType(attached3DSoundEmitterNpcHandler, buf.args, 1, 0x64);
+        spawnNpcOfType(attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[state->playerIndex].inner;

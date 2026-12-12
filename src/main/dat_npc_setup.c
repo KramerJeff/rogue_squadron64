@@ -456,7 +456,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
 
     switch (*(u16 *)item) {
     case 20:
-        slot = spawnNpcOfType((npc_update)updateDestructionDebrisNpc, item, (((3 - *(u16 *)(item + 0x8A)) << 6) | 1) & 0xFFC1, 0x28);
+        slot = spawnNpcOfType(updateDestructionDebrisNpc, item, (((3 - *(u16 *)(item + 0x8A)) << 6) | 1) & 0xFFC1, 0x28);
         break;
     case 12: case 18: case 19: case 41: case 67:
         slot = spawnNpcOfType((npc_update)npcTieVariantUpdate, item, 2, 0x55);
@@ -465,7 +465,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(npcTurretUpdate, item, 2, 0x50);
         break;
     case 14:
-        slot = spawnNpcOfType((npc_update)npcProbeDroid, item, 4, 0x55);
+        slot = spawnNpcOfType(npcProbeDroid, item, 4, 0x55);
         break;
     case 15:
         slot = spawnNpcOfType(npcAtAtUpdate, item, 2, 0x55);
@@ -510,7 +510,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(npcShieldUpdate, item, 4, 0x64);
         break;
     case 51: case 54: case 68: case 75: case 79:
-        slot = spawnNpcOfType((npc_update)npcStaticStructureUpdate, item, 1, 0x28);
+        slot = spawnNpcOfType(npcStaticStructureUpdate, item, 1, 0x28);
         break;
     case 62:
         slot = spawnNpcOfType(npcWaterCraftUpdate, item, 4, 0x55);
@@ -532,7 +532,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         break;
     case 81: case 82:
     default:
-        slot = spawnNpcOfType((npc_update)npcStaticPropUpdate, item, 1, 0x28);
+        slot = spawnNpcOfType(npcStaticPropUpdate, item, 1, 0x28);
         break;
     }
     id = slot;
