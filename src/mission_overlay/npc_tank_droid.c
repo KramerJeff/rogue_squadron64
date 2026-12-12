@@ -32,6 +32,15 @@ void fireTankDroidWeaponA(s32, s32);
 void fireTankDroidWeaponB(s32, s32);
 extern s32 gMissionDifficulty;
 
+typedef union { struct { f32 x, y, z; } s; f32 w[3]; } AimV3;
+typedef union { AimV3 v; f32 w[4]; } AimV4;
+
+f32 gTankDroidLodDistances[1] = { 12.0f };
+AimV3 gTankDroidForwardAxis = { { 0.0f, 0.0f, 1.0f } };
+f32 gTankDroidShotScaleA[3] = { 1.0f, 1.0f, 1.5f };
+f32 gTankDroidShotScaleB[3] = { 0.5f, 0.5f, 0.9f };
+u32 D_mission_overlay_8010A8A8[2] = { 0xB8480003, 0x8FC30088 };
+
 typedef struct { u8 pad0[0x30]; void *mesh; u8 *tmpl; void *obj; u8 pad3C[0xB7]; u8 state; f32 turnSpeed; f32 recoilTimer; s32 recoilOffset; } TankDroidState;
 typedef struct { u8 pad0[4]; TankDroidState *droid; } TankDroidOwner;
 
@@ -57,8 +66,6 @@ void initTankDroidObject(struct NpcContext *self, void *unused1 UNUSED, struct U
 typedef struct { f32 m[12]; } TickMtx;
 struct SndEmitter;
 struct SndFVector;
-extern f32 gTankDroidShotScaleA[];
-extern f32 gTankDroidShotScaleB[];
 
 s32 fireTankDroidWeapon(s32 self, s32 unused UNUSED, s32 weapon) {
     Mat4x3 muzzle;
@@ -99,9 +106,6 @@ s32 fireTankDroidWeapon(s32 self, s32 unused UNUSED, s32 weapon) {
     return 0;
 }
 
-typedef union { struct { f32 x, y, z; } s; f32 w[3]; } AimV3;
-typedef union { AimV3 v; f32 w[4]; } AimV4;
-extern AimV3 gTankDroidForwardAxis;
 
 void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
     Mat4x3 frameMtx;
@@ -244,7 +248,6 @@ typedef struct {
 } TankDroidBone;
 
 extern u8 gCinematicActive;
-extern u8 gTankDroidLodDistances[];
 void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -285,7 +288,7 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
         f32 invSize;
         *(u8 **)(droid + 0x34) = data;
         *(void **)(droid + 0x30) = instantiateHobObjectByName("tankdroid");
-        *(u8 **)(*(u8 **)(droid + 0x30) + 4) = gTankDroidLodDistances;
+        *(u8 **)(*(u8 **)(droid + 0x30) + 4) = (u8 *)gTankDroidLodDistances;
         *(f32 *)(droid + 0) = *(f32 *)(data + 0x10);
         *(f32 *)(droid + 4) = *(f32 *)(data + 0x14);
         *(f32 *)(droid + 8) = *(f32 *)(data + 0x18);
