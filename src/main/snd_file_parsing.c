@@ -8,7 +8,11 @@
 #include "main/snd_file_parsing.h"
 #include "main/musyx_synth.h"
 
-extern s16 gSndGroupStackDepth;
+/* a one-member struct: indexing a plain pointer array strength-reduces differently */
+struct SndGroupSlot { u8 *data; };
+
+struct SndGroupSlot gSndGroupStack[16];
+s16 gSndGroupStackDepth;
 
 void dataInitStack(void) {
     gSndGroupStackDepth = 0;
@@ -136,9 +140,6 @@ inline void RemoveFXTab(struct SndFxRemoveView *fxData) {
         dataRemoveFX(fxData[i].id);
     }
 }
-
-/* a one-member struct: indexing a plain pointer array strength-reduces differently */
-extern struct SndGroupSlot { u8 *data; } gSndGroupStack[];
 
 static inline void InsertMacros(u16 *ref, u8 *pool) {
     u8 *chunk;
