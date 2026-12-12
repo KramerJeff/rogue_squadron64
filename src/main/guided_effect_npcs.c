@@ -87,7 +87,6 @@ typedef struct {
 /* The pool of flight sound nodes and the stack of free node indices. */
 GuidedAudioNode gGuidedSoundNodes[4];
 u8 gGuidedSoundFreeCount;
-s8 bss_pad_5FA70[3];
 u8 gGuidedSoundFreeList[4];
 
 extern u8 D_main_bss_80138058[];
