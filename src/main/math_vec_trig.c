@@ -80,7 +80,7 @@ f32 atan2Approx(f32 y, f32 x) {
 
     s = (y * y) + (x * x);
     if (s > 0.0f) {
-        s = sqrtf(s);
+        s = sqrtfAsmMovable(s);
         c = x / s;
         s = y / s;
         if (fabs((f64) s) < fabs((f64) c)) {
@@ -109,10 +109,6 @@ f32 atan2Approx(f32 y, f32 x) {
     return 0.0f;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/math_vec_trig", mat3x3InverseInto);
-
-#if 0
-// NON_MATCHING: score 12 - one neg.s short: -ffast-math lets combine fold (neg (minus a b)) into (minus b a); plain gcc 2.7.2 -O2 matches exactly; see report
 void mat3x3InverseInto(Mat4x3 dst, Mat4x3 src) {
     f32 cof00;
     f32 m11;
@@ -133,8 +129,7 @@ void mat3x3InverseInto(Mat4x3 dst, Mat4x3 src) {
     m10 = src[1][0];
     m20 = src[2][0];
     cof00   =   (m11 * m22) - (m21 * m12);
-    cof01 = (m10 * m22) - (m20 * m12);
-    cof01 = -cof01;
+    cof01 = -((m10 * m22) - (m20 * m12));
     cof02 =   (m10 * m21) - (m20 * m11);
     invDet = 1.0f / ((src[0][0] * cof00) + (src[0][1] * cof01) + (src[0][2] * cof02));
     dst[0][0] =  invDet * cof00;
@@ -150,7 +145,6 @@ void mat3x3InverseInto(Mat4x3 dst, Mat4x3 src) {
     dst[3][1] = ((-src[3][0] * dst[1][0]) - (src[3][1] * dst[1][1])) - (src[3][2] * dst[1][2]);
     dst[3][2] = ((-src[3][0] * dst[2][0]) - (src[3][1] * dst[2][1])) - (src[3][2] * dst[2][2]);
 }
-#endif
 
 typedef struct { s16 i[4][4]; u16 f[4][4]; } FmMtx;
 void floatMatrixToFixed(FmMtx *m, f32 *mf) {
@@ -306,7 +300,7 @@ void buildRotationMatrixZ(Mat4x3 m, f32 degrees) {
 }
 
 f32 vec3Length(Vec3f v) {
-    return sqrtf((v[0] * v[0]) + (v[1] * v[1]) + (v[2] * v[2]));
+    return sqrtfAsmMovable((v[0] * v[0]) + (v[1] * v[1]) + (v[2] * v[2]));
 }
 
 f32 normalize_vector(Vec3f v) {
@@ -341,7 +335,7 @@ void quatFromCardinalAxis(Vec4f q, u8 axis, f32 degrees) {
     f32 halfAngle;
 
     q[1] = q[2] = q[3] = 0.0f;
-    halfAngle = DEGREE_TO_RADIAN_F(degrees) / 2.0f;
+    halfAngle = degrees * (M_DTOR_F / 2.0f);
     switch (axis) {
     case 0:
         q[1] = 1.0f;
@@ -396,8 +390,8 @@ void quatFromAxisAngle(Vec4f q, Vec3f axis, f32 degrees) {
     f32 unused;
     f32 sinHalf;
 
-    q[0]  = cosf(DEGREE_TO_RADIAN_F(degrees) / 2.0f);
-    sinHalf = sinf(DEGREE_TO_RADIAN_F(degrees) / 2.0f);
+    q[0]  = cosf(degrees * (M_DTOR_F / 2.0f));
+    sinHalf = sinf(degrees * (M_DTOR_F / 2.0f));
     q[1] = axis[0] * sinHalf;
     q[2] = axis[1] * sinHalf;
     q[3] = axis[2] * sinHalf;
@@ -656,7 +650,7 @@ u8 isSphereInViewFrustum(void *camera, void *mat, void *center, f32 radius, f32 
     }
     if (radius != 0.0f) {
         rotateVec3ByMat3x3(mat, gUnitDiagonalVec3, scaledAxis);
-        matScale = sqrtf(scaledAxis[0] * scaledAxis[0] + scaledAxis[1] * scaledAxis[1] + scaledAxis[2] * scaledAxis[2]);
+        matScale = sqrtfAsmMovable(scaledAxis[0] * scaledAxis[0] + scaledAxis[1] * scaledAxis[1] + scaledAxis[2] * scaledAxis[2]);
         radius = radius * matScale;
         if (v[0] - radius < -125.0f) return 0;
         if (v[1] - radius < -125.0f) return 0;

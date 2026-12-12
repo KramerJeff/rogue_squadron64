@@ -64,7 +64,7 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   the asn64 assembler's reordering) and `mips-linux-gnu-as`.
 - After changing `tools/modern-asn64.py`, run `python3 tools/test_modern_asn64.py`, then the full build and hash.
 - Compiler: SN gcc 2.8.1 at `-O2` by default. Some files are pinned in the `Makefile` to gcc 2.7.2 (`GCC272SN0001`),
-  some also to `-O3`, `-ffast-math`, `-fno-delayed-branch` or `-fno-builtin` (`asset_dma_manifest.c` and
+  some also to `-O3`, `-fno-delayed-branch` or `-fno-builtin` (`asset_dma_manifest.c` and
   `save_eeprom_pak.c`, whose `memcpy` is a real call). One file uses one setting for all of its functions; never
   change a file's compiler to fix a single function.
 - `build/ref/` is the yardstick for every per-file check. Snapshotting from a build that does not match, or while

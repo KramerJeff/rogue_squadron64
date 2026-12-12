@@ -365,7 +365,7 @@ Recorded so they are not reported again. The tool warns, but the code is safe as
 |---|---|
 | `src/main/display_list_builder.c:1552`, `:1567` (`lut`) | `last` starts at `0xFFFF`, so the first flagged material sets `lut`. It would stay unset only for `matIdx == 0xFFFF`. |
 | `src/main/mesh_objects.c:201` (`slash`) and `:339` (`orig`) | Each is used only under the same condition that set it. |
-| `src/main/math_vec_trig.c:163` (`p`) | The loop that sets it always runs 3 times. |
+| `src/main/math_vec_trig.c:157` (`p`) | The loop that sets it always runs 3 times. |
 | `src/main/math_vec_trig.c:55` (`x`) | Judged a false positive in the first audit; not rechecked. |
 | `src/mission_overlay/radar_display.c:566` (`bestDist`) | `best < 0 \|\|` short-circuits until it is set. |
 | `src/menu_overlay/jfif_handling.c:544`, `:595` | `ncomps` is limited to 1 or 3, the array size. |

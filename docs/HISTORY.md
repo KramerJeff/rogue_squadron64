@@ -1519,3 +1519,16 @@ allocation".
 The same clobber does not help `mat3x3InverseInto`: gcc 2.7.2 gives a one-float union or struct an integer mode, so
 the clobber lands on an integer copy of the product, costs an `mfc1`, and the negation is still folded (512 variants,
 best 27 at 132 instructions).
+
+## mat3x3InverseInto: every function in C (2026-12-12)
+
+`mat3x3InverseInto` (`main/math_vec_trig`, 132 instructions) matches with no trick. `match_queue.py` reports 0
+files, 0 functions left.
+
+The function had matched only without `-ffast-math`, in a file pinned to that flag for ten other functions. A search
+for sister decomps found none for the other Factor 5 games, but the MusyX decomp has the same routine
+(`salInvertMatrix`) with a plain `-(a - b)`. A file split by flags was the next idea and the layout ruled it out: no
+padding in `.text` or `.rodata` at the boundaries, so it was one source file with one flag set. The other reading
+held: without the flag, the ten functions match once three `sqrtf` calls use the existing `sqrtfAsmMovable` helper
+and three half-angle expressions multiply by a folded constant. `-ffast-math` is no longer used anywhere in the
+build. The lesson is in `WORKER_BRIEF.md` and `HANDOFF.md`.

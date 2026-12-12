@@ -127,7 +127,6 @@ build/src/main/asset_dma_manifest.s: CFLAGS += -fno-builtin
 build/src/main/save_eeprom_pak.s: CFLAGS += -fno-builtin
 build/src/main/video_scheduler.s: N64CC = $(GCC272SN0001)
 build/src/main/math_vec_trig.s: N64CC = $(GCC272SN0001)
-build/src/main/math_vec_trig.s: CFLAGS += -ffast-math
 build/src/main/texture_loader.s: N64CC = $(GCC272SN0001)
 build/src/main/render_mode_profiler.s: N64CC = $(GCC272SN0001)
 build/src/main/debug_text.s: N64CC = $(GCC272SN0001)

@@ -16,8 +16,9 @@ python3 tools/depth_queue.py --drafts         # drafts only, lowest score first,
 ```
 
 In `match_queue.py`, "unknown" in the compiler column means no function in the file is in C yet, so the worker has
-to establish the compiler first; "pinned" means the `Makefile` sets gcc 2.7.2 (and sometimes `-O3` or
-`-ffast-math`) for the file.
+to establish the compiler first; "pinned" means the `Makefile` sets gcc 2.7.2 (and sometimes `-O3`) for the file.
+No file is built with `-ffast-math`: when a compiler sweep says some functions of a file need a flag and others
+need it absent, suspect the source of the larger group before the flag (`WORKER_BRIEF.md`, `mat3x3InverseInto`).
 
 ## Safety rules
 

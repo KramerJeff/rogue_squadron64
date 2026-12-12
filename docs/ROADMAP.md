@@ -8,9 +8,9 @@ what was done, and how, is in [`HISTORY.md`](HISTORY.md). How to match a functio
 
 ## Where it stands (2026-12-12)
 
-- **1 of the 2,216 functions in the C files is left in assembly**: `mat3x3InverseInto` (`math_vec_trig.c`, 133
-  instructions, draft at score 12). Its notes are in the per-file report under
-  [`matching/reports/`](matching/reports/). `macHandleActive` (`musyx_synth.c`, 2026-12-07) and
+- **All 2,216 functions in the C files are in C.** The last, `mat3x3InverseInto` (`math_vec_trig.c`), matched on
+  2026-12-12 with no trick, once the file was built without `-ffast-math` (`HISTORY.md`, "mat3x3InverseInto").
+  `macHandleActive` (`musyx_synth.c`, 2026-12-07) and
   `destroyCutsceneEntryEmitter` (`cutscene_player.c`, 2026-12-12) matched with owner-approved tricks built on a
   union-constructor clobber (`HISTORY.md`, "macHandleActive" and "destroyCutsceneEntryEmitter").
 - Every C file matches and the ROM hash matches. The README's progress table has the per-segment numbers.
@@ -46,12 +46,7 @@ In rough order of value.
    - Section 7 (portability to current compilers): the clang warnings.
    - The 23 `TODO(revisit)` matching tricks (ISSUES section 11): the two kept with an owner decision and the
      identical-arms branches.
-2. **The last draft, `mat3x3InverseInto`.** Only a new idea is worth a session. Tried without success: a
-   whole-file compiler and flag sweep (96 settings), a 4,044-variant search over shared temporaries (best 24 with the
-   `neg.s` kept), and 512 clobber variants (gcc 2.7.2 gives a one-float union or struct an integer mode, so the
-   clobber lands on an integer copy and costs an `mfc1`). Untested: building the 13 matrix functions from
-   `mat3x3InverseInto` to `buildRotationMatrixZ` as their own file without `-ffast-math` (they all match that way,
-   but it needs unpadded placement in the linker script and an owner decision).
+2. ~~The last drafts~~: done 2026-12-12. No `INCLUDE_ASM` of a real function is left.
 3. **Phase 6, beyond functions.** Not needed for "every function in C", but needed for a finished project:
    - Names and documentation: see [the plan below](#naming-and-documentation-plan).
    - Data and bss in C instead of splat's assembly.
