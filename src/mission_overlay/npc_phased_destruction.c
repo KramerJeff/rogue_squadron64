@@ -27,6 +27,7 @@
 #include "mission_overlay/slot_action_dispatch.h"
 #include "mission_overlay/dat_event_triggers.h"
 #include "main/object_collision.h"
+#include "factor5_list.h"
 
 struct PhasedVec { f32 v[3]; };
 /* PlayerFrame with the rows as PhasedVec, so a row copies as a struct */
@@ -35,14 +36,16 @@ union PhasedFrame {
     Mat4x3 m;
     f32 f[12];
 };
+struct PhasedMeshView { u8 pad0[0x28]; Mat4x3 mtx; };
+union PhasedMesh { struct MeshInstance *inst; struct PhasedMeshView *view; };
 struct PhasedDatItem;
 struct PhasedCurveCtx;
 
 struct PhasedCraft {
     union PhasedFrame frame;   /* 0x00: pos, forward, up, velocity */ 
-    u8 *mesh;                  /* 0x30 */
+    union PhasedMesh mesh;     /* 0x30 */
     struct PhasedDatItem *item; /* 0x34 */
-    u8 *actor;                 /* 0x38 */
+    struct UnkType1Actor *actor; /* 0x38 */
     s16 variant;                 /* 0x3C */
     s16 state;                 /* 0x3E */
     f32 radius;                /* 0x40 */
@@ -55,7 +58,7 @@ struct PhasedCraft {
     u16 slot5A;                /* 0x5A */
     u16 slot5C;                /* 0x5C */
     u16 slot5E;                /* 0x5E */
-    u8 sound[0xA4 - 0x60];     /* 0x60 */
+    struct SndEmitter sound;   /* 0x60 */
     u8 soundActive;            /* 0xA4 */
     u8 soundId;                /* 0xA5 */
     s16 outOfRangeTicks;       /* 0xA6 */
@@ -75,8 +78,8 @@ void spawnPhasedCraftDeathEffects(struct PhasedCraft *obj) {
     s32 i;
     s32 count;
 
-    getNpcModelExtentAndCenter(*(u16 *)(obj->actor + 0x198), limb.v, 0);
-    transformMeshPartIntoWorld((struct MeshInstance *)obj->mesh, part.v);
+    getNpcModelExtentAndCenter(*(u16 *)((u8 *)obj->actor + 0x198), limb.v, 0);
+    transformMeshPartIntoWorld(obj->mesh.inst, part.v);
     switch (obj->variant) {
     case 0:
         spawnTerrainPointLight(obj->frame.v.pos.v);
@@ -133,7 +136,7 @@ void spawnPhasedCraftDeathEffects(struct PhasedCraft *obj) {
 
 struct UnkChildNpcStats {
     u8 pad00[0x6C];
-    u8 health[0x28];
+    s32 health[0x28 / 4];
     f32 unk94;
     u8 pad98[0x14];
     s32 detailLevel;
@@ -205,7 +208,7 @@ typedef struct PhasedNpc {
     u8 pad0[4];
     struct PhasedCraft *obj;
     struct PhasedCraft *f8;
-    u8 *mesh;
+    struct MeshInstance *mesh;
     u8 pad10[6];
     u16 slotIndex;
 } PhasedNpc;
@@ -248,7 +251,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
     PhasedCurveParams *tbl;
     u8 *name;
     f32 dt;
-    f32 m[12];
+    Mat4x3 m;
     f32 v[3];
     f32 out[3];
 
@@ -257,7 +260,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
     case 1:
         o->item = arg;
         it = arg;
-        o->mesh = instantiateHobObjectByName((char *)it->meshName);
+        o->mesh.inst = instantiateHobObjectByName((char *)it->meshName);
         o->variant = it->variant;
         o->frame.v.pos.v[0] = it->pos[0];
         o->frame.v.pos.v[1] = it->pos[1];
@@ -265,65 +268,65 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
         setFrameFromEulerAngles(o->frame.m, it->ang[0], it->ang[1], it->ang[2]);
         o->frame.v.vel.v[0] = o->frame.v.vel.v[1] = o->frame.v.vel.v[2] = 0.0f;
         o->scale = it->scale[0];
-        buildScaleMat34(o->mesh + 0x28, it->scale[0], it->scale[1], it->scale[2]);
-        rotateMat34X((f32 (*)[3])(o->mesh + 0x28), it->ang[0]);
-        rotateMat34Y((f32 (*)[3])(o->mesh + 0x28), it->ang[1]);
-        rotateMat34Z((f32 (*)[3])(o->mesh + 0x28), it->ang[2]);
-        translateMat34(o->mesh + 0x28, o->frame.v.pos.v[0], o->frame.v.pos.v[1], o->frame.v.pos.v[2]);
-        o->radius = *(f32 *)(*(u8 **)o->mesh + 0x44) * o->scale;
+        buildScaleMat34(o->mesh.view->mtx, it->scale[0], it->scale[1], it->scale[2]);
+        rotateMat34X(o->mesh.view->mtx, it->ang[0]);
+        rotateMat34Y(o->mesh.view->mtx, it->ang[1]);
+        rotateMat34Z(o->mesh.view->mtx, it->ang[2]);
+        translateMat34(o->mesh.view->mtx, o->frame.v.pos.v[0], o->frame.v.pos.v[1], o->frame.v.pos.v[2]);
+        o->radius = *(f32 *)(*(u8 **)o->mesh.inst + 0x44) * o->scale;
         npc->f8 = o;
-        npc->mesh = o->mesh;
+        npc->mesh = o->mesh.inst;
         o->outOfRangeTicks = 0;
         o->bobPhase = ((f32)(rand() & 0x7F) - 64.0f) / 64.064064f;
         o->bobSpeed = 1.0f;
-        o->slot58 = linkNpcIntoChain(gNpcCategoryHeads[14], npc);
-        o->slot5A = linkNpcIntoChain(gNpcCategoryHeads[it->detailLevel == 1 ? 0x17 : it->detailLevel == 0 ? 0x16 : 0x15], npc);
-        o->slot5C = linkNpcIntoChain(gNpcCategoryHeads[it->detailLevel == 1 ? 7 : 9], npc);
+        o->slot58 = linkNpcIntoChain(gNpcCategoryHeads[14], (struct NpcContext *)npc);
+        o->slot5A = linkNpcIntoChain(gNpcCategoryHeads[it->detailLevel == 1 ? 0x17 : it->detailLevel == 0 ? 0x16 : 0x15], (struct NpcContext *)npc);
+        o->slot5C = linkNpcIntoChain(gNpcCategoryHeads[it->detailLevel == 1 ? 7 : 9], (struct NpcContext *)npc);
         if (it->wantsFourthSlot != 0) {
-            o->slot5E = linkNpcIntoChain(gNpcCategoryHeads[it->detailLevel == 1 ? 13 : 12], npc);
+            o->slot5E = linkNpcIntoChain(gNpcCategoryHeads[it->detailLevel == 1 ? 13 : 12], (struct NpcContext *)npc);
         } else {
             o->slot5E = 0xFFFF;
         }
-        createAndInitObject(&o->actor, 0, npc, initPhasedCraftObject, 0);
+        createAndInitObject((struct UnkPooledObject **)&o->actor, 0, (struct NpcContext *)npc, initPhasedCraftObject, 0);
         o->soundActive = 0;
         name = (u8 *)(it->nameOff + (s32)it);
         if (*name != '-') {
-            initActorAsType1((struct UnkType1Actor *)o->actor, getLevelDatItemByName((char *)name), o->unk50, o->item->fA0, o->item->f98, o->item->f9C, 0);
+            initActorAsType1(o->actor, getLevelDatItemByName((char *)name), o->unk50, o->item->fA0, o->item->f98, o->item->f9C, 0);
             switch (o->variant) {
             case 0:
             case 1:
             case 3:
             case 4:
                 updateActorFlags(o->actor, 0x14, 0);
-                setType1ActorHeightOffset((struct UnkType1Actor *)o->actor, o->item->fA4);
+                setType1ActorHeightOffset(o->actor, o->item->fA4);
                 break;
             }
             switch (o->variant) {
             case 0:
                 o->soundId = 0x78;
                 o->soundActive = 1;
-                sndAddEmitterEx(o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 9.0f, 0.6f, 0xF, 0x52, 1, 0x78, 0);
+                sndAddEmitterEx(&o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 9.0f, 0.6f, 0xF, 0x52, 1, 0x78, 0);
                 break;
             case 1:
                 o->soundId = 0x7D;
                 o->soundActive = 1;
-                sndAddEmitterEx(o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 18.0f, 0.8f, 0xF, 0x3D, 1, 0x7D, 0);
+                sndAddEmitterEx(&o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 18.0f, 0.8f, 0xF, 0x3D, 1, 0x7D, 0);
                 break;
             case 2:
                 o->soundId = 0x78;
                 o->soundActive = 1;
-                sndAddEmitterEx(o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 15.0f, 0.6f, 0xF, 0x6B, 1, 0x78, 0);
+                sndAddEmitterEx(&o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 15.0f, 0.6f, 0xF, 0x6B, 1, 0x78, 0);
                 break;
             case 3:
                 o->soundId = 0x7C;
                 o->soundActive = 1;
-                sndAddEmitterEx(o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 15.0f, 0.6f, 0xF, 0x6C, 1, 0x7C, 0);
+                sndAddEmitterEx(&o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 15.0f, 0.6f, 0xF, 0x6C, 1, 0x7C, 0);
                 break;
             }
         }
         tbl = gPhasedCraftPathParams;
         if (tbl[o->variant].f0 != 0.0f) {
-            o->curve = allocateCraftShadow(tbl[o->variant].fC * o->scale, tbl[o->variant].f8 * o->scale, tbl[o->variant].h1A);
+            o->curve = (struct PhasedCurveCtx *)allocateCraftShadow(tbl[o->variant].fC * o->scale, tbl[o->variant].f8 * o->scale, tbl[o->variant].h1A);
             o->curve->f14 = tbl[o->variant].f0;
             o->curve->f4 = tbl[o->variant].f10 * o->scale;
             o->curve->f10 = tbl[o->variant].f4;
@@ -335,14 +338,14 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
     case 2:
         if (o->soundActive == 1) {
             o->soundActive = 0;
-            sndRemoveEmitter(o->sound);
+            sndRemoveEmitter(&o->sound);
         }
         if (o->curve != NULL) {
             rs_free(o->curve);
         }
-        initActorRenderDescriptorIfUninit(o->actor, getNpcCurrentHealth(o->actor) < 1, o->item, 0, (u8 *)o->item + 0x70);
-        clearPendingAndDestroyChildNpc(&o->actor);
-        releaseMeshInstance(o->mesh);
+        initActorRenderDescriptorIfUninit((struct UnkActorRenderOwner *)o->actor, getNpcCurrentHealth((struct UnkNpcHealth *)o->actor) < 1, (struct UnkActorRenderDesc *)o->item, 0, (struct ObjectiveCallArgs *)&o->item->f70);
+        clearPendingAndDestroyChildNpc((void **)&o->actor);
+        releaseMeshInstance(o->mesh.inst);
         return 1;
     case 3:
         dt = *(f32 *)arg;
@@ -351,17 +354,17 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             o->state = 1;
             /* fall through */
         case 1:
-            checkDatTriggerZoneCrossings((struct MovingPoint *)o->frame.m, dt, (u8 *)o->item + 0x34);
+            checkDatTriggerZoneCrossings((struct MovingPoint *)o->frame.m, dt, (u16 *)((u8 *)o->item + 0x34));
             dispatchEffectByActorType(o->actor, dt);
-            buildMat34FromFrame(o->mesh + 0x28, o->frame.m, o->scale);
+            buildMat34FromFrame(o->mesh.view->mtx, o->frame.m, o->scale);
             o->bobPhase += dt * o->bobSpeed;
             if (o->bobPhase > 1.0f) {
                 o->bobPhase -= 2.0f;
             }
             buildMat34FromFrame(m, o->frame.m, 1.0f);
-            m[11] = 0.0f;
-            m[10] = 0.0f;
-            m[9] = 0.0f;
+            m[3][2] = 0.0f;
+            m[3][1] = 0.0f;
+            m[3][0] = 0.0f;
             v[2] = 0.0f;
             v[0] = 0.0f;
             v[1] = sinf(o->bobPhase * 3.1415927f) * o->item->bobAmplitude * 0.25f;
@@ -398,21 +401,21 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             destroyNpcSlotByIndex(npc->slotIndex);
             return 1;
         }
-        destroyObjectOwnedNpcSlot(o->actor);
+        destroyObjectOwnedNpcSlot((struct UnkOwnedNpcObject *)o->actor);
         return 1;
     case 4:
         if (o->soundActive != 0) {
-            sndUpdateEmitter(o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, o->soundId);
+            sndUpdateEmitter(&o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, o->soundId);
         }
-        submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, o->mesh, o->frame.v.pos.v, o->radius);
+        submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, o->mesh.inst, o->frame.v.pos.v, o->radius);
         if (o->curve != NULL) {
-            updateCraftShadow(((struct NpcRenderMsg *)arg)->path, ((struct NpcRenderMsg *)arg)->ctx, (struct BankingBasis *)o->frame.m, o->curve);
+            updateCraftShadow(((struct NpcRenderMsg *)arg)->path, ((struct NpcRenderMsg *)arg)->ctx, (struct BankingBasis *)o->frame.m, (struct CraftShadow *)o->curve);
         }
         return 1;
     case 5:
         hit = arg;
-        if (getNpcCurrentHealth(o->actor) > 0) {
-            extrapolateNpcPositionForCurrentMode(hit);
+        if (getNpcCurrentHealth((struct UnkNpcHealth *)o->actor) > 0) {
+            extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)hit);
             switch (o->variant) {
             case 1:
                 sndAddEmitter(0, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
@@ -428,17 +431,17 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             }
             if (dealDamageToNpc((struct UnkNpcHealth *)o->actor, hit->damage) <= 0) {
                 o->state = 2;
-                unregisterAndFreeNpcSlot(o->slot58, npc);
+                unregisterAndFreeNpcSlot(o->slot58, (struct NpcContext *)npc);
                 if (o->slot5E != 0xFFFF) {
-                    unregisterAndFreeNpcSlot(o->slot5E, npc);
+                    unregisterAndFreeNpcSlot(o->slot5E, (struct NpcContext *)npc);
                 }
                 datItemSetObjectiveBooleanCount(o->item->f78, o->item->f7C, o->item->f70, o->item->f74, o->item->f80, o->item->f84);
-                tallyMidDetailObject(npc);
-                clearPendingChildNpc(o->actor);
-                setObjectFlagBit4(npc);
+                tallyMidDetailObject((struct NpcContext *)npc);
+                clearPendingChildNpc((struct UnkPendingChildOwner *)o->actor);
+                setObjectFlagBit4((struct UnkObjectFlags14 *)npc);
                 if (o->soundActive == 1) {
                     o->soundActive = 0;
-                    sndRemoveEmitter(o->sound);
+                    sndRemoveEmitter(&o->sound);
                 }
             }
         }
@@ -450,24 +453,24 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
         msg = arg;
         switch (msg->subKind) {
         case 1:
-            setType1ActorParams((struct UnkType1Actor *)o->actor, msg->f0.f, msg->w8.b.b9, msg->w8.b.bA, msg->w8.b.b8, msg->f4.i);
+            setType1ActorParams(o->actor, msg->f0.f, msg->w8.b.b9, msg->w8.b.bA, msg->w8.b.b8, msg->f4.i);
             return 1;
         case 5:
-            updateType1AnimRamp((struct UnkType1Actor *)o->actor, msg->f4.f, msg->w8.f, msg->fC, msg->b10);
+            updateType1AnimRamp(o->actor, msg->f4.f, msg->w8.f, msg->fC, msg->b10);
             return 1;
         case 8:
-            if (getNpcCurrentHealth(o->actor) > 0) {
-                unregisterAndFreeNpcSlot(o->slot5A, npc);
-                o->slot5A = linkNpcIntoChain(gNpcCategoryHeads[msg->f0.i == 1 ? 0x17 : 0x16], npc);
-                unregisterAndFreeNpcSlot(o->slot5C, npc);
-                o->slot5C = linkNpcIntoChain(gNpcCategoryHeads[msg->f0.i == 1 ? 7 : 9], npc);
+            if (getNpcCurrentHealth((struct UnkNpcHealth *)o->actor) > 0) {
+                unregisterAndFreeNpcSlot(o->slot5A, (struct NpcContext *)npc);
+                o->slot5A = linkNpcIntoChain(gNpcCategoryHeads[msg->f0.i == 1 ? 0x17 : 0x16], (struct NpcContext *)npc);
+                unregisterAndFreeNpcSlot(o->slot5C, (struct NpcContext *)npc);
+                o->slot5C = linkNpcIntoChain(gNpcCategoryHeads[msg->f0.i == 1 ? 7 : 9], (struct NpcContext *)npc);
                 if (o->slot5E != 0xFFFF) {
-                    unregisterAndFreeNpcSlot(o->slot5E, npc);
+                    unregisterAndFreeNpcSlot(o->slot5E, (struct NpcContext *)npc);
                     if (o->item->wantsFourthSlot != 0) {
-                        o->slot5E = linkNpcIntoChain(gNpcCategoryHeads[msg->f0.i == 1 ? 13 : 12], npc);
+                        o->slot5E = linkNpcIntoChain(gNpcCategoryHeads[msg->f0.i == 1 ? 13 : 12], (struct NpcContext *)npc);
                     }
                 }
-                setObjectDetailLevel(o->actor, msg->f0.i);
+                setObjectDetailLevel((struct UnkNpcDetail *)o->actor, msg->f0.i);
             }
             return 1;
         }
@@ -486,7 +489,7 @@ void initPhasedCraftObject(struct NpcContext *self, void *unused1, struct UnkObj
 
     ctx->state = 0;
     ctx->unk50 = ctx->item->unk94;
-    setNpcHealth(ctx->actor, ctx->item->health, ctx->item);
+    setNpcHealth(ctx->actor, ctx->item->health, (struct UnkNpcHealthStats *)ctx->item);
     setObjectDetailLevel(ctx->actor, ctx->item->detailLevel);
 }
 

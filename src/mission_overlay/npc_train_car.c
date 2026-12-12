@@ -36,6 +36,7 @@
 #include "mission_overlay/song_slots_cues.h"
 #include "mission_overlay/slot_action_dispatch.h"
 #include "mission_overlay/scripted_actor_effects.h"
+#include "factor5_list.h"
 
 typedef struct {
     f32 v[3];
@@ -49,8 +50,8 @@ struct AttachState {
     f32 unkC;
     f32 recoilTime[3];   /* 0x10: 0 when the gun fires, back to 1 at 4 per second */
     f32 recoilAmount[3]; /* 0x1C: 0 -> 1 -> 0 over recoilTime */
-    u8 turretAudio[0x44]; /* 0x28: turret motor audio node */
-    u8 engineAudio[0x44]; /* 0x6C: engine audio node */
+    struct SndEmitter turretAudio; /* 0x28: turret motor audio node */
+    struct SndEmitter engineAudio; /* 0x6C: engine audio node */
     u8 turretAudioActive; /* 0xB0 */
     u8 engineAudioActive; /* 0xB1 */
     u8 unkB2;       /* 0xB2: last argument of sndUpdateEmitter for engineAudio */
@@ -215,7 +216,7 @@ extern struct AttachCueDef gTrainCarGunParams[];
    table as rows of 12 floats from pos[1]: [k] is ABA0[k].scale[1] and [k][7] is ABA0[k].val[1]. */
 extern f32 gTrainCarGunParamsGun1[][12];
 
-struct SndEmitter;
+
 struct SndFVector;
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strArmTrnNode);
@@ -258,8 +259,8 @@ void initTrainCarObject(struct NpcContext *self, struct AttachState *state) {
     state->unkC = actor->tmpl->unk90;
     actor->readyToFall = 0;
     actor->hatchDestroyed = 0;
-    setNpcHealth(actor->object, &actor->tmpl->health, actor->tmpl);
-    setObjectDetailLevel(actor->object, actor->tmpl->detailLevel);
+    setNpcHealth((struct UnkNpcHealth *)actor->object, &actor->tmpl->health, (struct UnkNpcHealthStats *)actor->tmpl);
+    setObjectDetailLevel((struct UnkNpcDetail *)actor->object, actor->tmpl->detailLevel);
     kind = actor->kind;
     switch (kind) {
     case 0:
@@ -310,13 +311,13 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strTrainAttachP
 s32 fireTrainEngineGunA(struct NpcContext *self, s32 point) {
     struct AttachActor *actor = self->ctx;
     struct AttachState *state = actor->object->objState;
-    u8 buf[0x30];
+    Mat4x3 buf;
     f32 progress;
     f32 weight;
 
-    computeAttachPointTransform(actor->mesh, strTrainAttachPointA, point, buf, 0, 0);
+    computeAttachPointTransform(actor->mesh, strTrainAttachPointA, point, buf[0], 0, 0);
     if (point != 3) {
-        setActorGunBarrelDelay(actor->object, 0.033333335f, 0);
+        setActorGunBarrelDelay((u8 *)actor->object, 0.033333335f, 0);
         if (point == 0) {
             state->recoilTime[0] = 0;
         }
@@ -325,8 +326,8 @@ s32 fireTrainEngineGunA(struct NpcContext *self, s32 point) {
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->object, buf, gTrainCarGunParams[actor->kind].val[0], weight);
     }
-    if (checkGunLineOfFire(actor->object, buf, 0, &progress) == 1) {
-        triggerCueWithSlotEffect(actor->object, 2, buf, gTrainCarGunParams[actor->kind].scale[0], 0,
+    if (checkGunLineOfFire((struct UnkProgressOwner *)actor->object, buf[0], 0, &progress) == 1) {
+        triggerCueWithSlotEffect((struct UnkNpcRenderSource *)actor->object, 2, buf[0], gTrainCarGunParams[actor->kind].scale[0], 0,
                                  gTrainCarGunParams[actor->kind].val[0], progress);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 15.0f, 0.31f, 0, 0x1D, 0x6E, 0x28);
     }
@@ -338,21 +339,21 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strTrainAttachP
 s32 fireTrainEngineGunB(struct NpcContext *self, s32 point) {
     struct AttachActor *actor = self->ctx;
     struct AttachState *state = actor->object->objState;
-    u8 buf[0x30];
+    Mat4x3 buf;
     f32 progress;
     f32 weight;
 
-    computeAttachPointTransform(actor->mesh, strTrainAttachPointB, point, buf, 0, 0);
+    computeAttachPointTransform(actor->mesh, strTrainAttachPointB, point, buf[0], 0, 0);
     if (point == 0) {
-        setActorGunBarrelDelay(actor->object, 0.033333335f, 1);
+        setActorGunBarrelDelay((u8 *)actor->object, 0.033333335f, 1);
         state->recoilTime[1] = 0;
     }
     weight = (gMissionDifficulty + actor->tmpl->u.gun.aimParams)[0];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->object, buf, gTrainCarGunParams[actor->kind].val[1], weight);
     }
-    if (checkGunLineOfFire(actor->object, buf, 1, &progress) == 1) {
-        triggerCueWithSlotEffect(actor->object, 2, buf, gTrainCarGunParamsGun1[actor->kind], 0,
+    if (checkGunLineOfFire((struct UnkProgressOwner *)actor->object, buf[0], 1, &progress) == 1) {
+        triggerCueWithSlotEffect((struct UnkNpcRenderSource *)actor->object, 2, buf[0], gTrainCarGunParamsGun1[actor->kind], 0,
                                  /* index-first, for the target's addu order */
                                  (actor->kind + gTrainCarGunParamsGun1)[0][7], progress);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 15.0f, 0.3f, 0, 0xD, 0x6E, 0x28);
@@ -365,15 +366,15 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strTrainAttachP
 s32 fireTrainEngineGuidedShot(struct NpcContext *self) {
     struct AttachActor *actor = self->ctx;
     struct AttachState *state = actor->object->objState;
-    u8 buf[0x30];
+    Mat4x3 buf;
     struct AttachCueEvent event;
     f32 progress;
     s32 hit;
     u16 slot;
 
-    computeAttachPointTransform(actor->mesh, strTrainAttachPointC, actor->guidedGunPoint, buf, 0, 0);
+    computeAttachPointTransform(actor->mesh, strTrainAttachPointC, actor->guidedGunPoint, buf[0], 0, 0);
     actor->guidedGunPoint = (actor->guidedGunPoint + 1) % 5;
-    hit = checkGunLineOfFire(actor->object, buf, (s32)state->guidedGunChannel, &progress);
+    hit = checkGunLineOfFire((struct UnkProgressOwner *)actor->object, buf[0], (s32)state->guidedGunChannel, &progress);
     if (hit == 1) {
         event.unk0 = 0;
         event.unk2 = getObjectNpcTypeId((struct UnkObjectNpcOwner *)actor->object);
@@ -382,7 +383,7 @@ s32 fireTrainEngineGuidedShot(struct NpcContext *self) {
         event.unkC = 6.0f;
         event.unk10 = 10.0f;
         event.unk14 = hit;
-        slot = triggerCueWithSlotEffect(actor->object, 0xB, buf, NULL, 0, gTrainCarGunParams[actor->kind].val[2],
+        slot = triggerCueWithSlotEffect((struct UnkNpcRenderSource *)actor->object, 0xB, buf[0], NULL, 0, gTrainCarGunParams[actor->kind].val[2],
                                         progress);
         if (slot != 0xFFFF) {
             slotDispatcherIter(slot, 0xA, &event);
@@ -395,18 +396,18 @@ s32 fireTrainEngineGuidedShot(struct NpcContext *self) {
 s32 fireTrainDefenseTwinGuns(struct NpcContext *self, s32 point, s32 mode) {
     struct AttachActor *actor = self->ctx;
     struct AttachState *state = actor->object->objState;
-    u8 buf0[0x30];
-    u8 buf1[0x30];
-    u8 extra[0x30];
+    Mat4x3 buf0;
+    Mat4x3 buf1;
+    Mat4x3 extra;
     AttVec3 saved;
     f32 progress0;
     f32 progress1;
     f32 weight;
     u8 ok;
 
-    computeAttachPointTransform(actor->mesh, (mode == 0) ? strTrainAttachPointA : strTrainAttachPointB, 0, buf0,
+    computeAttachPointTransform(actor->mesh, (mode == 0) ? strTrainAttachPointA : strTrainAttachPointB, 0, buf0[0],
                            extra, 0);
-    computeAttachPointTransform(actor->mesh, (mode == 0) ? strTrainAttachPointA : strTrainAttachPointB, 1, buf1,
+    computeAttachPointTransform(actor->mesh, (mode == 0) ? strTrainAttachPointA : strTrainAttachPointB, 1, buf1[0],
                            extra, 1);
     weight = (gMissionDifficulty + actor->tmpl->u.gun.aimParams)[0];
     if (weight != 0.0f) {
@@ -414,22 +415,22 @@ s32 fireTrainDefenseTwinGuns(struct NpcContext *self, s32 point, s32 mode) {
         resolveNpcAttachmentPos(actor->object, buf1, gTrainCarGunParams[actor->kind].val[mode], weight);
     }
     if (mode == 0) {
-        ok = checkGunLineOfFire(actor->object, buf0, 0, &progress0) == 1 &&
-             checkGunLineOfFire(actor->object, buf1, 0, &progress1) == 1;
+        ok = checkGunLineOfFire((struct UnkProgressOwner *)actor->object, buf0[0], 0, &progress0) == 1 &&
+             checkGunLineOfFire((struct UnkProgressOwner *)actor->object, buf1[0], 0, &progress1) == 1;
     } else {
         saved = actor->forward;
         actor->forward.v[0] = -actor->forward.v[0];
         actor->forward.v[1] = -actor->forward.v[1];
         actor->forward.v[2] = -actor->forward.v[2];
-        ok = checkGunLineOfFire(actor->object, buf0, 1, &progress0) == 1 &&
-             checkGunLineOfFire(actor->object, buf1, 1, &progress1) == 1;
+        ok = checkGunLineOfFire((struct UnkProgressOwner *)actor->object, buf0[0], 1, &progress0) == 1 &&
+             checkGunLineOfFire((struct UnkProgressOwner *)actor->object, buf1[0], 1, &progress1) == 1;
         actor->forward = saved;
     }
     if (ok == 1) {
         state->recoilTime[mode] = 0;
-        triggerCueWithSlotEffect(actor->object, 2, buf0, gTrainCarGunParams[actor->kind].scale[mode], 0,
+        triggerCueWithSlotEffect((struct UnkNpcRenderSource *)actor->object, 2, buf0[0], gTrainCarGunParams[actor->kind].scale[mode], 0,
                                  gTrainCarGunParams[actor->kind].val[mode], progress0);
-        triggerCueWithSlotEffect(actor->object, 2, buf1, gTrainCarGunParams[actor->kind].scale[mode], 0,
+        triggerCueWithSlotEffect((struct UnkNpcRenderSource *)actor->object, 2, buf1[0], gTrainCarGunParams[actor->kind].scale[mode], 0,
                                  gTrainCarGunParams[actor->kind].val[mode], progress1);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 15.0f, 0.3f, 0, 0xD, 0x6E, 0x28);
     }
@@ -439,7 +440,7 @@ s32 fireTrainDefenseTwinGuns(struct NpcContext *self, s32 point, s32 mode) {
 s32 fireTrainDefenseGuidedShot(struct NpcContext *self) {
     struct AttachActor *actor = self->ctx;
     struct AttachState *state = actor->object->objState;
-    u8 buf[0x30];
+    Mat4x3 buf;
     AttVec3 saved;
     f32 progress;
     f32 weight;
@@ -449,16 +450,16 @@ s32 fireTrainDefenseGuidedShot(struct NpcContext *self) {
     actor->forward.v[0] = -actor->forward.v[0];
     actor->forward.v[1] = -actor->forward.v[1];
     actor->forward.v[2] = -actor->forward.v[2];
-    computeAttachPointTransform(actor->mesh, strTrainAttachPointC, actor->guidedGunPoint, buf, 0, 0);
+    computeAttachPointTransform(actor->mesh, strTrainAttachPointC, actor->guidedGunPoint, buf[0], 0, 0);
     weight = (gMissionDifficulty + actor->tmpl->u.gun.aimParams)[0];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->object, buf, gTrainCarGunParams[actor->kind].val[2], weight);
     }
-    hit = checkGunLineOfFire(actor->object, buf, (s32)state->guidedGunChannel, &progress);
+    hit = checkGunLineOfFire((struct UnkProgressOwner *)actor->object, buf[0], (s32)state->guidedGunChannel, &progress);
     actor->forward = saved;
     actor->guidedGunPoint ^= 1;
     if (hit == 1) {
-        triggerCueWithSlotEffect(actor->object, 0xB, buf, NULL, 0, gTrainCarGunParams[actor->kind].val[2],
+        triggerCueWithSlotEffect((struct UnkNpcRenderSource *)actor->object, 0xB, buf[0], NULL, 0, gTrainCarGunParams[actor->kind].val[2],
                                  progress);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 15.0f, 0.3f, 0, 0x30, 0x6E, 0x28);
     }
@@ -538,7 +539,7 @@ void fireTrainCarGunsWhenVisible(struct AttachActor *actor, f32 dt) {
                     tickActorGun((u8 *)actor->object, dt, 0, 1);
                     break;
                 case 2:
-                    tickGunFireCycle(actor->object, state->guidedGunChannel, dt, 0.0f);
+                    tickGunFireCycle((struct UnkAnimTickOwner *)actor->object, (struct UnkAnimTick *)state->guidedGunChannel, dt, 0.0f);
                     break;
                 }
             }
@@ -569,7 +570,7 @@ void fireTrainCarGunsWhenVisible(struct AttachActor *actor, f32 dt) {
             } else if (animStep != 4) {
                 actor->hatchAnimStep = animStep + 1;
             }
-            tickGunFireCycle(actor->object, state->guidedGunChannel, dt, 0.0f);
+            tickGunFireCycle((struct UnkAnimTickOwner *)actor->object, (struct UnkAnimTick *)state->guidedGunChannel, dt, 0.0f);
         }
     }
 }
@@ -644,11 +645,11 @@ void aimTrainEngineGuns(struct AttachActor *actor, f32 dt) {
 
     state = actor->object->objState;
     for (i = 0; (actor->kind == 0) ? i < 2 : i < 3; i++) {
-        buildMat34FromFrame(m.m, actor, 1.0f);
+        buildMat34FromFrame(m.m, (f32 (*)[3])actor, 1.0f);
         mat3x3InverseInto(inv.m, m.m);
         active = isPendingChildNpcActive((struct UnkPendingChildHolder *)actor->object);
         if (active == 1 && computeActorAnchorDeltaAfterLOS((struct UnkLosActor *)actor->object) == 1) {
-            transformVec3ByMat34(inv.m, getObjectMeshTransformOrLocal(actor->object, meshBuf), local.v);
+            transformVec3ByMat34(inv.m, getObjectMeshTransformOrLocal((struct UnkNpcRenderSource *)actor->object, meshBuf), local.v);
             local.v[0] = 0.0f;
             local.v[1] += gTrainCarTurretDefs[actor->kind].aimOffset[i].v[1] * actor->scale;
             local.v[2] += gTrainCarTurretDefs[actor->kind].aimOffset[i].v[2] * actor->scale;
@@ -684,14 +685,14 @@ void aimTrainEngineGuns(struct AttachActor *actor, f32 dt) {
                     struct AttachState *st = actor->object->objState;
                     if (st->turretAudioActive == 0) {
                         st->turretAudioActive = 1;
-                        sndAddEmitterEx(st->turretAudio, actor, actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
+                        sndAddEmitterEx(&st->turretAudio, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
                     }
                 }
             } else {
                 struct AttachState *st = actor->object->objState;
                 if (st->turretAudioActive == 1) {
                     st->turretAudioActive = 0;
-                    sndRemoveEmitter(st->turretAudio);
+                    sndRemoveEmitter(&st->turretAudio);
                 }
             }
         } else {
@@ -704,7 +705,7 @@ void aimTrainEngineGuns(struct AttachActor *actor, f32 dt) {
                     struct AttachState *st = actor->object->objState;
                     if (st->turretAudioActive == 0) {
                         st->turretAudioActive = 1;
-                        sndAddEmitterEx(st->turretAudio, actor, actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
+                        sndAddEmitterEx(&st->turretAudio, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
                     }
                 }
                 limit = state->turretTurnRate * (dt * 30.0f);
@@ -728,7 +729,7 @@ void aimTrainEngineGuns(struct AttachActor *actor, f32 dt) {
                 struct AttachState *st = actor->object->objState;
                 if (st->turretAudioActive == 1) {
                     st->turretAudioActive = 0;
-                    sndRemoveEmitter(st->turretAudio);
+                    sndRemoveEmitter(&st->turretAudio);
                 }
             }
         }
@@ -762,7 +763,7 @@ void aimTrainCarGuns(struct AttachActor *actor, f32 dt) {
         return;
     }
     for (i = 0; i < 3; i++) {
-        buildMat34FromFrame(m.m, actor, 1.0f);
+        buildMat34FromFrame(m.m, (f32 (*)[3])actor, 1.0f);
         mat3x3InverseInto(inv.m, m.m);
         if (actor->kind != 1) {
             return;
@@ -792,7 +793,7 @@ void aimTrainCarGuns(struct AttachActor *actor, f32 dt) {
             AttVec3 axis;
             f32 quat[4];
 
-            transformVec3ByMat34(inv.m, getObjectMeshTransformOrLocal(actor->object, meshBuf), local.v);
+            transformVec3ByMat34(inv.m, getObjectMeshTransformOrLocal((struct UnkNpcRenderSource *)actor->object, meshBuf), local.v);
             local.v[0] += gTrainCarTurretDefs[actor->kind].aimOffset[i].v[0] * actor->scale;
             local.v[1] += gTrainCarTurretDefs[actor->kind].aimOffset[i].v[1] * actor->scale;
             local.v[2] += gTrainCarTurretDefs[actor->kind].aimOffset[i].v[2] * actor->scale;
@@ -863,14 +864,14 @@ void aimTrainCarGuns(struct AttachActor *actor, f32 dt) {
                     struct AttachState *st = actor->object->objState;
                     if (st->turretAudioActive == 0) {
                         st->turretAudioActive = 1;
-                        sndAddEmitterEx(st->turretAudio, actor, actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
+                        sndAddEmitterEx(&st->turretAudio, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
                     }
                 }
             } else {
                 struct AttachState *st = actor->object->objState;
                 if (st->turretAudioActive == 1) {
                     st->turretAudioActive = 0;
-                    sndRemoveEmitter(st->turretAudio);
+                    sndRemoveEmitter(&st->turretAudio);
                 }
             }
         } else {
@@ -889,7 +890,7 @@ void aimTrainCarGuns(struct AttachActor *actor, f32 dt) {
                     struct AttachState *st = actor->object->objState;
                     if (st->turretAudioActive == 0) {
                         st->turretAudioActive = 1;
-                        sndAddEmitterEx(st->turretAudio, actor, actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
+                        sndAddEmitterEx(&st->turretAudio, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 8.0f, 0.1f, 7, 0x27, 1, 0x6E, 0x28);
                     }
                 }
                 limit = state->turretTurnRate * (dt * 30.0f);
@@ -913,7 +914,7 @@ void aimTrainCarGuns(struct AttachActor *actor, f32 dt) {
                 struct AttachState *st = actor->object->objState;
                 if (st->turretAudioActive == 1) {
                     st->turretAudioActive = 0;
-                    sndRemoveEmitter(st->turretAudio);
+                    sndRemoveEmitter(&st->turretAudio);
                 }
             }
         }
@@ -1021,7 +1022,7 @@ void updateTrainCarTurretMatrices(struct AttachActor *actor, f32 dt) {
     struct meshdef0 *node;
     s32 i;
 
-    if (getNpcCurrentHealth(actor->object) > 0) {
+    if (getNpcCurrentHealth((struct UnkNpcHealth *)actor->object) > 0) {
         for (i = 0; i < 3; i++) {
             if (actor->yawNodes[i] != NULL) {
                 m = actor->yawNodes[i]->mtx;
@@ -1050,7 +1051,7 @@ void updateTrainCarTurretMatrices(struct AttachActor *actor, f32 dt) {
             }
         }
     }
-    buildMat34FromFrame(actor->mesh->meshdef0[0].mtx, actor, actor->scale);
+    buildMat34FromFrame(actor->mesh->meshdef0[0].mtx, (f32 (*)[3])actor, actor->scale);
 }
 
 
@@ -1084,7 +1085,7 @@ s32 tickTrainCarFall(struct AttachActor *frame, f32 dt) {
             frame->forward = axis;
             rotateVec3ByQuat(rot, frame->up.v, axis.v);
             frame->up = axis;
-            orthonormalizeFrame(frame);
+            orthonormalizeFrame((f32 (*)[3])frame);
         }
     }
     frame->fallSpeed += dt * 0.6f;
@@ -1111,7 +1112,7 @@ static inline void trainCarSwapToWreckMesh(struct AttachActor *ctx) {
         ctx->mesh = instantiateHobObjectByName("tr_destro");
     }
     getNpcContextByIndex(ctx->object->npcSlot)->mesh = (u32)ctx->mesh;
-    buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx, ctx->scale);
+    buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, (f32 (*)[3])ctx, ctx->scale);
 }
 
 struct TrainBurstTemplate {
@@ -1151,7 +1152,7 @@ void spawnTrainCarBurnEffects(struct AttachActor *car) {
     u16 idx;
     f32 zero = 0.0f;
 
-    initEmitterTemplate(&tmpl, car, 0);
+    initEmitterTemplate((struct NpcCtxInit *)&tmpl, (u8 *)car, 0);
     tmpl.unk6C = 2;
     tmpl.unk6D = 0x10;
     tmpl.unk70 = 0x80;
@@ -1174,17 +1175,17 @@ void spawnTrainCarBurnEffects(struct AttachActor *car) {
     offset[0] = zero;
     offset[2] = zero;
     offset[1] = -0.1f;
-    attachEmitterToNpc(idx, car->object->npcSlot, offset, 0.3f);
+    attachEmitterToNpc(idx, car->object->npcSlot, (struct UnkTargetVec3Words *)offset, 0.3f);
     idx = spawnParticleEmitter(&tmpl);
     offset[0] = zero;
     offset[1] = -0.1f;
     offset[2] = -0.6f;
-    attachEmitterToNpc(idx, car->object->npcSlot, offset, 0.3f);
+    attachEmitterToNpc(idx, car->object->npcSlot, (struct UnkTargetVec3Words *)offset, 0.3f);
     idx = spawnParticleEmitter(&tmpl);
     offset[0] = zero;
     offset[1] = -0.1f;
     offset[2] = 0.6f;
-    attachEmitterToNpc(idx, car->object->npcSlot, offset, 0.3f);
+    attachEmitterToNpc(idx, car->object->npcSlot, (struct UnkTargetVec3Words *)offset, 0.3f);
 }
 
 /* Shadow parameters per car kind, for allocateCraftShadow (gTrainCarShadowParams, stride 0x1C). */
@@ -1285,12 +1286,12 @@ static inline void trainCarStopAudio(struct AttachActor *ctx) {
     st = ctx->object->objState;
     if (st->turretAudioActive == 1) {
         st->turretAudioActive = 0;
-        sndRemoveEmitter((void *)st->turretAudio);
+        sndRemoveEmitter(&st->turretAudio);
     }
     st = ctx->object->objState;
     if (st->engineAudioActive == 1) {
         st->engineAudioActive = 0;
-        sndRemoveEmitter((void *)st->engineAudio);
+        sndRemoveEmitter(&st->engineAudio);
     }
 }
 
@@ -1404,7 +1405,7 @@ s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
                 if (ctx->kind == 0 || ctx->kind == 3) {
                     s->engineAudioActive = 1;
                     s->unkB2 = 0x78;
-                    sndAddEmitterEx((void *)s->engineAudio, (void *)ctx, (void *)ctx->velocity, 10.0f, 0.6f, 0xF, 0x45, 1,
+                    sndAddEmitterEx(&s->engineAudio, (struct SndFVector *)ctx, (struct SndFVector *)ctx->velocity, 10.0f, 0.6f, 0xF, 0x45, 1,
                                             0x78, 0);
                 }
             }
@@ -1574,10 +1575,10 @@ s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
 
             st = ctx->object->objState;
             if (st->turretAudioActive != 0) {
-                sndUpdateEmitter((void *)st->turretAudio, (void *)ctx, (void *)ctx->velocity, 0x6E);
+                sndUpdateEmitter(&st->turretAudio, (struct SndFVector *)ctx, (struct SndFVector *)ctx->velocity, 0x6E);
             }
             if (st->engineAudioActive != 0) {
-                sndUpdateEmitter((void *)st->engineAudio, (void *)ctx, (void *)ctx->velocity, st->unkB2);
+                sndUpdateEmitter(&st->engineAudio, (struct SndFVector *)ctx, (struct SndFVector *)ctx->velocity, st->unkB2);
             }
             submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->pos, ctx->radius);
             if (ctx->shadow != NULL) {

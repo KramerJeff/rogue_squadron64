@@ -150,7 +150,7 @@ void initWdTurretActor(struct NpcContext *self, void *unused1, struct UnkObjectS
 
     ctx->state = 0;
     ctx->actor->unk1A7 = 1;
-    setNpcHealth(ctx->actor, tmpl->unk60, 0);
+    setNpcHealth((struct UnkNpcHealth *)ctx->actor, (s32 *)tmpl->unk60, 0);
     ctx->turnRate = (gMissionDifficulty + (f32 *)tmpl)[0x88 / 4] * 30.0f;
     ctx->recoil = 0;
     ctx->muzzleIndex = 0;
@@ -200,7 +200,7 @@ void initWdTurretActor(struct NpcContext *self, void *unused1, struct UnkObjectS
             ctx->shotsLeft = (gMissionDifficulty + (s32 *)tmpl)[0xA8 / 4];
             break;
     }
-    setObjectDetailLevel(ctx->actor, 1);
+    setObjectDetailLevel((struct UnkNpcDetail *)ctx->actor, 1);
 }
 
 INCLUDE_RODATA("asm/nonmatchings/main/textured_effect_npcs", gTurretMuzzleAttachPoint);
@@ -568,7 +568,7 @@ void spawnWorldDevastatorTurrets(struct DatEmitterCtx_7CEA0 *wd) {
         }
     }
     wd->emitterCount = 0;
-    for (ok = readFirstAttachPoint(wd->mesh, name); ok != 0; ok = readNextAttachPoint(name)) {
+    for (ok = readFirstAttachPoint(wd->mesh, (struct UnkNameTreeCursor *)name); ok != 0; ok = readNextAttachPoint((struct UnkNameTreeCursor *)name)) {
         computeAttachPointTransform(wd->mesh, (char *)name, 0, av.frame[0], 0, 0);
         tag = *(u32 *)name & ~0xFF;
         // Each tag has its own spawn call; cross-jumping merges them later. Five copies of the handler
@@ -1327,7 +1327,7 @@ s32 vacuumDebrisParticleHandler(struct TwoPtOwner_7CEA0 *self, u16 msg, struct T
             v = ctx->baseScale + ctx->scaleRate * t;
             if (v != 0.0f) {
                 buildMat34FromFrame(ctx->mesh->unk28, ctx->frame, v);
-                submitMeshInstanceIfVisible(*arg->renderCtx, ctx->mesh, ctx->frame[0], 1.0f);
+                submitMeshInstanceIfVisible(*arg->renderCtx, (struct MeshInstance *)ctx->mesh, ctx->frame[0], 1.0f);
             }
             break;
     }
@@ -2045,16 +2045,16 @@ struct UnkNpcHealth;
 
 #define AV_JOINT_HEAD_7CEA0(k) \
     m = obj->meshNodes[k]; \
-    n = obj->nodes[k] + 0x1C; \
+    n = (f32 (*)[3])(obj->nodes[k] + 0x1C); \
     setMat34Identity(n); \
     if (*(s32 *)(m + 0x4C) & 1) { \
         translateMat34(n, -*(f32 *)(m + 0x50), -*(f32 *)(m + 0x54), -*(f32 *)(m + 0x58)); \
     } \
     if (*(s32 *)(m + 0x4C) & 2) { \
-        applyScaleToMat3x4((f32 (*)[3])n, *(f32 *)(m + 0x5C), *(f32 *)(m + 0x60), *(f32 *)(m + 0x64)); \
+        applyScaleToMat3x4(n, *(f32 *)(m + 0x5C), *(f32 *)(m + 0x60), *(f32 *)(m + 0x64)); \
     } \
     if (*(s32 *)(m + 0x4C) & 4) { \
-        rotateMat34ByQuat(n, m + 0x68); \
+        rotateMat34ByQuat(n, (f32 *)(m + 0x68)); \
     }
 #define AV_JOINT_TAIL_7CEA0() \
     { s32 fl = *(s32 *)(m + 0x4C); \
@@ -2126,15 +2126,15 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             }
             *(struct AvObj_7CEA0 **)(self + 8) = obj;
             *(u8 **)(self + 0xC) = obj->mesh;
-            obj->slotA8 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
-            obj->slotAA = linkNpcIntoChain(gNpcCategoryHeads[6], self);
+            obj->slotA8 = linkNpcIntoChain(gNpcCategoryHeads[14], (struct NpcContext *)self);
+            obj->slotAA = linkNpcIntoChain(gNpcCategoryHeads[6], (struct NpcContext *)self);
             obj->nodes[0] = findMeshInstanceNodeByName((struct UnkHmtOwner *)obj->mesh, gTurretTypeParams[obj->type].nodeNames[0], (s32 *)&obj->meshNodes[0]);
             obj->nodes[1] = findMeshInstanceNodeByName((struct UnkHmtOwner *)obj->mesh, gTurretTypeParams[obj->type].nodeNames[1], (s32 *)&obj->meshNodes[1]);
             obj->nodes[2] = findMeshInstanceNodeByName((struct UnkHmtOwner *)obj->mesh, gTurretTypeParams[obj->type].nodeNames[2], (s32 *)&obj->meshNodes[2]);
             obj->yaw = 0.0f;
             obj->pitch = 0.0f;
             obj->radius = *(f32 *)(*(u8 **)obj->mesh + 0x44) * obj->scale;
-            createAndInitObject(&obj->obj, 0, self, initWdTurretActor, 0);
+            createAndInitObject((struct UnkPooledObject **)&obj->obj, 0, (struct NpcContext *)self, initWdTurretActor, 0);
             obj->link = *(u16 *)(spawn + 0x38);
             {
                 u8 *p = (u8 *)getNpcFrame(*(u16 *)(spawn + 0x38));
@@ -2236,15 +2236,15 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
         {
             u8 *draw = arg;
             u8 *m;
-            u8 *n;
+            f32 (*n)[3];
             buildMat34FromFrame((f32 (*)[3])(obj->mesh + 0x28), obj->frame.m, obj->scale);
             switch (obj->type) {
             default:
                 AV_JOINT_HEAD_7CEA0(0)
-                rotateMat34Y((f32 (*)[3])n, obj->yaw);
+                rotateMat34Y(n, obj->yaw);
                 AV_JOINT_TAIL_7CEA0()
                 AV_JOINT_HEAD_7CEA0(1)
-                rotateMat34X((f32 (*)[3])n, obj->pitch);
+                rotateMat34X(n, obj->pitch);
                 AV_JOINT_TAIL_7CEA0()
                 AV_JOINT_HEAD_7CEA0(2)
                 translateMat34(n, 0.0f, 0.0f, obj->recoil * gTurretTypeParams[obj->type].recoilDist);
@@ -2252,26 +2252,26 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
                 break;
             case 4:
                 AV_JOINT_HEAD_7CEA0(0)
-                rotateMat34Y((f32 (*)[3])n, obj->yaw);
+                rotateMat34Y(n, obj->yaw);
                 AV_JOINT_TAIL_7CEA0()
                 AV_JOINT_HEAD_7CEA0(1)
-                rotateMat34X((f32 (*)[3])n, obj->pitch);
+                rotateMat34X(n, obj->pitch);
                 AV_JOINT_TAIL_7CEA0()
                 AV_JOINT_HEAD_7CEA0(2)
-                rotateMat34X((f32 (*)[3])n, obj->pitch);
+                rotateMat34X(n, obj->pitch);
                 AV_JOINT_TAIL_7CEA0()
                 break;
             case 2:
                 AV_JOINT_HEAD_7CEA0(1)
-                rotateMat34X((f32 (*)[3])n, obj->pitch);
-                rotateMat34Y((f32 (*)[3])n, obj->yaw);
+                rotateMat34X(n, obj->pitch);
+                rotateMat34Y(n, obj->yaw);
                 AV_JOINT_TAIL_7CEA0()
                 AV_JOINT_HEAD_7CEA0(2)
                 translateMat34(n, 0.0f, 0.0f, obj->recoil * gTurretTypeParams[obj->type].recoilDist);
                 AV_JOINT_TAIL_7CEA0()
                 break;
             }
-            submitMeshInstanceIfVisible(((struct NpcRenderMsg *)draw)->ctx, obj->mesh, obj->frame.m[0], obj->radius);
+            submitMeshInstanceIfVisible(((struct NpcRenderMsg *)draw)->ctx, (struct MeshInstance *)obj->mesh, obj->frame.m[0], obj->radius);
             return 1;
         }
     case 5:
@@ -2279,21 +2279,21 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             /* separate copy of the message pointer; the target keeps it in its own register */
             u8 *hit = arg;
             if (getNpcCurrentHealth(obj->obj) > 0) {
-                extrapolateNpcPositionForCurrentMode(arg);
+                extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)arg);
                 sndAddEmitter(0, (struct SndFVector *)obj->frame.r.pos.v, (struct SndFVector *)obj->frame.r.vel.v, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
                 if (dealDamageToNpc(obj->obj, *(u16 *)(arg + 6)) <= 0) {
                     obj->state = 1;
                     obj->count = 3;
                     obj->timer = 0.0f;
-                    unregisterAndFreeNpcSlot(obj->slotA8, self);
-                    unregisterAndFreeNpcSlot(obj->slotAA, self);
-                    linkNpcIntoChain(gNpcCategoryHeads[10], self);
+                    unregisterAndFreeNpcSlot(obj->slotA8, (struct NpcContext *)self);
+                    unregisterAndFreeNpcSlot(obj->slotAA, (struct NpcContext *)self);
+                    linkNpcIntoChain(gNpcCategoryHeads[10], (struct NpcContext *)self);
                     {
                         u8 *r = obj->rec;
                         datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x6C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x64), *(s32 *)(r + 0x68), *(s32 *)(r + 0x74), *(s32 *)(obj->rec + 0x78));
                     }
                     clearPendingChildNpc(obj->obj);
-                    setObjectFlagBit4(self);
+                    setObjectFlagBit4((struct UnkObjectFlags14 *)self);
                     tmp.msg.type = 0xF;
                     tmp.msg.id = *(u16 *)(self + 0x16);
                     tmp.msg.zero = 0;
@@ -2306,7 +2306,7 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             break;
         }
     case 7:
-        dispatchSlotAction5IfActive(self, arg);
+        dispatchSlotAction5IfActive(self, (struct UnkSlotAction5Source *)arg);
         break;
     }
     return 1;
@@ -2343,7 +2343,7 @@ struct VortexState_7CEA0 {
     u16 unk4E;
     u16 unk50;
     u16 index;
-    u8 audio[0x98 - 0x54];
+    struct SndEmitter audio;
     u8 audioActive;
     u8 dying;
     u16 spray;
@@ -2396,7 +2396,7 @@ struct ShieldState_7CEA0 {
     u16 unk7A;
     s16 state;
     u8 pad7E[2];
-    u8 audio[0xC4 - 0x80];
+    struct SndEmitter audio;
     u8 audioActive;
 };
 
@@ -2441,10 +2441,10 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
             buildMat34FromFrame(s->mesh->rootMtx, (f32 (*)[3])&s->tex, s->scale);
             self->frame = s;
             self->mesh = s->mesh;
-            s->unk78 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
-            s->unk7A = linkNpcIntoChain(gNpcCategoryHeads[6], self);
+            s->unk78 = linkNpcIntoChain(gNpcCategoryHeads[14], (struct NpcContext *)self);
+            s->unk7A = linkNpcIntoChain(gNpcCategoryHeads[6], (struct NpcContext *)self);
             s->radius = s->mesh->unk00->unk44 * s->scale;
-            createAndInitObject(&s->actor, 0, self, initShieldGeneratorActor, sp);
+            createAndInitObject((struct UnkPooledObject **)&s->actor, 0, (struct NpcContext *)self, initShieldGeneratorActor, (struct UnkObjectSpawnData *)sp);
             s->parent = sp->parent;
             q = getNpcFrame(sp->parent);
             buildMat34FromFrame(m, q->frame.m, 1.0f);
@@ -2458,11 +2458,11 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
             transformVec3ByMat34(inv, s->tex.up, out[2]);
             buildMat34FromFrame(s->localFrame, out, 1.0f);
             s->audioActive = 1;
-            sndAddEmitterEx(s->audio, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 18.0f, 0.6f, 7, 0x66, 1, 0x7D, 0x50);
+            sndAddEmitterEx(&s->audio, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 18.0f, 0.6f, 7, 0x66, 1, 0x7D, 0x50);
             return 1;
         case 2:
             if (s->audioActive == 1) {
-                sndRemoveEmitter(s->audio);
+                sndRemoveEmitter(&s->audio);
             }
             clearPendingAndDestroyChildNpc(&s->actor);
             releaseMeshInstance((struct MeshInstance *)s->mesh);
@@ -2504,28 +2504,28 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
             return 1;
         case 4:
             buildMat34FromFrame(s->mesh->rootMtx, (f32 (*)[3])&s->tex, s->scale);
-            submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, s->mesh, s->tex.pos, s->radius);
+            submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, (struct MeshInstance *)s->mesh, s->tex.pos, s->radius);
             if (s->audioActive != 0) {
-                sndUpdateEmitter(s->audio, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 0x7D);
+                sndUpdateEmitter(&s->audio, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 0x7D);
             }
             break;
         case 5:
             msg = arg;
             if (msg->weaponType != 7 || getNpcCurrentHealth(s->actor) >= 0) {
-                extrapolateNpcPositionForCurrentMode(msg);
+                extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)msg);
                 sndAddEmitter(0, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
                 if (dealDamageToNpc(s->actor, msg->strength) <= 0) {
                     s->state = 1;
-                    unregisterAndFreeNpcSlot(s->unk78, self);
-                    unregisterAndFreeNpcSlot(s->unk7A, self);
-                    linkNpcIntoChain(gNpcCategoryHeads[10], self);
-                    setObjectFlagBit4(self);
+                    unregisterAndFreeNpcSlot(s->unk78, (struct NpcContext *)self);
+                    unregisterAndFreeNpcSlot(s->unk7A, (struct NpcContext *)self);
+                    linkNpcIntoChain(gNpcCategoryHeads[10], (struct NpcContext *)self);
+                    setObjectFlagBit4((struct UnkObjectFlags14 *)self);
                     ev.type = 0xF;
                     ev.sender = self->index;
                     ev.kind = 1;
                     slotDispatcherIter(s->parent, 9, &ev);
                     if (s->audioActive == 1) {
-                        sndRemoveEmitter(s->audio);
+                        sndRemoveEmitter(&s->audio);
                     }
                     s->audioActive = 0;
                 }
@@ -2561,7 +2561,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
             self->ctx = s;
             self->flags |= 0x100;
             s->mesh = (struct VortexMesh_7CEA0 *)instantiateHobObjectByName("vortex");
-            setMeshInstanceFlags(s->mesh, 0, 0x10000, 0);
+            setMeshInstanceFlags((struct UnkMeshTree *)s->mesh, 0, 0x10000, 0);
             s->tex = v->tex;
             s->tex.vel[0] = s->tex.vel[1] = s->tex.vel[2] = 0.0f;
             f = s->mesh->unk00->unk34;
@@ -2572,8 +2572,8 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
             buildMat34FromFrameScaled3(s->mesh->rootMtx, (f32 (*)[3])&s->tex, s->scaleXyz);
             self->frame = s;
             self->mesh = s->mesh;
-            s->unk4E = linkNpcIntoChain(gNpcCategoryHeads[14], self);
-            s->unk50 = linkNpcIntoChain(gNpcCategoryHeads[6], self);
+            s->unk4E = linkNpcIntoChain(gNpcCategoryHeads[14], (struct NpcContext *)self);
+            s->unk50 = linkNpcIntoChain(gNpcCategoryHeads[6], (struct NpcContext *)self);
             s->radius = s->mesh->unk00->unk44 * f * v->scale[1] * 100.0f;
             s->dying = 0;
             s->parent = v->parent;
@@ -2581,7 +2581,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
             s->index = v->idx;
             s->audioActive = 1;
             s->spinAngle = 0.0f;
-            sndAddEmitterEx(s->audio, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 10.0f, 0.6f, 0xF, 0x66, 1, 0x78, 0x28);
+            sndAddEmitterEx(&s->audio, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 10.0f, 0.6f, 0xF, 0x66, 1, 0x78, 0x28);
             spray[0] = s->scale * 0.9f;
             spray[1] = s->scale * 0.6f;
             spray[2] = s->scale * 0.9f;
@@ -2589,7 +2589,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
             break;
         case 2:
             if (s->audioActive == 1) {
-                sndRemoveEmitter(s->audio);
+                sndRemoveEmitter(&s->audio);
             }
             releaseMeshInstance((struct MeshInstance *)s->mesh);
             break;
@@ -2654,10 +2654,10 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
                 s->mesh->node.prev = NULL;
                 **(struct VortexNode_7CEA0 ***)arg = &s->mesh->node;
             } else {
-                submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, s->mesh, s->tex.pos, 100.0f);
+                submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, (struct MeshInstance *)s->mesh, s->tex.pos, 100.0f);
             }
             if (s->audioActive != 0) {
-                sndUpdateEmitter(s->audio, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 0x78);
+                sndUpdateEmitter(&s->audio, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 0x78);
             }
             break;
         case 5:
@@ -2762,7 +2762,7 @@ void initWorldDevastatorActor(struct TimedEffectOwner *self) {
         healthData = p->healthData;
         data = p;
     }
-    health = setNpcHealth(obj, healthData, p);
+    health = setNpcHealth((struct UnkNpcHealth *)obj, (s32 *)healthData, (struct UnkNpcHealthStats *)p);
     ctx->part0Health = ctx->part1Health = ctx->part2Health = ctx->part3Health = health;
     ctx->partsDead = 0;
     ctx->partsDeadCount = 0;
@@ -2785,12 +2785,12 @@ void initWorldDevastatorActor(struct TimedEffectOwner *self) {
         ctx->vacuumDot = vacuumDot;
         ctx->vacuumRange = (gMissionDifficulty + (f32 *)data)[0xD8 / 4];
         ctx->vacuumPull = (gMissionDifficulty + (f32 *)data)[0xE0 / 4];
-        setObjectDetailLevel(ctx->actor, ctx->tmpl->detail);
+        setObjectDetailLevel((struct UnkNpcDetail *)ctx->actor, ctx->tmpl->detail);
     } else {
         ctx->vacuumDot = vacuumDot;
         ctx->vacuumRange = (gMissionDifficulty + (f32 *)data)[0xD8 / 4];
         ctx->vacuumPull = (gMissionDifficulty + (f32 *)data)[0xE0 / 4];
-        setObjectDetailLevel(ctx->actor, ctx->tmpl->detail);
+        setObjectDetailLevel((struct UnkNpcDetail *)ctx->actor, ctx->tmpl->detail);
     }
 }
 
@@ -2818,8 +2818,8 @@ void initShieldGeneratorActor(struct NpcContext *self, void *unused1, struct Unk
     struct UnkSpawnNpcCtx *ctx = owner->ctx;
 
     ctx->actor->unk1A7 = 1;
-    setNpcHealth(ctx->actor, spawnData + 0x34, 0);
-    setObjectDetailLevel(ctx->actor, 1);
+    setNpcHealth((struct UnkNpcHealth *)ctx->actor, (s32 *)(spawnData + 0x34), 0);
+    setObjectDetailLevel((struct UnkNpcDetail *)ctx->actor, 1);
     ctx->state = 0;
 }
 

@@ -131,7 +131,7 @@ struct TurretOwner {
 };
 
 extern s32 gMissionDifficulty;
-extern u8 gTurretShotScale[];
+extern f32 gTurretShotScale[];
 extern char strTurretAttachA[];
 
 
@@ -139,7 +139,7 @@ void npcTurretResetState(NiActor *self) {
     struct NiObj *ctx = self->obj;
     u8 *tmpl;
 
-    if (setNpcHealth(ctx->obj, ctx->tmpl + 0x6C, ctx->tmpl) > 0) {
+    if (setNpcHealth(ctx->obj, (s32 *)(ctx->tmpl + 0x6C), (struct UnkNpcHealthStats *)ctx->tmpl) > 0) {
         ctx->state = 0;
     } else {
         ctx->state = 3;
@@ -183,9 +183,9 @@ void npcTurretResetState(NiActor *self) {
 }
 
 s32 fireTurretTwinLasers(u8 *self) {
-    u8 emitA[0x30];
-    u8 emitB[0x30];
-    u8 matrix[0x30];
+    Mat4x3 emitA;
+    Mat4x3 emitB;
+    Mat4x3 matrix;
     f32 progressA;
     f32 progressB;
     s32 stateA;
@@ -193,16 +193,16 @@ s32 fireTurretTwinLasers(u8 *self) {
     u8 *npc;
 
     npc = *(u8 **)(self + 4);
-    computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
-    computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
-    generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA, 0);
-    generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB, 1);
-    stateA = checkGunLineOfFire(*(void **)(npc + 0x38), emitA, 0, &progressA);
+    computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA[0], matrix, 0);
+    computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB[0], matrix, 1);
+    generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA[0], 0);
+    generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB[0], 1);
+    stateA = checkGunLineOfFire(*(void **)(npc + 0x38), emitA[0], 0, &progressA);
     if (stateA == 1) {
-        stateB = checkGunLineOfFire(*(void **)(npc + 0x38), emitB, 0, &progressB);
+        stateB = checkGunLineOfFire(*(void **)(npc + 0x38), emitB[0], 0, &progressB);
         if (stateB == stateA) {
-            triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitA, gTurretShotScale, stateB, 10.0f, progressA);
-            triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitB, gTurretShotScale, 0, 10.0f, progressB);
+            triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitA[0], gTurretShotScale, stateB, 10.0f, progressA);
+            triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitB[0], gTurretShotScale, 0, 10.0f, progressB);
             *(s32 *)(npc + 0x7C) = 0;
             sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
         }
@@ -301,9 +301,9 @@ s32 fireTurretGuidedShots(struct TurretOwner *self) {
 }
 
 s32 fireTurretLasersOrGuidedShots(u8 *self) {
-    u8 emitA[0x30];
-    u8 emitB[0x30];
-    u8 matrix[0x30];
+    Mat4x3 emitA;
+    Mat4x3 emitB;
+    Mat4x3 matrix;
     ImpactSlotArgs args;
     f32 progressA;
     f32 progressB;
@@ -319,24 +319,24 @@ s32 fireTurretLasersOrGuidedShots(u8 *self) {
     npc = *(u8 **)(self + 4);
     tmpl = *(u8 **)(npc + 0x34);
     if (*(s32 *)(tmpl + 0xC0) == 0) {
-        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
-        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
-        generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA, 0);
-        generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB, 1);
-        stateA = checkGunLineOfFire(*(void **)(npc + 0x38), emitA, 0, &progressA) & 0xFF;
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA[0], matrix, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB[0], matrix, 1);
+        generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA[0], 0);
+        generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB[0], 1);
+        stateA = checkGunLineOfFire(*(void **)(npc + 0x38), emitA[0], 0, &progressA) & 0xFF;
         if (stateA != 1) {
             return 0;
         }
-        stateB = checkGunLineOfFire(*(void **)(npc + 0x38), emitB, 0, &progressB) & 0xFF;
+        stateB = checkGunLineOfFire(*(void **)(npc + 0x38), emitB[0], 0, &progressB) & 0xFF;
         if (stateB != stateA) {
             return 0;
         }
-        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitA, gTurretShotScale, stateB, 10.0f, progressA);
-        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitB, gTurretShotScale, 0, 10.0f, progressB);
+        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitA[0], gTurretShotScale, stateB, 10.0f, progressA);
+        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 2, emitB[0], gTurretShotScale, 0, 10.0f, progressB);
         sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
         return 0;
     } else {
-        if (*(f32 *)(getObjectMeshTransformOrLocal(*(void **)(npc + 0x38), emitA) + 4) > *(f32 *)(tmpl + 0xD4) * 0.25f) {
+        if (*(f32 *)(getObjectMeshTransformOrLocal(*(void **)(npc + 0x38), (u8 *)emitA) + 4) > *(f32 *)(tmpl + 0xD4) * 0.25f) {
             return 0;
         }
         shots = (s32 *)&tmpl[gMissionDifficulty * 4 + 0xC4];
@@ -357,26 +357,26 @@ s32 fireTurretLasersOrGuidedShots(u8 *self) {
         args.e = 0;
         args.f = -1.0f;
         args.g = 2;
-        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA, matrix, 0);
-        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB, matrix, 1);
-        generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA, 0);
-        generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB, 1);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA[0], matrix, 0);
+        computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB[0], matrix, 1);
+        generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA[0], 0);
+        generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitB[0], 1);
         idA = idB;
         if (*(s32 *)(tmpl + 0xC8) == 0) {
-            if ((checkGunLineOfFire(*(void **)(npc + 0x38), emitA, 0, &progressA)) == 1) {
-                idA = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitA, NULL, 0, 5.0f, progressA);
+            if ((checkGunLineOfFire(*(void **)(npc + 0x38), emitA[0], 0, &progressA)) == 1) {
+                idA = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitA[0], NULL, 0, 5.0f, progressA);
             }
-            if ((checkGunLineOfFire(*(void **)(npc + 0x38), emitB, 0, &progressB)) == 1) {
-                idB = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitB, NULL, 0, 5.0f, progressB);
+            if ((checkGunLineOfFire(*(void **)(npc + 0x38), emitB[0], 0, &progressB)) == 1) {
+                idB = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitB[0], NULL, 0, 5.0f, progressB);
             }
         } else {
             *(u16 *)(npc + 0x74) ^= 1;
             if (*(u16 *)(npc + 0x74) != 0) {
-                if ((checkGunLineOfFire(*(void **)(npc + 0x38), emitA, 0, &progressA)) == 1) {
-                    idA = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitA, NULL, 0, 5.0f, progressA);
+                if ((checkGunLineOfFire(*(void **)(npc + 0x38), emitA[0], 0, &progressA)) == 1) {
+                    idA = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitA[0], NULL, 0, 5.0f, progressA);
                 }
-            } else if ((checkGunLineOfFire(*(void **)(npc + 0x38), emitB, 0, &progressB)) == 1) {
-                idA = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitB, NULL, 0, 5.0f, progressB);
+            } else if ((checkGunLineOfFire(*(void **)(npc + 0x38), emitB[0], 0, &progressB)) == 1) {
+                idA = triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0xB, emitB[0], NULL, 0, 5.0f, progressB);
             }
         }
         if (*(s32 *)(tmpl + 0xCC) != 0) {
@@ -989,16 +989,16 @@ s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
 
 s32 fireTurretSingleLaser(u8 *self) {
     u8 *npc;
-    u8 emit[0x30];
+    Mat4x3 emit;
     f32 progress;
     u8 state;
 
     npc = *(u8 **)(self + 4);
-    computeAttachPointTransform(*(void **)(npc + 0x30), strTurretAttachA, 0, emit, 0, 0);
-    generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emit, 0);
-    state = checkGunLineOfFire(*(void **)(npc + 0x38), emit, 0, &progress);
+    computeAttachPointTransform(*(void **)(npc + 0x30), strTurretAttachA, 0, emit[0], 0, 0);
+    generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emit[0], 0);
+    state = checkGunLineOfFire(*(void **)(npc + 0x38), emit[0], 0, &progress);
     if (state == 1) {
-        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0, emit, gTurretShotScale, state, 10.0f, progress);
+        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 0, emit[0], gTurretShotScale, state, 10.0f, progress);
         sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 15.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
     }
     return 0;

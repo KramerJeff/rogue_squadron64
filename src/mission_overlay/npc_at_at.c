@@ -74,7 +74,7 @@ u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *outP
         if (!(range < vec3Length(delta))) {
             ctx = getNpcContextByIndex(idx);
             for (point = 0; atAtLegAttachPointNames[point] != NULL; point++) {
-                computeAttachPointTransform((void *)ctx->mesh, atAtLegAttachPointNames[point], 0, (u8 *)&tex, 0, 0);
+                computeAttachPointTransform((void *)ctx->mesh, atAtLegAttachPointNames[point], 0, (f32 *)&tex, 0, 0);
                 delta[0] = playerPos[0] - tex.pos[0];
                 delta[1] = playerPos[1] - tex.pos[1];
                 delta[2] = playerPos[2] - tex.pos[2];
@@ -98,7 +98,7 @@ u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *outP
             if ((j & 3) == 0) {
                 j = ringStart;
             }
-            computeAttachPointTransform((void *)bestCtx->mesh, atAtLegAttachPointNames[j], 0, (u8 *)&outPoints[k], 0, 0);
+            computeAttachPointTransform((void *)bestCtx->mesh, atAtLegAttachPointNames[j], 0, (f32 *)&outPoints[k], 0, 0);
         }
     }
     return best;
@@ -153,7 +153,7 @@ void initActorFromSpawnTemplate(struct UnkSpawnOwner *owner) {
     struct UnkSpawnTemplate *tmpl;
     s32 difficulty;
 
-    health = setNpcHealth(actor->obj, &actor->tmpl->health, actor->tmpl);
+    health = setNpcHealth(actor->obj, &actor->tmpl->health, (struct UnkNpcHealthStats *)actor->tmpl);
     setObjectDetailLevel(actor->obj, actor->tmpl->detailLevel);
     if (health > 0) {
         tmpl = actor->tmpl;
@@ -193,12 +193,12 @@ struct SndFVector;
 
 s32 fireAtAtCannon(struct UnkSpawnOwner *owner, s32 gun) {
     struct UnkSpawnActor *actor = owner->actor;
-    u8 gunFrame[0x30];
+    f32 gunFrame[12];
     struct UnkCueEvent event;
     u8 fired;
 
     if (gun == 0) {
-        computeAttachPointTransform(actor->mesh, strAtAtGunAttachA, 0, gunFrame, 0, 0);
+        computeAttachPointTransform((struct MeshInstance *)actor->mesh, strAtAtGunAttachA, 0, gunFrame, 0, 0);
         setActorGunBarrelDelay(actor->obj, 0.06666667f, 0);
     } else {
         computeAttachPointTransform(actor->mesh, "b", 0, gunFrame, 0, 0);
@@ -334,7 +334,7 @@ struct UnkAtAtActor {
     u8 dying;                    /* 0x91: dying */
     u8 destroyed;                    /* 0x92: destroyed */
     u8 audioActive;                    /* 0x93: audio active */
-    u8 audioNode[0xD8 - 0x94];       /* 0x94: audio node */
+    struct SndEmitter audioNode;       /* 0x94: audio node */
     s32 unkD8;
     f32 savedAnimRamp;                   /* 0xDC: saved anim ramp value */
     u16 bodyChild;                   /* 0xE0: inherited NPCs ("sb", "sh") */
@@ -361,8 +361,8 @@ typedef struct {
 
 extern struct AtAtVec3 atAtForwardAxis;
 void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
-    f32 mtx[12];
-    f32 inv[12];
+    Mat4x3 mtx;
+    Mat4x3 inv;
     struct AtAtVec3 targetDir;
     struct AtAtVec3 aimDir;
     struct AtAtVec3 targetPos;
@@ -383,9 +383,9 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
         AtAtVec3P fwdFlat;
         AtAtVec3P axisFlat;
 
-        objMtx = getObjectMeshTransformOrLocal(actor->obj, objMtxBuf);
+        objMtx = getObjectMeshTransformOrLocal(actor->obj, (u8 *)objMtxBuf);
         predictTargetLeadPosition((f32 *)actor, (f32 (*)[3])objMtx, 10.0f, AAV(targetPos));
-        buildMat34FromFrame(mtx, actor, 1.0f);
+        buildMat34FromFrame(mtx, (f32 (*)[3])actor, 1.0f);
         mat3x3InverseInto(inv, mtx);
         transformVec3ByMat34(inv, AAV(targetPos), AAV(aimDir));
         aimDir.x += actor->scale * -0.851765f;
@@ -393,18 +393,18 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
         aimDir.z += actor->scale * -33.5938f;
         vec3NormalizeInto(AAV(targetDir), AAV(aimDir));
         buildRotationMatrixX(mtx, actor->headPitch);
-        rotateMat34Y((f32 (*)[3])mtx, actor->headYaw);
+        rotateMat34Y(mtx, actor->headYaw);
         transformVec3ByMat34(mtx, AAV(atAtForwardAxis), AAV(aimDir));
         angle = acosfApprox(vec3Dot(AAV(aimDir), AAV(targetDir))) * 57.29578f;
         if (angle > 0.001f) {
             if (angle > 5.0f) {
                 if (actor->audioActive == 0) {
                     actor->audioActive = targetOk;
-                    sndAddEmitterEx(actor->audioNode, actor, actor->frame.m[3], 9.0f, 0.1f, 7, 0x49, targetOk, 0x6E, 0x28);
+                    sndAddEmitterEx(&actor->audioNode, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 9.0f, 0.1f, 7, 0x49, targetOk, 0x6E, 0x28);
                 }
             } else if (actor->audioActive == targetOk) {
                 actor->audioActive = 0;
-                sndRemoveEmitter(actor->audioNode);
+                sndRemoveEmitter(&actor->audioNode);
             }
             maxStep = actor->headTurnSpeed * dt;
             if (maxStep < angle) {
@@ -447,10 +447,10 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
             }
         } else if (actor->audioActive == targetOk) {
             actor->audioActive = 0;
-            sndRemoveEmitter(actor->audioNode);
+            sndRemoveEmitter(&actor->audioNode);
         }
     } else {
-        f32 m2[12];
+        Mat4x3 m2;
         struct AtAtVec3 newDir;
         struct AtAtVec3 aimDir2;
         struct AtAtVec3 axis;
@@ -460,18 +460,18 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
         struct AtAtVec3 axisFlat;
 
         buildRotationMatrixX(m2, actor->headPitch);
-        rotateMat34Y((f32 (*)[3])m2, actor->headYaw);
+        rotateMat34Y(m2, actor->headYaw);
         transformVec3ByMat34(m2, AAV(atAtForwardAxis), AAV(aimDir2));
         angle = acosfApprox(vec3Dot(AAV(atAtForwardAxis), AAV(aimDir2))) * 57.29578f;
         if (angle > 0.001f) {
             if (angle > 5.0f) {
                 if (actor->audioActive == 0) {
                     actor->audioActive = 1;
-                    sndAddEmitterEx(actor->audioNode, actor, actor->frame.m[3], 9.0f, 0.1f, 7, 0x49, 1, 0x6E, 0x28);
+                    sndAddEmitterEx(&actor->audioNode, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 9.0f, 0.1f, 7, 0x49, 1, 0x6E, 0x28);
                 }
             } else if (actor->audioActive == 1) {
                 actor->audioActive = 0;
-                sndRemoveEmitter(actor->audioNode);
+                sndRemoveEmitter(&actor->audioNode);
             }
             maxStep = actor->headTurnSpeed * dt;
             if (maxStep < angle) {
@@ -504,7 +504,7 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
             actor->headPitch = pitch;
         } else if (actor->audioActive == 1) {
             actor->audioActive = 0;
-            sndRemoveEmitter(actor->audioNode);
+            sndRemoveEmitter(&actor->audioNode);
         }
     }
 }
@@ -570,7 +570,7 @@ void crushGroundTroopsUnderAtAtFoot(struct UnkAtAtActor *actor) {
     footName[1] = 'f';
     footName[2] = actor->nextFoot + '1';
     footName[3] = 0;
-    computeAttachPointTransform(actor->mesh, footName, 0, (u8 *)&tex, 0, 0);
+    computeAttachPointTransform((struct MeshInstance *)actor->mesh, footName, 0, (f32 *)&tex, 0, 0);
     idx = findActiveNpcInSlotChain(gNpcCategoryHeadGroundTroops, &iter);
     while (idx != 0xFFFF) {
         pos = getNpcFrame(idx);
@@ -614,19 +614,19 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
 
     switch (mode) {
     case 0:
-        computeAttachPointTransform(actor->mesh, strAtAtBodyAttach, 0, (u8 *)&tex, 0, 0);
+        computeAttachPointTransform((struct MeshInstance *)actor->mesh, strAtAtBodyAttach, 0, (f32 *)&tex, 0, 0);
         center = *(struct AtAtVec3 *)tex.pos;
         size = actor->scale * 23.7107296f;
         spawnEffectNpcWithRampedScale(&center, 0xFFFF, size * 10.0f, size * 30.0f, 0.5f);
         spawnExplosionSprite(&center, actor->radius * 4.0f);
-        spawnTerrainPointLight(actor);
+        spawnTerrainPointLight((f32 *)actor);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
         if (gGameSettings.expansionPakPresent != 0) {
             debrisCount = 80;
         spawn:
-            spawnOrientedNpc(0x8002, &center, NULL, NULL, size * 2.2f, size * 3.5f, 1.0f, 1.0f);
-            spawnOrientedNpc(0x8003, &center, NULL, NULL, size + size, size * 3.3f, 1.0f, 0.9f);
-            spawnOrientedNpc(1, &center, NULL, &color, size, size * 4.9f, 1.5f, 2.0f);
+            spawnOrientedNpc(0x8002, (struct UnkVec3 *)&center, NULL, NULL, size * 2.2f, size * 3.5f, 1.0f, 1.0f);
+            spawnOrientedNpc(0x8003, (struct UnkVec3 *)&center, NULL, NULL, size + size, size * 3.3f, 1.0f, 0.9f);
+            spawnOrientedNpc(1, (struct UnkVec3 *)&center, NULL, &color, size, size * 4.9f, 1.5f, 2.0f);
         } else {
             switch ((s32)gCurrentLevel) {
             case 3:
@@ -641,11 +641,11 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
             }
         }
         for (i = 0; i < debrisCount; i++) {
-            randomDirectionInCone(&debrisPos, &debrisVel, actor->radius * 0.5f, 0xA0, 0, 0);
+            randomDirectionInCone(AAV(debrisPos), AAV(debrisVel), actor->radius * 0.5f, 0xA0, 0, 0);
             debrisPos.x += center.x;
             debrisPos.y += center.y;
             debrisPos.z += center.z;
-            scaleVec3ByRandomRange(&debrisVel, 1.5f, 3.0f);
+            scaleVec3ByRandomRange(AAV(debrisVel), 1.5f, 3.0f);
             a = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.125f);
             a += 15.0f;
             b = fabsfAsm(((rand() & 0x7F) - 64.0f) / 25.6f);
@@ -653,32 +653,32 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
             spawnDebris1Npc(&debrisPos, &debrisVel, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
         }
         spawnStaticShadowNpc(&tex, actor->scale * 38.4f, actor->scale * 64.0f, 12);
-        computeAttachPointTransform(actor->mesh, strAtAtHeadAttach, 0, (u8 *)&tex, 0, 0);
+        computeAttachPointTransform((struct MeshInstance *)actor->mesh, strAtAtHeadAttach, 0, (f32 *)&tex, 0, 0);
         spawnStaticShadowNpc(&tex, actor->scale * 30.0f, actor->scale * 35.0f, 12);
         break;
     case 1:
-        computeAttachPointTransform(actor->mesh, strAtAtHeadAttach, 0, (u8 *)&tex, 0, 0);
+        computeAttachPointTransform((struct MeshInstance *)actor->mesh, strAtAtHeadAttach, 0, (f32 *)&tex, 0, 0);
         center = *(struct AtAtVec3 *)tex.pos;
         size = actor->scale * 23.7107296f;
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.6f, 0, 0x21, 0x7D, 0x50);
         i = 0;
         center.y -= 0.5f;
         spawnExplosionSprite(&center, size * 3.0f);
-        spawnOrientedNpc(2, &center, NULL, NULL, size * 0.4f, size * 0.7f, 1.0f, 1.0f);
-        spawnDestructionEffectBurst(&tex, 0xFFFF, 2.0f, size, 0.8f, 0.6f);
+        spawnOrientedNpc(2, (struct UnkVec3 *)&center, NULL, NULL, size * 0.4f, size * 0.7f, 1.0f, 1.0f);
+        spawnDestructionEffectBurst((f32 *)&tex, 0xFFFF, 2.0f, size, 0.8f, 0.6f);
         for (; i < 12; i++) {
-            randomDirectionInCone(&debrisPos, &debrisVel, actor->radius * 0.125f, 0xA0, 0, 0);
+            randomDirectionInCone(AAV(debrisPos), AAV(debrisVel), actor->radius * 0.125f, 0xA0, 0, 0);
             debrisPos.x += center.x;
             debrisPos.y += center.y;
             debrisPos.z += center.z;
-            scaleVec3ByRandomRange(&debrisVel, 1.5f, 3.0f);
+            scaleVec3ByRandomRange(AAV(debrisVel), 1.5f, 3.0f);
             a = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f);
             a += 12.0f;
             b = fabsfAsm(((rand() & 0x7F) - 64.0f) / 42.666668f);
             b += 1.0f;
             spawnDebris1Npc(&debrisPos, &debrisVel, a, b, fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.3f);
         }
-        spawnTerrainPointLight(actor);
+        spawnTerrainPointLight((f32 *)actor);
         spawnStaticShadowNpc(&tex, actor->scale * 30.0f, actor->scale * 35.0f, 12);
         actor->tmpl->flags |= 0x40000000;
         break;
@@ -780,7 +780,7 @@ void spawnAtAtCollapseDust(struct UnkAtAtActor *actor) {
     s32 i;
     f32 fi;
 
-    computeAttachPointTransform(actor->mesh, strAtAtBodyAttach, 0, (u8 *)&tex, 0, 0);
+    computeAttachPointTransform((struct MeshInstance *)actor->mesh, strAtAtBodyAttach, 0, (f32 *)&tex, 0, 0);
     computeWalkerLimbStrideTargets(((struct UnkAtAtObj *)actor->obj)->unk198, start, a, b, 0.7f);
     start[0] = tex.pos[0] - a[0] * 0.5f - b[0] * 0.5f;
     start[1] = tex.pos[1] - a[1] * 0.5f - b[1] * 0.5f;
@@ -924,7 +924,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
             }
         }
         health = *(gMissionDifficulty + &ctx->tmpl->health);
-        ctx->mesh = instantiateHobObjectByName("atat");
+        ctx->mesh = (struct UnkAtAtModel *)instantiateHobObjectByName("atat");
         ctx->mesh->lodDistances = &atAtLodDistances;
         setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
@@ -1047,7 +1047,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         }
         if (ctx->audioActive == 1) {
             ctx->audioActive = 0;
-            sndRemoveEmitter((void *)ctx->audioNode);
+            sndRemoveEmitter(&ctx->audioNode);
         }
         rs_free(ctx->shadow);
         if (ctx->bodyChild != 0xFFFF) {
@@ -1282,16 +1282,16 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                     translateMat34(m, mat->pivotX, mat->pivotY, mat->pivotZ);
                 }
             }
-            buildMat34FromFrame(ctx->mesh->mtx, ctx, ctx->scale);
+            buildMat34FromFrame(ctx->mesh->mtx, (f32 (*)[3])ctx, ctx->scale);
             submitMeshInstanceIfVisible(draw->render, (void *)ctx->mesh, ctx->frame.m[0], ctx->radius);
         } else {
             releaseMeshInstanceId((void *)ctx->mesh);
-            buildMat34FromFrame(ctx->mesh->mtx, ctx, ctx->scale);
+            buildMat34FromFrame(ctx->mesh->mtx, (f32 (*)[3])ctx, ctx->scale);
         }
         /* no braces: the call is a statement of this block, which moves the matrices above out to the switch level
            (message 5's ht then goes above them, at sp+0xB8) */
         if (ctx->audioActive != 0)
-            sndUpdateEmitter((void *)ctx->audioNode, (void *)ctx, (void *)ctx->frame.m[3], 100);
+            sndUpdateEmitter(&ctx->audioNode, (void *)ctx, (void *)ctx->frame.m[3], 100);
         if (ctx->shadow != NULL) {
             struct UnkHmtTexInfo tex;
 
@@ -1354,7 +1354,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
 
                     if (ctx->audioActive == 1) {
                         ctx->audioActive = 0;
-                        sndRemoveEmitter((void *)ctx->audioNode);
+                        sndRemoveEmitter(&ctx->audioNode);
                     }
                     npcAtAtHandleDestruction(ctx, 1);
                     setRandomPartLaunch((void *)&ht);

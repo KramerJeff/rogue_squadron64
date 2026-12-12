@@ -25,12 +25,12 @@
 #include "main/random_effect_npcs.h"
 #include "main/terrain_sampling.h"
 #include "mission_overlay/dat_event_triggers.h"
+#include "factor5_list.h"
+#include "npc_common.h"
 
 extern s32 gMissionDifficulty;
 
-typedef struct {
-    f32 v[3];
-} ProbeVec3;
+typedef struct SndFVector ProbeVec3;
 
 /* Probe droid actor state, allocated with rs_malloc(0x11C) in npcProbeDroid. */
 typedef struct {
@@ -38,7 +38,7 @@ typedef struct {
     f32 fwd[3];         /* 0x0C */
     f32 up[3];          /* 0x18 */
     ProbeVec3 vel;      /* 0x24 */
-    u8 *mesh;           /* 0x30 */
+    struct MeshInstance *mesh; /* 0x30 */
     u8 *rec;            /* 0x34, level dat item */
     void *obj;          /* 0x38 */
     void *ctx;          /* 0x3C */
@@ -60,12 +60,12 @@ typedef struct {
     u16 slot90;         /* 0x90 */
     u16 slot92;         /* 0x92 */
     s32 outCount;       /* 0x94 */
-    u8 audio[0x44];     /* 0x98 */
+    struct SndEmitter audio; /* 0x98 */
     f32 soundTimer;     /* 0xDC */
     u8 audioOn;         /* 0xE0 */
     u8 deathKind;       /* 0xE1 */
     s16 state;          /* 0xE2 */
-    u8 tree[0x38];      /* 0xE4 */
+    struct GlowNode tree; /* 0xE4 */
 } Probe;
 
 typedef struct {
@@ -88,7 +88,7 @@ void initProbeDroidObject(struct NpcContext *self, void *unused1, struct UnkObje
     probe->timer = 0.0f;
     probe->delay = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.03125f) + 1.0f;
     rec = probe->rec;
-    setNpcHealth(probe->obj, rec + 0x6C, rec);
+    setNpcHealth(probe->obj, (s32 *)(rec + 0x6C), (struct UnkNpcHealthStats *)rec);
     initActorTargeting((struct UnkActorMotion *)probe->obj, *(f32 *)(rec + gMissionDifficulty * 4 + 0xA0), *(f32 *)(rec + gMissionDifficulty * 4 + 0xA4), *(f32 *)(rec + gMissionDifficulty * 4 + 0xA8), *(f32 *)(rec + gMissionDifficulty * 4 + 0xAC));
     setObjectDetailLevel(probe->obj, *(s32 *)(rec + 0x90));
     initActorGun((u8 *)probe->obj, *(f32 *)(rec + 0xB0), *(f32 *)(rec + 0xB4), *(f32 *)(rec + 0xB8), *(f32 *)(rec + 0xBC), fireProbeDroidShot, 0, 10.0f, 15.0f, *(f32 *)(rec + gMissionDifficulty * 4 + 0xC0));
@@ -122,10 +122,10 @@ s32 fireProbeDroidShot(void *self) {
     frame.fwd = *(ProbeVec3 *)dir;
     frame.up = *(ProbeVec3 *)up;
     frame.pos = probe->pos;
-    generatePerpEmitDirectionWithJitter(probe->obj, &frame, 0);
-    fired = checkGunLineOfFire(probe->obj, &frame, 0, &progress);
+    generatePerpEmitDirectionWithJitter(probe->obj, (f32 *)&frame, 0);
+    fired = checkGunLineOfFire(probe->obj, (f32 *)&frame, 0, &progress);
     if (fired == 1) {
-        triggerCueWithSlotEffect(probe->obj, 3, &frame, 0, fired, 10.0f, progress);
+        triggerCueWithSlotEffect(probe->obj, 3, (f32 *)&frame, 0, fired, 10.0f, progress);
         sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 20.0f, 0.5f, 0, 0x1D, 0x73, 0);
     }
     return 0;
@@ -200,7 +200,7 @@ void updateProbeDroidHopState(Probe *probe, f32 dt) {
             if (0.0001f < fabsfAsm(angle)) {
                 quatFromAxisAngle(turnQuat, probe->up, angle);
                 rotateVec3ByQuat(turnQuat, probe->fwd, probe->fwd);
-                orthonormalizeFrame(probe);
+                orthonormalizeFrame((f32 (*)[3])probe);
             }
             probe->vel.v[0] = probe->vel.v[0] * probe->speedScale;
             probe->vel.v[1] = probe->vel.v[1] * probe->speedScale;
@@ -313,8 +313,8 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
         probe = rs_malloc(0x11C, 0);
         *(Probe **)(self + 4) = probe;
         probe->rec = data;
-        probe->mesh = (u8 *)instantiateHobObjectByName("probe_droid");
-        *(u8 **)(probe->mesh + 4) = gProbeDroidLodDistances;
+        probe->mesh = instantiateHobObjectByName("probe_droid");
+        probe->mesh->lodDistances = gProbeDroidLodDistances;
         setFrameFromEulerAngles((f32 (*)[3])probe, *(f32 *)(data + 0x1C), *(f32 *)(data + 0x20), *(f32 *)(data + 0x24));
         probe->pos = *(ProbeVec3 *)(data + 0x10);
         probe->vel.v[0] = probe->vel.v[1] = probe->vel.v[2] = 0.0001f;
@@ -325,9 +325,9 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
         if (*(f32 *)(data + 0x30) > probe->scale) {
             probe->scale = *(f32 *)(data + 0x30);
         }
-        buildMat34FromFrame(probe->mesh + 0x28, probe, probe->scale);
+        buildMat34FromFrame((f32 (*)[3])((u8 *)probe->mesh + 0x28), (f32 (*)[3])probe, probe->scale);
         *(Probe **)(self + 8) = probe;
-        *(u8 **)(self + 0xC) = probe->mesh;
+        *(u8 **)(self + 0xC) = (u8 *)probe->mesh;
         {
             u8 *heads = (u8 *)gNpcCategoryHeads;
             s32 headOffset;
@@ -339,13 +339,13 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                     headOffset = 0xA;
                 }
             } while (0);
-            probe->slot8E = linkNpcIntoChain(*(u16 *)(headOffset + heads), self);
+            probe->slot8E = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
             if (*(s32 *)(data + 0x94) != 0) {
                 headOffset = 0x18;
                 if (*(s32 *)(data + 0x90) == 1) {
                     headOffset = 0x1A;
                 }
-                probe->slot90 = linkNpcIntoChain(*(u16 *)(headOffset + heads), self);
+                probe->slot90 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
             } else {
                 probe->slot90 = 0xFFFF;
             }
@@ -353,18 +353,18 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
         {
             u8 *heads = (u8 *)gNpcCategoryHeads;
             s32 headOffset;
-            probe->slot8C = linkNpcIntoChain(*(u16 *)(heads + 0x1C), self);
+            probe->slot8C = linkNpcIntoChain(*(u16 *)(heads + 0x1C), (struct NpcContext *)self);
             headOffset = 0x30;
             if (*(s32 *)(rec + 0x90) == 1) {
                 headOffset = 0x32;
             }
-            probe->slot92 = linkNpcIntoChain(*(u16 *)(headOffset + heads), self);
+            probe->slot92 = linkNpcIntoChain(*(u16 *)(headOffset + heads), (struct NpcContext *)self);
         }
         probe->hopStep = 0.0f;
         probe->outCount = 0;
         probe->hopHeight = 1.0f;
         probe->radius = *(f32 *)(*(u8 **)probe->mesh + 0x44) * probe->scale;
-        createAndInitObject(&probe->obj, 0, self, initProbeDroidObject, 0);
+        createAndInitObject((struct UnkPooledObject **)&probe->obj, 0, (struct NpcContext *)self, initProbeDroidObject, 0);
         {
             char *name = (char *)(*(s32 *)(rec + 0x8C) + (s32)rec);
             u8 *item;
@@ -382,26 +382,26 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
         probe->ctx = allocateCraftShadow(0.2f, 0.2f, 0xA);
         *(f32 *)((u8 *)probe->ctx + 0x14) = 7.0f;
         *(f32 *)((u8 *)probe->ctx + 0x10) = 0.2f;
-        sndAddEmitterEx(probe->audio, probe, &probe->vel, 15.0f, 0.8f, 0xF, 0x1E, 1, 0x6E, 0);
+        sndAddEmitterEx(&probe->audio, (struct SndFVector *)probe, &probe->vel, 15.0f, 0.8f, 0xF, 0x1E, 1, 0x6E, 0);
         probe->audioOn = 1;
         probe->soundTimer = 0.0f;
-        createMeshGlows(probe->tree, probe->mesh);
+        createMeshGlows(&probe->tree, (struct UnkDatMesh **)probe->mesh);
         return 1;
     case 2:
         if (probe->audioOn == 1) {
-            sndRemoveEmitter(probe->audio);
+            sndRemoveEmitter(&probe->audio);
         }
         if (probe->ctx != NULL) {
             rs_free(probe->ctx);
         }
-        initActorRenderDescriptorIfUninit(probe->obj, probe->state >= 2, probe->rec, 0, probe->rec + 0x70);
-        releaseMeshGlows(probe->tree, probe->mesh);
+        initActorRenderDescriptorIfUninit(probe->obj, probe->state >= 2, (struct UnkActorRenderDesc *)probe->rec, 0, (struct ObjectiveCallArgs *)(probe->rec + 0x70));
+        releaseMeshGlows(&probe->tree, probe->mesh);
         clearPendingAndDestroyChildNpc(&probe->obj);
         releaseMeshInstance(probe->mesh);
         return 1;
     case 3:
         dt = *(f32 *)data;
-        checkDatTriggerZoneCrossings(probe, dt, probe->rec + 0x34);
+        checkDatTriggerZoneCrossings((struct MovingPoint *)probe, dt, (u16 *)(probe->rec + 0x34));
         switch (probe->state) {
         case 0:
             probe->timer += dt;
@@ -442,9 +442,9 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                 debrisCount4 = (s16)((s16)rand() % 3) + 2;
                 for (i = 0; i < debrisCount4; i++) {
                     if (probe->deathKind == 2) {
-                        randomDirectionInCone(&scratch, debrisVel, probe->radius * 0.5f, 30, 0, 0);
+                        randomDirectionInCone(scratch.v.v, debrisVel, probe->radius * 0.5f, 30, 0, 0);
                     } else {
-                        randomDirectionInCone(&scratch, debrisVel, probe->radius * 0.5f, 90, 0, 0);
+                        randomDirectionInCone(scratch.v.v, debrisVel, probe->radius * 0.5f, 90, 0, 0);
                     }
                     scratch.v.v[0] += probe->pos.v[0];
                     scratch.v.v[1] += probe->pos.v[1];
@@ -453,11 +453,11 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                     spawnDebris1Npc(&scratch, debrisVel, 60.0f, 0.8f, 0.3f);
                 }
                 if (probe->deathKind == 2) {
-                    spawnOrientedEffectIfBudgetOk(probe, 0, 0, 0.5f, 1.0f);
+                    spawnOrientedEffectIfBudgetOk((struct UnkVec3 *)probe, 0, 0, 0.5f, 1.0f);
                 }
             }
-            spawnExplosionSprite(probe, probe->radius * 4.0f);
-            spawnTerrainPointLight(probe);
+            spawnExplosionSprite((f32 *)probe, probe->radius * 4.0f);
+            spawnTerrainPointLight((f32 *)probe);
             sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
             destroyNpcSlotByIndex(*(u16 *)(self + 0x16));
             return 1;
@@ -475,8 +475,8 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                 spawnDebris1Npc(debrisPos, debrisVel2, a, b, fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 320.0f) + 0.2f);
                 spawnCameraConeSparkBurst(debrisPos, 0.05f, 0.2f);
             }
-            spawnWaterSprayDebrisAndBurst(probe, 0.05f, 0.8f, 0.8f, 1.0f, 1.0f);
-            spawnTerrainPointLight(probe);
+            spawnWaterSprayDebrisAndBurst((f32 *)probe, 0.05f, 0.8f, 0.8f, 1.0f, 1.0f);
+            spawnTerrainPointLight((f32 *)probe);
             sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 20.0f, 0.4f, 0, 0x73, 0x7D, 0x28);
             destroyNpcSlotByIndex(*(u16 *)(self + 0x16));
             return 1;
@@ -491,23 +491,23 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
             }
         }
         destroyObjectOwnedNpcSlot(probe->obj);
-        if (probe->tree[0] != 0xFF) {
-            advanceMeshGlowBlink(probe->tree, probe->mesh, *(f32 *)data);
+        if (probe->tree.glowType != 0xFF) {
+            advanceMeshGlowBlink(&probe->tree, probe->mesh, *(f32 *)data);
         }
         return 1;
     case 4:
         renderMsg = data; /* the separate copies of data in cases 4 and 6 are needed to match */
         scratch.v = probe->pos;
         probe->pos.v[1] += (probe->hopHeight - 0.5f) * -0.08f;
-        if (selectMeshLodAndSubmitForRender((struct UnkRenderCtx *)*(s32 *)data, (struct MeshInstance *)probe->mesh, (f32 (*)[3])probe, *(f32 *)(probe->rec + 0x28), 0.02f) != 0 && probe->tree[0] != 0xFF) {
-            queueMeshGlowsForDraw(probe->tree, probe->mesh, data);
+        if (selectMeshLodAndSubmitForRender((struct UnkRenderCtx *)*(s32 *)data, (struct MeshInstance *)probe->mesh, (f32 (*)[3])probe, *(f32 *)(probe->rec + 0x28), 0.02f) != 0 && probe->tree.glowType != 0xFF) {
+            queueMeshGlowsForDraw(&probe->tree, (struct UnkDatAttachOwner *)probe->mesh, (struct UnkDatCamera *)data);
         }
         probe->pos = scratch.v;
         if (probe->ctx != NULL) {
-            updateCraftShadow(((struct NpcRenderMsg *)renderMsg)->path, ((struct NpcRenderMsg *)renderMsg)->ctx, probe, probe->ctx);
+            updateCraftShadow(((struct NpcRenderMsg *)renderMsg)->path, ((struct NpcRenderMsg *)renderMsg)->ctx, (struct BankingBasis *)probe, probe->ctx);
         }
         if (probe->audioOn == 1) {
-            sndUpdateEmitter(probe->audio, probe, &probe->vel, 0x6E);
+            sndUpdateEmitter(&probe->audio, (struct SndFVector *)probe, &probe->vel, 0x6E);
         }
         return 1;
     case 6:
@@ -530,24 +530,24 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                 } while (vec3Length(probe->axis) == 0.0f);
                 normalize_vector(probe->axis);
                 probe->spin = ((f32)(rand() & 0x7F) - 64.0f) / 0.35555556f;
-                spawnExplosionSprite(probe, 0.5f);
+                spawnExplosionSprite((f32 *)probe, 0.5f);
                 sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.6f, 0, 0x4F, 0x7D, 0x50);
                 {
                     s32 *h = (s32 *)(gMissionDifficulty * 4 + (s32)probe->rec);
                     if (h[0x6C / 4] > 0) {
                         u8 *r;
                         h[0x6C / 4] = 0;
-                        unregisterAndFreeNpcSlot(probe->slot8C, self);
-                        unregisterAndFreeNpcSlot(probe->slot92, self);
-                        unregisterAndFreeNpcSlot(probe->slot8E, self);
+                        unregisterAndFreeNpcSlot(probe->slot8C, (struct NpcContext *)self);
+                        unregisterAndFreeNpcSlot(probe->slot92, (struct NpcContext *)self);
+                        unregisterAndFreeNpcSlot(probe->slot8E, (struct NpcContext *)self);
                         if (probe->slot90 != 0xFFFF) {
-                            unregisterAndFreeNpcSlot(probe->slot90, self);
+                            unregisterAndFreeNpcSlot(probe->slot90, (struct NpcContext *)self);
                         }
-                        linkNpcIntoChain(gNpcCategoryHeads[10], self);
+                        linkNpcIntoChain(gNpcCategoryHeads[10], (struct NpcContext *)self);
                         r = probe->rec;
                         datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(probe->rec + 0x84));
-                        tallyMidDetailObject(self);
-                        setObjectFlagBit4(self);
+                        tallyMidDetailObject((struct NpcContext *)self);
+                        setObjectFlagBit4((struct UnkObjectFlags14 *)self);
                     }
                 }
                 scratch.msg.a = 0xFFFF;
@@ -565,7 +565,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
     case 5:
         hitMsg = data;
         if (getNpcCurrentHealth(probe->obj) > 0) {
-            extrapolateNpcPositionForCurrentMode(hitMsg);
+            extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)hitMsg);
             sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.6f, 0, 0x2A, 0x7D, 0x50);
             if (dealDamageToNpc((struct UnkNpcHealth *)probe->obj, *(u16 *)(hitMsg + 6)) <= 0) {
                 if (*(u8 **)(hitMsg + 8) != NULL) {
@@ -582,7 +582,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                 probe->spin = ((f32)(rand() & 0x7F) - 64.0f) / 0.35555556f;
                 if (probe->audioOn == 1) {
                     probe->audioOn = 0;
-                    sndRemoveEmitter(probe->audio);
+                    sndRemoveEmitter(&probe->audio);
                 }
                 if (*(u16 *)(hitMsg + 4) != 0xC) {
                     switch (rand() & 3) {
@@ -590,7 +590,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                         probe->state = 4;
                         probe->deathKind = rand() & 1;
                         buildRandomCameraFacingOrientation(0, debrisVel, 0.0f, 0, 5, 1);
-                        spawnOrientedNpc(1, probe, debrisVel, 0, 0.1f, 0.5f, 0.1f, 1.0f);
+                        spawnOrientedNpc(1, (struct UnkVec3 *)probe, (struct UnkVec3 *)debrisVel, 0, 0.1f, 0.5f, 0.1f, 1.0f);
                         break;
                     case 1:
                         probe->state = 3;
@@ -605,32 +605,32 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                         probe->state = 2;
                         spawnRandomScaleEffectDefault(probe);
                         sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
-                        spawnDestructionEffectBurst(probe, *(u16 *)(self + 0x16), 1.5f, 0.7f, 1.2f, 1.0f);
+                        spawnDestructionEffectBurst((f32 *)probe, *(u16 *)(self + 0x16), 1.5f, 0.7f, 1.2f, 1.0f);
                         break;
                     case 3:
                         probe->state = 2;
                         spawnRandomScaleEffectDefault(probe);
                         sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
-                        spawnDirectionalDebrisBurst(probe, *(u16 *)(self + 0x16), 1.5f, 0.4f, 1.2f, 1.0f);
+                        spawnDirectionalDebrisBurst((f32 *)probe, *(u16 *)(self + 0x16), 1.5f, 0.4f, 1.2f, 1.0f);
                         break;
                     }
                 } else {
                     probe->state = 2;
                     sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.4f, 0, 0x24, 0x7D, 0x28);
                 }
-                unregisterAndFreeNpcSlot(probe->slot8C, self);
-                unregisterAndFreeNpcSlot(probe->slot92, self);
-                unregisterAndFreeNpcSlot(probe->slot8E, self);
+                unregisterAndFreeNpcSlot(probe->slot8C, (struct NpcContext *)self);
+                unregisterAndFreeNpcSlot(probe->slot92, (struct NpcContext *)self);
+                unregisterAndFreeNpcSlot(probe->slot8E, (struct NpcContext *)self);
                 if (probe->slot90 != 0xFFFF) {
-                    unregisterAndFreeNpcSlot(probe->slot90, self);
+                    unregisterAndFreeNpcSlot(probe->slot90, (struct NpcContext *)self);
                 }
-                linkNpcIntoChain(gNpcCategoryHeads[10], self);
+                linkNpcIntoChain(gNpcCategoryHeads[10], (struct NpcContext *)self);
                 {
                     u8 *r = probe->rec;
                     datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(probe->rec + 0x84));
                 }
-                tallyMidDetailObject(self);
-                setObjectFlagBit4(self);
+                tallyMidDetailObject((struct NpcContext *)self);
+                setObjectFlagBit4((struct UnkObjectFlags14 *)self);
             }
         }
         if (*(u16 *)hitMsg != 0xFFFF) {

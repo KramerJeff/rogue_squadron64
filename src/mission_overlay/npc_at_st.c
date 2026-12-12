@@ -24,6 +24,7 @@
 #include "main/model_animation.h"
 #include "main/math_vec_trig.h"
 #include "main/explosion_effects.h"
+#include "factor5_list.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "main/debris_npcs.h"
 #include "mission_overlay/scripted_actor_effects.h"
@@ -115,7 +116,7 @@ struct AtStPlayerMaterial;
 
 struct AtStActor {
     union AtStFrame frame;              /* 0x00 */
-    struct AtStModel *mesh;              /* 0x30 */
+    struct MeshInstance *mesh;              /* 0x30 */
     struct AtStTemplate *tmpl;           /* 0x34 */
     void *obj;                           /* 0x38 */
     struct AtStHmtNode *head;            /* 0x3C: "atst_hed" node */
@@ -154,7 +155,7 @@ struct AtStActor {
     u8 pendingState;                     /* 0xAB: 1 stop, 2 start, 3 walk */
     f32 stepPhase;                       /* 0xAC */
     f32 nextStepTime;                    /* 0xB0 */
-    u8 servoSound[0xF8 - 0xB4];          /* 0xB4: head servo sound node */
+    struct SndEmitter servoSound;          /* 0xB4: head servo sound node */
     u8 servoSoundOn;                     /* 0xF8 */
     u8 outOfRange;                       /* 0xF9: out-of-range counter */
     u8 state;                            /* 0xFA: 0 start, 1 alive, 2 destroyed, 3 remove */
@@ -209,9 +210,9 @@ struct AtStPlayer {
     f32 vel[3];
     f32 up[3];
     f32 moveVel[3];                      /* step velocity; also the sound position */
-    struct AtStModel *mesh;
-    u8 *head;
-    u8 *chin;
+    struct MeshInstance *mesh;
+    struct AtStHmtNode *head;
+    struct AtStHmtNode *chin;
     struct AtStPlayerMaterial *headPart;
     struct AtStPlayerMaterial *chinPart;
     f32 scale;
@@ -289,27 +290,27 @@ void playAtStFootstepSounds(struct AtStActor *ctx, f32 dt, u8 silent) {
 
 s32 tickAtStCannonFireEffect(struct AtStOwner *owner, s32 barrel) {
     struct AtStActor *actor = owner->actor;
-    f32 muzzle[12];
+    Mat4x3 muzzle;
     f32 progress;
     f32 w;
     u8 hit;
 
     if (barrel == 0) {
-        computeAttachPointTransform(actor->mesh, "a", 0, (u8 *)muzzle, 0, 0);
+        computeAttachPointTransform(actor->mesh, "a", 0, muzzle[0], 0, 0);
         setActorGunBarrelDelay(actor->obj, 0.06666667f, 0);
-        actor->aimHeight = muzzle[1] - actor->frame.m[0][1];
+        actor->aimHeight = muzzle[0][1] - actor->frame.m[0][1];
         actor->recoilT = 0.0f;
     } else {
-        computeAttachPointTransform(actor->mesh, "b", 0, (u8 *)muzzle, 0, 0);
+        computeAttachPointTransform(actor->mesh, "b", 0, muzzle[0], 0, 0);
     }
     w = (gMissionDifficulty + (f32 *)actor->tmpl)[0x36];
     if (w != 0.0f) {
-        resolveNpcAttachmentPos(actor->obj, (u8 *)muzzle, 10.0f, w);
+        resolveNpcAttachmentPos(actor->obj, muzzle, 10.0f, w);
     }
-    generatePerpEmitDirectionWithJitter(actor->obj, (u8 *)muzzle, 0);
-    hit = checkGunLineOfFire(actor->obj, (u8 *)muzzle, 0, &progress);
+    generatePerpEmitDirectionWithJitter(actor->obj, muzzle[0], 0);
+    hit = checkGunLineOfFire(actor->obj, muzzle[0], 0, &progress);
     if (hit == 1) {
-        triggerCueWithSlotEffect(actor->obj, 3, (u8 *)muzzle, gAtStShotScale, hit, 10.0f, progress);
+        triggerCueWithSlotEffect(actor->obj, 3, muzzle[0], gAtStShotScale, hit, 10.0f, progress);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     }
     return 0;
@@ -332,11 +333,11 @@ typedef struct {
 } AtStVec3P;
 
 void aimAtStHeadAtTarget(struct AtStActor *ctx, f32 dt) {
-    f32 mtx[12];
-    f32 inv[12];
+    Mat4x3 mtx;
+    Mat4x3 inv;
     AtStVec3 targetDir;
     AtStVec3 aimDir;
-    f32 targetBuf[12];
+    u8 targetBuf[0x30];
     f32 *targetPos;
     f32 ang;
     f32 maxStep;
@@ -355,19 +356,19 @@ void aimAtStHeadAtTarget(struct AtStActor *ctx, f32 dt) {
         AtStVec3P flatAim;
 
         targetPos = getObjectMeshTransformOrLocal(ctx->obj, targetBuf);
-        buildMat34FromFrame(mtx, ctx, 1.0f);
+        buildMat34FromFrame(mtx, ctx->frame.m, 1.0f);
         mat3x3InverseInto(inv, mtx);
         transformVec3ByMat34(inv, targetPos, AV(aimDir));
         aimDir.y -= ctx->aimHeight;
         vec3NormalizeInto(AV(targetDir), AV(aimDir));
         buildRotationMatrixX(mtx, ctx->headPitch);
-        rotateMat34Y((f32 (*)[3])mtx, ctx->headYaw);
+        rotateMat34Y(mtx, ctx->headYaw);
         transformVec3ByMat34(mtx, AV(gAtStForwardAxis), AV(aimDir));
         ang = acosfApprox(vec3Dot(AV(aimDir), AV(targetDir))) * 57.29578f;
         if (ang > 0.001f) {
             if (ang > 5.0f && ctx->servoSoundOn == 0) {
                 ctx->servoSoundOn = 1;
-                sndAddEmitterEx(ctx->servoSound, ctx, ctx->frame.m[3], 8.0f, 0.5f, 7, 0x49, 1, 0x6E, 0x28);
+                sndAddEmitterEx(&ctx->servoSound, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 8.0f, 0.5f, 7, 0x49, 1, 0x6E, 0x28);
             }
             maxStep = ctx->aimTurnRate * (dt * 30.0f);
             if (maxStep < ang) {
@@ -410,10 +411,10 @@ void aimAtStHeadAtTarget(struct AtStActor *ctx, f32 dt) {
             }
         } else if (ctx->servoSoundOn == 1) {
             ctx->servoSoundOn = 0;
-            sndRemoveEmitter(ctx->servoSound);
+            sndRemoveEmitter(&ctx->servoSound);
         }
     } else {
-        f32 rot[12];
+        Mat4x3 rot;
         AtStVec3 turned;
         AtStVec3 curDir;
         AtStVec3 axis;
@@ -423,13 +424,13 @@ void aimAtStHeadAtTarget(struct AtStActor *ctx, f32 dt) {
         AtStVec3 flatAim;
 
         buildRotationMatrixX(rot, ctx->headPitch);
-        rotateMat34Y((f32 (*)[3])rot, ctx->headYaw);
+        rotateMat34Y(rot, ctx->headYaw);
         transformVec3ByMat34(rot, AV(gAtStForwardAxis), AV(curDir));
         ang = acosfApprox(vec3Dot(AV(gAtStForwardAxis), AV(curDir))) * 57.29578f;
         if (ang > 0.001f) {
             if (ang > 5.0f && ctx->servoSoundOn == 0) {
                 ctx->servoSoundOn = 1;
-                sndAddEmitterEx(ctx->servoSound, ctx, ctx->frame.m[3], 8.0f, 0.5f, 7, 0x49, 1, 0x6E, 0x28);
+                sndAddEmitterEx(&ctx->servoSound, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 8.0f, 0.5f, 7, 0x49, 1, 0x6E, 0x28);
             }
             maxStep = ctx->aimTurnRate * (dt * 30.0f);
             if (maxStep < ang) {
@@ -462,7 +463,7 @@ void aimAtStHeadAtTarget(struct AtStActor *ctx, f32 dt) {
             ctx->headPitch = pitch;
         } else if (ctx->servoSoundOn == 1) {
             ctx->servoSoundOn = 0;
-            sndRemoveEmitter(ctx->servoSound);
+            sndRemoveEmitter(&ctx->servoSound);
         }
     }
 }
@@ -488,7 +489,7 @@ void npcAtStHandleDestruction(struct AtStActor *ctx) {
     f32 t;
     s32 n;
     s32 i;
-    u8 *mesh;
+    struct MeshInstance *mesh;
 
     if (ctx->anim[0] != 0) {
         ctx->anim[0] = 0;
@@ -497,11 +498,11 @@ void npcAtStHandleDestruction(struct AtStActor *ctx) {
     }
     pos.s = ctx->frame.row[0];
     if (ctx->tmpl->deathMode == 0) {
-        transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, pos.v);
+        transformMeshPartIntoWorld(ctx->mesh, pos.v);
     }
     fxScale = ctx->scale * 2.0f;
     spawnExplosionSprite(pos.v, ctx->radius * 4.0f);
-    spawnTerrainPointLight(ctx);
+    spawnTerrainPointLight(ctx->frame.m[0]);
     sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
     if (gGameSettings.expansionPakPresent != 0) {
 spawn:
@@ -537,11 +538,11 @@ spawn:
     case 0:
         releaseMeshInstance(ctx->mesh);
         mesh = instantiateHobObjectByName("atstdest");
-        ctx->mesh = (struct AtStModel *)mesh;
-        buildMat34FromFrame(mesh + 0x28, ctx, ctx->scale);
+        ctx->mesh = mesh;
+        buildMat34FromFrame(mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
         getNpcContextByIndex(((struct AtStObj198 *)ctx->obj)->npcSlot)->mesh = (u32)ctx->mesh;
         ctx->state = 2;
-        initActorRenderDescriptorWithNpcVelocity(ctx->obj, ctx->tmpl);
+        initActorRenderDescriptorWithNpcVelocity(ctx->obj, (struct UnkRenderDescriptor *)ctx->tmpl);
         break;
     case 1:
         spawnStaticShadowNpc(ctx, ctx->scale * 1.75f, ctx->scale * 2.25f, 12);
@@ -584,7 +585,7 @@ void switchAtStWalkAnim(struct AtStActor *ctx) {
         return;
     }
     ctx->dur = 1.0f / (ctx->dur * ctx->rate);
-    ctx->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->mesh->animTree, (struct UnkAnimHeader *)ctx->anim[ctx->animIdx]);
+    ctx->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->mesh->meshdef0[0].firstChild, (struct UnkAnimHeader *)ctx->anim[ctx->animIdx]);
     ctx->chan = markModelAnimChannelEntryActive(ctx->animSlot, 0);
     setModelAnimSlotCycleDuration(ctx->animSlot, ctx->dur);
     playAtStFootstepSounds(ctx, 10.0f, 1);
@@ -653,7 +654,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
     struct AtStActor *ctx;
     struct AtStTemplate *tmpl;
     struct AtStParent *parent;
-    struct AtStModel *mesh;
+    struct MeshInstance *mesh;
     char *name;
     s32 health;
     f32 inv;
@@ -689,7 +690,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
             }
         }
         health = *(gMissionDifficulty + &ctx->tmpl->health);
-        ctx->mesh = (struct AtStModel *)instantiateHobObjectByName(health > 0 ? "atst" : "atstdest");
+        ctx->mesh = instantiateHobObjectByName(health > 0 ? "atst" : "atstdest");
         /* Read back into a variable that message 4 uses again: CSE then keeps the store from v0 (needed to match). */
         mesh = ctx->mesh;
         if (gGameSettings.expansionPakPresent != 0) {
@@ -699,14 +700,14 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         }
         setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
-        inv = 1.0f / ctx->mesh->hdr->size;
+        inv = 1.0f / ctx->mesh->object_entry->afloat;
         ctx->scale = inv * tmpl->scale[0];
         ctx->aimHeight = ctx->scale * 4.0f * -0.520477f;
-        buildScaleMat34(ctx->mesh->mtx, inv * tmpl->scale[0], inv * tmpl->scale[1], inv * tmpl->scale[2]);
-        rotateMat34X(ctx->mesh->mtx, tmpl->rot[0]);
-        rotateMat34Y(ctx->mesh->mtx, tmpl->rot[1]);
-        rotateMat34Z(ctx->mesh->mtx, tmpl->rot[2]);
-        translateMat34(ctx->mesh->mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
+        buildScaleMat34(ctx->mesh->meshdef0[0].mtx, inv * tmpl->scale[0], inv * tmpl->scale[1], inv * tmpl->scale[2]);
+        rotateMat34X(ctx->mesh->meshdef0[0].mtx, tmpl->rot[0]);
+        rotateMat34Y(ctx->mesh->meshdef0[0].mtx, tmpl->rot[1]);
+        rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+        translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         self->frame = ctx;
         self->mesh = (u32)ctx->mesh;
         if (health > 0) {
@@ -729,7 +730,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
             ctx->slot70 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
             ctx->inheritedNpc = 0xFFFF;
         }
-        ctx->radius = ctx->mesh->hdr->radius * ctx->scale;
+        ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
         ctx->headYaw = 0.0f;
         ctx->headPitch = 0.0f;
         ctx->outOfRange = 0;
@@ -756,7 +757,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
             ctx->anim[0] = (s32)load_model_animation("imp_stuff/atst_walk");
             ctx->anim[1] = (s32)load_model_animation("imp_stuff/atst_start");
             ctx->anim[2] = (s32)load_model_animation("imp_stuff/atst_stop");
-            ctx->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->mesh->animTree, (struct UnkAnimHeader *)ctx->anim[ctx->animIdx]);
+            ctx->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)ctx->mesh->meshdef0[0].firstChild, (struct UnkAnimHeader *)ctx->anim[ctx->animIdx]);
             ctx->chan = markModelAnimChannelEntryActive(ctx->animSlot, 0);
             ctx->phase = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f);
             ctx->dur = 1.0f / (ctx->tmpl->walkSpeed * ctx->rate);
@@ -777,7 +778,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         }
         if (ctx->servoSoundOn == 1) {
             ctx->servoSoundOn = 0;
-            sndRemoveEmitter((void *)ctx->servoSound);
+            sndRemoveEmitter(&ctx->servoSound);
         }
         if (ctx->shadow != NULL) {
             rs_free(ctx->shadow);
@@ -935,17 +936,17 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 }
             }
             if (ctx->servoSoundOn != 0) {
-                sndUpdateEmitter((void *)ctx->servoSound, (void *)ctx, (void *)ctx->frame.m[3], 100);
+                sndUpdateEmitter(&ctx->servoSound, (void *)ctx, (void *)ctx->frame.m[3], 100);
             }
-            buildMat34FromFrame(ctx->mesh->mtx, ctx, ctx->scale);
+            buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
             mesh = ctx->mesh; /* see message 1 */
             submitMeshInstanceIfVisible(draw->render, (void *)mesh, ctx->frame.m[0], ctx->radius);
         } else {
             if (ctx->servoSoundOn != 0) {
-                sndUpdateEmitter((void *)ctx->servoSound, (void *)ctx, (void *)ctx->frame.m[3], 100);
+                sndUpdateEmitter(&ctx->servoSound, (void *)ctx, (void *)ctx->frame.m[3], 100);
             }
             releaseMeshInstanceId((void *)ctx->mesh);
-            buildMat34FromFrame(ctx->mesh->mtx, ctx, ctx->scale);
+            buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->scale);
         }
         if (ctx->shadow != NULL) {
             updateCraftShadow(draw->nodes, draw->render, (void *)ctx, ctx->shadow);
@@ -1001,7 +1002,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 }
                 if (ctx->servoSoundOn == 1) {
                     ctx->servoSoundOn = 0;
-                    sndRemoveEmitter((void *)ctx->servoSound);
+                    sndRemoveEmitter(&ctx->servoSound);
                 }
             }
         }
@@ -1129,9 +1130,9 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *pl, s32 barrel) {
     flags[0] = 0xE;
     flags[1] = 0xFF;
     if (barrel == 0) {
-        computeAttachPointTransform(pl->mesh, "a", 0, (u8 *)muzzle, 0, 0);
+        computeAttachPointTransform(pl->mesh, "a", 0, muzzle, 0, 0);
     } else {
-        computeAttachPointTransform(pl->mesh, "b", 0, (u8 *)muzzle, 0, 0);
+        computeAttachPointTransform(pl->mesh, "b", 0, muzzle, 0, 0);
     }
     pl->recoilT = 0.0f;
     muzzle[0] -= muzzle[3] * 0.2f;
@@ -1154,7 +1155,7 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *pl, s32 barrel) {
             mtx = *(AtStMtx *)target->frame;
         } else {
             mtx = *(AtStMtx *)target->frame;
-            transformMeshPartIntoWorld((struct MeshInstance *)target->mesh, (f32 *)&mtx);
+            transformMeshPartIntoWorld(target->mesh, (f32 *)&mtx);
         }
         predictTargetLeadPosition(muzzle, mtx.m, 10.0f, axis);
         *(AtStVec3 *)&mtx.m[0] = *(AtStVec3 *)axis;
@@ -1460,7 +1461,7 @@ static inline void setAtStCameraFollow(f32 dt) { setCameraFollowDistances(0, 0.0
 s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
     struct AtStPlayer *pl = (struct AtStPlayer *)self->ctx;
     struct inner_player_struct *ps;
-    struct AtStCraftCtx *path;
+    struct CraftShadow *path;
     f32 at[3];
 
     if (msg != 2 && (gMissionFlags & 4)) {
@@ -1477,8 +1478,8 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         pl->savedSettingsBit80 = (gGameSettings.unlockAndSettingsFlags[0] & 0x80) >> 7;
         gGameSettings.unlockAndSettingsFlags[0] &= ~0x80;
         ps = &gPlayers[0].inner;
-        ps->object = (struct object_entry *)instantiateHobObjectByName("atst");
-        pl->mesh = (struct AtStModel *)ps->object;
+        ps->object = instantiateHobObjectByName("atst");
+        pl->mesh = ps->object;
         ((struct AtStPlayerMesh *)ps->object)->lodDistances = gAtStLodDistances;
         ps->npcSlot = self->slot;
         self->mesh = (u32)ps->object;
@@ -1489,12 +1490,12 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         playerAtStInit((s32)pl, 1);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
-        pl->scale = (1.0f / pl->mesh->hdr->size) * 0.2f;
+        pl->scale = (1.0f / pl->mesh->object_entry->afloat) * 0.2f;
         path = allocateCraftShadow(0.18f, 0.18f, 10);
-        path->unk14 = 1.0f;
-        path->unk10 = 0;
-        path->unk04 = -0.08f;
-        path->unk18 = 0.5f;
+        path->fadeHeight = 1.0f;
+        path->lightShift = 0;
+        path->forwardOffset = -0.08f;
+        path->alphaScale = 0.5f;
         ps->craftShadow = path;
         pl->head = findMeshInstanceNodeByName((struct UnkHmtOwner *)pl->mesh, "atst_hed", (s32 *)&pl->headPart);
         pl->chin = findMeshInstanceNodeByName((struct UnkHmtOwner *)pl->mesh, "atst_chn", (s32 *)&pl->chinPart);
@@ -1522,13 +1523,13 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         pl->anim[0] = load_model_animation("imp_stuff/atst_walk");
         pl->anim[1] = NULL;
         pl->anim[2] = NULL;
-        pl->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)pl->mesh->animTree, (struct UnkAnimHeader *)pl->anim[pl->animIdx]);
+        pl->animSlot = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)pl->mesh->meshdef0[0].firstChild, (struct UnkAnimHeader *)pl->anim[pl->animIdx]);
         pl->chan = markModelAnimChannelEntryActive(pl->animSlot, 0);
         pl->phase = 0.0f;
         pl->dur = 1.0f / (pl->speed * pl->rate);
         setModelAnimSlotCycleDuration(pl->animSlot, pl->dur);
         seekAllModelAnimChannelsInSlotToTime(pl->animSlot, 0.0f);
-        clearObjectFlagBit4(self);
+        clearObjectFlagBit4((struct UnkObjectFlags14 *)self);
         self->flags |= 0xC0;
         *(AtStMtx *)pl = *(AtStMtx *)&ps->frame;
         break;
@@ -1587,9 +1588,9 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 struct AtStHeavyMechTmpl tmpl;
                 AtStVec3U pos;
 
-                transformMeshPartIntoWorld((struct MeshInstance *)pl->mesh, pos.v);
+                transformMeshPartIntoWorld(pl->mesh, pos.v);
                 pos.v[1] -= 0.12f;
-                spawnTerrainPointLight((struct AtStActor *)pl);
+                spawnTerrainPointLight(&pl->pos.x);
                 spawnDestructionEffectBurst(pos.v, 0xFFFF, 1.2f, 0.5f, 0.6f, 10.0f);
                 spawnExplosionSprite(pos.v, 3.0f);
                 sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
@@ -1621,19 +1622,19 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         f32 (*pos)[3];
 
         if (pl->health > 0) {
-            f32 rot[12];
-            f32 tmp[12];
-            u8 *m;
+            Mat4x3 rot;
+            Mat4x3 tmp;
+            f32 (*m)[3];
             struct AtStPlayerMaterial *mat;
 
             applyModelAnimSlotToNodes(pl->animSlot);
-            m = pl->head + 0x1C;
+            m = pl->head->mtx;
             buildRotationMatrixX(rot, -pl->headPitch);
             rotateMat34Y(rot, pl->headYaw);
             zmemcpy((u8 *)tmp, (u8 *)m, 0x30);
             mat3x4Multiply(tmp, rot, m);
             mat = pl->chinPart;
-            m = pl->chin + 0x1C;
+            m = pl->chin->mtx;
             setMat34Identity(m);
             if (mat->flags & 1) {
                 translateMat34(m, -mat->pivotX, -mat->pivotY, -mat->pivotZ);
@@ -1656,7 +1657,7 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         pos = ps->frame.m;
         buildMat34FromFrame(ps->object->meshdef0[0].mtx, pos, 0.2f);
         buildMat34FromFrame((f32 (*)[3])gPlayerCraftMatrices, pos, 1.0f);
-        releaseMeshInstanceId(ps->object);
+        releaseMeshInstanceId((struct UnkCleanupMesh *)ps->object);
         if (!(ps->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[ps->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)args)->ctx, ps->object, pos[0], 1.0f);
@@ -1664,10 +1665,10 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                     slotDispatcherIter(pl->headDebrisSlot, 0xE, arg);
                 }
                 if (!(ps->stateFlags.flags & 0x80)) {
-                    updateCraftShadow(args->unk08, *(void **)args, (struct BankingBasis *)pos, ps->craftShadow);
+                    updateCraftShadow((struct CraftNode **)args->unk08, *(void **)args, (struct BankingBasis *)pos, ps->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, args, ps->frame.f);
+            updatePlayerHudFrame(0, (struct HudCam **)args, ps->frame.f);
         }
         break;
     }
@@ -1682,7 +1683,7 @@ void initAtStObject(struct AtStOwner *owner) {
 
     actor->recoilT = 1.0f;
     actor->recoil = 0;
-    if (setNpcHealth(actor->obj, &tmpl->health, tmpl) > 0) {
+    if (setNpcHealth(actor->obj, &tmpl->health, (struct UnkNpcHealthStats *)tmpl) > 0) {
         actor->state = 0;
         actor->unk7C = 0;
         i = gMissionDifficulty;

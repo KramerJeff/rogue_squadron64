@@ -1035,7 +1035,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
         gCutsceneEntries[i].assetIndex = assetIdx;
         gCutsceneEntries[i].assetFlags = gCutsceneAssetPaths[assetIdx].flags;
         if (gCutsceneEntries[i].assetFlags & 0x10) {
-            inst = instantiateNamedMeshInstance(&lower[j]);
+            inst = (struct CutsceneMeshInst *)instantiateNamedMeshInstance(&lower[j]);
             gCutsceneEntries[i].meshInstance = inst;
             gCutsceneEntries[i].hob = inst;
             inst->top->mid->leaf->flags &= ~8;
@@ -1048,7 +1048,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
                     setMeshInstanceFlags(gCutsceneEntries[i].hob, NULL, 0x10000, 0);
                 }
             }
-            createMeshGlows(&gCutsceneEntries[i].unk0BC[0x48], gCutsceneEntries[i].hob);
+            createMeshGlows((struct GlowNode *)&gCutsceneEntries[i].unk0BC[0x48], gCutsceneEntries[i].hob);
         }
         ((struct CutsceneHobView *)gCutsceneEntries[i].hob)->unk04 = gCutsceneAssetPaths[assetIdx].unk30;
         gCutsceneEntries[i].craftModel = NULL;
@@ -1056,7 +1056,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
             gCutsceneEntries[i].craftModel = allocAndSetupModelInstance(gCutsceneEntries[i].hob);
         }
         if (gCutsceneEntries[i].assetFlags & 4) {
-            ctx = allocateCraftShadow(cutsceneAssetShadowParams[assetIdx].halfWidth, cutsceneAssetShadowParams[assetIdx].halfLength,
+            ctx = (struct CutsceneCraftCtx *)allocateCraftShadow(cutsceneAssetShadowParams[assetIdx].halfWidth, cutsceneAssetShadowParams[assetIdx].halfLength,
                                                  cutsceneAssetShadowParams[assetIdx].shadowType);
             gCutsceneEntries[i].shadow = ctx;
             ctx->unk14 = 7.0f;
@@ -1170,7 +1170,7 @@ struct CutsceneSlotDefView {
 
 void buildCutsceneSceneGraph(struct CutsceneSceneNode **head, struct cuts_file_constant *cutscene, f32 t, f32 dt) {
     Mat4x3 frame;
-    u8 *dat;
+    struct GlowNode *dat;
     f32 dist;
     f32 scale;
     struct CutsceneSceneNode *node;
@@ -1211,7 +1211,7 @@ void buildCutsceneSceneGraph(struct CutsceneSceneNode **head, struct cuts_file_c
                 extractFrameFromMat34(frame, gCutsceneEntries[i].worldMatrix);
                 frame[0][0] += cutsceneAssetShadowParams[gCutsceneEntries[i].assetIndex].x;
                 frame[0][2] += cutsceneAssetShadowParams[gCutsceneEntries[i].assetIndex].z;
-                updateCraftShadow(&gCutsceneShadowDrawList, head, frame, gCutsceneEntries[i].shadow);
+                updateCraftShadow((struct CraftNode **)&gCutsceneShadowDrawList, head, (struct BankingBasis *)frame, gCutsceneEntries[i].shadow);
             }
         } else {
             if ((ENTRY_FLAGS(cutscene, i) & 0x3F) == 0x3F) {
@@ -1238,10 +1238,10 @@ void buildCutsceneSceneGraph(struct CutsceneSceneNode **head, struct cuts_file_c
             if (gCutsceneEntries[i].assetFlags & 1) {
                 updateCraftEnvMapAndEngineFlicker(gCutsceneEntries[i].craftModel, (f32 *)gCutsceneCameraPosPtr, 6.0f);
             }
-            if (gCutsceneEntries[i].meshInstance == NULL && *(dat = &gCutsceneEntries[i].unk0BC[0x48]) != 0xFF) {
+            if (gCutsceneEntries[i].meshInstance == NULL && *(u8 *)(dat = (struct GlowNode *)&gCutsceneEntries[i].unk0BC[0x48]) != 0xFF) {
                 advanceMeshGlowBlink(dat, gCutsceneEntries[i].hob, dt);
-                queueMeshGlowsForDraw(&gCutsceneEntries[i].unk0BC[0x48], gCutsceneEntries[i].hob,
-                                            &gCutsceneRenderMsg);
+                queueMeshGlowsForDraw((struct GlowNode *)&gCutsceneEntries[i].unk0BC[0x48], gCutsceneEntries[i].hob,
+                                            (struct UnkDatCamera *)&gCutsceneRenderMsg);
             }
         }
     }
@@ -1802,17 +1802,17 @@ void startCutsceneEntrySounds(struct cuts_file_constant *cutscene, Mat4x3 camera
             case 8:
             case 9:
             case 10:
-                sndAddEmitterEx(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].pos, zeroVel, 21.0f, 0.6f, 15, 7, 1, 127, 40);
+                sndAddEmitterEx((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 21.0f, 0.6f, 15, 7, 1, 127, 40);
                 gCutsceneEntries[i].unk0BC[0x44] = 127;
                 break;
             case 15:
             case 16:
             case 17:
-                sndAddEmitterEx(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].pos, zeroVel, 10.0f, 0.4f, 15, 57, 1, 90, 40);
+                sndAddEmitterEx((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.4f, 15, 57, 1, 90, 40);
                 gCutsceneEntries[i].unk0BC[0x44] = 120;
                 break;
             case 14:
-                sndAddEmitterEx(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].pos, zeroVel, 34.0f, 0.8f, 15, 56, 1, 127, 80);
+                sndAddEmitterEx((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 34.0f, 0.8f, 15, 56, 1, 127, 80);
                 gCutsceneEntries[i].unk0BC[0x44] = 127;
                 break;
         }
@@ -1826,7 +1826,7 @@ void startCutsceneEntrySounds(struct cuts_file_constant *cutscene, Mat4x3 camera
     fwd[0] = -camera[0][1];
     fwd[1] = -camera[1][1];
     fwd[2] = -camera[2][1];
-    sndAddListener(gCutsceneAudioListener, &pos.x, up, up, fwd, 2.0f, 2.0f, 50.0f, 1, 0x7F);
+    sndAddListener((struct SndListener *)gCutsceneAudioListener, &pos.x, up, up, fwd, 2.0f, 2.0f, 50.0f, 1, 0x7F);
     gCutsceneListenerPrevPos = pos;
 }
 
@@ -1872,7 +1872,7 @@ void updateCutsceneAudio(struct cuts_file_constant *cutscene, Mat4x3 camera, f32
     fwd[0] = -camera[0][1];
     fwd[1] = -camera[1][1];
     fwd[2] = -camera[2][1];
-    sndUpdateListener(gCutsceneAudioListener, &pos.x, vel, up, fwd, 0x7F);
+    sndUpdateListener((struct SndListener *)gCutsceneAudioListener, &pos.x, vel, up, fwd, 0x7F);
     for (i = 0; i < cutscene->entryCount; i++) {
         if (gCutsceneEntries[i].assetFlags & 2) {
             if (gCutsceneEntries[i].disabled != 1) {
@@ -1890,7 +1890,7 @@ void updateCutsceneAudio(struct cuts_file_constant *cutscene, Mat4x3 camera, f32
                 rel[1] *= 1.0f / dt;
                 rel[2] *= 1.0f / dt;
             }
-            sndUpdateEmitter(gCutsceneEntries[i].unk0BC, cur, rel, vol);
+            sndUpdateEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)cur, (struct SndFVector *)rel, vol);
             *(struct CinematicVec3 *)gCutsceneEntries[i].prevPos = *(struct CinematicVec3 *)gCutsceneEntries[i].pos;
         }
     }
@@ -2416,7 +2416,7 @@ static inline void insertCutsceneSlotInline(struct CutsceneEffectSlot *slot) {
 
     for (i = 0; i < 0x40; i++) {
         if (gCutsceneEffectSlots[i].type == 0) {
-            zmemcpy(&gCutsceneEffectSlots[i], slot, sizeof(struct CutsceneEffectSlot));
+            zmemcpy((u8 *)&gCutsceneEffectSlots[i], (u8 *)slot, sizeof(struct CutsceneEffectSlot));
             break;
         }
     }
@@ -2674,7 +2674,7 @@ void spawnCutsceneParticleEmitter(u8 slot, u8 type, f32 *pos, f32 *dir) {
     } else {
         extractFrameFromMat34(m, gCutsceneEntries[slot].worldMatrix);
     }
-    initEmitterTemplate(&t, m, 0);
+    initEmitterTemplate((struct NpcCtxInit *)&t, (u8 *)m, 0);
     switch (type) {
         case 0:
             t.unk64 = gParticleSprites + 0x18;
@@ -3415,9 +3415,9 @@ void cuts_0058_bubble_sort(struct cuts_file_constant *cutscene) {
                 a = &cutscene->events[i];
                 b = &cutscene->events[j];
                 if (a->frame > b->frame) {
-                    zmemcpy(&temp,   a, sizeof(struct CutsceneEvent));
-                    zmemcpy(a, b, sizeof(struct CutsceneEvent));
-                    zmemcpy(b, &temp,   sizeof(struct CutsceneEvent));
+                    zmemcpy((u8 *)&temp, (u8 *)a, sizeof(struct CutsceneEvent));
+                    zmemcpy((u8 *)a, (u8 *)b, sizeof(struct CutsceneEvent));
+                    zmemcpy((u8 *)b, (u8 *)&temp, sizeof(struct CutsceneEvent));
                 }
             }
         }
@@ -3567,7 +3567,7 @@ void insertCutsceneEffectSlot(struct CutsceneEffectSlot *slot) {
 
     for (i = 0; i < 0x40; i++) {
         if (gCutsceneEffectSlots[i].type == 0) {
-            zmemcpy(&gCutsceneEffectSlots[i], slot, sizeof(struct CutsceneEffectSlot));
+            zmemcpy((u8 *)&gCutsceneEffectSlots[i], (u8 *)slot, sizeof(struct CutsceneEffectSlot));
             break;
         }
     }

@@ -366,7 +366,24 @@ These do not affect the SN compiler that builds the ROM.
     table it holds. **Method note:** where code reads the name's bytes and compares or sums them (the name hashes in
     `mesh_objects.c`, the `ply` test in `dat_event_triggers.c`, the `'-'` test in `npc_phased_destruction.c`), keep
     a `u8 *` local and cast at the call, since `char` there turns `lbu` into `lb`.
-- **Next:** the warnings (2026-12-07, after the B11 fixes: 1,873 in all, 1,044 `-Wincompatible-pointer-types`, 378
+  - **`-Wincompatible-pointer-types`, first pass** (2026-12-12; 1,044 to 255, 711 warnings in all).
+    `struct SndEmitter` (0x44, `fade` at 0x40) is public in `factor5_list.h` and replaces `SndEmitterNode`,
+    `SndEmitterUpdateView` and `Unk3DVec`; `rs_memset` takes `void *`. Six workers cleared the twelve NPC and
+    cutscene files with the most warnings (`npc_wingman`, `npc_tank_droid`, `npc_train_car`,
+    `textured_effect_npcs`, `npc_water_craft`, `npc_at_st`, `npc_probe_droid`, `npc_at_at`,
+    `npc_phased_destruction`, `npc_turret`, `npc_ground_transport`, `cutscene_player`): stack `u8[0x30]` buffers are
+    `Mat4x3` (pass `m[0]` where a callee wants `f32 *`), emitter fields are `struct SndEmitter`, mesh fields are
+    `struct MeshInstance *`. Where a callee takes a different opaque view of the same object (`UnkNpcHealth`,
+    `UnkNpcDetail`, `UnkObjectFlags14`, `UnkNpcHealthStats`, `UnkVec3`...) the call casts.
+  - **Method notes:** a `struct NpcContext *nc = (struct NpcContext *)npc;` local can cost a register and break a
+    match; cast inline at each call instead. Retyping `u8 *mesh` to a struct pointer changes every `mesh + N`
+    (scale by struct size): write `(u8 *)mesh + N`. gcc 2.8.1 rejects anonymous structs in unions; name the member.
+  - **Left, and what would clear most of it:** the header views above should become one actor type
+    (`npc_actor_helpers.h`), NPC update handlers should take `struct NpcContext *self` instead of `u8 *self`, and
+    `resolveNpcAttachmentPos`'s second parameter is a position, not a `Mat4x3`. Those changes remove most of the casts
+    the workers added. Then the files with fewer warnings (`craft_select_menus`, `player_vwing`, `menu_screens`,
+    `debris_npcs`, the player crafts).
+- **Before tranche 3** (2026-12-07, after the B11 fixes: 1,873 in all, 1,044 `-Wincompatible-pointer-types`, 378
   `-Wpointer-sign`). `-Wincompatible-pointer-types` is mostly struct views of one object passed between
   files, and most of it goes away as structs get real names (the naming plan in the roadmap). `findAssetAcrossSegments`
   still returns `s32`; several callers keep the result in an integer.
