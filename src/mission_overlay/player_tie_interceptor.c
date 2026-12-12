@@ -32,6 +32,18 @@
 #include "main/npc_cues_emitters.h"
 #include "main/streamed_voices_3d_audio.h"
 
+f32 gTieInterceptorShotScale[3] = { 2.0f, 2.0f, 4.0f };
+struct CraftAnimList gTieInterceptorCraftAnimList = { 0, { 0, 0, 0 }, NULL };
+
+f32 gTieInterceptorCockpitBlasterOffsets[12] = {
+    0.4f, -0.3f, 0.0f,
+    -0.4f, 0.3f, 0.0f,
+    0.4f, 0.3f, 0.0f,
+    -0.4f, -0.3f, 0.0f,
+};
+
+u32 D_mission_overlay_801099F4[3] = { 0x46020002, 0xC7C20090, 0x3C01801A };
+
 
 s32 countTrailingZeros16(u16);
 
@@ -173,8 +185,6 @@ typedef struct {
     f32 x, y, z;
 } TieVec3;
 
-extern f32 gTieInterceptorCockpitBlasterOffsets[];
-extern f32 gTieInterceptorShotScale[];
 
 void playerTieInterceptorFireBlaster(TieFire *, u32);
 
@@ -273,7 +283,6 @@ void playerTieInterceptorUpdateWeapons(TieFire *state, f32 dt) {
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u8 gTieInterceptorCraftAnimList[];
 void playerTieInterceptorUpdateFlight(TieState *, f32);
 
 
@@ -309,7 +318,7 @@ s32 playerTieInterceptorUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
         loadPlayerStartPosition(p, NULL);
         playerTieInterceptorInit(state, (s32)spawnArgs[0], hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot(p, 0, gTieInterceptorCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, &gTieInterceptorCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.125f, 0.125f, 7);

@@ -73,3 +73,7 @@ on the first compile: `thr` max after the speed line (replaces the `if (p->unk0C
 as `one = e->f4; tmp = 4.5f; tmp *= one;` with `one` also set in the 3.375 block. See the player_t16 report for why.
 Prototype is now `playerTieInterceptorUpdateFlight(TieState *, f32)`; `playerTieInterceptorUpdate` calls it with
 `((TieState *)state, *(f32 *)arg2)` and still matches. `TieState` moved to file scope.
+
+## Data and bss
+
+Defined: gTieInterceptorShotScale, gTieInterceptorCraftAnimList (zeros), gTieInterceptorCockpitBlasterOffsets f32[12], D_mission_overlay_801099F4[3] (non-zero pad words). No aliases, no strings. check_func: OBJECT MATCH.
