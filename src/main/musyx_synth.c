@@ -3354,14 +3354,13 @@ struct UnkChannelVoice {
     struct UnkLfoEntry lfo[2];
 };
 
-INCLUDE_ASM("asm/nonmatchings/main/musyx_synth", macHandleActive);
-
-#if 0
-// NON_MATCHING: score 58 - default "done = 0" block must sit last at C8E4 without cases 2/3/A cross-jumping into it (needs an invisible insn after it; an asm barrier gives score 2, a struct-init CLOBBER gives 10 but grows the frame by 8); also loop-top para[0] load is in a1 not v0 (a block-local fixes it but makes the setupVGroup load birthing and moves it after the lui)
+/* TODO(revisit): matching trick, approved by the owner 2026-12-07. `word` is a union only so that the default case
+   of macHandleActive can assign it a constructor: gcc 2.7.2 expands that to a lone (clobber (reg)) and no code. */
+typedef union { u32 w; } MacroWord;
 void macHandleActive(struct UnkChannelVoice *voice) {
     u32 flags;
     u32 t;
-    u32 word;
+    MacroWord word;
     s32 done;
 
     gSynthMacroVoicesThisFrame++;
@@ -3410,12 +3409,12 @@ void macHandleActive(struct UnkChannelVoice *voice) {
             {
                 u32 f2;
 
-                word = voice->setupVGroup;
+                word.w = voice->setupVGroup;
                 f2 = voice->cFlags;
                 voice->sInfo = 0x4000AC44;
                 voice->pbLast = 0x2000;
                 voice->curOutputVolume = 0;
-                voice->vGroup = word;
+                voice->vGroup = word.w;
                 f2 &= 8;
                 voice->cFlags = f2;
             }
@@ -3443,16 +3442,13 @@ void macHandleActive(struct UnkChannelVoice *voice) {
             /* The counter first and para[0] through a local: this keeps the &cstep register's life short
                enough (10 luids) that loop.c does not hoist it into s2 (threshold 61 x life vs 658 insns). */
             gSynthMacroStepsThisFrame++;
-            word = voice->curAddr->para[0];
-            cstep.para[0] = word;
+            {
+                u32 w0 = voice->curAddr->para[0];
+                cstep.para[0] = w0;
+            }
             cstep.para[1] = voice->curAddr->para[1];
             voice->curAddr++;
             switch (cstep.para[0] & 0x7F) {
-                /* The target has this block last, at the loop test, but there jump2 cross-jumps every
-                   "done = 0; break" tail into it; written first it is merged into case 5's copy instead. */
-                default:
-                    done = 0;
-                    break;
                 case 1:
                     done = mcmdReturn((struct UnkSynthVoice *)voice, (u8 *)&cstep);
                     break;
@@ -3597,6 +3593,13 @@ void macHandleActive(struct UnkChannelVoice *voice) {
                 case 0x50:
                     done = mcmdSetupLFO((u8 *)voice, (u32 *)&cstep);
                     break;
+                default:
+                    done = 0;
+                    /* Matching trick: this emits only a CLOBBER of word's register. jump2 does not cross-jump
+                       the other cases' "done = 0" tails into this block past it, and as a second set of
+                       `word` it keeps the setupVGroup load above from being scheduled as a register birth. */
+                    word = (MacroWord){ 0 };
+                    break;
             }
         } while (!(done & 0xFF));
         return;
@@ -3621,8 +3624,6 @@ void macHandleActive(struct UnkChannelVoice *voice) {
         }
     }
 }
-#endif
-
 
 struct UnkAudioFader {
     u8 value;

@@ -868,3 +868,38 @@ Names and comments only; the file stays `OBJECT MATCH`.
   sound-effect ids, `(ctrl, channel, set, value)` for the MIDI controller table, `(vol, duration, vGroup, ...)` for
   the faders. `sndInit` / `reinitMusyXSound` take `(mixFrq, voices, music, sfx, mixerParam, flags)`: `mixerParam`
   is passed on to `initN64RspMixer` unexamined, `flags` is tested bit by bit in `initAudioSubsystem`.
+
+## macHandleActive: MATCHED (2026-12-07)
+
+**MATCH, with one owner-approved trick (`TODO(revisit)`).** The file is `OBJECT MATCH` with 163 functions in C; only
+the padding `fake_func_8008ED6C` is left in assembly. Full build hash unchanged.
+
+What changed from the score-58 draft:
+
+- The default case is last, as in the target: `done = 0; word = (MacroWord){ 0 };`. `MacroWord` is
+  `typedef union { u32 w; } MacroWord;` and `word` is now of that type (`word.w` in the init tail).
+- The loop top reads `para[0]` through a block-local `u32 w0`, not `word`.
+
+Why it works:
+
+- A constructor assigned to a union in a register expands to `(clobber (reg word))` followed by the set; flow deletes
+  the dead set and keeps the clobber (an insn that is only a CLOBBER is not deleted). sched1 leaves it after
+  `done = 0`, so find_cross_jump stops there and cases 2, 3 and 0xA keep their own tails (871 instructions).
+- The older `union { s32 a; u32 b; } u = { 0 };` local did the same but cost 8 bytes of frame (score 10). The
+  `.lreg` dump shows why: `Register 629 used 2 times across 1 insns in block 141; ST_REGS or none.` The union
+  appears in no recognised insn, so regclass has no class for it and it never gets a hard register. `word` is used
+  in real insns in the init tail, has class GR_REGS, and is dead inside the loop, so its clobber costs nothing.
+- The clobber is a second set of `word`. The setupVGroup load in the init tail is therefore still not a "register
+  birth" for sched1 although the loop top no longer uses `word`, so the block-local `w0` (which fixes the loop-top
+  rows 0x314/0x320) no longer moves that load after the `lui`.
+
+Tried in the same session (scratch only):
+
+- Clobbering `flags`: score 2 (the loop-top rows remain). Clobbering `t`: 34. `word` with the loop top unchanged: 2;
+  with `cstep.para[0] = voice->curAddr->para[0]` written directly: 20.
+- Union spellings `{ u32 w; s32 s; }` and `{ u32 w; u8 b[4]; }` match too. `struct { u32 w; }` makes no clobber (829
+  instructions). The C89 form `{ MacroWord z = { 0 }; word = z; }` scores 10 (the temporary gets the stack slot).
+- 64-bit locals in the default (`u64 z = 0; done = z;`, `z >> 32`, a `u64`/`u32[2]` union, `f64`): all folded away,
+  829 instructions.
+- A whole-file sweep of 96 compiler and flag settings: the file matches only under gcc 2.7.2 `-O2` (and flags that
+  change nothing here); no setting moved the draft below 47, and that one broke every other function.
