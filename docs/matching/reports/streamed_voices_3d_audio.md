@@ -55,3 +55,16 @@ File: 25 functions in C, only `fake_func_80099C4C` left as asm. OBJECT MATCH.
   re-test (two branch targets off, score 2). Storing the call result in a local first
   (`s32 handle = ...; node->unk34 = handle; if (handle == -1)`, in both arms) keeps the target's re-test and matches.
 - `D_main_8003DEE0` (1.0f plus padding) stays an `INCLUDE_RODATA` read through an extern; it was not in this pass.
+
+## Data and bss
+
+Defined (801499F0 0x9030-0x9A30), in target order: `streamInfo[32]`, `tmp_em`, `startGroup[32]`, `startGroupNum`, `startListNum[32]`, `startListNumnum`, `runList[32]`, `runListNum`, `s3dEmitterRoot`, `s3dListenerRoot`, `gS3dEmitterCount`. The target objects are 16-aligned where the tool aligns to 8, so fillers: `D_main_bss_80152D64/68/6C` (u32, after `tmp_em`), `D_main_bss_80152EF1` (u8), `EF2` (u16), `EF4/EF8/EFC` (u32), `D_main_bss_80153281` (u8), `3282` (u16), `3284/3288/328C` (u32). A one-field wrapper struct for the counters did not match (the counter is then reached by address, not `lui`/`lbu`). The RunList/StartList/StartGroup structs moved up.
+
+## Aliases
+
+- `streamInfoUpdateFunction`, `streamInfoBuffer`, `streamInfoSize`, `streamInfoLast`, `streamInfoUser` = `streamInfo[0].updateFunction/buffer/size/last/user`
+- `D_main_bss_80152D74`, `D_main_bss_80152D78` = `startGroup[0].list`/`.running`/`startGroup[1].id` area (fields of `startGroup`)
+- `D_main_bss_80152F04..80152F18`, `D_main_bss_80152F18` = fields of `startListNum[]`
+- `D_main_bss_80153294`, `D_main_bss_80153298` = fields of `runList[]`
+
+check_func: OBJECT MATCH.
