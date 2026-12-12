@@ -260,7 +260,9 @@ Moving `.data` / `.bss` from splat's assembly into C (`docs/ROADMAP.md`, "What i
 2. **Flip** each converted file: in `roguesquadron.yaml` the segment type `data` becomes `.data` and `bss` becomes
    `.bss`; in `provisional.ld` the line `build/asm/data/<seg>/<file>.data.o(.data);` becomes
    `build/src/<seg>/<file>.o(.data);` (same for `.bss`), or is deleted if the `src` line is already there. For a
-   range of a shared blob, the blob is split first (`data_queue.py --propose`, `tools/data_owners.txt`). Delete
+   range of a shared blob, the blob is split first (`data_queue.py --propose`, `tools/data_owners.txt`); main's
+   bss blobs are already mapped, with a worked `--propose` example, the evidence per boundary and each owner's
+   symbols, in [reports/main_bss_split.md](reports/main_bss_split.md). Delete
    from `symbol_files/` every field alias listed under `## Aliases` in the workers' reports (a splat label inside a
    struct or array the C now defines, such as `gTowCableAttachId` = `gTowCableState.attachId`), so the symbol
    files name only what the C defines. Grep `reloc_addrs.txt` and the yaml for the name as well. Delete the

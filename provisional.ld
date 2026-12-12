@@ -1223,6 +1223,8 @@ SECTIONS
         build/asm/data/main/80139870.bss.o(.bss);
         build/src/main/font_and_player_anim.o(.bss);
         build/asm/data/main/80139990.bss.o(.bss);
+        build/asm/data/main/8F970.bss.o(.bss);
+        build/asm/data/main/801499F0.bss.o(.bss);
         build/asm/data/main/80153420.bss.o(.bss);
         main_bss_BSS_END = .;
         main_bss_BSS_SIZE = ABSOLUTE(main_bss_BSS_END - main_bss_BSS_START);
