@@ -724,7 +724,7 @@ void runMainMenu(u8 port, u8 flags) {
     bg = (s16)rand() % 7;
     gMenuImageLoader = allocTextureContext(2, 0x40, 0x20, 0);
     gBiographyPortrait = cloneTextureContextLayout(gMenuImageLoader, 0xC0, 0xA0, 0, 0, 0);
-    insertLookupEntry(gMenuUiElementTable, (struct ui_element_mk2 *)getTextureContextUiElement(gBiographyPortrait), 0x14);
+    insertLookupEntry(gMenuUiElementTable, getTextureContextUiElement(gBiographyPortrait), 0x14);
     attachDropShadow(gMenuUiElementTable, (struct UnkReticleMesh *)gBiographyPortrait, 8.0f, 0x14);
 
     slot = gMenuSaveSlots;
@@ -734,10 +734,10 @@ void runMainMenu(u8 port, u8 flags) {
         w = getTextureContextUiElement((struct TextureContext *)slot->image);
         slot++;
         w->flags |= 0x20;
-        insertLookupEntry(gMenuUiElementTable, (struct ui_element_mk2 *)w, 0x14);
+        insertLookupEntry(gMenuUiElementTable, w, 0x14);
     } while (++n < 3);
     gMenuHighlightTexture = loadNamedTextureDescriptor("hilite", 0x80, 0x20, 1);
-    insertLookupEntry(gMenuUiElementTable, (struct ui_element_mk2 *)getTextureContextUiElement(gMenuHighlightTexture), 0x2D);
+    insertLookupEntry(gMenuUiElementTable, getTextureContextUiElement(gMenuHighlightTexture), 0x2D);
     strcpy(buf, "title");
     if (flags) {
         sprintf(buf, "back%d", bg + 1);
@@ -1249,7 +1249,7 @@ void runMainMenu(u8 port, u8 flags) {
                     bioT = 0.0f;
                     startTypewriterText(gBiographyTypewriter, getGameOrFrontText(biographies[gBiographyIndex].bioTextId), 8);
                     setTextLayout(2, 0x200, 0);
-                    setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)e, 1);
+                    setLookupEntryActive(gMenuUiElementTable, e, 1);
                     bioStep = 2;
                     e->rgba.a = 0;
                     e->flags |= 3;
@@ -1310,7 +1310,7 @@ void runMainMenu(u8 port, u8 flags) {
                 }
                 e->rgba.a = (u32)((1.0f - bioT) * 255.0f);
                 if (bioT == 1.0f && isTypewriterIdle((struct UnkInitOnceStruct *)gBiographyTypewriter)) {
-                    setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)e, 0);
+                    setLookupEntryActive(gMenuUiElementTable, e, 0);
                     if (bioBack == 0) {
                         goto startTransition;
                     }
@@ -1376,7 +1376,7 @@ void runMainMenu(u8 port, u8 flags) {
                 e->flags |= 1;
                 e->rgba.a = (u32)(gAccountTransitionTimer * 255.0f);
                 if (gAccountTransitionTimer == 0.0f) {
-                    setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)e, 0);
+                    setLookupEntryActive(gMenuUiElementTable, e, 0);
                     delStep = 1;
                     queueSaveSlotImage(gSelectedSaveSlot, "level0");
                 }
@@ -1581,7 +1581,7 @@ void runMainMenu(u8 port, u8 flags) {
                 sndFXStart(0x6D, 0x64, 0x40);
             }
             if (gEliteRoguesFade == 0.0f && gEliteRoguesFadeDir < 0.0f) {
-                setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)getTextureContextUiElement(gMenuHighlightTexture), 0);
+                setLookupEntryActive(gMenuUiElementTable, getTextureContextUiElement(gMenuHighlightTexture), 0);
             previous:
                 next = view->backMenu;
                 goto startTransition;
@@ -1777,12 +1777,12 @@ void runMainMenu(u8 port, u8 flags) {
         if (!(flags & 2) || idle < 0.0f) {
             e = getTextureContextUiElement(gMenuLogoTexture);
             ((struct ui_element_mk2 *)e)->rgba.a = (u32)(fade * 255.0f);
-            setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)e, view->menuId == 0);
+            setLookupEntryActive(gMenuUiElementTable, e, view->menuId == 0);
             gMenuLogoShadow.rgba.a = (u32)(fade * 128.0f);
-            setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)&gMenuLogoShadow, view->menuId == 0);
+            setLookupEntryActive(gMenuUiElementTable, &gMenuLogoShadow, view->menuId == 0);
             e = getTextureContextUiElement(gMenuPilotHeadTexture);
             ((struct ui_element_mk2 *)e)->rgba.a = (u32)(fade * 255.0f);
-            setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)e, view->menuId == 0);
+            setLookupEntryActive(gMenuUiElementTable, e, view->menuId == 0);
             drawTitleTrademarks(view, fade);
         }
         if (state == 4) {
@@ -2192,7 +2192,7 @@ void updateSaveSlotImages(u8 slotIndex, char *imageName, f32 dt) {
         alpha = (u32)(fade * 255.0f);
         i++;
         dst->rgba.a = alpha;
-        setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)dst, (alpha & 0xFF) != 0);
+        setLookupEntryActive(gMenuUiElementTable, dst, (alpha & 0xFF) != 0);
     } while ((u8)i < 3);
 }
 
@@ -4663,9 +4663,9 @@ void eliteRoguesMenuHandler(struct EliteRogueData *scores, struct EliteRoguesSta
             hl->ypos = hl->height_scale * -16.0f - 93.0f + (f32)(gGameSettings.eliteRogueRank - st->start - 1) * 51.0f;
             q = (sinf(gMenuAnimTime / 5.5f) * 15.0f + 75.0f) * level / 254.0f * fade;
             hl->rgba.a = q;
-            setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)hl, (q & 0xFF) != 0);
+            setLookupEntryActive(gMenuUiElementTable, hl, (q & 0xFF) != 0);
         } else {
-            setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)hl, 0);
+            setLookupEntryActive(gMenuUiElementTable, hl, 0);
         }
     }
 }
@@ -4754,9 +4754,9 @@ void runMissionResultsScreen(u8 port, struct mission_stats *stats, u8 level, u8 
     restarted = skip;
     state = 0;
     gMenuBackgroundImage = loadBackdropTextureContext(buf, 2, 0x40, 0x20, 0, gMainLoopWorkerId);
-    insertLookupEntry(gMenuBackUiElementTable, (struct ui_element_mk2 *)getTextureContextUiElement(gMenuBackgroundImage), 0xA);
+    insertLookupEntry(gMenuBackUiElementTable, getTextureContextUiElement(gMenuBackgroundImage), 0xA);
     frame = scene;
-    setLookupEntryActive(gMenuBackUiElementTable, (struct ui_element_mk2 *)getTextureContextUiElement(gMenuBackgroundImage), 1);
+    setLookupEntryActive(gMenuBackUiElementTable, getTextureContextUiElement(gMenuBackgroundImage), 1);
     setTextureContextPos(gMenuBackgroundImage, -0x100, -0xE0);
     fadeIn = scene;
     createMissionResultBanner(result);
@@ -4800,7 +4800,7 @@ void runMissionResultsScreen(u8 port, struct mission_stats *stats, u8 level, u8 
             setResultsTextAlpha(frame, dt);
             gMissionResultBanner->rgba.a = (1.0f - frame) * 255.0f;
             if (frame == 1.0f) {
-                setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)gMissionResultBanner, 0);
+                setLookupEntryActive(gMenuUiElementTable, gMissionResultBanner, 0);
                 state = 3;
             }
             break;
@@ -4830,7 +4830,7 @@ void runMissionResultsScreen(u8 port, struct mission_stats *stats, u8 level, u8 
             gMedalShSprite->height_scale = quadraticEaseInOut(zoom) * 3.2f;
             gMedalShSprite->xpos = gMedalShSprite->width_scale * -128.0f;
             gMedalShSprite->ypos = gMedalShSprite->height_scale * -128.0f;
-            setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)gMedalShSprite, 1);
+            setLookupEntryActive(gMenuUiElementTable, gMedalShSprite, 1);
             break;
         }
         if (!sndSeqGetValid(gMenuSongHandle)) {
@@ -5098,8 +5098,8 @@ void createMissionResultBanner(u8 result) {
     gMissionResultBanner->height_scale = scales[result];
     gMissionResultBanner->xpos = gMissionResultBanner->width_scale * -224.0f;
     gMissionResultBanner->ypos = gMissionResultBanner->height_scale * -96.0f;
-    insertLookupEntry(gMenuUiElementTable, (struct ui_element_mk2 *)gMissionResultBanner, 0xF);
-    setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)gMissionResultBanner, 1);
+    insertLookupEntry(gMenuUiElementTable, gMissionResultBanner, 0xF);
+    setLookupEntryActive(gMenuUiElementTable, gMissionResultBanner, 1);
 }
 
 extern u16 missionResultTextIds[];
@@ -5308,9 +5308,9 @@ void runCreditsScreen(s32 unused) {
     gMenuBackgroundImage = loadBackdropTextureContext("credits", 2, 0x40, 0x1E, 0, gMainLoopWorkerId);
     cueMenuScreenAudioC();
     alpha = 1.0f;
-    insertLookupEntry(gMenuUiElementTable, (struct ui_element_mk2 *)getTextureContextUiElement(gMenuBackgroundImage), 0xA);
+    insertLookupEntry(gMenuUiElementTable, getTextureContextUiElement(gMenuBackgroundImage), 0xA);
     scale = 1.0f;
-    setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)getTextureContextUiElement(gMenuBackgroundImage), 1);
+    setLookupEntryActive(gMenuUiElementTable, getTextureContextUiElement(gMenuBackgroundImage), 1);
     setTextureContextPos(gMenuBackgroundImage, -0x140, -0x96);
     gMedalShSprite = getTextureContextUiElement(loadNamedTextureDescriptor(strMenuMedalSh, 0x40, 0x40, 1));
     gMedalShSprite->flags |= 0x02400003;
@@ -5318,7 +5318,7 @@ void runCreditsScreen(s32 unused) {
     gMedalShSprite->rgba.g = 0;
     gMedalShSprite->rgba.b = 0;
     gMedalShSprite->rgba.a = 0xFF;
-    insertLookupEntry(gMenuBackUiElementTable, (struct ui_element_mk2 *)gMedalShSprite, 0xF);
+    insertLookupEntry(gMenuBackUiElementTable, gMedalShSprite, 0xF);
     text = (struct UnkMenuContent *)allocCreditsState();
     gMenuAnimTime = 0.0f;
     elapsed = gMenuAnimTime;
@@ -5372,7 +5372,7 @@ void runCreditsScreen(s32 unused) {
             gMedalShSprite->xpos = gMedalShSprite->width_scale * -128.0f;
             gMedalShSprite->ypos = gMedalShSprite->height_scale * -128.0f;
         }
-        setLookupEntryActive(gMenuBackUiElementTable, (struct ui_element_mk2 *)gMedalShSprite, scale > 0.05f);
+        setLookupEntryActive(gMenuBackUiElementTable, gMedalShSprite, scale > 0.05f);
         if (done == 1) {
             break;
         }
@@ -6148,11 +6148,11 @@ void runConcertHallScreen(u8 port) {
     }
     fade = 1.0f;
     gMenuBackgroundImage = loadBackdropTextureContext(title, 2, 0x40, 0x1E, 0, gMainLoopWorkerId);
-    insertLookupEntry(gMenuBackUiElementTable, (struct ui_element_mk2 *)getTextureContextUiElement(gMenuBackgroundImage), 0xA);
+    insertLookupEntry(gMenuBackUiElementTable, getTextureContextUiElement(gMenuBackgroundImage), 0xA);
     wait = fade;
     menuFade = 0.0f;
     titleFade = menuFade;
-    setLookupEntryActive(gMenuBackUiElementTable, (struct ui_element_mk2 *)getTextureContextUiElement(gMenuBackgroundImage), 1);
+    setLookupEntryActive(gMenuBackUiElementTable, getTextureContextUiElement(gMenuBackgroundImage), 1);
     setTextureContextPos(gMenuBackgroundImage, -0x100, -0x96);
     gMedalShSprite = getTextureContextUiElement(loadNamedTextureDescriptor(strMenuMedalSh, 0x40, 0x40, 1));
     gMedalShSprite->flags |= 0x02400003;
@@ -6160,7 +6160,7 @@ void runConcertHallScreen(u8 port) {
     gMedalShSprite->rgba.g = 0;
     gMedalShSprite->rgba.b = 0;
     gMedalShSprite->rgba.a = 0xFF;
-    insertLookupEntry(gMenuUiElementTable, (struct ui_element_mk2 *)gMedalShSprite, 0xF);
+    insertLookupEntry(gMenuUiElementTable, gMedalShSprite, 0xF);
     view = setupMenuData(0xA, port, 0);
     backdrop = initMenuBackdropAndPickRandom();
     gMenuSongHandle = sndSeqPlay(0x1D, 0x3B, (struct SNG_file_header *)findLoadedSongFile(0x3B), 0);
@@ -6396,7 +6396,7 @@ void runConcertHallScreen(u8 port) {
             gMedalShSprite->xpos = gMedalShSprite->width_scale * -128.0f;
             gMedalShSprite->ypos = gMedalShSprite->height_scale * -128.0f;
         }
-        setLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)gMedalShSprite, fade > 0.05f);
+        setLookupEntryActive(gMenuUiElementTable, gMedalShSprite, fade > 0.05f);
         if (!musicStarted && !sndSeqGetValid(gMenuSongHandle)) {
             wait -= dt;
             if (wait < 0.0f) {
@@ -6883,8 +6883,8 @@ u8 *createUiSpriteAt(struct TextureContext *, s32, s32);
 
 void createVolumeSlider(struct UiLookupTable *table, u8 priority) {
     gVolumeSlider = createUiSpriteAt(allocBlankTextureContext(0x80, 0x10), -0x40, 0x50);
-    insertLookupEntry(table, (struct ui_element_mk2 *)gVolumeSlider, priority - 1);
-    insertLookupEntry(table, (struct ui_element_mk2 *)(gVolumeSlider + 0x30), priority);
+    insertLookupEntry(table, gVolumeSlider, priority - 1);
+    insertLookupEntry(table, (gVolumeSlider + 0x30), priority);
     createDropShadowSprites(table, gVolumeSlider + 0x60, gVolumeSlider + 0x30, 0x80, 0x10, 5.0f, priority);
     gVolumeSlider[0x74] = 0;
 }
@@ -6938,12 +6938,12 @@ void updateVolumeSlider(struct UiLookupTable *table, f32 fade, f32 y, s32 volume
     if (fade != 0.0f && bar->width_scale != 0.0f) {
         show = 1;
     }
-    setLookupEntryActive(table, (struct ui_element_mk2 *)bar, show);
+    setLookupEntryActive(table, bar, show);
     show = 1;
     if (fade == 0.0f) {
         show = 0;
     }
-    setLookupEntryActive(table, (struct ui_element_mk2 *)back, show);
+    setLookupEntryActive(table, back, show);
     layoutDropShadowSprites(table, table, (void *)(gVolumeSlider + 0x60), 0.0f);
 }
 
@@ -7048,7 +7048,7 @@ void scaleEmblemShadowSprite(f32 scale, u8 logo) {
         y = gEmblemShadowSprite->height_scale * -128.0f + 18.0f;
         setTextureContextPos(gEmblemShadowTexture, (s16)x, (s16)y);
     }
-    setLookupEntryActive(gMenuBackUiElementTable, (struct ui_element_mk2 *)gEmblemShadowSprite, scale > 0.05f);
+    setLookupEntryActive(gMenuBackUiElementTable, gEmblemShadowSprite, scale > 0.05f);
 }
 
 void setMedalCountTextAlpha(f32 alpha) {

@@ -838,8 +838,8 @@ void loadIntroCrawlModels(u8 crawlId) {
         rotateMat34Z(mtx, m->rot.z);
         translateMat34(mtx, m->pos.x, m->pos.y, m->pos.z);
     }
-    setMeshInstanceFlags((struct UnkMeshTree *)gIntroCrawlModels[0].mesh, NULL, 0x60000, 0);
-    setMeshInstanceFlags((struct UnkMeshTree *)gIntroCrawlModels[1].mesh, NULL, 0x60000, 0);
+    setMeshInstanceFlags(gIntroCrawlModels[0].mesh, NULL, 0x60000, 0);
+    setMeshInstanceFlags(gIntroCrawlModels[1].mesh, NULL, 0x60000, 0);
     for (i = 0; i < 4; i++) {
         if (gPostIntroCrawlHobFiles[crawlId][i] == NULL) {
             break;

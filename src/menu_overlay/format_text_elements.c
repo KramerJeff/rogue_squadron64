@@ -703,8 +703,8 @@ void startScreenFade(struct UiLookupTable *uiTable, struct TextOverlayDims *dims
         sprite->zero = -100.0f;
         sprite->flags |= 0x02400003;
         sprite->ypos = -halfY;
-        insertLookupEntry(uiTable, (struct ui_element_mk2 *) sprite, 0U);
-        setLookupEntryActive(uiTable, (struct ui_element_mk2 *) sprite, 1U);
+        insertLookupEntry(uiTable, sprite, 0U);
+        setLookupEntryActive(uiTable, sprite, 1U);
     }
     if (!(gBootConfig.memoryConfig.flags & 0x80)) {
         requestViFlagsClear(8);
@@ -858,8 +858,8 @@ void createDropShadowSprites(void *uiTable, struct DropShadow *pair, struct ui_e
     bottom->texture_count = 1;
     right->flags = 0x23;
     bottom->flags = 0x23;
-    insertLookupEntry((struct UiLookupTable *)uiTable, (struct ui_element_mk2 *)bottom, layer);
-    insertLookupEntry((struct UiLookupTable *)uiTable, (struct ui_element_mk2 *)right, layer);
+    insertLookupEntry((struct UiLookupTable *)uiTable, bottom, layer);
+    insertLookupEntry((struct UiLookupTable *)uiTable, right, layer);
 }
 
 
@@ -896,8 +896,8 @@ void layoutDropShadowSprites(struct UiLookupTable *ownerTable, struct UiLookupTa
         active = 0;
     }
     visible = active;
-    setLookupEntryActive(shadowTable, (struct ui_element_mk2 *)bottom, visible);
-    setLookupEntryActive(shadowTable, (struct ui_element_mk2 *)right, visible);
+    setLookupEntryActive(shadowTable, bottom, visible);
+    setLookupEntryActive(shadowTable, right, visible);
 }
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/format_text_elements", fake_func_800B47C4);

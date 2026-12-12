@@ -364,10 +364,10 @@ void initLevelSelectScreen(s32 controllerIndex, s32 startLevelMask, s32 unlocked
     initBridgeBlueLightHobs();
     bridgeLoadShipBlueprints(bridgeUiList);
     ((void (*)(u8)) initLevelArrowsAndMedals)(bridgeMenuDesiredLevel);
-    insertLookupEntry(bridgeUiList, (struct ui_element_mk2 *) bridgeLevelImage, 10);
-    insertLookupEntry(bridgeUiList, (struct ui_element_mk2 *) bridgeLevelImageGhost, 10);
-    setLookupEntryActive(bridgeUiList, (struct ui_element_mk2 *) bridgeLevelImage, 1);
-    setLookupEntryActive(bridgeUiList, (struct ui_element_mk2 *) bridgeLevelImageGhost, 1);
+    insertLookupEntry(bridgeUiList, bridgeLevelImage, 10);
+    insertLookupEntry(bridgeUiList, bridgeLevelImageGhost, 10);
+    setLookupEntryActive(bridgeUiList, bridgeLevelImage, 1);
+    setLookupEntryActive(bridgeUiList, bridgeLevelImageGhost, 1);
     layoutBridgeShipBlueprints(bridgeUiList, bridgeMenuDesiredLevel);
     initBackdropDecodeWorker(5);
     bridgeTransitionState = 0;
@@ -915,7 +915,7 @@ void updateBridgeHologram(f32 dt) {
             bridgeShipBlueprints[i].height_scale = h * bridgeShipBlueprintHeightScales[i];
             bridgeShipBlueprints[i].xpos = bridgeShipBlueprintBasePositions[i].x - (bridgeShipBlueprints[i].width_scale * 64.0f - 64.0f) * 0.5f;
             bridgeShipBlueprints[i].ypos = bridgeShipBlueprintBasePositions[i].y - (bridgeShipBlueprints[i].height_scale * 64.0f - 64.0f) * 0.5f;
-            setLookupEntryActive(bridgeUiList, (struct ui_element_mk2 *) &bridgeShipBlueprints[i], wave != 0.0f);
+            setLookupEntryActive(bridgeUiList, &bridgeShipBlueprints[i], wave != 0.0f);
         }
     }
     a = 1.0f - (bridgeLevelImageFade - 0.09f) * 1.4084506f;

@@ -10,7 +10,7 @@
 #include "main/lookup_tables_asset_load.h"
 #include "main/asset_dma_manifest.h"
 
-void insertLookupEntry(struct UiLookupTable *table, struct ui_element_mk2 *elem, u8 priority) {
+void insertLookupEntry(struct UiLookupTable *table, void *elem, u8 priority) {
     u8 i;
     u8 j;
 
@@ -118,7 +118,7 @@ u32 getLookupEntryActive(struct UiLookupTable *table, struct ui_element_mk2 *ele
     return 0;
 }
 
-void setLookupEntryActive(struct UiLookupTable *table, struct ui_element_mk2 *elem, u8 active) {
+void setLookupEntryActive(struct UiLookupTable *table, void *elem, u8 active) {
     u8 i;
 
     for (i = 0; i < table->size; i++) {

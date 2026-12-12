@@ -17,7 +17,7 @@ void decaySpeechCooldownTimer(void*, f32);
 f32  getFlightLimitMinY(void);
 
 struct UnkSpatialSoundArg;
-void handlePlayerCraftHit(struct inner_player_struct *craft, struct UnkSpatialSoundArg *hit);
+void handlePlayerCraftHit(struct inner_player_struct *craft, void *msg);
 struct UnkVec3Words;
 void setPlayerCraftPushVelocity(u8 playerIndex, struct UnkVec3Words *velocity);
 

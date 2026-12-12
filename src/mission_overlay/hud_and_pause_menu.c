@@ -548,9 +548,9 @@ s32 handleHUD(struct NpcContext *self, u16 msg, void *payload) {
         load_hmt_and_hob("gnrc_stuff/r_logo_ref", NULL, 0, 0);
         hud->medal = instantiateHobObjectByName("r_logo_ref");
         name = "gnrc_stuff/r_logo"; // dead store: its string is in the target's .rodata here
-        setMeshInstanceFlags((struct UnkMeshTree *)hud->medal, NULL, 0x30440000, 0x100008);
+        setMeshInstanceFlags(hud->medal, NULL, 0x30440000, 0x100008);
         if (gGameSettingsFlags1 & 1) {
-            setMeshInstanceFlags((struct UnkMeshTree *)hud->medal, NULL, 0x10420000, 0x31C00000);
+            setMeshInstanceFlags(hud->medal, NULL, 0x10420000, 0x31C00000);
         }
         hud->medalModel = findModelChildNodeByName(hud->medal, (u8 *)"wnd_a");
         hud->dimState = 0;

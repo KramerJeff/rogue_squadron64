@@ -658,9 +658,9 @@ struct AnimChannelFull *createTypewriterText(u16 fontId, s8 glyphsPerSecond, u16
         tw->elem.flags |= 1;
     }
     if (font->uiList != NULL) {
-        insertLookupEntry(font->uiList, (struct ui_element_mk2 *)tw, 10);
+        insertLookupEntry(font->uiList, tw, 10);
         insertLookupEntry(font->uiList, tw->cursor, 10);
-        setLookupEntryActive(font->uiList, (struct ui_element_mk2 *)tw, 0);
+        setLookupEntryActive(font->uiList, tw, 0);
         setLookupEntryActive(font->uiList, tw->cursor, 0);
     }
     setPlayerSlotAnimationFlagInline(tw->fontId, strEmptyText, tw->slot, tw->x, tw->y);
@@ -732,7 +732,7 @@ u8 updateTypewriterText(struct AnimChannelFull *tw, f32 dt) {
                 if (tw->uiList != NULL) {
                     setLookupEntryActive(tw->uiList, gFonts[tw->fontId]->slots[tw->slot], 0);
                     setLookupEntryActive(tw->uiList, cursor, 0);
-                    setLookupEntryActive(tw->uiList, (struct ui_element_mk2 *)tw, 0);
+                    setLookupEntryActive(tw->uiList, tw, 0);
                 }
                 return 5;
             }
@@ -808,7 +808,7 @@ u8 updateTypewriterText(struct AnimChannelFull *tw, f32 dt) {
     cursor->rgba.a = alpha;
     if (tw->uiList != NULL) {
         setLookupEntryActive(tw->uiList, cursor, cursor->rgba.a != 0);
-        setLookupEntryActive(tw->uiList, (struct ui_element_mk2 *)tw, e->texture_count != 0);
+        setLookupEntryActive(tw->uiList, tw, e->texture_count != 0);
         setLookupEntryActive(tw->uiList, src, tw->revealed != 0);
     }
     if (tw->scrolling == 0 && tw->revealed == tw->glyphCount) {

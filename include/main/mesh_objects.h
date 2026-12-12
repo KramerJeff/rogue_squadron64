@@ -37,7 +37,7 @@ void setMeshTreeFlags(struct meshdef0*, u32, u32);
 s32  computeAttachPointTransform(struct MeshInstance *, char *, s32, f32 *, Mat4x3, s32);
 struct MeshInstance *instantiateNamedMeshInstance(char *);
 struct UnkMeshTree;
-void setMeshInstanceFlags(struct UnkMeshTree *, struct meshdef1 *, u32, u32);
+void setMeshInstanceFlags(struct MeshInstance *, struct meshdef1 *, u32, u32);
 struct UnkCleanupMesh;
 void releaseMeshInstanceId(struct UnkCleanupMesh *);
 s32  isMeshSphereVisible(void *, s32, void *, f32);

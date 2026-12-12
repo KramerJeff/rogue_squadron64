@@ -1385,18 +1385,9 @@ struct UnkModelChildNode *findModelChildNodeByName(struct UnkModelChildOwner *in
     return NULL;
 }
 
-struct UnkMeshTreeInner {
-    u8 pad00[0x10];
-    struct meshdef0 *meshdef0;
-};
-
-struct UnkMeshTree {
-    struct UnkMeshTreeInner *objectEntry;
-};
-
-void setMeshInstanceFlags(struct UnkMeshTree *inst, struct meshdef1 *mesh, u32 setBits, u32 clearBits) {
+void setMeshInstanceFlags(struct MeshInstance *inst, struct meshdef1 *mesh, u32 setBits, u32 clearBits) {
     if (inst != NULL) {
-        setMeshTreeFlags(inst->objectEntry->meshdef0, setBits, clearBits);
+        setMeshTreeFlags(inst->object_entry->meshdef0, setBits, clearBits);
     } else {
         setMeshdef1ListFlags(mesh, setBits, clearBits);
     }

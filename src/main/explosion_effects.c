@@ -247,7 +247,7 @@ s32 npcWaterSprayUpdate(struct NpcContext *self, u16 msg, void *arg) {
             switch (s->kind) {
                 case 0:
                     s->mesh = (struct MeshInstance *)instantiateHobObjectByName((char *)strWtrspray);
-                    setMeshInstanceFlags((struct UnkMeshTree *)s->mesh, NULL, 0x09010000, 0);
+                    setMeshInstanceFlags(s->mesh, NULL, 0x09010000, 0);
                     *(struct UnkSprayMat *)s->m = *(struct UnkSprayMat *)getNpcFrame(s->parent);
                     s->m[0][1] = sampleTerrainHeightAtWorldXz(s->m[0][0], s->m[0][2], D_main_bss_80138058, 0);
                     s->m[3][0] = s->m[3][1] = s->m[3][2] = 0.0f;
@@ -267,7 +267,7 @@ s32 npcWaterSprayUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 case 2:
                 case 3:
                     s->mesh = instantiateNamedMeshInstance((char *)strWtrspray);
-                    setMeshInstanceFlags((struct UnkMeshTree *)s->mesh, NULL, 0x09010000, 0);
+                    setMeshInstanceFlags(s->mesh, NULL, 0x09010000, 0);
                     *(struct UnkSprayVec *)s->m[0] = *(struct UnkSprayVec *)args->pos;
                     s->m[1][0] = 0.0f;
                     s->m[1][1] = 0.0f;
@@ -1840,9 +1840,9 @@ s32 npcWakeUpdate(struct NpcContext *self, u16 msg, void *arg) {
         case 1:
             args = arg;
             s->mesh0 = instantiateNamedMeshInstance("wake");
-            setMeshInstanceFlags((struct UnkMeshTree *)s->mesh0, NULL, 0x09010000, 0);
+            setMeshInstanceFlags(s->mesh0, NULL, 0x09010000, 0);
             s->mesh1 = instantiateNamedMeshInstance("wake");
-            setMeshInstanceFlags((struct UnkMeshTree *)s->mesh1, NULL, 0x09010000, 0);
+            setMeshInstanceFlags(s->mesh1, NULL, 0x09010000, 0);
             *(struct UnkMat43Copy *)s->m0 = *(struct UnkMat43Copy *)args->source;
             vec3Cross(side, s->m0[2], s->m0[1]);
             r = ((rand() & 0x7F) - 64.0f) / (64.0f / args->halfWidth);
@@ -2334,7 +2334,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
             ctx->tmpl = tmpl;
             ctx->mesh = (struct MeshInstance *)instantiateHobObjectByName(tmpl->meshName);
             ctx->beam = (struct MeshInstance *)instantiateHobObjectByName("engybeam");
-            setMeshInstanceFlags((struct UnkMeshTree *)ctx->beam, 0, 0x10000, 0);
+            setMeshInstanceFlags(ctx->beam, 0, 0x10000, 0);
             ctx->frame[0][0] = tmpl->pos[0];
             ctx->frame[0][1] = tmpl->pos[1];
             ctx->frame[0][2] = tmpl->pos[2];

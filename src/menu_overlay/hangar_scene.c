@@ -547,7 +547,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
         gHangarBayDescriptorArrayPtr[i].unk224 = (route != NULL) ? route->unk44 : 1.0f;
         gHangarBayDescriptorArrayPtr[i].timer = 0.0f;
         if (gHangarBayDescriptorArrayPtr[i].flags.h & 4) {
-            setMeshInstanceFlags((struct UnkMeshTree *)gHangarBayDescriptorArrayPtr[i].model, NULL, 0x40000, 0);
+            setMeshInstanceFlags(gHangarBayDescriptorArrayPtr[i].model, NULL, 0x40000, 0);
         }
         if (gHangarBayDescriptorArrayPtr[i].flags.h & 2) {
             buildScaleMat34((void *)gHangarBayDescriptorArrayPtr[i].model->mtx, gHangarBayDescriptorArrayPtr[i].scale,
@@ -564,10 +564,10 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
                                           hangarRedColor);
         }
     }
-    setMeshInstanceFlags((struct UnkMeshTree *)gHangarBayDescriptorArrayPtr[gHangarTransport1BayIndex].model, NULL, 0x60000, 0);
-    setMeshInstanceFlags((struct UnkMeshTree *)gHangarBayDescriptorArrayPtr[gHangarTransport2BayIndex].model, NULL, 0x60000, 0);
+    setMeshInstanceFlags(gHangarBayDescriptorArrayPtr[gHangarTransport1BayIndex].model, NULL, 0x60000, 0);
+    setMeshInstanceFlags(gHangarBayDescriptorArrayPtr[gHangarTransport2BayIndex].model, NULL, 0x60000, 0);
     if (gHangarBayCount == 0x30) {
-        setMeshInstanceFlags((struct UnkMeshTree *)gHangarBayDescriptorArrayPtr[gHangarPlanetBayIndex].model, NULL, 0x60000, 0);
+        setMeshInstanceFlags(gHangarBayDescriptorArrayPtr[gHangarPlanetBayIndex].model, NULL, 0x60000, 0);
     }
     for (i = 0; i < 6; i++) {
         sprintf(buf, "camroute_%ld", i);
@@ -1098,7 +1098,7 @@ void updateHangarBayScene(u8 level) {
                 startSelect:
                     beginHangarCameraBlend((struct UnkCraftVec3Words *)gHangarCameraEye, (struct UnkCraftVec3Words *)gHangarCameraTarget);
                     gHangarLaunchProgress = 0.0f;
-                    setMeshInstanceFlags((struct UnkMeshTree *)HBAY(gHangarXwingBayIndex).model, NULL, 0x10000000, 0x20000000);
+                    setMeshInstanceFlags(HBAY(gHangarXwingBayIndex).model, NULL, 0x10000000, 0x20000000);
                     hangarCameraState = 5;
                     if (gHangarVoiceLine != NULL) {
                         requestVoiceLineFadeOut(gHangarVoiceLine);
@@ -1418,7 +1418,7 @@ void updateHangarBayScene(u8 level) {
         vi = 1;
         if (gHangarFocusedBay != gHangarCurrentBayCraft) {
             if (hangarMap1ToCraftIdMap[gHangarCurrentBayCraft] != 0) {
-                setMeshInstanceFlags((struct UnkMeshTree *)HBAY(gHangarCurrentBayCraft).model, NULL, 0x20000000, 0x10000000);
+                setMeshInstanceFlags(HBAY(gHangarCurrentBayCraft).model, NULL, 0x20000000, 0x10000000);
                 releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)HBAY(gHangarCurrentBayCraft).model);
                 gHangarFocusedBay = gHangarCurrentBayCraft;
             } else {
@@ -1433,7 +1433,7 @@ void updateHangarBayScene(u8 level) {
         render |= 1;
         if (gHangarFocusedBay != 0) {
             if (hangarMap1ToCraftIdMap[gHangarFocusedBay] != 0) {
-                setMeshInstanceFlags((struct UnkMeshTree *)HBAY(gHangarFocusedBay).model, NULL, 0x10000000, 0x20000000);
+                setMeshInstanceFlags(HBAY(gHangarFocusedBay).model, NULL, 0x10000000, 0x20000000);
                 releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)HBAY(gHangarFocusedBay).model);
                 gHangarFocusedBay = 0;
             } else {

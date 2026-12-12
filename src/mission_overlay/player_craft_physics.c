@@ -1925,7 +1925,8 @@ extern u8 D_main_bss_80138926;
 extern u16 D_main_bss_8013957E;
 s32 damagePlayerCraft(struct inner_player_struct *, f32);
 
-void handlePlayerCraftHit(struct inner_player_struct *craft, struct UnkSpatialSoundArg *hit) {
+void handlePlayerCraftHit(struct inner_player_struct *craft, void *msg) {
+    struct UnkSpatialSoundArg *hit = msg;
     f32 *hitSource;
     f32 scale;
     Vec3f away;
