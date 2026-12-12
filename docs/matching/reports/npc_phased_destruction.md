@@ -28,3 +28,8 @@ B11 follow-up: `limb`, `part`, `pos`, `dir` and `points[4]` in spawnPhasedCraftD
 (DIFF), and a 3-iteration loop made the function 0x20 bytes larger. `PhasedCraft.frame` is therefore a file-local
 `union PhasedFrame` (the PlayerFrame layout with the rows as `PhasedVec`), so `points[2] = obj->frame.v.up;` is a
 struct copy with no cast. OBJECT MATCH.
+
+## Data and bss
+
+Defined in C: `gPhasedCraftPathParams` (PhasedCurveParams[5]: entries 0 and 3 set, the rest zero) and the pad word
+`D_mission_overlay_8010B15C`. No aliases, no INCLUDE_RODATA lines removed. `OBJECT MATCH`.
