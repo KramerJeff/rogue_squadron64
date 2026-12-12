@@ -181,10 +181,12 @@ The file defines its data and bss; `check_func.py` ends in `OBJECT MATCH`.
   `levelMusicSongIds` (24 bytes), `musicCueSongIds` (8 `u16`), then the non-zero pad words `D_mission_overlay_8010B314`.
 - `.bss` (0x390): every `gMusic*` object in address order. The structs and the extern lines for these symbols moved
   to the top of the file (`UnkSongTableEntry`, `UnkSoundDescriptorEntry`, `SongParams` are defined before the data).
-- The song descriptors are 0x24 bytes but sit 0x30 apart (the tool only 8-aligns), so each is followed by filler
-  globals `D_mission_overlay_<addr+0x24>` (`u32`) and `<addr+0x28>` (`u8[8]`). Other fillers keep later offsets:
-  `D_mission_overlay_8010C2FE[2]`, `8010C314` + `C318` + `C31C`, `8010C428` + `C42C`, `8010C458[8]`
-  (`8010C311[3]` and `8010C425[3]` are gone: modern-asn64 now 4-aligns 4-byte objects). These are new names for unused bytes (no references).
+- The song descriptors are 0x24 bytes but sit 0x30 apart, so each is followed by a filler global
+  `D_mission_overlay_<addr+0x28>` (`u8[8]`); modern-asn64 puts that 8-byte filler on 8, which covers the 4 bytes at
+  +0x24. Other fillers keep later offsets: `8010C314` + `C318`, `8010C428`, `8010C458[8]`. These are new names for
+  unused bytes (no references). modern-asn64 aligns objects over 4 bytes on 8, 3 or 4 bytes on 4 and 2 bytes on 2,
+  so fillers that only aligned the next object are gone (2026-12-12): `8010C311[3]`, `8010C425[3]`, `8010C2FE[2]`,
+  the `u32` at +0x24 after each song descriptor, `8010C31C` and `8010C42C`.
 - `gMusicLevelCondSong` is `gMusicLevelParams.condSongIndex` (+0x22; `SongParams` is 0x28 bytes); its one use now
   reads the field.
 - No `INCLUDE_RODATA` lines (no strings).
