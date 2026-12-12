@@ -173,9 +173,12 @@ struct ShuttleObject {
 };
 
 extern s32 gMissionDifficulty;
-extern f32 gShuttleShotScaleA[];
-extern f32 gShuttleShotScaleB[];
-extern f32 gShuttleSecondaryShotScale[];
+
+f32 gShuttleShotScaleA[3] = { 0.4f, 0.4f, 0.8f };
+f32 gShuttleShotScaleB[3] = { 1.0f, 1.0f, 1.0f };
+f32 gShuttleSecondaryShotScale[3] = { 1.0f, 1.0f, 1.0f };
+f32 gShuttleLodDistances[2] = { 8.0f, 14.0f };
+u32 D_mission_overlay_8010A87C = 0xF7B40078;
 
 
 s32 fireShuttleGunsA(struct NpcContext *self, s32 barrel);
@@ -474,7 +477,6 @@ struct ShuttleEvent {
 
 extern u8 gCinematicActive;
 extern u8 D_main_bss_80138058[];
-extern f32 gShuttleLodDistances[];
 f32 cosf(f32);
 
 /* Opens or folds the wings: wingPos runs between 0 and 1 at wingRate, wingAngle follows it on a cosine. */

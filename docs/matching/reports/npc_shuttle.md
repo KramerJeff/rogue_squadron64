@@ -147,3 +147,7 @@ Left as is:
   struct fields.
 - `ShuttleSlotEvent` (0x20 bytes, slotDispatcherIter kind 0xA) and `ShuttleEvent` (12 bytes, kind 5) are different
   messages, not duplicate views.
+
+## Data and bss
+
+Defined in C: gShuttleShotScaleA, gShuttleShotScaleB, gShuttleSecondaryShotScale, gShuttleLodDistances, pad D_mission_overlay_8010A87C. No aliases. check_func: OBJECT MATCH.
