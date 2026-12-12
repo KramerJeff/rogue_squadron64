@@ -2506,7 +2506,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
             buildMat34FromFrame(s->mesh->rootMtx, (f32 (*)[3])&s->tex, s->scale);
             submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, s->mesh, s->tex.pos, s->radius);
             if (s->audioActive != 0) {
-                sndUpdateEmitter(s->audio, (struct Unk3DVec *)s->tex.pos, (struct Unk3DVec *)s->tex.vel, 0x7D);
+                sndUpdateEmitter(s->audio, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 0x7D);
             }
             break;
         case 5:
@@ -2657,7 +2657,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, s->mesh, s->tex.pos, 100.0f);
             }
             if (s->audioActive != 0) {
-                sndUpdateEmitter(s->audio, (struct Unk3DVec *)s->tex.pos, (struct Unk3DVec *)s->tex.vel, 0x78);
+                sndUpdateEmitter(s->audio, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 0x78);
             }
             break;
         case 5:

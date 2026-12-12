@@ -199,11 +199,12 @@ u8 rs_tolower(u8 c) {
     return c;
 }
 
-void rs_memset(u8 *dest, u8 value, u32 size) {
+void rs_memset(void *dest, u8 value, u32 size) {
+    u8 *d = dest;
     u32 i;
 
     for (i = 0; i < size; i++) {
-        dest[i] = value;
+        d[i] = value;
     }
 }
 

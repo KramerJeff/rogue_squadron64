@@ -457,8 +457,8 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
     rs_memset(buf, 0, 0xC);
     if (craft->groundSoundActive != 0 && gMissionMode == 0 &&
         (((struct PlayerCraftFlagsView *)gPlayers)[craft->playerIndex].craftFlags & 1)) {
-        sndUpdateEmitter((struct SndEmitterUpdateView *)&craft->groundSoundNode, (struct Unk3DVec *)craft->frame.v.pos,
-                                  (struct Unk3DVec *)craft->frame.v.fwd, 0x7D);
+        sndUpdateEmitter((struct SndEmitter *)&craft->groundSoundNode, (struct SndFVector *)craft->frame.v.pos,
+                                  (struct SndFVector *)craft->frame.v.fwd, 0x7D);
     }
     heightAboveGround = sampleTerrainHeightAtWorldXz(craft->frame.v.pos[0], craft->frame.v.pos[2], D_main_bss_80138058, 0) - craft->frame.v.pos[1];
     effectScaleA = 0.4f;

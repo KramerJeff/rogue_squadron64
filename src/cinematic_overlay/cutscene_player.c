@@ -3219,8 +3219,8 @@ struct UnkCinematicFade *loadBackdropAsset(char *name, s32 tileW, s32 tileH, u8 
     memcpy(texName, "Q_____", sizeof(texName));
     matName[1] = obj->slot + 'A';
     texName[1] = obj->slot + 'A';
-    rs_memset((u8 *)&mat, 0, sizeof(mat));
-    rs_memset((u8 *)&tex, 0, sizeof(tex));
+    rs_memset(&mat, 0, sizeof(mat));
+    rs_memset(&tex, 0, sizeof(tex));
     rs_strcpy((char *)mat.material_name, (char *)matName);
     tex.texture_name_offset = texName;
     tex.width = obj->tileW;

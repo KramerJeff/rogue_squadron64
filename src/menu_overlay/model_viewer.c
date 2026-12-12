@@ -510,13 +510,13 @@ f32 buildIntroCrawlTextMesh(u8 crawlId, struct meshdef0_inner *page) {
     p = text;
     stop = NULL;
     face = 0;
-    rs_memset((u8 *)page, 0, sizeof(struct meshdef0_inner));
+    rs_memset(page, 0, sizeof(struct meshdef0_inner));
     y = 0.0f;
     do {
         mesh = rs_malloc(sizeof(struct UnkTextMesh), 0);
     retry:
         mesh->verts = NULL;
-        rs_memset((u8 *)mesh, 0, sizeof(struct meshdef1));
+        rs_memset(mesh, 0, sizeof(struct meshdef1));
         mesh->m.flags = 0x60009;
         nspaces = 0;
         nverts = 0;
@@ -680,7 +680,7 @@ void startIntroCrawlAudio(u8 crawlId) {
     char *name;
     u8 i;
 
-    rs_memset((u8 *)vel, 0, 0xC);
+    rs_memset(vel, 0, 0xC);
     pushSndGroup(2);
     loadSongFileById(gMainLoopWorkerId, 2);
     sndVolume(0x7F, 0x32, 0xFE);
@@ -798,7 +798,7 @@ void updateIntroCrawlAudio(f32 dt, f32 spin, u8 crawlId) {
         d.s.y = a->s.y - b->s.y;
         d.s.z = a->s.z - b->s.z;
         gPostIntroCrawlCraft[i].prevPos = gPostIntroCrawlCraft[i].pos;
-        sndUpdateEmitter(gPostIntroCrawlCraft[i].emitter, (struct Unk3DVec *)a->v, (struct Unk3DVec *)d.v,
+        sndUpdateEmitter(gPostIntroCrawlCraft[i].emitter, (struct SndFVector *)a->v, (struct SndFVector *)d.v,
                                   (u8)(u32)(gPostIntroCrawlCraft[i].maxVolume * gIntroCrawlCraftVolumeRamp));
     }
 }

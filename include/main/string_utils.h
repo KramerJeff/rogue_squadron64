@@ -10,7 +10,7 @@ u8  *rs_strncat(u8*, u8*, s32);
 s32  rs_strcmp(char *, char *);
 s32  rs_strncmp(char *, char *, s32);
 u8   rs_tolower(u8);
-void rs_memset(u8*, u8, u32);
+void rs_memset(void *, u8, u32);
 
 /* Definitions in main/string_utils.c. */
 s32 rs_strcasecmp(char *left, char *right);

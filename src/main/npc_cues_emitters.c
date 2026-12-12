@@ -242,8 +242,7 @@ struct CueSetMsg {
 
 /* A 3D audio node (0x44 bytes) of the cue sound pool. */
 struct CueAudioNode {
-    struct SndEmitterNode node; /* 0x00 */
-    u32 unk40;                     /* 0x40 */
+    struct SndEmitter node;     /* 0x00 */
 };
 
 

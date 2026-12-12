@@ -212,7 +212,7 @@ void loadFont(u32 uiList, u16 fontId, u16 slotCount, u16 maxGlyphs) {
     }
     for (i = 0; i < slotCount; i++) {
         elem = font->slots[i];
-        rs_memset((u8 *)elem, 0, sizeof(struct ui_element));
+        rs_memset(elem, 0, sizeof(struct ui_element));
         elem->tileRows = 1;
         elem->texture_count = 1;
         elem->width_scale = 1.0f;
@@ -244,7 +244,7 @@ void loadFontIcons(u8 alphaOnly) {
     struct partial_image_header *image;
 
     mat = gFontGlyphMaterialTemplate;
-    rs_memset((u8 *)&tex, 0U, 0x34U);
+    rs_memset(&tex, 0U, 0x34U);
     tex.texture_name_offset = strFontGlyphTexName;
     tex.one = 1;
     for (i = 0; i < 6; i++) {
@@ -638,7 +638,7 @@ struct AnimChannelFull *createTypewriterText(u16 fontId, s8 glyphsPerSecond, u16
 
     font = gFonts[fontId];
     tw = rs_malloc(sizeof(struct AnimChannelFull), 0);
-    rs_memset((u8 *)tw, 0, sizeof(struct AnimChannelFull));
+    rs_memset(tw, 0, sizeof(struct AnimChannelFull));
     tw->fontId = fontId;
     tw->slot = slot;
     tw->x = x;
@@ -852,7 +852,7 @@ struct ui_element_mk2 *createBlankGlyphElement(s16 width, s16 height) {
     mat = gBlankGlyphMaterialTemplate;
     tex = gBlankGlyphTextureTemplate;
     elem = rs_malloc(sizeof(struct ui_element_mk2), 0U);
-    rs_memset((u8 *)elem, 0U, sizeof(struct ui_element_mk2));
+    rs_memset(elem, 0U, sizeof(struct ui_element_mk2));
     tex.width = width;
     tex.height = height;
     tex.pixel_offsets[0] = rs_malloc(width * height, 0U);

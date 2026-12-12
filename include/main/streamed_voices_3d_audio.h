@@ -5,18 +5,14 @@
 #include "factor5_list.h"
 
 void streamInit(void);
-s32  sndRemoveEmitter(struct SndEmitterNode*);
+s32  sndRemoveEmitter(struct SndEmitter *);
 void s3dKillAllEmitter(void);
 void s3dInit(void);
 void s3dExit(void);
-struct SndEmitter;
-struct SndFVector;
 u8   sndCheckEmitter(struct SndEmitter *);
 s32  sndAddEmitter(struct SndEmitter*, struct SndFVector*, struct SndFVector*, f32, f32, s32, u16, u8, u8);
 s32  sndAddEmitterEx(struct SndEmitter *, struct SndFVector *, struct SndFVector *, f32, f32, s32, u16, u16, u8, u8);
-struct SndEmitterUpdateView;
-struct Unk3DVec;
-s32  sndUpdateEmitter(struct SndEmitterUpdateView *, struct Unk3DVec *, struct Unk3DVec *, u8);
+s32  sndUpdateEmitter(struct SndEmitter *, struct SndFVector *, struct SndFVector *, u8);
 struct SndListener;
 s32  sndUpdateListener(struct SndListener *, f32 *, f32 *, f32 *, f32 *, u8);
 s32  sndAddListener(struct SndListener *, f32 *, f32 *, f32 *, f32 *, f32, f32, f32, s32, u8);

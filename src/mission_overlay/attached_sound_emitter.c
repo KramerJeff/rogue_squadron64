@@ -87,7 +87,7 @@ s32 attached3DSoundEmitterNpcHandler(struct NpcContext *npc, u16 action, void *s
         return 1;
     case 2:
         destroyNpcSlotChain(ctx->ownerRef);
-        sndRemoveEmitter((struct SndEmitterNode *)ctx->emitter);
+        sndRemoveEmitter((struct SndEmitter *)ctx->emitter);
         return 1;
     case 3:
         owner = getNextNpcIndexInChain(ctx->ownerRef);

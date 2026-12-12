@@ -402,7 +402,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
         return 1;
     case 4:
         if (o->soundActive != 0) {
-            sndUpdateEmitter(o->sound, (struct Unk3DVec *)o->frame.v.pos.v, (struct Unk3DVec *)o->frame.v.vel.v, o->soundId);
+            sndUpdateEmitter(o->sound, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, o->soundId);
         }
         submitMeshInstanceIfVisible(((struct NpcRenderMsg *)arg)->ctx, o->mesh, o->frame.v.pos.v, o->radius);
         if (o->curve != NULL) {

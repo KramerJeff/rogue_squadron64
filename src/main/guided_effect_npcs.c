@@ -46,8 +46,7 @@ typedef union {
 
 /* A 3D audio node (0x44 bytes). */
 typedef struct {
-    struct SndEmitterNode node; /* 0x00 */
-    u32 unk40;                     /* 0x40 */
+    struct SndEmitter node;     /* 0x00 */
 } GuidedAudioNode;
 
 /* The state of a guided weapon effect (missile, torpedo), the context of guidedEffectNpcHandler. */
@@ -658,8 +657,8 @@ s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
                     gGuidedSoundFreeList[gGuidedSoundFreeCount++] = s->audio;
                     s->audio = 0xFF;
                 } else {
-                    sndUpdateEmitter((struct SndEmitterUpdateView *)&gGuidedSoundNodes[s->audio],
-                                              (struct Unk3DVec *)s->frame.m[0], (struct Unk3DVec *)s->frame.m[3], 0x50);
+                    sndUpdateEmitter((struct SndEmitter *)&gGuidedSoundNodes[s->audio],
+                                              (struct SndFVector *)s->frame.m[0], (struct SndFVector *)s->frame.m[3], 0x50);
                     return 1;
                 }
             } else if (gGuidedSoundFreeCount != 0 && d2 < 2.25f) {
@@ -676,8 +675,8 @@ s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
         buildMat34FromFrameScaled3(s->mesh->meshdef0[0].mtx, s->frame.m, s->scale.v);
         submitMeshInstanceIfVisible(((GuidedDrawMsg *)arg)->ctx, s->mesh, s->frame.m[0], 1.0f);
         if (s->lockToneOn != 0) {
-            sndUpdateEmitter((struct SndEmitterUpdateView *)&s->lockTone, (struct Unk3DVec *)s->frame.m[0],
-                                      (struct Unk3DVec *)s->frame.m[3], 0x28);
+            sndUpdateEmitter((struct SndEmitter *)&s->lockTone, (struct SndFVector *)s->frame.m[0],
+                                      (struct SndFVector *)s->frame.m[3], 0x28);
             return 1;
         }
         break;

@@ -6353,7 +6353,7 @@ void runConcertHallScreen(u8 port) {
                 freeLoadedSongFile(-1);
                 sndPopGroup();
                 req = rs_malloc(0x20, 0);
-                rs_memset((u8 *)req, 0, 0x20);
+                rs_memset(req, 0, 0x20);
                 req->unk14 = bank;
                 req->unk18 = song;
                 req->unk1C = gMainLoopWorkerId;
@@ -6894,7 +6894,7 @@ u8 *createUiSpriteAt(struct TextureContext *tex, s32 x, s32 y) {
     struct ui_element *back;
     struct ui_element *src;
 
-    rs_memset((u8 *)bar, 0, 0x78);
+    rs_memset(bar, 0, 0x78);
     src = getTextureContextUiElement(tex);
     back = &bar[1];
     bar->xpos = back->xpos = (s16)x;
@@ -6978,7 +6978,7 @@ struct UnkMenuTextElement *allocCreditsState(void) {
     struct UnkMenuTextElement *credits = rs_malloc(0x64, 0);
     u8 i;
 
-    rs_memset((u8 *)credits, 0, 0x64);
+    rs_memset(credits, 0, 0x64);
     loadFont((u32)gMenuUiElementTable, 9, 0x12, 0x1000);
     insertFontTextElements(9, 0x14);
     for (i = 0; i < 0x12; i++) {
@@ -7085,7 +7085,7 @@ struct UnkMenuBackdropState *initMenuBackdropAndPickRandom(void) {
     struct UnkMenuBackdropState *s = rs_malloc(0x50, 0);
     u8 i;
 
-    rs_memset((u8 *)s, 0, 0x50);
+    rs_memset(s, 0, 0x50);
     for (i = 0; i < 18; i++) {
         load_hmt_and_hob(concertHallBackdropCrafts[i].path, NULL, 0, 0);
     }

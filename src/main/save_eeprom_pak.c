@@ -499,7 +499,7 @@ s32 writeSaveRecord(s32 mode, u32 slot, s32 rec, void *hdr, void *body, s32 size
     switch (mode) {
     case 1:
         buf = gSaveDataBuffer;
-        rs_memset((u8 *)buf, 0, gSaveDataBodySize);
+        rs_memset(buf, 0, gSaveDataBodySize);
         bodyDst = buf->body;
         memcpy(bodyDst, body, size);
         hdrDst = buf->header;

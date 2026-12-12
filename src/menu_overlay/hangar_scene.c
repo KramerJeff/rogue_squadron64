@@ -942,7 +942,7 @@ void updateHangarBayScene(u8 level) {
     u16 render;
     u16 vi;
 
-    rs_memset((u8 *)&rot, 0, sizeof(rot));
+    rs_memset(&rot, 0, sizeof(rot));
     if (hangarCameraState == 2) {
         if ((ABSDIFF(gHangarCameraOrbitAccum, hangarBayEyeRouteTimes[hangarDesiredBay]) < 0.0002f) &&
             (ABSDIFF(gHangarTargetOrbitAccum, hangarBayTargetRouteTimes[hangarDesiredBay]) < 0.0002f)) {
@@ -1111,7 +1111,7 @@ void updateHangarBayScene(u8 level) {
                     }
                     for (i = 1; i < 9; i++) {
                         if ((HBAY(i).unk230 != 0) && (i != gHangarCurrentBayCraft)) {
-                            sndRemoveEmitter((struct SndEmitterNode *)HBAY(i).audio);
+                            sndRemoveEmitter((struct SndEmitter *)HBAY(i).audio);
                         }
                     }
                 } else {
@@ -1469,7 +1469,7 @@ static inline void hangarSubVec3(struct HangarVec3 *out, struct HangarVec3 *a, s
 
 static inline void hangarUpdateBayAudio(struct HangarBayDescriptor *d) {
     hangarSubVec3(&d->vel, &d->pos, &d->prevPos);
-    sndUpdateEmitter((struct SndEmitterUpdateView *)d->audio, (struct Unk3DVec *)d->pos.v, (struct Unk3DVec *)d->vel.v, d->unk273);
+    sndUpdateEmitter((struct SndEmitter *)d->audio, (struct SndFVector *)d->pos.v, (struct SndFVector *)d->vel.v, d->unk273);
 }
 
 void updateHangarBays(void) {

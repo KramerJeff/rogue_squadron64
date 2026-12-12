@@ -524,7 +524,7 @@ void aimTurretAtTarget(struct TurretCtx *ctx, f32 dt) {
         }
         if (ctx->audioActive == 1) {
             ctx->audioActive = 0;
-            sndRemoveEmitter((struct SndEmitterNode *)ctx->audio);
+            sndRemoveEmitter((struct SndEmitter *)ctx->audio);
         }
     }
 }
@@ -758,7 +758,7 @@ s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
     case 2:
         if (ctx->audioActive == 1) {
             ctx->audioActive = 0;
-            sndRemoveEmitter((struct SndEmitterNode *)ctx->audio);
+            sndRemoveEmitter((struct SndEmitter *)ctx->audio);
         }
         initActorRenderDescriptorIfUninit(ctx->obj, 0, (struct UnkActorRenderDesc *)ctx->tmpl, 0,
                                           &ctx->tmpl->u6C.objective.args);
@@ -908,8 +908,8 @@ s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
             turretBoneEnd(m, bone);
         }
         if (ctx->audioActive != 0) {
-            sndUpdateEmitter((struct SndEmitterUpdateView *)ctx->audio, (struct Unk3DVec *)ctx,
-                                      (struct Unk3DVec *)ctx->frame.m[3], 100);
+            sndUpdateEmitter((struct SndEmitter *)ctx->audio, (struct SndFVector *)ctx,
+                                      (struct SndFVector *)ctx->frame.m[3], 100);
             sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)ctx->audio), ctx->soundId);
         }
         submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
@@ -925,7 +925,7 @@ s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
                 if (dealDamageToNpc(ctx->obj, hit->damage) <= 0) {
                     if (ctx->audioActive == 1) {
                         ctx->audioActive = 0;
-                        sndRemoveEmitter((struct SndEmitterNode *)ctx->audio);
+                        sndRemoveEmitter((struct SndEmitter *)ctx->audio);
                     }
                     ctx->state = 2;
                     ctx->timer = 0.0f;

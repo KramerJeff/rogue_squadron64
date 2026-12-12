@@ -68,8 +68,7 @@ struct inner_player_struct {
     u16 npcChain;                     /* 0x1CC */
     u16 unk1CE;                       /* 0x1CE */
     u32 unk1D0[(0x208 - 0x1D0) / 4];  /* 0x1D0 */
-    struct SndEmitterNode groundSoundNode; /* 0x208 */
-    u32 unk248;                       /* 0x248 */
+    struct SndEmitter groundSoundNode;     /* 0x208 */
     u8  groundSoundActive;            /* 0x24C */
     u8  unk24D;                       /* 0x24D */
     u8  unk24E;                       /* 0x24E */

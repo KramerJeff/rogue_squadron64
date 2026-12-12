@@ -146,7 +146,7 @@ JfifState *loadJfifAsset(char *name, void *params, u8 *err, OSId dmaCtx) {
     if (s == NULL) {
         goto nomem;
     }
-    rs_memset((u8 *)s, 0, 0x7F0);
+    rs_memset(s, 0, 0x7F0);
     r = resetJfifDecodeState(s, params);
     if (r != 0) {
         goto fail;

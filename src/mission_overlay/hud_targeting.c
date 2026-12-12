@@ -222,8 +222,7 @@ struct HudInstance {
     /* 0x228 */ u8 hasImpact;
     /* 0x229 */ u8 unk229[3];
     /* 0x22C */ f32 holdTime;
-    /* 0x230 */ struct SndEmitterNode node;
-    /* 0x270 */ u32 unk270;
+    /* 0x230 */ struct SndEmitter node;
     /* 0x274 */ u8 audioActive;
 }; // size 0x278
 
@@ -737,8 +736,8 @@ u8 updateSecondaryWeaponFireState(u8 idx, f32 dt, f32 *aim, struct MeshInstance 
                     }
                 }
             } else {
-                sndUpdateEmitter((struct SndEmitterUpdateView *)&h->node, (struct Unk3DVec *)aim,
-                                          (struct Unk3DVec *)(aim + 9), 0x64);
+                sndUpdateEmitter((struct SndEmitter *)&h->node, (struct SndFVector *)aim,
+                                          (struct SndFVector *)(aim + 9), 0x64);
                 sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)&h->node),
                                        (u32)(dt * 16383.0f));
             }
@@ -1046,7 +1045,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
 }
 
 void teardownHudInstancesAndUnbindNpcs(void) {
-    struct SndEmitterNode *unusedNode;
+    struct SndEmitter *unusedNode;
     struct hud_struct *unusedHud;
     struct hud_struct *unusedHud2;
     u16 unusedTexId;

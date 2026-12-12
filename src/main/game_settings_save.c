@@ -82,7 +82,7 @@ void runIdleFramesAndLoadSaveData(void) {
     void *asset;
     u32 i;
 
-    rs_memset((u8 *)&camera, 0, sizeof(camera));
+    rs_memset(&camera, 0, sizeof(camera));
     camera.width = 0x140;
     camera.height = 0xE0;
     camera.centerX = 0xA0;
@@ -102,7 +102,7 @@ void runIdleFramesAndLoadSaveData(void) {
         drawFrameProfilerBars();
         submitGfxFrame();
     } while (i < 0x20);
-    rs_memset((u8 *)&gSaveDataBody, 0, 0xB0);
+    rs_memset(&gSaveDataBody, 0, 0xB0);
     resetGameSettingsAndMissionStats();
     gDataManifestSlot = loadDataBlockManifest("data");
     gSaveReformatRequested = 0;
@@ -380,9 +380,9 @@ void applyVolumeSettingsToMixer(void) {
 void resetGameSettingsAndMissionStats(void) {
     u8 i;
 
-    rs_memset((u8 *)&gGameSettings, 0, 0x30);
-    rs_memset((u8 *)&gMissionState, 0, 0x28);
-    rs_memset((u8 *)&missionStats, 0, 0x10);
+    rs_memset(&gGameSettings, 0, 0x30);
+    rs_memset(&gMissionState, 0, 0x28);
+    rs_memset(&missionStats, 0, 0x10);
     gGameSettings.unlockAndSettingsFlags[1] = 0x10;
     gGameSettings.saveFailed = 0;
     for (i = 0; i < 1; i++) {
@@ -488,7 +488,7 @@ void initPlayerMissionStateFromSettings(void) {
     gMissionState.completedObjectiveFlags = 0;
     gMissionState.hiddenObjectiveFlags = 0;
     gMissionState.numMissionObjectives = 0;
-    rs_memset((u8 *)&missionStats, 0, 0x10);
+    rs_memset(&missionStats, 0, 0x10);
 }
 
 void initializeNumLives(void) {
@@ -559,7 +559,7 @@ void resetGameSettingsAndMissionStats(void);
 
 void resetSettingsClearSaveAndReload(void) {
     resetGameSettingsAndMissionStats();
-    rs_memset((u8 *)&gSaveDataBody, 0, 0xB0);
+    rs_memset(&gSaveDataBody, 0, 0xB0);
     loadDefaultHighScores();
     persistSaveDataBody();
     serializeSettingsToSaveAndPersist();
@@ -729,7 +729,7 @@ void persistSaveDataBody(void) {
 void triggerSaveMessage(void) {
     struct ServiceMessage *msg = rs_malloc(0x14, 0);
 
-    rs_memset((u8 *)msg, 0, 0x14);
+    rs_memset(msg, 0, 0x14);
     sendServiceMessage(gMainLoopWorkerId, gSaveServiceWorkerId, msg, 0);
 }
 

@@ -89,7 +89,7 @@ s32 load_dat_file_assets(void) {
     lightColor = NULL;
     rs_memset(gTurretFireEnabled, 1, 6);
     rs_memset(gDatSubtypeAssetsLoaded, 0, 0x53);
-    rs_memset((u8 *)gGroundTroopAnimSlots, 0xFF, 0x10);
+    rs_memset(gGroundTroopAnimSlots, 0xFF, 0x10);
     name = NULL;
     for (i = 0; i < ((struct LdDatList *)gLevelDat.file)->count; i++) {
         if (((struct LdDatList *)gLevelDat.file)->items[i]->header.expansionPakOnly == 0 || gGameSettings.expansionPakPresent != 0) {

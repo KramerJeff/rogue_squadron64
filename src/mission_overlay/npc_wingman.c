@@ -699,7 +699,7 @@ void npcWingmanUpdateWingsAndAudio(u8 *npc, f32 dt) {
         voiceActive = sndCheckEmitter(audio);
         npc[0xF0] = voiceActive;
         if (voiceActive & 0xFF) {
-            sndUpdateEmitter(audio, (struct Unk3DVec *)((union PlayerFrame *)npc)->v.pos, (struct Unk3DVec *)((union PlayerFrame *)npc)->v.vel, npc[0xF1]);
+            sndUpdateEmitter(audio, (struct SndFVector *)((union PlayerFrame *)npc)->v.pos, (struct SndFVector *)((union PlayerFrame *)npc)->v.vel, npc[0xF1]);
         }
     }
 }
@@ -1738,13 +1738,13 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
             if (tie->audioOn != 0) {
                 u8 *au = tie->audio;
 
-                sndUpdateEmitter(au, (struct Unk3DVec *)tie->frame.v.pos, (struct Unk3DVec *)tie->frame.v.vel, 0x7F);
+                sndUpdateEmitter(au, (struct SndFVector *)tie->frame.v.pos, (struct SndFVector *)tie->frame.v.vel, 0x7F);
                 sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)au), tie->soundId);
             }
         } else if (tie->state != 3) {
             buildMat34FromFrame(tie->mesh + 0x28, tie->frame.m, *(f32 *)(tie->def + 0x28));
             if (tie->audioOn != 0) {
-                sndUpdateEmitter(tie->audio, (struct Unk3DVec *)tie->frame.v.pos, (struct Unk3DVec *)tie->frame.v.vel, 0x7F);
+                sndUpdateEmitter(tie->audio, (struct SndFVector *)tie->frame.v.pos, (struct SndFVector *)tie->frame.v.vel, 0x7F);
             }
         }
         submitMeshInstanceIfVisible(((struct NpcRenderMsg *)payload)->ctx, tie->mesh, tie->frame.v.pos, tie->radius);

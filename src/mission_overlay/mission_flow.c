@@ -151,7 +151,7 @@ void initMission(void) {
     D_main_bss_80138924 = 0;
     gMissionLoopFrameCount = 0;
     gFrameCounter = 0;
-    rs_memset((u8 *)gObjectiveCounts, 0, 0x200);
+    rs_memset(gObjectiveCounts, 0, 0x200);
     rs_memset(gObjectiveBooleans, 0, 0x80);
     initPlayerStructs();
     initControllerBindings();
@@ -803,7 +803,7 @@ void tickMissionModePaused(void) {
 void tickMissionModeExitFade(f32 dt) {
     struct rgba color;
 
-    rs_memset((u8 *)&color, 0, 4);
+    rs_memset(&color, 0, 4);
     color.a = 0xFF;
     if (gMissionModeTimer > 0.5f) {
         if (gMissionModeTimer - dt <= 0.5f) {
