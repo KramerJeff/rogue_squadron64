@@ -9,7 +9,12 @@
 
 #include "main/world_devastator.h"
 #include "main/main_heap.h"
-#include "main/bss_80139020.h"
+#include "PR/ultratypes.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/random_numbers.h"
 #include "main/mesh_objects.h"
@@ -30,7 +35,8 @@
 #include "mission_overlay/dat_event_triggers.h"
 #include "main/craft_npc_spawning.h"
 #include "main/object_collision.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
 #include "main/npc_cues_emitters.h"
@@ -1561,7 +1567,7 @@ struct WdHeavyTmpl_7CEA0 {
     f32 unk2C;
 };
 
-extern u8 gVacuumTextureAnimsRegistered;
+u8 gVacuumTextureAnimsRegistered;
 struct TimedEffectOwner;
 void initWorldDevastatorActor(struct TimedEffectOwner *);
 void spawnWorldDevastatorVacuumDebris(struct VacuumCtx_7CEA0 *);
@@ -2671,7 +2677,6 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
     return 1;
 }
 
-extern u8 gVacuumTextureAnimsRegistered;
 
 void resetVacuumTextureAnimsRegistered(void) {
     gVacuumTextureAnimsRegistered = 0;
