@@ -13,6 +13,10 @@
 #include "main/asset_dma_manifest.h"
 #include "main/string_utils.h"
 #include "main/bss_80130BD0.h"
+#include "common_variables.h"
+
+enum PlayerCraft dDefaultCraftForLevel[NUM_LEVELS] = { 0, 0, 2, 4, 0, 0, 4, 1, 0, 0, 2, 4, 0, 1, 0, 3, 7, 0, 4 };
+u32 D_main_8009EC9C = 0x8FC2001C;
 
 
 u16 *loadAssetAndIterateSubchunks(char *assetName, char *prefix, u16 *out, s32 flags, s32 every) {

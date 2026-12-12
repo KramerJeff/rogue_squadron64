@@ -14,3 +14,7 @@ Matched `loadAssetAndIterateSubchunks` (186) and `loadSpriteSheetTextureFrames` 
 ## Legitimacy fixes
 
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
+
+## Data and bss in C (2026-12-12)
+
+Owns `9F850.data.s` (0x50): `dDefaultCraftForLevel` (`enum PlayerCraft[NUM_LEVELS]`, via `common_variables.h`) and the pad word `D_main_8009EC9C = 0x8FC2001C`. OBJECT MATCH.
