@@ -40,10 +40,22 @@
 #include "main/terrain_sampling.h"
 #include "main/bss_80130BD0.h"
 
-// Interim BSS externs
-extern u32 gOnceSpeechClipIds[];
-extern u8  gOnceSpeechClipPlayed[];
-extern f32 gFlightLimitMinY;
+u32 gOnceSpeechClipIds[16];
+u8 gOnceSpeechClipPlayed[16];
+f32 gFlightLimitMinX;
+f32 gFlightLimitMaxX;
+f32 gFlightLimitMinZ;
+f32 gFlightLimitMaxZ;
+f32 gFlightLimitMinY;
+f32 gFlightLimitMaxY;
+u32 D_mission_overlay_8010B7A8[2];
+u16 rumblePatternOnTimes[13][20];
+u32 D_mission_overlay_8010B9B8[2];
+u16 rumblePatternOffTimes[13][20];
+u32 D_mission_overlay_8010BBC8[2];
+u8 gRumblePatterns[13][12];
+f32 gGroundPitchBlend;
+f32 gGroundRollBlend;
 
 u32 damageSpeechClips[] = {
     0x0000010F,
@@ -149,9 +161,6 @@ struct PlayerRumblePattern {
     u16 *offTimes; /* motor-off time of each step */
 };
 
-extern u8 gRumblePatterns[][12];
-extern u16 rumblePatternOnTimes[13][20];
-extern u16 rumblePatternOffTimes[13][20];
 
 
 static inline void startPlayerRumblePatternInline(struct inner_player_struct *craft, s32 patternId) {
@@ -211,10 +220,6 @@ struct UnkPlayerMtx {
 };
 
 extern Vec3f gLevelCenter;
-extern f32 gFlightLimitMinX;
-extern f32 gFlightLimitMaxX;
-extern f32 gFlightLimitMinZ;
-extern f32 gFlightLimitMaxZ;
 void normalizeVec3IfNonZero(Vec3f);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -423,9 +428,6 @@ struct CameraViewModeView {
     u16 viewMode;
 };
 
-extern f32 gFlightLimitMaxY;
-extern f32 gGroundPitchBlend;
-extern f32 gGroundRollBlend;
 /* the callers saw a u16 first parameter (lhu); defined with s16 in main/explosion_effects.c */
 f32 sinf(f32);
 f32 cosf(f32);
@@ -774,7 +776,6 @@ struct LevelStartItem {
     f32 margin;           /* 0x8C */
 };
 
-extern f32 gFlightLimitMaxY;
 void buildTransformMatrixFromEulerAngles(Mat4x3, f32, f32, f32);
 void extractPosAndAnglesFromTransform(Mat4x3, Vec3f, Vec3f);
 
@@ -2017,7 +2018,6 @@ void handlePlayerCraftHit(struct inner_player_struct *craft, void *msg) {
     slotDispatcherIter(D_main_bss_8013957E, 9, &event);
 }
 
-extern u8 gRumblePatterns[][12];
 
 void startPlayerRumblePattern(struct inner_player_struct *craft, s32 patternId) {
     if (gGameSettingsFlags1 & 0x60) {
