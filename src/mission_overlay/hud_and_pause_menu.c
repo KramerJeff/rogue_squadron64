@@ -88,6 +88,10 @@ char *gSecondaryWeaponAssetPaths[4] = {
 };
 struct rgba secondaryWeaponRingColors[3] = { { 0x23, 0xBA, 0x1F, 0xFF }, { 0xD1, 0xB8, 0x07, 0xFF }, { 0xF3, 0x20, 0x01, 0xFF } };
 struct rgba secondaryWeaponSymbolColors[3] = { { 0x3C, 0xDE, 0x1F, 0xFF }, { 0xFF, 0xFF, 0x4A, 0xFF }, { 0xFE, 0x47, 0x3D, 0xFF } };
+// One table of 6 entries at 0x80109CFC; updateHudHealthIndicator blends entry [n] into [n + 1]:
+//   [0]     advanced shield (blends into [1], full-health green)
+//   [1..3]  standard health, indexed by (1 - health) * 4, so [1 + 0..2] (reads up to [4])
+//   [3]     critical health (health < 0.25; reads [3] and [4])
 struct healthIndicatorColors advancedShieldColors[6] = {
     { { 0x50, 0x5A, 0xFE, 0xFF }, { 0x50, 0x5A, 0xFE, 0xFF } },
     { { 0x4F, 0xD9, 0x26, 0xFF }, { 0x4F, 0xD9, 0x26, 0xFF } },
@@ -200,11 +204,6 @@ struct PauseLight gPauseMedalLights = {
     { 0, &gPauseMedalLights.first, 0x01000000, { 0, 0, 0 }, { -0.5f, 0.5f, 4.0f }, { 1.0f, 1.0f, 1.0f }, 10.0f, { 0 } },
 };
 u32 D_mission_overlay_80109FD4[3] = { 0x00403021, 0x0C008DB5, 0x00000000 };
-
-// One table of 6 entries at 0x80109CFC; updateHudHealthIndicator blends entry [n] into [n + 1]:
-//   [0]     advanced shield (blends into [1], full-health green)
-//   [1..3]  standard health, indexed by (1 - health) * 4, so [1 + 0..2] (reads up to [4])
-//   [3]     critical health (health < 0.25; reads [3] and [4])
 
 void updateHudHealthIndicator(struct HudContext *hud, f32 dt) {
     f32 pulse;
