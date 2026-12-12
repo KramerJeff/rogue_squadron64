@@ -383,6 +383,14 @@ Rules that decide the layout:
   (`.comm`), each group in definition order, and puts any object over 4 bytes on an 8-byte boundary. So a file whose
   original has a static after a global cannot use `static` there; make it a global with splat's name. A 4-byte
   object is not realigned: a pointer at +0 and a 0x54-byte struct give the struct +8.
+- **Common order follows the first declaration.** gcc orders the `.comm` (global bss) symbols of a file by the
+  first time each name is declared in the translation unit, and an `extern` in an included header counts. If a
+  header declares your bss globals in another order than the target, put the definitions (or `extern` lines in
+  target order) above that `#include`. scripted_actor_effects defines two of its three bss objects before
+  `#include "level_objectives.h"`; mission_flow declares its ten with `extern` before its includes.
+- **Gaps are filler globals.** A gap the target leaves with no splat label (a struct of 0x24 spaced 0x30, a pad before
+  the next object) is a global `D_<seg>_<addr>` of the gap's size under the address it starts at, zero-filled or with
+  its bytes. List every filler you invent in your report (song_slots_cues, player_craft_physics, radar_display).
 - **Field aliases (owner ruling, 2026-12-12).** splat labels every address the code reaches with its own
   `%hi`/`%lo`, so a field of a struct or an element of an array can show up as its own symbol. In tow_cable,
   `gTowCableAttachId` was `gTowCableState.attachId` at +0x50. A splat label that falls inside a struct or array
@@ -397,7 +405,10 @@ Rules that decide the layout:
   write them as literals in the initialiser and delete their `INCLUDE_RODATA` lines, or they are emitted twice
   (`PROBLEM: .rodata: size` too big). Keep an `INCLUDE_RODATA` line with an `extern` only if a function still in
   assembly uses the string; there are none left in this project. `check_func.py` compares each `.data` relocation's
-  target by section and offset.
+  target by section and offset, and reads your `.rodata+off` as the `strX` the reference object defines at that
+  offset (a pointer to a function of your own file likewise matches the target's named reference). gcc emits the
+  literals of a table in reverse order of their first use, which is how splat's `INCLUDE_RODATA` lines are usually
+  ordered; put the data block where those lines were, so the strings keep their place among the file's rodata.
 - **Data alignment.** In `.data`, an object whose type needs 8-byte alignment (a `double`, an `s64`, or a struct
   that contains one) is put on an 8-byte boundary. That moves every later offset. `.bss` objects over 4 bytes are
   8-aligned anyway (above). `check_func.py` reports the shift as a size or symbol-offset `PROBLEM`; then look for a
