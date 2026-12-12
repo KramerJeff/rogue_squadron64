@@ -9,7 +9,11 @@
 #include "PR/ultratypes.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/dat_file_loading.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/random_effect_npcs.h"
 #include "main/random_numbers.h"
 #include "mission_overlay/scripted_actor_effects.h"
 #include "main/npc_slots.h"
@@ -279,7 +283,6 @@ extern void *rs_malloc(u32, u16);
 void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 struct UnkRenderCtx;
 struct MeshInstance;
-extern u16 gNpcCategoryHeadPlayers;
 f32 gProbeDroidLodDistances = 5.4f;
 u32 D_mission_overlay_8010A604[3] = { 0x00041880, 0x00621821, 0x00032080 };
 
@@ -417,7 +420,7 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
             if (probe->soundTimer <= 0.0f) {
                 u16 id;
                 *(f32 *)((u8 *)probe + 0xDC) = 5.0f; /* soundTimer; a plain field store schedules differently */
-                id = findActiveNpcInSlotChain(gNpcCategoryHeadPlayers, 0);
+                id = findActiveNpcInSlotChain(gNpcCategoryHeads[1], 0);
                 if (id != 0xFFFF) {
                     f32 *p = getNpcFrame(id);
                     scratch.v.v[0] = p[0] - probe->pos.v[0];

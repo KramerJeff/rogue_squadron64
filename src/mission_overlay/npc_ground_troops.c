@@ -4,7 +4,9 @@
 // FsNpc is the NPC context, GtTemplate the DAT record. Entry point: npcGroundTroopUpdate (the NPC message
 // handler); initGroundTroopObject is its createAndInitObject callback.
 #include "common.h"
-#include "main/bss_80139990.h"
+#include "PR/ultratypes.h"
+#include "main/controller_input.h"
+#include "main/dat_npc_setup.h"
 #include "main/streamed_voices_3d_audio.h"
 
 #include "PR/ultratypes.h"
@@ -27,7 +29,9 @@
 #include "main/random_effect_npcs.h"
 #include "main/dat_npc_setup.h"
 #include "main/craft_npc_spawning.h"
-#include "main/bss_80139020.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/npc_cues_emitters.h"
 #include "mission_overlay/dat_event_triggers.h"
 #include "mission_overlay/object_context_pool.h"
 #include "mission_overlay/song_slots_cues.h"
@@ -175,11 +179,6 @@ struct GtAnimPair {
     u16 shoot;
 };
 
-extern u16 gTrooperShootAnimSlot;
-extern u16 gRebelPilotRunAnimSlot;
-extern u16 gCivilianRunAnimSlot;
-extern u16 gBlackSoldierRunAnimSlot;
-extern u16 gNpcCategoryHeadGroundTroops;
 extern u8 D_main_bss_80138058[];
 
 
@@ -386,18 +385,18 @@ s32 npcGroundTroopUpdate(struct NpcContext *self, u16 msg, void *arg) {
         case 0x3C:
             ctx->anim = 1;
             meshName = "gt_rprun";
-            setPoolEntryPhase(gRebelPilotRunAnimSlot, speed * tmpl->runSpeed);
+            setPoolEntryPhase(gGroundTroopAnimSlots[2], speed * tmpl->runSpeed);
             break;
         case 0x3D:
         default:
             ctx->anim = 2;
             meshName = "gt_civrun";
-            setPoolEntryPhase(gCivilianRunAnimSlot, speed * tmpl->runSpeed);
+            setPoolEntryPhase(gGroundTroopAnimSlots[4], speed * tmpl->runSpeed);
             break;
         case 0x50:
             ctx->anim = 3;
             meshName = "gt_iburun";
-            setPoolEntryPhase(gBlackSoldierRunAnimSlot, speed * tmpl->runSpeed);
+            setPoolEntryPhase(gGroundTroopAnimSlots[6], speed * tmpl->runSpeed);
             break;
         }
         ctx->mesh = instantiateHobObjectByName(meshName);
@@ -420,7 +419,7 @@ s32 npcGroundTroopUpdate(struct NpcContext *self, u16 msg, void *arg) {
         } else {
             ctx->slot56 = 0xFFFF;
         }
-        linkNpcIntoChain(gNpcCategoryHeadGroundTroops, self);
+        linkNpcIntoChain(gNpcCategoryHeads[0x11], self);
         ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
         ctx->aimYaw = 0.0f;
         ctx->aimPitch = 0.0f;
@@ -542,7 +541,7 @@ s32 npcGroundTroopUpdate(struct NpcContext *self, u16 msg, void *arg) {
             }
             break;
         case 4:
-            if ((ctx->frameIdx = getPoolEntryFrameIndex(gTrooperShootAnimSlot)) == 0 && ctx->shotFired == 1) {
+            if ((ctx->frameIdx = getPoolEntryFrameIndex(gGroundTroopAnimSlots[1])) == 0 && ctx->shotFired == 1) {
                 gtSwapMesh(ctx, 0);
                 ctx->state = 1;
             } else if (ctx->frameIdx == 4) {

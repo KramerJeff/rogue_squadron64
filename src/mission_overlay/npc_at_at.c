@@ -9,7 +9,10 @@
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
 #include "mission_overlay/mission_flow.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "PR/ultratypes.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "game_settings.h"
 #include "PR/ultratypes.h"
 #include "main/npc_slots.h"
@@ -27,7 +30,8 @@
 #include "main/random_effect_npcs.h"
 #include "main/terrain_sampling.h"
 #include "main/scene_slots.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
 #include "mission_overlay/object_context_pool.h"
 #include "main/dat_file_loading.h"
 #include "mission_overlay/dat_event_triggers.h"
@@ -66,7 +70,6 @@ struct UnkHmtTex30 {
     u8 padC[0x24];
 };
 
-extern u16 gNpcCategoryHeadTowableAtAts[]; /* slot table entry gNpcCategoryHeads[16], named on its own */
 
 u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *outPoints, s32 *outPointIdx) {
     f32 *playerPos;
@@ -88,7 +91,7 @@ u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *outP
     playerPos = getNpcFrame(getPlayerNpcSlot(0));
     best = 0xFFFF;
     *bestDist = 1000000.0f;
-    idx = findActiveNpcInSlotChain(gNpcCategoryHeadTowableAtAts[0], &iter);
+    idx = findActiveNpcInSlotChain(gNpcCategoryHeads[0x10], &iter);
     while (idx != 0xFFFF) {
         pos = getNpcFrame(idx);
         delta[0] = playerPos[0] - pos[0];
@@ -567,7 +570,6 @@ struct UnkSlotEvent9 {
     u8 subKind;
 };
 
-extern u16 gNpcCategoryHeadGroundTroops;
 
 void crushGroundTroopsUnderAtAtFoot(struct UnkAtAtActor *actor) {
     struct UnkHmtTexInfo tex;
@@ -584,7 +586,7 @@ void crushGroundTroopsUnderAtAtFoot(struct UnkAtAtActor *actor) {
     footName[2] = actor->nextFoot + '1';
     footName[3] = 0;
     computeAttachPointTransform((struct MeshInstance *)actor->mesh, footName, 0, (f32 *)&tex, 0, 0);
-    idx = findActiveNpcInSlotChain(gNpcCategoryHeadGroundTroops, &iter);
+    idx = findActiveNpcInSlotChain(gNpcCategoryHeads[0x11], &iter);
     while (idx != 0xFFFF) {
         pos = getNpcFrame(idx);
         delta[1] = pos[1] - tex.pos[1];
@@ -1018,7 +1020,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
             ctx->nextStepTime = atAtStepSoundTimes[0];
             ctx->stepSoundIdx = 0;
             ctx->animTime = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f);
-            ctx->towableSlot = linkNpcIntoChain(gNpcCategoryHeadTowableAtAts[0], self);
+            ctx->towableSlot = linkNpcIntoChain(gNpcCategoryHeads[0x10], self);
         } else {
             ctx->animIdx = 1;
             ctx->cycleRate = 0.1012200043f / ctx->scale;
@@ -1252,7 +1254,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 pos[0] = ctx->frame.m[0][0];
                 pos[1] = ctx->frame.m[0][1] - ctx->scale * 80.0f;
                 pos[2] = ctx->frame.m[0][2];
-                m = ((struct UnkAtAtModel *)gPrimaryViewCamera)->mtx; /* same variable as the part matrices below */
+                m = ((struct UnkAtAtModel *)gSceneViewSlots[0].camera)->mtx; /* same variable as the part matrices below */
                 cam[0] = m[3][0];
                 cam[1] = m[3][1];
                 cam[2] = m[3][2];

@@ -16,7 +16,9 @@
 #include "main/dat_npc_setup.h"
 #include "main/craft_npc_spawning.h"
 #include "main/streamed_voices_3d_audio.h"
-#include "main/bss_80139020.h"
+#include "main/scene_slots.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 
 /* The level dat item a power-up is placed from. */
 struct PowerUpTmpl {

@@ -28,8 +28,11 @@
 #include "main/craft_npc_spawning.h"
 #include "main/debris_npcs.h"
 #include "main/explosion_effects.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80139020.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "hob.h"
+#include "main/mesh_objects.h"
 #include "mission_overlay/dat_event_triggers.h"
 #include "mission_overlay/object_context_pool.h"
 #include "mission_overlay/slot_action_dispatch.h"
@@ -725,7 +728,7 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                     below.y = ctx->frame.m[0][1] - ctx->scale * 20.0f;
                     below.z = ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->scale * 0.3f;
                     /* One matrix pointer for the camera view and the part matrices (s2 in the target). */
-                    m = ((struct AtPtCamera *)gPrimaryViewCamera)->view;
+                    m = ((struct AtPtCamera *)gSceneViewSlots[0].camera)->view;
                     cam.x = m[3][0];
                     cam.y = m[3][1];
                     cam.z = m[3][2];

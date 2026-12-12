@@ -14,7 +14,12 @@
 #include "player.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/npc_actor_helpers.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "main/random_numbers.h"
 #include "main/npc_cues_emitters.h"
 #include "main/mesh_objects.h"
@@ -29,7 +34,9 @@
 #include "main/debris_npcs.h"
 #include "mission_overlay/scripted_actor_effects.h"
 #include "main/random_effect_npcs.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/object_context_pool.h"
 #include "main/dat_file_loading.h"
@@ -270,7 +277,6 @@ struct AtStPlayer {
 };
 
 extern u8 D_main_bss_80138058[];
-extern u16 gNpcCategoryHeadCollidables;
 
 void playAtStFootstepSounds(struct AtStActor *ctx, f32 dt, u8 silent) {
     f32 *stepTimes;
@@ -916,7 +922,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 pos[0] = ctx->frame.m[0][0] - ctx->frame.m[1][0] * ctx->scale * 0.3f;
                 pos[1] = ctx->frame.m[0][1] - ctx->scale * 2.6f;
                 pos[2] = ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->scale * 0.3f;
-                m = ((struct AtStModel *)gPrimaryViewCamera)->mtx; /* same variable as the part matrices below (keeps it in s3) */
+                m = ((struct AtStModel *)gSceneViewSlots[0].camera)->mtx; /* same variable as the part matrices below (keeps it in s3) */
                 cam[0] = m[3][0];
                 cam[1] = m[3][1];
                 cam[2] = m[3][2];
@@ -1225,7 +1231,7 @@ u8 advancePlayerAtStLocomotion(struct AtStPlayer *pl, f32 dt UNUSED) {
         dir[1] = -dir[1];
         dir[2] = -dir[2];
     }
-    idx = findActiveNpcInSlotChain(gNpcCategoryHeadCollidables, &iter);
+    idx = findActiveNpcInSlotChain(gNpcCategoryHeads[0xE], &iter);
     while (idx != 0xFFFF) {
         if (idx != pl->npcSlot) {
             obj = getNpcContextByIndex(idx)->mesh;
@@ -1238,7 +1244,6 @@ u8 advancePlayerAtStLocomotion(struct AtStPlayer *pl, f32 dt UNUSED) {
     return 0;
 }
 
-extern u8 gPolledPad2Errno;
 void orthonormalizeFrameAndSnapToZero(Mat4x3);
 
 void updatePlayerAtStBehavior(struct AtStPlayer *pl, f32 dt) {
@@ -1290,7 +1295,7 @@ void updatePlayerAtStBehavior(struct AtStPlayer *pl, f32 dt) {
             rotateVec3ByQuat(quat, pl->up, pl->up);
             orthonormalizeFrameAndSnapToZero((f32 (*)[3])pl);
         }
-        if (gPolledPad2Errno != 1) {
+        if (gPolledControllerPads[1].errno != 1) {
             pl->headYawTarget = 0.0f;
             pl->headPitchTarget = 0.0f;
         } else {

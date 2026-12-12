@@ -17,7 +17,13 @@
 #include "mission_overlay/npc_actor_helpers.h"
 #undef updateActorTargetSelection
 #include "main/npc_slots.h"
-#include "main/bss_80139020.h"
+#include "PR/ultratypes.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "main/random_numbers.h"
 #include "main/npc_cues_emitters.h"
 #include "main/dat_npc_setup.h"
@@ -35,7 +41,6 @@ s32 gTargetPlayerAltConeChanceByDifficulty[4] = { 0, 20, 40, 60 };
 struct UnkNpcGroupEnt gRaycastNpcCategoryList[8] = {
     { 0, 1 }, { 1, 1 }, { 5, 1 }, { 6, 0 }, { 7, 1 }, { 8, 0 }, { 9, 1 }, { 0xFF, 1 },
 };
-extern u16 gNpcCategoryHeadPlayers;
 
 u16 getPlayerNpcSlot(s32 arg0);
 
@@ -241,7 +246,7 @@ retry:
             cone = p->coneCos;
         }
         if (tryPlayer == 1) {
-            for (idx = findActiveNpcInSlotChainS32(gNpcCategoryHeadPlayers, &iter); (u16)idx != 0xFFFF;
+            for (idx = findActiveNpcInSlotChainS32(gNpcCategoryHeads[1], &iter); (u16)idx != 0xFFFF;
                  idx = revalidateNpcSlotIteratorS32(&iter)) {
                 cur = idx;
                 if (getNpcContextByIndex(cur)->flags & 0x10) {
@@ -764,7 +769,6 @@ done:
     return n;
 }
 
-extern u16 gNpcCategoryHeadCollidables;
 
 static inline s32 getNpcDetailLevelByIndexInline(u16 npcIdx) {
     struct NpcContext *ctx = getNpcContextByIndex(npcIdx);
@@ -796,7 +800,7 @@ u8 checkGunLineOfFire(struct ActorObject *owner, f32 *ray, s32 gun, f32 *outDist
     }
     set.rayLen = range;
     blocked = 0;
-    hitCount = gatherAndSortNearbyNpcViewPoints(ray, gNpcCategoryHeadCollidables, &set);
+    hitCount = gatherAndSortNearbyNpcViewPoints(ray, gNpcCategoryHeads[0xE], &set);
     if (set.rayLen != range) {
         blocked = 1;
         if (outDist != NULL) {

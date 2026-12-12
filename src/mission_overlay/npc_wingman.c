@@ -9,12 +9,19 @@
 #include "main/192E0.h"
 #include "level_objectives.h"
 #include "mission_overlay/mission_flow.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "PR/ultratypes.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "PR/ultratypes.h"
 #include "main/main_heap.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "mission_overlay/scripted_actor_effects.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/random_effect_npcs.h"
 #include "main/random_numbers.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "main/craft_npc_spawning.h"
@@ -749,7 +756,6 @@ typedef struct {
 
 void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 struct NpcContext;
-extern u16 gNpcCategoryHeadWingmen;
 
 s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
     WmObj *wm = self->ctx;
@@ -848,7 +854,7 @@ s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
             spawn.kind = wm->type + 9;
             wm->slot50 = spawnNpcOfType(attached3DSoundEmitterNpcHandler, &spawn, 1, 100);
         } else {
-            linkNpcIntoChain(gNpcCategoryHeadWingmen, self);
+            linkNpcIntoChain(gNpcCategoryHeads[0x12], self);
             wm->slot50 = 0xFFFF;
         }
         switch (wm->type) {
