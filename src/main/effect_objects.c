@@ -26,6 +26,103 @@
 #include "mission_overlay/craft_animation_slots.h"
 #include "main/object_collision.h"
 #include "main/scene_slots.h"
+#include "main/animation_phase_pools.h"
+
+// One entry of a craftCameraDefTables table: the starting state of one effect object.
+struct UnkEffectPieceDef {
+    u16 viewMode;   /* -> obj->unk04 */
+    u16 motionMode; /* -> obj->unk02 */
+    u16 flags;      /* -> obj->unk00 */
+    u16 pad06;
+    f32 speed;      /* -> obj->unk98, unk9C, unkA0 */
+    f32 pos[3];
+    f32 ang[3];
+    f32 vel[3];
+    f32 acc[3];
+}; // size 0x3C
+
+extern char strCableCam[];
+
+s32 gDefaultViewport[1][4] = { { 0xA0, 0x70, 0x50, 0x38 } };
+struct UnkEffectPieceDef D_main_8009DEF0[6] = {
+    { 0x0003, 0x0001, 0x0000, 0, 1.0f, { 0.0f, -1.5f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0002, 0x0003, 0x0000, 0, 8.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -1.75f, -1.5f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0001, 0x0003, 0x0000, 0, 6.5f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.0f, -5.0f }, { 0.0f, -0.5f, 8.25f } },
+    { 0x0001, 0x0003, 0x0000, 0, 4.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -4.5f, -6.0f }, { 0.0f, -0.75f, 6.0f } },
+    { 0x0001, 0x0003, 0x000A, 0, 1.75f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.0f, -12.0f }, { 0.0f, -0.5f, 0.25f } },
+    { 0x0000, 0x0002, 0x0040, 0, 4.0f, { -2.0f, -2.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+};
+struct UnkEffectPieceDef D_main_8009E058[6] = {
+    { 0x0003, 0x0001, 0x0000, 0, 1.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 3.5f, -1.5f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0002, 0x0003, 0x0000, 0, 8.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -5.6875f, -10.5f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0001, 0x0003, 0x0000, 0, 4.5f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -6.125f, -17.85f }, { 0.0f, -0.875f, 8.75f } },
+    { 0x0001, 0x0003, 0x0000, 0, 3.5f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -9.625f, -26.25f }, { 0.0f, -1.3125f, 17.5f } },
+    { 0x0001, 0x0003, 0x000A, 0, 1.75f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -3.9375f, -0.35f }, { 0.0f, -0.875f, 0.4375f } },
+    { 0x0000, 0x0002, 0x0040, 0, 4.0f, { 2.0f, -2.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+};
+struct UnkEffectPieceDef D_main_8009E1C0[6] = {
+    { 0x0003, 0x0001, 0x0000, 0, 1.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0002, 0x0003, 0x0000, 0, 8.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -1.95f, -0.25f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0001, 0x0003, 0x0000, 0, 4.5f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.25f, -3.2f }, { 0.0f, -0.5f, 10.25f } },
+    { 0x0001, 0x0003, 0x0000, 0, 3.5f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -3.5f, -1e+01f }, { 0.0f, -0.75f, 1e+01f } },
+    { 0x0001, 0x0003, 0x000A, 0, 1.75f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.25f, -0.2f }, { 0.0f, -0.5f, 0.25f } },
+    { 0x0000, 0x0002, 0x0040, 0, 4.0f, { 2.0f, 2.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+};
+struct UnkEffectPieceDef D_main_8009E328[6] = {
+    { 0x0003, 0x0001, 0x0000, 0, 1.0f, { 0.0f, -1.5f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0002, 0x0003, 0x0000, 0, 7.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -1.95f, -1.5f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0001, 0x0003, 0x0000, 0, 5.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.25f, -0.1f }, { 0.0f, -0.0f, 0.15f } },
+    { 0x0001, 0x0003, 0x0000, 0, 4.5f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.5f, -0.7f }, { 0.0f, -0.75f, 0.15f } },
+    { 0x0001, 0x0003, 0x000A, 0, 2.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.25f, -0.2f }, { 0.0f, -0.0f, 0.15f } },
+    { 0x0000, 0x0002, 0x0040, 0, 4.0f, { -2.0f, -2.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+};
+struct UnkEffectPieceDef D_main_8009E490[6] = {
+    { 0x0003, 0x0001, 0x0000, 0, 1.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0002, 0x0003, 0x0000, 0, 8.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -7.5f, -7.0f }, { 0.0f, -4.0f, 1e+01f } },
+    { 0x0001, 0x0003, 0x0000, 0, 4.5f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -12.0f, -2.0f }, { 0.0f, -5.5f, 1e+01f } },
+    { 0x0001, 0x0003, 0x0000, 0, 3.5f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -15.5f, -15.0f }, { 0.0f, -0.75f, 3.5f } },
+    { 0x0001, 0x0003, 0x000A, 0, 1.75f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.25f, -0.2f }, { 0.0f, -0.5f, 0.25f } },
+    { 0x0000, 0x0002, 0x0040, 0, 4.0f, { 2.0f, 2.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+};
+struct UnkEffectPieceDef gXWingCameraDefs[6] = {
+    { 0x0003, 0x0001, 0x0000, 0, 1.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0002, 0x0003, 0x0000, 0, 8.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -1.95f, -3.5f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0001, 0x0003, 0x0000, 0, 7.0f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.25f, -5.2f }, { 0.0f, -0.5f, 10.25f } },
+    { 0x0001, 0x0003, 0x0000, 0, 5.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -3.5f, -15.0f }, { 0.0f, -0.75f, 5.0f } },
+    { 0x0001, 0x0003, 0x000A, 0, 1.75f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.25f, -0.2f }, { 0.0f, -0.5f, 0.25f } },
+    { 0x0000, 0x0002, 0x0040, 0, 4.0f, { 2.0f, 2.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+};
+struct UnkEffectPieceDef D_main_8009E760[6] = {
+    { 0x0003, 0x0001, 0x0000, 0, 1.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0002, 0x0003, 0x0000, 0, 8.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.2f, -1.7f }, { 0.0f, 0.0f, 5.0f } },
+    { 0x0001, 0x0003, 0x0000, 0, 8.5f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -4.5f, -6.0f }, { 0.0f, -0.5f, 4.25f } },
+    { 0x0001, 0x0003, 0x0000, 0, 8.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -1e+01f, -8.0f }, { 0.0f, 1.75f, 6.0f } },
+    { 0x0001, 0x0003, 0x000A, 0, 1.75f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.25f, -0.2f }, { 0.0f, -0.5f, 0.25f } },
+    { 0x0000, 0x0002, 0x0040, 0, 4.0f, { 2.0f, 2.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+};
+struct UnkEffectPieceDef D_main_8009E8C8[6] = {
+    { 0x0003, 0x0001, 0x0000, 0, 1.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0002, 0x0003, 0x0000, 0, 8.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -1.5f, -1.0f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0001, 0x0003, 0x0000, 0, 6.5f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -3.0f, -0.2f }, { 0.0f, -1.5f, 4.25f } },
+    { 0x0001, 0x0003, 0x0000, 0, 6.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -3.75f, -1.7f }, { 0.0f, -2.75f, 1e+01f } },
+    { 0x0001, 0x0003, 0x000A, 0, 1.75f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.25f, -0.2f }, { 0.0f, -0.5f, 0.25f } },
+    { 0x0000, 0x0002, 0x0040, 0, 4.0f, { -2.0f, 2.0f, 5.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+};
+struct UnkEffectPieceDef D_main_8009EA30[6] = {
+    { 0x0003, 0x0001, 0x0000, 0, 1.0f, { 0.0f, -1.5f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0002, 0x0003, 0x0000, 0, 8.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -3.5f, -0.5f }, { 0.0f, 0.0f, 0.0f } },
+    { 0x0001, 0x0003, 0x0000, 0, 6.5f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.0f, 1.5f }, { 0.0f, -0.5f, 8.25f } },
+    { 0x0001, 0x0003, 0x0000, 0, 4.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -4.5f, -4.0f }, { 0.0f, -0.75f, 6.0f } },
+    { 0x0001, 0x0003, 0x000A, 0, 1.75f, { 0.0f, -2.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, -2.0f, -12.0f }, { 0.0f, -0.5f, 0.25f } },
+    { 0x0000, 0x0002, 0x0040, 0, 4.0f, { 2.0f, -0.5f, 5.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
+};
+void *craftCameraDefTables[9] = { gXWingCameraDefs, D_main_8009E760, D_main_8009DEF0, D_main_8009E8C8, D_main_8009E328, D_main_8009E058, D_main_8009E1C0, D_main_8009E490, D_main_8009EA30 };
+u8 gCableCamActive = 0;
+char *gCableCamItemName = strCableCam;
+u16 gNpcTrackCameraTarget = 0xFFFF;
+u16 D_main_8009EBC6 = 0;
+u32 D_main_8009EBC8 = 0x45000155;
+u32 D_main_8009EBCC = 0;
 
 void resetPlayerCameras(s32);
 void applyCameraLookAround(struct CameraObject *, f32);
@@ -40,17 +137,13 @@ extern struct UnkStickXY D_8010BDD8[];
 extern u16 D_8010BE1E;
 extern u16 D_8010BE38;
 extern u16 gNpcCategoryHeadCollidables;
-extern s32 gDefaultViewport[][4];
 extern u32 D_8010C9E0;
 
 extern s32 gUseActiveViewSlot;
 extern struct CameraObject gPlayerAuxCameras[][4];
-extern void *craftCameraDefTables[];
-extern u8 gCableCamActive;
 
 void updateCameraPosition(struct CameraObject *, f32);
 void updateCameraOrientation(struct SceneViewSlot *, struct CameraObject *, f32);
-struct UnkEffectPieceDef;
 void setupPlayerViewCameras(struct UnkEffectPieceDef *, s32, void *, f32, s32);
 void getCockpitClipPlanes(f32 *, f32 *);
 f32 sinf(f32);
@@ -64,8 +157,6 @@ extern struct {
     u8 pad00[0x24];
     struct Vec3fCopy pos;
 } gNpcTrackCameraEyeMtx;
-extern u8 gIdentityMat4x3[];
-extern u16 gNpcTrackCameraTarget;
 
 
 // Body of startCameraTransition. startNpcTrackCamera contains an inline copy of it.
@@ -1538,19 +1629,6 @@ void transitionFromDropCamera(s32 player) {
                                    &gPlayers[player].inner.craftMatrix, 1.0f, 1.0f);
 }
 
-// One entry of a craftCameraDefTables table: the starting state of one effect object.
-struct UnkEffectPieceDef {
-    u16 viewMode;   /* -> obj->unk04 */
-    u16 motionMode; /* -> obj->unk02 */
-    u16 flags;      /* -> obj->unk00 */
-    u16 pad06;
-    f32 speed;      /* -> obj->unk98, unk9C, unkA0 */
-    f32 pos[3];
-    f32 ang[3];
-    f32 vel[3];
-    f32 acc[3];
-}; // size 0x3C
-
 
 // gPlayerCraftMatrices[i] is gPlayers[i].inner.craftMatrix (0x254 bytes into gPlayers[i]). The draft below takes the
 // matrix, the player and craftMatrix[12] all from gPlayers: CSE then derives the player from the matrix address and
@@ -2461,7 +2539,6 @@ extern struct UnkStickXY D_8010BDD8[];
 extern u16 D_8010BE1E;
 extern u16 D_8010BE38;
 extern u16 gNpcCategoryHeadCollidables;
-extern s32 gCableCamItemName;
 extern struct UnkSceneShakeState D_main_bss_80137D08[][2];
 
 struct UnkSceneVec3Words {
@@ -2539,7 +2616,7 @@ void requestCableCam(s32 player) {
         cur = gSceneViewSlots[player].camera;
         if (!(cur->flags & 0x10) || cur->slotIndex == 3) {
             gCableCamActive = 1;
-            gCutsceneCameraItemName = (char *)gCableCamItemName;
+            gCutsceneCameraItemName = gCableCamItemName;
             D_8010C9E0 |= 0x40;
         }
     }

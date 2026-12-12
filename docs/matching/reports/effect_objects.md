@@ -371,3 +371,9 @@ member of `UnkEffectVec3Bits`, `unk90` and the local triples (`a`, `b`, `axis`, 
 became `.f[0..2]` and `&p.x` became `p.f`. In `updateFreeFlyCamera`, `m` is a `Mat4x3` and `mtx` a
 `f32 (*)[3]` row pointer to `obj->unk28.m`, so the whole frame is passed without casts. The cast to `struct Struct3f *`
 for `findSegmentObjectSphereHit` stays (its prototype's type). No sites kept; `check_func.py` ends in OBJECT MATCH.
+
+## Data and bss in C (2026-12-12)
+
+Owns `9EAE0.data.s` 0x0-0xCF0: `gDefaultViewport[1][4]`; nine `struct UnkEffectPieceDef[6]` camera tables (`D_main_8009DEF0`, `D_main_8009E058`, `D_main_8009E1C0`, `D_main_8009E328`, `D_main_8009E490`, `gXWingCameraDefs`, `D_main_8009E760`, `D_main_8009E8C8`, `D_main_8009EA30`); `craftCameraDefTables[9]`; `gCableCamActive` (u8; the 4-byte slot is the u8 plus alignment padding); `gCableCamItemName` (`char *` = `strCableCam`, so `extern char strCableCam[]`; the cast at the one use was dropped); `gNpcTrackCameraTarget` (u16 0xFFFF). `struct UnkEffectPieceDef` moved to the top of the file (its forward declaration is gone). The rest of the 12-byte `gNpcTrackCameraTarget` splat object is unlabelled tail data, defined as fillers `D_main_8009EBC6` (u16 0), `D_main_8009EBC8` (u32 0x45000155) and `D_main_8009EBCC` (u32 0); a `u16[5]` gets 4-byte alignment and shifts. Deleted the file-local externs of the defined symbols. OBJECT MATCH.
+
+Outside: `mission_overlay/mission_flow.c` still declares `extern s32 gCableCamItemName` (now a `char *`).
