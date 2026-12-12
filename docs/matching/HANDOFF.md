@@ -285,8 +285,9 @@ Moving `.data` / `.bss` from splat's assembly into C (`docs/ROADMAP.md`, "What i
    0x800CCC55, defined by menu_screens as splat's `D_menu_overlay_800CCC55`) means the C should define the object
    under the assigned name: rename the definition, drop the file's `extern` lines, delete the assignment.
 6. **Build and check**: `rm -rf build/src build/asm && make -j10 && sha1sum build/tyler.z64 && python3
-   tools/data_queue.py --check`. The `Makefile` does not track the `asm/nonmatchings` files an object includes, nor
-   `tools/modern-asn64.py`, so after a re-split or an asn64 change a plain `make` can link stale objects. The hash must
+   tools/data_queue.py --check`. The `Makefile` does not track the `asm/nonmatchings` files an object includes, so
+   after a re-split a plain `make` can link stale objects (a change to `tools/modern-asn64.py` does rebuild every C
+   object). The hash must
    match and `--check` must exit 0 (16-aligned ranges, no gaps or overlaps, owners exist, no stale assignment, no
    stale asm source). Also look up each converted symbol in `build/tyler.elf.map`.
 7. **Only after the hash matched**: `python3 tools/check_func.py --snapshot && bash tools/check_all.sh`, expecting
