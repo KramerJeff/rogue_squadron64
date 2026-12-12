@@ -109,3 +109,11 @@ rom:0x65AAC reloc:MIPS_LO16 symbol:strRebStuff
 ## Data and bss
 
 Defined `gConstYardWalkerLightColor` (f32[3]). The trailing zero word `D_main_8009FC4C` is padding. OBJECT MATCH.
+
+## Data and bss in C (2026-12-12)
+
+bss 0x70 defined right after `common.h`: `gDatSubtypeAssetsLoaded[0x53]`, `gGroundTroopAnimSlots[8]`, `gTurretFireEnabled[6]`. The `.data` range of this file is not part of this batch.
+
+## Aliases
+
+`gShieldAssetsLoaded` = `gDatSubtypeAssetsLoaded[0x32]`, `gTrooperAssetsLoaded` [0x3B], `gRebelPilotAssetsLoaded` [0x3C], `gCivilianAssetsLoaded` [0x3D], `gBlackSoldierAssetsLoaded` [0x50], `gTrooperShootAnimSlot` = `gGroundTroopAnimSlots[1]`, `gRebelPilotRunAnimSlot` [2], `gCivilianRunAnimSlot` [4], `gBlackSoldierRunAnimSlot` [6], `gRadarDishAimEnabled` = `gTurretFireEnabled[3]`. At the Task 8 flip npc_ground_troops and npc_radar_dish were rewritten to the array elements (`dat_npc_setup.h` now declares `gTurretFireEnabled`).
