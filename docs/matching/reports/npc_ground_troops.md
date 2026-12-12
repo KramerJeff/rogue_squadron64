@@ -96,3 +96,8 @@ with typed structs about 20 minutes (compiled first time); 83 -> match about 10 
 
 Other notes: `tickGroundTroopFireEffect` and `initGroundTroopObject` still use byte offsets on the same
 context; they could be moved onto `FsNpc` in a later cleanup (not done here, they were not assigned).
+
+## Data and bss
+
+Defined in C: `gGroundTroopForwardAxis` (Vec3f), `gGroundTroopShotScale` (f32[3]) and the unreferenced non-zero pad
+`D_mission_overlay_8010B0C8` (u32[2]). No aliases, no INCLUDE_RODATA lines removed. `OBJECT MATCH`.

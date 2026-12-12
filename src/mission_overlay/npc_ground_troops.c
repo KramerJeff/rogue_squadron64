@@ -122,8 +122,9 @@ typedef struct {
     f32 timer;                    /* 0x68 */
 } FsNpc;
 
-extern Vec3f gGroundTroopForwardAxis;
-extern f32 gGroundTroopShotScale[];
+Vec3f gGroundTroopForwardAxis = { 0.0f, 0.0f, 1.0f };
+f32 gGroundTroopShotScale[3] = { 0.5f, 0.5f, 0.5f };
+u32 D_mission_overlay_8010B0C8[2] = { 0x3043FFFF, 0x14600012 };
 extern s32 gMissionDifficulty;
 
 /* Spawn record when the troop is a child of another NPC (slot flag 0x20). */
