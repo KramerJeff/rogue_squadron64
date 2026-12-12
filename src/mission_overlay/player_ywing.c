@@ -31,7 +31,27 @@
 #include "mission_overlay/hud_targeting.h"
 #include "mission_overlay/craft_animation_slots.h"
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_ywing", strYwingGlwa);
+typedef struct {
+    f32 x, y, z;
+} EffectCueVec;
+
+f32 gYwingShotScale[3] = { 1.2f, 1.2f, 1.8f };
+
+struct CraftAnimEntry gYwingCraftAnimEntries[2] = {
+    { "glwa", 0, 0x11, { 0, 0 }, 6.0f, 0.6f },
+    { "glwa", 1, 0x11, { 0, 0 }, 6.0f, 0.6f },
+};
+
+struct CraftAnimList gYwingCraftAnimList = { 2, { 0, 0, 0 }, gYwingCraftAnimEntries };
+
+EffectCueVec gYwingCockpitBlasterOffsets[2] = {
+    { -0.1f, 0.0f, -0.3f },
+    { 0.1f, 0.0f, -0.3f },
+};
+
+f32 gYwingUnitX[3] = { 1.0f, 0.0f, 0.0f };
+f32 gYwingCockpitSecondaryMountOffset[3] = { 0.0f, -0.1f, -1.2f };
+u32 D_mission_overlay_80109914[3] = { 0xC420CC6C, 0xC7C2007C, 0x4602003C };
 
 typedef struct {
     s32 playerIndex;        /* 0x00 */
@@ -153,8 +173,6 @@ void playerYwingUpdateFlight(YwingState *state, f32 dt) {
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_ywing", strYwingBlasterAttach);
 
-extern f32 gYwingCockpitSecondaryMountOffset[3];
-extern f32 gYwingUnitX[3];
 
 static inline void poseYwingNode(u8 *obj, struct meshdef0 *node, f32 pitch, f32 yaw) {
     f32 (*mtx)[3] = (f32 (*)[3])(obj + 0x1C);
@@ -238,13 +256,8 @@ void playerYwingAimTurret(struct inner_player_struct *p, YwingState *state, f32 
     poseYwingNode(state->turret, state->turretNode, turretPitch, state->turretYaw);
 }
 
-typedef struct {
-    f32 x, y, z;
-} EffectCueVec;
 
 extern char strYwingBlasterAttach[];
-extern f32 gYwingShotScale[3];
-extern EffectCueVec gYwingCockpitBlasterOffsets[];
 
 /* Texture-space scratch for computeAttachPointTransform; only the first vector is used here. */
 typedef struct {
@@ -316,7 +329,6 @@ void playerYwingUpdateWeapons(YwingState *state, f32 dt) {
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u8 gYwingCraftAnimList[];
 
 void playerYwingUpdateWeapons(YwingState *, f32);
 
@@ -351,7 +363,7 @@ s32 playerYwingUpdate(struct NpcContext *self, u16 msg, u32 *arg) {
         playerYwingInit(state, (s32)*spawnArgs, hasSlot);
         configurePlayerSecondaryWeaponHud(1, 1, 0xFF, 0);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot(p, 0, gYwingCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, &gYwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.15f, 0.3f, 3);
