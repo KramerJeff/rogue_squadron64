@@ -14,6 +14,9 @@
 #include "main/terrain_grid_raster.h"
 #include "hmp.h"
 
+s32 gTerrainTexLoadCount = 0;
+u32 D_main_8009DED4[3] = { 0x03E00008, 0x00000000, 0x27BDFFF8 };
+
 /* Doubly linked cell lists: entry 2 heads the list that is moved onto entry 4 (the free list). */
 struct GridCellNode {
     u16 prev;       /* 0x00 */
@@ -477,7 +480,6 @@ done:
 }
 
 extern u16 *gLevelTerrainTexMap; /* gLevelTerrain.tex_pointer; the asm names it separately */
-extern s32 gTerrainTexLoadCount;
 
 void touchGridCell(struct GridCellNode *cell, f32 dist) {
     u32 i;

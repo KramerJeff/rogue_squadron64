@@ -238,3 +238,7 @@ New observations (pseudo roles: S = the `unk1C << 1` shift, F = first `tex_point
   forms of the first load (score 6-11).
 - Lessons for the brief: a variable that plays two roles inherits the earlier role's hard-register preference; a
   dead store behind a NULL check can extend a value's life across another pseudo's birth without emitting code.
+
+## Data and bss in C (2026-12-12)
+
+Owns `9EAD0.data.s`: `gTerrainTexLoadCount` (s32 0) and the non-zero pad `D_main_8009DED4` (u32[3]). The `extern` for `gTerrainTexLoadCount` was deleted. OBJECT MATCH.
