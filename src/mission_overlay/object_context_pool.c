@@ -32,8 +32,8 @@ struct PoolSlot {
     u8 pad6[0x1AC - 6];
 };
 
-extern struct PoolBlock *gObjectPoolOpenBlocks; /* blocks with free slots */
-extern struct PoolBlock *gObjectPoolFullBlocks; /* completely used blocks */
+struct PoolBlock *gObjectPoolOpenBlocks;
+struct PoolBlock *gObjectPoolFullBlocks;
 
 struct PoolSlot *allocObjectPoolNode(u32 size) {
     struct PoolBlock *blk;
