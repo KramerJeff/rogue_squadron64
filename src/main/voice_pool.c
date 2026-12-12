@@ -465,7 +465,7 @@ void shutdownSpeechStreams(void) {
 }
 
 
-s32 updateSpeechStreamCallback(s32 buffer1, s32 samples1, s32 buffer2, s32 samples2, s32 slot) {
+s32 updateSpeechStreamCallback(s32 buffer1 UNUSED, s32 samples1, s32 buffer2 UNUSED, s32 samples2, s32 slot) {
     s32 total;
     struct SpeechStream *stream;
 

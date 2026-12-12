@@ -162,7 +162,7 @@ struct DatItemHealthQuery {
 
 extern s32 gMissionDifficulty;
 
-s32 dealDamagetoDatItem(u8 *name, s32 damage) {
+s32 dealDamagetoDatItem(const char *name, s32 damage) {
     u8 *item;
     u8 *rec;
     s32 idx;
@@ -187,7 +187,7 @@ s32 dealDamagetoDatItem(u8 *name, s32 damage) {
             slotDispatcherIter(*(u16 *)(item + 6), 5, (UNIDENTIFIED_TYPE *)&dmg);
             npc = getNpcContextByIndex(*(u16 *)(item + 6));
             if (npc->object != 0) {
-                result = getNpcCurrentHealth((struct UnkNpcHealth *)getNpcContextByIndex(*(u16 *)(item + 6))->object);
+                result = getNpcCurrentHealth((struct ActorObject *)getNpcContextByIndex(*(u16 *)(item + 6))->object);
             } else {
                 query.unk0 = 0xFFFF;
                 query.unk2 = -1;
@@ -245,8 +245,6 @@ u32 setObjectiveBoolean(s32 booleanIndex, u8 booleanValue) {
 }
 
 void setObjectiveBooleans(u8 *indices, s8 value) {
-    u8 *unusedPtr;
-    u8 unusedValue;
 
     while (*indices != 0) {
         gObjectiveBooleans[*indices++ - 1] = value;
@@ -392,7 +390,7 @@ u8 addTimerHandleWrapper(void (*handle)(), f32 timerValue) {
 }
 
 
-void startCutsceneCamera(u8 *cameraItemName) {
-    gCutsceneCameraItemName = cameraItemName;
+void startCutsceneCamera(const char *cameraItemName) {
+    gCutsceneCameraItemName = (char *)cameraItemName;
     gMissionEventRequests |= 0x40;
 }

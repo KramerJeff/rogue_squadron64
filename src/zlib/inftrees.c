@@ -137,7 +137,7 @@ s32 huft_build(u32 *b, u32 n, u32 s, u32 *d, u32 *e, inflate_huft **t, u32 *m, z
   for (; k <= g; k++)
   {
     a = c[k];
-    while (--a != -1)
+    while (--a != (u32)-1)
     {
       /* here i is the Huffman code of length k bits for value *p */
       /* make tables up to required level */
@@ -338,7 +338,6 @@ s32 inflate_trees_free(inflate_huft *t, z_stream *z) {
 }
 
 void *falloc(void *q, u32 n, u32 s) {
-    s32 unused;
 
     *(s32*)q -= n + s - s;
     return fixed_mem + *(s32*)q;

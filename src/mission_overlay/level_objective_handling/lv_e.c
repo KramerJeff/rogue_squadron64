@@ -76,15 +76,12 @@ s32 lve_initializeObjectTracking(void) {
     return 0;
 }
 
-s32 lve_checkComplexObjectives(f32 dt) {
-    f32 temp_fs0;
-    f32 var_a1;
+s32 lve_checkComplexObjectives(f32 dt UNUSED) {
     s32 boolean1A;
     s32 boolean1;
     s32 boolean3;
     s32 clusterSeekersFound;
     s32 seerdonArrived;
-    u32 var_a0;
 
     if (getObjectiveCount(0x1F) >= 5) {
         requestMissionFailed();

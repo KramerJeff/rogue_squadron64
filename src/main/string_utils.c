@@ -1,4 +1,4 @@
-// The game's own C string helpers on u8 strings: rs_strcpy / rs_strncpy / rs_strcat / rs_strncat,
+// The game's own C string helpers, comparing bytes as unsigned: rs_strcpy / rs_strncpy / rs_strcat / rs_strncat,
 // rs_strcmp / rs_strncmp, the ASCII case-insensitive rs_strcasecmp / rs_strncasecmp / rs_tolower, and rs_memset.
 #include "common.h"
 
@@ -13,7 +13,7 @@ static __inline__ u8 lowerChar(u8 c) {
     return c;
 }
 
-s32 rs_strcasecmp(u8 *left, u8 *right) {
+s32 rs_strcasecmp(char *left, char *right) {
     s32 leftLen;
     s32 rightLen;
     s32 checkLen;
@@ -25,9 +25,9 @@ s32 rs_strcasecmp(u8 *left, u8 *right) {
     if (rightLen < leftLen) {
         rightLen = leftLen;
     }
-    tempLeft = left;
+    tempLeft = (u8 *)left;
     checkLen = rightLen;
-    tempRight = right;
+    tempRight = (u8 *)right;
     while (checkLen > 0) {
         if ((*tempLeft == 0) && (*tempRight == 0)) return 0;
         if (lowerChar(*tempLeft) > lowerChar(*tempRight)) return 1;
@@ -39,10 +39,10 @@ s32 rs_strcasecmp(u8 *left, u8 *right) {
     return 0;
 }
 
-u8 *rs_strcpy(u8 *dest, u8 *src) {
+char *rs_strcpy(char *dest, char *src) {
     u8 c;
-    u8 *s = src;
-    u8 *d = dest;
+    u8 *s = (u8 *)src;
+    u8 *d = (u8 *)dest;
 
     do {
         c = *s++;
@@ -51,10 +51,10 @@ u8 *rs_strcpy(u8 *dest, u8 *src) {
     return dest;
 }
 
-u8 *rs_strncpy(u8 *dest, u8 *src, s32 size) {
+char *rs_strncpy(char *dest, char *src, s32 size) {
     u8 c;
-    u8 *s = src;
-    u8 *d = dest;
+    u8 *s = (u8 *)src;
+    u8 *d = (u8 *)dest;
     u8 *out;
 
     while (size > 0) {
@@ -70,10 +70,10 @@ u8 *rs_strncpy(u8 *dest, u8 *src, s32 size) {
     return dest;
 }
 
-u8 *rs_strcat(u8 *dest, u8 *src) {
+char *rs_strcat(char *dest, char *src) {
     u8 c;
-    u8 *s = src;
-    u8 *d = dest;
+    u8 *s = (u8 *)src;
+    u8 *d = (u8 *)dest;
 
     while (*d != 0) {
         d++;
@@ -99,7 +99,7 @@ u8 *rs_strncat(u8 *dest, u8 *src, s32 size) {
     return dest;
 }
 
-s32 rs_strcmp(u8 *left, u8 *right) {
+s32 rs_strcmp(char *left, char *right) {
     s32 leftLen;
     s32 rightLen;
     s32 checkLen;
@@ -114,9 +114,9 @@ s32 rs_strcmp(u8 *left, u8 *right) {
         rightLen = leftLen;
     }
 
-    tempLeft = left;
+    tempLeft = (u8 *)left;
     checkLen = rightLen;
-    tempRight = right;
+    tempRight = (u8 *)right;
     while (checkLen > 0) {
         if ((*tempLeft == 0) && (*tempRight == 0)) break;
         leftChar = *tempLeft;
@@ -130,17 +130,14 @@ s32 rs_strcmp(u8 *left, u8 *right) {
     return 0;
 }
 
-s32 rs_strncmp(u8 *left, u8 *right, s32 count) {
-    u32 unused0;
+s32 rs_strncmp(char *left, char *right, s32 count) {
     u8 *tempLeft;
     u8 *tempRight;
     u32 leftChar;
     u32 rightChar;
-    u8 unused1;
-    u8 unused2;
 
-    tempLeft = left;
-    tempRight = right;
+    tempLeft = (u8 *)left;
+    tempRight = (u8 *)right;
     while (count > 0) {
         if ((*tempLeft == 0) && (*tempRight == 0)) return 0;
         leftChar = *tempLeft;
@@ -193,17 +190,16 @@ u8 rs_tolower(u8 c) {
     diff = c - 0x41;
     if (diff < 0x1A) {
         c = c + 0x20;
-    } else {
-        c = c;
     }
     return c;
 }
 
-void rs_memset(u8 *dest, u8 value, u32 size) {
+void rs_memset(void *dest, u8 value, u32 size) {
+    u8 *d = dest;
     u32 i;
 
     for (i = 0; i < size; i++) {
-        dest[i] = value;
+        d[i] = value;
     }
 }
 

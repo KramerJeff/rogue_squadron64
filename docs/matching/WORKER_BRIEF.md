@@ -116,6 +116,11 @@ The original game has bugs the compiled code shows: a variable read before it is
 read one entry past a table. A draft that "fixes" one never matches, so **write the C so it behaves like the
 target**, and mark it with `// original game bug, kept to match: <what>`.
 
+An unset local also gets `UB_INIT(0)` (`f32 total UB_INIT(0);`, from `include/common.h`): it is empty in the
+matching build and becomes `= 0` when `AVOID_UB` is defined (the clang audit and any port define it), so the ROM is
+unchanged and a port gets a defined value. Use `UB_INIT({0})` for a struct, and `#ifdef AVOID_UB` for anything that
+is not an initialiser. A parameter or local the target needs but never reads gets `UNUSED` after its name.
+
 - Only behaviour you can point to in the target assembly. Read the `.s` first and say which instructions show it.
 - Remove the fix instead of adding code: an unset local stays unset (`f32 total;`, not `= 0.0f`), a missing check
   stays missing, a value the target never stores is not stored.

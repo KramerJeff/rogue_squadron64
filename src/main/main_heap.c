@@ -89,7 +89,7 @@ u32 findLargestFreeHeapChunk(void) {
     heapIndex = 0;
     while ((heapIndex < 2) & (block != NULL)) {
         while (!(block->state & 8)) {
-            if ((block->state & 1) && (largest < block->size)) largest = block->size;
+            if ((block->state & 1) && ((u32)largest < block->size)) largest = block->size;
             block = (struct heapBlockHeader*)((u32)block + block->size + sizeof(struct heapBlockHeader));
         }
         block = gOverlayGapHeap;
@@ -272,7 +272,7 @@ inline void buildHeapFreeList(struct heapBlockHeader **listHead, u32 regionCount
 }
 
 void initMainHeap(u32 regionCount, struct HeapFixedRegion *regions, struct heapBlockHeader *start, struct heapBlockHeader *end) {
-    u32 pad[2]; // unused; the target frame has these 8 bytes
+    u32 pad[2] UNUSED; // unused; the target frame has these 8 bytes
 
     gMainHeapFixedRegions = regions;
     gMainHeapFixedRegionCount = regionCount;
@@ -311,7 +311,7 @@ static inline void releaseFixedBlock(struct heapBlockHeader *block, struct heapB
 
 void rebuildMainHeap(u32 regionCount, struct HeapFixedRegion *regions, struct heapBlockHeader *start, struct heapBlockHeader *end) {
     struct heapBlockHeader *block;
-    u32 pad[2]; // unused; the target frame has these 8 bytes
+    u32 pad[2] UNUSED; // unused; the target frame has these 8 bytes
 
     gMainHeapFixedRegions = regions;
     gMainHeapFixedRegionCount = regionCount;

@@ -10,11 +10,11 @@
 
 s32 gLvDShieldDownTriggered;
 
-const u8 lv_d_camera_01[] = {
+const char lv_d_camera_01[] = {
     "Camera_01"
 };
 
-const u8 lv_d_musicrng_levelsettings[] = {
+const char lv_d_musicrng_levelsettings[] = {
     "MUSICRNG_LevelSettings"
 };
 
@@ -34,7 +34,7 @@ s32 lvd_calculateFriendliesSaved(void) {
     return 0;
 }
 
-s32 lvd_checkComplexObjectives(f32 dt) {
+s32 lvd_checkComplexObjectives(f32 dt UNUSED) {
     if (getObjectiveCount(0x3C) > 0) {
         requestMissionComplete();
     }

@@ -260,7 +260,7 @@ struct UnkOrientState {
 f32 cosf(f32);
 
 
-void computeRandomizedOrientationFrame(void *actor, struct UnkOrientState *s, struct UnkNpcFrame *m, f32 dt) {
+void computeRandomizedOrientationFrame(void *actor UNUSED, struct UnkOrientState *s, struct UnkNpcFrame *m, f32 dt) {
     struct UnkVec4f q;
     struct UnkVec3f rot;
     struct UnkVec3f off;
@@ -491,7 +491,6 @@ struct UnkScriptCursor {
 };
 
 extern struct UnkScriptCursor gActorType4NameMsg;
-struct UnkEffectIntensity;
 
 
 static inline void applyRampCmd(struct UnkEffectActor *actor, struct UnkEffectCmd *cmd) {
@@ -582,7 +581,7 @@ s32 runActorEffectCommand(struct UnkEffectActor *actor, struct UnkEffectCmd *cmd
         case 0x20:
             actor->unk12C = cmd->p[0].i;
             actor->unk12D = cmd->p[1].i;
-            setEffectIntensity((struct UnkEffectIntensity *)actor, cmd->p[4].f);
+            setEffectIntensity((struct ActorObject *)actor, cmd->p[4].f);
             str = (u8 *)(cmd->p[2].i + (s32)cmd);
             if (*str == 0 || *str == '-') {
                 actor->unk128 = NULL;
@@ -836,7 +835,7 @@ s32 executeActorType1Effect(struct UnkType1Actor *actor, f32 dt) {
         s->unk00 = nx->unk1C;
         s->unk04 = s->node->unk20;
         s->unk08 = s->node->unk20 + s->unk00;
-        setupActorAnchorTransformType1(s, s->node->spline, &s->splinePos, (struct UnkAnchorTransform *)&s->rotX,
+        setupActorAnchorTransformType1(s, s->node->spline, &s->splinePos, &s->rotX,
                                        s->splineT);
         s->rotZ = saved;
         s->nextEventIdx = 0;
@@ -940,7 +939,6 @@ anim:
     if (s->tilt != 0.0f || s->tiltRate != 0.0f) {
         Vec3f w;
         Vec4f q;
-        f32 ang;
         f32 *ax;
         if (s->tiltRate > 0.0f) {
             s->tilt += s->tiltRate * dt;
@@ -1884,7 +1882,7 @@ struct UnkEffectGridOwner {
     struct UnkEffectGrid grid;
 };
 
-s32 pickObstacleAvoidanceDirection(struct UnkEffectGridOwner *owner, s32 dtUnused, f32 *outZ, f32 *outX) {
+s32 pickObstacleAvoidanceDirection(struct UnkEffectGridOwner *owner, s32 dtUnused UNUSED, f32 *outZ, f32 *outX) {
     f32 m0[3];
     f32 m1[3];
     f32 m2[3];
@@ -2151,7 +2149,7 @@ void executeActorType4Effect(struct UnkType1Actor *actor, f32 dt) {
         } else {
             s->avoidTime += dt;
             lvl = grid->cells[3][1] * (grid->scale / 255.0f);
-            if (dir == s->avoidDir) {
+            if (dir == (u32)s->avoidDir) {
                 s->avoidDirCount++;
                 s->avoidRecheckTimer -= dt;
                 if (s->avoidRecheckTimer <= 0.0f) {
@@ -2166,7 +2164,7 @@ void executeActorType4Effect(struct UnkType1Actor *actor, f32 dt) {
                 }
                 s->otherDirCount = 0;
                 s->lastDir = s->avoidDir;
-            } else if (dir == s->lastDir) {
+            } else if (dir == (u32)s->lastDir) {
                 s->otherDirCount++;
                 if (s->otherDirCount >= 20 || lvl < 1.0f) {
                     goto activate;
@@ -2527,8 +2525,8 @@ s32 initActorAsType1(struct UnkType1Actor *actor, struct UnkType1Src *node, f32 
     return 1;
 }
 
-u8 initActorAsType1WithAnchor(struct UnkType1Actor *actor, struct UnkType1Src *node, f32 speed, f32 startTime, f32 offsetDist,
-                               f32 offsetAngle, f32 splineArg) {
+u8 initActorAsType1WithAnchor(struct UnkType1Actor *actor, struct UnkType1Src *node, f32 speed, f32 startTime, f32 offsetDist UNUSED,
+                               f32 offsetAngle UNUSED, f32 splineArg) {
     struct UnkType1Anim *s = (struct UnkType1Anim *)&actor->sub;
 
     actor->moveType = 1;
@@ -2821,14 +2819,14 @@ u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *actor, f32 range, s32 damage
 
 struct UnkModelAnimation {
     void *anim;
-    u8 name[0x20];
+    char name[0x20];
 };
 
 extern struct UnkModelAnimation gModelAnimationCache[];
 
 void *load_asset(char *);
 
-extern u8 gModelAnimationCacheNames[];
+extern char gModelAnimationCacheNames[];
 
 void *load_model_animation(char *name) {
     s32 i;
@@ -2841,7 +2839,7 @@ void *load_model_animation(char *name) {
     freeSlot = -1;
     for (; i < 16; i++) {
         if (gModelAnimationCache[i].anim != NULL) {
-            if (rs_strcmp(gModelAnimationCache[i].name, (u8 *)name) == 0) {
+            if (rs_strcmp(gModelAnimationCache[i].name, (char *)name) == 0) {
                 return gModelAnimationCache[i].anim;
             }
         } else {
@@ -2852,7 +2850,7 @@ void *load_model_animation(char *name) {
         return NULL;
     }
     off = freeSlot * 0x24;
-    rs_strcpy(gModelAnimationCacheNames + off, (u8 *)name);
+    rs_strcpy(gModelAnimationCacheNames + off, (char *)name);
     p = load_asset(name);
     slot = (void **)(gModelAnimationCacheNames - 4 + off);
     *slot = p;

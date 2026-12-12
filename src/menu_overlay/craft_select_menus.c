@@ -170,7 +170,7 @@ struct BridgeDatItem {
 
 struct BridgeSceneEntry {
     char *name;                 /* 0x00 */
-    struct MeshListObj *mesh;   /* 0x04 */
+    struct MeshInstance *mesh; /* 0x04 */
     struct BridgeDatItem *dat;  /* 0x08 */
     struct BridgeVec3 pos;      /* 0x0C */
     void *unk18;                /* 0x18 */
@@ -324,7 +324,7 @@ void initLevelSelectScreen(s32 controllerIndex, s32 startLevelMask, s32 unlocked
     load_hmt_and_hob("frontend/bridge/bridge", NULL, 0, 0);
     for (i = 0; i < 4; i++) {
         scene = &gBridgeScenes[i];
-        scene->mesh = (struct MeshListObj *)instantiateHobObjectByName((u8 *)extractTextBeforeFmtChar(scene->name));
+        scene->mesh = instantiateHobObjectByName((char *)extractTextBeforeFmtChar(scene->name));
         setMat34Identity((void *) ((u8 *) scene->mesh + 0x28));
         setMeshInstanceFlags(scene->mesh, NULL, 0x14800000, 0);
         dat = getDatItemByName(bridgeDatFilePointer, scene->name + 1);
@@ -364,23 +364,24 @@ void initLevelSelectScreen(s32 controllerIndex, s32 startLevelMask, s32 unlocked
     initBridgeBlueLightHobs();
     bridgeLoadShipBlueprints(bridgeUiList);
     ((void (*)(u8)) initLevelArrowsAndMedals)(bridgeMenuDesiredLevel);
-    insertLookupEntry(bridgeUiList, (struct ui_element_mk2 *) bridgeLevelImage, 10);
-    insertLookupEntry(bridgeUiList, (struct ui_element_mk2 *) bridgeLevelImageGhost, 10);
-    setLookupEntryActive(bridgeUiList, (struct ui_element_mk2 *) bridgeLevelImage, 1);
-    setLookupEntryActive(bridgeUiList, (struct ui_element_mk2 *) bridgeLevelImageGhost, 1);
+    insertLookupEntry(bridgeUiList, bridgeLevelImage, 10);
+    insertLookupEntry(bridgeUiList, bridgeLevelImageGhost, 10);
+    setLookupEntryActive(bridgeUiList, bridgeLevelImage, 1);
+    setLookupEntryActive(bridgeUiList, bridgeLevelImageGhost, 1);
     layoutBridgeShipBlueprints(bridgeUiList, bridgeMenuDesiredLevel);
     initBackdropDecodeWorker(5);
     bridgeTransitionState = 0;
     bridgeMenuState = 0;
 }
 
+#define BRIDGE_NODE(obj) (((struct MeshListObj *)(obj))->node)
 #define BRIDGE_LIST_PUSH(obj)                                       \
     do {                                                            \
-        if (((obj)->node.next = gBridgeRenderCtx.head) != NULL) {   \
-            (obj)->node.next->prev = &(obj)->node;                  \
+        if ((BRIDGE_NODE(obj).next = gBridgeRenderCtx.head) != NULL) { \
+            BRIDGE_NODE(obj).next->prev = &BRIDGE_NODE(obj);         \
         }                                                           \
-        (obj)->node.prev = NULL;                                    \
-        gBridgeRenderCtx.head = &(obj)->node;                       \
+        BRIDGE_NODE(obj).prev = NULL;                               \
+        gBridgeRenderCtx.head = &BRIDGE_NODE(obj);                  \
     } while (0)
 
 s32 tickLevelSelectScreen(void) {
@@ -915,7 +916,7 @@ void updateBridgeHologram(f32 dt) {
             bridgeShipBlueprints[i].height_scale = h * bridgeShipBlueprintHeightScales[i];
             bridgeShipBlueprints[i].xpos = bridgeShipBlueprintBasePositions[i].x - (bridgeShipBlueprints[i].width_scale * 64.0f - 64.0f) * 0.5f;
             bridgeShipBlueprints[i].ypos = bridgeShipBlueprintBasePositions[i].y - (bridgeShipBlueprints[i].height_scale * 64.0f - 64.0f) * 0.5f;
-            setLookupEntryActive(bridgeUiList, (struct ui_element_mk2 *) &bridgeShipBlueprints[i], wave != 0.0f);
+            setLookupEntryActive(bridgeUiList, &bridgeShipBlueprints[i], wave != 0.0f);
         }
     }
     a = 1.0f - (bridgeLevelImageFade - 0.09f) * 1.4084506f;
@@ -962,7 +963,7 @@ void initBridgeBlueLightHobs(void) {
         hob->mini_meshdef1.some_float = 0.0f;
         hob->mini_meshdef1.unk10 = 0;
         hob->mini_meshdef1.vertex_counts[1] = 0;
-        hob->mini_meshdef1.vertex_pointers[0] = hob->vertices;
+        hob->mini_meshdef1.vertex_pointers[0] = (struct vertex *)hob->vertices;
         hob->mini_meshdef1.vertex_pointers[1] = NULL;
         resetMeshFrameStamp(&hob->mini_meshdef1);
         hob->facegroup.face_offset = (struct face *) &hob->face;
@@ -1019,7 +1020,7 @@ void initBridgeBlueLightHobs(void) {
                 hob->face.vertex_colors[2].a = 0x9B;
             }
         }
-        verts = hob->mini_meshdef1.vertex_pointers[0];
+        verts = (Vec3f *)hob->mini_meshdef1.vertex_pointers[0];
         verts[0][0] = 1.0f;
         verts[0][1] = -2.0f;
         verts[0][2] = 0;
@@ -1056,7 +1057,7 @@ void bridgeLoadShipBlueprints(struct UiLookupTable *uiList) {
         texture = &image->ent;
         full_header_image_offset_convert(texture, (u32)texture);
         material.material_type = 1;
-        rs_strcpy(material.material_name, (u8 *) texture->texture_name_offset);
+        rs_strcpy(material.material_name, (char *) texture->texture_name_offset);
         texture->flags_type = 0x2004;
         bridgeShipBlueprintTextureIds[i] = registerHmtTextureInTable(&material, texture, 1U);
         rs_memset(&bridgeShipBlueprints[i], 0U, 0x30U);

@@ -190,9 +190,9 @@ void playerTieInterceptorFireBlaster(TieFire *state, u32 side) {
     p = &gPlayers[state->playerIndex].inner;
     /* matching trick: the call is written out in both arms so the string address goes straight into a1 */
     if (gun & 2) {
-        computeAttachPointTransform((void *)p->object, (u8 *)"c_d", gun & 1, m[0], NULL, 0);
+        computeAttachPointTransform((void *)p->object, "c_d", gun & 1, m[0], NULL, 0);
     } else {
-        computeAttachPointTransform((void *)p->object, (u8 *)"a_b", gun & 1, m[0], NULL, 0);
+        computeAttachPointTransform((void *)p->object, "a_b", gun & 1, m[0], NULL, 0);
     }
     if (gSceneViewSlots[state->playerIndex].camera->viewMode == 3) {
         accumulateVectorInObjectFrame(m[0], &gTieInterceptorCockpitBlasterOffsets[(gun & 3) * 3], p);
@@ -315,8 +315,8 @@ s32 playerTieInterceptorUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
         p->craftShadow = allocateCraftShadow(0.125f, 0.125f, 7);
         emitterArgs[0] = self->slot;
         emitterArgs[1] = p->craftType;
-        spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
+        spawnNpcOfType(attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
+        spawnNpcOfType(attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[state[0]].inner;
@@ -338,7 +338,7 @@ s32 playerTieInterceptorUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
         return 1;
     case 3:
         playerTieInterceptorUpdateFlight((TieState *)state, *(f32 *)msgData);
-        playerTieInterceptorUpdateWeapons(state, *msgData);
+        playerTieInterceptorUpdateWeapons((TieFire *)state, *msgData);
         return 1;
     case 5:
         handlePlayerCraftHit(&gPlayers[state[0]].inner, msgData);
@@ -356,7 +356,7 @@ s32 playerTieInterceptorUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
                     updateCraftShadow(((struct NpcRenderMsg *)msgData)->path, ((struct NpcRenderMsg *)msgData)->ctx, (struct BankingBasis *)&p->frame, p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, msgData, p->frame.f);
+            updatePlayerHudFrame(0, (struct HudCam **)msgData, p->frame.f);
         }
         return 1;
     }

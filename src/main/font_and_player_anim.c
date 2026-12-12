@@ -45,7 +45,7 @@ static inline void buildCharLookupTable(u8 fontId) {
             glyph = 0;
         } else {
             for (i = 0; i < font->symbolCount; i++) {
-                if (font->symbolList[i] == c) {
+                if ((u32)font->symbolList[i] == c) {
                     glyph = i;
                     break;
                 }
@@ -212,7 +212,7 @@ void loadFont(u32 uiList, u16 fontId, u16 slotCount, u16 maxGlyphs) {
     }
     for (i = 0; i < slotCount; i++) {
         elem = font->slots[i];
-        rs_memset((u8 *)elem, 0, sizeof(struct ui_element));
+        rs_memset(elem, 0, sizeof(struct ui_element));
         elem->tileRows = 1;
         elem->texture_count = 1;
         elem->width_scale = 1.0f;
@@ -244,7 +244,7 @@ void loadFontIcons(u8 alphaOnly) {
     struct partial_image_header *image;
 
     mat = gFontGlyphMaterialTemplate;
-    rs_memset((u8 *)&tex, 0U, 0x34U);
+    rs_memset(&tex, 0U, 0x34U);
     tex.texture_name_offset = strFontGlyphTexName;
     tex.one = 1;
     for (i = 0; i < 6; i++) {
@@ -344,7 +344,7 @@ f32 scaleFontTextAboutCenter(u16 fontId, u16 slot, f32 scale) {
     s16 i;
     s16 maxX;
     s16 minX;
-    f32 midx;
+    f32 midx UNUSED;
     f32 midy;
     f32 shrink;
     struct Font *font;
@@ -363,8 +363,8 @@ f32 scaleFontTextAboutCenter(u16 fontId, u16 slot, f32 scale) {
             minX = elem->xy_offset_pointer[i].x;
         }
     }
-    midx = (maxX - minX) * 0.5f;
     shrink = 1.0f - scale;
+    midx = (maxX - minX) * 0.5f;
     midy = shrink * (f32)((elem->xy_offset_pointer[elem->texture_count - 1].y + (u16)font->textureHeight) - elem->xy_offset_pointer[0].y);
     elem->width_scale = scale;
     elem->height_scale = scale;
@@ -392,7 +392,7 @@ static inline s32 glyphAdvance(struct Font *font, s32 x, u8 c) {
     return x + w;
 }
 
-void layoutFontText(u16 fontId, struct ui_element_mk2 *elem, u16 maxGlyphs, char *text, s16 elemX, s16 elemY) {
+void layoutFontText(u16 fontId, struct ui_element_mk2 *elem, u16 maxGlyphs UNUSED, char *text, s16 elemX, s16 elemY) {
     struct Font *font;
     struct xy_offset *pos;
     u32 count;
@@ -490,9 +490,9 @@ end:
     elem->xpos = elemX;
     elem->ypos = elemY;
     if (gTextLayoutFlags & 0x12) {
-        for (i = 0; i < count; i = j) {
-            for (j = i; j < count;) {
-                if (j++ < count - 1 && posBase[j].x <= posBase[j - 1].x) {
+        for (i = 0; (u32)i < count; i = j) {
+            for (j = i; (u32)j < count;) {
+                if ((u32)j++ < count - 1 && posBase[j].x <= posBase[j - 1].x) {
                     break;
                 }
             }
@@ -638,7 +638,7 @@ struct AnimChannelFull *createTypewriterText(u16 fontId, s8 glyphsPerSecond, u16
 
     font = gFonts[fontId];
     tw = rs_malloc(sizeof(struct AnimChannelFull), 0);
-    rs_memset((u8 *)tw, 0, sizeof(struct AnimChannelFull));
+    rs_memset(tw, 0, sizeof(struct AnimChannelFull));
     tw->fontId = fontId;
     tw->slot = slot;
     tw->x = x;
@@ -658,9 +658,9 @@ struct AnimChannelFull *createTypewriterText(u16 fontId, s8 glyphsPerSecond, u16
         tw->elem.flags |= 1;
     }
     if (font->uiList != NULL) {
-        insertLookupEntry(font->uiList, (struct ui_element_mk2 *)tw, 10);
+        insertLookupEntry(font->uiList, tw, 10);
         insertLookupEntry(font->uiList, tw->cursor, 10);
-        setLookupEntryActive(font->uiList, (struct ui_element_mk2 *)tw, 0);
+        setLookupEntryActive(font->uiList, tw, 0);
         setLookupEntryActive(font->uiList, tw->cursor, 0);
     }
     setPlayerSlotAnimationFlagInline(tw->fontId, strEmptyText, tw->slot, tw->x, tw->y);
@@ -732,7 +732,7 @@ u8 updateTypewriterText(struct AnimChannelFull *tw, f32 dt) {
                 if (tw->uiList != NULL) {
                     setLookupEntryActive(tw->uiList, gFonts[tw->fontId]->slots[tw->slot], 0);
                     setLookupEntryActive(tw->uiList, cursor, 0);
-                    setLookupEntryActive(tw->uiList, (struct ui_element_mk2 *)tw, 0);
+                    setLookupEntryActive(tw->uiList, tw, 0);
                 }
                 return 5;
             }
@@ -808,7 +808,7 @@ u8 updateTypewriterText(struct AnimChannelFull *tw, f32 dt) {
     cursor->rgba.a = alpha;
     if (tw->uiList != NULL) {
         setLookupEntryActive(tw->uiList, cursor, cursor->rgba.a != 0);
-        setLookupEntryActive(tw->uiList, (struct ui_element_mk2 *)tw, e->texture_count != 0);
+        setLookupEntryActive(tw->uiList, tw, e->texture_count != 0);
         setLookupEntryActive(tw->uiList, src, tw->revealed != 0);
     }
     if (tw->scrolling == 0 && tw->revealed == tw->glyphCount) {
@@ -852,7 +852,7 @@ struct ui_element_mk2 *createBlankGlyphElement(s16 width, s16 height) {
     mat = gBlankGlyphMaterialTemplate;
     tex = gBlankGlyphTextureTemplate;
     elem = rs_malloc(sizeof(struct ui_element_mk2), 0U);
-    rs_memset((u8 *)elem, 0U, sizeof(struct ui_element_mk2));
+    rs_memset(elem, 0U, sizeof(struct ui_element_mk2));
     tex.width = width;
     tex.height = height;
     tex.pixel_offsets[0] = rs_malloc(width * height, 0U);
@@ -932,7 +932,7 @@ void clearFontGlyphTables(u16 fontId) {
     font->usedSlotMask = 0;
 }
 
-char *getFontCharToGlyph(u8 fontId) {
+u8 *getFontCharToGlyph(u8 fontId) {
     return gFonts[fontId]->charToGlyph;
 }
 
@@ -1069,7 +1069,6 @@ u8 isTypewriterIdle(struct UnkInitOnceStruct *tw) {
 }
 
 u16 getGlyphTextureIdS(u16 fontId, u8 c) {
-    s32 unused;
     u16 i;
     struct Font *font;
 
@@ -1096,7 +1095,6 @@ u16 getGlyphTextureIdA(u16 fontId, s32 charCode) {
 }
 
 s16 getGlyphWidth(u16 fontId, u8 c) {
-    s32 unused;
     u16 i;
     struct Font *font;
 

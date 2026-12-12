@@ -75,13 +75,13 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
 
         tmpIdx = 0;
         *(HmNode **)(d + 4) = findMeshInstanceNodeByName((struct UnkHmtOwner *)getNpcContextByIndex(*(u16 *)arg)->mesh,
-                                                      (u8 *)*(s32 *)(arg + 4), 0);
+                                                      (char *)*(s32 *)(arg + 4), 0);
         *(u16 *)d = createNpcReference(npc->slot, *(u16 *)arg);
         node = *(HmNode **)(d + 4);
         parent = node->parent;
         tmpMtx = u.tmp;
         if (parent == NULL) {
-            zmemcpy(restMtx, (u8 *)node->m, 0x30);
+            zmemcpy(restMtx, node->m, 0x30);
         } else {
             src = node->m;
             node = parent;
@@ -192,7 +192,7 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
         groundY = sampleTerrainHeightAtWorldXz(HF(0x8) + HF(0x74), HF(0x10) + HF(0x7C), D_main_bss_80138058, u.c3.buf);
         zero = 0.0f;
         if (groundY < HF(0xC) + HF(0x78) + zero) {
-            speed = vec3NormalizeInto(&dir, d + 0x2C);
+            speed = vec3NormalizeInto((f32 *)&dir, (f32 *)(d + 0x2C));
             dot = dir.x * u.c3.buf[3] + dir.y * u.c3.buf[4] + dir.z * u.c3.buf[5];
             twiceDot = dot + dot;
             if (zero < twiceDot) {
@@ -238,11 +238,11 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
         HF(0xC) += HF(0x30) * dt;
         HF(0x10) += HF(0x34) * dt;
         HF(0x30) += HF(0x38) * dt;
-        quatFromAxisAngle(u.c3.q, d + 0x80, HF(0x8C) * dt);
+        quatFromAxisAngle(u.c3.q, (f32 *)(d + 0x80), HF(0x8C) * dt);
         dir = *(HmV3 *)(d + 0x14);
-        rotateVec3ByQuat(u.c3.q, &dir, d + 0x14);
+        rotateVec3ByQuat(u.c3.q, (f32 *)&dir, (f32 *)(d + 0x14));
         dir = *(HmV3 *)(d + 0x20);
-        rotateVec3ByQuat(u.c3.q, &dir, d + 0x20);
+        rotateVec3ByQuat(u.c3.q, (f32 *)&dir, (f32 *)(d + 0x20));
         orthonormalizeFrame((f32 (*)[3])(d + 8));
         break;
     }
@@ -250,7 +250,7 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
         HmNode *mesh = *(HmNode **)(d + 4);
 
         buildMat34FromFrame((f32 (*)[3])worldMtx, (f32 (*)[3])(d + 8), 1.0f);
-        translateMat34(worldMtx, HF(0x74), HF(0x78), HF(0x7C));
+        translateMat34((f32 (*)[3])worldMtx, HF(0x74), HF(0x78), HF(0x7C));
         mat3x4Multiply((f32 (*)[3])worldMtx, (f32 (*)[3])(d + 0x44), (f32 (*)[3])mesh->m);
         if (arg != NULL) {
             u.ce.p[0] = HF(0x8) + HF(0x74);
@@ -285,7 +285,7 @@ void concatChildTransformAlongChain(struct UnkChainNode *node, f32 *out) {
     f32 *prev;
 
     if (node->next == NULL) {
-        zmemcpy((u8 *)out, (u8 *)node->mtx, 0x30);
+        zmemcpy(out, node->mtx, 0x30);
         return;
     }
     src = node->mtx;

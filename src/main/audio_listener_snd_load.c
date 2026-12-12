@@ -194,7 +194,7 @@ void initAudioListenerFromCamera(void) {
     gAudioListenerUp[0] = -camera->unk2C;
     gAudioListenerUp[1] = -camera->unk38;
     gAudioListenerUp[2] = -camera->unk44;
-    sndAddListener(gAudioListener, gAudioListenerPos, gAudioListenerHeading, gAudioListenerHeading, gAudioListenerUp, 2.0f, 2.0f, 50.0f, 0, 0x7F);
+    sndAddListener((struct SndListener *)gAudioListener, gAudioListenerPos, gAudioListenerHeading, gAudioListenerHeading, gAudioListenerUp, 2.0f, 2.0f, 50.0f, 0, 0x7F);
 }
 
 s32 loadSongFileById(OSId workerId, s32 songId) {
@@ -217,8 +217,8 @@ s32 loadSongFileById(OSId workerId, s32 songId) {
     i = 0;
     do {
         if (gLoadedSongFiles[i].songId == -1) {
-            for (j = 0; songAssetNames[j].songId != -1; j++) {
-                if (songAssetNames[j].songId == songId) {
+            for (j = 0; songAssetNames[j].songId != (u32)-1; j++) {
+                if (songAssetNames[j].songId == (u32)songId) {
                     sprintf(path, "sound/%s_SNG", songAssetNames[j].songName);
                     size = get_asset_size_extra(gDataManifestSlot, path);
                     gLoadedSongFiles[i].file = rs_malloc(size, 0);
@@ -273,12 +273,12 @@ void updateAudioListenerVelocity(f32 frameTime) {
     gAudioListenerUp[0] = -camera->unk2C;
     gAudioListenerUp[1] = -camera->unk38;
     gAudioListenerUp[2] = -camera->unk44;
-    sndUpdateListener(gAudioListener, gAudioListenerPos, gAudioListenerVelocity, gAudioListenerHeading, gAudioListenerUp, 0x7F);
+    sndUpdateListener((struct SndListener *)gAudioListener, gAudioListenerPos, gAudioListenerVelocity, gAudioListenerHeading, gAudioListenerUp, 0x7F);
 }
 
 
 void teardownAudioListenerNode(void) {
-    sndRemoveListener(gAudioListener);
+    sndRemoveListener((struct SndListener *)gAudioListener);
 }
 
 void silenceAndFreeSndData(void) {

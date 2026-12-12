@@ -14,7 +14,7 @@
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-f32 calculateDatItemDistanceToPlayer(u8 *name) {
+f32 calculateDatItemDistanceToPlayer(const char *name) {
     f32 d[3];
     f32 *itemPos;
     f32 *playerPos;
@@ -56,7 +56,7 @@ struct UnkSpawnEffectEvent {
     u8 pad19[7];
 };
 
-void rampNamedDatItemPathSpeed(u8 *name, f32 speed, s32 relative, f32 rampTime) {
+void rampNamedDatItemPathSpeed(const char *name, f32 speed, s32 relative, f32 rampTime) {
     struct UnkSpawnEffectEvent event;
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)name);
 
@@ -109,7 +109,7 @@ u8 initActorTowardNamedDatItem(char *actorName, char *nodeName) {
 }
 
 
-s32 initAnchoredActorTowardNamedDatItem(u8 *actorName, u8 *nodeName) {
+s32 initAnchoredActorTowardNamedDatItem(char *actorName, char *nodeName) {
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)actorName);
     void *target;
     struct UnkTowardActor *actor;
@@ -145,7 +145,7 @@ struct UnkHealthQuery {
 
 extern s32 gMissionDifficulty;
 
-s32 getDatItemHealth(u8 *name) {
+s32 getDatItemHealth(char *name) {
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)name);
     void *npc;
     struct UnkHealthQuery query;
@@ -170,7 +170,7 @@ s32 getDatItemHealth(u8 *name) {
 }
 
 
-f32 getDatItemHealthPercentage(u8 *name) {
+f32 getDatItemHealthPercentage(char *name) {
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)name);
     void *npc;
 
@@ -221,12 +221,12 @@ void fadeOutSpeechForDatItem(void) {
     fadeOutSpeechAndLockQueue();
 }
 
-void playStageMusicForNamedDatItem(u8 *name, s32 arg) {
+void playStageMusicForNamedDatItem(const char *name, s32 arg) {
     triggerStageMusicForNamedDatItem((char *)name, arg);
 }
 
-void switchStageMusicForDatItem(u8 *name, s32 arg) {
-    switchStageMusicForNamedDatItem(name, arg);
+void switchStageMusicForDatItem(const char *name, s32 arg) {
+    switchStageMusicForNamedDatItem((u8 *)name, arg);
 }
 
 void triggerSoundCueByType(s32 cue) {

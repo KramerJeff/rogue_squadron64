@@ -129,7 +129,7 @@ s32 particleEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgData)
     case 1:
         s = rs_malloc(0x164, 0);
         self->ctx = s;
-        zmemcpy((u8 *)s, msgData, 0x80);
+        zmemcpy(s, msgData, 0x80);
         s->particleHead = 0xFFFF;
         s->followRef = 0xFFFF;
         s->spawnAccum.bits = 0;
@@ -291,9 +291,9 @@ u16 spawnEmitterParticle(u8 *emitter, f32 *velOffset, void *listHead, f32 *baseP
         }
         *(u16 *)(s + 0x20) = *(u16 *)(emitter + 0x7C);
         if (*(f32 *)(emitter + 0x38) != 0.0f) {
-            vec3Cross(axis, emitter + 0x20, emitter + 0x2C);
+            vec3Cross(axis, (f32 *)(emitter + 0x20), (f32 *)(emitter + 0x2C));
             quatFromAxisAngleSafe(quatA, axis, (f32)(s16)((s16)rand() % 360));
-            rotateVec3ByQuat(quatA, emitter + 0x20, axis);
+            rotateVec3ByQuat(quatA, (f32 *)(emitter + 0x20), axis);
             ri = (s16)rand() % 100;
             ft = *(f32 *)(emitter + 0x38);
             ft *= (f32)ri;
@@ -307,24 +307,24 @@ u16 spawnEmitterParticle(u8 *emitter, f32 *velOffset, void *listHead, f32 *baseP
             *(SfV3 *)(s + 4) = *(SfV3 *)basePos;
         }
         if (*(s16 *)(emitter + 0x3C) != 0) {
-            quatFromAxisAngle(quatA, emitter + 0x20, (f32)((s16)((rand() & 0xFFFF) % (s16)*(u16 *)(emitter + 0x3C)) - (s16)*(u16 *)(emitter + 0x3C) / 2));
+            quatFromAxisAngle(quatA, (f32 *)(emitter + 0x20), (f32)((s16)((rand() & 0xFFFF) % (s16)*(u16 *)(emitter + 0x3C)) - (s16)*(u16 *)(emitter + 0x3C) / 2));
         } else {
             quatFromCardinalAxis(quatA, 0, 0);
         }
         if (*(s16 *)(emitter + 0x3E) != 0) {
-            quatFromAxisAngle(quatB, emitter + 0x2C, (f32)((s16)((rand() & 0xFFFF) % (s16)*(u16 *)(emitter + 0x3E)) - (s16)*(u16 *)(emitter + 0x3E) / 2));
+            quatFromAxisAngle(quatB, (f32 *)(emitter + 0x2C), (f32)((s16)((rand() & 0xFFFF) % (s16)*(u16 *)(emitter + 0x3E)) - (s16)*(u16 *)(emitter + 0x3E) / 2));
         } else {
             quatFromCardinalAxis(quatB, 0, 0);
         }
         quatMultiply(quatA, quatB, rot);
         if (*(f32 *)(emitter + 0x1C) != 0.0f) {
             speedScale = ((*(f32 *)(emitter + 0x1C) * (f32)(s16)((s16)rand() % 100)) / 100.0f + 1.0f) - *(f32 *)(emitter + 0x1C) * 0.5f;
-            rotateVec3ByQuat(rot, emitter + 0x10, axis);
+            rotateVec3ByQuat(rot, (f32 *)(emitter + 0x10), axis);
             *(f32 *)(s + 0x10) = axis[0] * speedScale;
             *(f32 *)(s + 0x14) = axis[1] * speedScale;
             *(f32 *)(s + 0x18) = axis[2] * speedScale;
         } else {
-            rotateVec3ByQuat(rot, emitter + 0x10, (f32 *)(s + 0x10));
+            rotateVec3ByQuat(rot, (f32 *)(emitter + 0x10), (f32 *)(s + 0x10));
         }
         /* Only the x term is NULL-checked, as in the target. The only caller (particleEmitterNpcHandler)
          * passes s->inheritVel (an f32[3]), so velOffset is never NULL. */
@@ -723,7 +723,7 @@ void freeParticlePool(void) {
     rs_free(gParticlePalette);
 }
 
-void initEmitterTemplate(NpcCtxInit *self, u8 *tf, s32 unused) {
+void initEmitterTemplate(NpcCtxInit *self, u8 *tf, s32 unused UNUSED) {
     /* Matching artifact: the constants need named locals, loaded together before the stores. */
     f32 c10;
     f32 c2;

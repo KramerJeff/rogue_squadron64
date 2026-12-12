@@ -14,7 +14,7 @@ s32 gLvIMissionFailed;
 s32 gLvIRogueTenCallDone;
 s32 gLvIMissionWon;
 
-s32 lvi_checkComplexObjectives(f32 dt) {
+s32 lvi_checkComplexObjectives(f32 dt UNUSED) {
     s32 boolean7;
 
     if ((getDatItemHealth("reb_generator") < 0x41) && (gLvIMissionFailed == 0)) {
@@ -101,7 +101,7 @@ void lvi_scheduleRogueTenDownCutscene(void) {
     playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 1);
 }
 
-const u8 lv_i_camera_on_rogue[24] = {
+const char lv_i_camera_on_rogue[24] = {
     "Camera_on_Rogue\0\x8c\xc6\0 \x8c\xe7\0$"
 };
 

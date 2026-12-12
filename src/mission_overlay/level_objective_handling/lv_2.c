@@ -41,11 +41,11 @@ s32 lv2_initializeObjectTracking(void) {
 
 // This is here to force a specific string ordering, if matching isn't a concern
 // replace the variable reference with raw copies of this string
-const u8 string0_lv_2[] = {
+const char string0_lv_2[] = {
     "MUSICRNG_LevelSettings"
 };
 
-s32 lv2_checkComplexObjectives(f32 dt) {
+s32 lv2_checkComplexObjectives(f32 dt UNUSED) {
     s32 bool01;
     s32 bool01c;
     s32 bool04;
@@ -157,7 +157,7 @@ s32 lv2_checkComplexObjectives(f32 dt) {
             gLv2Site1CameraCutDone = bool01b;
             startCutsceneCamera("Camera_01");
             activateObjectiveCompleteFlag(2);
-            setObjectiveBooleans(&gLv2NonnahAttackBooleans, 0);
+            setObjectiveBooleans(gLv2NonnahAttackBooleans, 0);
             playStageMusicForNamedDatItem(string0_lv_2, 0);
         }
     }
@@ -168,7 +168,7 @@ s32 lv2_checkComplexObjectives(f32 dt) {
             gLv2Site2CameraCutDone = bool02b;
             startCutsceneCamera("Camera_02");
             activateObjectiveCompleteFlag(2);
-            setObjectiveBooleans(&gLv2NonnahAttackBooleans, 0);
+            setObjectiveBooleans(gLv2NonnahAttackBooleans, 0);
             playStageMusicForNamedDatItem(string0_lv_2, 0);
         }
     }
@@ -179,7 +179,7 @@ s32 lv2_checkComplexObjectives(f32 dt) {
             gLv2Site3CameraCutDone = bool03b;
             startCutsceneCamera("Camera_03");
             activateObjectiveCompleteFlag(2);
-            setObjectiveBooleans(&gLv2NonnahAttackBooleans, 0);
+            setObjectiveBooleans(gLv2NonnahAttackBooleans, 0);
             playStageMusicForNamedDatItem(string0_lv_2, 0);
         }
     }
@@ -338,7 +338,7 @@ void lv2_queueInboundFightersCamera06(void) {
 // 15 bytes of padding that shoves everything out of place
 // So instead we have to pull some shenanigans to make things play nice
 // If matching isn't a concern, see the comment in `lv2_showInboundFightersCamera06`
-const u8 padded_string_lv_2[12] = {
+const char padded_string_lv_2[12] = {
     "Camera_06\x00\x00\x24"
 };
 

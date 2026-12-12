@@ -60,31 +60,31 @@ s32 lvc_checkComplexObjectives(f32 dt) {
     return 0;
 }
 
-const u8 lv_c_city_cam_01[] = {
+const char lv_c_city_cam_01[] = {
     "City_Cam_01"
 };
 
-const u8 lv_c_musicrng_levelsettings[] = {
+const char lv_c_musicrng_levelsettings[] = {
     "MUSICRNG_LevelSettings"
 };
 
-const u8 lv_c_camera_at_st[] = {
+const char lv_c_camera_at_st[] = {
     "Camera_AT_ST"
 };
 
-const u8 lv_c_city_cam_02[] = {
+const char lv_c_city_cam_02[] = {
     "City_Cam_02"
 };
 
-const u8 lv_c_train_engine[] = {
+const char lv_c_train_engine[] = {
     "Train_Engine"
 };
 
-const u8 lv_c_train_cargo_02[] = {
+const char lv_c_train_cargo_02[] = {
     "Train_Cargo_02"
 };
 
-const u8 lv_c_train_cargo_01[] = {
+const char lv_c_train_cargo_01[] = {
     "Train_Cargo_01"
 };
 

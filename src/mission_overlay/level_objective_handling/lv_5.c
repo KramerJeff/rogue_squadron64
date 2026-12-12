@@ -104,7 +104,7 @@ s32 lv5_calculateFriendliesSaved(void) {
     return 0;
 }
 
-s32 lv5_checkComplexObjectives(f32 dt) {
+s32 lv5_checkComplexObjectives(f32 dt UNUSED) {
     if ((getObjectiveCount(2) >= 4) && (gLv5MissionFailed == 0)) {
         gLv5MissionFailed = 1;
         requestMissionFailed();

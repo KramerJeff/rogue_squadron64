@@ -89,7 +89,7 @@ s32 load_dat_file_assets(void) {
     lightColor = NULL;
     rs_memset(gTurretFireEnabled, 1, 6);
     rs_memset(gDatSubtypeAssetsLoaded, 0, 0x53);
-    rs_memset((u8 *)gGroundTroopAnimSlots, 0xFF, 0x10);
+    rs_memset(gGroundTroopAnimSlots, 0xFF, 0x10);
     name = NULL;
     for (i = 0; i < ((struct LdDatList *)gLevelDat.file)->count; i++) {
         if (((struct LdDatList *)gLevelDat.file)->items[i]->header.expansionPakOnly == 0 || gGameSettings.expansionPakPresent != 0) {
@@ -388,6 +388,8 @@ s32 load_dat_file_assets(void) {
         case LEVEL_THYFERRA:
             load_hmt_and_hob("gnrc_stuff/lamps", lightColor, 1, 0x10000);
             break;
+        default:
+            break;
     }
     name = NULL; // needed to match: keeps name live past lightColor, so CSE ties the loop-entry zero to name
     if (gShieldAssetsLoaded != 0 || gCurrentLevel == LEVEL_CALAMARI) {
@@ -456,7 +458,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
 
     switch (*(u16 *)item) {
     case 20:
-        slot = spawnNpcOfType((npc_update)updateDestructionDebrisNpc, item, (((3 - *(u16 *)(item + 0x8A)) << 6) | 1) & 0xFFC1, 0x28);
+        slot = spawnNpcOfType(updateDestructionDebrisNpc, item, (((3 - *(u16 *)(item + 0x8A)) << 6) | 1) & 0xFFC1, 0x28);
         break;
     case 12: case 18: case 19: case 41: case 67:
         slot = spawnNpcOfType((npc_update)npcTieVariantUpdate, item, 2, 0x55);
@@ -465,7 +467,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(npcTurretUpdate, item, 2, 0x50);
         break;
     case 14:
-        slot = spawnNpcOfType((npc_update)npcProbeDroid, item, 4, 0x55);
+        slot = spawnNpcOfType(npcProbeDroid, item, 4, 0x55);
         break;
     case 15:
         slot = spawnNpcOfType(npcAtAtUpdate, item, 2, 0x55);
@@ -510,7 +512,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         slot = spawnNpcOfType(npcShieldUpdate, item, 4, 0x64);
         break;
     case 51: case 54: case 68: case 75: case 79:
-        slot = spawnNpcOfType((npc_update)npcStaticStructureUpdate, item, 1, 0x28);
+        slot = spawnNpcOfType(npcStaticStructureUpdate, item, 1, 0x28);
         break;
     case 62:
         slot = spawnNpcOfType(npcWaterCraftUpdate, item, 4, 0x55);
@@ -532,7 +534,7 @@ u16 setupNpcUpdateFunctions(u8 *item) {
         break;
     case 81: case 82:
     default:
-        slot = spawnNpcOfType((npc_update)npcStaticPropUpdate, item, 1, 0x28);
+        slot = spawnNpcOfType(npcStaticPropUpdate, item, 1, 0x28);
         break;
     }
     id = slot;
@@ -544,7 +546,8 @@ u16 setupNpcUpdateFunctions(u8 *item) {
     return id;
 }
 
-u16 spawnDatStructureNpcByType(u8 *item) {
+u16 spawnDatStructureNpcByType(void *datItem) {
+    u8 *item = datItem;
     u16 slot;
     u16 id;
     f32 dt;
@@ -586,7 +589,7 @@ u16 spawnDatStructureNpcByType(u8 *item) {
     return id;
 }
 
-s32 getDatItemSpawnMode(u8 *item, s32 difficulty) {
+s32 getDatItemSpawnMode(u8 *item, s32 difficulty UNUSED) {
     if (gGameSettings.expansionPakPresent == 0 && item[3] != 0) {
         return 0;
     }
@@ -700,7 +703,8 @@ typedef struct {
     u8 value;
 } DatTriggerEffect;
 
-void applyDatObjectiveTriggerEffect(u8 *item, u8 which) {
+void applyDatObjectiveTriggerEffect(void *datItem, u8 which) {
+    u8 *item = datItem;
     DatTriggerEffect *e;
 
     switch (*(u16 *)item) {

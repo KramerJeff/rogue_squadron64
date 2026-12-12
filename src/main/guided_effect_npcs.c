@@ -46,8 +46,7 @@ typedef union {
 
 /* A 3D audio node (0x44 bytes). */
 typedef struct {
-    struct SndEmitterNode node; /* 0x00 */
-    u32 unk40;                     /* 0x40 */
+    struct SndEmitter node;     /* 0x00 */
 } GuidedAudioNode;
 
 /* The state of a guided weapon effect (missile, torpedo), the context of guidedEffectNpcHandler. */
@@ -303,11 +302,11 @@ static inline s32 findTrailPuffTargets(GuidedEffect *obj, u16 *hits, TrailTarget
             aim->ids[n] = aim->ids[i];
         }
     }
-    zmemcpy((u8 *)hits, (u8 *)query->aim.ids, 0xE);
+    zmemcpy(hits, query->aim.ids, 0xE);
     return n;
 }
 
-s32 emitTrailPuffAndCue(GuidedEffect *obj, f32 dt) {
+s32 emitTrailPuffAndCue(GuidedEffect *obj, f32 dt UNUSED) {
     u16 hits[7];
     s32 i;
     s32 slot;
@@ -450,7 +449,7 @@ s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
         GuidedFrame *src;
         u8 *pal;
 
-        s->mesh = instantiateHobObjectByName((u8 *)weaponHobObjectNames[t->type]);
+        s->mesh = instantiateHobObjectByName((char *)weaponHobObjectNames[t->type]);
         s->mesh->lodDistances = gGuidedEffectLodDistances;
         self->frame = &s->frame;
         self->mesh = (u32)s->mesh;
@@ -508,7 +507,7 @@ s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
         tmpl.unk19 = weaponLightFrameStarts[s->type] + 0x10;
         tmpl.unk1C = 60.0f;
         tmpl.unk10 = 0x100;
-        s->trail = spawnNpcOfType((npc_update)terrainPointLightNpcHandler, &tmpl, 2, self->priority + 10);
+        s->trail = spawnNpcOfType(terrainPointLightNpcHandler, &tmpl, 2, self->priority + 10);
         switch (s->type) {
         case 0xA:
         case 0xE:
@@ -658,8 +657,8 @@ s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
                     gGuidedSoundFreeList[gGuidedSoundFreeCount++] = s->audio;
                     s->audio = 0xFF;
                 } else {
-                    sndUpdateEmitter((struct SndEmitterUpdateView *)&gGuidedSoundNodes[s->audio],
-                                              (struct Unk3DVec *)s->frame.m[0], (struct Unk3DVec *)s->frame.m[3], 0x50);
+                    sndUpdateEmitter((struct SndEmitter *)&gGuidedSoundNodes[s->audio],
+                                              (struct SndFVector *)s->frame.m[0], (struct SndFVector *)s->frame.m[3], 0x50);
                     return 1;
                 }
             } else if (gGuidedSoundFreeCount != 0 && d2 < 2.25f) {
@@ -676,8 +675,8 @@ s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
         buildMat34FromFrameScaled3(s->mesh->meshdef0[0].mtx, s->frame.m, s->scale.v);
         submitMeshInstanceIfVisible(((GuidedDrawMsg *)arg)->ctx, s->mesh, s->frame.m[0], 1.0f);
         if (s->lockToneOn != 0) {
-            sndUpdateEmitter((struct SndEmitterUpdateView *)&s->lockTone, (struct Unk3DVec *)s->frame.m[0],
-                                      (struct Unk3DVec *)s->frame.m[3], 0x28);
+            sndUpdateEmitter((struct SndEmitter *)&s->lockTone, (struct SndFVector *)s->frame.m[0],
+                                      (struct SndFVector *)s->frame.m[3], 0x28);
             return 1;
         }
         break;

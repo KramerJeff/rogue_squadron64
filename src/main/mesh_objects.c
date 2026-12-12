@@ -101,7 +101,7 @@ struct HobFile {
 };
 
 int sprintf(char *, const char *, ...);
-s32 get_manifest_entry_type(u32, u8 *);
+s32 get_manifest_entry_type(u32, char *);
 s32 get_asset_size_extra(s32, char *);
 void decrypt_ns_hmt(u8 *, s32, u32);
 void processMeshTreeExcludingList(struct meshdef0 *node, struct UnkMeshExcludeEntry *excl);
@@ -113,8 +113,8 @@ extern u32 gGameSettingsNabooStarfighterCheatHash;
 void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     char path[0x50];
     struct HobFile *hob;
-    struct HobFile *orig;
-    char *slash;
+    struct HobFile *orig UB_INIT(0);
+    char *slash UB_INIT(0);
     u16 *remap;
     s32 i;
     s32 variant;
@@ -146,7 +146,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
             }
         }
         *slash = variant + '0';
-        if (get_manifest_entry_type(gDataManifestSlot, (u8 *)path) != 1) {
+        if (get_manifest_entry_type(gDataManifestSlot, (char *)path) != 1) {
             sprintf(path, "%s_HMT", name);
             variant = 0;
         }
@@ -159,7 +159,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
     setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, hmt);
     teardownAssetDma(gMainLoopWorkerId, handle);
-    if (rs_strcmp((u8 *)name, (u8 *)"pl_crafts/koelsch") == 0) {
+    if (rs_strcmp((char *)name, "pl_crafts/koelsch") == 0) {
         decrypt_ns_hmt((u8 *)hmt, size, gGameSettingsNabooStarfighterCheatHash);
         animColors = NULL;
     }
@@ -216,7 +216,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
             orig = hob;
             hob = rs_malloc(orig->size + 4, 16);
             origBase = (u8 *)orig; // after the call: sched1 moves the copy back up into the load delay slot
-            zmemcpy((u8 *)hob, (u8 *)orig, orig->size + 4);
+            zmemcpy(hob, orig, orig->size + 4);
             base = (u8 *)hob; // same, after zmemcpy
         }
         for (i = 0; i < hob->object_count; i++) {
@@ -374,7 +374,7 @@ u8 isHobObjectLoaded(char *nameStr) {
     return idx != 0xFFFF;
 }
 
-struct MeshInstance *instantiateHobObjectByName(u8 *name) {
+struct MeshInstance *instantiateHobObjectByName(char *name) {
     struct MeshInstance *inst;
     struct meshdef0_prelude *p0;
     struct meshdef0_inner *n0;
@@ -390,7 +390,7 @@ struct MeshInstance *instantiateHobObjectByName(u8 *name) {
     s32 idx;
     s32 four;
 
-    p = name;
+    p = (u8 *)name;
     i = 0;
     while (*p != 0) {
         i += *p++;
@@ -455,7 +455,7 @@ struct MeshInstance *instantiateHobObjectByName(u8 *name) {
             src = p0->ents[i].meshdef0_offset;
             *(u32 *)&n0[i].two_floats[0] = *(u32 *)&src->inner.two_floats[0];
             *(u32 *)&n0[i].two_floats[1] = *(u32 *)&src->inner.two_floats[1];
-            zmemcpy((u8 *)n0[i].mtx, (u8 *)src->inner.mtx, 0x30);
+            zmemcpy(n0[i].mtx, src->inner.mtx, 0x30);
             prev = NULL;
             if (*offs != 0) {
                 n0[i].meshdef1_pointer = m;
@@ -484,7 +484,7 @@ struct MeshInstance *instantiateHobObjectByName(u8 *name) {
     return NULL;
 }
 
-struct MeshInstance *instantiateNamedMeshInstance(u8 *name) {
+struct MeshInstance *instantiateNamedMeshInstance(char *name) {
     struct MeshInstance *inst;
     struct meshdef1 *src;
     struct meshdef1 *m;
@@ -496,7 +496,7 @@ struct MeshInstance *instantiateNamedMeshInstance(u8 *name) {
     u32 idx;
 
     sum = 0;
-    p = name;
+    p = (u8 *)name;
     while (*p != 0) {
         sum += *p++;
     }
@@ -516,7 +516,7 @@ struct MeshInstance *instantiateNamedMeshInstance(u8 *name) {
         src = (struct meshdef1 *)hobObjectListItems[idx].object_entry->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0];
         inst = rs_malloc(((u32 *)src)[-1] + 0x58, 0);
         m = inst->meshdef1;
-        zmemcpy((u8 *)m, (u8 *)src, ((u32 *)src)[-1]);
+        zmemcpy(m, src, ((u32 *)src)[-1]);
         oe = hobObjectListItems[idx].object_entry;
         inst->flags = 0x1001;
         inst->lodDistances = NULL;
@@ -532,8 +532,8 @@ struct MeshInstance *instantiateNamedMeshInstance(u8 *name) {
         inst->meshdef1[0].next_meshdef1_pointer = NULL;
         inst->object_entry = oe;
         inst->meshdef1[0].flags &= ~8;
-        inst->meshdef1[0].facegroup_pointer = (u8 *)inst + ((u8 *)inst->meshdef1[0].facegroup_pointer - (u8 *)src + 0x58);
-        inst->meshdef1[0].facegroup_pointer->face_offset = (u8 *)inst + ((u8 *)inst->meshdef1[0].facegroup_pointer->face_offset - (u8 *)src + 0x58);
+        inst->meshdef1[0].facegroup_pointer = (struct facegroup *)((u8 *)inst + ((u8 *)inst->meshdef1[0].facegroup_pointer - (u8 *)src + 0x58));
+        inst->meshdef1[0].facegroup_pointer->face_offset = (struct face *)((u8 *)inst + ((u8 *)inst->meshdef1[0].facegroup_pointer->face_offset - (u8 *)src + 0x58));
         resetMeshFrameStamp(m);
         return inst;
     }
@@ -661,7 +661,7 @@ void releaseFlaggedMeshInstanceMeshes(struct MeshInstance *inst) {
     }
 }
 
-struct object_entry *getHobObjectByName(u8 *name) {
+struct object_entry *getHobObjectByName(char *name) {
     u8 *p;
     u8 *e;
     s32 sum;
@@ -669,7 +669,7 @@ struct object_entry *getHobObjectByName(u8 *name) {
     u32 idx;
 
     sum = 0;
-    p = name;
+    p = (u8 *)name;
     while (*p != 0) {
         sum += *p++;
     }
@@ -775,7 +775,7 @@ extern u8 gCinematicActive;
 s32 submitMeshInstanceIfVisible(struct UnkRenderCtx *ctx, struct MeshInstance *inst, Vec3f pos, f32 radius) {
     struct object_entry *e;
     struct meshdef0_inner *head;
-    f32 dist;
+    f32 dist UB_INIT(0);
     f32 *lods;
     s32 lod;
 
@@ -932,7 +932,7 @@ struct UnkHmtTexNode {
     u8 count;
 };
 
-s32 computeAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 idx, f32 *out, Mat4x3 nodeMtx, s32 useNodeMtx) {
+s32 computeAttachPointTransform(struct MeshInstance *inst, char *name, s32 idx, f32 *out, Mat4x3 nodeMtx, s32 useNodeMtx) {
     Mat4x3 chainMtx[2];
     struct UnkHmtTexNode *node;
     struct meshdef0_inner *m0;
@@ -961,7 +961,7 @@ s32 computeAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 idx, f3
                 if (m0->parent == NULL) {
                     if (nodeMtx != NULL) {
                         mtx = (f32 *)nodeMtx;
-                        zmemcpy((u8 *)mtx, (u8 *)m0->mtx, 0x30);
+                        zmemcpy(mtx, m0->mtx, 0x30);
                     } else {
                         mtx = (f32 *)m0->mtx;
                     }
@@ -1000,7 +1000,7 @@ s32 computeNamedAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 id
     f32 *src;
     f32 *mtx;
     f32 *in;
-    s32 i;
+    s32 i UB_INIT(0);
     s32 count;
 
     node = (struct UnkHmtTexNode *)inst->object_entry->offs.hdr.namedEntryTables[2];
@@ -1033,7 +1033,7 @@ s32 computeNamedAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 id
                 if (m0->parent == NULL) {
                     if (nodeMtx != NULL) {
                         mtx = (f32 *)nodeMtx;
-                        zmemcpy((u8 *)mtx, (u8 *)m0->mtx, 0x30);
+                        zmemcpy(mtx, m0->mtx, 0x30);
                     } else {
                         mtx = (f32 *)m0->mtx;
                     }
@@ -1280,7 +1280,7 @@ void setMeshInstanceLodAndRebuildNodes(struct MeshInstance *inst, s32 lod) {
 }
 
 
-s32 isMeshSphereVisible(void *ctx, s32 unused, void *pos, f32 radius) {
+s32 isMeshSphereVisible(void *ctx, s32 unused UNUSED, void *pos, f32 radius) {
     f32 dist[2];
 
     return isSphereInViewFrustum(ctx, 0, pos, radius, dist);
@@ -1318,7 +1318,7 @@ struct UnkHmtOwner {
     struct UnkHmtMaterial nodes[1];
 };
 
-void *findMeshInstanceNodeByName(struct UnkHmtOwner *inst, u8 *name, s32 *outSrcNode) {
+void *findMeshInstanceNodeByName(struct UnkHmtOwner *inst, char *name, s32 *outSrcNode) {
     struct UnkHmtMaterialName *entry = inst->objectEntry->nodeNames;
     s32 i;
 
@@ -1364,7 +1364,8 @@ struct UnkModelChildOwner {
     struct UnkModelChildOwnerInner *objectEntry;
 };
 
-struct UnkModelChildNode *findModelChildNodeByName(struct UnkModelChildOwner *inst, u8 *name) {
+struct UnkModelChildNode *findModelChildNodeByName(struct MeshInstance *mesh, u8 *name) {
+    struct UnkModelChildOwner *inst = (struct UnkModelChildOwner *)mesh;
     struct UnkModelChildNode *node = inst->objectEntry->namedMeshes;
     u32 i;
 
@@ -1385,25 +1386,15 @@ struct UnkModelChildNode *findModelChildNodeByName(struct UnkModelChildOwner *in
     return NULL;
 }
 
-struct UnkMeshTreeInner {
-    u8 pad00[0x10];
-    struct meshdef0 *meshdef0;
-};
-
-struct UnkMeshTree {
-    struct UnkMeshTreeInner *objectEntry;
-};
-
-void setMeshInstanceFlags(struct UnkMeshTree *inst, struct meshdef1 *mesh, u32 setBits, u32 clearBits) {
+void setMeshInstanceFlags(struct MeshInstance *inst, struct meshdef1 *mesh, u32 setBits, u32 clearBits) {
     if (inst != NULL) {
-        setMeshTreeFlags(inst->objectEntry->meshdef0, setBits, clearBits);
+        setMeshTreeFlags(inst->object_entry->meshdef0, setBits, clearBits);
     } else {
         setMeshdef1ListFlags(mesh, setBits, clearBits);
     }
 }
 
 void remapMeshFaceMaterial(struct meshdef1 *mesh, u16 oldMaterial, u16 newMaterial) {
-    s32 unusedTemp;
     struct face *curFace;
     struct facegroup *fg;
     s32 n;
@@ -1470,12 +1461,12 @@ void walkMeshdef0TreeApplyAnimColors(struct meshdef0 *node, f32 *colorScale) {
 }
 
 struct UnkNameTreeNode {
-    u8 name[7];
+    char name[7];
     u8 count;
 };
 
 struct UnkNameTreeCursor {
-    u8 name[6];
+    char name[6];
     u16 count;
     u8 *next;
 };
@@ -1565,15 +1556,9 @@ u8 readNextAttachPoint(struct UnkNameTreeCursor *cursor) {
     return 0;
 }
 
-struct UnkCleanupMesh {
-    u8 pad0[8];
-    u16 flags;
-    u8 padA;
-    u8 id;
-};
 
 
-void releaseMeshInstanceId(struct UnkCleanupMesh *inst) {
+void releaseMeshInstanceId(struct MeshInstance *inst) {
     if (inst->id != 0 && !(inst->flags & 0x20)) {
         gMeshInstanceIdFreeList[++gMeshInstanceIdFreeTop] = inst->id;
         inst->id = 0;

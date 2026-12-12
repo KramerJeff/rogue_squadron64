@@ -4,6 +4,6 @@
 #include "PR/ultratypes.h"
 
 
-s32 npcProbeDroid(u8 *self, u16 action, u8 *data);
+s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data);
 
 #endif

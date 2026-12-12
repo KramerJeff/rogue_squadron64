@@ -82,7 +82,7 @@ void runIdleFramesAndLoadSaveData(void) {
     void *asset;
     u32 i;
 
-    rs_memset((u8 *)&camera, 0, sizeof(camera));
+    rs_memset(&camera, 0, sizeof(camera));
     camera.width = 0x140;
     camera.height = 0xE0;
     camera.centerX = 0xA0;
@@ -102,7 +102,7 @@ void runIdleFramesAndLoadSaveData(void) {
         drawFrameProfilerBars();
         submitGfxFrame();
     } while (i < 0x20);
-    rs_memset((u8 *)&gSaveDataBody, 0, 0xB0);
+    rs_memset(&gSaveDataBody, 0, 0xB0);
     resetGameSettingsAndMissionStats();
     gDataManifestSlot = loadDataBlockManifest("data");
     gSaveReformatRequested = 0;
@@ -156,7 +156,7 @@ void applySaveSlotToMissionState(u8 accountIndex) {
     ms = &gMissionState;
     for (; j < 1; j++) {
         ((u8 *)ms)[1 + j] = acct->playerRank; /* playerRank */
-        rs_strcpy((u8 *)&gGameSettings + 7 + j * 4, (u8 *)acct); /* name, 4 bytes with the terminator */
+        rs_strcpy((char *)&gGameSettings + 7 + j * 4, (char *)acct); /* name, 4 bytes with the terminator */
         gGameSettings.unlockAndSettingsFlags[j] =
             (gGameSettings.unlockAndSettingsFlags[j] & 0xFF8001FF) | (acct->unlockFlags & 0x7FFE00);
     }
@@ -380,9 +380,9 @@ void applyVolumeSettingsToMixer(void) {
 void resetGameSettingsAndMissionStats(void) {
     u8 i;
 
-    rs_memset((u8 *)&gGameSettings, 0, 0x30);
-    rs_memset((u8 *)&gMissionState, 0, 0x28);
-    rs_memset((u8 *)&missionStats, 0, 0x10);
+    rs_memset(&gGameSettings, 0, 0x30);
+    rs_memset(&gMissionState, 0, 0x28);
+    rs_memset(&missionStats, 0, 0x10);
     gGameSettings.unlockAndSettingsFlags[1] = 0x10;
     gGameSettings.saveFailed = 0;
     for (i = 0; i < 1; i++) {
@@ -452,7 +452,7 @@ s32 getLastSelectedAccount(void) {
     return gSaveDataBody.lastAccountIndex;
 }
 
-void createAccountProfile(u8 *name, s32 id) {
+void createAccountProfile(char *name, s32 id) {
     u32 i;
     struct MissionState *ms;
 
@@ -461,7 +461,7 @@ void createAccountProfile(u8 *name, s32 id) {
     ms = &gMissionState;
     for (; i < 1; i++) {
         ((u8 *)ms)[1 + i] = 0; /* playerRank */
-        rs_strcpy((u8 *)&gGameSettings + 7 + i * 4, name); /* name, 4 bytes with the terminator */
+        rs_strcpy((char *)&gGameSettings + 7 + i * 4, name); /* name, 4 bytes with the terminator */
         gGameSettings.unlockAndSettingsFlags[i] &= 0xFF8001FF;
     }
     gMissionState.maxUnlockedLevel = 0;
@@ -488,7 +488,7 @@ void initPlayerMissionStateFromSettings(void) {
     gMissionState.completedObjectiveFlags = 0;
     gMissionState.hiddenObjectiveFlags = 0;
     gMissionState.numMissionObjectives = 0;
-    rs_memset((u8 *)&missionStats, 0, 0x10);
+    rs_memset(&missionStats, 0, 0x10);
 }
 
 void initializeNumLives(void) {
@@ -504,7 +504,7 @@ extern struct account_data gAccountDataScratch;
 struct account_data *loadAccountDataIntoStruct(u8 accountIndex) {
     struct account_data *acc = &gAccountDataScratch;
 
-    rs_strcpy((u8 *)acc->name, (u8 *)gGameSettings.name);
+    rs_strcpy((char *)acc->name, (char *)gGameSettings.name);
     acc->playerRank = gMissionState.playerRank;
     acc->maxUnlockedLevel = gMissionState.maxUnlockedLevel;
     acc->unlockFlags = gGameSettings.unlockAndSettingsFlags[0] & 0x7FFE00;
@@ -559,7 +559,7 @@ void resetGameSettingsAndMissionStats(void);
 
 void resetSettingsClearSaveAndReload(void) {
     resetGameSettingsAndMissionStats();
-    rs_memset((u8 *)&gSaveDataBody, 0, 0xB0);
+    rs_memset(&gSaveDataBody, 0, 0xB0);
     loadDefaultHighScores();
     persistSaveDataBody();
     serializeSettingsToSaveAndPersist();
@@ -632,7 +632,7 @@ void copyAccountRecordAndMarkActive(struct account_data *account, u8 accountInde
     }
     slot = &gSaveDataBody.accounts[accountIndex];
     if (account != slot) {
-        zmemcpy((u8 *)slot, (u8 *)account, sizeof(struct account_data));
+        zmemcpy(slot, account, sizeof(struct account_data));
     }
     gSaveDataBody.lastAccountIndex = accountIndex;
     gSaveDataBody.activeAccountsMask |= (1 << accountIndex);
@@ -729,7 +729,7 @@ void persistSaveDataBody(void) {
 void triggerSaveMessage(void) {
     struct ServiceMessage *msg = rs_malloc(0x14, 0);
 
-    rs_memset((u8 *)msg, 0, 0x14);
+    rs_memset(msg, 0, 0x14);
     sendServiceMessage(gMainLoopWorkerId, gSaveServiceWorkerId, msg, 0);
 }
 

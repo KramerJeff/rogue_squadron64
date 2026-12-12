@@ -288,7 +288,7 @@ s32 countTowCableLaps(f32 *speederPos, u8 *wrapState, f32 *legPoints, f32 maxDis
     f32 nearestDist = 1000.0f;
     f32 len;
     u8 i;
-    u8 nearest; /* original game bug, kept to match: unset if all four points are 1000 or more away */
+    u8 nearest UB_INIT(0); /* original game bug, kept to match: unset if all four points are 1000 or more away */
 
     for (i = 0; i < 4; i++) {
         d[0] = legPoints[i * 12] - speederPos[0];
@@ -351,7 +351,7 @@ s32 countTowCableLaps(f32 *speederPos, u8 *wrapState, f32 *legPoints, f32 maxDis
 }
 
 extern char strTowCablePath[];
-extern u8 strTowCableObject[];
+extern char strTowCableObject[];
 extern s32 gTowCableAttachId;
 
 void loadTowCableSegments(void) {
@@ -375,7 +375,6 @@ void resetTowCable(void) {
 }
 
 void freeTowCableSegments(void) {
-    s32 unused;
     u32 i;
 
     for (i = 0; i < 0x3C; i++) {
@@ -423,7 +422,7 @@ void tightenTowCable(void) {
 }
 
 void dropTowCableOnAtAtFall(s32 attachId) {
-    if ((gTowCableState.state == 3) && (gTowCableState.attachId == attachId)) {
+    if ((gTowCableState.state == 3) && (gTowCableState.attachId == (u32)attachId)) {
         gTowCableState.state = 4;
     }
 }

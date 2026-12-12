@@ -120,8 +120,8 @@ void playerXwingInit(XwState *state, s32 playerIndex, s32 flags) {
     gXwingSFoilsClosed[state->playerIndex] = 0;
     gXwingSFoilProgress[state->playerIndex] = state->sFoilProgress;
     state->speedScale = 1.0f;
-    state->wingNodeA = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, (u8 *)"wngrot_a", 0);
-    state->wingNodeB = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, (u8 *)"wngrot_b", 0);
+    state->wingNodeA = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "wngrot_a", 0);
+    state->wingNodeB = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "wngrot_b", 0);
     buildRotationMatrixFromEulerAngles((void *)(state->wingNodeA + 0x1C), 0.0f, 0.0f, -10.0f);
     buildRotationMatrixFromEulerAngles((void *)(state->wingNodeB + 0x1C), 0.0f, 0.0f, 10.0f);
     state->missileSide = 0;
@@ -289,7 +289,7 @@ void playerXwingFireBlaster(XwState *state, u32 side, f32 *muzzleOut) {
     f32 angle;
 
     p = &gPlayers[state->playerIndex].inner;
-    computeAttachPointTransform((void *)p->object, (side & 2) ? (u8 *)"b" : (u8 *)"a", side & 1, m[0], NULL, 0);
+    computeAttachPointTransform((void *)p->object, (side & 2) ? "b" : "a", side & 1, m[0], NULL, 0);
     if (gSceneViewSlots[state->playerIndex].camera->viewMode == 3) {
         accumulateVectorInObjectFrame(m[0], &gXwingCockpitBlasterOffsets[side * 3], p);
     }
@@ -449,8 +449,8 @@ s32 playerXwingUpdate(struct NpcContext *self, u16 msg, f32 *arg) {
         p->craftShadow = allocateCraftShadow(0.25f, 0.25f, 2);
         emitterArgs[0] = self->slot;
         emitterArgs[1] = p->craftType;
-        spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
+        spawnNpcOfType(attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
+        spawnNpcOfType(attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[state->playerIndex].inner;
@@ -490,7 +490,7 @@ s32 playerXwingUpdate(struct NpcContext *self, u16 msg, f32 *arg) {
                     updateCraftShadow(((struct NpcRenderMsg *)arg)->path, ((struct NpcRenderMsg *)arg)->ctx, (struct BankingBasis *)&p->frame, p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, arg, p->frame.f);
+            updatePlayerHudFrame(0, (struct HudCam **)arg, p->frame.f);
         }
         return 1;
     }

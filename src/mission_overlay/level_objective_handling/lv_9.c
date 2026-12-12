@@ -42,7 +42,7 @@ s32 lv9_initializeObjectTracking(void) {
     return 0;
 }
 
-s32 lv9_checkComplexObjectives(f32 dt) {
+s32 lv9_checkComplexObjectives(f32 dt UNUSED) {
     if ((gLv9FailureTriggered == 0) && (getObjectiveCount(5) > 0)) {
         gLv9FailureTriggered = 1;
         requestMissionFailed();
@@ -100,7 +100,7 @@ void lv9_tryScheduleGenCamera(void) {
     }
 }
 
-const u8 lv_9_camera_gen[16] = {
+const char lv_9_camera_gen[16] = {
     "Camera_Gen\x00\x20\xC7\xC2\x00\xD8"
 };
 

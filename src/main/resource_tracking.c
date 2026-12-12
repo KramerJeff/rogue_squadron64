@@ -134,7 +134,7 @@ void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *, f32 *, f32);
 
 extern u16 gEnvMapTextureId;
 
-void setupCraftEnvMapAndEngineNodes(s32 model, struct AnimTexState *self, u16 unused) {
+void setupCraftEnvMapAndEngineNodes(s32 model, struct AnimTexState *self, u16 unused UNUSED) {
     char buf[16];
     s16 type;
     s32 i;
@@ -142,15 +142,15 @@ void setupCraftEnvMapAndEngineNodes(s32 model, struct AnimTexState *self, u16 un
     struct OverlayMeshModel **node;
 
     name = *(char **)model;
-    if (rs_strcmp((u8 *)name, (u8 *)"awing") != 0) {
-        if (rs_strcmp((u8 *)name, (u8 *)"vwing") != 0) {
-            if (rs_strcmp((u8 *)name, (u8 *)"xwing") != 0) {
-                if (rs_strcmp((u8 *)name, (u8 *)"ywing") != 0) {
-                    if (rs_strcmp((u8 *)name, (u8 *)"snowspeeder") != 0) {
-                        if (rs_strcmp((u8 *)name, (u8 *)"falcon") != 0) {
-                            if (rs_strcmp((u8 *)name, (u8 *)"tie_inter") != 0) {
-                                if (rs_strcmp((u8 *)name, (u8 *)"koelsch") != 0) {
-                                    if (rs_strcmp((u8 *)name, (u8 *)"t16") == 0) {
+    if (rs_strcmp((char *)name, "awing") != 0) {
+        if (rs_strcmp((char *)name, "vwing") != 0) {
+            if (rs_strcmp((char *)name, "xwing") != 0) {
+                if (rs_strcmp((char *)name, "ywing") != 0) {
+                    if (rs_strcmp((char *)name, "snowspeeder") != 0) {
+                        if (rs_strcmp((char *)name, "falcon") != 0) {
+                            if (rs_strcmp((char *)name, "tie_inter") != 0) {
+                                if (rs_strcmp((char *)name, "koelsch") != 0) {
+                                    if (rs_strcmp((char *)name, "t16") == 0) {
                                         type = 7;
                                     } else {
                                         type = -1;
@@ -194,14 +194,14 @@ void setupCraftEnvMapAndEngineNodes(s32 model, struct AnimTexState *self, u16 un
     self->chromeNodeB = NULL;
     for (i = 0; i < 2; i++) {
         self->engineRestPositions[i] = rs_malloc(0x80, 0);
-        sprintf(buf, "eng_%c", i + 'a');
+        sprintf(buf, "eng_%c", (int)(i + 'a'));
         node = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)buf);
         self->engineNodes[i] = node;
         /* the flag is cleared in each arm; one store after the if gives the loop counter and the
            unk24 walker swapped saved registers (score 7) */
         if (node != NULL) {
             (*node)->flags &= ~8;
-            zmemcpy((u8 *)self->engineRestPositions[i], (u8 *)(*self->engineNodes[i])->positions, 0x80);
+            zmemcpy(self->engineRestPositions[i], (*self->engineNodes[i])->positions, 0x80);
             self->unk24[i] = 0;
         } else {
             self->unk24[i] = 0;

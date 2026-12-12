@@ -452,7 +452,7 @@ skip:
 
 // Returns the first NPC (other than the player's own craft) whose segment object the probe p->q hits.
 static inline u16 findNpcSegmentHitInline(s32 player, u16 chain, f32 *p, f32 *q, f32 *hit) {
-    f32 pad[6];
+    f32 pad[6] UNUSED;
     struct findActiveNpcInSlotChain_arg1 it;
     u16 self;
     u16 idx;
@@ -1057,7 +1057,6 @@ void updateSceneViewCameras(f32 dt) {
     s32 j;
     f32 t;
     struct CameraObject *st;
-    u16 old;
 
 
     for (i = 0; i < 1; i++) {
@@ -1558,7 +1557,7 @@ struct UnkEffectPieceDef {
 // craftMatrix[12] from the player, as the target does. Its only difference is the name of the first %hi/%lo pair
 // (gPlayers+0x254 here, gPlayerCraftMatrices in the target), which needs a reloc_addrs.txt entry.
 
-void setupPlayerViewCameras(struct UnkEffectPieceDef *def, s32 idx, void *unused, f32 scale, s32 unused2) {
+void setupPlayerViewCameras(struct UnkEffectPieceDef *def, s32 idx, void *unused UNUSED, f32 scale, s32 unused2 UNUSED) {
     s32 row;
     f32 v[4];
     f32 w[4];
@@ -1954,7 +1953,7 @@ void startCrashCameraRandomView(struct inner_player_struct *player) {
 }
 
 // The second argument is never read, but startNpcTrackCamera passes one in a1.
-void updateNpcTrackCameraEye(s32 idx, f32 unused) {
+void updateNpcTrackCameraEye(s32 idx, f32 unused UNUSED) {
     f32 p[3];
     f32 q[3];
     f32 r[3];
@@ -2510,7 +2509,6 @@ void initTransformNodeFromVectors(struct UnkTransformNode *node, struct UnkScene
 // The argument types for `from` and `to` are almost certainly wrong, but function isn't called anywhere so who cares
 void computeAimAnglesFromObjectPositions(Mat4x3 from, Mat4x3 to, Vec3f angles, f32 roll) {
     Vec3f dir;
-    f32 unused;
     f32 len;
     f32 inv;
 

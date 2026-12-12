@@ -308,7 +308,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
             done = 1;
         }
         skip = done;
-        if ((gCutsceneFrame >= gCurrentCutsceneFile->frameCount - 10 || skip) && !(u8)isCutsceneFadeOutStarted()) {
+        if (((u32)gCutsceneFrame >= gCurrentCutsceneFile->frameCount - 10 || skip) && !(u8)isCutsceneFadeOutStarted()) {
             // needed to match: the fade time as a ternary in the argument list (a fadeTime local set by an if
             // leaves %hi(D_800B0AFC) in v0 and swaps the t0/t1 reloads; this way it is reloaded in t1 as in the target)
             startCutsceneFadeOut(gCutsceneOverlayList, (struct CinematicViewport *)&ctx,
@@ -416,9 +416,9 @@ struct cuts_file_constant *load_cutscene(u8 level_id, u8 cutscene_type) {
         end = strlen(file->entries[i].name) - 1;
         gCutsceneEntries[i].nameEnd = end;
         if (rs_strcmp(file->entries[i].name, "pl_crafts/t16") == 0) continue;
-        if (!((file->entries[i].name[end] - '0') < 0xAU)) continue;
+        if (!((u32)(file->entries[i].name[end] - 48) < 0xAU)) continue;
 
-        while (((file->entries[i].name[end] - '0') < 0xAU) || (file->entries[i].name[end] == '_')) {
+        while (((u32)(file->entries[i].name[end] - 48) < 0xAU) || (file->entries[i].name[end] == '_')) {
             end--;
         }
         gCutsceneEntries[i].nameEnd = end;
@@ -513,7 +513,7 @@ struct UnkCinematicFade *loadBackdropAsset(char *, s32, s32, u8);
 void *getBackdropElement(struct UnkCinematicFade *backdrop);
 void buildCutsceneGradientBuffers(void);
 
-void setupCutsceneLevel(u32 level, u8 type) {
+void setupCutsceneLevel(u32 level, u8 type UNUSED) {
     initMeshObjectTables();
     gFogStartFraction = 0.9f;
     D_main_bss_80136FAC = 5.0f;
@@ -633,7 +633,7 @@ void initCutsceneRenderMsg(s32 *sceneHead, Mat4x3 camera) {
     resetMeshFrameStamp(&gCutsceneRootMesh);
 }
 
-void renderCutsceneNpcs(struct CinematicListNode **list, u8 level) {
+void renderCutsceneNpcs(struct CinematicListNode **list, u8 level UNUSED) {
     struct CinematicListNode *node;
     struct CinematicListNode *first;
 
@@ -985,7 +985,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
         if (!((u8)cutscene->entries[i].flags & 0x80)) {
             continue;
         }
-        rs_strcpy((u8 *)name, (u8 *)cutscene->entries[i].name);
+        rs_strcpy((char *)name, (char *)cutscene->entries[i].name);
         name[gCutsceneEntries[i].nameEnd + 1] = 0;
         for (j = strlen(name) - 1; j >= 0; j--) {
             if (name[j] == '/') {
@@ -999,25 +999,25 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
         if (!(u8)bytesDifferInline((u8 *)&name[j], strCutsceneNamePrefixL, 2)) {
             j += 2;
         }
-        rs_strcpy((u8 *)lower, (u8 *)name);
-        for (k = j; k < strlen(&lower[j]); k += 2) {
+        rs_strcpy((char *)lower, (char *)name);
+        for (k = j; (u32)k < strlen(&lower[j]); k += 2) {
             if (lower[k] >= 'A' && lower[k] <= 'Z') {
                 lower[k] |= 0x20;
             }
         }
-        for (assetIdx = 0; rs_strcmp((u8 *)gCutsceneAssetPaths[assetIdx].name, (u8 *)"***") != 0; assetIdx++) {
-            if (rs_strcmp((u8 *)&lower[j], (u8 *)gCutsceneAssetPaths[assetIdx].name) == 0) {
+        for (assetIdx = 0; rs_strcmp((char *)gCutsceneAssetPaths[assetIdx].name, "***") != 0; assetIdx++) {
+            if (rs_strcmp((char *)&lower[j], (char *)gCutsceneAssetPaths[assetIdx].name) == 0) {
                 break;
             }
         }
         if ((u8)bytesDifferInline((u8 *)name, strCutsceneNamePrefixL, 2)) {
             found = 0;
             path = strlen(gCutsceneAssetPaths[assetIdx].path) != 0 ? gCutsceneAssetPaths[assetIdx].path : name;
-            if (levelId == 0x13 && (gGameSettingsCheatCodeFlags & 2) && rs_strcmp((u8 *)path, (u8 *)"pl_crafts/vwing") == 0) {
+            if (levelId == 0x13 && (gGameSettingsCheatCodeFlags & 2) && rs_strcmp((char *)path, "pl_crafts/vwing") == 0) {
                 path = "pl_crafts/rmobil";
             }
             for (n = 0; n < nLoaded; n++) {
-                if (rs_strcmp((u8 *)loaded[n], (u8 *)path) == 0) {
+                if (rs_strcmp((char *)loaded[n], (char *)path) == 0) {
                     found = 1;
                     break;
                 }
@@ -1025,7 +1025,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
             if (!found && !pass) {
                 load_hmt_and_hob(path, NULL, (gCutsceneAssetPaths[assetIdx].flags >> 6) & 1,
                                  ((gCutsceneAssetPaths[assetIdx].flags & 0x20) != 0) << 16);
-                rs_strcpy((u8 *)loaded[nLoaded], (u8 *)path);
+                rs_strcpy((char *)loaded[nLoaded], (char *)path);
                 nLoaded++;
             }
         }
@@ -1035,7 +1035,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
         gCutsceneEntries[i].assetIndex = assetIdx;
         gCutsceneEntries[i].assetFlags = gCutsceneAssetPaths[assetIdx].flags;
         if (gCutsceneEntries[i].assetFlags & 0x10) {
-            inst = instantiateNamedMeshInstance(&lower[j]);
+            inst = (struct CutsceneMeshInst *)instantiateNamedMeshInstance(&lower[j]);
             gCutsceneEntries[i].meshInstance = inst;
             gCutsceneEntries[i].hob = inst;
             inst->top->mid->leaf->flags &= ~8;
@@ -1048,7 +1048,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
                     setMeshInstanceFlags(gCutsceneEntries[i].hob, NULL, 0x10000, 0);
                 }
             }
-            createMeshGlows(&gCutsceneEntries[i].unk0BC[0x48], gCutsceneEntries[i].hob);
+            createMeshGlows((struct GlowNode *)&gCutsceneEntries[i].unk0BC[0x48], gCutsceneEntries[i].hob);
         }
         ((struct CutsceneHobView *)gCutsceneEntries[i].hob)->unk04 = gCutsceneAssetPaths[assetIdx].unk30;
         gCutsceneEntries[i].craftModel = NULL;
@@ -1056,7 +1056,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
             gCutsceneEntries[i].craftModel = allocAndSetupModelInstance(gCutsceneEntries[i].hob);
         }
         if (gCutsceneEntries[i].assetFlags & 4) {
-            ctx = allocateCraftShadow(cutsceneAssetShadowParams[assetIdx].halfWidth, cutsceneAssetShadowParams[assetIdx].halfLength,
+            ctx = (struct CutsceneCraftCtx *)allocateCraftShadow(cutsceneAssetShadowParams[assetIdx].halfWidth, cutsceneAssetShadowParams[assetIdx].halfLength,
                                                  cutsceneAssetShadowParams[assetIdx].shadowType);
             gCutsceneEntries[i].shadow = ctx;
             ctx->unk14 = 7.0f;
@@ -1170,7 +1170,7 @@ struct CutsceneSlotDefView {
 
 void buildCutsceneSceneGraph(struct CutsceneSceneNode **head, struct cuts_file_constant *cutscene, f32 t, f32 dt) {
     Mat4x3 frame;
-    u8 *dat;
+    struct GlowNode *dat;
     f32 dist;
     f32 scale;
     struct CutsceneSceneNode *node;
@@ -1211,7 +1211,7 @@ void buildCutsceneSceneGraph(struct CutsceneSceneNode **head, struct cuts_file_c
                 extractFrameFromMat34(frame, gCutsceneEntries[i].worldMatrix);
                 frame[0][0] += cutsceneAssetShadowParams[gCutsceneEntries[i].assetIndex].x;
                 frame[0][2] += cutsceneAssetShadowParams[gCutsceneEntries[i].assetIndex].z;
-                updateCraftShadow(&gCutsceneShadowDrawList, head, frame, gCutsceneEntries[i].shadow);
+                updateCraftShadow((struct CraftNode **)&gCutsceneShadowDrawList, head, (struct BankingBasis *)frame, gCutsceneEntries[i].shadow);
             }
         } else {
             if ((ENTRY_FLAGS(cutscene, i) & 0x3F) == 0x3F) {
@@ -1238,10 +1238,10 @@ void buildCutsceneSceneGraph(struct CutsceneSceneNode **head, struct cuts_file_c
             if (gCutsceneEntries[i].assetFlags & 1) {
                 updateCraftEnvMapAndEngineFlicker(gCutsceneEntries[i].craftModel, (f32 *)gCutsceneCameraPosPtr, 6.0f);
             }
-            if (gCutsceneEntries[i].meshInstance == NULL && *(dat = &gCutsceneEntries[i].unk0BC[0x48]) != 0xFF) {
+            if (gCutsceneEntries[i].meshInstance == NULL && *(u8 *)(dat = (struct GlowNode *)&gCutsceneEntries[i].unk0BC[0x48]) != 0xFF) {
                 advanceMeshGlowBlink(dat, gCutsceneEntries[i].hob, dt);
-                queueMeshGlowsForDraw(&gCutsceneEntries[i].unk0BC[0x48], gCutsceneEntries[i].hob,
-                                            &gCutsceneRenderMsg);
+                queueMeshGlowsForDraw((struct GlowNode *)&gCutsceneEntries[i].unk0BC[0x48], gCutsceneEntries[i].hob,
+                                            (struct UnkDatCamera *)&gCutsceneRenderMsg);
             }
         }
     }
@@ -1324,13 +1324,13 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                         spawnRandomParticleWithParent(CUE_ENTRY(e)->pos, 0xFFFF, f, 0);
                         break;
                     case 2:
-                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->pos, (struct UnkVec3 *)&up, &col,
+                        spawnOrientedNpc(0, CUE_ENTRY(e)->pos, &up, &col,
                                          0.5f, f, 1.5f, 0.7f);
                         f *= 0.9f;
-                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->pos, (struct UnkVec3 *)&up, &col,
+                        spawnOrientedNpc(0, CUE_ENTRY(e)->pos, &up, &col,
                                          0.5f, f, 1.5f, 1.4f);
                         f *= 0.9f;
-                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->pos, (struct UnkVec3 *)&up, &col,
+                        spawnOrientedNpc(0, CUE_ENTRY(e)->pos, &up, &col,
                                          0.5f, f, 1.5f, 2.1f);
                         break;
                     case 3:
@@ -1416,7 +1416,7 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                                 // the caller masks the result to a byte (andi 0xFF): the original saw a u8 return type
                                 if ((u8)matchKeywordWithPriority((struct KeywordHolder **)CUE_ENTRY(e)->hob,
                                                                  (u8 *)keywords[i >> 1], i & 1) != 0) {
-                                    if (computeAttachPointTransform(CUE_ENTRY(e)->hob, (u8 *)keywords[i >> 1], i & 1,
+                                    if (computeAttachPointTransform(CUE_ENTRY(e)->hob, (char *)keywords[i >> 1], i & 1,
                                                                m[0], NULL, 0) != 0) {
                                         m[3][0] = 0.0f;
                                         m[3][1] = 0.0f;
@@ -1675,7 +1675,7 @@ extern struct CinematicVideoMode cutsceneViSettings[][20];
 s32 loadDataBlockManifest(char *);
 void addOverlayGapToHeap(u8);
 void allocAllInitialNpcSlots(void);
-void loadGameOrFrontTxtFile(u8 *);
+void loadGameOrFrontTxtFile(char *);
 void initVoiceSubtitleSystem(void);
 void setSubtitleOverlayScreenPos(s16, s16);
 
@@ -1685,7 +1685,7 @@ void initCutsceneVideo(struct CinematicViewSetup *view, u8 level, u8 type) {
     u32 height;
     u8 *table;
 
-    zmemcpy(gCutsceneSavedBootConfig, (u8 *)&gBootConfig, 0x50);
+    zmemcpy(gCutsceneSavedBootConfig, &gBootConfig, 0x50);
     gCutsceneViewWidth = 0x280;
     gCutsceneViewHeight = 0xAA;
     gCutsceneLetterboxHeight = 0x23;
@@ -1802,17 +1802,17 @@ void startCutsceneEntrySounds(struct cuts_file_constant *cutscene, Mat4x3 camera
             case 8:
             case 9:
             case 10:
-                sndAddEmitterEx(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].pos, zeroVel, 21.0f, 0.6f, 15, 7, 1, 127, 40);
+                sndAddEmitterEx((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 21.0f, 0.6f, 15, 7, 1, 127, 40);
                 gCutsceneEntries[i].unk0BC[0x44] = 127;
                 break;
             case 15:
             case 16:
             case 17:
-                sndAddEmitterEx(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].pos, zeroVel, 10.0f, 0.4f, 15, 57, 1, 90, 40);
+                sndAddEmitterEx((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.4f, 15, 57, 1, 90, 40);
                 gCutsceneEntries[i].unk0BC[0x44] = 120;
                 break;
             case 14:
-                sndAddEmitterEx(gCutsceneEntries[i].unk0BC, gCutsceneEntries[i].pos, zeroVel, 34.0f, 0.8f, 15, 56, 1, 127, 80);
+                sndAddEmitterEx((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 34.0f, 0.8f, 15, 56, 1, 127, 80);
                 gCutsceneEntries[i].unk0BC[0x44] = 127;
                 break;
         }
@@ -1826,7 +1826,7 @@ void startCutsceneEntrySounds(struct cuts_file_constant *cutscene, Mat4x3 camera
     fwd[0] = -camera[0][1];
     fwd[1] = -camera[1][1];
     fwd[2] = -camera[2][1];
-    sndAddListener(gCutsceneAudioListener, &pos.x, up, up, fwd, 2.0f, 2.0f, 50.0f, 1, 0x7F);
+    sndAddListener((struct SndListener *)gCutsceneAudioListener, &pos.x, up, up, fwd, 2.0f, 2.0f, 50.0f, 1, 0x7F);
     gCutsceneListenerPrevPos = pos;
 }
 
@@ -1872,7 +1872,7 @@ void updateCutsceneAudio(struct cuts_file_constant *cutscene, Mat4x3 camera, f32
     fwd[0] = -camera[0][1];
     fwd[1] = -camera[1][1];
     fwd[2] = -camera[2][1];
-    sndUpdateListener(gCutsceneAudioListener, &pos.x, vel, up, fwd, 0x7F);
+    sndUpdateListener((struct SndListener *)gCutsceneAudioListener, &pos.x, vel, up, fwd, 0x7F);
     for (i = 0; i < cutscene->entryCount; i++) {
         if (gCutsceneEntries[i].assetFlags & 2) {
             if (gCutsceneEntries[i].disabled != 1) {
@@ -1890,7 +1890,7 @@ void updateCutsceneAudio(struct cuts_file_constant *cutscene, Mat4x3 camera, f32
                 rel[1] *= 1.0f / dt;
                 rel[2] *= 1.0f / dt;
             }
-            sndUpdateEmitter(gCutsceneEntries[i].unk0BC, cur, rel, vol);
+            sndUpdateEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)cur, (struct SndFVector *)rel, vol);
             *(struct CinematicVec3 *)gCutsceneEntries[i].prevPos = *(struct CinematicVec3 *)gCutsceneEntries[i].pos;
         }
     }
@@ -2011,31 +2011,31 @@ s32 getCutsceneDestroyedModel(char *name, char *out, s32 burstPos, u8 variant) {
     u8 spawn;
 
     if (gCutsceneUseDestroyedModels != 0) {
-        if (rs_strcmp((u8 *)"i_gtu_hi", (u8 *)name) == 0) {
+        if (rs_strcmp("i_gtu_hi", (char *)name) == 0) {
             if (out != NULL) {
                 strcpy(out, "i_gtu_hi_dst");
             }
             found = 1;
         }
-        if (rs_strcmp((u8 *)"i_mtu_hi", (u8 *)name) == 0) {
+        if (rs_strcmp("i_mtu_hi", (char *)name) == 0) {
             if (out != NULL) {
                 strcpy(out, "i_gtu_hi_dst");
             }
             found = 1;
         }
-        if (rs_strcmp((u8 *)"megaturret", (u8 *)name) == 0) {
+        if (rs_strcmp("megaturret", (char *)name) == 0) {
             if (out != NULL) {
                 strcpy(out, "megaturdst");
             }
             found = 1;
         }
-        if (rs_strcmp((u8 *)"r_tur_hi", (u8 *)name) == 0) {
+        if (rs_strcmp("r_tur_hi", (char *)name) == 0) {
             if (out != NULL) {
                 strcpy(out, "r_tur_dst");
             }
             found = 1;
         }
-        if (rs_strcmp((u8 *)"b_ttu_hi", (u8 *)name) == 0) {
+        if (rs_strcmp("b_ttu_hi", (char *)name) == 0) {
             if (out != NULL) {
                 strcpy(out, "b_ttu_dst");
             }
@@ -2150,7 +2150,7 @@ static inline struct NpcContext *findCutsceneNpcByName(char *name, struct findAc
          idx = revalidateNpcSlotIteratorS32(iter)) {
         ctx = getNpcContextByIndex(idx);
         if (ctx != NULL && ctx->mesh != 0 &&
-            rs_strcmp((u8 *)name, (u8 *)((struct CutsceneDebrisModel *)ctx->mesh)->name) == 0) {
+            rs_strcmp((char *)name, (char *)((struct CutsceneDebrisModel *)ctx->mesh)->name) == 0) {
             if (out != NULL) {
                 *out = idx;
             }
@@ -2219,10 +2219,10 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             if (ctx != NULL) {
                 p.pos = *(struct CinematicVec3 *)ctx->frame;
                 p.pos.y -= 3.0f;
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
-                spawnOrientedNpc(2, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 12.0f, 0.75f,
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
+                spawnOrientedNpc(2, &p.pos, &p.dir, &col, 0.5f, 12.0f, 0.75f,
                                  0.25f);
                 slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&p);
             }
@@ -2232,9 +2232,9 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
                 p.pos = *(struct CinematicVec3 *)ctx->frame;
                 p.name = "cb_trns8";
                 p.pos.y -= 6.0f;
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
                 for (i = 0; i < 12; i++) {
                     randomDirectionInCone(v30, v40, 1.5f, 120, 0, 0);
                     v30[0] = p.pos.x + v30[0];
@@ -2253,10 +2253,10 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             if (ctx != NULL) {
                 p.pos = *(struct CinematicVec3 *)ctx->frame;
                 p.pos.y -= 7.0f;
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
-                spawnOrientedNpc(2, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 8.0f, 0.75f,
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
+                spawnOrientedNpc(2, &p.pos, &p.dir, &col, 0.5f, 8.0f, 0.75f,
                                  0.35f);
                 slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&p);
                 v40[0] = 0.0f;
@@ -2311,9 +2311,9 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
                     spawnDebris1Npc(&pos, v40, a5, b5, ((rand() & 0x7F) - 64.0f) / 320.0f + 0.6f);
                 }
             }
-            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.7f, 0.7f * 1.2f, 1.0f, 0.55f);
-            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 1.05f * 1.2f, 1.0f, 0.5f);
-            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.3f, 1.4f * 1.2f, 1.0f, 0.45f);
+            spawnOrientedNpc(2, &pos, v40, &col, 0.7f, 0.7f * 1.2f, 1.0f, 0.55f);
+            spawnOrientedNpc(2, &pos, v40, &col, 0.5f, 1.05f * 1.2f, 1.0f, 0.5f);
+            spawnOrientedNpc(2, &pos, v40, &col, 0.3f, 1.4f * 1.2f, 1.0f, 0.45f);
             s.type = 2;
             *(struct CinematicVec3 *)s.pos = pos;
             s.timeLeft = 3.0f;
@@ -2356,10 +2356,10 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             v40[1] = 0.1f;
             v40[2] = 0.1f;
             normalize_vector(v40);
-            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 22.0f, 1.5f, 1.2f);
-            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 21.0f, 1.5f, 2.4f);
-            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 20.0f, 1.5f, 3.6f);
-            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 19.0f, 1.5f, 4.8f);
+            spawnOrientedNpc(0, &pos, v40, &col, 0.5f, 22.0f, 1.5f, 1.2f);
+            spawnOrientedNpc(0, &pos, v40, &col, 0.5f, 21.0f, 1.5f, 2.4f);
+            spawnOrientedNpc(0, &pos, v40, &col, 0.5f, 20.0f, 1.5f, 3.6f);
+            spawnOrientedNpc(0, &pos, v40, &col, 0.5f, 19.0f, 1.5f, 4.8f);
             break;
         case 7:
             pos.x = DEBRIS_SPOS().x - 1.25f;
@@ -2375,8 +2375,8 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             v40[0] = 1.0f;
             v40[1] = 0.1f;
             v40[2] = 0.1f;
-            spawnOrientedNpc(1, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 6.0f, 6.5f, 1.5f);
-            spawnOrientedNpc(1, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 5.0f, 5.0f, 1.0f);
+            spawnOrientedNpc(1, &pos, v40, &col, 0.5f, 6.0f, 6.5f, 1.5f);
+            spawnOrientedNpc(1, &pos, v40, &col, 0.5f, 5.0f, 5.0f, 1.0f);
             break;
         case 8:
             s.timer = 0;
@@ -2481,7 +2481,7 @@ void tickCutsceneEffectSlots(struct CutsceneSceneNode **head, f32 dt) {
                     dir[0] = 0.0f;
                     dir[1] = 1.0f;
                     dir[2] = 0.0f;
-                    spawnOrientedNpc(2, (struct UnkVec3 *)pos, (struct UnkVec3 *)dir, &col, 0.5f, 3.0f, 1.0f, 0.35f);
+                    spawnOrientedNpc(2, pos, dir, &col, 0.5f, 3.0f, 1.0f, 0.35f);
                     for (j = 0; j < 8; j++) {
                         spawn[0] = pos[0] + RAND_SPREAD() / 42.666668f;
                         spawn[1] = pos[1];
@@ -2674,7 +2674,7 @@ void spawnCutsceneParticleEmitter(u8 slot, u8 type, f32 *pos, f32 *dir) {
     } else {
         extractFrameFromMat34(m, gCutsceneEntries[slot].worldMatrix);
     }
-    initEmitterTemplate(&t, m, 0);
+    initEmitterTemplate((struct NpcCtxInit *)&t, (u8 *)m, 0);
     switch (type) {
         case 0:
             t.unk64 = gParticleSprites + 0x18;
@@ -2941,8 +2941,8 @@ extern s32 gSceneViClearFlags;
 
 f32 tickLogoCutscene(u32 frame) {
     struct ui_element_mk2 *e;
-    f32 w;
-    f32 h;
+    f32 w UNUSED;
+    f32 h UNUSED;
     f32 v;
     f32 ret;
     void *sub;
@@ -3012,7 +3012,7 @@ f32 cosf(f32);
 struct EnvMapMesh;
 void computeEnvMapReflectionUvs(struct EnvMapMesh *, Mat4x3, Vec3f, f32);
 
-void tickEndingCutscene(u32 frame, f32 dt) {
+void tickEndingCutscene(u32 frame, f32 dt UNUSED) {
     Vec3f eye;
     struct ui_element_mk2 *e;
     f32 v;
@@ -3085,7 +3085,7 @@ void computeEnvMapReflectionUvs(struct EnvMapMesh *mesh, Mat4x3 mtx, Vec3f eye, 
     u16 *verts;
     u16 *uvs;
     u32 info;
-    u16 *cache;
+    u16 *cache UNUSED;
     f32 *nrm;
     s16 *v;
     f32 d;
@@ -3219,9 +3219,9 @@ struct UnkCinematicFade *loadBackdropAsset(char *name, s32 tileW, s32 tileH, u8 
     memcpy(texName, "Q_____", sizeof(texName));
     matName[1] = obj->slot + 'A';
     texName[1] = obj->slot + 'A';
-    rs_memset((u8 *)&mat, 0, sizeof(mat));
-    rs_memset((u8 *)&tex, 0, sizeof(tex));
-    rs_strcpy((u8 *)mat.material_name, (u8 *)matName);
+    rs_memset(&mat, 0, sizeof(mat));
+    rs_memset(&tex, 0, sizeof(tex));
+    rs_strcpy((char *)mat.material_name, (char *)matName);
     tex.texture_name_offset = texName;
     tex.width = obj->tileW;
     tex.height = obj->tileH;
@@ -3312,7 +3312,7 @@ struct UnkCinematicFade *createSolidBackdrop(s16 width, s16 height) {
 }
 
 void playEndingCutscene(u8 *medals, u8 controller) {
-    s32 unused;
+    s32 unused UNUSED;
     u8 allBronze;
     u8 allSilver;
     u8 allGold;
@@ -3415,16 +3415,16 @@ void cuts_0058_bubble_sort(struct cuts_file_constant *cutscene) {
                 a = &cutscene->events[i];
                 b = &cutscene->events[j];
                 if (a->frame > b->frame) {
-                    zmemcpy(&temp,   a, sizeof(struct CutsceneEvent));
+                    zmemcpy(&temp, a, sizeof(struct CutsceneEvent));
                     zmemcpy(a, b, sizeof(struct CutsceneEvent));
-                    zmemcpy(b, &temp,   sizeof(struct CutsceneEvent));
+                    zmemcpy(b, &temp, sizeof(struct CutsceneEvent));
                 }
             }
         }
     }
 }
 
-void noopHandler_800AEB30(struct cuts_file_constant *cutscene) {
+void noopHandler_800AEB30(struct cuts_file_constant *cutscene UNUSED) {
 }
 
 extern u8 gCutsceneSavedBootConfig[];
@@ -3433,7 +3433,7 @@ extern s32 gDataManifestSlot;
 void freeCutsceneResources(void) {
     freeTxtFile();
     freeManifestSegmentAssets(gDataManifestSlot);
-    zmemcpy((u8 *)&gBootConfig, gCutsceneSavedBootConfig, 0x50);
+    zmemcpy(&gBootConfig, gCutsceneSavedBootConfig, 0x50);
 }
 
 void applyInitialWingAngles(void);
@@ -3504,7 +3504,7 @@ void rotateWingNodes(u8 *nodeA, u8 *nodeB, s32 xformA, s32 xformB, f32 angle) {
     }
 }
 
-void updateCutsceneEntryEmitters(struct cuts_file_constant *cutscene, f32 dt) {
+void updateCutsceneEntryEmitters(struct cuts_file_constant *cutscene, f32 dt UNUSED) {
     Vec3f offset;
     Vec3f pos;
     u32 emitter;
@@ -3668,7 +3668,7 @@ f32 cinematicComputeDt(void) {
     struct timeSnapshotFiller_arg0 time;
     f32 phase;
     f32 dt;
-    f32 unused;
+    f32 unused UNUSED;
 
     timeSnapshotFiller(&time);
     dt = time.frameDeltaSec;
@@ -3735,7 +3735,7 @@ s32 isCutsceneFadeOutStarted(void) {
     return gCutsceneFadeOverlay != 0;
 }
 
-s32 advanceCutsceneFadeOut(void *overlayList, void *ctx, f32 dt) {
+s32 advanceCutsceneFadeOut(void *overlayList UNUSED, void *ctx UNUSED, f32 dt) {
     f32 value;
 
     if (gCutsceneFadeOverlay != NULL) {
@@ -3752,7 +3752,7 @@ s32 advanceCutsceneFadeOut(void *overlayList, void *ctx, f32 dt) {
     return 0;
 }
 
-void removeCutsceneFadeOut(struct UiLookupTable *overlayList, void *ctx) {
+void removeCutsceneFadeOut(struct UiLookupTable *overlayList, void *ctx UNUSED) {
     if (gCutsceneFadeOverlay != NULL) {
         removeLookupTableEntry(overlayList, (struct ui_element_mk2 *)((struct UnkCinematicFade *)gCutsceneFadeOverlay)->elem);
         gCutsceneFadeOverlay = NULL;

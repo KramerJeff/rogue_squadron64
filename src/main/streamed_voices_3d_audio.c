@@ -151,27 +151,6 @@ void sndStreamFree(s32 stid) {
     }
 }
 
-struct SndFVector {
-    f32 v[3];
-};
-
-struct SndEmitter {
-    struct SndEmitter *next;
-    struct SndEmitter *prev;
-    s32 flags;
-    struct SndFVector pos;
-    struct SndFVector vel;
-    f32 maxDis;
-    f32 maxVol;
-    f32 minVol;
-    f32 volPush;
-    s32 vid;
-    s32 group;
-    u16 fxid;
-    u16 volLevelCnt;
-    f32 fade;
-};
-
 struct SndListener {
     struct SndListener *next;
     struct SndListener *prev;
@@ -268,7 +247,7 @@ static inline u16 clip3FFF(u32 value) {
     return value;
 }
 
-void SetFXParameters(struct SndEmitter *em, f32 vol, f32 xPan, f32 yPan, f32 zPan, f32 doppler) {
+void SetFXParameters(struct SndEmitter *em, f32 vol, f32 xPan, f32 yPan UNUSED, f32 zPan, f32 doppler) {
     s32 vid = em->vid;
 
     if (em->flags & 0x100000) {
@@ -281,23 +260,8 @@ void SetFXParameters(struct SndEmitter *em, f32 vol, f32 xPan, f32 yPan, f32 zPa
     synthFXDoppler(vid, clip3FFF(doppler * 8192.0f));
 }
 
-struct Unk3DVec {
-    f32 x;
-    f32 y;
-    f32 z;
-};
 
-struct SndEmitterUpdateView {
-    u8 pad00[0xC];
-    struct Unk3DVec pos;
-    struct Unk3DVec vel;
-    f32 maxDis;
-    f32 maxVol;
-    f32 minVol;
-};
-
-
-s32 sndUpdateEmitter(struct SndEmitterUpdateView *em, struct Unk3DVec *pos, struct Unk3DVec *vel, u8 maxVol) {
+s32 sndUpdateEmitter(struct SndEmitter *em, struct SndFVector *pos, struct SndFVector *vel, u8 maxVol) {
     f32 volume;
 
     if (gMusyXActiveFlag != 0) {
@@ -444,8 +408,7 @@ s32 sndAddEmitterEx(struct SndEmitter *emBuffer, struct SndFVector *pos, struct 
     return -1;
 }
 
-s32 sndRemoveEmitter(struct SndEmitterNode *node) {
-    struct SndEmitter *em = (struct SndEmitter *)node;
+s32 sndRemoveEmitter(struct SndEmitter *em) {
 
     if (gMusyXActiveFlag != 0) {
         hwDisableIrq();

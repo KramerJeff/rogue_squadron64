@@ -239,7 +239,7 @@ void loadCraftShadowTextures(s32 idx) {
 }
 
 
-void sampleCraftShadowGrid(f32 *pos, struct CraftShadow *ctx, struct BankingBasis *basis, f32 unusedA, f32 unusedB) {
+void sampleCraftShadowGrid(f32 *pos, struct CraftShadow *ctx, struct BankingBasis *basis, f32 unusedA UNUSED, f32 unusedB UNUSED) {
     f32 side[3];
     f32 halfWidth;
     f32 halfLength;
@@ -312,7 +312,7 @@ struct CraftShadow *allocateCraftShadow(f32 halfWidth, f32 halfLength, u16 shado
     ctx->faceGroupNext = ctx->faceGroupPrev = 0;
     ctx->faces = ctx->quads;
     ctx->faceCount = 4;
-    zmemcpy((u8 *)ctx->quads, (u8 *)craftShadowQuadTemplate, sizeof(ctx->quads));
+    zmemcpy(ctx->quads, craftShadowQuadTemplate, sizeof(ctx->quads));
     ctx->quads[0].tex = ctx->quads[1].tex = ctx->quads[2].tex = ctx->quads[3].tex = tex << 16;
     if (tex == texIds[5] || tex == texIds[12]) {
         ctx->quads[0].u1C = ctx->quads[0].u20 = ctx->quads[1].u14 = ctx->quads[1].u18 =
@@ -499,7 +499,7 @@ s32 fadingShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             params.v[6] = 0.0f;
             params.v[7] = 1.0f;
             params.v[8] = 0.0f;
-            updateCraftShadow(NULL, NULL, &params, ctx);
+            updateCraftShadow(NULL, NULL, (struct BankingBasis *)&params, ctx);
             ctx->meshFlags.b.mode = 4;
             state->pos[0] = ctx->posX;
             state->pos[1] = ctx->posY;
@@ -716,7 +716,8 @@ union DestructionDebrisMsg {
     struct DebrisInfoMsg info; /* 11: report type and health */
 };
 
-s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, union DestructionDebrisMsg *arg) {
+s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, void *payload) {
+    union DestructionDebrisMsg *arg = payload;
     struct DebrisState *ctx;
     struct DebrisVec3 hitpos;
     struct DebrisVec3 spawnPos;
@@ -883,7 +884,7 @@ s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, union Destructi
                         power = hit->proj->power;
                     }
                     if (power > 3.0f) {
-                        zmemcpy((u8 *)frameCopy, (u8 *)ctx->frame, sizeof(Mat4x3));
+                        zmemcpy(frameCopy, ctx->frame, sizeof(Mat4x3));
                         getNpcModelExtentAndCenter(self->slot, frameCopy[3], NULL);
                         spawnShockwaveAtFrame(2, frameCopy, 0, 0.8f, 1.0f, 0.4f);
                     }

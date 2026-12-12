@@ -88,7 +88,7 @@ void loadOverlay(s32 overlay) {
     gCurrentLoadedOverlay = overlay;
 }
 
-struct game_config *getGameConfig(s32 unused) {
+struct game_config *getGameConfig(s32 unused UNUSED) {
     return &gBootConfig;
 }
 

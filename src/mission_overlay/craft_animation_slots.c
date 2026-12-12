@@ -93,15 +93,15 @@ void resolveCraftAnimationNodeHandles(u8 *craft) {
 
     switch (*(u16 *)(craft + 0xB4)) {
     case 0:
-        gPlayerEngineGlow.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
-        gPlayerEngineGlow.nodes[1] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_b");
+        gPlayerEngineGlow.nodes[0] = (CraftGlowNode **)findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
+        gPlayerEngineGlow.nodes[1] = (CraftGlowNode **)findModelChildNodeByName(*(void **)craft, (u8 *)"glw_b");
         gPlayerEngineGlow.nodeCount = 2;
         break;
     case 1:
     case 2:
     case 3:
     case 7:
-        gPlayerEngineGlow.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
+        gPlayerEngineGlow.nodes[0] = (CraftGlowNode **)findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
         gPlayerEngineGlow.nodeCount = 1;
         break;
     default:
@@ -276,7 +276,8 @@ static __inline__ void resetCraftAnimationSlotInline(u8 index) {
     gPlayerEngineGlow.glowScale = 1.0f;
 }
 
-void allocateCraftAnimationStateForSlot(u8 *craft, u8 slot, CraftAnimList *list) {
+void allocateCraftAnimationStateForSlot(void *craft, u8 slot, void *attachList) {
+    CraftAnimList *list = attachList;
     u8 i;
     u8 j;
 
@@ -300,7 +301,7 @@ extern s32 gCraftThrustEffectColors[];
 extern s32 gCraftSpecialEffectColors[];
 
 void tickCraftAnimationSlot(u8 slot, f32 dt) {
-    u8 n; /* matching artifact: counted but never read; removing it changes register allocation */
+    u8 n UNUSED; /* matching artifact: counted but never read; removing it changes register allocation */
     struct CraftAnimSlot *s;
     u8 trailsAllowed;
     u8 i;

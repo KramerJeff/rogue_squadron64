@@ -24,7 +24,7 @@ struct UnkSlotAction5Source {
     u16 *amountPtr;
 };
 
-s32 dispatchSlotAction5IfActive(void *self, struct UnkSlotAction5Source *msg) {
+s32 dispatchSlotAction5IfActive(void *self UNUSED, struct UnkSlotAction5Source *msg) {
     struct UnkSlotAction5Event event;
     u16 *amountPtr;
 

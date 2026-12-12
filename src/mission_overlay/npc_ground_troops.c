@@ -39,8 +39,9 @@ typedef struct {
     s32 x, y, z;
 } FsV3i;
 
-typedef struct {
+typedef union {
     f32 m[12];
+    Mat4x3 mm;
 } AttachMtx;
 
 #include "npc_common.h"
@@ -122,7 +123,7 @@ typedef struct {
 } FsNpc;
 
 extern Vec3f gGroundTroopForwardAxis;
-extern u8 gGroundTroopShotScale[];
+extern f32 gGroundTroopShotScale[];
 extern s32 gMissionDifficulty;
 
 /* Spawn record when the troop is a child of another NPC (slot flag 0x20). */
@@ -224,7 +225,7 @@ void aimGroundTroopAtTarget(FsNpc *npc, f32 dt) {
     f32 maxStep;
     f32 pitch;
 
-    if (isPendingChildNpcActive((struct UnkPendingChildHolder *)npc->obj) == 1 && computeActorAnchorDeltaAfterLOS((struct UnkLosActor *)npc->obj) == 1) {
+    if (isPendingChildNpcActive(npc->obj) == 1 && computeActorAnchorDeltaAfterLOS(npc->obj) == 1) {
         f32 axis[4];
         f32 q[4];
         f32 cross[4];
@@ -425,7 +426,7 @@ s32 npcGroundTroopUpdate(struct NpcContext *self, u16 msg, void *arg) {
         ctx->frameIdx = 0;
         ctx->outOfRange = 0;
         ctx->timer = 0.0f;
-        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initGroundTroopObject,
+        createAndInitObject((struct ActorObject **)&ctx->obj, 0, self, (void *)initGroundTroopObject,
                             msg == 1 ? NULL : (void *)parent);
         if (*name != '-') {
             struct GtDatItem *item = getLevelDatItemByName(name);
@@ -510,7 +511,7 @@ s32 npcGroundTroopUpdate(struct NpcContext *self, u16 msg, void *arg) {
             if (ctx->anim == 0) {
                 if (gGameSettings.expansionPakPresent != 0) {
                     if (ctx->frameIdx >= 2) {
-                        if (updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->targetMode, 6, dt)) {
+                        if (updateActorTargetSelection(ctx->obj, ctx->tmpl->targetMode, 6, dt)) {
                             ctx->state = 1;
                         }
                         aimGroundTroopAtTarget(ctx, dt);
@@ -520,7 +521,7 @@ s32 npcGroundTroopUpdate(struct NpcContext *self, u16 msg, void *arg) {
                     ctx->timer += dt;
                     if (ctx->timer >= 1.0f) {
                         ctx->timer -= 1.0f;
-                        if (updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->targetMode, 6, dt)) {
+                        if (updateActorTargetSelection(ctx->obj, ctx->tmpl->targetMode, 6, dt)) {
                             ctx->state = 1;
                         }
                         aimGroundTroopAtTarget(ctx, dt);
@@ -657,10 +658,10 @@ s32 tickGroundTroopFireEffect(void *owner) {
 
     mtx = *(AttachMtx *)npc;
     mtx.m[1] -= *(f32 *)(npc + 0x44) * 2.4f;
-    resolveNpcAttachmentPos(*(void **)(npc + 0x38), &mtx, 10.0f, 45.0f);
-    hit = checkGunLineOfFire(*(void **)(npc + 0x38), &mtx, 0, &progress);
+    resolveNpcAttachmentPos(*(struct ActorObject **)(npc + 0x38), mtx.mm, 10.0f, 45.0f);
+    hit = checkGunLineOfFire(*(void **)(npc + 0x38), mtx.m, 0, &progress);
     if (hit == 1) {
-        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 6, &mtx, gGroundTroopShotScale, hit, 10.0f, progress);
+        triggerCueWithSlotEffect(*(void **)(npc + 0x38), 6, mtx.m, gGroundTroopShotScale, hit, 10.0f, progress);
         sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 12.0f, 0.8f, 0, 0x1D, 0x6E, 0x28);
     }
     return 0;
@@ -672,11 +673,11 @@ void initGroundTroopObject(void *owner) {
     *(s16 *)(npc + 0x64) = 0;
     *(f32 *)(npc + 0x58) = *(f32 *)(*(u8 **)(npc + 0x34) + 0x90);
     *(f32 *)(npc + 0x5C) = 10.0f;
-    setNpcHealth(*(void **)(npc + 0x38), *(u8 **)(npc + 0x34) + 0x6C, *(u8 **)(npc + 0x34));
+    setNpcHealth(*(void **)(npc + 0x38), (s32 *)(*(u8 **)(npc + 0x34) + 0x6C), *(u8 **)(npc + 0x34));
     setObjectDetailLevel(*(void **)(npc + 0x38), *(s32 *)(*(u8 **)(npc + 0x34) + 0xA0));
     if (*(s16 *)(npc + 0x60) == 0) {
-        initActorTargeting((struct UnkActorMotion *)*(void **)(npc + 0x38), ((f32 *)(*(u8 **)(npc + 0x34) + 0xAC))[gMissionDifficulty], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB0))[gMissionDifficulty], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB4))[gMissionDifficulty], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB8))[gMissionDifficulty]);
-        initActorGun((u8 *)*(void **)(npc + 0x38), 1.0f, 0.0f, 1.0f, 0.0f, tickGroundTroopFireEffect, 0, 10.0f, 15.0f, 0.0f);
+        initActorTargeting(*(void **)(npc + 0x38), ((f32 *)(*(u8 **)(npc + 0x34) + 0xAC))[gMissionDifficulty], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB0))[gMissionDifficulty], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB4))[gMissionDifficulty], ((f32 *)(*(u8 **)(npc + 0x34) + 0xB8))[gMissionDifficulty]);
+        initActorGun(*(struct ActorObject **)(npc + 0x38), 1.0f, 0.0f, 1.0f, 0.0f, tickGroundTroopFireEffect, 0, 10.0f, 15.0f, 0.0f);
     }
 }
 

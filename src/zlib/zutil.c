@@ -19,11 +19,11 @@ u32 data_junk_zutil[] = {
     0x8E820000,
 };
 
-void *zcalloc(void *opaque, u32 items, u32 size) {
+void *zcalloc(void *opaque UNUSED, u32 items, u32 size) {
     return rs_zcalloc(items, size);
 }
 
-void zcfree(void *opaque, void *ptr) {
+void zcfree(void *opaque UNUSED, void *ptr) {
     rs_zcfree(ptr);
 }
 

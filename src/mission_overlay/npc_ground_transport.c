@@ -198,94 +198,94 @@ void initGroundTransportObject(struct NpcOwner *owner) {
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strTransportAttachPointA);
 
-s32 fireRebelTransportGun(struct NpcOwner *owner, s32 channel) {
+s32 fireRebelTransportGun(struct NpcOwner *owner, s32 channel UNUSED) {
     struct NpcActor *actor = owner->ctx;
-    u8 buf[0x30];
+    Mat4x3 buf;
     f32 progress;
     f32 weight;
     u8 hit;
 
-    computeAttachPointTransform(actor->mesh, strTransportAttachPointA, 0, buf, 0, 0);
+    computeAttachPointTransform(actor->mesh, strTransportAttachPointA, 0, buf[0], 0, 0);
     weight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->object, buf, gGroundTransportGunParams[actor->kind].val, weight);
     }
-    hit = checkGunLineOfFire(actor->object, buf, 0, &progress);
+    hit = checkGunLineOfFire(actor->object, buf[0], 0, &progress);
     if (hit == 1) {
         actor->recoilTime[0] = 0.0f;
-        triggerCueWithSlotEffect(actor->object, 0, buf, gGroundTransportGunParams[actor->kind].scale, hit,
+        triggerCueWithSlotEffect(actor->object, 0, buf[0], gGroundTransportGunParams[actor->kind].scale, hit,
                                  gGroundTransportGunParams[actor->kind].val, progress);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 18.0f, 0.5f, 0, 0x48, 0x6E, 0x28);
     }
     return 0;
 }
 
-s32 fireCargoTransportGun(struct NpcOwner *owner, s32 channel) {
+s32 fireCargoTransportGun(struct NpcOwner *owner, s32 channel UNUSED) {
     struct NpcActor *actor = owner->ctx;
-    u8 buf[0x30];
+    Mat4x3 buf;
     f32 progress;
     f32 weight;
     u8 hit;
 
-    computeAttachPointTransform(actor->mesh, strTransportAttachPointA, 0, buf, 0, 0);
+    computeAttachPointTransform(actor->mesh, strTransportAttachPointA, 0, buf[0], 0, 0);
     weight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->object, buf, gGroundTransportGunParams[actor->kind].val, weight);
     }
-    hit = checkGunLineOfFire(actor->object, buf, 0, &progress);
+    hit = checkGunLineOfFire(actor->object, buf[0], 0, &progress);
     if (hit == 1) {
         actor->recoilTime[0] = 0.0f;
-        triggerCueWithSlotEffect(actor->object, 2, buf, gGroundTransportGunParams[actor->kind].scale, hit,
+        triggerCueWithSlotEffect(actor->object, 2, buf[0], gGroundTransportGunParams[actor->kind].scale, hit,
                                  gGroundTransportGunParams[actor->kind].val, progress);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 18.0f, 0.4f, 0, 0x48, 0x6E, 0x28);
     }
     return 0;
 }
 
-s32 fireCombatTransportTwinGuns(struct NpcOwner *owner, s32 channel) {
+s32 fireCombatTransportTwinGuns(struct NpcOwner *owner, s32 channel UNUSED) {
     struct NpcActor *actor = owner->ctx;
-    u8 buf0[0x30];
-    u8 buf1[0x30];
-    u8 mtx[0x30];
+    Mat4x3 buf0;
+    Mat4x3 buf1;
+    Mat4x3 mtx;
     f32 progress;
     f32 weight;
     u8 hit;
 
-    computeAttachPointTransform(actor->mesh, "a_b", 0, buf0, mtx, 0);
-    computeAttachPointTransform(actor->mesh, "a_b", 1, buf1, mtx, 1);
+    computeAttachPointTransform(actor->mesh, "a_b", 0, buf0[0], mtx, 0);
+    computeAttachPointTransform(actor->mesh, "a_b", 1, buf1[0], mtx, 1);
     weight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->object, buf0, gCombatTransportTwinGunParams.val, weight);
         resolveNpcAttachmentPos(actor->object, buf1, gCombatTransportTwinGunParams.val, weight);
     }
-    hit = checkGunLineOfFire(actor->object, buf0, 1, &progress);
+    hit = checkGunLineOfFire(actor->object, buf0[0], 1, &progress);
     if (hit == 1) {
         actor->recoilTime[1] = 0.0f;
-        triggerCueWithSlotEffect(actor->object, 0, buf0, gCombatTransportTwinGunParams.scale, hit,
+        triggerCueWithSlotEffect(actor->object, 0, buf0[0], gCombatTransportTwinGunParams.scale, hit,
                                  gCombatTransportTwinGunParams.val, progress);
-        triggerCueWithSlotEffect(actor->object, 0, buf1, gCombatTransportTwinGunParams.scale, 0,
+        triggerCueWithSlotEffect(actor->object, 0, buf1[0], gCombatTransportTwinGunParams.scale, 0,
                                  gCombatTransportTwinGunParams.val, progress);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 18.0f, 0.3f, 0, 0x1D, 0x78, 0x28);
     }
     return 0;
 }
 
-s32 fireCombatTransportGun(struct NpcOwner *owner, s32 channel) {
+s32 fireCombatTransportGun(struct NpcOwner *owner, s32 channel UNUSED) {
     struct NpcActor *actor = owner->ctx;
-    u8 buf[0x30];
+    Mat4x3 buf;
     f32 progress;
     f32 weight;
     u8 hit;
 
-    computeAttachPointTransform(actor->mesh, strTransportAttachPointA, 0, buf, 0, 0);
+    computeAttachPointTransform(actor->mesh, strTransportAttachPointA, 0, buf[0], 0, 0);
     weight = (gMissionDifficulty + (f32 *)actor->tmpl)[0xDC / 4];
     if (weight != 0.0f) {
         resolveNpcAttachmentPos(actor->object, buf, gGroundTransportGunParams[actor->kind].val, weight);
     }
-    hit = checkGunLineOfFire(actor->object, buf, 0, &progress);
+    hit = checkGunLineOfFire(actor->object, buf[0], 0, &progress);
     if (hit == 1) {
         actor->recoilTime[0] = 0.0f;
-        triggerCueWithSlotEffect(actor->object, 0, buf, gGroundTransportGunParams[actor->kind].scale, hit,
+        triggerCueWithSlotEffect(actor->object, 0, buf[0], gGroundTransportGunParams[actor->kind].scale, hit,
                                  gGroundTransportGunParams[actor->kind].val, progress);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 19.0f, 0.5f, 0, 0x48, 0x78, 0x28);
     }
@@ -303,10 +303,10 @@ void fireGroundTransportGunsWhenVisible(struct NpcActor *actor, f32 dt) {
             continue;
         }
         saved = actor->frame.mat;
-        buildRotationMatrixX(&mtx, actor->turretPitch[i]);
-        rotateMat34Y((f32 (*)[3])&mtx, actor->turretYaw[i]);
-        transformVec3ByMat34(&mtx, saved.m[1], actor->frame.m[1]);
-        transformVec3ByMat34(&mtx, saved.m[2], actor->frame.m[2]);
+        buildRotationMatrixX(mtx.m, actor->turretPitch[i]);
+        rotateMat34Y(mtx.m, actor->turretYaw[i]);
+        transformVec3ByMat34(mtx.m, saved.m[1], actor->frame.m[1]);
+        transformVec3ByMat34(mtx.m, saved.m[2], actor->frame.m[2]);
         if (validateActorTargetLOS(actor->object) == 1) {
             switch (i) {
             case 0:
@@ -403,16 +403,16 @@ void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
             f32 quat[4];
 
             mesh = getObjectMeshTransformOrLocal(actor->object, meshBuf);
-            buildMat34FromFrame(&m, actor, 1.0f);
+            buildMat34FromFrame(m.m, actor->frame.m, 1.0f);
             mat3x3InverseInto(inv.m, m.m);
-            transformVec3ByMat34(&inv, mesh, local.v);
+            transformVec3ByMat34(inv.m, mesh, local.v);
             local.v[0] += TURRET_DEF.aimOffset[i].v[0] * actor->scale;
             local.v[1] += TURRET_DEF.aimOffset[i].v[1] * actor->scale;
             local.v[2] += TURRET_DEF.aimOffset[i].v[2] * actor->scale;
             vec3NormalizeInto(dir.v, local.v);
             buildRotationMatrixX(m.m, actor->turretPitch[i]);
             rotateMat34Y(m.m, actor->turretYaw[i]);
-            transformVec3ByMat34(&m, gGroundTransportForwardAxis.v, local.v);
+            transformVec3ByMat34(m.m, gGroundTransportForwardAxis.v, local.v);
             angle = acosfApprox(vec3Dot(local.v, dir.v)) * 57.29578f;
             /* if/else with the stop-sound code in each branch (cross-jumping merges them): a goto to a shared
                label keeps this block's locals from being freed, and the frame grows by 0x20. */
@@ -434,7 +434,7 @@ void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
                 axis.v[2] = dir.v[2];
                 angle = npcSignedYaw(&axis);
                 buildRotationMatrixY(m.m, -angle);
-                transformVec3ByMat34(&m, dir.v, axis.v);
+                transformVec3ByMat34(m.m, dir.v, axis.v);
                 axis.v[0] = 0.0f;
                 actor->turretYaw[i] = angle;
                 actor->turretPitch[i] = npcSignedPitch(&axis);
@@ -489,7 +489,7 @@ void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
 
             buildRotationMatrixX(m2.m, actor->turretPitch[i]);
             rotateMat34Y(m2.m, actor->turretYaw[i]);
-            transformVec3ByMat34(&m2, gGroundTransportForwardAxis.v, tvec.v);
+            transformVec3ByMat34(m2.m, gGroundTransportForwardAxis.v, tvec.v);
             angle = acosfApprox(vec3Dot(gGroundTransportForwardAxis.v, tvec.v)) * 57.29578f;
             if (angle > 0.001f) {
                 if (angle > 10.0f) {
@@ -526,7 +526,7 @@ void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
                 flat.v[2] = rotated.v[2];
                 angle = npcSignedYaw(&flat);
                 buildRotationMatrixY(m2.m, -angle);
-                transformVec3ByMat34(&m2, rotated.v, flat.v);
+                transformVec3ByMat34(m2.m, rotated.v, flat.v);
                 flat.v[0] = 0.0f;
                 actor->turretYaw[i] = angle;
                 actor->turretPitch[i] = npcSignedPitch(&flat);
@@ -543,7 +543,7 @@ void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
 
 #undef TURRET_DEF
 
-void updateGroundTransportTurretMatrices(struct NpcActor *actor, f32 dt) {
+void updateGroundTransportTurretMatrices(struct NpcActor *actor, f32 dt UNUSED) {
     f32 (*mtx)[3];
     struct NpcNodeXform *node;
     s32 i;
@@ -597,7 +597,7 @@ void updateGroundTransportTurretMatrices(struct NpcActor *actor, f32 dt) {
             }
         }
     }
-    buildMat34FromFrame(actor->mesh->meshdef0[0].mtx, actor, actor->scale);
+    buildMat34FromFrame(actor->mesh->meshdef0[0].mtx, actor->frame.m, actor->scale);
 }
 
 /* Shadow parameters per ground transport kind, for allocateCraftShadow (gGroundTransportShadowParams, stride 0x1C). */
@@ -651,7 +651,7 @@ extern struct NpcPathDef gGroundTransportShadowParams[];
 extern f32 gGroundTransportNextHitSpeechTime;
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 f32 sinf(f32);
-void zmemcpy(u8 *, u8 *, u32);
+void zmemcpy(void *, void *, u32);
 
 /* Bobs the transport up and down. An inline: its locals form one stack chunk that the destruction
    vectors reuse afterwards. */
@@ -664,14 +664,14 @@ static inline void groundTransportBob(struct NpcActor *ctx, f32 dt) {
     if (ctx->bobPhase > 1.0f) {
         ctx->bobPhase -= 2.0f;
     }
-    buildMat34FromFrame(&m, ctx, 1.0f);
+    buildMat34FromFrame(m.m, ctx->frame.m, 1.0f);
     m.m[3][2] = 0.0f;
     m.m[3][1] = 0.0f;
     m.m[3][0] = 0.0f;
     off[2] = 0.0f;
     off[0] = 0.0f;
     off[1] = sinf(ctx->bobPhase * 3.1415927f) * ctx->tmpl->bobAmplitude * 0.25f;
-    transformVec3ByMat34(&m, off, out);
+    transformVec3ByMat34(m.m, off, out);
     ctx->frame.m[0][0] += out[0];
     ctx->frame.m[0][1] += out[1];
     ctx->frame.m[0][2] += out[2];
@@ -755,7 +755,7 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
         } else {
             ctx->slot7A = 0xFFFF;
         }
-        createAndInitObject((struct UnkPooledObject **)&ctx->object, 0x80, self, (void *)initGroundTransportObject, NULL);
+        createAndInitObject((struct ActorObject **)&ctx->object, 0x80, self, (void *)initGroundTransportObject, NULL);
         state = ((struct NpcObj *)ctx->object)->objState;
         state->turretAudioActive = 0;
         ctx->engineAudioActive = 0;
@@ -836,7 +836,7 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
             dispatchEffectByActorType(ctx->object, dt);
             groundTransportBob(ctx, dt);
             updateGroundTransportTurretMatrices(ctx, dt);
-            updateActorTargetSelection((struct UnkLosActor *)ctx->object, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
+            updateActorTargetSelection(ctx->object, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
             aimGroundTransportTurrets(ctx, dt);
             fireGroundTransportGunsWhenVisible(ctx, dt);
             break;
@@ -866,7 +866,7 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
                         spawnDebris1Npc(pos, vel, 30.0f, 0.8f, 0.3f);
                     }
                     spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.0f, 0.7f, 1.2f, 0.5f);
-                    zmemcpy((u8 *)&mat, (u8 *)ctx, 0x30);
+                    zmemcpy(&mat, ctx, 0x30);
                     mat.m[3][0] = ctx->radius * 0.4f;
                     mat.m[3][1] = ctx->radius * 0.4f;
                     mat.m[3][2] = ctx->radius * 0.9f;
@@ -885,7 +885,7 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
                         spawnDebris1Npc(pos, vel, 30.0f, 0.8f, 0.3f);
                     }
                     spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.0f, 0.7f, 1.2f, 0.5f);
-                    zmemcpy((u8 *)&mat, (u8 *)ctx, 0x30);
+                    zmemcpy(&mat, ctx, 0x30);
                     mat.m[3][0] = ctx->radius * 0.8f;
                     mat.m[3][1] = ctx->radius * 0.4f;
                     mat.m[3][2] = ctx->radius * 0.8f;

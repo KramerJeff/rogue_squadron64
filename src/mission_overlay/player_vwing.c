@@ -172,7 +172,7 @@ void playerVwingUpdateFlight(struct VwingState *st, f32 dt) {
         down.x = 0.0f;
         down.y = -1.0f;
         down.z = 0.0f;
-        vec3Dot(&craftAxis, &down);
+        vec3Dot(&craftAxis.x, &down.x);
         if ((VW_BUTTON(st) & VW_CTRL(st).brakes1) && !(VW_BUTTON(st) & VW_CTRL(st).thrust) && VW_BOOST(p) == 0.0f) {
             targetSpeed -= 1.0f;
             p->flightParams[19] = 90.0f;
@@ -228,7 +228,7 @@ void playerVwingUpdateFlight(struct VwingState *st, f32 dt) {
             soundDir.x = 0.0f;
             soundDir.y = 0.0f;
             soundDir.z = -1.0f;
-            transformVec3ByMat34(m, &soundDir, &soundPos);
+            transformVec3ByMat34((f32 (*)[3])m, &soundDir.x, &soundPos.x);
             soundDir.x = m[2];
             soundDir.y = m[5];
             soundDir.z = m[8];
@@ -237,7 +237,7 @@ void playerVwingUpdateFlight(struct VwingState *st, f32 dt) {
             soundDir.x = 0.0f;
             soundDir.y = 0.0f;
             soundDir.z = -1.0f;
-            transformVec3ByMat34(m, &soundDir, &soundPos);
+            transformVec3ByMat34((f32 (*)[3])m, &soundDir.x, &soundPos.x);
             soundDir.x = m[2];
             soundDir.y = m[5];
             soundDir.z = m[8];
@@ -286,13 +286,13 @@ void playerVwingFireBlaster(struct VwingState *st, s32 side, f32 spiralAngle, u8
     muzzleIndex = side & 1;
     cueFlag = cueFlagArg;
     p = &gPlayers[st->slot].inner;
-    computeAttachPointTransform((struct MeshInstance *)p->object, (u8 *)name, muzzleIndex, &muzzle.v[0].x, 0, 0);
+    computeAttachPointTransform((struct MeshInstance *)p->object, (char *)name, muzzleIndex, &muzzle.v[0].x, 0, 0);
     if (gSceneViewSlots[st->slot].camera->viewMode == 3) {
-        accumulateVectorInObjectFrame(&muzzle.v[0], &gVwingCockpitBlasterOffsets[muzzleIndex], p);
+        accumulateVectorInObjectFrame(&muzzle.v[0].x, &gVwingCockpitBlasterOffsets[muzzleIndex].x, p);
     }
     if (gPlayers[st->slot].inner.fire_mode == 1) {
-        quatFromAxisAngle(quat, &muzzle.v[1], spiralAngle);
-        rotateVec3ByQuat(quat, &muzzle.v[2], &spiralOffset);
+        quatFromAxisAngle(quat, &muzzle.v[1].x, spiralAngle);
+        rotateVec3ByQuat(quat, &muzzle.v[2].x, &spiralOffset.x);
         muzzle.v[0].x += spiralOffset.x * 0.015f;
         muzzle.v[0].y += spiralOffset.y * 0.015f;
         muzzle.v[0].z += spiralOffset.z * 0.015f;
@@ -301,14 +301,14 @@ void playerVwingFireBlaster(struct VwingState *st, s32 side, f32 spiralAngle, u8
         }
     }
     if (st->lockTarget != 0xFFFF) {
-        VwingVec *axis; // matching trick: keeps &turnAxis in a saved register across the scale branches
+        f32 *axis; // matching trick: keeps &turnAxis in a saved register across the scale branches
         toTarget.v.x = st->lockPos.x - muzzle.v[0].x;
         toTarget.v.y = st->lockPos.y - muzzle.v[0].y;
         toTarget.v.z = st->lockPos.z - muzzle.v[0].z;
-        normalize_vector(&toTarget.v);
-        turnAngle = acosfApprox(vec3Dot(&muzzle.v[1], &toTarget.v)) * 57.295776f;
-        axis = &turnAxis.v;
-        vec3Cross(axis, &muzzle.v[1], &toTarget.v);
+        normalize_vector(&toTarget.v.x);
+        turnAngle = acosfApprox(vec3Dot(&muzzle.v[1].x, &toTarget.v.x)) * 57.295776f;
+        axis = &turnAxis.v.x;
+        vec3Cross(axis, &muzzle.v[1].x, &toTarget.v.x);
         if (gSceneViewSlots[st->slot].camera->viewMode != 3) {
             turnAngle *= 0.4f;
         } else {
@@ -325,9 +325,9 @@ void playerVwingFireBlaster(struct VwingState *st, s32 side, f32 spiralAngle, u8
             quatFromAxisAngleSafe(quat, axis, turnAngle);
         }
         toTarget.v = muzzle.v[1];
-        rotateVec3ByQuat(quat, &toTarget.v, &muzzle.v[1]);
+        rotateVec3ByQuat(quat, &toTarget.v.x, &muzzle.v[1].x);
         toTarget.v = muzzle.v[2];
-        rotateVec3ByQuat(quat, &toTarget.v, &muzzle.v[2]);
+        rotateVec3ByQuat(quat, &toTarget.v.x, &muzzle.v[2].x);
     }
 done:
     dispatchCueByCategory(0, p->npcSlot, &muzzle.v[0].x, gVwingShotScale, cueFlag, 12.5f, p->blasterDamageMultiplier);
@@ -474,7 +474,7 @@ s32 playerVwingUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
         loadPlayerStartPosition(p, NULL);
         playerVwingInit(state, (s32)*spawnArgs, hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)gVwingCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, gVwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         if (gGameSettingsCheatCodeFlags & 2) {
@@ -485,8 +485,8 @@ s32 playerVwingUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
         p->craftShadow = ctx;
         emitterArgs[0] = self->slot;
         emitterArgs[1] = p->craftType;
-        spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
+        spawnNpcOfType(attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
+        spawnNpcOfType(attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[*state].inner;
@@ -518,7 +518,7 @@ s32 playerVwingUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
         return 1;
     case 4:
         p = &gPlayers[*state].inner;
-        releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
+        releaseMeshInstanceId(p->object);
         if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 if (gGameSettingsCheatCodeFlags & 2) {
@@ -531,7 +531,7 @@ s32 playerVwingUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
                     updateCraftShadow((struct CraftNode **)msgData[2], (void *)msgData[0], (struct BankingBasis *)&p->frame, (struct CraftShadow *)p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, msgData, p->frame.f);
+            updatePlayerHudFrame(0, (struct HudCam **)msgData, p->frame.f);
         }
         return 1;
     }

@@ -221,8 +221,7 @@ struct hud_struct {
     u8  unk22A;                                    /* 0x22A */
     u8  unk22B;                                    /* 0x22B */
     f32 holdTime;                                  /* 0x22C */
-    struct SndEmitterNode node;                 /* 0x230 */
-    u32 unk270;                                    /* 0x270 */
+    struct SndEmitter node;                     /* 0x230 */
     u8  audioActive;                               /* 0x274 */
 }; // size 0x278
 

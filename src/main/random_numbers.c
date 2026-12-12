@@ -6,7 +6,7 @@
 
 static u32 rngSeed = 0;
 
-static u32 padding_junk[] = {
+static u32 padding_junk[] UNUSED = {
     0x24C63560,
     0x3C02801A,
     0x2442F240

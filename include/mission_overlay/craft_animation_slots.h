@@ -15,6 +15,6 @@ u8 getCraftAnimationSlotFlag(u8 slot);
 f32 getCraftAnimationSlotValue(u8 slot);
 
 struct CraftAnimList;
-void allocateCraftAnimationStateForSlot(u8 *, u8, struct CraftAnimList *);
+void allocateCraftAnimationStateForSlot(void *, u8, void *);
 
 #endif

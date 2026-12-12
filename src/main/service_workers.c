@@ -137,11 +137,8 @@ OSMesg recvServiceMessage(OSId id) {
 }
 
 s32 sendServiceMessage(OSId from, OSId to, struct ServiceMessage *msg, s32 block) {
-    OSMesgQueue *unusedQueue;
-    s32 unusedRet;
     struct ServiceWorker *src;
     struct ServiceWorker *dst;
-    u16 unusedSerial;
 
     dst = gServiceWorkerList;
     while (dst != NULL) {
@@ -257,7 +254,7 @@ s32 setServiceWorkerPriority(OSId id, u8 priority) {
     return 1;
 }
 
-s32 yieldThreadRet1(OSId unused) {
+s32 yieldThreadRet1(OSId unused UNUSED) {
     osYieldThread();
     return 1;
 }

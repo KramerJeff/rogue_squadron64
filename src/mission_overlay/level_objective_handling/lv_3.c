@@ -39,7 +39,7 @@ s32 lv3_initializeObjectTracking(void) {
     return 0;
 }
 
-s32 lv3_checkComplexObjectives(f32 dt) {
+s32 lv3_checkComplexObjectives(f32 dt UNUSED) {
     if ((getObjectiveBoolean(4) > 0) && (gLv3MissionFailed == 0)) {
         gLv3MissionFailed = 1;
         requestMissionFailed();
@@ -76,27 +76,27 @@ s32 lv3_checkComplexObjectives(f32 dt) {
 // 1) I'm using the wrong compiler and/or flags
 // 2) The compiler orders string constants like this based on the name/hash of the function they belong too
 
-const u8 camera_gvt_bldg[] = {
+const char camera_gvt_bldg[] = {
     "Camera_Gvt_Bldg"
 };
 
-const u8 camera_cm_1[] = {
+const char camera_cm_1[] = {
     "Camera_CM_1"
 };
 
-const u8 camera_solo_new[] = {
+const char camera_solo_new[] = {
     "Camera_Solo_New"
 };
 
-const u8 camera_hl_shuttle[] = {
+const char camera_hl_shuttle[] = {
     "Camera_HL_Shuttle"
 };
 
-const u8 gvt_bldg_main[] = {
+const char gvt_bldg_main[] = {
     "GVT_BLDG_main"
 };
 
-const u8 tech_center_main[] = {
+const char tech_center_main[] = {
     "Tech_Center_Main"
 };
 

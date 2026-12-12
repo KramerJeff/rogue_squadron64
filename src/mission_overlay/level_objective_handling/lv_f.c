@@ -35,9 +35,7 @@ s32 lvf_initializeObjectTracking(void) {
 }
 
 s32 lvf_checkComplexObjectives(f32 dt) {
-    s32 temp_s0;
     s32 countSum0AToC;
-    s32 temp_s1;
     s32 difficulty;
 
     countSum0AToC = getObjectiveCount(0xA) + getObjectiveCount(0xB) + getObjectiveCount(0xC);

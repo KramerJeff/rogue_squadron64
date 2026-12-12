@@ -13,7 +13,7 @@
 #include "main/controller_input.h"
 
 void setNewAndPreviousButtonsPressed(void) {
-    u32 unused[2]; // unused; keeps the 0x28 frame (maybe a compiled-out helper's local)
+    u32 unused[2] UNUSED; // unused; keeps the 0x28 frame (maybe a compiled-out helper's local)
     u32 i;
     u32 buttons;
     u32 *prev;

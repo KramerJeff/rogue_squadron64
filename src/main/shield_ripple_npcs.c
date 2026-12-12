@@ -131,8 +131,8 @@ void transformMeshVerticesForNpc(struct NpcMeshState *state) {
     // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
     // Unused counters (flow deletes them), needed to match: without them the light loop's continue paths and
     // block layout change (score 29).
-    u8 checked;
-    u8 lit;
+    u8 checked UNUSED;
+    u8 lit UNUSED;
 
     dst = state->out;
     n = state->mesh->vertexCount;
@@ -328,7 +328,7 @@ extern u8 shieldHitColorRed[];
 extern u8 shieldHitColorGreen[];
 extern void *gShieldPalette;
 
-struct MeshInstance *instantiateHobObjectByName(u8 *);
+struct MeshInstance *instantiateHobObjectByName(char *);
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline HaSlot *findFreeRipple(HaMeshState *ms) {
@@ -620,7 +620,7 @@ typedef struct {
     HaFrame frame;    /* 0x00 */
     f32 scale[3];     /* 0x30 */
     u16 parentSlot;           /* 0x3C */
-    u8 *name;         /* 0x40 */
+    char *name;       /* 0x40 */
 } HeavySpawn;
 
 s32 attachedShieldNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {

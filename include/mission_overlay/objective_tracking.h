@@ -10,7 +10,7 @@ void initializeObjectiveTracking(void);
 void runLevelRespawnHook(void);
 void calculateFriendliesSaved(void);
 void checkComplexObjectives(f32); /* passes dt on to the level's handler */
-s32  dealDamagetoDatItem(u8*, s32);
+s32  dealDamagetoDatItem(const char *, s32);
 enum Level getCurrentLevel(void);
 enum PlayerCraft getLocalPlayerVehicleId(void);
 u32  setObjectiveBoolean(s32, u8);
@@ -30,7 +30,7 @@ void setFriendliesSaved(s32);
 s16  randMod(s32);
 u8   addBooleanCountHandleWrapper(void (*)(), s32, s32, s32, s32);
 u8   addTimerHandleWrapper(void (*)(), f32);
-void startCutsceneCamera(u8*);
+void startCutsceneCamera(const char *);
 
 /* Definitions in mission_overlay/objective_tracking.c. */
 s32 getMissionDifficulty(void);

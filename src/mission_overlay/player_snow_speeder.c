@@ -369,7 +369,7 @@ static inline void turnShotTowardLockTarget(struct SnowSpeederState *st, f32 *po
     rotateVec3ByQuat(quat, dir.v, pos + 6);
 }
 
-void playerSnowSpeederFireBlasters(void *argv, struct inner_player_struct *p, f32 unused) {
+void playerSnowSpeederFireBlasters(void *argv, struct inner_player_struct *p, f32 unused UNUSED) {
     struct SnowSpeederState *state = argv;
     EffectM43 muzzle;
     EffectM43 attachScratch;
@@ -378,7 +378,7 @@ void playerSnowSpeederFireBlasters(void *argv, struct inner_player_struct *p, f3
 
     if (gSceneViewSlots[p->playerIndex].camera->viewMode == 3) {
         computeAttachPointTransform((void *)p->object, "ab", 0, muzzle.r0.v, (void *)&attachScratch, 0);
-        accumulateVectorInObjectFrame(&muzzle, gSnowSpeederCockpitBlasterOffsets, p);
+        accumulateVectorInObjectFrame(muzzle.r0.v, gSnowSpeederCockpitBlasterOffsets, p);
         muzzlePos = muzzle.r0.v;
         if (state->lockTarget != 0xFFFF) {
             turnShotTowardLockTarget(state, muzzlePos);
@@ -445,7 +445,7 @@ void playerSnowSpeederUpdateWeapons(void *argv, f32 dt) {
     computeAttachPointTransform((void *)p->object, strSnowSpeederCableAttach, 0, cableOrigin, 0, 0);
     if (st->towing == 0) {
         if (gSpeechCooldownTimer <= 0.0f) {
-            if ((st->targetAtAt = findNearestNpcWithinRange(2.5f, &legDist, &st->legPoints, &st->legPointIndex)) != 0xFFFF) {
+            if ((st->targetAtAt = findNearestNpcWithinRange(2.5f, &legDist, (struct UnkHmtTex30 *)st->legPoints, &st->legPointIndex)) != 0xFFFF) {
                 playSpeechClipOncePerLevel(gGameSettings.currentLevel != 0xF ? 0x125 : 0x209, 9);
             } else {
                 resetSpeechOncePerLevelFlag(gGameSettings.currentLevel != 0xF ? 0x125 : 0x209);
@@ -462,10 +462,10 @@ void playerSnowSpeederUpdateWeapons(void *argv, f32 dt) {
                 goto L_B04;
             }
             if (st->cableShotsLeft != 0) {
-                if ((st->targetAtAt = findNearestNpcWithinRange(2.5f, &legDist, &st->legPoints, &st->legPointIndex)) == 0xFFFF) {
+                if ((st->targetAtAt = findNearestNpcWithinRange(2.5f, &legDist, (struct UnkHmtTex30 *)st->legPoints, &st->legPointIndex)) == 0xFFFF) {
                     st->cableAttached = 0;
                 } else if (fabsfAsm(st->legPoints[0][1] - p->frame.v.pos[1]) <= 1.5f) {
-                    fireTowCable(cableOrigin, 0, st->wrapState);
+                    fireTowCable((struct TowCableXform12 *)cableOrigin, 0, st->wrapState);
                     st->towing = 1;
                     st->cableAttached = 1;
                     st->lapSpeechPlayed = 0;
@@ -510,7 +510,7 @@ L_B70:
         updateNpcTrackCameraEye(p->playerIndex, dt);
     }
 L_B90:
-    updateTowCable(cableOrigin, st->legPoints, dt);
+    updateTowCable(cableOrigin, (Mat4x3 *)st->legPoints, dt);
     if (st->cableAttached == 0) {
         goto L_CF8;
     }
@@ -581,13 +581,13 @@ s32 playerSnowSpeederUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
         case 3:
             p = &gPlayers[state->playerIndex].inner;
             computeAttachPointTransform((void *)p->object, strSnowSpeederCableAttach, 0, buf.xf, 0, 0);
-            updateTowCable(buf.xf, state->legPoints, msgData[0]);
+            updateTowCable(buf.xf, (Mat4x3 *)state->legPoints, msgData[0]);
             tickCraftAnimationSlot(0, msgData[0]);
             return 1;
         case 4:
             p = &gPlayers[state->playerIndex].inner;
             releaseMeshInstanceId((void *)p->object);
-            renderTowCable(msgData);
+            renderTowCable((s32 *)msgData);
             return 1;
         case 9:
             if (((u8 *)msgData)[0x18] == 0xE) {
@@ -623,14 +623,14 @@ s32 playerSnowSpeederUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
         playerSnowSpeederInit(state, (s32)spawnArgs[0], hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
         loadTowCableSegments();
-        allocateCraftAnimationStateForSlot((u8 *)p, 0, (void *)gSnowSpeederCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, (void *)gSnowSpeederCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.125f, 0.125f, 4);
         buf.args[0] = self->slot;
         buf.args[1] = p->craftType;
-        spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, buf.args, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
+        spawnNpcOfType(attached3DSoundEmitterNpcHandler, buf.args, 1, 0x64);
+        spawnNpcOfType(attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[state->playerIndex].inner;
@@ -675,11 +675,11 @@ s32 playerSnowSpeederUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(*(void **)renderMsg, (void *)p->object, p->frame.v.pos, 1.0f);
                 if (!(p->stateFlags.flags & 0x80)) {
-                    updateCraftShadow(((void ***)renderMsg)[2], *(void **)renderMsg, (struct BankingBasis *)&p->frame, p->craftShadow);
+                    updateCraftShadow((struct CraftNode **)((void ***)renderMsg)[2], *(void **)renderMsg, (struct BankingBasis *)&p->frame, p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, renderMsg, p->frame.f);
-            renderTowCable(renderMsg);
+            updatePlayerHudFrame(0, (struct HudCam **)renderMsg, p->frame.f);
+            renderTowCable((s32 *)renderMsg);
         }
         return 1;
     }

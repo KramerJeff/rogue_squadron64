@@ -218,7 +218,7 @@ s32 tickAtPtCannonFireEffect(struct AtPtSlot *owner, s32 barrel) {
     AtPt *ctx;
 
     ctx = owner->ctx;
-    computeAttachPointTransform(ctx->mesh, (u8 *)"a_b", barrel, (f32 *)muzzle, 0, 0);
+    computeAttachPointTransform(ctx->mesh, "a_b", barrel, (f32 *)muzzle, 0, 0);
     if (barrel == 0) {
         setActorGunBarrelDelay(ctx->obj, 0.06666667f, 0);
         ctx->fade = 0.0f;
@@ -257,7 +257,7 @@ void aimAtPtGunAtTarget(AtPt *npc, f32 dt) {
         f32 flatAxis[4];
         f32 flatAim[4];
 
-        predictTargetLeadPosition(npc->frame.m[0], (void *)getObjectMeshTransformOrLocal(npc->obj, (u8 *)targetBuf), 10.0f, targetPos);
+        predictTargetLeadPosition(npc->frame.m[0], (void *)getObjectMeshTransformOrLocal(npc->obj, targetBuf), 10.0f, targetPos);
         buildMat34FromFrame((void *)mtx, npc->frame.m, 1.0f);
         mat3x3InverseInto((void *)inv, (void *)mtx);
         transformVec3ByMat34((void *)inv, targetPos, aimDir);
@@ -539,7 +539,7 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         ctx->shadow->forwardOffset = ctx->scale * 0.0f;
         ctx->shadow->lightShift = 0.0f;
         ctx->shadow->alphaScale = 0.6f;
-        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initAtPtObject,
+        createAndInitObject((struct ActorObject **)&ctx->obj, 0, self, (void *)initAtPtObject,
                             msg == 1 ? NULL : (void *)parent);
         if (*name != '-') {
             void *item = getLevelDatItemByName(name);
@@ -639,7 +639,7 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 break;
             }
             seekAllModelAnimChannelsInSlotToTime(ctx->animSlot, ctx->phase * ctx->dur);
-            if (updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->targetMode, ctx->tmpl->targetAlt, dt)) {
+            if (updateActorTargetSelection(ctx->obj, ctx->tmpl->targetMode, ctx->tmpl->targetAlt, dt)) {
                 ctx->state = 1;
             }
             aimAtPtGunAtTarget(ctx, dt);

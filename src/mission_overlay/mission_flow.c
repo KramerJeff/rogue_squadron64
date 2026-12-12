@@ -79,7 +79,7 @@ extern u8 gObjectiveBooleans[0x80];
 extern f32 gObjectiveTimers[8];
 void setRngSeed(u32);
 void allocAllInitialNpcSlots(void);
-void loadGameOrFrontTxtFile(u8 *);
+void loadGameOrFrontTxtFile(char *);
 void initVoiceSubtitleSystem(void);
 void initPlayerMissionStateFromSettings(void);
 void gatherActiveUnlockFlags(void);
@@ -95,7 +95,7 @@ void choosePlayerCraftAssets(enum PlayerCraft *);
 extern u8 gZeroVector[]; // zero-filled in main data; initMission passes it as two vectors
 
 void initMission(void) {
-    u8 unused[0x50];
+    u8 unused[0x50] UNUSED;
     enum PlayerCraft crafts[2];
     s32 i;
 
@@ -151,7 +151,7 @@ void initMission(void) {
     D_main_bss_80138924 = 0;
     gMissionLoopFrameCount = 0;
     gFrameCounter = 0;
-    rs_memset((u8 *)gObjectiveCounts, 0, 0x200);
+    rs_memset(gObjectiveCounts, 0, 0x200);
     rs_memset(gObjectiveBooleans, 0, 0x80);
     initPlayerStructs();
     initControllerBindings();
@@ -171,7 +171,7 @@ void initMission(void) {
         if (c->active != 0) {
             PLAYER_VIEW_CAMERAS[i].flags &= ~1;
             PLAYER_VIEW_CAMERAS[i].targetMtx = &gPlayerCraftMatrices[i];
-            initTransformNodeFromVectors(&PLAYER_VIEW_CAMERAS[i], gZeroVector, gZeroVector);
+            initTransformNodeFromVectors((struct UnkTransformNode *)&PLAYER_VIEW_CAMERAS[i], (struct UnkSceneVec3Words *)gZeroVector, (struct UnkSceneVec3Words *)gZeroVector);
             PLAYER_VIEW_CAMERAS[i].motionMode = 2;
         }
     }
@@ -208,15 +208,9 @@ void initMission(void) {
     }
 }
 
-struct TimeSnapshot {
-    u8 pad0[0x1C];
-    f32 frameStep;
-    f32 elapsed;
-    u8 pad24[4];
-};
 struct CamDispatchArgs {
     void *ptrs[6];
-    f32 frame[12];
+    Mat4x3 frame;
     void *meshPair;
 };
 struct MissionEventHandler {
@@ -242,12 +236,11 @@ void tickMissionModeComplete(void);
 void tickMissionModePlay(void);
 
 void runMissionLoop(void) {
-    struct TimeSnapshot snap;
+    struct timeSnapshotFiller_arg0 snap;
     struct CamDispatchArgs args;
     f32 dtArg;
     f32 dt;
     f32 rem;
-    struct MissionEventHandler *e;
     struct meshdef0 *node;
     s32 j;
     f32 zero;
@@ -262,13 +255,13 @@ void runMissionLoop(void) {
         zero = 0.0f;
         do {
         timeSnapshotFiller(&snap);
-        dt = snap.elapsed;
-        rem = floatModulo(dt, snap.frameStep);
+        dt = snap.frameDeltaSec;
+        rem = floatModulo(dt, snap.viPeriodSec);
         if (rem > zero) {
-            if (rem / snap.frameStep < 0.5f) {
+            if (rem / snap.viPeriodSec < 0.5f) {
                 dt -= rem;
             } else {
-                dt = dt + snap.frameStep - rem;
+                dt = dt + snap.viPeriodSec - rem;
             }
         }
         if (dt <= zero) {
@@ -367,7 +360,7 @@ void runMissionLoop(void) {
                 cam->mesh.next_meshdef0_pointer = NULL;
                 cam->mesh.two_floats[0] = 0.0f;
                 cam->mesh.meshdef1_pointer = &cam->meshdef1;
-                buildTranslationMat34(cam->mesh.mtx, args.frame[0], args.frame[1], args.frame[2]);
+                buildTranslationMat34(cam->mesh.mtx, args.frame[0][0], args.frame[0][1], args.frame[0][2]);
                 cam->meshdef1.sourceMesh = 0;
                 cam->meshdef1.prev_meshdef1_pointer = NULL;
                 cam->meshdef1.next_meshdef1_pointer = NULL;
@@ -803,7 +796,7 @@ void tickMissionModePaused(void) {
 void tickMissionModeExitFade(f32 dt) {
     struct rgba color;
 
-    rs_memset((u8 *)&color, 0, 4);
+    rs_memset(&color, 0, 4);
     color.a = 0xFF;
     if (gMissionModeTimer > 0.5f) {
         if (gMissionModeTimer - dt <= 0.5f) {
@@ -841,7 +834,6 @@ void tickMissionModeRespawn(f32 dt) {
 
 s32 beginMissionExitFade(void) {
     s32 i;
-    union ControllerSettings *unusedBindings;
 
     for (i = 0; i < 1; i++) {
         gPressOnlyButtonMask[i] &= ~gControllerBindings[i].asStruct.fire_blasters;

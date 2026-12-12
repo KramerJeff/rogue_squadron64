@@ -172,13 +172,11 @@ void lvg_clearReverseWarning(void) {
     gLvGReverseWarned = 0;
 }
 
-const u8 lv_g_musicrng_levelsettings[36] = {
+const char lv_g_musicrng_levelsettings[36] = {
     "MUSICRNG_LevelSettings\x00\x24\x94\x43\x00\x00\x00\x60\x20\x21\x0C\x01\x53\x78"
 };
 
-void lvg_updateRouteMusicAndEndCue(f32 dt) {
-    s32 var_a0;
-    s32 var_v0;
+void lvg_updateRouteMusicAndEndCue(f32 dt UNUSED) {
 
     if (gLvGRouteMusicTrack == 0) {
         if (getObjectiveBoolean(9) != 0) {

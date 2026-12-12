@@ -47,7 +47,7 @@ void lv1_playWheresOurCoverVoice(void) {
 // 15 bytes of padding that shoves everything out of place
 // So instead we have to pull some shenanigans to make things play nice
 // If matching isn't a concern, see the comment in `lv1_announceConvoyStart`
-const u8 padded_string_lv_1[32] = {
+const char padded_string_lv_1[32] = {
     "MUSICRNG_ConvoyStart\x00\x68\x00\x03\xA8\x48\x00\x00\xB8\x48\x00\x03"
 };
 
@@ -89,7 +89,7 @@ s32 lv1_calculateFriendliesSaved(void) {
     return 0;
 }
 
-s32 lv1_checkComplexObjectives(f32 dt) {
+s32 lv1_checkComplexObjectives(f32 dt UNUSED) {
     s32 bool06;
 
     if (gLv1MissionEnded == 0) {

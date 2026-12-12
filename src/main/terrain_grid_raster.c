@@ -1112,7 +1112,7 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
             setMat34Identity(terrain->mtx);
             applyScaleToMat3x4(terrain->mtx, 1.0f, gLevelTerrainHeightScale * 0.0625f, 1.0f);
             terrain->frameCount = 0;
-            terrain->childNpc = spawnNpcOfType((npc_update)skyNpcHandler, NULL, 4, 100);
+            terrain->childNpc = spawnNpcOfType(skyNpcHandler, NULL, 4, 100);
             break;
         case 4:
             drawArg = argp;

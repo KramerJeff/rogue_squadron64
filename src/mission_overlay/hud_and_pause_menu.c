@@ -350,7 +350,7 @@ extern char *gSecondaryWeaponAssetPaths[];
 extern struct rgba secondaryWeaponRingColors[];
 extern struct rgba secondaryWeaponSymbolColors[];
 void *findCockpitModelNode(char *);
-struct MeshInstance *instantiateHobObjectByName(u8 *);
+struct MeshInstance *instantiateHobObjectByName(char *);
 struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx);
 void renderRadarMinimap(struct Radar *radar);
 void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight, u16 *out, s32 maxFrames, s32 flags);
@@ -438,10 +438,10 @@ static inline void initHudElement(struct HudState *hud, s32 idx, u16 *tex, struc
  * into the render lists (arg2 = render context), 5 starts the fade (arg2 = &rate), 12 resets the lives display.
  * hud_and_pause_menu.h declares msg as s32 while npc_update passes a u16; the (u16) cast gives the target's andi.
  */
-s32 handleHUD(struct NpcContext *self, u16 msg, UNIDENTIFIED_TYPE *payload) {
+s32 handleHUD(struct NpcContext *self, u16 msg, void *payload) {
     char buf[24];
     struct HudState *hud = (struct HudState *)self->ctx;
-    char *name;
+    char *name UNUSED;
     s32 i; // one variable for every probe result, the radar loop, the weapon count and the draw loop (s3)
 
     switch (msg) {
@@ -484,7 +484,7 @@ s32 handleHUD(struct NpcContext *self, u16 msg, UNIDENTIFIED_TYPE *payload) {
         hud->radar = initializeRadar(&hud->radarMesh, &mtx);
         buildScaleMat34(*mtx, 0.13f, 0.13f, 0.2f);
         translateMat34(*mtx, 0.55f, -0.372f, 0.9f);
-        rs_strcpy((u8 *)buf, (u8 *)gPlayerCraftAssetPaths[getPlayerVehicleId(0)]);
+        rs_strcpy((char *)buf, (char *)gPlayerCraftAssetPaths[getPlayerVehicleId(0)]);
         i = probeNumberedAssetFilenameInline(buf, NULL, gHudHighResVariant);
         hud->texIds[7] = loadAndRelocateAsset(buf, NULL, 0);
         initHudElement(hud, 2, &hud->texIds[7], NULL, -140, -100, 1.0f, i != 0);
@@ -546,11 +546,11 @@ s32 handleHUD(struct NpcContext *self, u16 msg, UNIDENTIFIED_TYPE *payload) {
             }
         }
         load_hmt_and_hob("gnrc_stuff/r_logo_ref", NULL, 0, 0);
-        hud->medal = instantiateHobObjectByName((u8 *)"r_logo_ref");
+        hud->medal = instantiateHobObjectByName("r_logo_ref");
         name = "gnrc_stuff/r_logo"; // dead store: its string is in the target's .rodata here
-        setMeshInstanceFlags((struct UnkMeshTree *)hud->medal, NULL, 0x30440000, 0x100008);
+        setMeshInstanceFlags(hud->medal, NULL, 0x30440000, 0x100008);
         if (gGameSettingsFlags1 & 1) {
-            setMeshInstanceFlags((struct UnkMeshTree *)hud->medal, NULL, 0x10420000, 0x31C00000);
+            setMeshInstanceFlags(hud->medal, NULL, 0x10420000, 0x31C00000);
         }
         hud->medalModel = findModelChildNodeByName(hud->medal, (u8 *)"wnd_a");
         hud->dimState = 0;
@@ -1629,7 +1629,7 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
         frame[0][1] += frame[1][1];
         frame[0][2] += frame[1][2];
         buildMat34FromFrame(s->mini_meshdef0.mtx, frame, 1.0f);
-        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)gSceneViewSlots[0].camera->mtx.m, 0x30);
+        zmemcpy(s->mini_meshdef0.mtx, gSceneViewSlots[0].camera->mtx.m, 0x30);
         translateMat34(s->mini_meshdef0.mtx, s->mini_meshdef0.mtx[0][2], s->mini_meshdef0.mtx[1][2],
                       s->mini_meshdef0.mtx[2][2]);
         f1 = 2.0f * s->dimFade;
@@ -1694,7 +1694,6 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
 
 void spawnHudNpc(void) {
     s32 i;
-    s32 var_v0;
     u32 objectiveCount;
 
     objectiveCount = 0;
@@ -1702,7 +1701,7 @@ void spawnHudNpc(void) {
         if (missionObjectiveTextIds[gCurrentLevel][i] != 0) objectiveCount++;
     }
     gMissionState.numMissionObjectives = objectiveCount;
-    gHudNpcSlot = spawnNpcOfType((npc_update)handleHUD, NULL, 4U, 0x64U);
+    gHudNpcSlot = spawnNpcOfType(handleHUD, NULL, 4U, 0x64U);
 }
 
 void resetHudLivesAndRadar(void) {

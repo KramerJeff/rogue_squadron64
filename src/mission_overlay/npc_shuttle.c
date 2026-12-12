@@ -182,7 +182,7 @@ s32 fireShuttleGunsA(struct NpcContext *self, s32 barrel);
 s32 fireShuttleGunsB(struct NpcContext *self, s32 barrel);
 s32 fireShuttleSecondary(struct NpcContext *self);
 
-void npcShuttleResetState(struct NpcContext *self, void *data, struct UnkObjectSpawnData *spawn) {
+void npcShuttleResetState(struct NpcContext *self, void *data UNUSED, struct UnkObjectSpawnData *spawn UNUSED) {
     ShuttleCtx *ctx = self->ctx;
     struct ShuttleTmpl *tmpl = ctx->tmpl;
 
@@ -348,7 +348,7 @@ s32 fireShuttleSecondary(struct NpcContext *self) {
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 projectileSlot, s32 shooterSlot, s32 damageType) {
+void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 projectileSlot UNUSED, s32 shooterSlot UNUSED, s32 damageType) {
     f32 velocity[4];
     f32 position[3];
     f32 transform[12];
@@ -364,7 +364,7 @@ void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 projectileSlot, s32 shoote
     case 0:
         spawnExplosionSprite(ctx->frame.m[0], ctx->radius * 4.0f);
         ctx->state = 4;
-        zmemcpy((u8 *)transform, (u8 *)&ctx->frame, 0x30);
+        zmemcpy(transform, &ctx->frame, 0x30);
         if (ctx->type == 0) {
             transform[9] = ctx->radius;
             transform[10] = ctx->radius;
@@ -611,7 +611,7 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
             ctx->slot3 = 0xFFFF;
         }
         ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->tmpl->scale[0];
-        createAndInitObject((struct UnkPooledObject **)&ctx->object, 0, self, npcShuttleResetState,
+        createAndInitObject((struct ActorObject **)&ctx->object, 0, self, npcShuttleResetState,
                             msg == 1 ? NULL : (void *)parent);
         if (*name == '+') {
             initActorAsType4(ctx->object, name + 1, ctx->tmpl->unk90, ctx->tmpl->unkAC, ctx->tmpl->unkA8);
@@ -677,7 +677,7 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
             switch (ctx->type) {
             case 0:
             case 1:
-                updateActorTargetSelection((struct UnkLosActor *)ctx->object, ctx->tmpl->unkC4, 6, dt);
+                updateActorTargetSelection(ctx->object, ctx->tmpl->unkC4, 6, dt);
                 if (validateActorTargetLOS(ctx->object) == 1) {
                     tickActorGun(ctx->object, dt, 0.0f, 0);
                 }
@@ -686,7 +686,7 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
                 {
                     struct ShuttleTmpl *t = ctx->tmpl;
 
-                    updateActorTargetSelection((struct UnkLosActor *)ctx->object, t->unkC4, t->byType.twoGun.unkC8, dt);
+                    updateActorTargetSelection(ctx->object, t->unkC4, t->byType.twoGun.unkC8, dt);
                     if (validateActorTargetLOS(ctx->object) == 1) {
                         tickActorGun(ctx->object, dt, 0.0f, 0);
                     }
@@ -749,7 +749,7 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
                 }
                 spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 2.0f, 1.5f, 1.2f, 0.8f);
                 spawnOrientedEffectIfBudgetOk((void *)ctx, NULL, 0, 2.5f, 1.0f);
-                zmemcpy((u8 *)transform, (u8 *)&ctx->frame, 0x30);
+                zmemcpy(transform, &ctx->frame, 0x30);
                 if (ctx->type == 0) {
                     transform[9] = ctx->radius;
                     transform[10] = ctx->radius;

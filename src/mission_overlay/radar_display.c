@@ -524,11 +524,11 @@ void placeRadarDots(struct Radar *radar, f32 *craft) {
     radar->numRadarDots = dotCount;
 }
 
-void findClosestRadarContactAndSetSweep(struct Radar *radar, f32 *craft, f32 *unused, f32 alpha) {
+void findClosestRadarContactAndSetSweep(struct Radar *radar, f32 *craft, f32 *unused UNUSED, f32 alpha) {
     f32 d[3];
     s32 i;
     s32 bestIdx;
-    f32 bestDist;
+    f32 bestDist UB_INIT(0);
     f32 dist;
     struct UnkRegisteredObject *marker;
     s32 visible;
@@ -612,7 +612,7 @@ void findClosestRadarContactAndSetSweep(struct Radar *radar, f32 *craft, f32 *un
     }
 }
 
-void renderRadarSweep(struct Radar *radar, f32 *craft, f32 dirX, f32 dirZ) {
+void renderRadarSweep(struct Radar *radar, f32 *craft UNUSED, f32 dirX, f32 dirZ) {
     struct rgba arcColor;
     struct RadarFaceView *face;
     struct vertex *verts;
@@ -844,7 +844,7 @@ void recenterRadarOnPlayerCraft(void) {
     }
     radar->numRadarDots = 0;
     reloadMaterialSlot(radar->textureId1, &radar->material, &radar->texture, 0);
-    radar->arcMarkerIdx = -1U;
+    radar->arcMarkerIdx = -1;
     radar->arcFadeTimer = 0.0f;
 }
 

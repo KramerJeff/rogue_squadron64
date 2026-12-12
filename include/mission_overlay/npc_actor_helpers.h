@@ -3,6 +3,7 @@
 
 #include "PR/ultratypes.h"
 #include "common_types.h"
+#include "mission_overlay/object_context_pool.h"
 
 s32  isVectorWithinConeAndRange(Mat4x3, f32, f32, Vec3f);
 s32  isVectorInConeWriteDistance(Mat4x3, f32, f32, Vec3f, f32*);
@@ -14,8 +15,7 @@ struct UnkScriptOwner;
 u8   returnZero_800F3258(struct UnkScriptOwner *, s32);
 s32  copyPipeDelimitedField(char *, s32, char *);
 s32  copyRandomPipeDelimitedField(char *, char *);
-struct UnkLosActor;
-u8   updateActorTargetSelection(struct UnkLosActor *, s32, s32, f32);
+u8   updateActorTargetSelection(struct ActorObject *, s32, s32, f32);
 
 typedef struct {
     f32 v[3];
@@ -37,70 +37,52 @@ struct UnkAimCone {
 
 s32  acquireNpcTargetsInAimCone(struct UnkAimCone *);
 
-/* The argument of these is an actor object; its pending child NPC state is at 0x114. */
-struct UnkPendingChildHolder;
-struct UnkLosActor;
-struct UnkObjectNpcOwner;
-u8   isPendingChildNpcActive(struct UnkPendingChildHolder *);
-u8   validateActorTargetLOS(struct UnkLosActor *);
-u8   computeActorAnchorDeltaAfterLOS(struct UnkLosActor *);
-u16  getObjectNpcTypeId(struct UnkObjectNpcOwner *);
-u8   evaluateTargetTrackingVisibility(struct UnkLosActor *, f32, f32);
+u8   isPendingChildNpcActive(struct ActorObject *);
+u8   validateActorTargetLOS(struct ActorObject *);
+u8   computeActorAnchorDeltaAfterLOS(struct ActorObject *);
+u16  getObjectNpcTypeId(struct ActorObject *);
+u8   evaluateTargetTrackingVisibility(struct ActorObject *, f32, f32);
 u8   isSphereVisibleInSceneView(void *, f32);
-struct UnkNpcRenderSource;
-s32  triggerCueWithSlotEffect(struct UnkNpcRenderSource *, s32, f32 *, f32 *, u8, f32, f32);
+s32  triggerCueWithSlotEffect(struct ActorObject *, s32, f32 *, f32 *, u8, f32, f32);
 
-struct UnkNpcHealth;
-s32  dealDamageToNpc(struct UnkNpcHealth *, s32);
-struct UnkActorMotion;
-void initActorTargeting(struct UnkActorMotion *, f32, f32, f32, f32);
-void initActorGun(u8 *, f32, f32, f32, f32, void *, s32, f32, f32, f32);
-void tickActorGun(u8 *, f32, f32, s32);
-struct UnkAnimSubFull;
-void initGunFireCycle(struct UnkAnimSubFull *, f32, f32, f32, f32, void *, f32, f32, f32);
-struct UnkEffectIntensity;
-s32  setEffectIntensity(struct UnkEffectIntensity *, f32);
-f32  getEffectIntensity(struct UnkEffectIntensity *);
+s32  dealDamageToNpc(struct ActorObject *, s32);
+void initActorTargeting(struct ActorObject *, f32, f32, f32, f32);
+void initActorGun(struct ActorObject *, f32, f32, f32, f32, void *, s32, f32, f32, f32);
+void tickActorGun(struct ActorObject *, f32, f32, s32);
+void initGunFireCycle(struct ActorGun *, f32, f32, f32, f32, void *, f32, f32, f32);
+s32  setEffectIntensity(struct ActorObject *, f32);
+f32  getEffectIntensity(struct ActorObject *);
 struct UnkARVec3;
 f32  raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len, f32 minDist, f32 *outDist, struct UnkARVec3 *outNormal, u8 flags, u8 *outFlags);
 
-struct UnkAnimTickOwner;
-struct UnkAnimTick;
 struct UnkViewPointSet;
-struct UnkProgressOwner;
-struct UnkActorRenderOwner;
 struct UnkActorRenderDesc;
 struct ObjectiveCallArgs;
 struct UnkRenderDescriptor;
 struct UnkNpcHealthStats;
-struct UnkNpcDetail;
-struct UnkPendingChildOwner;
-struct UnkObjectFlags14;
-struct UnkAnimSubstruct;
-struct UnkEmitter;
 struct NpcContext;
-void tickGunFireCycle(struct UnkAnimTickOwner *, struct UnkAnimTick *, f32, f32);
-void resolveNpcAttachmentPos(void *, Mat4x3, f32, f32);
+void tickGunFireCycle(struct ActorObject *, struct ActorGun *, f32, f32);
+void resolveNpcAttachmentPos(struct ActorObject *, Mat4x3, f32, f32);
 void quicksortFloatKeysWithValues(f32 *, u16 *, s32, s32);
 s32  gatherAndSortNearbyNpcViewPoints(f32 *, u16, struct UnkViewPointSet *);
-u8   checkGunLineOfFire(struct UnkProgressOwner *, f32 *, s32, f32 *);
-s32  initActorRenderDescriptorIfUninit(struct UnkActorRenderOwner *, u8, struct UnkActorRenderDesc *, u8, struct ObjectiveCallArgs *);
-void initActorRenderDescriptorWithNpcVelocity(struct UnkNpcRenderSource *, struct UnkRenderDescriptor *);
-s32  setNpcHealth(struct UnkNpcHealth *, s32 *, struct UnkNpcHealthStats *);
-s32  getNpcCurrentHealth(struct UnkNpcHealth *);
-s32  getNpcMissingHealth(struct UnkNpcHealth *);
-f32  getNpcHealthPercentage(struct UnkNpcHealth *);
+u8   checkGunLineOfFire(struct ActorObject *, f32 *, s32, f32 *);
+s32  initActorRenderDescriptorIfUninit(struct ActorObject *, u8, struct UnkActorRenderDesc *, u8, struct ObjectiveCallArgs *);
+void initActorRenderDescriptorWithNpcVelocity(struct ActorObject *, struct UnkRenderDescriptor *);
+s32  setNpcHealth(struct ActorObject *, s32 *, void *);
+s32  getNpcCurrentHealth(struct ActorObject *);
+s32  getNpcMissingHealth(struct ActorObject *);
+f32  getNpcHealthPercentage(struct ActorObject *);
 s32  getNpcDetailLevelByIndex(u16);
-void setObjectDetailLevel(struct UnkNpcDetail *, s32);
-s32  getObjectDetailLevel(struct UnkNpcDetail *);
-void *getObjectMeshTransformOrLocal(struct UnkNpcRenderSource *, u8 *);
-void clearPendingChildNpc(struct UnkPendingChildOwner *);
-void setObjectFlagBit4(struct UnkObjectFlags14 *);
-void clearObjectFlagBit4(struct UnkObjectFlags14 *);
-void setActorGunBarrelDelay(u8 *, f32, s32);
-void setGunBarrelDelay(struct UnkAnimSubstruct *, f32);
-void generatePerpEmitDirectionWithJitter(struct UnkEmitter *, f32 *, u8);
-u8   checkGunLineOfFireAhead(void *, u8 *, f32, s32, f32 *);
+void setObjectDetailLevel(struct ActorObject *, s32);
+s32  getObjectDetailLevel(struct ActorObject *);
+void *getObjectMeshTransformOrLocal(struct ActorObject *, void *);
+void clearPendingChildNpc(struct ActorObject *);
+void setObjectFlagBit4(struct NpcContext *);
+void clearObjectFlagBit4(struct NpcContext *);
+void setActorGunBarrelDelay(struct ActorObject *, f32, s32);
+void setGunBarrelDelay(struct ActorGun *, f32);
+void generatePerpEmitDirectionWithJitter(struct ActorObject *, f32 *, u8);
+u8   checkGunLineOfFireAhead(struct ActorObject *, u8 *, f32, s32, f32 *);
 void tallyMidDetailObject(struct NpcContext *);
 
 #endif

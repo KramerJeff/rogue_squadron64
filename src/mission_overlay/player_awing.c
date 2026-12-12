@@ -279,7 +279,7 @@ u16 acquireLockOnTarget(LockFrame *frame, LockV3 *outPos, u16 prevTarget, f32 ra
     s32 i;
     u16 idx;
     u16 best;
-    f32 bestScore;
+    f32 bestScore UB_INIT(0);
     f32 minDist;
     f32 dist;
     f32 dot;
@@ -371,7 +371,6 @@ void playerAwingFireBlaster(u8 *state, s32 side, ImpV3 *muzzleOut) {
     struct inner_player_struct *p;
     s32 sideBit;
     f32 gunYaw;
-    char *name;
 
     p = &gPlayers[*(s32 *)state].inner;
     if (side & 1) {
@@ -540,14 +539,14 @@ s32 playerAwingUpdate(struct NpcContext *self, u16 msg, u32 *arg) {
         loadPlayerStartPosition(p, NULL);
         playerAwingInit(state, (s32)*spawnArgs, hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)gAwingCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, gAwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.125f, 0.125f, 0);
         emitterArgs[0] = self->slot;
         emitterArgs[1] = p->craftType;
-        spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
+        spawnNpcOfType(attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
+        spawnNpcOfType(attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[*state].inner;
@@ -579,7 +578,7 @@ s32 playerAwingUpdate(struct NpcContext *self, u16 msg, u32 *arg) {
         return 1;
     case 4:
         p = &gPlayers[*state].inner;
-        releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
+        releaseMeshInstanceId(p->object);
         if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible((struct UnkRenderCtx *)arg[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
@@ -587,7 +586,7 @@ s32 playerAwingUpdate(struct NpcContext *self, u16 msg, u32 *arg) {
                     updateCraftShadow((struct CraftNode **)arg[2], (void *)arg[0], (struct BankingBasis *)&p->frame, (struct CraftShadow *)p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, arg, p->frame.f);
+            updatePlayerHudFrame(0, (struct HudCam **)arg, p->frame.f);
         }
         return 1;
     }

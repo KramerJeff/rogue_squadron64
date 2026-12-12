@@ -161,7 +161,7 @@ void initWaterSprayParticles(void) {
     matId = registerHmtTextureInTable(&mat, &img->ent, 0);
     rs_free(img);
     remapMeshFaceMaterial(mesh->unk1C->unk08, texId, matId);
-    releaseMeshInstance(mesh);
+    releaseMeshInstance((struct MeshInstance *)mesh);
     setPoolEntryPhaseAndMarkActive(loadAnimatedTextureFrames((char *)strWaterwhite1, (char *)strGnrcStuffWtrsprayAnm), 12.0f, 0);
     gWaterSprayLoaded = 1;
     gNextSullustBurstTime = 0.0f;
@@ -247,7 +247,7 @@ s32 npcWaterSprayUpdate(struct NpcContext *self, u16 msg, void *arg) {
             switch (s->kind) {
                 case 0:
                     s->mesh = (struct MeshInstance *)instantiateHobObjectByName((char *)strWtrspray);
-                    setMeshInstanceFlags((struct UnkMeshTree *)s->mesh, NULL, 0x09010000, 0);
+                    setMeshInstanceFlags(s->mesh, NULL, 0x09010000, 0);
                     *(struct UnkSprayMat *)s->m = *(struct UnkSprayMat *)getNpcFrame(s->parent);
                     s->m[0][1] = sampleTerrainHeightAtWorldXz(s->m[0][0], s->m[0][2], D_main_bss_80138058, 0);
                     s->m[3][0] = s->m[3][1] = s->m[3][2] = 0.0f;
@@ -266,8 +266,8 @@ s32 npcWaterSprayUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 case 1:
                 case 2:
                 case 3:
-                    s->mesh = instantiateNamedMeshInstance((u8 *)strWtrspray);
-                    setMeshInstanceFlags((struct UnkMeshTree *)s->mesh, NULL, 0x09010000, 0);
+                    s->mesh = instantiateNamedMeshInstance((char *)strWtrspray);
+                    setMeshInstanceFlags(s->mesh, NULL, 0x09010000, 0);
                     *(struct UnkSprayVec *)s->m[0] = *(struct UnkSprayVec *)args->pos;
                     s->m[1][0] = 0.0f;
                     s->m[1][1] = 0.0f;
@@ -383,7 +383,7 @@ s32 npcWaterSprayUpdate(struct NpcContext *self, u16 msg, void *arg) {
                                 v[0] = s->m[0][0];
                                 v[1] = s->m[0][1] - gWaterWaveAmplitudeWorld - 0.05f;
                                 v[2] = s->m[0][2];
-                                spawnOrientedEffectIfBudgetOkAlt((struct UnkVec3 *)v, NULL, 0, 0.01f,
+                                spawnOrientedEffectIfBudgetOkAlt(v, NULL, 0, 0.01f,
                                                                  s->unk58 * 0.6f, 1.0f / s->rate * 2.2f);
                             }
                         }
@@ -871,7 +871,7 @@ struct UnkExplosionTemplate {
 };
 
 
-void triggerDistanceScaledExplosion(f32 *origin, f32 scale, f32 arg2, f32 arg3) {
+void triggerDistanceScaledExplosion(f32 *origin, f32 scale, f32 arg2 UNUSED, f32 arg3 UNUSED) {
     struct UnkExplosionTemplate tmpl;
     struct UnkColor4 color0 = { 0x80, 0x30, 0x30, 0xFF };
     struct UnkColor4 color1 = { 0x7C, 0x22, 0x06, 0xFF };
@@ -935,7 +935,7 @@ static inline void spawnWaterSprayInline(f32 *anchor, s16 type, f32 width, f32 e
     }
 }
 
-s32 triggerObjectDestructionEffects(f32 *hitPos, f32 *velocity, u16 shooter, s32 arg3) {
+s32 triggerObjectDestructionEffects(f32 *hitPos, f32 *velocity, u16 shooter, s32 arg3 UNUSED) {
     Vec3f pos;
     s32 v = isTerrainCellBlockedAtWorldXz(hitPos[0], hitPos[2], D_main_bss_80138058);
 
@@ -1344,7 +1344,7 @@ s32 heavyRandomBurstNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     struct UnkCameraView *view;
     Vec3f d;
     f32 dt;
-    f32 scale;
+    f32 scale UNUSED;
 
     switch (msg) {
         case 1:
@@ -1445,7 +1445,7 @@ void buildNpcAnchoredCameraEffectTransform(u16 npc, void *outPos, s32 outLocal, 
     Vec3f c;
     Vec3f anchor;
     Mat4x3 mtx;
-    struct UnkCameraObject *cam = gPrimaryViewCamera;
+    struct UnkCameraObject *cam = CAM_OBJ;
     f32 (*m)[3] = getNpcFrame(npc);
     f32 len; // needed to match: also holds the first dot product
     f32 dotB;
@@ -1544,15 +1544,16 @@ struct UnkMotionNpc {
 
 extern s32 D_8010CA20;
 
-static inline void extrapolateInline(f32 *src, s32 unused, struct UnkVec3Struct *dst, f32 t) {
+static inline void extrapolateInline(f32 *src, s32 unused UNUSED, struct UnkVec3Struct *dst, f32 t) {
     dst->x = src[0] - src[3] * t;
     dst->y = src[1] - src[4] * t;
     dst->z = src[2] - src[5] * t;
 }
 
-void extrapolateNpcPositionForCurrentMode(struct UnkMotionNpc *hit) {
+void extrapolateNpcPositionForCurrentMode(void *msg) {
+    struct UnkMotionNpc *hit = msg;
     Vec3f pos;
-    Vec3f unusedTmp; // needed to match: unused local, gives the 0x40 frame
+    Vec3f unusedTmp UNUSED; // needed to match: unused local, gives the 0x40 frame
     f32 *src = hit->motion;
     f32 scale;
 
@@ -1698,7 +1699,7 @@ void updateSullustAmbientBursts(void) {
                 }
                 spawnNpcOfType(explosionEffectNpcHandler, &tmpl, 1, 10);
             }
-            spawnOrientedNpc(0x8002, (struct UnkVec3 *)ep, NULL, &color0, 0.4f, 1.3f, 0.4f, 0.5f);
+            spawnOrientedNpc(0x8002, ep, NULL, &color0, 0.4f, 1.3f, 0.4f, 0.5f);
             ep[1] -= 0.3f;
             spawnCameraConeSparkBurst(ep, 0.2f, 0.4f);
             spawnSmokePuff(ep, 2.5f, (u8 *)gSmokeColorRampAlt);
@@ -1832,17 +1833,17 @@ s32 npcWakeUpdate(struct NpcContext *self, u16 msg, void *arg) {
     Vec4f q0;
     Vec4f q1;
     Vec4f q2;
-    u8 *color;
+    u8 *color UNUSED;
     f32 r;
     f32 dt;
 
     switch (msg) {
         case 1:
             args = arg;
-            s->mesh0 = instantiateNamedMeshInstance((u8 *)"wake");
-            setMeshInstanceFlags((struct UnkMeshTree *)s->mesh0, NULL, 0x09010000, 0);
-            s->mesh1 = instantiateNamedMeshInstance((u8 *)"wake");
-            setMeshInstanceFlags((struct UnkMeshTree *)s->mesh1, NULL, 0x09010000, 0);
+            s->mesh0 = instantiateNamedMeshInstance("wake");
+            setMeshInstanceFlags(s->mesh0, NULL, 0x09010000, 0);
+            s->mesh1 = instantiateNamedMeshInstance("wake");
+            setMeshInstanceFlags(s->mesh1, NULL, 0x09010000, 0);
             *(struct UnkMat43Copy *)s->m0 = *(struct UnkMat43Copy *)args->source;
             vec3Cross(side, s->m0[2], s->m0[1]);
             r = ((rand() & 0x7F) - 64.0f) / (64.0f / args->halfWidth);
@@ -2078,7 +2079,7 @@ u16 spawnEffectNpcWithRampedScaleExt(void *pos, u16 arg1, f32 startScale, f32 en
     return spawnEffectNpcWithRampedScaleInline(pos, arg1, startScale, endScale, growth, growthX, growthY, pullToCamera, fadeStart, duration);
 }
 
-void vec3ExtrapolateFirstOrder(f32 *motion, s32 unused, f32 *out, f32 t) {
+void vec3ExtrapolateFirstOrder(f32 *motion, s32 unused UNUSED, f32 *out, f32 t) {
     out[0] = motion[0] - motion[3] * t;
     out[1] = motion[1] - motion[4] * t;
     out[2] = motion[2] - motion[5] * t;
@@ -2334,7 +2335,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
             ctx->tmpl = tmpl;
             ctx->mesh = (struct MeshInstance *)instantiateHobObjectByName(tmpl->meshName);
             ctx->beam = (struct MeshInstance *)instantiateHobObjectByName("engybeam");
-            setMeshInstanceFlags((struct UnkMeshTree *)ctx->beam, 0, 0x10000, 0);
+            setMeshInstanceFlags(ctx->beam, 0, 0x10000, 0);
             ctx->frame[0][0] = tmpl->pos[0];
             ctx->frame[0][1] = tmpl->pos[1];
             ctx->frame[0][2] = tmpl->pos[2];
@@ -2364,7 +2365,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                 ctx->coilSlot[i] = spawnInheritedNpcVariantC(self->slot, name, NULL);
                 name[2]++;
             }
-            computeAttachPointTransform(ctx->mesh, (u8 *)"03", 0, ctx->beamMtx[0], NULL, 0);
+            computeAttachPointTransform(ctx->mesh, "03", 0, ctx->beamMtx[0], NULL, 0);
             ctx->beamMtx[2][0] = -ctx->beamMtx[2][0];
             ctx->beamMtx[2][1] = -ctx->beamMtx[2][1];
             ctx->beamMtx[2][2] = -ctx->beamMtx[2][2];
@@ -2394,7 +2395,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
             sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame[3], 14.0f, 0.6f, 7, 0x14, 1,
                                     0x7F, 0x3C);
             if (gCinematicActive == 0) {
-                createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self,
+                createAndInitObject((struct ActorObject **)&ctx->obj, 0, self,
                                     (void *)initSpawnedNpcHealthAndDetail, NULL);
             } else {
                 ctx->state = 0;
@@ -2411,7 +2412,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                         tag[3] = 0;
                         setRandomPartLaunch((f32 *)&ht);
                         ht.unk18 = 0.0f;
-                        sprintf(text, "cb_trns%d", i + 1);
+                        sprintf(text, "cb_trns%d", (int)(i + 1));
                         spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, text);
                         destroyNpcSlotByIndex(ctx->coilSlot[i]);
                         ctx->coilSlot[i] = 0xFFFF;
@@ -2526,7 +2527,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                 ctx->dat.glowType != 0xFF) {
                 queueMeshGlowsForDraw(&ctx->dat, (void *)ctx->mesh, (void *)draw);
             }
-            computeAttachPointTransform(ctx->mesh, (u8 *)"03", 0, ctx->beamMtx[0], NULL, 0);
+            computeAttachPointTransform(ctx->mesh, "03", 0, ctx->beamMtx[0], NULL, 0);
             ctx->beamMtx[2][0] = -ctx->beamMtx[2][0];
             ctx->beamMtx[2][1] = -ctx->beamMtx[2][1];
             ctx->beamMtx[2][2] = -ctx->beamMtx[2][2];
@@ -2561,7 +2562,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                 u8 c0;
                 u8 c1;
 
-                extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)hit);
+                extrapolateNpcPositionForCurrentMode(hit);
                 if (hit->src != NULL && (name = hit->src->part) != NULL && (c0 = name[0]) == 'c' &&
                     (c1 = name[1]) == 'b' && name[2] == '_') {
                     u8 c7 = name[7];
@@ -2574,7 +2575,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                             tag[1] = c1;
                             tag[2] = c7;
                             tag[3] = 0;
-                            computeAttachPointTransform(ctx->mesh, (u8 *)tag, 0, m[0], NULL, 0);
+                            computeAttachPointTransform(ctx->mesh, (char *)tag, 0, m[0], NULL, 0);
                             spawnOrientedNpc(2, (void *)m, NULL, 0, ctx->scale * 1.3f, ctx->scale * 1.9f, 0.8f,
                                              0.6f);
                             spawnOrientedNpc(2, (void *)m, NULL, 0, ctx->scale * 1.1f, ctx->scale + ctx->scale,
@@ -2709,10 +2710,10 @@ void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *owner, u8 which) {
             spawnExplosionSprite(pos, ((rand() & 0x7F) - 64.0f) * 0.0625f + 10.0f);
         }
     }
-    spawnOrientedNpc(0, (struct UnkVec3 *)owner->debrisPos[which], (struct UnkVec3 *)up.v, &color, 0.5f, 15.0f, 1.5f, 0.5f);
-    spawnOrientedNpc(0, (struct UnkVec3 *)owner->debrisPos[which], (struct UnkVec3 *)up.v, &color, 0.5f, 14.0f, 1.5f, 1.0f);
-    spawnOrientedNpc(0, (struct UnkVec3 *)owner->debrisPos[which], (struct UnkVec3 *)up.v, &color, 0.5f, 13.0f, 1.5f, 1.5f);
-    spawnOrientedNpc(2, (struct UnkVec3 *)owner->debrisPos[which], (struct UnkVec3 *)up.v, &color, 0.5f, 12.0f, 0.75f, 0.25f);
+    spawnOrientedNpc(0, owner->debrisPos[which], up.v, &color, 0.5f, 15.0f, 1.5f, 0.5f);
+    spawnOrientedNpc(0, owner->debrisPos[which], up.v, &color, 0.5f, 14.0f, 1.5f, 1.0f);
+    spawnOrientedNpc(0, owner->debrisPos[which], up.v, &color, 0.5f, 13.0f, 1.5f, 1.5f);
+    spawnOrientedNpc(2, owner->debrisPos[which], up.v, &color, 0.5f, 12.0f, 0.75f, 0.25f);
     destroyNpcSlotByIndex(owner->debris[which]);
     owner->debris[which] = 0xFFFF;
     owner->fx[which] = 0xFFFF;

@@ -151,17 +151,17 @@ void loadDebugAssets(OSId threadId) {
 
     gDebugTextEnabled = 0;
     gDebugTextGlyphCount = 0;
-    manifestIdx = loadDataBlockManifest(dbgdata);
+    manifestIdx = loadDataBlockManifest((char *)dbgdata);
     if (manifestIdx != -1) {
-        fontSize = get_asset_size_extra(manifestIdx, dbgfont);
+        fontSize = get_asset_size_extra(manifestIdx, (char *)dbgfont);
         font = rs_malloc(fontSize, 8U);
-        fontRom = (void *)findAssetAcrossSegments(threadId, NULL, manifestIdx, dbgfont, 0U);
+        fontRom = (void *)findAssetAcrossSegments(threadId, NULL, manifestIdx, (char *)dbgfont, 0U);
         setupAssetDma(threadId, NULL, fontRom, 0U, fontSize, font);
         teardownAssetDma(threadId, fontRom);
         // This is hacky on my part, but it works and can't really be done any other way
         tex.pixel_offsets[0] = (void *)((u32)font + 0x3C);
         tex.plte_offset = (void *)((u32)font + 0xC);
-        tex.texture_name_offset = dbgfonttext;
+        tex.texture_name_offset = (char *)dbgfonttext;
         tex.width = font->image_pixel_width;
         tex.height = font->image_pixel_height;
         tex.one = 1;

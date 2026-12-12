@@ -8,6 +8,6 @@ u8   tickMultiPartVoiceLine(struct VoiceLineSequence *, f32);
 
 
 struct VoiceLineSequence *mallocVoiceLineStruct(u16 *, f32, u8);
-void requestVoiceLineFadeOut(u8 *line);
+void requestVoiceLineFadeOut(struct VoiceLineSequence *line);
 
 #endif

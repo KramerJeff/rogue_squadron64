@@ -140,7 +140,7 @@ s32 lva_calculateFriendliesSaved(void) {
     return 0;
 }
 
-s32 lva_checkComplexObjectives(f32 dt) {
+s32 lva_checkComplexObjectives(f32 dt UNUSED) {
     if (getObjectiveCount(0x63) >= 6) {
         requestMissionComplete();
         playObjectiveVoiceLine2(0x21DU, 0.0f);

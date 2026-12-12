@@ -79,7 +79,7 @@ s32 submitDmaSlot(u8 *src, u8 *dest, s32 size) {
     dmaSlotSrcAddr[slot]     = src;
     dmaSlotTxRemaning[slot]  = size;
     dmaSlotTxSoFar[slot]     = 0;
-    if (dmaSlotMaxTxStepSize >= size) {
+    if (dmaSlotMaxTxStepSize >= (u32)size) {
         stepSize = size;
     } else {
         stepSize = dmaSlotMaxTxStepSize;
@@ -110,7 +110,7 @@ void waitDmaSlotComplete(s32 slot) {
         dmaSlotTxSoFar[slot] += dmaSlotTxThisStep[slot];
         dmaSlotMutex = 0;
         if (dmaSlotTxRemaning[slot] == 0) break;
-        if (dmaSlotMaxTxStepSize >= dmaSlotTxRemaning[slot]) {
+        if (dmaSlotMaxTxStepSize >= (u32)dmaSlotTxRemaning[slot]) {
             stepSize = dmaSlotTxRemaning[slot];
         } else {
             stepSize = dmaSlotMaxTxStepSize;
@@ -141,7 +141,7 @@ s32 pollDmaSlotStep(s32 slot) {
         dmaSlotTxSoFar[slot] += dmaSlotTxThisStep[slot];
         dmaSlotMutex = 0;
         if (dmaSlotTxRemaning[slot] != 0) {
-            if (dmaSlotMaxTxStepSize >= dmaSlotTxRemaning[slot]) {
+            if (dmaSlotMaxTxStepSize >= (u32)dmaSlotTxRemaning[slot]) {
                 stepSize = dmaSlotTxRemaning[slot];
             } else {
                 stepSize = dmaSlotMaxTxStepSize;
@@ -165,13 +165,13 @@ s32 pollDmaSlotStep(s32 slot) {
     return 0;
 }
 
-struct manifest_entry *find_manifest_entry(s32 idx, u8 *entry_name, u32 unused) {
-    u8 path[0x100];
-    u8 component[0x18];
+struct manifest_entry *find_manifest_entry(s32 idx, char *entry_name, u32 unused UNUSED) {
+    char path[0x100];
+    char component[0x18];
     s32 dirEntries;
     s32 remaining;
-    u8 *cursor;
-    u8 *slash;
+    char *cursor;
+    char *slash;
     struct manifest_entry *entry;
 
     // Copy the segment's path prefix to path
@@ -237,7 +237,7 @@ struct manifest_entry *find_manifest_entry(s32 idx, u8 *entry_name, u32 unused) 
     return NULL;
 }
 
-static inline struct manifest_entry *findEntryInSegments(s32 *seg, u8 *name, u32 flag) {
+static inline struct manifest_entry *findEntryInSegments(s32 *seg, char *name, u32 flag) {
     u32 i;
     struct manifest_entry *e;
 
@@ -353,7 +353,6 @@ s32 processAssetLoadStep(u8 *outResult) {
     struct asset_load *ev;
     struct asset_req *req;
     struct AssetHandle *sub;
-    u8 *dst;
     u32 len;
     u32 r;
     u16 f;
@@ -537,7 +536,7 @@ void mainEventQueueWorker(OSId *workerId) {
     s32 handle;
     u8 loadResult;
     s32 i;
-    s32 ret;
+    s32 ret UB_INIT(0);
     u8 busy;
     struct AssetRequest *ev;
     struct ServiceMessage *msg;
@@ -605,7 +604,7 @@ extern u8 D_B0144340[];
 extern u8 D_B0144380[];
 void mainEventQueueWorker(OSId *);
 
-u8 initDmaSlots(s32 heapSize, s32 (*unusedCallback)(void)) {
+u8 initDmaSlots(s32 heapSize, s32 (*unusedCallback)(void) UNUSED) {
     s32 i;
 
     dmaSlotMaxTxStepSize = 0x4000;
@@ -658,8 +657,6 @@ s32 loadDataBlockManifest(char *name) {
     s32 header;
     s32 segment;
     struct ManifestSegment *seg;
-    struct ManifestSegment *unusedSeg;
-    struct manifest_entry *unusedEntry;
     u32 dataOffset;
     struct DataBlockHeader *blockHeader;
 
@@ -709,7 +706,7 @@ s32 freeManifestSegmentAssets(s32 segment) {
     } else {
         seg = &gManifestTable[segment];
         for (handle = 0; handle < 0x10; handle++) {
-            if ((gAssetHandles[handle].inUse == 1) && (gAssetHandles[handle].segment == segment)) {
+            if ((gAssetHandles[handle].inUse == 1) && (gAssetHandles[handle].segment == (u32)segment)) {
                 gAssetHandles[handle].inUse = 0;
             }
         }
@@ -846,7 +843,7 @@ u8 setupAssetDma(OSId sender, struct ServiceMessage *asyncReply, void *handle, u
     return 0;
 }
 
-void spillArgsNoopHandler(char *fmt, ...) {
+void spillArgsNoopHandler(char *fmt UNUSED, ...) {
 }
 
 void noopHandler_80004FC8(void) {
@@ -863,7 +860,7 @@ s32 teardownAssetManifestService(void) {
     return 1;
 }
 
-s32 setManifestPathPrefix(s32 segment, u8 *prefix) {
+s32 setManifestPathPrefix(s32 segment, char *prefix) {
     if (segment == -1) {
         return 0;
     }
@@ -875,7 +872,7 @@ s32 setManifestPathPrefix(s32 segment, u8 *prefix) {
     return 1;
 }
 
-s32 get_manifest_entry_type(u32 segment, u8 *entry_name) {
+s32 get_manifest_entry_type(u32 segment, char *entry_name) {
     struct manifest_entry *entry;
 
     entry = findEntryInSegments((s32 *)&segment, entry_name, 1);

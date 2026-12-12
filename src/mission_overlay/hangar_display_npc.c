@@ -56,7 +56,7 @@ void initCockpitLightTimers(struct CockpitLightState *state, u8 vehicleId) {
         for (i = 0; craftCockpitLightLists[vehicleId][i].name != NULL; i++) {
             node = findCockpitModelNode(craftCockpitLightLists[vehicleId][i].name);
             if (node != NULL) {
-                initCockpitPartFace(&state->elements[state->count], node, 1);
+                initCockpitPartFace((u8 *)&state->elements[state->count], node, 1);
                 state->timers[state->count] = cockpitLightPhaseDurations[craftCockpitLightLists[vehicleId][state->count].type][0];
                 state->phase[state->count] = 0;
                 state->count++;
@@ -106,8 +106,8 @@ extern struct rgba gCockpitLightRed;
 void tickCockpitLights(struct CockpitLightState *state, u8 vehicleId, f32 dt) {
     u8 i;
     f32 phaseFraction;
-    u8 alpha;
-    struct rgba *color;
+    u8 alpha UB_INIT(0);
+    struct rgba *color UB_INIT(0);
 
     if (craftCockpitLightLists[vehicleId] != NULL && state->count != 0) {
         i = 0;
@@ -240,7 +240,7 @@ s32 cockpitModelNpcHandler(struct NpcContext *self, u16 action, void *data) {
         npc = rs_malloc(0x1E8, 0);
         self->ctx = (void *)npc;
         npc->player = (s32)*(f32 *)data;
-        npc->obj = instantiateHobObjectByName(playerCraftCockpitHobNames[getPlayerVehicleId(npc->player)]);
+        npc->obj = (struct CockpitModel *)instantiateHobObjectByName(playerCraftCockpitHobNames[getPlayerVehicleId(npc->player)]);
         setMat34Identity(npc->obj->mtx.m);
         linkNpcIntoChain(gNpcCategoryHeads[10], self);
         setMeshInstanceFlags((void *)npc->obj, 0, 0x10008, 0);
@@ -365,7 +365,7 @@ s32 cockpitModelNpcHandler(struct NpcContext *self, u16 action, void *data) {
     return 1;
 }
 
-void nudgeCockpitSway(struct inner_player_struct *player, f32 *dir, f32 scale) {
+void nudgeCockpitSway(struct inner_player_struct *player, f32 *dir, f32 scale UNUSED) {
     f32 *cockpit = (f32 *)getNpcContextByIndex(gPlayers[player->playerIndex].inner.cockpitNpcSlot)->ctx;
 
     if (vec3Dot(dir, player->frame.v.fwd) > 0.0f) {
@@ -388,7 +388,8 @@ void getCockpitClipPlanes(f32 *nearPlane, f32 *farPlane) {
     *farPlane = gCockpitFarPlane;
 }
 
-void accumulateVectorInObjectFrame(f32 *out, f32 *local, f32 *frame) {
+void accumulateVectorInObjectFrame(f32 *out, f32 *local, void *object) {
+    f32 *frame = object;
     Vec3f side;
 
     vec3Cross(side, frame + 7, frame + 4);
@@ -405,7 +406,7 @@ f32 getCockpitDisplayTimer(void) {
 
 
 void *findCockpitModelNode(char *name) {
-    return findModelChildNodeByName((struct UnkModelChildOwner *)*gActiveCockpitNpc, (u8 *)name);
+    return findModelChildNodeByName((struct MeshInstance *)*gActiveCockpitNpc, (u8 *)name);
 }
 
 void copyCockpitModelMatrix(struct UnkMat4x3Copy *out) {

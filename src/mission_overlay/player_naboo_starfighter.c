@@ -195,7 +195,7 @@ extern f32 gNabooStarfighterShotScale[3];
 
 
 void playerNabooStarfighterFireBlaster(NabooState *state, s32 side, NabooVec *muzzlePos) {
-    u8 *attachName = (u8 *)"a_b"; /* matching trick: the string address goes through a local (lui into v0, not a1) */
+    char *attachName = "a_b"; /* matching trick: the string address goes through a local (lui into v0, not a1) */
     s32 gun = side & 1;
     struct inner_player_struct *p = &gPlayers[state->playerIndex].inner;
     Mat4x3 m; /* position, forward, up, filled by computeAttachPointTransform */
@@ -206,7 +206,7 @@ void playerNabooStarfighterFireBlaster(NabooState *state, s32 side, NabooVec *mu
 
     computeAttachPointTransform((struct MeshInstance *)p->object, attachName, gun, m[0], 0, 0);
     if (gSceneViewSlots[state->playerIndex].camera->viewMode == 3) {
-        accumulateVectorInObjectFrame(m[0], &gNabooStarfighterCockpitBlasterOffsets[gun], p);
+        accumulateVectorInObjectFrame(m[0], (f32 *)&gNabooStarfighterCockpitBlasterOffsets[gun], p);
     }
     if (state->lockTarget != 0xFFFF) {
         dir[0] = state->lockPos.x - m[0][0];
@@ -311,14 +311,14 @@ s32 playerNabooStarfighterUpdate(struct NpcContext *self, u16 msg, u32 *msgData)
         loadPlayerStartPosition(p, NULL);
         playerNabooStarfighterInit(state, (s32)*spawnArgs, hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)gNabooStarfighterCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, gNabooStarfighterCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.15f, 0.25f, 8);
         emitterArgs[0] = self->slot;
         emitterArgs[1] = p->craftType;
-        spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
+        spawnNpcOfType(attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
+        spawnNpcOfType(attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[*state].inner;
@@ -350,7 +350,7 @@ s32 playerNabooStarfighterUpdate(struct NpcContext *self, u16 msg, u32 *msgData)
         return 1;
     case 4:
         p = &gPlayers[*state].inner;
-        releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
+        releaseMeshInstanceId(p->object);
         if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible((struct UnkRenderCtx *)msgData[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
@@ -358,7 +358,7 @@ s32 playerNabooStarfighterUpdate(struct NpcContext *self, u16 msg, u32 *msgData)
                     updateCraftShadow((struct CraftNode **)msgData[2], (void *)msgData[0], (struct BankingBasis *)&p->frame, (struct CraftShadow *)p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, msgData, p->frame.f);
+            updatePlayerHudFrame(0, (struct HudCam **)msgData, p->frame.f);
         }
         return 1;
     }

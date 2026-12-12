@@ -39,7 +39,7 @@ u16 gSubtitleFontId;
 void initVoiceSubtitleSystem(void) {
     struct rgba color = { 0xE1, 0xAF, 0, 0xFF };
     u32 fontId;
-    struct ui_element *elem;
+    struct ui_element_mk2 *elem;
 
     loadVoiceTxtFile("voice_TXT");
     gActiveSubtitle = rs_malloc(0x20U, 0U);
@@ -153,7 +153,7 @@ void tickVoiceSubtitleDisplay(f32 dt) {
             if (str[k] == ' ') {
                 lastSpace = i;
             }
-            if (((u8 *)getFontCharToGlyph(gSubtitleFontId))[str[k]] != 0xFF) {
+            if (getFontCharToGlyph(gSubtitleFontId)[str[k]] != 0xFF) {
                 glyphs[i].x = glyphs[i].x - shift;
                 if (wrapWidth < glyphs[i].x) {
                     line += gActiveSubtitle->lineHeight;

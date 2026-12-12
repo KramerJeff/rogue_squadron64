@@ -272,7 +272,7 @@ s32 npcRadarDishUpdate(struct NpcContext *self, u16 msg, void *data) {
             npc->pitch = 0.0f;
             npc->outOfRange = 0;
             npc->audioOn = 0;
-            createAndInitObject((struct UnkPooledObject **)&npc->obj, 0, self, (void *)initRadarDishObject, NULL);
+            createAndInitObject((struct ActorObject **)&npc->obj, 0, self, (void *)initRadarDishObject, NULL);
             createMeshGlows(&npc->dat, (void *)npc->mesh);
         }
         return 1;
@@ -297,7 +297,7 @@ s32 npcRadarDishUpdate(struct NpcContext *self, u16 msg, void *data) {
                 if (npc->tmpl->spinOnly != 0) {
                     npc->yaw = floatModulo(npc->yaw + npc->turnSpeed * (dt * 30.0f), 360.0f);
                 } else {
-                    updateActorTargetSelection((struct UnkLosActor *)npc->obj, npc->tmpl->unk9C, 6, dt);
+                    updateActorTargetSelection(npc->obj, npc->tmpl->unk9C, 6, dt);
                     npcRadarDishComputeAimMotion(npc, dt);
                 }
             }
@@ -317,7 +317,7 @@ s32 npcRadarDishUpdate(struct NpcContext *self, u16 msg, void *data) {
                 transformMeshPartIntoWorld(npc->mesh, blastPos);
                 blastScale = npc->scale * 20.0f;
                 spawnExplosionSprite(blastPos, npc->radius * 3.0f);
-                spawnTerrainPointLight(npc);
+                spawnTerrainPointLight((f32 *)npc);
                 spawnOrientedNpc(0x8002, (void *)blastPos, NULL, 0, blastScale * 0.75f, blastScale * 1.2f, 1.0f, 0.4f);
                 spawnDestructionEffectBurst(blastPos, 0xFFFF, 1.6f, blastScale * 2.5f, 1.5f, 1.0f);
                 i = 0;
@@ -407,7 +407,7 @@ s32 npcRadarDishUpdate(struct NpcContext *self, u16 msg, void *data) {
 
 struct UnkMinimalNpcStats {
     u8 pad00[0x6C];
-    u8 health[0x20]; /* 0x6C: health block for setNpcHealth */
+    s32 health[8]; /* 0x6C: health block for setNpcHealth */
     s32 detailLevel;
     u8 pad90[4];
     f32 turnSpeed;

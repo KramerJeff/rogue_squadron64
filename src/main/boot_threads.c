@@ -245,13 +245,13 @@ static inline u8 *mainBssEnd(void) {
     return start + size;
 }
 
-void thread3_video_handle(void *unused) {
+void thread3_video_handle(void *unused UNUSED) {
     s32 heapEnd;
     u32 regionCount;
     struct FramebufferPartition *base;
     s32 heapTop;
     // original game bug, kept to match: width, height, depth, viTop and viBottom (s1..s5) are read unset when cfg->unk00 != 0
-    u16 width, height, depth, viTop, viBottom;
+    u16 width UB_INIT(0), height UB_INIT(0), depth UB_INIT(0), viTop UB_INIT(0), viBottom UB_INIT(0);
     struct game_config *cfg;
 
     osCreateMesgQueue(&gVideoThreadMesgQueue, &gVideoThreadMesg, 1);

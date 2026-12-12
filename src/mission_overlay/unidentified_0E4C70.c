@@ -11,6 +11,7 @@
 #include "main/bss_80139020.h"
 #include "main/craft_npc_spawning.h"
 #include "main/mesh_objects.h"
+#include "npc_common.h"
 #include "main/explosion_effects.h"
 #include "main/debris_npcs.h"
 #include "main/speech_playback.h"
@@ -22,12 +23,12 @@
 void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 
 typedef struct {
-    u8 *mesh;
+    struct MeshInstance *mesh;
     union PlayerFrame frame; /* 0x04: pos, fwd, up (written by setFrameFromEulerAngles), vel */
     u8 *datRecord;
     f32 cullRadius;
     u8 outOfRangeFrames, speechPlayed, isObjectiveType, visible;
-    u8 glows[1];
+    struct GlowNode glows[1];
 } StaticStructureNpc;
 
 s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
@@ -53,29 +54,29 @@ s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
             npc->frame.v.pos[2] = t;
         }
         {
-            u8 *mesh = (u8 *)instantiateHobObjectByName(*(char **)(data + 0x5C));
-            *(u8 **)npc = mesh;
-            *(u16 *)(mesh + 8) |= 0x20;
+            struct MeshInstance *mesh = instantiateHobObjectByName(*(char **)(data + 0x5C));
+            npc->mesh = mesh;
+            mesh->flags |= 0x20;
         }
-        buildMat34FromFrameScaled3((f32 (*)[3])(npc->mesh + 0x28), npc->frame.m, (f32 *)(data + 0x28));
+        buildMat34FromFrameScaled3(npc->mesh->meshdef0[0].mtx, npc->frame.m, (f32 *)(data + 0x28));
         self->mesh = (u32)npc->mesh;
         {
             f32 v;
             if (*(f32 *)(npc->datRecord + 0x2C) > *(f32 *)(npc->datRecord + 0x28)) {
                 if (*(f32 *)(npc->datRecord + 0x30) < *(f32 *)(npc->datRecord + 0x2C)) {
-                    *(u16 *)(npc->mesh + 8) |= 0x400;
+                    npc->mesh->flags |= 0x400;
                     v = *(f32 *)(npc->datRecord + 0x2C);
                 } else {
-                    *(u16 *)(npc->mesh + 8) |= 0x800;
+                    npc->mesh->flags |= 0x800;
                     v = *(f32 *)(npc->datRecord + 0x30);
                 }
             } else if (*(f32 *)(npc->datRecord + 0x28) < *(f32 *)(npc->datRecord + 0x30)) {
-                *(u16 *)(npc->mesh + 8) |= 0x800;
+                npc->mesh->flags |= 0x800;
                 v = *(f32 *)(npc->datRecord + 0x30);
             } else {
                 v = *(f32 *)(npc->datRecord + 0x28);
             }
-            npc->cullRadius = *(f32 *)(*(u8 **)npc->mesh + 0x44) * v;
+            npc->cullRadius = *(f32 *)((u8 *)npc->mesh->object_entry + 0x44) * v;
         }
         linkNpcIntoChain(gNpcCategoryHeads[0xE], self);
         if (*(u16 *)data != 0x4F) {
@@ -93,14 +94,14 @@ s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
             chainHead = gNpcCategoryHeads[6];
         }
         linkNpcIntoChain(chainHead, self);
-        createMeshGlows((u8 *)npc + 0x40, npc->mesh);
+        createMeshGlows(npc->glows, npc->mesh);
         npc->visible = 1;
         npc->speechPlayed = 0;
         break;
     case 2:
         *(u16 *)(npc->datRecord + 6) = 0xFFFF;
         insertDatItemIntoGrid(npc->datRecord, npc->frame.f);
-        releaseMeshGlows((u8 *)npc + 0x40, npc->mesh);
+        releaseMeshGlows(npc->glows, npc->mesh);
         releaseMeshInstance(npc->mesh);
         return 1;
     case 3:
@@ -114,8 +115,8 @@ s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
             }
         }
         if (npc->visible != 0) {
-            if (npc->glows[0] != 0xFF) {
-                advanceMeshGlowBlink((u8 *)npc + 0x40, npc->mesh, *(f32 *)data);
+            if (npc->glows[0].glowType != 0xFF) {
+                advanceMeshGlowBlink(npc->glows, npc->mesh, *(f32 *)data);
                 return 1;
             }
             return 1;
@@ -123,8 +124,8 @@ s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
         break;
     case 4:
         npc->visible = submitMeshInstanceIfVisible(((struct NpcRenderMsg *)data)->ctx, npc->mesh, npc->frame.v.pos, npc->cullRadius);
-        if (npc->visible != 0 && npc->glows[0] != 0xFF) {
-            queueMeshGlowsForDraw((u8 *)npc + 0x40, npc->mesh, data);
+        if (npc->visible != 0 && npc->glows[0].glowType != 0xFF) {
+            queueMeshGlowsForDraw(npc->glows, (struct UnkDatAttachOwner *)npc->mesh, (struct UnkDatCamera *)data);
             return 1;
         }
         break;

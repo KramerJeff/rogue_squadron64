@@ -268,7 +268,7 @@ struct TextureContext *cloneTextureContextLayout(struct TextureContext *parent, 
     return ctx;
 }
 
-void zmemcpy(u8 *, u8 *, u32);
+void zmemcpy(void *, void *, u32);
 
 struct TextureContext *loadNamedTextureDescriptor(char *name, u16 tileWidth, u16 tileHeight, u8 setFlag2000) {
     char name1[8];
@@ -402,7 +402,6 @@ struct TextureContext *allocBlankTextureContext(s16 width, s16 height) {
     s32 tilesPerRow;
     s32 tileCount;
     s32 pixelBytes;
-    u16 unused;
     u32 i;
     struct ui_element_mk2 *elem;
     struct TextureContext *ctx;
@@ -418,7 +417,7 @@ struct TextureContext *allocBlankTextureContext(s16 width, s16 height) {
     ctx->nibblesPerPixel = 1U;
     ctx->tileTextureIds = rs_malloc(tileCount * sizeof(u16), 0U);
     elem = rs_malloc(sizeof(struct ui_element), 0U);
-    ctx->uiElement = elem;
+    ctx->uiElement = (struct ui_element *)elem;
     rs_memset(elem, 0U, sizeof(struct ui_element));
     elem->texture_id_pointer = rs_malloc(ctx->tileCount * sizeof(u16), 0U);
     pixelBytes = (ctx->width * ctx->height * ctx->nibblesPerPixel) / 2;
@@ -592,7 +591,7 @@ void decodeBackdrop(struct UnkFormatMessage *ctx, s32 name, s32 dmaWorker) {
     closeBackdropDecode(ctx, &dec);
 }
 
-void releaseTextureContextIndex(struct TextureContext *ctx) {
+void releaseTextureContextIndex(struct TextureContext *ctx UNUSED) {
     gTextureContextCount--;
 }
 
@@ -636,7 +635,6 @@ void closeBackdropDecode(struct UnkFormatMessage *ctx, struct UnkFormatGlyphs *d
 }
 
 void initBackdropDecodeWorker(u8 priority) {
-    u32 unused;
 
     gBackdropRequestNextToken = 1;
     gBackdropWorkerId = registerServiceWorker(8, 0x800, priority, runBackdropDecodeWorker);
@@ -685,7 +683,8 @@ struct TextOverlayDims {
     s32 screenHeight;
 };
 
-void startScreenFade(struct UiLookupTable *uiTable, struct TextOverlayDims *dims, f32 rate) {
+void startScreenFade(struct UiLookupTable *uiTable, void *view, f32 rate) {
+    struct TextOverlayDims *dims = view;
     struct ui_element *sprite;
     f32 halfY;
     f32 scaleX;
@@ -703,8 +702,8 @@ void startScreenFade(struct UiLookupTable *uiTable, struct TextOverlayDims *dims
         sprite->zero = -100.0f;
         sprite->flags |= 0x02400003;
         sprite->ypos = -halfY;
-        insertLookupEntry(uiTable, (struct ui_element_mk2 *) sprite, 0U);
-        setLookupEntryActive(uiTable, (struct ui_element_mk2 *) sprite, 1U);
+        insertLookupEntry(uiTable, sprite, 0U);
+        setLookupEntryActive(uiTable, sprite, 1U);
     }
     if (!(gBootConfig.memoryConfig.flags & 0x80)) {
         requestViFlagsClear(8);
@@ -712,7 +711,7 @@ void startScreenFade(struct UiLookupTable *uiTable, struct TextOverlayDims *dims
 }
 
 // camera is unused (callers pass their camera setup), so its exact type is immaterial
-u8 stepScreenFade(struct UiLookupTable *uiTable, UNIDENTIFIED_TYPE *camera, f32 dt) {
+u8 stepScreenFade(struct UiLookupTable *uiTable UNUSED, UNIDENTIFIED_TYPE *camera UNUSED, f32 dt) {
     f32 alpha;
     struct ui_element *elem;
     struct ui_element *sprite;
@@ -748,9 +747,9 @@ u8 isScreenFadeActive(void) {
     return gScreenFadeActive != NULL;
 }
 
-void endScreenFade(struct UiLookupTable *uiTable, UNIDENTIFIED_TYPE *camera) {
+void endScreenFade(struct UiLookupTable *uiTable UNUSED, UNIDENTIFIED_TYPE *camera UNUSED) {
     if (gScreenFadeActive != NULL) {
-        removeLookupTableEntry(uiTable, gScreenFadeActive->uiElement);
+        removeLookupTableEntry(uiTable, (struct ui_element_mk2 *)gScreenFadeActive->uiElement);
         gScreenFadeActive = NULL;
         gTextureContextCount -= 1;
         if (!(gBootConfig.memoryConfig.flags & 0x80)) {
@@ -858,8 +857,8 @@ void createDropShadowSprites(void *uiTable, struct DropShadow *pair, struct ui_e
     bottom->texture_count = 1;
     right->flags = 0x23;
     bottom->flags = 0x23;
-    insertLookupEntry((struct UiLookupTable *)uiTable, (struct ui_element_mk2 *)bottom, layer);
-    insertLookupEntry((struct UiLookupTable *)uiTable, (struct ui_element_mk2 *)right, layer);
+    insertLookupEntry((struct UiLookupTable *)uiTable, bottom, layer);
+    insertLookupEntry((struct UiLookupTable *)uiTable, right, layer);
 }
 
 
@@ -896,8 +895,8 @@ void layoutDropShadowSprites(struct UiLookupTable *ownerTable, struct UiLookupTa
         active = 0;
     }
     visible = active;
-    setLookupEntryActive(shadowTable, (struct ui_element_mk2 *)bottom, visible);
-    setLookupEntryActive(shadowTable, (struct ui_element_mk2 *)right, visible);
+    setLookupEntryActive(shadowTable, bottom, visible);
+    setLookupEntryActive(shadowTable, right, visible);
 }
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/format_text_elements", fake_func_800B47C4);

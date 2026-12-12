@@ -349,7 +349,99 @@ These do not affect the SN compiler that builds the ROM.
     `load_hmt_and_hob(path, (f32 *)nabooStarfighterCheatHash, ...)` in `mission_flow.c`: the original passes the
     cheat hash word in the `animColors` slot. `renderTowCable` still takes `s32 *` (its caller
     in `cinematic_camera.c` casts); `struct NpcRenderMsg *` would be its real type.
-- **Next:** the warnings (2026-12-07, after the B11 fixes: 1,873 in all, 1,044 `-Wincompatible-pointer-types`, 378
+- **Tranche 3, started 2026-12-12** (branch `claude/portability-warnings`; ROM hash and `check_all.sh` unchanged):
+  functions that take a name or a string now take `char *`, so string literals pass without `-Wpointer-sign`
+  (378 to 139; 1,874 warnings to 1,635): `rs_strcpy`, `rs_strncpy`, `rs_strcat`, `rs_strcmp` (they read through
+  `u8 *` locals, as the C library compares unsigned bytes), `instantiateHobObjectByName`,
+  `instantiateNamedMeshInstance`, `getHobObjectByName`, `computeAttachPointTransform`, `findMeshInstanceNodeByName`,
+  `loadGameOrFrontTxtFile`, `loadVoiceTxtFile`, `get_manifest_entry_type`, the five name lookups in
+  `dat_item_helpers.h`, `dealDamagetoDatItem` and `startCutsceneCamera`. `rs_strncat` keeps `u8 *`: its loop tests a
+  byte read through the parameter, so `char *` would change `lbu` to `lb`.
+  - **No `-Wpointer-sign` left** (2026-12-12, second commit; 1,496 warnings in all). Stale `(u8 *)` casts at call
+    sites became `(char *)` or went (string literals). Name fields and tables are `char`: the manifest entry and data
+    block names, `ManifestSegment.pathPrefix`, `texture_name`, the attach-point cursor in `mesh_objects.c`, the menu
+    save slot name, the AT-AT hit part, the model animation cache, the probe point and Falcon blaster tables.
+    `rs_strncmp`, `rs_strcasecmp`, `find_manifest_entry`, `setManifestPathPrefix`, `loadTxtFile`,
+    `createAccountProfile` and `applyCheatCodeFromInput` take `char *`; `getFontCharToGlyph` returns the `u8 *`
+    table it holds. **Method note:** where code reads the name's bytes and compares or sums them (the name hashes in
+    `mesh_objects.c`, the `ply` test in `dat_event_triggers.c`, the `'-'` test in `npc_phased_destruction.c`), keep
+    a `u8 *` local and cast at the call, since `char` there turns `lbu` into `lb`.
+  - **`-Wincompatible-pointer-types`, first pass** (2026-12-12; 1,044 to 255, 711 warnings in all).
+    `struct SndEmitter` (0x44, `fade` at 0x40) is public in `factor5_list.h` and replaces `SndEmitterNode`,
+    `SndEmitterUpdateView` and `Unk3DVec`; `rs_memset` takes `void *`. Six workers cleared the twelve NPC and
+    cutscene files with the most warnings (`npc_wingman`, `npc_tank_droid`, `npc_train_car`,
+    `textured_effect_npcs`, `npc_water_craft`, `npc_at_st`, `npc_probe_droid`, `npc_at_at`,
+    `npc_phased_destruction`, `npc_turret`, `npc_ground_transport`, `cutscene_player`): stack `u8[0x30]` buffers are
+    `Mat4x3` (pass `m[0]` where a callee wants `f32 *`), emitter fields are `struct SndEmitter`, mesh fields are
+    `struct MeshInstance *`. Where a callee takes a different opaque view of the same object (`UnkNpcHealth`,
+    `UnkNpcDetail`, `UnkObjectFlags14`, `UnkNpcHealthStats`, `UnkVec3`...) the call casts.
+  - **Method notes:** a `struct NpcContext *nc = (struct NpcContext *)npc;` local can cost a register and break a
+    match; cast inline at each call instead. Retyping `u8 *mesh` to a struct pointer changes every `mesh + N`
+    (scale by struct size): write `(u8 *)mesh + N`. gcc 2.8.1 rejects anonymous structs in unions; name the member.
+  - **One actor type** (2026-12-12): the object `createAndInitObject` allocates is `struct ActorObject`
+    (`object_context_pool.h`): pool bookkeeping at 0, `struct ActorTargeting targeting` at 0x114,
+    `struct ActorGun guns[2]` at 0x138, health at 0x190, `npcSlot`/`detailLevel` at 0x198, the status bytes at 0x1A4
+    (a union, because `initActorRenderDescriptorIfUninit` tests two of them with one word mask), `payload` at 0x1A8.
+    It replaces 21 views in `npc_actor_helpers.c` (`UnkLosActor`, `UnkNpcHealth`, `UnkNpcDetail`,
+    `UnkProgressOwner`, `UnkAnimTick`...) and `UnkPooledObject`/`UnkOwnedNpcObject` in `object_context_pool.c`, and
+    three private views in the NPC files. `setObjectFlagBit4`/`clearObjectFlagBit4` take `struct NpcContext *` (the
+    flags at 0x14 are the context's). 81 casts at callers went with it. Some NPC files keep their own structs for
+    the handler data (`payload`), which is not this object.
+  - **Handlers as `npc_update`** (2026-12-12): `handleHUD`, `updateDestructionDebrisNpc`, `npcStaticPropUpdate`,
+    `skyNpcHandler` and `npcProbeDroid` now have the exact `npc_update` signature, so 24 `(npc_update)` casts at
+    `spawnNpcOfType` calls are gone. 11 remain, on handlers whose retype changes code: `npcTankDroidUpdate`
+    (score 2 with a `u8 *self` local), `npcPhasedCraftUpdate` (55), `npcWingmanUpdate`/`npcTieVariantUpdate`
+    (`u16 action` scores 41/47; they keep `s32`), `worldDevastatorTurretNpcHandler` and `npcShieldGeneratorUpdate`
+    (not tried).
+  - **Tranche 4** (2026-12-12): `insertLookupEntry`/`setLookupEntryActive` take `void *` (the table holds both UI
+    element layouts), `handlePlayerCraftHit` takes its message as `void *`, `setMeshInstanceFlags` takes
+    `struct MeshInstance *`. Six workers then took 13 files to 0 (`menu_screens` 6, `unidentified_0E4C70` 3, both
+    waiting on headers): the craft select and hangar menus, menu screens, model viewer, debris and explosions, sky
+    effects, `unidentified_0E4C70` and six player crafts. Private mesh views became `struct MeshInstance`: the
+    matrix at 0x28 is `meshdef0[0].mtx`, 0x1C is `meshdef0[0].meshdef1_pointer`, 0x58 is `meshdef1`, 0x64 is
+    `meshdef1[0].flags`. Pointer-type warnings 240 -> 108; 564 warnings in all.
+  - **Header fixes** (2026-12-12): `zmemcpy` (and its eight local prototypes) takes `void *`;
+    `releaseMeshInstanceId` and `createMeshGlows` take `struct MeshInstance *`; `requestVoiceLineFadeOut` takes
+    `struct VoiceLineSequence *`; `startScreenFade`, `accumulateVectorInObjectFrame`,
+    `allocateCraftAnimationStateForSlot`, `setNpcHealth` (template), `extrapolateNpcPositionForCurrentMode` and the
+    `spawnOrientedNpc`/`spawnOrientedEffectIfBudgetOkAlt` positions take `void *` with a typed local, because callers
+    pass several layouts of the same thing. 177 casts at callers went. Pointer-type warnings 108 -> 89; 545 in all.
+    Removing a cast in front of pointer arithmetic (`(u8 *)p + n`) changes the scaling: the cast stays there.
+  - **Zero** (2026-12-12): six workers cleared the last 47 files (stray `&` on arrays, some real types, otherwise one
+    cast at the call). Then: the dat-item name helpers (`playStageMusicForNamedDatItem`, `startCutsceneCamera`,
+    `calculateDatItemDistanceToPlayer`, `rampNamedDatItemPathSpeed`, `dealDamagetoDatItem`,
+    `switchStageMusicForDatItem`) take `const char *`, and the level files' name arrays are `const char` (same
+    rodata bytes); the const stops at those wrappers with one cast each, because the lookups below them are not
+    const yet. `findModelChildNodeByName` takes `struct MeshInstance *`; `setupActorAnchorTransformType1`,
+    `applyDatObjectiveTriggerEffect`, `spawnDatStructureNpcByType` and `getObjectMeshTransformOrLocal` take `void *`
+    with a typed local. `-Wincompatible-pointer-types`, its discards-qualifiers form and `-Wpointer-sign` are all 0;
+    411 warnings in all (unused parameters and variables, sign compares, maybe-uninitialized).
+  - **The rest** (2026-12-12): `include/common.h` defines `UNUSED` (`__attribute__((unused))`; both SN compilers
+    accept it and emit nothing). Six workers then cleared 108 files: unused parameters marked `UNUSED`; unused locals
+    deleted where the file still matched, otherwise marked (many are frame padding: deleting a `pad[]` moves the
+    frame); sign compares and format arguments cast to the type C already converts to; a few `default: break;`.
+    411 -> 59 warnings. Then: the two format arrays with padding after the NUL became a struct of the text and the
+    padding bytes (same symbol, size and bytes), the K&R definition of `renderLitTexturedMeshFaces` became a
+    prototype one (no promoted parameter types, so no change), and the always-false mask compare got a `(u16)` cast
+    (a local instead changes the code). 59 -> 54. Self-initialising a local (`u32 ret = ret;`) keeps the match but
+    clang still warns. **Then 54 -> 0** (2026-12-12): `include/common.h` defines `UB_INIT(value)`, empty unless
+    `AVOID_UB` is defined, and `tools/audit/audit.py` preprocesses with `-DAVOID_UB`. Each of the 53 maybe-unset
+    locals has `UB_INIT(0)` (`UB_INIT({0})` for the three structs), and the `menu_screens.c` call that passes game
+    text as the `sprintf` format uses `"%s"` under `#ifdef AVOID_UB`. The matching build is unchanged; the audit,
+    and any port, see the defined version. Note that the clang analyzer (`audit.py analyze`) now also reads the
+    `AVOID_UB` version, so the original-game unset reads in section 4 no longer show up there. Before that: 53
+    maybe-uninitialized locals (an initializer adds code in every case tried; some are
+    original-game bugs from section 4), two K&R definitions kept to match in `display_list_builder.c`, two format
+    strings with an embedded NUL and one runtime format (`menu_screens.c` `sprintf(buf, text)`), all ROM data, and
+    one always-false mask compare the original also has (`grid_cell_cache.c`).
+  - **Left:** many single casts at calls where a header type is still a placeholder. `updatePlayerHudFrame` (a
+    `void *` message with a local scores 93) and `queueMeshGlowsForDraw`
+    (`struct MeshInstance *` scores 17-34) keep their types and the casts at callers; `allocFaceRefChunk` returns a
+    display-list buffer that callers use as `Gfx **`; `struct ui_element_mk2.prev/next` are `struct ui_element *`;
+    `TextureDescriptor`, `SndListener` and the song command structs are private or incomplete; `meshdef1.vertex_pointers` holds
+    `Vec3f *` in the bridge hob; `resolveNpcAttachmentPos`'s second parameter is a position, not a `Mat4x3`;
+    `ActorObject.health` holds either a value or an `s32 *` table by `status.b.hasSpawnData`.
+- **Before tranche 3** (2026-12-07, after the B11 fixes: 1,873 in all, 1,044 `-Wincompatible-pointer-types`, 378
   `-Wpointer-sign`). `-Wincompatible-pointer-types` is mostly struct views of one object passed between
   files, and most of it goes away as structs get real names (the naming plan in the roadmap). `findAssetAcrossSegments`
   still returns `s32`; several callers keep the result in an integer.

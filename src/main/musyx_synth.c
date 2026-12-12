@@ -96,7 +96,6 @@ void salFree(void *addr) {
 }
 
 inline u16 sndRand(void) {
-    u32 unused;
 
     last_rnd *= 0xA8351D63;
     return (last_rnd >> 6);
@@ -1200,7 +1199,7 @@ static inline u32 get_newvid(void) {
 
     do {
         handle = vidCurrentId++;
-    } while (handle == -1);
+    } while (handle == (u32)-1);
     return handle;
 }
 
@@ -1537,7 +1536,7 @@ s32 do_voice_portamento(u8 key, u8 midi, u8 midiSet) {
     s32 handle = -1;
     u32 i;
     struct UnkVoicePoolEntry *voice;
-    s32 prev;
+    s32 prev UB_INIT(0);
     u32 pitch;
     s32 oldKey;
     u32 flags;
@@ -1692,7 +1691,7 @@ s32 StartLayer(u32 layerKey, u16 allocId, u8 inKey, u8 inVol, u8 inPan, u8 midi,
     struct UnkKeymapEntry *entry;
     s32 i;
     u32 handle = -1;
-    s32 prev;
+    s32 prev UB_INIT(0);
     s32 next;
     s32 voice;
     s32 note;
@@ -1738,7 +1737,7 @@ s32 StartLayer(u32 layerKey, u16 allocId, u8 inKey, u8 inVol, u8 inPan, u8 midi,
                 key |= prio << 8;
                 key |= entry->id << 16;
                 if (!(entry->id & 0xC000)) {
-                    if (handle == -1) {
+                    if (handle == (u32)-1) {
                         prev = macStart(key, allocId, note | (inKey & 0x80), vol, pan, midi, midiSet, step, trackId, 0, vGroup);
                         if (prev != -1) {
                             handle = vidMakeNewInline(&synthVoice[prev & 0xFF]);
@@ -2452,7 +2451,7 @@ s32 mcmdPlayMacro(struct UnkKeyOnVoice *svoice, u8 *cstep) {
     u32 key = ((word >> 16) << 16) | (cstep[5] << 8) | cstep[6];
     s32 value;
     s32 slot;
-    s32 pad[2];
+    s32 pad[2] UNUSED;
 
     if (note >= 0) {
         if (note < 0x80) {
@@ -2491,7 +2490,7 @@ inline s32 mcmdSendKeyOff(struct UnkKeyOnVoice *svoice, MacroStep *cstep) {
 
     key = svoice->orgNote + ((u8)(cstep->para[0] >> 8) << 8) | ((u16)(cstep->para[0] >> 16) << 16);
     for (i = 0; i < synthInfoVoiceNum; i++) {
-        if (synthVoiceId[i].value == (key | i)) {
+        if ((u32)synthVoiceId[i].value == (key | i)) {
             SendSingleKeyOff(synthVoiceId[i].value);
         }
     }
@@ -2546,7 +2545,7 @@ inline s32 mcmdSetPriority(struct UnkSynthVoice *svoice, u32 *cstep) {
 
 extern u8 synthGlobalVariable[16];
 
-inline s32 mcmdSendFlag(void *svoice, u8 *cstep) {
+inline s32 mcmdSendFlag(void *svoice UNUSED, u8 *cstep) {
     MacroStep *step = (MacroStep *)cstep;
 
     synthGlobalVariable[(u8)(step->para[0] >> 8)] = step->para[0] >> 16;
@@ -3005,8 +3004,8 @@ s32 mcmdScaleVolume(struct UnkVolumeVoice *svoice, u8 *cstep) {
 }
 
 s32 mcmdEnvelope(struct UnkMacroVoice *svoice, u8 *cstep) {
-    s32 pad[4];
     s32 steps;
+    s32 pad[4] UNUSED;
     u32 target;
     u32 word;
 

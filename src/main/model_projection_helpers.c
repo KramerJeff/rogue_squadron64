@@ -20,7 +20,7 @@ void buildRotationMatrixY(Mat4x3, f32);
 f32 normalize_vector(Vec3f);
 void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
 
-void placeOnSplineWithOrientation(void *spline, void *offv, void *outv, void *rotv, f32 rollGain, f32 unused,
+void placeOnSplineWithOrientation(void *spline, void *offv, void *outv, void *rotv, f32 rollGain, f32 unused UNUSED,
                                          f32 t) {
 #define off ((f32 *)offv)
 #define out ((SplineVec3 *)outv)
@@ -94,7 +94,7 @@ typedef struct BoundsView {
 extern Vec3f gUnitCubeCorners[8];
 extern u8 gUnitCubeEdges[12][2];
 
-u8 projectModelBoundsToScreen(BoundsView *view, void *modelMtx, f32 *min, f32 *max, u8 mode, s32 unused) {
+u8 projectModelBoundsToScreen(BoundsView *view, void *modelMtx, f32 *min, f32 *max, u8 mode, s32 unused UNUSED) {
     Vec3f cube[8];
     Vec3f proj;
     Mat4x3 mat;
@@ -104,7 +104,6 @@ u8 projectModelBoundsToScreen(BoundsView *view, void *modelMtx, f32 *min, f32 *m
     f32 *corner;
     f32 *edgeB;
     f32 *edgeA;
-    f32 nz;
 
     mat3x4Multiply((f32 (*)[3])((u8 *)view + 0x2C), (f32 (*)[3])modelMtx, (f32 (*)[3])mat);
     for (i = 0; i < 8; i++) {
@@ -178,7 +177,8 @@ struct UnkAnchorTransform {
     s32 roll;
 };
 
-void setupActorAnchorTransformType1(void *spline, void *offset, void *out, struct UnkAnchorTransform *rot, f32 t) {
+void setupActorAnchorTransformType1(void *spline, void *offset, void *out, void *angles, f32 t) {
+    struct UnkAnchorTransform *rot = angles;
     placeOnSplineWithOrientation(spline, offset, out, rot, 1.0f, 1.0f, t);
     rot->roll = 0;
 }
@@ -206,7 +206,7 @@ void lerpVec3(Vec3f out, Vec3f a, Vec3f b, f32 t) {
 }
 
 // DO NOT DELTE ME I'M REQUIRED FOR MATCHING
-static const u32 rodata_padding[] = {
+static const u32 rodata_padding[] UNUSED = {
     0xAFA2001C,
     0x0C011409,
     0xA02000C0,

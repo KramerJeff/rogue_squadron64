@@ -190,22 +190,22 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_falcon", strFalconBlaste
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_falcon", strFalconBlasterAttachAB);
 
-extern u8 *gFalconBlasterAttachNames[];
+extern char *gFalconBlasterAttachNames[];
 extern f32 gFalconShotScale[3];
 
 
 void playerFalconFireBlasters(s32 *state, s32 pair) {
-    u8 pos[0x30];
-    u8 dir[0x30];
-    u8 **table = gFalconBlasterAttachNames; /* separate local: sets the address load order */
-    u8 **name = table + (u8)pair;
+    f32 pos[12];
+    Mat4x3 dir;
+    char **table = gFalconBlasterAttachNames; /* separate local: sets the address load order */
+    char **name = table + (u8)pair;
     struct inner_player_struct *p = &gPlayers[*state].inner;
     s32 clip;
 
     computeAttachPointTransform(p->object, *name, 0, pos, dir, 0);
-    dispatchCueByCategory(0, p->npcSlot, (f32 *)pos, gFalconShotScale, 1, 12.5f, p->blasterDamageMultiplier);
+    dispatchCueByCategory(0, p->npcSlot, pos, gFalconShotScale, 1, 12.5f, p->blasterDamageMultiplier);
     computeAttachPointTransform(p->object, *name, 1, pos, dir, 1);
-    dispatchCueByCategory(0, p->npcSlot, (f32 *)pos, gFalconShotScale, 1, 12.5f, p->blasterDamageMultiplier);
+    dispatchCueByCategory(0, p->npcSlot, pos, gFalconShotScale, 1, 12.5f, p->blasterDamageMultiplier);
     sndAddEmitter(0, (struct SndFVector *)pos, (struct SndFVector *)p->frame.v.vel, 20.0f, 0.2f, 0, 0x2F, 0x6E, 0x3C);
     clip = 0x28C;
     if (gGameSettings.currentLevel != 0xF) {
@@ -345,7 +345,7 @@ void playerFalconAimTurrets(struct inner_player_struct *p, FalconState *s, f32 d
     f32 horizLen;
 
     for (i = 0; i < 2; i++) {
-        lockId = acquireLockOnTarget(&p->frame, targetPos, s->lockTarget[i], 18.0f, 0.89f, 12.5f, i + 1);
+        lockId = acquireLockOnTarget((struct LockFrame *)&p->frame, (struct LockV3 *)targetPos, s->lockTarget[i], 18.0f, 0.89f, 12.5f, i + 1);
         if (lockId != 0xFFFF) {
             s->lockTarget[i] = lockId;
             mat3x4Multiply(p->object->meshdef0[0].mtx, s->turretBase[i], turretMtx);
@@ -406,7 +406,7 @@ void playerFalconUpdateWeapons(s32 *state, f32 dt) {
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u8 gFalconCraftAnimList[];
+extern struct CraftAnimList gFalconCraftAnimList;
 
 void playerFalconInit(FalconState *, s32, s32);
 
@@ -440,14 +440,14 @@ s32 playerFalconUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
         loadPlayerStartPosition(p, NULL);
         playerFalconInit((FalconState *)state, (s32)*spawnArgs, hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot(p, 0, gFalconCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, &gFalconCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.6125f, 0.6125f, 5);
         emitterArgs[0] = self->slot;
         emitterArgs[1] = p->craftType;
-        spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
+        spawnNpcOfType(attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
+        spawnNpcOfType(attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[*state].inner;
@@ -487,7 +487,7 @@ s32 playerFalconUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
                     updateCraftShadow(((struct NpcRenderMsg *)msgData)->path, ((struct NpcRenderMsg *)msgData)->ctx, (struct BankingBasis *)&p->frame, p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, msgData, p->frame.f);
+            updatePlayerHudFrame(0, (struct HudCam **)msgData, p->frame.f);
         }
         return 1;
     }

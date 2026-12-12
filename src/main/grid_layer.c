@@ -194,7 +194,7 @@ void initWaterFromLevelData(struct hmp_context *terrain, s32 tileCount) {
         gWaterBlendBufs[0] = rs_malloc(n * 25, 0);
         gWaterBlendBufs[1] = rs_malloc(n * 25, 0);
     }
-    zmemcpy((u8 *)&gWaterTerrain, (u8 *)terrain, sizeof(struct hmp_context));
+    zmemcpy(&gWaterTerrain, terrain, sizeof(struct hmp_context));
     gWaterTerrain.tile_indices = gWaterTileIndices;
     gWaterTerrain.height = 4;
     gWaterTerrain.width = 4;
@@ -310,7 +310,7 @@ void updateWaterWaves(f32 dt) {
 
 /* Cells fully under water (flag 0x40) take the water tile and its normals; cells partly under water (0x80) get a
    blended copy of their heights in this frame's gWaterBlendBufs: terrain below gWaterLevel, wave height elsewhere. */
-void applyWaterTileHeights(SelCell *cell, void *face, s32 level, s32 flags) {
+void applyWaterTileHeights(SelCell *cell, void *face UNUSED, s32 level UNUSED, s32 flags UNUSED) {
     s32 i = 0;
     s32 parity;
     u8 *dst;

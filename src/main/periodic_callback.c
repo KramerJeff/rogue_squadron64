@@ -34,7 +34,7 @@ void installPeriodicCallback(void (*cb)(void), s32 ms) {
 
 void osYieldThread(void);
 
-void periodicCallbackWorker(void *unused) {
+void periodicCallbackWorker(void *unused UNUSED) {
     OSMesgQueue *queue = &gPeriodicCallbackState.queue;
 
     while (1) {

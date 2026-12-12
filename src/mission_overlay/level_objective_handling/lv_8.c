@@ -16,19 +16,19 @@ s32 gLv8CargoMusicActive;
 s32 gLv8CargoMusicEnabled;
 f32 gLv8CargoMusicHoldTimer;
 
-const u8 lv_8_musicrng_levelsettings[] = {
+const char lv_8_musicrng_levelsettings[] = {
     "MUSICRNG_LevelSettings"
 };
 
-const u8 lv_8_train_1_engine[] = {
+const char lv_8_train_1_engine[] = {
     "train_1_engine"
 };
 
-const u8 lv_8_imp_trans2[] = {
+const char lv_8_imp_trans2[] = {
     "imp_trans2"
 };
 
-const u8 lv_8_camera1[] = {
+const char lv_8_camera1[] = {
     "camera1"
 };
 
@@ -81,7 +81,6 @@ s32 lv8_checkComplexObjectives(f32 dt) {
 }
 
 void lv8_updateCargoMusic(f32 dt) {
-    f32 unusedFloat;
 
     if (gLv8CargoMusicEnabled != 0) {
         if (calculateDatItemDistanceToPlayer("train_4_cargo") < 17.0f) {

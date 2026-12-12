@@ -178,7 +178,6 @@ void terrainTextureLoaderWorker(OSId *workerId);
 void loadLevelTextureCache(s32 reservedBytes) {
     struct LevelTexCache *cache;
     s32 i;
-    u16 id;
     struct TerrainTexCacheEntry *node;
     struct TerrainTexCacheEntry *entries;
     struct TerrainTexCacheEntry *tail;
@@ -225,7 +224,7 @@ void loadLevelTextureCache(s32 reservedBytes) {
     cache->mat.misc_float = 0.2f;
     cache->mat.one = 1.0f;
     for (i = 5; i < gTerrainTexCacheSize; i++) {
-        sprintf(cache->mat.material_name, "ltex_cache_%d", i);
+        sprintf(cache->mat.material_name, "ltex_cache_%d", (int)i);
         gTerrainTexCache[i].materialId = registerHmtTextureInTable(&cache->mat, &cache->tex, 0);
         gTerrainTexCache[i].tlutId = getMaterialTlutSlot(gTerrainTexCache[i].materialId);
         gTerrainTexCache[i].texMapSlot = 0xFFFF;
@@ -295,7 +294,7 @@ struct GridCellNode *getGridCellValueAt(s32 col, s32 row, s32 mode) {
     if (entryIdx != 0xFFFF && (i & 0x8000) && mode) {
         return (struct GridCellNode *)gDoublyLinkedNodePool12[entryIdx & 0x7FFF].payload;
     }
-    if ((gLevelTerrain.tile_indices[idx] & 0x1FFF) == 0xFFFF) {
+    if ((u16)(gLevelTerrain.tile_indices[idx] & 0x1FFF) == 0xFFFF) {
         return NULL;
     }
     cells = gGridCells;
@@ -384,7 +383,7 @@ struct GridCellNode *clampGridCellLookup(s32 col, s32 row) {
     s32 cur;
     u16 entry;
     struct GridCellNode *head;
-    struct GridCellNode *cell;
+    struct GridCellNode *cell UB_INIT(0);
 
     if (col < 0) {
         /* needed to match: the do-while (0) makes flow weight the references inside it as loop

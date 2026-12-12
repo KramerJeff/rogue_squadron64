@@ -68,7 +68,7 @@ struct ProbeDamageMsg {
 
 extern u8 D_main_bss_80138058[];
 extern u16 craftCollisionNpcCategories[];
-extern u8 *craftCollisionProbePointNames[];
+extern char *craftCollisionProbePointNames[];
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -96,7 +96,7 @@ static inline u16 findProbeNpcHit(u16 chain, u16 self, struct Struct3f *start, f
     return 0xFFFF;
 }
 
-u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pitch, f32 *yaw, f32 *roll,
+u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pitch, f32 *yaw, f32 *roll UNUSED,
                                      u8 *hitType) {
     f32 delta[3];
     f32 axis[3];
@@ -110,17 +110,17 @@ u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pit
     Mat4x3 rot;
     Vec4f q;
     struct SegmentSphereHit groundHit;
-    struct SegmentSphereHit npcHit;
-    u32 nearest;
+    struct SegmentSphereHit npcHit UB_INIT({0});
+    u32 nearest UB_INIT(0);
     u32 pass;
     u8 result;
     struct PlayerMtx *mtx;
     u32 i;
     u32 j;
     u32 hitCount;
-    u16 hitNpc;
+    u16 hitNpc UB_INIT(0);
     f32 normalTilt;
-    f32 fwdAngle;
+    f32 fwdAngle UB_INIT(0);
     f32 groundY;
     struct ProbeHit *rec;
     struct ProbeHit *hitRec;

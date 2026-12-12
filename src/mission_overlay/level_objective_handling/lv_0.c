@@ -41,7 +41,7 @@ s32 lv0_initializeObjectTracking(void) {
     return 0;
 }
 
-s32 lv0_checkComplexObjectives(f32 dt) {
+s32 lv0_checkComplexObjectives(f32 dt UNUSED) {
     if (getObjectiveCount(2) >= 3) {
         requestMissionFailed();
         playObjectiveVoiceLine2(0x229, 0.3f);

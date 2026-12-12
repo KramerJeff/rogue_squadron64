@@ -11,11 +11,11 @@
 
 s32 gLvKMissionEnded;
 
-const u8 lv_k_musicrng_levelsettings[32] = {
+const char lv_k_musicrng_levelsettings[32] = {
     "MUSICRNG_LevelSettings\x00\x00\x8F\xC2\x00\x24\x94\x43\x00\x00"
 };
 
-s32 lvk_checkComplexObjectives(f32 dt) {
+s32 lvk_checkComplexObjectives(f32 dt UNUSED) {
     s32 boolean4;
 
     if (gLvKMissionEnded == 0) {

@@ -179,7 +179,7 @@ extern char strT16BlasterAttach[];
 extern f32 gT16ShotScale[3];
 
 void playerT16UpdateWeapons(s32 *state, f32 dt) {
-    u8 muzzleMtx[0x30];
+    f32 muzzleMtx[12];
     T16SlotArgs slotArgs;
     u16 hudTarget[2];
     struct inner_player_struct *p;
@@ -194,7 +194,7 @@ void playerT16UpdateWeapons(s32 *state, f32 dt) {
             p->blasterTimers[0] = p->blasterTimers[0] + p->blasterTimers[1];
             craft = &gPlayers[*state].inner;
             computeAttachPointTransform(craft->object, strT16BlasterAttach, p->blaster_to_fire & 1, muzzleMtx, 0, 0);
-            cue = dispatchCueByCategory(0, craft->npcSlot, (f32 *)muzzleMtx, gT16ShotScale, 1, 12.5f, craft->blasterDamageMultiplier);
+            cue = dispatchCueByCategory(0, craft->npcSlot, muzzleMtx, gT16ShotScale, 1, 12.5f, craft->blasterDamageMultiplier);
             slotArgs.unk0 = 1;
             slotArgs.unk18 = 0.7f;
             slotDispatcherIter(cue, 10, &slotArgs);
@@ -253,8 +253,8 @@ s32 playerT16Update(struct NpcContext *self, u16 msg, f32 *msgData) {
         p->craftShadow = allocateCraftShadow(0.25f, 0.25f, 6);
         emitterArgs[0] = self->slot;
         emitterArgs[1] = p->craftType;
-        spawnNpcOfType((npc_update)attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
-        spawnNpcOfType((npc_update)attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
+        spawnNpcOfType(attached3DSoundEmitterNpcHandler, emitterArgs, 1, 0x64);
+        spawnNpcOfType(attachedMeshOverlayNpcHandler, &self->slot, 1, 0x64);
         return 1;
     case 12:
         p = &gPlayers[state[0]].inner;
@@ -294,7 +294,7 @@ s32 playerT16Update(struct NpcContext *self, u16 msg, f32 *msgData) {
                     updateCraftShadow(((struct NpcRenderMsg *)msgData)->path, ((struct NpcRenderMsg *)msgData)->ctx, (struct BankingBasis *)&p->frame, p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, msgData, p->frame.f);
+            updatePlayerHudFrame(0, (struct HudCam **)msgData, p->frame.f);
         }
         return 1;
     }
@@ -302,13 +302,13 @@ s32 playerT16Update(struct NpcContext *self, u16 msg, f32 *msgData) {
 }
 
 void playerT16FireBlaster(s32 *state, s32 side) {
-    u8 muzzleMtx[0x30];
+    f32 muzzleMtx[12];
     T16SlotArgs slotArgs;
     struct inner_player_struct *p = &gPlayers[*state].inner;
     u16 cue;
 
     computeAttachPointTransform(p->object, strT16BlasterAttach, side & 1, muzzleMtx, 0, 0);
-    cue = dispatchCueByCategory(0, p->npcSlot, (f32 *)muzzleMtx, gT16ShotScale, 1, 12.5f, p->blasterDamageMultiplier);
+    cue = dispatchCueByCategory(0, p->npcSlot, muzzleMtx, gT16ShotScale, 1, 12.5f, p->blasterDamageMultiplier);
     slotArgs.unk0 = 1;
     slotArgs.unk18 = 0.7f;
     slotDispatcherIter(cue, 10, &slotArgs);

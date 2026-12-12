@@ -12,10 +12,7 @@ void transformVec3ByAffineMatrix(Mat4x3 m, Vec3f v, Vec3f out) {
 }
 
 void normalizeVec3(Vec3f v) {
-    f32 temp_fa0;
-    f32 temp_fv0;
     f32 len;
-    f32 temp_fv1;
 
     len = sqrtf_recomp((v[0] * v[0]) + (v[1] * v[1]) + (v[2] * v[2]));
     v[0] /= len;

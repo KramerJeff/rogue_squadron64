@@ -65,7 +65,7 @@ struct manifest_entry {
     For non-directory entries, this number should be zero 
     */
     u16 directory_size; /* 0x0E */
-    u8 name[16];        /* 0x10 */
+    char name[16];      /* 0x10 */
 }; // size 0x20
 
 #endif

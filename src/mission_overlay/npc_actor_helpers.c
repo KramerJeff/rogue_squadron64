@@ -1,7 +1,7 @@
 // Helpers shared by the armed NPC actors (AT-AT, AT-ST, turrets, shuttles, wingmen...). Targeting:
-// updateActorTargetSelection picks a target in a cone and keeps it as the actor's pending target (UnkLosPending at
+// updateActorTargetSelection picks a target in a cone and keeps it as the actor's pending target (struct ActorTargeting at
 // actor+0x114), and validateActorTargetLOS / evaluateTargetTrackingVisibility re-check it. Guns: two fire cycles
-// (UnkAnimTick / UnkAnimSubFull at actor+0x138 and +0x164) set up by initActorGun and ticked by
+// (struct ActorGun guns[2] at actor+0x138) set up by initActorGun and ticked by
 // tickActorGun; checkGunLineOfFire checks the line of fire. Also health (setNpcHealth,
 // dealDamageToNpc), detail level, cone/turn math, raycastTerrainAndNpcs and the pipe-delimited name fields.
 #include "common.h"
@@ -23,32 +23,6 @@
 #include "main/dat_npc_setup.h"
 #include "main/dat_file_loading.h"
 
-struct UnkLosPending {
-    f32 coneCos; /* cone cosine */
-    f32 range; /* range */
-    f32 altConeCos; /* alternate cone cosine */
-    f32 altRange; /* alternate range */
-    f32 retargetTimer; /* retarget timer */
-    char *forcedTargetName; /* forced target item name */
-    s8 modeOverride; /* mode override, 6 = none */
-    s8 altModeOverride; /* fallback mode override, 6 = none */
-    u16 targetIdx;
-    u16 targetChain;
-    u16 targetLink;
-    u8 hasTarget;
-    u8 enabled;
-    u8 unk22;
-    u8 unk23;
-};
-
-struct UnkLosActor {
-    u8 pad000[0x114];
-    struct UnkLosPending pending;
-    u8 pad138[0x60];
-    u16 npcSlot;
-    s16 detailLevel;
-};
-
 struct UnkTargetDatItem {
     u8 pad00[6];
     u16 npcSlot;
@@ -66,7 +40,7 @@ u16 getPlayerNpcSlot(s32 arg0);
 #define findActiveNpcInSlotChainS32 ((s32 (*)(u16, struct findActiveNpcInSlotChain_arg1 *))findActiveNpcInSlotChain)
 #define revalidateNpcSlotIteratorS32 ((s32 (*)(struct findActiveNpcInSlotChain_arg1 *))revalidateNpcSlotIterator)
 
-static inline void releasePendingChildInline(struct UnkLosPending *p) {
+static inline void releasePendingChildInline(struct ActorTargeting *p) {
     if (p->hasTarget == 1 && p->targetIdx != 0xFFFF) {
         if (findActiveNpcInSlotChain(p->targetChain, NULL) != 0xFFFF) {
             unregisterAndFreeNpcSlot(p->targetLink, getNpcContextByIndex(p->targetLink));
@@ -77,7 +51,7 @@ static inline void releasePendingChildInline(struct UnkLosPending *p) {
     }
 }
 
-static inline s32 attachPendingChildInline(struct UnkLosPending *p, u16 idx) {
+static inline s32 attachPendingChildInline(struct ActorTargeting *p, u16 idx) {
     if (idx != 0xFFFF) {
         p->targetLink = linkNpcIntoChain(p->targetChain, getNpcContextByIndex(idx));
         if (p->targetLink != 0xFFFF) {
@@ -104,11 +78,11 @@ static inline s32 isTargetInConeInline(Mat4x3 from, f32 range, f32 cone, Vec3f t
     return 1;
 }
 
-u8 updateActorTargetSelection(struct UnkLosActor *obj, s32 mode, s32 alt, f32 dt) {
+u8 updateActorTargetSelection(struct ActorObject *obj, s32 mode, s32 alt, f32 dt) {
     struct findActiveNpcInSlotChain_arg1 iter;
     u16 categories[8]; /* only 4 used; the frame has room for 8 */
     f32 dist;
-    struct UnkLosPending *p = &obj->pending;
+    struct ActorTargeting *p = &obj->targeting;
     struct UnkTargetDatItem *item;
     s32 categoryCount;
     s32 k;
@@ -295,22 +269,8 @@ retry:
     return 0;
 }
 
-struct UnkPendingChildState {
-    u8 pad00[0x1A];
-    u16 targetIdx;
-    u16 targetChain;
-    u16 targetLink;
-    u8 hasTarget;
-    u8 enabled;
-};
-
-struct UnkPendingChildHolder {
-    u8 pad000[0x114];
-    struct UnkPendingChildState pending;
-};
-
-u8 isPendingChildNpcActive(struct UnkPendingChildHolder *holder) {
-    struct UnkPendingChildState *pending = &holder->pending;
+u8 isPendingChildNpcActive(struct ActorObject *holder) {
+    struct ActorTargeting *pending = &holder->targeting;
     u16 idx;
     s32 none;
 
@@ -368,8 +328,8 @@ static inline s32 isVectorWithinConeAndRangeInline(Mat4x3 frame, f32 range, f32 
     return 1;
 }
 
-u8 validateActorTargetLOS(struct UnkLosActor *actor) {
-    struct UnkLosPending *pending = &actor->pending;
+u8 validateActorTargetLOS(struct ActorObject *actor) {
+    struct ActorTargeting *pending = &actor->targeting;
     u16 idx;
     s32 none;
 
@@ -404,8 +364,8 @@ u8 validateActorTargetLOS(struct UnkLosActor *actor) {
     return 0;
 }
 
-u8 computeActorAnchorDeltaAfterLOS(struct UnkLosActor *actor) {
-    struct UnkLosPending *pending = &actor->pending;
+u8 computeActorAnchorDeltaAfterLOS(struct ActorObject *actor) {
+    struct ActorTargeting *pending = &actor->targeting;
     u16 idx;
     s32 none;
 
@@ -435,15 +395,15 @@ u8 computeActorAnchorDeltaAfterLOS(struct UnkLosActor *actor) {
             }
             return 0;
         }
-        return isVectorWithinConeAndRangeInline(getNpcFrame(actor->npcSlot), pending->range, actor->pending.coneCos, getNpcFrame(idx));
+        return isVectorWithinConeAndRangeInline(getNpcFrame(actor->npcSlot), pending->range, actor->targeting.coneCos, getNpcFrame(idx));
     }
     return 0;
 }
 
 f32 cosf(f32);
 
-u8 evaluateTargetTrackingVisibility(struct UnkLosActor *actor, f32 range, f32 coneDeg) {
-    struct UnkLosPending *pending = &actor->pending;
+u8 evaluateTargetTrackingVisibility(struct ActorObject *actor, f32 range, f32 coneDeg) {
+    struct ActorTargeting *pending = &actor->targeting;
     u16 idx;
     s32 none;
 
@@ -478,36 +438,12 @@ u8 evaluateTargetTrackingVisibility(struct UnkLosActor *actor, f32 range, f32 co
     return 0;
 }
 
-struct UnkAnimTick {
-    f32 burstDuration;
-    f32 burstPause;
-    f32 jitter;
-    f32 shotTimer;
-    f32 barrelDelay;
-    f32 unk14;
-    s32 (*fireCallback)(struct NpcContext *, s32);
-    s16 shotsPerBurst;
-    s16 shotCount;
-    f32 blockDist;
-    s16 rangeX100;
-    s16 unk26;
-    s8 barrelIdx;
-    u8 blocked;
-    s8 aimJitter;
-    u8 active;
-};
-
-struct UnkAnimTickOwner {
-    u8 pad000[0x198];
-    u16 npcSlot;
-};
-
 
 f32 fabsf(f32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-void tickGunFireCycle(struct UnkAnimTickOwner *owner, struct UnkAnimTick *sub, f32 dt, f32 unused) {
+void tickGunFireCycle(struct ActorObject *owner, struct ActorGun *sub, f32 dt, f32 unused UNUSED) {
     if (sub->fireCallback == NULL) {
         return;
     }
@@ -551,15 +487,15 @@ void tickGunFireCycle(struct UnkAnimTickOwner *owner, struct UnkAnimTick *sub, f
     }
 }
 
-void zmemcpy(u8 *, u8 *, u32);
+void zmemcpy(void *, void *, u32);
 
-static inline void *getObjectMeshTransformOrLocalInline(void *obj, u8 *buf) {
-    struct NpcContext *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)obj)[0x98], NULL));
+static inline void *getObjectMeshTransformOrLocalInline(struct ActorObject *obj, u8 *buf) {
+    struct NpcContext *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(obj->targeting.targetChain, NULL));
 
     if (buf == NULL || ctx->mesh == NULL) {
         return ctx->frame;
     }
-    zmemcpy(buf, (u8 *)ctx->frame, 0x30);
+    zmemcpy(buf, ctx->frame, 0x30);
     transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, (f32 *)buf);
     return buf;
 }
@@ -581,7 +517,7 @@ static inline f32 computeTurnVectorTowardTargetInline(Mat4x3 frame, Vec3f target
     return angle;
 }
 
-void resolveNpcAttachmentPos(void *obj, Mat4x3 frame, f32 speed, f32 maxTurn) {
+void resolveNpcAttachmentPos(struct ActorObject *obj, Mat4x3 frame, f32 speed, f32 maxTurn) {
     Mat4x3 m;
     struct Struct3f v;
     f32 angle;
@@ -824,27 +760,11 @@ done:
     return n;
 }
 
-struct UnkProgressOwner {
-    u8 pad000[0x136];
-    u8 unk136;
-    u8 pad137;
-    struct UnkAnimTick sub0;
-    struct UnkAnimTick sub1;
-    u8 pad190[8];
-    u16 npcSlot;
-    s16 detailLevel;
-};
-
-struct UnkDetailObj {
-    u8 pad000[0x19A];
-    s16 detailLevel;
-};
-
 extern u16 gNpcCategoryHeadCollidables;
 
 static inline s32 getNpcDetailLevelByIndexInline(u16 npcIdx) {
     struct NpcContext *ctx = getNpcContextByIndex(npcIdx);
-    struct UnkDetailObj *obj = (struct UnkDetailObj *)ctx->object;
+    struct ActorObject *obj = (struct ActorObject *)ctx->object;
 
     if (obj != NULL) {
         return obj->detailLevel;
@@ -852,7 +772,7 @@ static inline s32 getNpcDetailLevelByIndexInline(u16 npcIdx) {
     return 3 - ((ctx->flags & 0xFF) >> 6);
 }
 
-u8 checkGunLineOfFire(struct UnkProgressOwner *owner, f32 *ray, s32 gun, f32 *outDist) {
+u8 checkGunLineOfFire(struct ActorObject *owner, f32 *ray, s32 gun, f32 *outDist) {
     struct UnkViewPointSet set;
     f32 range;
     s32 hitCount;
@@ -861,13 +781,13 @@ u8 checkGunLineOfFire(struct UnkProgressOwner *owner, f32 *ray, s32 gun, f32 *ou
 
     switch (gun) {
         case 0:
-            range = owner->sub0.rangeX100 / 100.0f;
+            range = owner->guns[0].rangeX100 / 100.0f;
             break;
         case 1:
-            range = owner->sub1.rangeX100 / 100.0f;
+            range = owner->guns[1].rangeX100 / 100.0f;
             break;
         default:
-            range = ((struct UnkAnimTick *)gun)->rangeX100 / 100.0f;
+            range = ((struct ActorGun *)gun)->rangeX100 / 100.0f;
             break;
     }
     set.rayLen = range;
@@ -883,23 +803,23 @@ u8 checkGunLineOfFire(struct UnkProgressOwner *owner, f32 *ray, s32 gun, f32 *ou
     }
     switch (gun) {
         case 0:
-            owner->sub0.blocked = blocked;
-            owner->sub0.blockDist = set.rayLen;
+            owner->guns[0].blocked = blocked;
+            owner->guns[0].blockDist = set.rayLen;
             break;
         case 1:
-            owner->sub1.blocked = blocked;
-            owner->sub1.blockDist = set.rayLen;
+            owner->guns[1].blocked = blocked;
+            owner->guns[1].blockDist = set.rayLen;
             break;
         default:
-            ((struct UnkAnimTick *)gun)->blocked = blocked;
-            ((struct UnkAnimTick *)gun)->blockDist = set.rayLen;
+            ((struct ActorGun *)gun)->blocked = blocked;
+            ((struct ActorGun *)gun)->blockDist = set.rayLen;
             break;
     }
     if (hitCount == 0) {
         return 1;
     }
     if (owner->detailLevel == 1) {
-        if (owner->unk136 == 0) {
+        if (owner->targeting.unk22 == 0) {
             for (i = 0; i < hitCount; i++) {
                 if (set.ids[i] == owner->npcSlot) {
                     if (i + 1 == hitCount) {
@@ -1026,18 +946,6 @@ f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len,
     return len;
 }
 
-struct UnkActorRenderOwner {
-    u8 pad000[0x198];
-    u16 npcSlot;
-    u8 pad19A[2];
-    s32 *unk19C;
-    s32 *unk1A0;
-    union {
-        s32 word;
-        u8 b[4];
-    } unk1A4;
-};
-
 struct UnkActorRenderDesc {
     u8 pad00[6];
     u16 npcSlot;
@@ -1048,22 +956,22 @@ struct UnkActorRenderDesc {
 #include "npc_common.h"
 
 
-s32 initActorRenderDescriptorIfUninit(struct UnkActorRenderOwner *owner, u8 destroyed, struct UnkActorRenderDesc *desc, u8 savePos, struct ObjectiveCallArgs *objective) {
+s32 initActorRenderDescriptorIfUninit(struct ActorObject *owner, u8 destroyed, struct UnkActorRenderDesc *desc, u8 savePos, struct ObjectiveCallArgs *objective) {
     struct ObjectiveCallArgs *args = objective;
 
-    if (owner->unk1A4.b[3] == 0) {
+    if (owner->status.b.hasSpawnData == 0) {
         desc->npcSlot = 0xFFFF;
-        if (destroyed == 0 && !(owner->unk1A4.word & 0xFF00FF00)) {
+        if (destroyed == 0 && !(owner->status.word & 0xFF00FF00)) {
             if (savePos == 1) {
                 desc->pos = *(struct UnkARVec3 *)getNpcFrame(owner->npcSlot);
             }
-            insertDatItemIntoGrid(desc, &desc->pos);
+            insertDatItemIntoGrid(desc, (f32 *)&desc->pos);
         }
     } else {
         if (desc->npcSlot == owner->npcSlot) {
             desc->npcSlot = 0xFFFF;
         }
-        if (destroyed == 0 && !(owner->unk1A4.word & 0xFF00FF00)) {
+        if (destroyed == 0 && !(owner->status.word & 0xFF00FF00)) {
             if (owner->unk19C != NULL) {
                 (*owner->unk19C)--;
             }
@@ -1076,26 +984,11 @@ s32 initActorRenderDescriptorIfUninit(struct UnkActorRenderOwner *owner, u8 dest
             }
         }
     }
-    if (owner->unk1A4.b[1] != 0 && objective != NULL) {
+    if (owner->status.b.unk1 != 0 && objective != NULL) {
         datItemSetObjectiveBooleanCount(args->v[0], args->v[1], args->v[2], args->v[3], args->v[4], args->v[5]);
     }
     return 1;
 }
-
-struct UnkNpcHealth {
-    u8 unk000[0x190];
-    s32 health;
-    s32 maxHealth;
-    u8 unk198[0xF];
-    u8 healthIsLocal;
-};
-
-struct UnkNpcRenderSource {
-    u8 pad000[0x198];
-    u16 npcSlot;
-    u8 pad19A[0xD];
-    u8 unk1A7;
-};
 
 struct UnkRenderVec3Words {
     s32 v[3];
@@ -1113,25 +1006,25 @@ struct UnkNpcHealthStats {
 };
 
 
-void initActorRenderDescriptorWithNpcVelocity(struct UnkNpcRenderSource *src, struct UnkRenderDescriptor *desc) {
+void initActorRenderDescriptorWithNpcVelocity(struct ActorObject *src, struct UnkRenderDescriptor *desc) {
     struct UnkRenderVec3Words facing;
     struct UnkRenderVec3Words *pos;
 
-    if (src->unk1A7 == 0) {
+    if (src->status.b.hasSpawnData == 0) {
         pos = getNpcFrame(src->npcSlot);
-        computeFrameEulerAngles(pos, &facing);
+        computeFrameEulerAngles((f32 (*)[3])pos, (f32 *)&facing);
         desc->pos = *pos;
         desc->rot = facing;
     }
 }
 
-s32 setNpcHealth(struct UnkNpcHealth *obj, s32 *healthByDifficulty, struct UnkNpcHealthStats *healthStats) {
-    struct UnkNpcHealthStats *stats = healthStats;
+s32 setNpcHealth(struct ActorObject *obj, s32 *healthByDifficulty, void *tmpl) {
+    struct UnkNpcHealthStats *stats = tmpl;
 
-    if (obj->healthIsLocal == 0) {
+    if (obj->status.b.hasSpawnData == 0) {
         obj->health = (s32)healthByDifficulty;
-        if (healthStats->maxHealth == 0x80000000) {
-            healthStats->maxHealth = healthByDifficulty[gMissionDifficulty];
+        if ((u32)stats->maxHealth == 0x80000000) {
+            stats->maxHealth = healthByDifficulty[gMissionDifficulty];
         }
         obj->maxHealth = stats->maxHealth;
     } else {
@@ -1142,29 +1035,29 @@ s32 setNpcHealth(struct UnkNpcHealth *obj, s32 *healthByDifficulty, struct UnkNp
 }
 
 
-s32 getNpcCurrentHealth(struct UnkNpcHealth *obj) {
-    if (obj->healthIsLocal != 0) {
+s32 getNpcCurrentHealth(struct ActorObject *obj) {
+    if (obj->status.b.hasSpawnData != 0) {
         return obj->health;
     }
     return ((s32 *)obj->health)[gMissionDifficulty];
 }
 
-s32 dealDamageToNpc(struct UnkNpcHealth *obj, s32 damage) {
-    if (obj->healthIsLocal != 0) {
+s32 dealDamageToNpc(struct ActorObject *obj, s32 damage) {
+    if (obj->status.b.hasSpawnData != 0) {
         return obj->health -= damage;
     }
     return ((s32 *)obj->health)[gMissionDifficulty] -= damage;
 }
 
-s32 getNpcMissingHealth(struct UnkNpcHealth *obj) {
-    if (obj->healthIsLocal != 0) {
+s32 getNpcMissingHealth(struct ActorObject *obj) {
+    if (obj->status.b.hasSpawnData != 0) {
         return obj->maxHealth - obj->health;
     }
     return obj->maxHealth - ((s32 *)obj->health)[gMissionDifficulty];
 }
 
-f32 getNpcHealthPercentage(struct UnkNpcHealth *obj) {
-    if (obj->healthIsLocal != 0) {
+f32 getNpcHealthPercentage(struct ActorObject *obj) {
+    if (obj->status.b.hasSpawnData != 0) {
         return ((f32)obj->health / (f32)obj->maxHealth) * 100.0f;
     }
     return ((f32)((s32 *)obj->health)[gMissionDifficulty] / (f32)obj->maxHealth) * 100.0f;
@@ -1210,15 +1103,10 @@ s32 isVectorInConeWriteDistance(Mat4x3 frame, f32 range, f32 cone, Vec3f target,
     return 0;
 }
 
-s32 computeTurnAxisTowardTarget(Mat4x3 frame, f32 range, f32 cone, Vec3f target, UNIDENTIFIED_TYPE *unused, struct Struct3f *outAxis) {
+s32 computeTurnAxisTowardTarget(Mat4x3 frame, f32 range, f32 cone, Vec3f target, UNIDENTIFIED_TYPE *unused UNUSED, struct Struct3f *outAxis) {
     Vec3f delta;
     union { Vec3f v; struct Struct3f s; } axis;
-    f32 *temp_s1;
     f32 cosAngle;
-    f32 temp_fs0;
-    f32 temp_fs1;
-    f32 temp_ft0;
-    f32 temp_fv0;
 
     delta[0] = target[0] - frame[0][0];
     delta[1] = target[1] - frame[0][1];
@@ -1294,15 +1182,9 @@ u8 isSphereVisibleInSceneView(void *pos, f32 radius) {
     return 0;
 }
 
-struct UnkNpcDetail {
-    u8 unk000[0x198];
-    u16 npcSlot;
-    s16 detailLevel;
-};
-
 s32 getNpcDetailLevelByIndex(u16 npcIdx) {
     struct NpcContext *ctx = getNpcContextByIndex(npcIdx);
-    struct UnkNpcDetail *obj = (struct UnkNpcDetail *)ctx->object;
+    struct ActorObject *obj = (struct ActorObject *)ctx->object;
 
     if (obj != NULL) {
         return obj->detailLevel;
@@ -1310,7 +1192,7 @@ s32 getNpcDetailLevelByIndex(u16 npcIdx) {
     return 3 - ((ctx->flags & 0xFF) >> 6);
 }
 
-void setObjectDetailLevel(struct UnkNpcDetail *obj, s32 level) {
+void setObjectDetailLevel(struct ActorObject *obj, s32 level) {
     struct NpcContext *ctx;
 
     obj->detailLevel = level;
@@ -1318,76 +1200,46 @@ void setObjectDetailLevel(struct UnkNpcDetail *obj, s32 level) {
     ctx->flags = (ctx->flags & 0xFF3F) | ((3 - level) << 6);
 }
 
-s32 getObjectDetailLevel(struct UnkNpcDetail *obj) {
+s32 getObjectDetailLevel(struct ActorObject *obj) {
     return obj->detailLevel;
 }
 
-struct UnkActorMotion {
-    u8 pad000[0x114];
-    f32 coneCos;
-    f32 range;
-    f32 altConeCos;
-    f32 altRange;
-    f32 retargetTimer;
-    u8 pad128[0xD];
-    u8 targetingEnabled;
-    u8 unk136;
-    u8 unk137;
-};
-
 f32 cosf(f32);
 
-void initActorTargeting(struct UnkActorMotion *obj, f32 coneDeg, f32 range, f32 altConeDeg, f32 altRange) {
+void initActorTargeting(struct ActorObject *obj, f32 coneDeg, f32 range, f32 altConeDeg, f32 altRange) {
     f32 retargetDelay;
 
-    obj->coneCos = cosf(coneDeg * 0.017453292f);
-    obj->range = range * 0.25f;
-    obj->altConeCos = cosf(altConeDeg * 0.017453292f);
-    obj->altRange = altRange * 0.25f;
+    obj->targeting.coneCos = cosf(coneDeg * 0.017453292f);
+    obj->targeting.range = range * 0.25f;
+    obj->targeting.altConeCos = cosf(altConeDeg * 0.017453292f);
+    obj->targeting.altRange = altRange * 0.25f;
     retargetDelay = (s16)((s16)rand() % 30) * 0.033333335f;
-    obj->unk136 = 0;
-    obj->unk137 = 0;
-    obj->targetingEnabled = 1;
-    obj->retargetTimer = retargetDelay;
+    obj->targeting.unk22 = 0;
+    obj->targeting.unk23 = 0;
+    obj->targeting.enabled = 1;
+    obj->targeting.retargetTimer = retargetDelay;
 }
 
-void zmemcpy(u8 *, u8 *, u32);
+void zmemcpy(void *, void *, u32);
 
-void *getObjectMeshTransformOrLocal(struct UnkNpcRenderSource *obj, u8 *buf) {
-    struct NpcContext *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(((u16 *)obj)[0x98], NULL));
+void *getObjectMeshTransformOrLocal(struct ActorObject *obj, void *local) {
+    u8 *buf = local;
+    struct NpcContext *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(obj->targeting.targetChain, NULL));
 
     if (buf == NULL || ctx->mesh == NULL) {
         return ctx->frame;
     }
-    zmemcpy(buf, (u8 *)ctx->frame, 0x30);
+    zmemcpy(buf, ctx->frame, 0x30);
     transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, (f32 *)buf);
     return buf;
 }
 
-struct UnkObjectNpcOwner {
-    u8 unk000[0x130];
-    u16 unk130;
-};
-
-u16 getObjectNpcTypeId(struct UnkObjectNpcOwner *obj) {
-    return findActiveNpcInSlotChain(obj->unk130, NULL);
+u16 getObjectNpcTypeId(struct ActorObject *obj) {
+    return findActiveNpcInSlotChain(obj->targeting.targetChain, NULL);
 }
 
-struct UnkPendingChild {
-    u8 pad00[0x1A];
-    u16 targetIdx;
-    u16 targetChain;
-    u16 targetLink;
-    u8 hasTarget;
-};
-
-struct UnkPendingChildOwner {
-    u8 pad000[0x114];
-    struct UnkPendingChild pending;
-};
-
-void clearPendingChildNpc(struct UnkPendingChildOwner *owner) {
-    struct UnkPendingChild *pending = &owner->pending;
+void clearPendingChildNpc(struct ActorObject *owner) {
+    struct ActorTargeting *pending = &owner->targeting;
 
     if (pending->hasTarget == 1 && pending->targetIdx != 0xFFFF) {
         if (findActiveNpcInSlotChain(pending->targetChain, NULL) != 0xFFFF) {
@@ -1399,16 +1251,11 @@ void clearPendingChildNpc(struct UnkPendingChildOwner *owner) {
     }
 }
 
-struct UnkObjectFlags14 {
-    u8 pad00[0x14];
-    u16 flags;
-};
-
-void setObjectFlagBit4(struct UnkObjectFlags14 *obj) {
+void setObjectFlagBit4(struct NpcContext *obj) {
     obj->flags |= 0x10;
 }
 
-void clearObjectFlagBit4(struct UnkObjectFlags14 *obj) {
+void clearObjectFlagBit4(struct NpcContext *obj) {
     obj->flags &= ~0x10;
 }
 
@@ -1431,26 +1278,7 @@ void predictTargetLeadPosition(Vec3f from, Mat4x3 target, f32 speed, Vec3f out) 
     out[2] = (f32) (target[0][2] + (target[3][2] * leadTime));
 }
 
-struct UnkAnimSubFull {
-    f32 burstDuration;
-    f32 burstPause;
-    f32 jitter;
-    f32 shotTimer;
-    f32 barrelDelay;
-    f32 unk14;
-    void *fireCallback; /* callback */
-    s16 shotsPerBurst;
-    s16 shotCount;
-    s32 blockDist;
-    s16 rangeX100;
-    s16 unk26;
-    u8 barrelIdx;
-    u8 blocked;
-    s8 aimJitter;
-    u8 active;
-};
-
-static inline void animSubInit(struct UnkAnimSubFull *sub, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, f32 arg7, f32 range, f32 aimJitterDeg) {
+static inline void animSubInit(struct ActorGun *sub, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, f32 arg7, f32 range, f32 aimJitterDeg) {
     s16 shots;
 
     sub->burstDuration = burstDuration;
@@ -1461,13 +1289,13 @@ static inline void animSubInit(struct UnkAnimSubFull *sub, f32 burstDuration, f3
         sub->shotsPerBurst = shots + 1;
     }
     sub->jitter = jitter;
-    sub->fireCallback = fireCallback;
+    sub->fireCallback = (s32 (*)(struct NpcContext *, s32))fireCallback;
     sub->shotTimer = 0.0f;
     sub->active = 1;
     sub->shotCount = 0;
     sub->barrelDelay = 0;
     sub->barrelIdx = 0;
-    sub->unk14 = 1.0f;
+    sub->intensity = 1.0f;
     sub->rangeX100 = range * 100.0f;
     sub->unk26 = arg7 * 100.0f;
     if (aimJitterDeg > 45.0f) {
@@ -1478,19 +1306,19 @@ static inline void animSubInit(struct UnkAnimSubFull *sub, f32 burstDuration, f3
     sub->aimJitter = aimJitterDeg * 2.8222222f;
 }
 
-void initActorGun(u8 *obj, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, s32 gunIdx, f32 arg7, f32 range, f32 aimJitterDeg) {
-    struct UnkAnimSubFull *sub;
+void initActorGun(struct ActorObject *obj, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, s32 gunIdx, f32 arg7, f32 range, f32 aimJitterDeg) {
+    struct ActorGun *sub;
 
     if (gunIdx == 0) {
-        sub = (struct UnkAnimSubFull *)(obj + 0x138);
+        sub = &obj->guns[0];
     } else {
-        sub = (struct UnkAnimSubFull *)(obj + 0x164);
+        sub = &obj->guns[1];
     }
     animSubInit(sub, burstDuration, burstPause, shotsPerBurst, jitter, fireCallback, arg7, range, aimJitterDeg);
 }
 
 
-void initGunFireCycle(struct UnkAnimSubFull *sub, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, f32 arg7, f32 range, f32 aimJitterDeg) {
+void initGunFireCycle(struct ActorGun *sub, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, f32 arg7, f32 range, f32 aimJitterDeg) {
     s16 shots;
 
     sub->burstDuration = burstDuration;
@@ -1501,13 +1329,13 @@ void initGunFireCycle(struct UnkAnimSubFull *sub, f32 burstDuration, f32 burstPa
         sub->shotsPerBurst = shots + 1;
     }
     sub->jitter = jitter;
-    sub->fireCallback = fireCallback;
+    sub->fireCallback = (s32 (*)(struct NpcContext *, s32))fireCallback;
     sub->shotTimer = 0.0f;
     sub->active = 1;
     sub->shotCount = 0;
     sub->barrelDelay = 0;
     sub->barrelIdx = 0;
-    sub->unk14 = 1.0f;
+    sub->intensity = 1.0f;
     sub->rangeX100 = range * 100.0f;
     sub->unk26 = arg7 * 100.0f;
     if (aimJitterDeg > 45.0f) {
@@ -1518,54 +1346,40 @@ void initGunFireCycle(struct UnkAnimSubFull *sub, f32 burstDuration, f32 burstPa
     sub->aimJitter = aimJitterDeg * 2.8222222f;
 }
 
-void tickActorGun(u8 *obj, f32 dt, f32 unused, s32 gunIdx) {
-    u8 *sub;
+void tickActorGun(struct ActorObject *obj, f32 dt, f32 unused, s32 gunIdx) {
+    struct ActorGun *sub;
 
     if (gunIdx == 0) {
-        sub = obj + 0x138;
+        sub = &obj->guns[0];
     } else {
-        sub = obj + 0x164;
+        sub = &obj->guns[1];
     }
-    tickGunFireCycle((struct UnkAnimTickOwner *)obj, (struct UnkAnimTick *)sub, dt, unused);
+    tickGunFireCycle(obj, sub, dt, unused);
 }
 
-struct UnkAnimSubstruct {
-    u8 pad00[0x10];
-    f32 barrelDelay;
-    u8 pad14[4];
-    s32 fireCallback;
-    u8 pad1C[0xF];
-    u8 active;
-};
-
-void setActorGunBarrelDelay(u8 *obj, f32 delay, s32 gunIdx) {
-    struct UnkAnimSubstruct *sub;
+void setActorGunBarrelDelay(struct ActorObject *obj, f32 delay, s32 gunIdx) {
+    struct ActorGun *sub;
 
     if (gunIdx == 0) {
-        sub = (struct UnkAnimSubstruct *)(obj + 0x138);
+        sub = &obj->guns[0];
     } else {
-        sub = (struct UnkAnimSubstruct *)(obj + 0x164);
+        sub = &obj->guns[1];
     }
     if (sub->fireCallback != 0 && sub->active != 0) {
         sub->barrelDelay = delay;
     }
 }
 
-void setGunBarrelDelay(struct UnkAnimSubstruct *sub, f32 delay) {
+void setGunBarrelDelay(struct ActorGun *sub, f32 delay) {
     if (sub->fireCallback != 0 && sub->active != 0) {
         sub->barrelDelay = delay;
     }
 }
-
-struct UnkEmitter {
-    u8 pad000[0x162];
-    s8 gun0AimJitter;
-};
 
 extern f32 gEmitJitterPitch;
 extern f32 gEmitJitterYaw;
 
-void generatePerpEmitDirectionWithJitter(struct UnkEmitter *obj, f32 *frame, u8 keepJitter) {
+void generatePerpEmitDirectionWithJitter(struct ActorObject *obj, f32 *frame, u8 keepJitter) {
     Vec3f axis;
     Vec4f q;
     Vec4f qa;
@@ -1574,12 +1388,12 @@ void generatePerpEmitDirectionWithJitter(struct UnkEmitter *obj, f32 *frame, u8 
     f32 *fwd;
     f32 scale;
 
-    if (obj->gun0AimJitter != 0) {
+    if (obj->guns[0].aimJitter != 0) {
         up = frame + 6;
         fwd = frame + 3;
         vec3Cross(axis, up, fwd);
         if (keepJitter == 0) {
-            scale = obj->gun0AimJitter * 0.35433072f;
+            scale = obj->guns[0].aimJitter * 0.35433072f;
             gEmitJitterPitch = (((s16)rand() & 0x7F) - 64.0f) / (64.0f / scale);
             gEmitJitterYaw = (((s16)rand() & 0x7F) - 64.0f) / (64.0f / scale);
         }
@@ -1592,27 +1406,22 @@ void generatePerpEmitDirectionWithJitter(struct UnkEmitter *obj, f32 *frame, u8 
 }
 
 
-u8 checkGunLineOfFireAhead(void *owner, u8 *frame, f32 step, s32 gun, f32 *outDist) {
+u8 checkGunLineOfFireAhead(struct ActorObject *owner, u8 *frame, f32 step, s32 gun, f32 *outDist) {
     f32 m[4][3];
 
-    zmemcpy((u8 *)m, frame, 0x30);
+    zmemcpy(m, frame, 0x30);
     m[0][0] += m[1][0] * step;
     m[0][1] += m[1][1] * step;
     m[0][2] += m[1][2] * step;
     return checkGunLineOfFire(owner, m[0], gun, outDist);
 }
 
-struct UnkEffectIntensity {
-    u8 pad000[0x14C];
-    f32 effectIntensity;
-};
-
-f32 getEffectIntensity(struct UnkEffectIntensity *obj) {
-    return obj->effectIntensity;
+f32 getEffectIntensity(struct ActorObject *obj) {
+    return obj->guns[0].intensity;
 }
 
-s32 setEffectIntensity(struct UnkEffectIntensity *obj, f32 intensity) {
-    obj->effectIntensity = intensity;
+s32 setEffectIntensity(struct ActorObject *obj, f32 intensity) {
+    obj->guns[0].intensity = intensity;
     return 1;
 }
 
@@ -1625,11 +1434,11 @@ struct UnkCueMsg {
 };
 
 
-s32 triggerCueWithSlotEffect(struct UnkNpcRenderSource *src, s32 cueType, f32 *frame, f32 *scale, u8 arg4, f32 speed, f32 arg6) {
+s32 triggerCueWithSlotEffect(struct ActorObject *src, s32 cueType, f32 *frame, f32 *scale, u8 arg4, f32 speed, f32 arg6) {
     struct UnkCueMsg msg;
     u16 cue;
 
-    cue = dispatchCueByCategory(cueType, src->npcSlot, frame, scale, arg4, speed, getEffectIntensity((struct UnkEffectIntensity *)src));
+    cue = dispatchCueByCategory(cueType, src->npcSlot, frame, scale, arg4, speed, getEffectIntensity(src));
     if (arg6 >= 0.0f) {
         msg.unk18 = arg6;
         if (arg6 == 0.0f) {
@@ -1706,7 +1515,7 @@ s32 copyRandomPipeDelimitedField(char *src, char *dst) {
     return 0;
 }
 
-u8 returnZero_800F3258(struct UnkScriptOwner *owner, s32 msg) {
+u8 returnZero_800F3258(struct UnkScriptOwner *owner UNUSED, s32 msg UNUSED) {
     return 0;
 }
 

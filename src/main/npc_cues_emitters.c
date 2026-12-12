@@ -242,8 +242,7 @@ struct CueSetMsg {
 
 /* A 3D audio node (0x44 bytes) of the cue sound pool. */
 struct CueAudioNode {
-    struct SndEmitterNode node; /* 0x00 */
-    u32 unk40;                     /* 0x40 */
+    struct SndEmitter node;     /* 0x00 */
 };
 
 
@@ -1123,7 +1122,7 @@ void loadWeaponsHobObjects(void) {
     load_hmt_and_hob("weapons", NULL, 0, 0);
     for (i = 0; i < 15; i++) {
         if (weaponHobObjectNames[i] != NULL) {
-            gWeaponHobObjects[i] = getHobObjectByName((u8 *)weaponHobObjectNames[i]);
+            gWeaponHobObjects[i] = getHobObjectByName((char *)weaponHobObjectNames[i]);
             gWeaponHobObjects[i]->meshdef0->inner.meshdef1_pointer->flags |= 0x10000;
         } else {
             gWeaponHobObjects[i] = NULL;
@@ -1257,7 +1256,7 @@ struct RayCaster {
 extern f32 gRayProbeStep[3];
 extern f32 gRayProbeHit[6];
 
-s32 findNpcAlongDirectionRay(struct RayCaster *ray, s32 unused, f32 *hitPos, u16 chain) {
+s32 findNpcAlongDirectionRay(struct RayCaster *ray, s32 unused UNUSED, f32 *hitPos, u16 chain) {
     struct findActiveNpcInSlotChain_arg1 iter;
     u16 idx;
     u32 obj;
