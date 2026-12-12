@@ -415,6 +415,26 @@ def expected_section(ref, src, sec):
     return bytes(data), relocs, syms
 
 
+def own_definitions(ref):
+    """{name: target} for globals the ref C object defines in .rodata or .text, as a candidate would reach them."""
+    e = ref["elf"]
+    out = {}
+    ri = e.by_name.get(".rodata")
+    for s in e.symbols:
+        if s["bind"] == 1 and s["name"] and ri is not None and s["shndx"] == ri:
+            out[s["name"]] = (".rodata", s["value"])
+    for name, _a, _b in ref["funcs"]:
+        out.setdefault(name, ("func:" + name, 0))
+    return out
+
+
+def resolve_own_externs(t, own):
+    if t and t[1] == "ext" and t[2] in own:
+        sec, value = own[t[2]]
+        return (t[0], sec, "", value + t[3])
+    return t
+
+
 def compare_data_section(ref, cand, sec, src=None):
     if src and not cand["elf"].size(sec):
         src = None
@@ -425,6 +445,9 @@ def compare_data_section(ref, cand, sec, src=None):
     cb, cr, _ = section_view(cand["elf"], sec)
     if ref.get("aliases"):
         rr = {k: apply_aliases(v, ref["aliases"]) for k, v in rr.items()}
+    if src:
+        own = own_definitions(ref)
+        rr = {k: resolve_own_externs(v, own) for k, v in rr.items()}
     if len(rb) != len(cb):
         return f"{sec}: size 0x{len(cb):X}, target 0x{len(rb):X}"
     if sec == ".bss" or not rb:
@@ -440,11 +463,28 @@ def compare_data_section(ref, cand, sec, src=None):
     return None if rb[words * 4:] == cb[words * 4:] else f"{sec}: trailing bytes differ"
 
 
+def read_undefined():
+    """{name: set of objects that reference it, or None when the snapshot did not record them}."""
+    path = os.path.join(REF_DIR, "undefined_names.txt")
+    out = {}
+    if os.path.exists(path):
+        with open(path) as fh:
+            for line in fh:
+                f = line.split()
+                if f:
+                    out[f[0]] = set(f[1:]) or None
+    return out
+
+
 def compare_symbols(ref, cand, src=None):
     """Global symbols other objects may link against must stay where they were."""
     problems = []
-    needed_path = os.path.join(REF_DIR, "undefined_names.txt")
-    needed = set(open(needed_path).read().split()) if os.path.exists(needed_path) else set()
+    needed = read_undefined()
+    if src:
+        absorbed = {os.path.relpath(path, REF_DIR).replace(os.sep, "/")
+                    for psec, path, _s, _e in absorbed_pieces(src) if cand["elf"].size(psec)}
+        absorbed.add(src[:-2] + ".o")
+        needed = {n: users for n, users in needed.items() if users is None or users - absorbed}
 
     def table(side):
         e = side["elf"]
@@ -590,7 +630,7 @@ def snapshot():
     stale = []
     newest_obj = 0
     count = 0
-    undefined = set()
+    undefined = {}
     for top in ("src", "asm"):
         for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "build", top)):
             for f in files:
@@ -599,7 +639,10 @@ def snapshot():
                 p = os.path.join(dirpath, f)
                 newest_obj = max(newest_obj, os.path.getmtime(p))
                 e = Elf(p)
-                undefined.update(s["name"] for s in e.symbols if s["shndx"] == 0 and s["name"])
+                rel_obj = os.path.relpath(p, os.path.join(ROOT, "build")).replace(os.sep, "/")
+                for s in e.symbols:
+                    if s["shndx"] == 0 and s["name"]:
+                        undefined.setdefault(s["name"], set()).add(rel_obj)
                 if top == "src":
                     rel = os.path.relpath(p, os.path.join(ROOT, "build"))
                     c = os.path.join(ROOT, rel[:-2] + ".c")
@@ -624,7 +667,7 @@ def snapshot():
             asm_count += 1
     print(f"snapshotted {asm_count} asm data objects into build/ref/asm/data")
     with open(os.path.join(REF_DIR, "undefined_names.txt"), "w") as f:
-        f.write("\n".join(sorted(undefined)))
+        f.write("\n".join(" ".join([n] + sorted(undefined[n])) for n in sorted(undefined)))
     print(f"snapshotted {count} reference objects into build/ref")
 
 

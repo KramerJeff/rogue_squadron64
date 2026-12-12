@@ -138,6 +138,63 @@ class DataCheckTest(unittest.TestCase):
                                     "\t.bss\n\t.globl gFoo\ngFoo:\n\t.space 8\n\t.size gFoo, 8\n\t.space 0x18\n")
         self.assertGreater(self.score(ref, cand), 0)
 
+    STR_REF = "\t.text\n\tnop\n\t.section .rodata\n\t.space 0x10\n\t.globl strA\nstrA:\n\t.asciz \"abc\"\n\t.space 0xC\n"
+
+    def piece_pair(self, ref_c, piece, cand, kind="data"):
+        self.assemble("build/ref/src/main/f.o", ref_c)
+        rel = f"asm/data/main/f.{kind}.o"
+        self.assemble(os.path.join("build", "ref", rel), piece)
+        self.write_owners(f"{rel} 0x0 0x10 {SRC}\n")
+        ref = cf.load(os.path.join(self.ref_dir, "src/main/f.o"), with_dis=False)
+        return ref, cf.load(self.assemble("cand/f.o", cand), with_dis=False)
+
+    def test_own_rodata_reloc_resolves_to_ref_string_name(self):
+        ref, cand = self.piece_pair(self.STR_REF, "\t.data\n\t.word strA\n",
+                                    "\t.text\n\tnop\n\t.section .rodata\n\t.space 0x20\n\t.data\n\t.word .rodata+0x10\n")
+        self.assertIsNone(cf.compare_data_section(ref, cand, ".data", SRC))
+
+    def test_own_rodata_reloc_at_other_offset_still_differs(self):
+        ref, cand = self.piece_pair(self.STR_REF, "\t.data\n\t.word strA\n",
+                                    "\t.text\n\tnop\n\t.section .rodata\n\t.space 0x20\n\t.data\n\t.word .rodata+0x14\n")
+        problem = cf.compare_data_section(ref, cand, ".data", SRC)
+        self.assertTrue(problem and problem.startswith(".data: first difference"), problem)
+
+    def test_own_rodata_reloc_without_ref_symbol_still_differs(self):
+        ref, cand = self.piece_pair("\t.text\n\tnop\n\t.section .rodata\n\t.space 0x20\n", "\t.data\n\t.word strA\n",
+                                    "\t.text\n\tnop\n\t.section .rodata\n\t.space 0x20\n\t.data\n\t.word .rodata+0x10\n")
+        problem = cf.compare_data_section(ref, cand, ".data", SRC)
+        self.assertTrue(problem and problem.startswith(".data: first difference"), problem)
+
+    FUNC = "\t.text\n\t.globl pauseMission\n\t.type pauseMission, @function\npauseMission:\n\tnop\n\tnop\n"
+
+    def test_data_reloc_to_own_function_matches_ref_extern(self):
+        ref, cand = self.piece_pair(self.FUNC, "\t.data\n\t.word 0, pauseMission\n",
+                                    self.FUNC + "\t.data\n\t.word 0, pauseMission\n")
+        self.assertIsNone(cf.compare_data_section(ref, cand, ".data", SRC))
+
+    def test_data_reloc_to_other_function_still_differs(self):
+        ref, cand = self.piece_pair(self.FUNC, "\t.data\n\t.word 0, otherFunc\n",
+                                    self.FUNC + "\t.data\n\t.word 0, pauseMission\n")
+        problem = cf.compare_data_section(ref, cand, ".data", SRC)
+        self.assertTrue(problem and problem.startswith(".data: first difference at +0x4"), problem)
+
+    def write_undefined(self, text):
+        with open(os.path.join(self.ref_dir, "undefined_names.txt"), "w", newline="\n") as f:
+            f.write(text)
+
+    def test_name_needed_only_by_absorbed_piece_is_not_required(self):
+        ref, cand = self.piece_pair(self.STR_REF, "\t.data\n\t.word strA\n",
+                                    "\t.text\n\tnop\n\t.section .rodata\n\t.space 0x20\n\t.data\n\t.word .rodata+0x10\n")
+        self.write_undefined("strA asm/data/main/f.data.o\n")
+        self.assertEqual(cf.compare_symbols(ref, cand, SRC), [])
+
+    def test_name_needed_by_another_object_is_still_required(self):
+        ref, cand = self.piece_pair(self.STR_REF, "\t.data\n\t.word strA\n",
+                                    "\t.text\n\tnop\n\t.section .rodata\n\t.space 0x20\n\t.data\n\t.word .rodata+0x10\n")
+        self.write_undefined("strA asm/data/main/f.data.o src/main/g.o\n")
+        problems = cf.compare_symbols(ref, cand, SRC)
+        self.assertTrue(any("symbol strA" in p for p in problems), problems)
+
     def test_owner_range_line(self):
         self.assemble("build/ref/src/main/f.o", "\t.text\n\tnop\n")
         self.assemble("build/ref/x.bss.o", "\t.bss\n\t.space 0x40\n")
