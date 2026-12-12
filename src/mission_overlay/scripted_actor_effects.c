@@ -491,7 +491,6 @@ struct UnkScriptCursor {
 };
 
 extern struct UnkScriptCursor gActorType4NameMsg;
-struct UnkEffectIntensity;
 
 
 static inline void applyRampCmd(struct UnkEffectActor *actor, struct UnkEffectCmd *cmd) {
@@ -582,7 +581,7 @@ s32 runActorEffectCommand(struct UnkEffectActor *actor, struct UnkEffectCmd *cmd
         case 0x20:
             actor->unk12C = cmd->p[0].i;
             actor->unk12D = cmd->p[1].i;
-            setEffectIntensity((struct UnkEffectIntensity *)actor, cmd->p[4].f);
+            setEffectIntensity((struct ActorObject *)actor, cmd->p[4].f);
             str = (u8 *)(cmd->p[2].i + (s32)cmd);
             if (*str == 0 || *str == '-') {
                 actor->unk128 = NULL;

@@ -48,9 +48,9 @@ void initTankDroidObject(struct NpcContext *self, void *unused1, struct UnkObjec
     droid->turnSpeed = *(f32 *)(gMissionDifficulty * 4 + (s32)droid->tmpl + 0xB8);
     setNpcHealth(droid->obj, (s32 *)(droid->tmpl + 0x6C), (struct UnkNpcHealthStats *)droid->tmpl);
     tmplByDifficulty = (u8 *)(gMissionDifficulty * 4 + (s32)droid->tmpl);
-    initActorTargeting((struct UnkActorMotion *)droid->obj, *(f32 *)(tmplByDifficulty + 0xB0), *(f32 *)(tmplByDifficulty + 0xB4), *(f32 *)(tmplByDifficulty + 0xBC), *(f32 *)(tmplByDifficulty + 0xC0));
-    initActorGun((u8 *)droid->obj, *(f32 *)(tmpl + 0xC4), *(f32 *)(tmpl + 0xC8), *(f32 *)(tmpl + 0xCC), *(f32 *)(tmpl + 0xD0), fireTankDroidWeaponA, 0, 10.0f, 15.0f, 0);
-    initActorGun((u8 *)droid->obj, *(f32 *)(tmpl + 0xC4), *(f32 *)(tmpl + 0xC8), *(f32 *)(tmpl + 0xCC), *(f32 *)(tmpl + 0xD0), fireTankDroidWeaponB, 1, 10.0f, 15.0f, 0);
+    initActorTargeting(droid->obj, *(f32 *)(tmplByDifficulty + 0xB0), *(f32 *)(tmplByDifficulty + 0xB4), *(f32 *)(tmplByDifficulty + 0xBC), *(f32 *)(tmplByDifficulty + 0xC0));
+    initActorGun(droid->obj, *(f32 *)(tmpl + 0xC4), *(f32 *)(tmpl + 0xC8), *(f32 *)(tmpl + 0xCC), *(f32 *)(tmpl + 0xD0), fireTankDroidWeaponA, 0, 10.0f, 15.0f, 0);
+    initActorGun(droid->obj, *(f32 *)(tmpl + 0xC4), *(f32 *)(tmpl + 0xC8), *(f32 *)(tmpl + 0xCC), *(f32 *)(tmpl + 0xD0), fireTankDroidWeaponB, 1, 10.0f, 15.0f, 0);
     setObjectDetailLevel(droid->obj, *(s32 *)(droid->tmpl + 0xA0));
 }
 
@@ -88,7 +88,7 @@ s32 fireTankDroidWeapon(s32 self, s32 unused, s32 weapon) {
         computeAttachPointTransform(*(void **)(npc + 0x30), "b", 0, muzzle[0], 0, 0);
         value = ((f32 *)(*(u8 **)(npc + 0x34) + 0xD4))[gMissionDifficulty];
         if (value != 0.0f) {
-            resolveNpcAttachmentPos(*(void **)(npc + 0x38), muzzle, 10.0f, value);
+            resolveNpcAttachmentPos(*(struct ActorObject **)(npc + 0x38), muzzle, 10.0f, value);
         }
         fired = checkGunLineOfFire(*(void **)(npc + 0x38), muzzle[0], 1, &progress);
         if (fired == 1) {
@@ -116,8 +116,8 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
     u8 hasTarget;
     s32 los;
 
-    hasTarget = isPendingChildNpcActive(*(struct UnkPendingChildHolder **)(npc + 0x38));
-    if (hasTarget == 1 && (los = computeActorAnchorDeltaAfterLOS(*(struct UnkLosActor **)(npc + 0x38))) == hasTarget) {
+    hasTarget = isPendingChildNpcActive(*(struct ActorObject **)(npc + 0x38));
+    if (hasTarget == 1 && (los = computeActorAnchorDeltaAfterLOS(*(struct ActorObject **)(npc + 0x38))) == hasTarget) {
         targetPos = getObjectMeshTransformOrLocal(*(void **)(npc + 0x38), (u8 *)meshBuf);
         buildMat34FromFrame(frameMtx, (f32 (*)[3])npc, 1.0f);
         mat3x3InverseInto(invMtx, frameMtx);
@@ -333,7 +333,7 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
         droid[0xF2] = 0;
         droid[0xF0] = 0;
         droid[0xF1] = 0;
-        createAndInitObject((struct UnkPooledObject **)(droid + 0x38), 0, (struct NpcContext *)self, initTankDroidObject, 0);
+        createAndInitObject((struct ActorObject **)(droid + 0x38), 0, (struct NpcContext *)self, initTankDroidObject, 0);
         {
             char *name = (char *)(*(s32 *)(rec + 0x8C) + (s32)rec);
             if (*name != '-') {
@@ -381,21 +381,21 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
         case 1:
             checkDatTriggerZoneCrossings((struct MovingPoint *)droid, dt, (u16 *)(*(u8 **)(droid + 0x34) + 0x34));
             dispatchEffectByActorType(*(void **)(droid + 0x38), dt);
-            if (updateActorTargetSelection((struct UnkLosActor *)*(void **)(droid + 0x38), *(s32 *)(*(u8 **)(droid + 0x34) + 0xA8), *(s32 *)(*(u8 **)(droid + 0x34) + 0xAC), dt) != 0) {
+            if (updateActorTargetSelection(*(void **)(droid + 0x38), *(s32 *)(*(u8 **)(droid + 0x34) + 0xA8), *(s32 *)(*(u8 **)(droid + 0x34) + 0xAC), dt) != 0) {
                 droid[0xF3] = 1;
             }
             npcTankDroidComputeAimMotion(droid, dt);
-            if (isPendingChildNpcActive(*(struct UnkPendingChildHolder **)(droid + 0x38)) == 1) {
+            if (isPendingChildNpcActive(*(struct ActorObject **)(droid + 0x38)) == 1) {
                 scratch.a.save = *(TickMtx *)droid;
                 tankDroidRotateX(scratch.a.m, *(f32 *)(droid + 0x58));
                 tankDroidRotateY(scratch.a.m, *(f32 *)(droid + 0x54));
                 tankDroidTransform(scratch.a.m, &scratch.a.save.m[3], droid + 0xC);
                 tankDroidTransform(scratch.a.m, &scratch.a.save.m[6], droid + 0x18);
-                if (validateActorTargetLOS(*(struct UnkLosActor **)(droid + 0x38)) == 1) {
-                    tickActorGun((u8 *)*(void **)(droid + 0x38), dt, 0.0f, 0);
+                if (validateActorTargetLOS(*(struct ActorObject **)(droid + 0x38)) == 1) {
+                    tickActorGun(*(struct ActorObject **)(droid + 0x38), dt, 0.0f, 0);
                 }
-                if (evaluateTargetTrackingVisibility(*(struct UnkLosActor **)(droid + 0x38), 80.0f, ((f32 *)(*(u8 **)(droid + 0x34) + 0xD4))[gMissionDifficulty]) == 1) {
-                    tickActorGun((u8 *)*(void **)(droid + 0x38), dt, 0.0f, 1);
+                if (evaluateTargetTrackingVisibility(*(struct ActorObject **)(droid + 0x38), 80.0f, ((f32 *)(*(u8 **)(droid + 0x34) + 0xD4))[gMissionDifficulty]) == 1) {
+                    tickActorGun(*(struct ActorObject **)(droid + 0x38), dt, 0.0f, 1);
                 }
                 *(TickMtx *)droid = scratch.a.save;
             }
@@ -502,7 +502,7 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
             if (getObjectDetailLevel(*(void **)(droid + 0x38)) == 1 && gCinematicActive == 0) {
                 func_mission_overlay_800EFD6C(0x1F4);
             }
-            if (dealDamageToNpc((struct UnkNpcHealth *)*(void **)(droid + 0x38), *(u16 *)(hitMsg + 6)) <= 0) {
+            if (dealDamageToNpc(*(void **)(droid + 0x38), *(u16 *)(hitMsg + 6)) <= 0) {
                 droid[0xF3] = 2;
                 unregisterAndFreeNpcSlot(*(u16 *)(droid + 0x60), (struct NpcContext *)self);
                 unregisterAndFreeNpcSlot(*(u16 *)(droid + 0x62), (struct NpcContext *)self);
@@ -517,7 +517,7 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
                 }
                 tallyMidDetailObject((struct NpcContext *)self);
                 clearPendingChildNpc(*(void **)(droid + 0x38));
-                setObjectFlagBit4((struct UnkObjectFlags14 *)self);
+                setObjectFlagBit4((struct NpcContext *)self);
                 if (droid[0xF0] == 1) {
                     droid[0xF0] = 0;
                     sndRemoveEmitter((struct SndEmitter *)(droid + 0x68));

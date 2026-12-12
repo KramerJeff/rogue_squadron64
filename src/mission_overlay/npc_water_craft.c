@@ -147,7 +147,6 @@ extern char strAttachPointA[];
 extern struct CraftCueDef gWaterCraftGunShotParams[];
 extern struct CraftCueDefB gWaterCraftGun2ShotParams[];
 
-struct UnkActorMotion;
 s32 fireAssaultBoatTwinGun(struct CraftOwner *owner);
 s32 fireAssaultBoatSingleGun(struct CraftOwner *owner);
 s32 fireWaveskimmerGuns(struct CraftOwner *owner);
@@ -847,7 +846,7 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
         } else {
             ctx->slot3 = 0xFFFF;
         }
-        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initWaterCraftObject, NULL);
+        createAndInitObject((struct ActorObject **)&ctx->obj, 0, self, (void *)initWaterCraftObject, NULL);
         ctx->audioOn = 0;
         /* Integer add: a char * add puts the operands of the addu the other way round. */
         name = (char *)(tmpl->nameOffset + (s32)tmpl);
@@ -922,7 +921,7 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
             poseWaterCraftTurrets(ctx, dt);
             switch (ctx->kind) {
             case 0:
-                updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
+                updateActorTargetSelection(ctx->obj, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
                 aimWaterCraftTurrets(ctx, dt);
                 fireWaterCraftTurretsWhenAimed(ctx, dt);
                 ctx->trailTimer -= dt;
@@ -940,7 +939,7 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
                 }
                 break;
             case 1:
-                updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
+                updateActorTargetSelection(ctx->obj, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
                 aimWaterCraftTurrets(ctx, dt);
                 fireWaterCraftTurretsWhenAimed(ctx, dt);
                 ctx->trailTimer -= dt;

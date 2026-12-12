@@ -168,7 +168,6 @@ struct AtStOwner {
 };
 
 extern s32 gMissionDifficulty;
-struct UnkActorMotion;
 void setCameraFollowDistances(s32, f32, f32, void *, f32, f32);
 s32 tickAtStCannonFireEffect(struct AtStOwner *owner, s32 barrel);
 struct SndEmitter;
@@ -740,7 +739,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         ctx->shadow->forwardOffset = ctx->scale * -0.65f;
         ctx->shadow->lightShift = 0.0f;
         ctx->shadow->alphaScale = 0.6f;
-        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initAtStObject,
+        createAndInitObject((struct ActorObject **)&ctx->obj, 0, self, (void *)initAtStObject,
                             msg == 1 ? NULL : (void *)parent);
         if (health > 0) {
             if (*name != '-') {
@@ -859,7 +858,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 break;
             }
             seekAllModelAnimChannelsInSlotToTime(ctx->animSlot, ctx->phase * ctx->dur);
-            if (updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->targetMode, ctx->tmpl->targetAlt, dt)) {
+            if (updateActorTargetSelection(ctx->obj, ctx->tmpl->targetMode, ctx->tmpl->targetAlt, dt)) {
                 ctx->state = 1;
             }
             aimAtStHeadAtTarget(ctx, dt);
@@ -1529,7 +1528,7 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         pl->dur = 1.0f / (pl->speed * pl->rate);
         setModelAnimSlotCycleDuration(pl->animSlot, pl->dur);
         seekAllModelAnimChannelsInSlotToTime(pl->animSlot, 0.0f);
-        clearObjectFlagBit4((struct UnkObjectFlags14 *)self);
+        clearObjectFlagBit4((struct NpcContext *)self);
         self->flags |= 0xC0;
         *(AtStMtx *)pl = *(AtStMtx *)&ps->frame;
         break;

@@ -272,7 +272,7 @@ s32 npcRadarDishUpdate(struct NpcContext *self, u16 msg, void *data) {
             npc->pitch = 0.0f;
             npc->outOfRange = 0;
             npc->audioOn = 0;
-            createAndInitObject((struct UnkPooledObject **)&npc->obj, 0, self, (void *)initRadarDishObject, NULL);
+            createAndInitObject((struct ActorObject **)&npc->obj, 0, self, (void *)initRadarDishObject, NULL);
             createMeshGlows(&npc->dat, (void *)npc->mesh);
         }
         return 1;
@@ -297,7 +297,7 @@ s32 npcRadarDishUpdate(struct NpcContext *self, u16 msg, void *data) {
                 if (npc->tmpl->spinOnly != 0) {
                     npc->yaw = floatModulo(npc->yaw + npc->turnSpeed * (dt * 30.0f), 360.0f);
                 } else {
-                    updateActorTargetSelection((struct UnkLosActor *)npc->obj, npc->tmpl->unk9C, 6, dt);
+                    updateActorTargetSelection(npc->obj, npc->tmpl->unk9C, 6, dt);
                     npcRadarDishComputeAimMotion(npc, dt);
                 }
             }

@@ -50,9 +50,9 @@ void npcWingmanResetState(struct NpcContext *self, void *unused1, struct UnkObje
     u8 *def = *(u8 **)(npc + 0x34);
 
     rs_memset(npc + 0x68, 0, 0x30);
-    if (setNpcHealth(*(struct UnkNpcHealth **)(npc + 0x38), (s32 *)(def + 0x6C), (struct UnkNpcHealthStats *)def) > 0) {
-        initActorTargeting((struct UnkActorMotion *)*(s32 *)(npc + 0x38), ((f32 *)(def + 0xC0))[gMissionDifficulty], ((f32 *)(def + 0xC4))[gMissionDifficulty], ((f32 *)(def + 0xC8))[gMissionDifficulty], ((f32 *)(def + 0xCC))[gMissionDifficulty]);
-        setObjectDetailLevel(*(struct UnkNpcDetail **)(npc + 0x38), *(s32 *)(def + 0xAC));
+    if (setNpcHealth(*(struct ActorObject **)(npc + 0x38), (s32 *)(def + 0x6C), (struct UnkNpcHealthStats *)def) > 0) {
+        initActorTargeting((struct ActorObject *)*(s32 *)(npc + 0x38), ((f32 *)(def + 0xC0))[gMissionDifficulty], ((f32 *)(def + 0xC4))[gMissionDifficulty], ((f32 *)(def + 0xC8))[gMissionDifficulty], ((f32 *)(def + 0xCC))[gMissionDifficulty]);
+        setObjectDetailLevel(*(struct ActorObject **)(npc + 0x38), *(s32 *)(def + 0xAC));
         npc[0x5C] = 0;
     } else {
         npc[0x5C] = 4;
@@ -110,7 +110,7 @@ void initWingmanFireCallback(u8 *npc) {
         default:
             return;
     }
-    initActorGun((u8 *)*(s32 *)(npc + 0x38), *(f32 *)(def + 0xD0), *(f32 *)(def + 0xD4), *(f32 *)(def + 0xD8), *(f32 *)(def + 0xDC), callback, 0, gWingmanShotSpeeds[npc[0x5D]], 15.0f, 0);
+    initActorGun(*(struct ActorObject **)(npc + 0x38), *(f32 *)(def + 0xD0), *(f32 *)(def + 0xD4), *(f32 *)(def + 0xD8), *(f32 *)(def + 0xDC), callback, 0, gWingmanShotSpeeds[npc[0x5D]], 15.0f, 0);
 }
 
 extern f32 gWingmanShotScales[][3];
@@ -131,40 +131,40 @@ u8 npcWingmanStateEffectShared(u8 *npc, Mat4x3 buf, f32 unused, s32 effectMode) 
     f32 maxAimAngle = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[gMissionDifficulty];
 
     if (maxAimAngle != 0.0f) {
-        resolveNpcAttachmentPos(*(void **)(npc + 0x38), buf, gWingmanShotSpeeds[npc[0x5D]], maxAimAngle);
+        resolveNpcAttachmentPos(*(struct ActorObject **)(npc + 0x38), buf, gWingmanShotSpeeds[npc[0x5D]], maxAimAngle);
     }
-    if (checkGunLineOfFire(*(struct UnkProgressOwner **)(npc + 0x38), buf[0], 0, &progress) == 1) {
+    if (checkGunLineOfFire(*(struct ActorObject **)(npc + 0x38), buf[0], 0, &progress) == 1) {
         hit = 1;
         switch (effectMode) {
         case 0:
         case 1:
         default:
-            triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(npc + 0x38), effectMode == 1 ? 0xC : 0, buf[0], gWingmanShotScales[npc[0x5D]], 1, gWingmanShotSpeeds[npc[0x5D]], progress);
+            triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), effectMode == 1 ? 0xC : 0, buf[0], gWingmanShotScales[npc[0x5D]], 1, gWingmanShotSpeeds[npc[0x5D]], progress);
             return hit;
         case 2:
-            triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(npc + 0x38), 0xA, buf[0], NULL, 0, 6.0f, progress);
+            triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), 0xA, buf[0], NULL, 0, 6.0f, progress);
             break;
         case 3:
             msg.a = 0;
-            msg.type = getObjectNpcTypeId(*(struct UnkObjectNpcOwner **)(npc + 0x38));
+            msg.type = getObjectNpcTypeId(*(struct ActorObject **)(npc + 0x38));
             msg.w4 = 0;
             msg.b14 = 0;
             msg.f8 = 10.0f;
             msg.fC = 6.0f;
             msg.f10 = -1.0f;
             {
-                u16 h = triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(npc + 0x38), 0xA, buf[0], NULL, 1, 6.0f, 0.0f);
+                u16 h = triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), 0xA, buf[0], NULL, 1, 6.0f, 0.0f);
                 if (h != 0xFFFF) {
                     slotDispatcherIter(h, 0xA, (void *)&msg);
                 }
             }
             break;
         case 4:
-            triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(npc + 0x38), 8, buf[0], NULL, 0, 0.0f, 0.0f);
+            triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), 8, buf[0], NULL, 0, 0.0f, 0.0f);
             sndAddEmitter(0, (struct SndFVector *)((union PlayerFrame *)npc)->v.pos, (struct SndFVector *)((union PlayerFrame *)npc)->v.vel, 18.0f, 0.2f, 0, 0x47, 0x78, 0);
             return hit;
         case 5:
-            triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(npc + 0x38), 0xD, buf[0], NULL, 1, 6.0f, progress);
+            triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), 0xD, buf[0], NULL, 1, 6.0f, progress);
             break;
         }
         sndAddEmitter(0, (struct SndFVector *)((union PlayerFrame *)npc)->v.pos, (struct SndFVector *)((union PlayerFrame *)npc)->v.vel, 18.0f, 0.2f, 0, 0x46, 0x78, 0);
@@ -268,7 +268,7 @@ s32 npcWingmanState1(void *self, s32 barrel) {
         computeAttachPointTransform(*(void **)(npc + 0x30), name, idx, frame[0], 0, 0);
         st = npcWingmanStateEffectShared(npc, frame, 0.0f, npc[0x53]);
         if (barrel == 0) {
-            setActorGunBarrelDelay(*(u8 **)(npc + 0x38), 1.0f / 30.0f, 0);
+            setActorGunBarrelDelay(*(struct ActorObject **)(npc + 0x38), 1.0f / 30.0f, 0);
         }
         if (st == 1) {
             sndAddEmitter(0, (struct SndFVector *)((union PlayerFrame *)npc)->v.pos, (struct SndFVector *)((union PlayerFrame *)npc)->v.vel, 20.0f, 0.2f, 0, 2, 0x5A, 0x28);
@@ -330,7 +330,7 @@ typedef struct {
             st->hitLineTime = gMissionElapsedTime;                                \
             st->hitLineDelay = 1000000.0f;                                        \
         }                                                                         \
-        if (st->saidHurtLine == 0 && getNpcHealthPercentage(*(struct UnkNpcHealth **)(npc + 0x38)) <= 50.0f) { \
+        if (st->saidHurtLine == 0 && getNpcHealthPercentage(*(struct ActorObject **)(npc + 0x38)) <= 50.0f) { \
             st->saidHurtLine = 1;                                                 \
             hurtClip = c;                                                         \
         }                                                                         \
@@ -656,7 +656,7 @@ s32 npcWingmanUpdateCrash(u8 *npc, f32 dt) {
                 WF(0x54) = 0.0f;
             }
         } else {
-            initActorRenderDescriptorWithNpcVelocity(*(struct UnkNpcRenderSource **)(npc + 0x38), *(struct UnkRenderDescriptor **)(npc + 0x34));
+            initActorRenderDescriptorWithNpcVelocity(*(struct ActorObject **)(npc + 0x38), *(struct UnkRenderDescriptor **)(npc + 0x34));
             npc[0x5C] = 4;
             sndAddEmitter(0, (struct SndFVector *)((union PlayerFrame *)npc)->v.pos, (struct SndFVector *)((union PlayerFrame *)npc)->v.vel, 24.0f, 0.5f, 0, 0x22, 0x7E, 0x32);
         }
@@ -804,7 +804,7 @@ s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
         *(struct MeshInstance **)(((u8 *)self) + 0xC) = wm->mesh;
         wm->radius = *(f32 *)(*(u8 **)wm->mesh + 0x44) * *(f32 *)(wm->rec + 0x28);
         /* matching artifact: act is always 1 here, so the last argument is always 0 */
-        createAndInitObject((struct UnkPooledObject **)&wm->obj, 0, self, npcWingmanResetState, (u16)act != 1 ? (struct UnkObjectSpawnData *)rec : 0);
+        createAndInitObject((struct ActorObject **)&wm->obj, 0, self, npcWingmanResetState, (u16)act != 1 ? (struct UnkObjectSpawnData *)rec : 0);
         wm->type = ((u8 *)payload)[0x8F];
         initWingmanFireCallback((u8 *)wm);
         if (wm->mode != 4) {
@@ -905,9 +905,9 @@ s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
                 npcWingmanUpdateWingsAndAudio((u8 *)wm, dt);
             }
             buildMat34FromFrame((f32 (*)[3])((u8 *)wm->mesh + 0x28), wm->frame.m, wm->scale);
-            updateActorTargetSelection((struct UnkLosActor *)wm->obj, *(s32 *)(wm->rec + 0xB8), *(s32 *)(wm->rec + 0xBC), dt);
-            if (validateActorTargetLOS((struct UnkLosActor *)wm->obj) == 1) {
-                tickActorGun((u8 *)wm->obj, dt, 0.0f, 0);
+            updateActorTargetSelection(wm->obj, *(s32 *)(wm->rec + 0xB8), *(s32 *)(wm->rec + 0xBC), dt);
+            if (validateActorTargetLOS(wm->obj) == 1) {
+                tickActorGun(wm->obj, dt, 0.0f, 0);
             }
             npcWingmanPlaySpeech((u8 *)wm, dt, 2);
             break;
@@ -971,7 +971,7 @@ s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
             if (*(u16 *)((u8 *)payload) != 0xFFFF && *(u16 *)(((u8 *)payload) + 2) != (u16)getPlayerNpcSlot(0)) {
                 npcWingmanPlaySpeech((u8 *)wm, 0.0f, 0);
             }
-            if (dealDamageToNpc((struct UnkNpcHealth *)wm->obj, *(u16 *)(hitMsg + 6)) <= 0) {
+            if (dealDamageToNpc(wm->obj, *(u16 *)(hitMsg + 6)) <= 0) {
                 computeAttachPointTransform(wm->mesh, strWingmanAttachZb, 0, tex, 0, 0);
                 wm->groundOffset = tex[1] - wm->frame.v.pos[1];
                 wm->mode = 2;
@@ -989,7 +989,7 @@ s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
                     datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(wm->rec + 0x84));
                 }
                 tallyMidDetailObject(self);
-                setObjectFlagBit4((struct UnkObjectFlags14 *)self);
+                setObjectFlagBit4((struct NpcContext *)self);
             }
         }
         if (*(u16 *)hitMsg != 0xFFFF) {
@@ -1209,21 +1209,21 @@ s32 npcTieVariantTickEffects(void *self, s32 barrel) {
     u16 cue;
 
     msg.a = 0;
-    msg.type = getObjectNpcTypeId(*(struct UnkObjectNpcOwner **)(npc + 0x38));
+    msg.type = getObjectNpcTypeId(*(struct ActorObject **)(npc + 0x38));
     msg.fC = gHomingCueTurnRate;
     switch (*(s16 *)(npc + 0x8A)) {
     case 0:
     case 2:
     case 3: {
         if (barrel == 0) {
-            setActorGunBarrelDelay(*(u8 **)(npc + 0x38), 1.0f / 30.0f, 0);
+            setActorGunBarrelDelay(*(struct ActorObject **)(npc + 0x38), 1.0f / 30.0f, 0);
             computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, (f32 *)texA, NULL, 0);
         } else {
             computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, (f32 *)texA, NULL, 0);
         }
         msg.f10 = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[gMissionDifficulty];
-        if (checkGunLineOfFire(*(struct UnkProgressOwner **)(npc + 0x38), (f32 *)texA, 0, NULL) == 1) {
-            cue = triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(npc + 0x38), 4, (f32 *)texA, gTieVariantShotScale, 1, 10.0f, -1.0f);
+        if (checkGunLineOfFire(*(struct ActorObject **)(npc + 0x38), (f32 *)texA, 0, NULL) == 1) {
+            cue = triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), 4, (f32 *)texA, gTieVariantShotScale, 1, 10.0f, -1.0f);
             slotDispatcherIter(cue, 0xA, (void *)&msg);
             sndAddEmitter(0, (struct SndFVector *)((union PlayerFrame *)npc)->v.pos, (struct SndFVector *)((union PlayerFrame *)npc)->v.vel, 10.0f, 0.4f, 0, 0xB, 0x6E, 0x3C);
         }
@@ -1232,7 +1232,7 @@ s32 npcTieVariantTickEffects(void *self, s32 barrel) {
     case 1: {
         /* matching trick: the lookups are written in both arms (the compiler cross-jumps the tails) */
         if (barrel == 0) {
-            setActorGunBarrelDelay(*(u8 **)(npc + 0x38), 1.0f / 6.0f, 0);
+            setActorGunBarrelDelay(*(struct ActorObject **)(npc + 0x38), 1.0f / 6.0f, 0);
             computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, (f32 *)texA, mtx, 0);
             computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, (f32 *)texB, mtx, 1);
         } else {
@@ -1240,11 +1240,11 @@ s32 npcTieVariantTickEffects(void *self, s32 barrel) {
             computeAttachPointTransform(*(void **)(npc + 0x30), "c_d", 1, (f32 *)texB, mtx, 1);
         }
         msg.f10 = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[gMissionDifficulty];
-        hit = checkGunLineOfFire(*(struct UnkProgressOwner **)(npc + 0x38), (f32 *)texA, 0, NULL);
+        hit = checkGunLineOfFire(*(struct ActorObject **)(npc + 0x38), (f32 *)texA, 0, NULL);
         if (hit == 1) {
-            cue = triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(npc + 0x38), 4, (f32 *)texA, gTieVariantShotScale, hit, 10.0f, -1.0f);
+            cue = triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), 4, (f32 *)texA, gTieVariantShotScale, hit, 10.0f, -1.0f);
             slotDispatcherIter(cue, 0xA, (void *)&msg);
-            cue = triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(npc + 0x38), 4, (f32 *)texB, gTieVariantShotScale, hit, 10.0f, -1.0f);
+            cue = triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), 4, (f32 *)texB, gTieVariantShotScale, hit, 10.0f, -1.0f);
             slotDispatcherIter(cue, 0xA, (void *)&msg);
             sndAddEmitter(0, (struct SndFVector *)((union PlayerFrame *)npc)->v.pos, (struct SndFVector *)((union PlayerFrame *)npc)->v.vel, 10.0f, 0.4f, 0, 0xB, 0x6E, 0x3C);
         }
@@ -1252,13 +1252,13 @@ s32 npcTieVariantTickEffects(void *self, s32 barrel) {
     }
     case 4: {
         if (barrel == 0) {
-            setActorGunBarrelDelay(*(u8 **)(npc + 0x38), 1.0f / 15.0f, 0);
+            setActorGunBarrelDelay(*(struct ActorObject **)(npc + 0x38), 1.0f / 15.0f, 0);
             computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, (f32 *)texA, NULL, 0);
         } else {
             computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, (f32 *)texA, NULL, 0);
         }
-        if (checkGunLineOfFire(*(struct UnkProgressOwner **)(npc + 0x38), (f32 *)texA, 0, NULL) == 1) {
-            triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(npc + 0x38), 0, (f32 *)texA, gTieVariantShotScale, 1, 10.0f, -1.0f);
+        if (checkGunLineOfFire(*(struct ActorObject **)(npc + 0x38), (f32 *)texA, 0, NULL) == 1) {
+            triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), 0, (f32 *)texA, gTieVariantShotScale, 1, 10.0f, -1.0f);
             sndAddEmitter(0, (struct SndFVector *)((union PlayerFrame *)npc)->v.pos, (struct SndFVector *)((union PlayerFrame *)npc)->v.vel, 15.0f, 0.2f, 0, 0x31, 0x6E, 0x3C);
         }
         break;
@@ -1327,8 +1327,8 @@ void npcTieVariantTickAttachmentEffect(u8 *tie, f32 dt) {
     s32 *dropCount;
     s32 *dropCounts;
 
-    if (validateActorTargetLOS(*(struct UnkLosActor **)(tie + 0x38)) == 1) {
-        tickActorGun((u8 *)*(s32 *)(tie + 0x38), dt, 0.0f, 0);
+    if (validateActorTargetLOS(*(struct ActorObject **)(tie + 0x38)) == 1) {
+        tickActorGun(*(struct ActorObject **)(tie + 0x38), dt, 0.0f, 0);
     }
     if (tie[0xBA] != 0) {
         f32 timer = *(f32 *)(tie + 0xA8) - dt;
@@ -1351,10 +1351,10 @@ void npcTieVariantTickAttachmentEffect(u8 *tie, f32 dt) {
                     tex[3][1] = *(f32 *)(tie + 0x28) + 4.0f;
                     tex[3][2] = *(f32 *)(tie + 0x2C);
                 }
-                savedIntensity = getEffectIntensity(*(struct UnkEffectIntensity **)(tie + 0x38));
-                setEffectIntensity((struct UnkEffectIntensity *)*(s32 *)(tie + 0x38), *(f32 *)(tie + 0xB0));
-                cue = triggerCueWithSlotEffect(*(struct UnkNpcRenderSource **)(tie + 0x38), 9, tex[0], 0, 0, 0, -1.0f);
-                setEffectIntensity((struct UnkEffectIntensity *)*(s32 *)(tie + 0x38), savedIntensity);
+                savedIntensity = getEffectIntensity(*(struct ActorObject **)(tie + 0x38));
+                setEffectIntensity((struct ActorObject *)*(s32 *)(tie + 0x38), *(f32 *)(tie + 0xB0));
+                cue = triggerCueWithSlotEffect(*(struct ActorObject **)(tie + 0x38), 9, tex[0], 0, 0, 0, -1.0f);
+                setEffectIntensity((struct ActorObject *)*(s32 *)(tie + 0x38), savedIntensity);
                 msg.kind = 6;
                 msg.val = *(f32 *)(tie + 0xB4);
                 slotDispatcherIter(cue, 0xA, &msg);
@@ -1593,7 +1593,7 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
                 tie->slot96 = 0xFFFF;
             }
         }
-        createAndInitObject((struct UnkPooledObject **)&tie->obj, 0, self, npcTieVariantResetState, (u16)act != 1 ? (struct UnkObjectSpawnData *)src : 0);
+        createAndInitObject((struct ActorObject **)&tie->obj, 0, self, npcTieVariantResetState, (u16)act != 1 ? (struct UnkObjectSpawnData *)src : 0);
         tie->kind = kind;
         tie->audioOn = 0;
         if (*name == '+') {
@@ -1674,7 +1674,7 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
             tie->state = 1;
         case 1:
             dispatchEffectByActorType(tie->obj, dt);
-            updateActorTargetSelection((struct UnkLosActor *)tie->obj, *(s32 *)(tie->def + 0xBC), 6, dt);
+            updateActorTargetSelection(tie->obj, *(s32 *)(tie->def + 0xBC), 6, dt);
             npcTieVariantTickAttachmentEffect((u8 *)tie, dt);
             break;
         case 2:
@@ -1782,7 +1782,7 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
             if (getObjectDetailLevel(tie->obj) == 1 && gCinematicActive == 0) {
                 func_mission_overlay_800EFD6C(0x1F4);
             }
-            if (dealDamageToNpc((struct UnkNpcHealth *)tie->obj, *(u16 *)(hitMsg + 6)) <= 0) {
+            if (dealDamageToNpc(tie->obj, *(u16 *)(hitMsg + 6)) <= 0) {
                 unregisterAndFreeNpcSlot(tie->slot90, self);
                 unregisterAndFreeNpcSlot(tie->slot92, self);
                 unregisterAndFreeNpcSlot(tie->slot94, self);
@@ -1796,7 +1796,7 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
                     datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(tie->def + 0x84));
                 }
                 tallyMidDetailObject(self);
-                setObjectFlagBit4((struct UnkObjectFlags14 *)self);
+                setObjectFlagBit4((struct NpcContext *)self);
             }
         }
         if (*(u16 *)hitMsg != 0xFFFF) {
@@ -1894,10 +1894,10 @@ void npcTieVariantResetState(struct NpcContext *self, void *unused1, struct UnkO
     npc[0x87] = 0;
     npc[0xBA] = 0;
     *(s16 *)(npc + 0x88) = 0;
-    setNpcHealth(*(struct UnkNpcHealth **)(npc + 0x38), (s32 *)(*(u8 **)(npc + 0x34) + 0x6C), *(struct UnkNpcHealthStats **)(npc + 0x34));
-    initActorTargeting((struct UnkActorMotion *)*(s32 *)(npc + 0x38), ((f32 *)(def + 0xC0))[gMissionDifficulty], ((f32 *)(def + 0xC4))[gMissionDifficulty], ((f32 *)(def + 0xC8))[gMissionDifficulty], ((f32 *)(def + 0xCC))[gMissionDifficulty]);
-    setObjectDetailLevel(*(struct UnkNpcDetail **)(npc + 0x38), *(s32 *)(*(u8 **)(npc + 0x34) + 0xB4));
-    initActorGun((u8 *)*(s32 *)(npc + 0x38), *(f32 *)(def + 0xD0), *(f32 *)(def + 0xD4), *(f32 *)(def + 0xD8), *(f32 *)(def + 0xDC), npcTieVariantTickEffects, 0, 10.0f, 15.0f, 0);
+    setNpcHealth(*(struct ActorObject **)(npc + 0x38), (s32 *)(*(u8 **)(npc + 0x34) + 0x6C), *(struct UnkNpcHealthStats **)(npc + 0x34));
+    initActorTargeting((struct ActorObject *)*(s32 *)(npc + 0x38), ((f32 *)(def + 0xC0))[gMissionDifficulty], ((f32 *)(def + 0xC4))[gMissionDifficulty], ((f32 *)(def + 0xC8))[gMissionDifficulty], ((f32 *)(def + 0xCC))[gMissionDifficulty]);
+    setObjectDetailLevel(*(struct ActorObject **)(npc + 0x38), *(s32 *)(*(u8 **)(npc + 0x34) + 0xB4));
+    initActorGun(*(struct ActorObject **)(npc + 0x38), *(f32 *)(def + 0xD0), *(f32 *)(def + 0xD4), *(f32 *)(def + 0xD8), *(f32 *)(def + 0xDC), npcTieVariantTickEffects, 0, 10.0f, 15.0f, 0);
 }
 
 const u32 D_mission_overlay_800A7D04[] = { 0x8FC2001C, 0x3C018005, 0xC420FE44 };

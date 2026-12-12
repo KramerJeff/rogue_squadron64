@@ -378,11 +378,19 @@ These do not affect the SN compiler that builds the ROM.
   - **Method notes:** a `struct NpcContext *nc = (struct NpcContext *)npc;` local can cost a register and break a
     match; cast inline at each call instead. Retyping `u8 *mesh` to a struct pointer changes every `mesh + N`
     (scale by struct size): write `(u8 *)mesh + N`. gcc 2.8.1 rejects anonymous structs in unions; name the member.
-  - **Left, and what would clear most of it:** the header views above should become one actor type
-    (`npc_actor_helpers.h`), NPC update handlers should take `struct NpcContext *self` instead of `u8 *self`, and
-    `resolveNpcAttachmentPos`'s second parameter is a position, not a `Mat4x3`. Those changes remove most of the casts
-    the workers added. Then the files with fewer warnings (`craft_select_menus`, `player_vwing`, `menu_screens`,
-    `debris_npcs`, the player crafts).
+  - **One actor type** (2026-12-12): the object `createAndInitObject` allocates is `struct ActorObject`
+    (`object_context_pool.h`): pool bookkeeping at 0, `struct ActorTargeting targeting` at 0x114,
+    `struct ActorGun guns[2]` at 0x138, health at 0x190, `npcSlot`/`detailLevel` at 0x198, the status bytes at 0x1A4
+    (a union, because `initActorRenderDescriptorIfUninit` tests two of them with one word mask), `payload` at 0x1A8.
+    It replaces 21 views in `npc_actor_helpers.c` (`UnkLosActor`, `UnkNpcHealth`, `UnkNpcDetail`,
+    `UnkProgressOwner`, `UnkAnimTick`...) and `UnkPooledObject`/`UnkOwnedNpcObject` in `object_context_pool.c`, and
+    three private views in the NPC files. `setObjectFlagBit4`/`clearObjectFlagBit4` take `struct NpcContext *` (the
+    flags at 0x14 are the context's). 81 casts at callers went with it. Some NPC files keep their own structs for
+    the handler data (`payload`), which is not this object.
+  - **Left:** NPC update handlers should take `struct NpcContext *self` instead of `u8 *self`;
+    `resolveNpcAttachmentPos`'s second parameter is a position, not a `Mat4x3`; `ActorObject.health` holds either a
+    value or an `s32 *` table by `status.b.hasSpawnData` and wants a union. Then the files with fewer warnings
+    (`craft_select_menus`, `player_vwing`, `menu_screens`, `debris_npcs`, the player crafts).
 - **Before tranche 3** (2026-12-07, after the B11 fixes: 1,873 in all, 1,044 `-Wincompatible-pointer-types`, 378
   `-Wpointer-sign`). `-Wincompatible-pointer-types` is mostly struct views of one object passed between
   files, and most of it goes away as structs get real names (the naming plan in the roadmap). `findAssetAcrossSegments`

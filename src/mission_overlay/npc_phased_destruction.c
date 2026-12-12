@@ -287,7 +287,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
         } else {
             o->slot5E = 0xFFFF;
         }
-        createAndInitObject((struct UnkPooledObject **)&o->actor, 0, (struct NpcContext *)npc, initPhasedCraftObject, 0);
+        createAndInitObject((struct ActorObject **)&o->actor, 0, (struct NpcContext *)npc, initPhasedCraftObject, 0);
         o->soundActive = 0;
         name = (u8 *)(it->nameOff + (s32)it);
         if (*name != '-') {
@@ -343,7 +343,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
         if (o->curve != NULL) {
             rs_free(o->curve);
         }
-        initActorRenderDescriptorIfUninit((struct UnkActorRenderOwner *)o->actor, getNpcCurrentHealth((struct UnkNpcHealth *)o->actor) < 1, (struct UnkActorRenderDesc *)o->item, 0, (struct ObjectiveCallArgs *)&o->item->f70);
+        initActorRenderDescriptorIfUninit((struct ActorObject *)o->actor, getNpcCurrentHealth((struct ActorObject *)o->actor) < 1, (struct UnkActorRenderDesc *)o->item, 0, (struct ObjectiveCallArgs *)&o->item->f70);
         clearPendingAndDestroyChildNpc((void **)&o->actor);
         releaseMeshInstance(o->mesh.inst);
         return 1;
@@ -401,7 +401,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             destroyNpcSlotByIndex(npc->slotIndex);
             return 1;
         }
-        destroyObjectOwnedNpcSlot((struct UnkOwnedNpcObject *)o->actor);
+        destroyObjectOwnedNpcSlot((struct ActorObject *)o->actor);
         return 1;
     case 4:
         if (o->soundActive != 0) {
@@ -414,7 +414,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
         return 1;
     case 5:
         hit = arg;
-        if (getNpcCurrentHealth((struct UnkNpcHealth *)o->actor) > 0) {
+        if (getNpcCurrentHealth((struct ActorObject *)o->actor) > 0) {
             extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)hit);
             switch (o->variant) {
             case 1:
@@ -429,7 +429,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
                 sndAddEmitter(0, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 24.0f, 0.5f, 0, 0x2A, 0x6E, 0x50);
                 break;
             }
-            if (dealDamageToNpc((struct UnkNpcHealth *)o->actor, hit->damage) <= 0) {
+            if (dealDamageToNpc((struct ActorObject *)o->actor, hit->damage) <= 0) {
                 o->state = 2;
                 unregisterAndFreeNpcSlot(o->slot58, (struct NpcContext *)npc);
                 if (o->slot5E != 0xFFFF) {
@@ -437,8 +437,8 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
                 }
                 datItemSetObjectiveBooleanCount(o->item->f78, o->item->f7C, o->item->f70, o->item->f74, o->item->f80, o->item->f84);
                 tallyMidDetailObject((struct NpcContext *)npc);
-                clearPendingChildNpc((struct UnkPendingChildOwner *)o->actor);
-                setObjectFlagBit4((struct UnkObjectFlags14 *)npc);
+                clearPendingChildNpc((struct ActorObject *)o->actor);
+                setObjectFlagBit4((struct NpcContext *)npc);
                 if (o->soundActive == 1) {
                     o->soundActive = 0;
                     sndRemoveEmitter(&o->sound);
@@ -459,7 +459,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
             updateType1AnimRamp(o->actor, msg->f4.f, msg->w8.f, msg->fC, msg->b10);
             return 1;
         case 8:
-            if (getNpcCurrentHealth((struct UnkNpcHealth *)o->actor) > 0) {
+            if (getNpcCurrentHealth((struct ActorObject *)o->actor) > 0) {
                 unregisterAndFreeNpcSlot(o->slot5A, (struct NpcContext *)npc);
                 o->slot5A = linkNpcIntoChain(gNpcCategoryHeads[msg->f0.i == 1 ? 0x17 : 0x16], (struct NpcContext *)npc);
                 unregisterAndFreeNpcSlot(o->slot5C, (struct NpcContext *)npc);
@@ -470,7 +470,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
                         o->slot5E = linkNpcIntoChain(gNpcCategoryHeads[msg->f0.i == 1 ? 13 : 12], (struct NpcContext *)npc);
                     }
                 }
-                setObjectDetailLevel((struct UnkNpcDetail *)o->actor, msg->f0.i);
+                setObjectDetailLevel((struct ActorObject *)o->actor, msg->f0.i);
             }
             return 1;
         }

@@ -539,7 +539,7 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         ctx->shadow->forwardOffset = ctx->scale * 0.0f;
         ctx->shadow->lightShift = 0.0f;
         ctx->shadow->alphaScale = 0.6f;
-        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initAtPtObject,
+        createAndInitObject((struct ActorObject **)&ctx->obj, 0, self, (void *)initAtPtObject,
                             msg == 1 ? NULL : (void *)parent);
         if (*name != '-') {
             void *item = getLevelDatItemByName(name);
@@ -639,7 +639,7 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 break;
             }
             seekAllModelAnimChannelsInSlotToTime(ctx->animSlot, ctx->phase * ctx->dur);
-            if (updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->targetMode, ctx->tmpl->targetAlt, dt)) {
+            if (updateActorTargetSelection(ctx->obj, ctx->tmpl->targetMode, ctx->tmpl->targetAlt, dt)) {
                 ctx->state = 1;
             }
             aimAtPtGunAtTarget(ctx, dt);

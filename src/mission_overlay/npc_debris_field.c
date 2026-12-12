@@ -269,7 +269,7 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *arg2) {
             ctx->slot46 = 0xFFFF;
         }
         ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->tmpl->scale[0] * 1.25f;
-        createAndInitObject((struct UnkPooledObject **)&ctx->object, 0, self, (void *)initDebrisFieldObject,
+        createAndInitObject((struct ActorObject **)&ctx->object, 0, self, (void *)initDebrisFieldObject,
                             msg == 1 ? NULL : (void *)parent);
         if (ctx->state != 2 && *name != '-') {
             void *item = getLevelDatItemByName(name);

@@ -611,7 +611,7 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
             ctx->slot3 = 0xFFFF;
         }
         ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->tmpl->scale[0];
-        createAndInitObject((struct UnkPooledObject **)&ctx->object, 0, self, npcShuttleResetState,
+        createAndInitObject((struct ActorObject **)&ctx->object, 0, self, npcShuttleResetState,
                             msg == 1 ? NULL : (void *)parent);
         if (*name == '+') {
             initActorAsType4(ctx->object, name + 1, ctx->tmpl->unk90, ctx->tmpl->unkAC, ctx->tmpl->unkA8);
@@ -677,7 +677,7 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
             switch (ctx->type) {
             case 0:
             case 1:
-                updateActorTargetSelection((struct UnkLosActor *)ctx->object, ctx->tmpl->unkC4, 6, dt);
+                updateActorTargetSelection(ctx->object, ctx->tmpl->unkC4, 6, dt);
                 if (validateActorTargetLOS(ctx->object) == 1) {
                     tickActorGun(ctx->object, dt, 0.0f, 0);
                 }
@@ -686,7 +686,7 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
                 {
                     struct ShuttleTmpl *t = ctx->tmpl;
 
-                    updateActorTargetSelection((struct UnkLosActor *)ctx->object, t->unkC4, t->byType.twoGun.unkC8, dt);
+                    updateActorTargetSelection(ctx->object, t->unkC4, t->byType.twoGun.unkC8, dt);
                     if (validateActorTargetLOS(ctx->object) == 1) {
                         tickActorGun(ctx->object, dt, 0.0f, 0);
                     }

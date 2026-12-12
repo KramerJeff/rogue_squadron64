@@ -2394,7 +2394,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
             sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame[3], 14.0f, 0.6f, 7, 0x14, 1,
                                     0x7F, 0x3C);
             if (gCinematicActive == 0) {
-                createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self,
+                createAndInitObject((struct ActorObject **)&ctx->obj, 0, self,
                                     (void *)initSpawnedNpcHealthAndDetail, NULL);
             } else {
                 ctx->state = 0;

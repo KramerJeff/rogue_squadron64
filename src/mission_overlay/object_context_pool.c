@@ -208,72 +208,43 @@ void freeAllObjectContextPoolNodes(void) {
     }
 }
 
-struct UnkPooledObject {
-    u8 pad000[0x110];
-    s16 unk110;
-    u8 unk112;
-    u8 pad113[0x15];
-    s32 unk128;
-    u8 unk12C;
-    u8 unk12D;
-    u8 pad12E[2];
-    s16 unk130;
-    u8 pad132[2];
-    u8 unk134;
-    u8 unk135;
-    u8 pad136[0x1A];
-    s32 unk150;
-    u8 pad154[0x28];
-    s32 unk17C;
-    u8 pad180[0x18];
-    u16 npcSlot;
-    s16 unk19A;
-    s32 unk19C;
-    s32 unk1A0;
-    u8 finished;
-    u8 unk1A5;
-    u8 unk1A6;
-    u8 hasSpawnData;
-    void *payload;
-    u8 data[1]; /* 0x1AC */
-};
 
 struct UnkObjectSpawnData {
     u8 pad00[0x10];
-    s32 unk10;
-    s32 unk14;
+    s32 *unk10;
+    s32 *unk14;
 };
 
 
-s32 createAndInitObject(struct UnkPooledObject **out, s32 extra, struct NpcContext *npc,
+s32 createAndInitObject(struct ActorObject **out, s32 extra, struct NpcContext *npc,
                         void (*init)(struct NpcContext *, void *, struct UnkObjectSpawnData *),
                         struct UnkObjectSpawnData *spawn) {
-    struct UnkPooledObject *obj = allocObjectPoolNode(extra + 0x1AC);
+    struct ActorObject *obj = (struct ActorObject *)allocObjectPoolNode(extra + 0x1AC);
 
     if (obj != NULL) {
         *out = obj;
         obj->npcSlot = npc->slot;
-        obj->finished = 0;
-        obj->unk1A6 = 0;
-        obj->unk1A5 = 0;
-        obj->unk19A = 3;
+        obj->status.b.finished = 0;
+        obj->status.b.unk2 = 0;
+        obj->status.b.unk1 = 0;
+        obj->detailLevel = 3;
         if (spawn == NULL) {
-            obj->hasSpawnData = 0;
+            obj->status.b.hasSpawnData = 0;
         } else {
-            obj->hasSpawnData = 1;
+            obj->status.b.hasSpawnData = 1;
             obj->unk19C = spawn->unk14;
             obj->unk1A0 = spawn->unk10;
         }
         obj->unk112 = 0;
         obj->unk110 = 0;
-        obj->unk134 = 0;
-        obj->unk135 = 0;
-        obj->unk128 = 0;
-        obj->unk12C = 6;
-        obj->unk12D = 6;
-        obj->unk130 = allocateNpcSlot(npc);
-        obj->unk150 = 0;
-        obj->unk17C = 0;
+        obj->targeting.hasTarget = 0;
+        obj->targeting.enabled = 0;
+        obj->targeting.forcedTargetName = NULL;
+        obj->targeting.modeOverride = 6;
+        obj->targeting.altModeOverride = 6;
+        obj->targeting.targetChain = allocateNpcSlot(npc);
+        obj->guns[0].fireCallback = NULL;
+        obj->guns[1].fireCallback = NULL;
         npc->object = (u32)obj;
         obj->payload = obj->data;
         if (init != NULL) {
@@ -291,15 +262,8 @@ s32 clearPendingAndDestroyChildNpc(void **nodePtr) {
     return 1;
 }
 
-struct UnkOwnedNpcObject {
-    u8 pad000[0x198];
-    u16 npcSlot;
-    u8 pad19A[0xA];
-    u8 finished;
-};
-
-void destroyObjectOwnedNpcSlot(struct UnkOwnedNpcObject *obj) {
-    if (obj->finished != 0) {
+void destroyObjectOwnedNpcSlot(struct ActorObject *obj) {
+    if (obj->status.b.finished != 0) {
         destroyNpcSlotByIndex(obj->npcSlot);
     }
 }

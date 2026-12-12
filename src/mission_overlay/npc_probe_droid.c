@@ -89,10 +89,10 @@ void initProbeDroidObject(struct NpcContext *self, void *unused1, struct UnkObje
     probe->delay = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.03125f) + 1.0f;
     rec = probe->rec;
     setNpcHealth(probe->obj, (s32 *)(rec + 0x6C), (struct UnkNpcHealthStats *)rec);
-    initActorTargeting((struct UnkActorMotion *)probe->obj, *(f32 *)(rec + gMissionDifficulty * 4 + 0xA0), *(f32 *)(rec + gMissionDifficulty * 4 + 0xA4), *(f32 *)(rec + gMissionDifficulty * 4 + 0xA8), *(f32 *)(rec + gMissionDifficulty * 4 + 0xAC));
+    initActorTargeting(probe->obj, *(f32 *)(rec + gMissionDifficulty * 4 + 0xA0), *(f32 *)(rec + gMissionDifficulty * 4 + 0xA4), *(f32 *)(rec + gMissionDifficulty * 4 + 0xA8), *(f32 *)(rec + gMissionDifficulty * 4 + 0xAC));
     setObjectDetailLevel(probe->obj, *(s32 *)(rec + 0x90));
-    initActorGun((u8 *)probe->obj, *(f32 *)(rec + 0xB0), *(f32 *)(rec + 0xB4), *(f32 *)(rec + 0xB8), *(f32 *)(rec + 0xBC), fireProbeDroidShot, 0, 10.0f, 15.0f, *(f32 *)(rec + gMissionDifficulty * 4 + 0xC0));
-    setEffectIntensity((struct UnkEffectIntensity *)probe->obj, *(f32 *)(rec + 0xC4));
+    initActorGun(probe->obj, *(f32 *)(rec + 0xB0), *(f32 *)(rec + 0xB4), *(f32 *)(rec + 0xB8), *(f32 *)(rec + 0xBC), fireProbeDroidShot, 0, 10.0f, 15.0f, *(f32 *)(rec + gMissionDifficulty * 4 + 0xC0));
+    setEffectIntensity(probe->obj, *(f32 *)(rec + 0xC4));
 }
 
 struct SndEmitter;
@@ -364,7 +364,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
         probe->outCount = 0;
         probe->hopHeight = 1.0f;
         probe->radius = *(f32 *)(*(u8 **)probe->mesh + 0x44) * probe->scale;
-        createAndInitObject((struct UnkPooledObject **)&probe->obj, 0, (struct NpcContext *)self, initProbeDroidObject, 0);
+        createAndInitObject((struct ActorObject **)&probe->obj, 0, (struct NpcContext *)self, initProbeDroidObject, 0);
         {
             char *name = (char *)(*(s32 *)(rec + 0x8C) + (s32)rec);
             u8 *item;
@@ -428,9 +428,9 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                 }
             }
         common:
-            updateActorTargetSelection((struct UnkLosActor *)probe->obj, *(s32 *)(probe->rec + 0x98), *(s32 *)(probe->rec + 0x9C), dt);
-            if (validateActorTargetLOS((struct UnkLosActor *)probe->obj)) {
-                tickActorGun((u8 *)probe->obj, dt, 0.0f, 0);
+            updateActorTargetSelection(probe->obj, *(s32 *)(probe->rec + 0x98), *(s32 *)(probe->rec + 0x9C), dt);
+            if (validateActorTargetLOS(probe->obj)) {
+                tickActorGun(probe->obj, dt, 0.0f, 0);
             }
             break;
         case 2:
@@ -547,7 +547,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                         r = probe->rec;
                         datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(probe->rec + 0x84));
                         tallyMidDetailObject((struct NpcContext *)self);
-                        setObjectFlagBit4((struct UnkObjectFlags14 *)self);
+                        setObjectFlagBit4((struct NpcContext *)self);
                     }
                 }
                 scratch.msg.a = 0xFFFF;
@@ -567,7 +567,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
         if (getNpcCurrentHealth(probe->obj) > 0) {
             extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)hitMsg);
             sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.6f, 0, 0x2A, 0x7D, 0x50);
-            if (dealDamageToNpc((struct UnkNpcHealth *)probe->obj, *(u16 *)(hitMsg + 6)) <= 0) {
+            if (dealDamageToNpc(probe->obj, *(u16 *)(hitMsg + 6)) <= 0) {
                 if (*(u8 **)(hitMsg + 8) != NULL) {
                     probe->vel.v[0] = *(f32 *)(*(u8 **)(hitMsg + 8) + 0xC) * 1.5f;
                     probe->vel.v[1] = *(f32 *)(*(u8 **)(hitMsg + 8) + 0x10) * 1.5f;
@@ -630,7 +630,7 @@ s32 npcProbeDroid(u8 *self, u16 action, u8 *data) {
                     datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x78), *(s32 *)(r + 0x7C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x74), *(s32 *)(r + 0x80), *(s32 *)(probe->rec + 0x84));
                 }
                 tallyMidDetailObject((struct NpcContext *)self);
-                setObjectFlagBit4((struct UnkObjectFlags14 *)self);
+                setObjectFlagBit4((struct NpcContext *)self);
             }
         }
         if (*(u16 *)hitMsg != 0xFFFF) {

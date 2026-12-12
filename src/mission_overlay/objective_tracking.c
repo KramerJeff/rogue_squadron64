@@ -187,7 +187,7 @@ s32 dealDamagetoDatItem(char *name, s32 damage) {
             slotDispatcherIter(*(u16 *)(item + 6), 5, (UNIDENTIFIED_TYPE *)&dmg);
             npc = getNpcContextByIndex(*(u16 *)(item + 6));
             if (npc->object != 0) {
-                result = getNpcCurrentHealth((struct UnkNpcHealth *)getNpcContextByIndex(*(u16 *)(item + 6))->object);
+                result = getNpcCurrentHealth((struct ActorObject *)getNpcContextByIndex(*(u16 *)(item + 6))->object);
             } else {
                 query.unk0 = 0xFFFF;
                 query.unk2 = -1;

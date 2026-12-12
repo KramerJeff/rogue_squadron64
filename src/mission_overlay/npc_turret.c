@@ -149,7 +149,7 @@ void npcTurretResetState(NiActor *self) {
     ctx->barrel = 0;
     ctx->recoilT = 1.0f;
     ctx->turnRate = *(f32 *)(gMissionDifficulty * 4 + ctx->tmpl + 0x9C);
-    initActorTargeting((struct UnkActorMotion *)ctx->obj, *(f32 *)(ctx->tmpl + gMissionDifficulty * 4 + 0x98),
+    initActorTargeting(ctx->obj, *(f32 *)(ctx->tmpl + gMissionDifficulty * 4 + 0x98),
                           *(f32 *)(ctx->tmpl + gMissionDifficulty * 4 + 0xA0),
                           *(f32 *)(ctx->tmpl + gMissionDifficulty * 4 + 0xA4),
                           *(f32 *)(ctx->tmpl + gMissionDifficulty * 4 + 0xA8));
@@ -157,25 +157,25 @@ void npcTurretResetState(NiActor *self) {
     switch (ctx->kind) {
         case 1:
             tmpl = ctx->tmpl;
-            initActorGun((u8 *)ctx->obj, *(f32 *)(tmpl + 0xAC), *(f32 *)(tmpl + 0xB0), *(f32 *)(tmpl + 0xB4),
+            initActorGun(ctx->obj, *(f32 *)(tmpl + 0xAC), *(f32 *)(tmpl + 0xB0), *(f32 *)(tmpl + 0xB4),
                                     *(f32 *)(tmpl + 0xB8), fireTurretGuidedShots, 0, 5.0f, 50.0f,
                                     *(f32 *)(gMissionDifficulty * 4 + tmpl + 0xBC));
             break;
         case 3:
             tmpl = ctx->tmpl;
-            initActorGun((u8 *)ctx->obj, *(f32 *)(tmpl + 0xAC), *(f32 *)(tmpl + 0xB0), *(f32 *)(tmpl + 0xB4),
+            initActorGun(ctx->obj, *(f32 *)(tmpl + 0xAC), *(f32 *)(tmpl + 0xB0), *(f32 *)(tmpl + 0xB4),
                                     *(f32 *)(tmpl + 0xB8), fireTurretSingleLaser, 0, 10.0f, 15.0f,
                                     *(f32 *)(gMissionDifficulty * 4 + tmpl + 0xBC));
             break;
         case 4:
             tmpl = ctx->tmpl;
-            initActorGun((u8 *)ctx->obj, *(f32 *)(tmpl + 0xAC), *(f32 *)(tmpl + 0xB0), *(f32 *)(tmpl + 0xB4),
+            initActorGun(ctx->obj, *(f32 *)(tmpl + 0xAC), *(f32 *)(tmpl + 0xB0), *(f32 *)(tmpl + 0xB4),
                                     *(f32 *)(tmpl + 0xB8), fireTurretLasersOrGuidedShots, 0, 10.0f, 50.0f,
                                     *(f32 *)(gMissionDifficulty * 4 + tmpl + 0xBC));
             break;
         default:
             tmpl = ctx->tmpl;
-            initActorGun((u8 *)ctx->obj, *(f32 *)(tmpl + 0xAC), *(f32 *)(tmpl + 0xB0), *(f32 *)(tmpl + 0xB4),
+            initActorGun(ctx->obj, *(f32 *)(tmpl + 0xAC), *(f32 *)(tmpl + 0xB0), *(f32 *)(tmpl + 0xB4),
                                     *(f32 *)(tmpl + 0xB8), fireTurretTwinLasers, 0, 10.0f, 15.0f,
                                     *(f32 *)(gMissionDifficulty * 4 + tmpl + 0xBC));
             break;
@@ -351,7 +351,7 @@ s32 fireTurretLasersOrGuidedShots(u8 *self) {
         }
         args.a = 0;
         idB = 0xFFFF;
-        args.npcTypeId = getObjectNpcTypeId(*(struct UnkObjectNpcOwner **)(npc + 0x38));
+        args.npcTypeId = getObjectNpcTypeId(*(struct ActorObject **)(npc + 0x38));
         args.cueTime = (f32)*(s32 *)&tmpl[gMissionDifficulty * 4 + 0xD0] * 0.033333335f;
         args.d = 0;
         args.e = 0;
@@ -749,7 +749,7 @@ s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
         }
         ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
         ctx->kind = kind;
-        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)npcTurretResetState, NULL);
+        createAndInitObject((struct ActorObject **)&ctx->obj, 0, self, (void *)npcTurretResetState, NULL);
         ctx->yaw = 0.0f;
         ctx->pitch = 0.0f;
         ctx->outOfRange = 0;
@@ -770,7 +770,7 @@ s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
         ctx->timer -= dt;
         switch (ctx->state) {
         case 0:
-            updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->unk94, 6, 10.0f);
+            updateActorTargetSelection(ctx->obj, ctx->tmpl->unk94, 6, 10.0f);
             ctx->state = 1;
             break;
         case 1:
@@ -793,7 +793,7 @@ s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
                 break;
             }
             if (gTurretFireEnabled[k] == 1) {
-                updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->unk94, 6, dt);
+                updateActorTargetSelection(ctx->obj, ctx->tmpl->unk94, 6, dt);
                 ctx->state = 1;
                 aimTurretAtTarget(ctx, dt);
                 if (TURRET_AIM_HAS_LOS(ctx) != 0) {

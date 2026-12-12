@@ -755,7 +755,7 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
         } else {
             ctx->slot7A = 0xFFFF;
         }
-        createAndInitObject((struct UnkPooledObject **)&ctx->object, 0x80, self, (void *)initGroundTransportObject, NULL);
+        createAndInitObject((struct ActorObject **)&ctx->object, 0x80, self, (void *)initGroundTransportObject, NULL);
         state = ((struct NpcObj *)ctx->object)->objState;
         state->turretAudioActive = 0;
         ctx->engineAudioActive = 0;
@@ -836,7 +836,7 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
             dispatchEffectByActorType(ctx->object, dt);
             groundTransportBob(ctx, dt);
             updateGroundTransportTurretMatrices(ctx, dt);
-            updateActorTargetSelection((struct UnkLosActor *)ctx->object, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
+            updateActorTargetSelection(ctx->object, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
             aimGroundTransportTurrets(ctx, dt);
             fireGroundTransportGunsWhenVisible(ctx, dt);
             break;

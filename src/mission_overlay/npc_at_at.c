@@ -143,8 +143,6 @@ struct UnkSpawnOwner {
 };
 
 extern s32 gMissionDifficulty;
-struct UnkActorMotion;
-struct UnkEffectIntensity;
 s32 fireAtAtCannon(struct UnkSpawnOwner *owner, s32 gun);
 
 void initActorFromSpawnTemplate(struct UnkSpawnOwner *owner) {
@@ -375,8 +373,8 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
     u8 hasTarget;
     s32 targetOk;
 
-    hasTarget = isPendingChildNpcActive((struct UnkPendingChildHolder *)actor->obj);
-    if (hasTarget == 1 && (targetOk = computeActorAnchorDeltaAfterLOS((struct UnkLosActor *)actor->obj)) == hasTarget) {
+    hasTarget = isPendingChildNpcActive(actor->obj);
+    if (hasTarget == 1 && (targetOk = computeActorAnchorDeltaAfterLOS(actor->obj)) == hasTarget) {
         AtAtVec3P axis;
         f32 q[4];
         AtAtVec3P cross;
@@ -987,7 +985,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         ctx->shadow->forwardOffset = ctx->scale * 0.0f;
         ctx->shadow->lightShift = 0.0f;
         ctx->shadow->alphaScale = 0.6f;
-        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initActorFromSpawnTemplate,
+        createAndInitObject((struct ActorObject **)&ctx->obj, 0, self, (void *)initActorFromSpawnTemplate,
                             msg == 1 ? NULL : (void *)parent);
         ctx->lodOverrideTimer = 0.0f;
         if (health > 0) {
@@ -1106,7 +1104,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
             }
             hasLos = 0; /* before the calls: the target clears it in the delay slot of the seek */
             seekAllModelAnimChannelsInSlotToTime(ctx->animSlot, ctx->animTime * ctx->cycleDuration);
-            updateActorTargetSelection((struct UnkLosActor *)ctx->obj, ctx->tmpl->targetMode, ctx->tmpl->targetAltMode, dt);
+            updateActorTargetSelection(ctx->obj, ctx->tmpl->targetMode, ctx->tmpl->targetAltMode, dt);
             tickAtAtBodyTransform(ctx, dt);
             if (isPendingChildNpcActive(ctx->obj) == 1) {
                 union AtAtFrame saved;
@@ -1183,7 +1181,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 unregisterAndFreeNpcSlot(ctx->slotCat22, self);
             }
             seekAllModelAnimChannelsInSlotToTime(ctx->animSlot, ctx->animTime * ctx->cycleDuration);
-            updateActorTargetSelection((struct UnkLosActor *)ctx->obj, 6, 6, dt);
+            updateActorTargetSelection(ctx->obj, 6, 6, dt);
             tickAtAtBodyTransform(ctx, dt);
             break;
         }

@@ -111,15 +111,10 @@ struct TexEffTmpl_7CEA0 {
     f32 unkA4;
 };
 
-struct TexEffObj_7CEA0 {
-    u8 pad000[0x1A7];
-    u8 unk1A7;
-};
-
 struct TexEffCtx_7CEA0 {
     u8 pad00[0x34];
     struct TexEffTmpl_7CEA0 *tmpl;
-    struct TexEffObj_7CEA0 *actor;
+    struct ActorObject *actor;
     u8 pad3C[0x94 - 0x3C];
     f32 turnRate;
     f32 recoilPhase;
@@ -137,7 +132,6 @@ struct TexEffOwner_7CEA0 {
 };
 
 extern s32 gMissionDifficulty;
-struct UnkActorMotion;
 
 void initWdTurretActor(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
     struct TexEffOwner_7CEA0 *owner = (struct TexEffOwner_7CEA0 *)self;
@@ -149,8 +143,8 @@ void initWdTurretActor(struct NpcContext *self, void *unused1, struct UnkObjectS
     f32 d;
 
     ctx->state = 0;
-    ctx->actor->unk1A7 = 1;
-    setNpcHealth((struct UnkNpcHealth *)ctx->actor, (s32 *)tmpl->unk60, 0);
+    ctx->actor->status.b.hasSpawnData = 1;
+    setNpcHealth(ctx->actor, (s32 *)tmpl->unk60, 0);
     ctx->turnRate = (gMissionDifficulty + (f32 *)tmpl)[0x88 / 4] * 30.0f;
     ctx->recoil = 0;
     ctx->muzzleIndex = 0;
@@ -173,34 +167,34 @@ void initWdTurretActor(struct NpcContext *self, void *unused1, struct UnkObjectS
             c = 70.0f;
         }
     }
-    initActorTargeting((struct UnkActorMotion *)ctx->actor, a, b, c, d);
+    initActorTargeting(ctx->actor, a, b, c, d);
     switch (ctx->type) {
         case 0:
-            initActorGun((u8 *)ctx->actor, tmpl->unk98, tmpl->unk9C, tmpl->unkA0, tmpl->unkA4,
+            initActorGun(ctx->actor, tmpl->unk98, tmpl->unk9C, tmpl->unkA0, tmpl->unkA4,
                                     fireWdTurretTwinShot, 0, gTurretTypeParams[ctx->type].shotSpeed, 15.0f, 0);
             break;
         case 1:
-            initActorGun((u8 *)ctx->actor, tmpl->unk98, tmpl->unk9C, tmpl->unkA0, tmpl->unkA4,
+            initActorGun(ctx->actor, tmpl->unk98, tmpl->unk9C, tmpl->unkA0, tmpl->unkA4,
                                     fireWdTurretAlternatingShot, 0, gTurretTypeParams[ctx->type].shotSpeed,
                                     15.0f, 0);
             break;
         case 2:
-            initActorGun((u8 *)ctx->actor, tmpl->unk98, tmpl->unk9C, tmpl->unkA0, tmpl->unkA4,
+            initActorGun(ctx->actor, tmpl->unk98, tmpl->unk9C, tmpl->unkA0, tmpl->unkA4,
                                     fireWdTurretTwinShotType2, 0, gTurretTypeParams[ctx->type].shotSpeed, 15.0f, 0);
             break;
         case 3:
-            initActorGun((u8 *)ctx->actor, tmpl->unk98, tmpl->unk9C, tmpl->unkA0, tmpl->unkA4,
+            initActorGun(ctx->actor, tmpl->unk98, tmpl->unk9C, tmpl->unkA0, tmpl->unkA4,
                                     fireWdTurretTripleMuzzleShot, 0, gTurretTypeParams[ctx->type].shotSpeed,
                                     15.0f, 0);
             break;
         case 4:
-            initActorGun((u8 *)ctx->actor, tmpl->unk98, tmpl->unk9C, tmpl->unkA0, tmpl->unkA4,
+            initActorGun(ctx->actor, tmpl->unk98, tmpl->unk9C, tmpl->unkA0, tmpl->unkA4,
                                     fireWdTurretGuidedShot, 0, gTurretTypeParams[ctx->type].shotSpeed,
                                     50.0f, 0);
             ctx->shotsLeft = (gMissionDifficulty + (s32 *)tmpl)[0xA8 / 4];
             break;
     }
-    setObjectDetailLevel((struct UnkNpcDetail *)ctx->actor, 1);
+    setObjectDetailLevel(ctx->actor, 1);
 }
 
 INCLUDE_RODATA("asm/nonmatchings/main/textured_effect_npcs", gTurretMuzzleAttachPoint);
@@ -1709,7 +1703,7 @@ s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
         }
         ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
         ctx->outOfRange = 0;
-        createAndInitObject((struct UnkPooledObject **)&ctx->obj, 0, self, (void *)initWorldDevastatorActor, NULL);
+        createAndInitObject((struct ActorObject **)&ctx->obj, 0, self, (void *)initWorldDevastatorActor, NULL);
         spawnWorldDevastatorTurrets((void *)ctx);
         spawnWorldDevastatorVortices((void *)ctx, NULL);
         {
@@ -2041,7 +2035,6 @@ struct AvMsg_7CEA0 {
     u8 type;
 };
 
-struct UnkNpcHealth;
 
 #define AV_JOINT_HEAD_7CEA0(k) \
     m = obj->meshNodes[k]; \
@@ -2134,7 +2127,7 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             obj->yaw = 0.0f;
             obj->pitch = 0.0f;
             obj->radius = *(f32 *)(*(u8 **)obj->mesh + 0x44) * obj->scale;
-            createAndInitObject((struct UnkPooledObject **)&obj->obj, 0, (struct NpcContext *)self, initWdTurretActor, 0);
+            createAndInitObject((struct ActorObject **)&obj->obj, 0, (struct NpcContext *)self, initWdTurretActor, 0);
             obj->link = *(u16 *)(spawn + 0x38);
             {
                 u8 *p = (u8 *)getNpcFrame(*(u16 *)(spawn + 0x38));
@@ -2181,18 +2174,18 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
                 }
                 {
                     s32 hit = 0;
-                    updateActorTargetSelection((struct UnkLosActor *)obj->obj, *(s32 *)(obj->rec + 0x7C), *(s32 *)(obj->rec + 0x80), dt);
+                    updateActorTargetSelection(obj->obj, *(s32 *)(obj->rec + 0x7C), *(s32 *)(obj->rec + 0x80), dt);
                     aimOrientNpcTowardTarget((struct AimCtx_7CEA0 *)obj, dt);
                     if (isPendingChildNpcActive(obj->obj) == 1) {
                         tmp.saved = obj->frame.r;
                         avRotateSaved(obj, &tmp.saved);
-                        if (validateActorTargetLOS((struct UnkLosActor *)obj->obj) == 1) {
+                        if (validateActorTargetLOS(obj->obj) == 1) {
                             hit = 1;
                         }
                         obj->frame.r = tmp.saved;
                     }
                     if (hit == 1) {
-                        tickActorGun((u8 *)obj->obj, dt, 0.0f, 0);
+                        tickActorGun(obj->obj, dt, 0.0f, 0);
                     }
                 }
                 }
@@ -2293,7 +2286,7 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
                         datItemSetObjectiveBooleanCount(*(s32 *)(r + 0x6C), *(s32 *)(r + 0x70), *(s32 *)(r + 0x64), *(s32 *)(r + 0x68), *(s32 *)(r + 0x74), *(s32 *)(obj->rec + 0x78));
                     }
                     clearPendingChildNpc(obj->obj);
-                    setObjectFlagBit4((struct UnkObjectFlags14 *)self);
+                    setObjectFlagBit4((struct NpcContext *)self);
                     tmp.msg.type = 0xF;
                     tmp.msg.id = *(u16 *)(self + 0x16);
                     tmp.msg.zero = 0;
@@ -2444,7 +2437,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
             s->unk78 = linkNpcIntoChain(gNpcCategoryHeads[14], (struct NpcContext *)self);
             s->unk7A = linkNpcIntoChain(gNpcCategoryHeads[6], (struct NpcContext *)self);
             s->radius = s->mesh->unk00->unk44 * s->scale;
-            createAndInitObject((struct UnkPooledObject **)&s->actor, 0, (struct NpcContext *)self, initShieldGeneratorActor, (struct UnkObjectSpawnData *)sp);
+            createAndInitObject((struct ActorObject **)&s->actor, 0, (struct NpcContext *)self, initShieldGeneratorActor, (struct UnkObjectSpawnData *)sp);
             s->parent = sp->parent;
             q = getNpcFrame(sp->parent);
             buildMat34FromFrame(m, q->frame.m, 1.0f);
@@ -2519,7 +2512,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
                     unregisterAndFreeNpcSlot(s->unk78, (struct NpcContext *)self);
                     unregisterAndFreeNpcSlot(s->unk7A, (struct NpcContext *)self);
                     linkNpcIntoChain(gNpcCategoryHeads[10], (struct NpcContext *)self);
-                    setObjectFlagBit4((struct UnkObjectFlags14 *)self);
+                    setObjectFlagBit4((struct NpcContext *)self);
                     ev.type = 0xF;
                     ev.sender = self->index;
                     ev.kind = 1;
@@ -2684,7 +2677,6 @@ void resetVacuumTextureAnimsRegistered(void) {
     gVacuumTextureAnimsRegistered = 0;
 }
 
-struct UnkSpawnNpcObject;
 struct TimedEffectData {
     u8 pad00[0x6C];
     u8 healthData[0xA8 - 0x6C];
@@ -2701,7 +2693,7 @@ struct TimedEffectData {
 struct TimedEffectCtx {
     u8 pad00[0x34];
     struct TimedEffectData *tmpl;
-    struct UnkSpawnNpcObject *actor;
+    struct ActorObject *actor;
     u8 pad3C[0x54 - 0x3C];
     f32 sway;
     f32 swaySpeed;
@@ -2743,7 +2735,7 @@ void initWorldDevastatorActor(struct TimedEffectOwner *self) {
     struct TimedEffectData *p;
     struct TimedEffectData *data;
     s32 health;
-    struct UnkSpawnNpcObject *obj;
+    struct ActorObject *obj;
     u8 *healthData;
     f32 vacuumDot;
 
@@ -2762,7 +2754,7 @@ void initWorldDevastatorActor(struct TimedEffectOwner *self) {
         healthData = p->healthData;
         data = p;
     }
-    health = setNpcHealth((struct UnkNpcHealth *)obj, (s32 *)healthData, (struct UnkNpcHealthStats *)p);
+    health = setNpcHealth(obj, (s32 *)healthData, (struct UnkNpcHealthStats *)p);
     ctx->part0Health = ctx->part1Health = ctx->part2Health = ctx->part3Health = health;
     ctx->partsDead = 0;
     ctx->partsDeadCount = 0;
@@ -2785,23 +2777,18 @@ void initWorldDevastatorActor(struct TimedEffectOwner *self) {
         ctx->vacuumDot = vacuumDot;
         ctx->vacuumRange = (gMissionDifficulty + (f32 *)data)[0xD8 / 4];
         ctx->vacuumPull = (gMissionDifficulty + (f32 *)data)[0xE0 / 4];
-        setObjectDetailLevel((struct UnkNpcDetail *)ctx->actor, ctx->tmpl->detail);
+        setObjectDetailLevel(ctx->actor, ctx->tmpl->detail);
     } else {
         ctx->vacuumDot = vacuumDot;
         ctx->vacuumRange = (gMissionDifficulty + (f32 *)data)[0xD8 / 4];
         ctx->vacuumPull = (gMissionDifficulty + (f32 *)data)[0xE0 / 4];
-        setObjectDetailLevel((struct UnkNpcDetail *)ctx->actor, ctx->tmpl->detail);
+        setObjectDetailLevel(ctx->actor, ctx->tmpl->detail);
     }
 }
 
-struct UnkSpawnNpcObject {
-    u8 pad000[0x1A7];
-    u8 unk1A7;
-};
-
 struct UnkSpawnNpcCtx {
     u8 pad00[0x34];
-    struct UnkSpawnNpcObject *actor;
+    struct ActorObject *actor;
     u8 pad38[0x44];
     s16 state;
 };
@@ -2817,9 +2804,9 @@ void initShieldGeneratorActor(struct NpcContext *self, void *unused1, struct Unk
     u8 *spawnData = (u8 *)spawn;
     struct UnkSpawnNpcCtx *ctx = owner->ctx;
 
-    ctx->actor->unk1A7 = 1;
-    setNpcHealth((struct UnkNpcHealth *)ctx->actor, (s32 *)(spawnData + 0x34), 0);
-    setObjectDetailLevel((struct UnkNpcDetail *)ctx->actor, 1);
+    ctx->actor->status.b.hasSpawnData = 1;
+    setNpcHealth(ctx->actor, (s32 *)(spawnData + 0x34), 0);
+    setObjectDetailLevel(ctx->actor, 1);
     ctx->state = 0;
 }
 
