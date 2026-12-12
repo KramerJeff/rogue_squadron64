@@ -40,3 +40,15 @@ What moved the score (first compile 425):
 Other details: the NPC search is a `static inline` with its own `it` and query locals (their freed slots are
 reused by the type-6 message at `sp+0x468`). The 1/2/steep paths that `goto snap` read `ang` without setting it
 (uninitialised `$f26` in the original too). The `ret = 2` slide path jumps over the terrain clamp with `goto done`.
+
+## Data and bss in C (2026-12-12)
+
+- `.data` (0x30): `D_mission_overlay_8010B4E0[3]` = `{ 0, 1, 0 }`, `craftCollisionNpcCategories`,
+  `craftCollisionProbePointNames[5]` (`"zt"`, `"zb"`, `"zl"`, `"zr"`, `"zf"`), pad `D_mission_overlay_8010B504[3]`
+  (non-zero). The five `INCLUDE_RODATA` attach-point lines are gone; the extern lines for the two tables are gone.
+- Tool limit as in hud_targeting: string pointers show as a `.data` PROBLEM plus "other objects reference it" for the
+  five `strAttachPoint*` names. Checked by hand: same rodata offsets, all 48 bytes match, `deflectCraftFromCollisions` `MATCH`.
+
+## Aliases
+
+None.
