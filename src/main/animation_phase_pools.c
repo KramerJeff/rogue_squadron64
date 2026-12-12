@@ -12,6 +12,10 @@
 #include "main/bss_80130BD0.h"
 #include "main/texture_loader.h"
 
+char *gCutsceneCameraItemName = NULL;
+f32 gIdentityMat4x3[12] = { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
+u32 gZeroVector[3] = { 0, 0, 0 };
+
 /* Same layout as struct TextureDescriptor in main/texture_loader.c. */
 struct AnimTextureDesc {
     u16 id;

@@ -21,3 +21,7 @@ What it took:
 ## Legitimacy fixes
 
 Removed the `#define` rename around `getMaterialTlutSlot`; `attr` in `registerTextureAnimSlot` is `u16`. Object match. Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
+
+## Data and bss in C (2026-12-12)
+
+Owns `9F810.data.s` (0x40): `gCutsceneCameraItemName` (`char *`, NULL; header `main/effect_objects.h`), `gIdentityMat4x3` (`f32[12]`; effect_objects.c declares it `extern u8[]`), `gZeroVector` (`u32[3]` zeros; mission_flow.c declares it `extern u8[]`). OBJECT MATCH.
