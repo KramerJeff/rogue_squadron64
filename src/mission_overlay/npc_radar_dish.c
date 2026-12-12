@@ -32,6 +32,9 @@ typedef struct {
     f32 v[3];
 } RadarVec3;
 
+RadarVec3 gRadarDishForwardAxis = { 0.0f, 0.0f, -1.0f };
+u32 D_mission_overlay_8010A95C = 0x8FC30088;
+
 /* A vector in a 16-byte stack slot. */
 typedef union {
     RadarVec3 s;
@@ -77,8 +80,6 @@ struct RadarDish {
     s16 outOfRange;                         /* 0xB2 */
     struct GlowNode dat;                     /* 0xB4 */
 };
-
-extern RadarVec3 gRadarDishForwardAxis;
 
 void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
     Mat4x3 frameMtx;
