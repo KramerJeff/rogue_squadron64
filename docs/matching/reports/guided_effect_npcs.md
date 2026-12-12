@@ -89,3 +89,7 @@ spawnTrailNpc / spawnRandomScaleEffectDefault / spawnExplosionSprite, and `npc->
   to `s32`) would remove the local prototype here.
 - `instantiateHobObjectByName` has no header prototype (defined in mesh_objects.c as `struct MeshInstance *(u8 *)`;
   several files declare `u8 *(char *)`). Declared locally here to match the definition.
+
+## Data and bss
+
+Defined `gGuidedEffectLodDistances` (f32[4]). OBJECT MATCH.

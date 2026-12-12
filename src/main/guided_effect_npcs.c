@@ -270,7 +270,7 @@ typedef struct {
     struct UnkAimCone aim;
 } TrailTargetQuery;
 
-extern f32 gGuidedEffectLodDistances[4];
+f32 gGuidedEffectLodDistances[4] = { 2.0f, 0.5f, 0.5f, 0.5f };
 
 static const TrailTargetTypes kTrailTargetTypes = { { 0x1F, 5, 6, 7, 0xFF } };
 
