@@ -151,3 +151,16 @@ tools/compilers/gcc281sn/cc1n64.exe -quiet -O2 -G0 -mips3 -mhard-float -dscl x.c
 `SplVec3` is now `struct { Vec3f v; }`; its uses became `.v` / `.v[0..2]`, including `gWaterCraftForwardAxis` and
 `SPL_POS`. The `(f32 *)actor` argument of `predictTargetLeadPosition` is now `actor->frame.m[0]`.
 Region warnings 14 -> 0. The file stays `OBJECT MATCH`.
+
+## Data and bss
+
+Converted 2026-12-12: the batch D draft was applied by the wave orchestrator after the check_func fix for `.rodata`
+names. The structs `CraftCueDef`, `CraftAnchorDef`, `CraftPathDef`, `SplVec3` moved to the top, then the definitions
+in address order with the five turret node strings (`gun_1`, `gun_2`, `rohr_trn`, `brrl_trn`, `top_trn`) as literals;
+their `INCLUDE_RODATA` lines are gone. check_func: OBJECT MATCH.
+
+## Aliases
+
+- `gWaterCraftGun2ShotParams` is `gWaterCraftGunShotParams[0].shotScale[1]` (+0xC); its `range` read at float index
+  `kind*8+4` is `gWaterCraftGunShotParams[kind].range[1]`.
+- `D_mission_overlay_8010B050` is `gWaterCraftTurretDefs[1]`.
