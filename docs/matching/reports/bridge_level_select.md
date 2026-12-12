@@ -156,3 +156,7 @@ conversion is implementation-defined and assumes 32-bit pointers (commented in t
 deleted and those uses are `gBridgeScenes[0..3].mesh` (bridge render-list setup, the two mesh releases). GCC
 `-Warray-bounds` for this file: 3 -> 0. Every function still MATCHes with unchanged relocations; `OBJECT MATCH`.
 Nothing outside the file needed.
+
+## Data and bss
+
+All bss defined in address order. Filler: D_menu_overlay_800CDFB8 u8[8] (an 8-byte gap). modern-asn64 now aligns `bridgeSelectResult` to 4 itself, so the earlier `D_menu_overlay_800CDAC9[3]` filler is gone. bridgeShipBlueprintTextureIds is u16[16] to fill its 0x20 bytes. OBJECT MATCH.

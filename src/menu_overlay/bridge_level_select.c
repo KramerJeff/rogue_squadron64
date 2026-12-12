@@ -42,13 +42,6 @@
 #include "main/dat_file_loading.h"
 #include "main/bss_80136FD0.h"
 
-// Interim BSS externs
-extern u8 bridgeCameraSetup[0x5C]; // This is really a struct of some kind, until I actually need its internal for match I'm going to leave it as an array
-extern struct ui_element bridgeShipBlueprints[9];
-extern u16 bridgeShipBlueprintTextureIds[9]; // the loop in bridgeLoadShipBlueprints fills 9 entries (symbol is 0x20 bytes)
-extern struct xy_offset bridgeShipBlueprintBasePositions[9];
-extern struct UiLookupTable *bridgeUiList;
-extern struct bridge_mini_hob bridgeBlueLightHobs[7];
 
 struct rgba bridgeYellowColor = {
     0xE1, 0xAF, 0x00, 0xFF
@@ -93,24 +86,6 @@ u32 data_pad_115E00 = 0x27C30020;
 // Local externs / prototypes for functions decompiled below
 u32 getControllerNewButtonsPressed(u8);
 void playExitSoundAndToggleScreenMeshes(void);
-extern u8 bridgeBriefingTextShown;
-extern u8 bridgeBriefingTextClosing;
-extern u8 bridgeBackRequested;
-extern s8 bridgeHologramFadeDir;
-extern u8 bridgeCraftViewActive;
-extern u8 bridgeControllerIndex;
-extern s32 bridgeSelectResult;
-extern f32 bridgeHologramBrightness;
-extern void *bridgePromptText;
-extern void *bridgeBriefingText;
-extern f32 bridgeLevelArrowsFadeRate;
-extern f32 bridgeRotationVelocityMultiplier;
-extern u8 bridgeMenuState;
-extern u8 bridgeTransitionState;
-extern u8 bridgeMenuDesiredLevel;
-extern u8 bridgeBriefingVoiceStarted;
-extern f32 bridgeVoiceDelayTimer;
-extern void *bridgeBriefingVoiceLine;
 struct MeshListNode {
     struct MeshListNode *next;
     struct MeshListNode *prev;
@@ -129,11 +104,6 @@ struct BridgeRenderCtx {
 
 #define gBridgeRenderCtx (*(struct BridgeRenderCtx *) bridgeCameraSetup)
 
-extern f32 bridgeTextAlpha;
-extern f32 bridgeAnimClock;
-extern void *bridgeLevelNameText;
-extern f32 bridgeLevelArrowsAlpha;
-extern u8 bridgeMenuPreviousLevel;
 void handleLevelSelectInput(void);
 void updateBridgeHologram(f32);
 void updateBridgeBlueLightHobs(void);
@@ -192,24 +162,75 @@ struct BridgeRenderCtxFull {
     Mat4x3 mtx;                 /* 0x2C */
 }; // size = 0x5C
 
-extern struct BridgeLight bridgeLights[4];
 extern u8 gGameSettingsSpeechVolume;
 extern OSId gMainLoopWorkerId;
-extern s32 bridgeMusicHandle;
-extern s32 bridgeInitSfxHandle;
-extern void *bridgeDatFilePointer;
-extern u8 bridgeMenuDisplayLevel;
-extern struct TextureContext *bridgeLevelImageText;
-extern struct ui_element *bridgeLevelImage;
-extern struct ui_element *bridgeLevelImageGhost;
-extern struct ui_element bridgeLevelImageGhostElem;
-extern u32 bridgeUnlockedLevelMask;
-extern f32 bridgeGlowClock;
 char *extractTextBeforeFmtChar(char *);
 
 #define gBridgeRenderCtxFull (*(struct BridgeRenderCtxFull *) bridgeCameraSetup)
-extern struct BridgeSceneEntry bridgeSceneObjects[4];
 #define gBridgeScenes bridgeSceneObjects
+
+char bridgeLevelImageName[0x28];
+u8 bridgeIntroPending;
+u8 bridgeLevelConfirmed;
+u8 bridgeSkipLevelImageLoad;
+u8 bridgeBriefingTextShown;
+u8 bridgeBriefingTextClosing;
+u8 bridgeBriefingReopenRequest;
+u8 bridgeBackRequested;
+u8 bridgeBriefingVoiceStarted;
+s8 bridgeHologramFadeDir;
+u8 bridgeMenuDesiredLevel;
+u8 bridgeMenuDisplayLevel;
+u8 bridgeMenuPreviousLevel;
+u8 bridgeMenuState;
+u8 bridgeTransitionState;
+u8 D_menu_overlay_800CDAC6;
+u8 bridgeCraftViewActive;
+u8 bridgeControllerIndex;
+s32 bridgeSelectResult;
+u32 bridgeUnlockedLevelMask;
+f32 bridgeCameraY;
+f32 bridgeCameraZ;
+f32 bridgeCameraPitch;
+f32 bridgeRotationAngle;
+f32 bridgeLight3PosY;
+f32 bridgeStateTimer;
+f32 bridgeCameraBobAmount;
+f32 bridgeHologramVisibility;
+f32 D_menu_overlay_800CDAF4;
+f32 bridgeDisplayFlickerTimer;
+f32 bridgeTextAlpha;
+f32 bridgeTransitionProgress;
+f32 bridgeHologramBrightness;
+f32 bridgeLevelImageFade;
+f32 bridgeVoiceDelayTimer;
+f32 bridgeRotationVelocityMultiplier;
+f32 bridgeAnimClock;
+f32 bridgeGlowClock;
+struct BridgeLight bridgeLights[4];
+u8 bridgeCameraSetup[0x5C];
+struct UiLookupTable *bridgeUiList;
+s32 bridgeMusicHandle;
+s32 bridgeInitSfxHandle;
+void *bridgeDatFilePointer;
+s32 D_menu_overlay_800CDCEC;
+struct BridgeSceneEntry bridgeSceneObjects[4];
+struct TextureContext *bridgeLevelImageText;
+struct ui_element *bridgeLevelImage;
+struct ui_element *bridgeLevelImageGhost;
+s32 D_menu_overlay_800CDD7C;
+struct ui_element bridgeLevelImageGhostElem;
+struct ui_element bridgeShipBlueprints[9];
+u16 bridgeShipBlueprintTextureIds[16];
+struct xy_offset bridgeShipBlueprintBasePositions[9];
+void *bridgeLevelNameText;
+void *bridgePromptText;
+void *bridgeBriefingText;
+void *bridgeBriefingVoiceLine;
+u8 D_menu_overlay_800CDFB8[8];
+struct bridge_mini_hob bridgeBlueLightHobs[7];
+f32 bridgeLevelArrowsAlpha;
+f32 bridgeLevelArrowsFadeRate;
 
 void initLevelSelectScreen(s32 controllerIndex, s32 startLevelMask, s32 unlockedLevelMask) {
     char buf[0x28];
@@ -430,24 +451,6 @@ s32 tickLevelSelectScreen(void) {
     return 0xFFFFFF;
 }
 
-extern char bridgeLevelImageName[];
-extern u8 bridgeIntroPending;
-extern u8 bridgeLevelConfirmed;
-extern u8 bridgeSkipLevelImageLoad;
-extern u8 bridgeBriefingReopenRequest;
-extern u8 D_menu_overlay_800CDAC6;
-extern f32 bridgeCameraY;
-extern f32 bridgeCameraZ;
-extern f32 bridgeCameraPitch;
-extern f32 bridgeLight3PosY;
-extern f32 bridgeStateTimer;
-extern f32 bridgeCameraBobAmount;
-extern f32 bridgeHologramVisibility;
-extern f32 D_menu_overlay_800CDAF4;
-extern f32 bridgeTransitionProgress;
-extern f32 bridgeLevelImageFade;
-extern f32 bridgeDisplayFlickerTimer;
-extern f32 bridgeRotationAngle;
 f32 sinf(f32);
 
 void handleLevelSelectInput(void) {
@@ -677,9 +680,6 @@ void handleLevelSelectInput(void) {
 }
 
 f32 sinf(f32);
-extern f32 bridgeHologramVisibility;
-extern f32 bridgeGlowClock;
-extern f32 bridgeRotationAngle;
 
 #define HOB_LIST_PUSH(hob)                                                                    \
     do {                                                                                      \
@@ -1213,7 +1213,6 @@ void initLevelArrowsAndMedals(void) {
     }
 }
 
-extern u32 bridgeUnlockedLevelMask;
 
 /* Expanded twice. Matching artifacts: block-scoped locals per copy, and a statement expression for the second pulse. */
 #define SLOT_CHANNEL_BLOCK(GET, K0, K1, K2, IDX)                                                         \
@@ -1278,7 +1277,6 @@ void shutdownLevelSelectScreen(void) {
     finalizeCurrentSpeechBuffer();
 }
 
-extern void *bridgeBriefingVoiceLine;
 
 void tickBriefingVoiceLine(f32 dt) {
     if (bridgeBriefingVoiceLine != NULL) {
@@ -1288,8 +1286,6 @@ void tickBriefingVoiceLine(f32 dt) {
     }
 }
 
-extern s32 bridgeMusicHandle;
-extern void *bridgeBriefingVoiceLine;
 s32 requestViFlagsClear(s32);
 
 void playExitSoundAndToggleScreenMeshes(void) {
