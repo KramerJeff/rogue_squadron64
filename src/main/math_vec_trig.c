@@ -23,7 +23,7 @@ f32 asinfApprox(f32 y) {
     f32 t5;
     f32 t7;
     f32 p;
-    f32 x;
+    f32 x UB_INIT(0);
     f32 z;
     s32 a;
     s32 b;
@@ -150,7 +150,7 @@ typedef struct { s16 i[4][4]; u16 f[4][4]; } FmMtx;
 void floatMatrixToFixed(FmMtx *m, f32 *mf) {
     s32 i, j, e;
     f32 *src;
-    FmMtx *p;
+    FmMtx *p UB_INIT(0);
     f32 *row;
     src = mf;
     for (i = 0; i < 3; i++) {

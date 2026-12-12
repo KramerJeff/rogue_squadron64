@@ -52,8 +52,8 @@ s32 downscaleImageHalfResBoxFilter(HalfImg *img) {
     s32 w = uw >> 16;
     s32 uh = img->h << 16;
     s32 h = uh >> 16;
-    s32 w2;
-    s32 h2;
+    s32 w2 UB_INIT(0);
+    s32 h2 UB_INIT(0);
     s32 ystep;
     s32 x;
     s32 y;

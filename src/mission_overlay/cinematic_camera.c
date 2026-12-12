@@ -288,7 +288,7 @@ s32 countTowCableLaps(f32 *speederPos, u8 *wrapState, f32 *legPoints, f32 maxDis
     f32 nearestDist = 1000.0f;
     f32 len;
     u8 i;
-    u8 nearest; /* original game bug, kept to match: unset if all four points are 1000 or more away */
+    u8 nearest UB_INIT(0); /* original game bug, kept to match: unset if all four points are 1000 or more away */
 
     for (i = 0; i < 4; i++) {
         d[0] = legPoints[i * 12] - speederPos[0];

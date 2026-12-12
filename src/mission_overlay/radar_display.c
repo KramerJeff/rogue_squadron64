@@ -528,7 +528,7 @@ void findClosestRadarContactAndSetSweep(struct Radar *radar, f32 *craft, f32 *un
     f32 d[3];
     s32 i;
     s32 bestIdx;
-    f32 bestDist;
+    f32 bestDist UB_INIT(0);
     f32 dist;
     struct UnkRegisteredObject *marker;
     s32 visible;

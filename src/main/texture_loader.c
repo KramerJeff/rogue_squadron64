@@ -207,7 +207,7 @@ void freeTextureDataSlot(u16 slot) {
  * is 0-5 (docs/image_files), all listed; its output (1-6 plus flag bits) is the format decoder's only input.
  */
 u16 textureFormatToImageType(u16 format) {
-    u32 ret;
+    u32 ret UB_INIT(0);
     switch (format & 0x3F) {
         case 1:
             ret = 0;
@@ -262,7 +262,7 @@ u16 textureFormatToImageType(u16 format) {
 }
 
 u16 imageTypeToTextureFormat(u16 format) {
-    u32 ret;
+    u32 ret UB_INIT(0);
     switch (format & 0xF) {
         case 4:
             ret = 5;
@@ -335,7 +335,7 @@ u8 *parseImageFile(u8 *dst, u16 fmt, u16 w, u16 h, u8 levels, u8 *pixels, void *
     s32 alpha;
     u8 key;
     u16 key16;
-    u16 px;
+    u16 px UB_INIT(0);
     u8 k0, k1, k2;
 
     switch (fmt & 0xF) {

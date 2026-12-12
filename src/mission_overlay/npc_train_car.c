@@ -394,7 +394,7 @@ s32 fireTrainDefenseTwinGuns(struct NpcContext *self, s32 point UNUSED, s32 mode
     Mat4x3 extra;
     AttVec3 saved;
     f32 progress0;
-    f32 progress1;
+    f32 progress1 UB_INIT(0);
     f32 weight;
     u8 ok;
 

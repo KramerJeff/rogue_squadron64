@@ -235,17 +235,17 @@ u16 findNearestTargetableNpcInRange(f32 *pos, u16 current, struct HudVec3 *out, 
                                     f32 dt) {
     struct HudVec3 dir;
     struct HudVec3 npcPos;
-    struct HudVec3 curPos;
-    struct HudVec3 bestPos;
+    struct HudVec3 curPos UB_INIT({0});
+    struct HudVec3 bestPos UB_INIT({0});
     struct findActiveNpcInSlotChain_arg1 iter;
-    u8 bestGroup;
+    u8 bestGroup UB_INIT(0);
     u16 bestIdx;
     u8 foundCurrent;
     s32 categoryIdx;
     u16 npcIdx;
-    u8 curGroup;
+    u8 curGroup UB_INIT(0);
     f32 dist;
-    f32 bestDist;
+    f32 bestDist UB_INIT(0);
     struct NpcContext *ctx;
 
     bestIdx = 0xFFFF;
@@ -820,7 +820,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
     f32 focal;
     f32 markerScaleX;
     f32 markerScaleY;
-    f32 *camMtx;
+    f32 *camMtx UB_INIT(0);
     u32 i;
     u8 seeker;
     u8 bomb;

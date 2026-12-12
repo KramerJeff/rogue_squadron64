@@ -536,7 +536,7 @@ void mainEventQueueWorker(OSId *workerId) {
     s32 handle;
     u8 loadResult;
     s32 i;
-    s32 ret;
+    s32 ret UB_INIT(0);
     u8 busy;
     struct AssetRequest *ev;
     struct ServiceMessage *msg;

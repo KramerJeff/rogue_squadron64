@@ -424,7 +424,13 @@ These do not affect the SN compiler that builds the ROM.
     padding bytes (same symbol, size and bytes), the K&R definition of `renderLitTexturedMeshFaces` became a
     prototype one (no promoted parameter types, so no change), and the always-false mask compare got a `(u16)` cast
     (a local instead changes the code). 59 -> 54. Self-initialising a local (`u32 ret = ret;`) keeps the match but
-    clang still warns. Before that: 53 maybe-uninitialized locals (an initializer adds code in every case tried; some are
+    clang still warns. **Then 54 -> 0** (2026-12-12): `include/common.h` defines `UB_INIT(value)`, empty unless
+    `AVOID_UB` is defined, and `tools/audit/audit.py` preprocesses with `-DAVOID_UB`. Each of the 53 maybe-unset
+    locals has `UB_INIT(0)` (`UB_INIT({0})` for the three structs), and the `menu_screens.c` call that passes game
+    text as the `sprintf` format uses `"%s"` under `#ifdef AVOID_UB`. The matching build is unchanged; the audit,
+    and any port, see the defined version. Note that the clang analyzer (`audit.py analyze`) now also reads the
+    `AVOID_UB` version, so the original-game unset reads in section 4 no longer show up there. Before that: 53
+    maybe-uninitialized locals (an initializer adds code in every case tried; some are
     original-game bugs from section 4), two K&R definitions kept to match in `display_list_builder.c`, two format
     strings with an embedded NUL and one runtime format (`menu_screens.c` `sprintf(buf, text)`), all ROM data, and
     one always-false mask compare the original also has (`grid_cell_cache.c`).

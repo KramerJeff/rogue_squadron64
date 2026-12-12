@@ -443,7 +443,7 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
     f32 effectScaleB;
     f32 groundEffectHeight;
     f32 heightAboveGround;
-    f32 depth;
+    f32 depth UB_INIT(0);
     f32 ceilingAltitude;
     f32 floorAltitude;
     f32 lim;
@@ -1928,7 +1928,7 @@ s32 damagePlayerCraft(struct inner_player_struct *, f32);
 void handlePlayerCraftHit(struct inner_player_struct *craft, void *msg) {
     struct UnkSpatialSoundArg *hit = msg;
     f32 *hitSource;
-    f32 scale;
+    f32 scale UB_INIT(0);
     Vec3f away;
     struct UnkSlotEvent event;
     Vec3f sparkPos;

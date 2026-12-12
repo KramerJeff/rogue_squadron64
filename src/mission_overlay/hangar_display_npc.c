@@ -106,8 +106,8 @@ extern struct rgba gCockpitLightRed;
 void tickCockpitLights(struct CockpitLightState *state, u8 vehicleId, f32 dt) {
     u8 i;
     f32 phaseFraction;
-    u8 alpha;
-    struct rgba *color;
+    u8 alpha UB_INIT(0);
+    struct rgba *color UB_INIT(0);
 
     if (craftCockpitLightLists[vehicleId] != NULL && state->count != 0) {
         i = 0;

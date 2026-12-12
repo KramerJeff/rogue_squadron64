@@ -113,8 +113,8 @@ extern u32 gGameSettingsNabooStarfighterCheatHash;
 void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     char path[0x50];
     struct HobFile *hob;
-    struct HobFile *orig;
-    char *slash;
+    struct HobFile *orig UB_INIT(0);
+    char *slash UB_INIT(0);
     u16 *remap;
     s32 i;
     s32 variant;
@@ -775,7 +775,7 @@ extern u8 gCinematicActive;
 s32 submitMeshInstanceIfVisible(struct UnkRenderCtx *ctx, struct MeshInstance *inst, Vec3f pos, f32 radius) {
     struct object_entry *e;
     struct meshdef0_inner *head;
-    f32 dist;
+    f32 dist UB_INIT(0);
     f32 *lods;
     s32 lod;
 
@@ -1000,7 +1000,7 @@ s32 computeNamedAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 id
     f32 *src;
     f32 *mtx;
     f32 *in;
-    s32 i;
+    s32 i UB_INIT(0);
     s32 count;
 
     node = (struct UnkHmtTexNode *)inst->object_entry->offs.hdr.namedEntryTables[2];

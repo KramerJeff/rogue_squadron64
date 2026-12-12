@@ -2090,7 +2090,7 @@ extern char gMenuSaveSlotPendingImages[];
 extern s8 gSelectedSaveSlot;
 
 void updateSaveSlotImages(u8 slotIndex, char *imageName, f32 dt) {
-    u8 replyId;
+    u8 replyId UB_INIT(0);
     u8 i;
     s32 j;
     s32 k;
@@ -5237,7 +5237,11 @@ u8 postLevelStatScreen(struct mission_stats *stats, u8 level, u8 failed) {
     if (newBest == 1) {
         sprintf(buf2, getGameOrFrontText(0xD4), getGameOrFrontText(gMissionState.medalPerLevel[level] + 0x57));
     } else {
+#ifdef AVOID_UB
+        sprintf(buf2, "%s", getGameOrFrontText(0xD5));
+#else
         sprintf(buf2, getGameOrFrontText(0xD5));
+#endif
     }
     sprintf(buf, (rank != oldRank) ? getGameOrFrontText(0xD6) : getGameOrFrontText(0xD7), buf2);
     setFontText(8, buf, 0xC, -0x100, 0x50);

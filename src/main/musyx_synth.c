@@ -1536,7 +1536,7 @@ s32 do_voice_portamento(u8 key, u8 midi, u8 midiSet) {
     s32 handle = -1;
     u32 i;
     struct UnkVoicePoolEntry *voice;
-    s32 prev;
+    s32 prev UB_INIT(0);
     u32 pitch;
     s32 oldKey;
     u32 flags;
@@ -1691,7 +1691,7 @@ s32 StartLayer(u32 layerKey, u16 allocId, u8 inKey, u8 inVol, u8 inPan, u8 midi,
     struct UnkKeymapEntry *entry;
     s32 i;
     u32 handle = -1;
-    s32 prev;
+    s32 prev UB_INIT(0);
     s32 next;
     s32 voice;
     s32 note;

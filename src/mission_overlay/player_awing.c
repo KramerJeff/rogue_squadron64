@@ -279,7 +279,7 @@ u16 acquireLockOnTarget(LockFrame *frame, LockV3 *outPos, u16 prevTarget, f32 ra
     s32 i;
     u16 idx;
     u16 best;
-    f32 bestScore;
+    f32 bestScore UB_INIT(0);
     f32 minDist;
     f32 dist;
     f32 dot;

@@ -383,7 +383,7 @@ struct GridCellNode *clampGridCellLookup(s32 col, s32 row) {
     s32 cur;
     u16 entry;
     struct GridCellNode *head;
-    struct GridCellNode *cell;
+    struct GridCellNode *cell UB_INIT(0);
 
     if (col < 0) {
         /* needed to match: the do-while (0) makes flow weight the references inside it as loop

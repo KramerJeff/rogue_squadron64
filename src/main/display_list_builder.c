@@ -1980,7 +1980,7 @@ struct SceneMeshNode {
 // K&R definition with four parameters. processSceneNode passes its own ctx as renderCtx (the original leaves ctx in
 // a3 from its own entry, so the explicit argument costs no instruction).
 s32 renderLitTexturedMeshFaces(f32 (*world)[3] UNUSED, f32 (*inv)[3], struct SceneMeshNode *mesh, s32 renderCtx) {
-    u8 mask;
+    u8 mask UB_INIT(0);
     struct DisplayListBuffer *chunk;
     struct SceneLight *l;
     u32 f2;
@@ -1988,11 +1988,11 @@ s32 renderLitTexturedMeshFaces(f32 (*world)[3] UNUSED, f32 (*inv)[3], struct Sce
     u32 i;
     u16 vpos;
     struct TexFace **fp;
-    struct DisplayListBuffer *vb;
-    struct DisplayListBuffer *cb;
+    struct DisplayListBuffer *vb UB_INIT(0);
+    struct DisplayListBuffer *cb UB_INIT(0);
     u16 cpos;
-    u16 ccnt;
-    u8 vcnt;
+    u16 ccnt UB_INIT(0);
+    u8 vcnt UB_INIT(0);
     u8 skipA;
     u8 skipB;
     Gfx *newC;
@@ -2370,7 +2370,7 @@ s32 renderFlatMeshFaceGroup(f32 (*world)[3] UNUSED, f32 (*inv)[3] UNUSED, struct
     u32 flags;
     Gfx *p;
     u16 last;
-    u16 lut;
+    u16 lut UB_INIT(0);
 
     node->frame = gFrameRenderState.renderFrame;
     if (node->flags & 8) {
@@ -2478,7 +2478,7 @@ s32 renderUnlitMeshFaces(s32 world UNUSED, s32 inv UNUSED, struct UnlitMesh *mes
     u32 si;
     Gfx **base;
     u16 last;
-    u16 lut;
+    u16 lut UB_INIT(0);
 
     mesh->frame = gFrameRenderState.renderFrame;
     chunk = mesh->dl;
@@ -3475,12 +3475,12 @@ void drawGlyphGrid(struct SubtitleNode *node, struct CameraSetup *cam) {
     u16 hi;
     u16 mat;
     u16 tex;
-    u32 w;
-    u32 h;
+    u32 w UB_INIT(0);
+    u32 h UB_INIT(0);
     u16 baseX;
     u16 baseY;
     f32 scale;
-    struct GlyphPos *pos;
+    struct GlyphPos *pos UB_INIT(0);
     s16 x; // s16, not s32: no zero-extension of baseX/baseY for loop.c to hoist out of the glyph loops
     s16 y;
 

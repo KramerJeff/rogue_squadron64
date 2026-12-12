@@ -140,7 +140,7 @@ s32 writePakSaveRecord(u32 slot, s32 rec, void *hdr, void *body, s32 size) {
      * This reads an indeterminate value (undefined behaviour in C); the owner accepted it for this function
      * and readPakSaveRecord to match the original game (2026-11-30).
      */
-    s32 result;
+    s32 result UB_INIT(0);
     s32 initResult;
     s32 cbRet;
     struct SaveCopyHeader *buf;
@@ -261,7 +261,7 @@ s32 readPakSaveRecord(u32 slot, s32 rec, void *dest, s32 size) {
      * indeterminate value (undefined behaviour in C); the owner accepted it for this function and
      * writePakSaveRecord to match the original game (2026-11-30).
      */
-    s32 result;
+    s32 result UB_INIT(0);
     u32 fileSize;
     s32 initResult;
     s32 cbRet;
@@ -486,7 +486,7 @@ void setSaveDataCallback(void *callback) {
 }
 
 s32 writeSaveRecord(s32 mode, u32 slot, s32 rec, void *hdr, void *body, s32 size) {
-    s32 result; /* left unset as in the original: only the default of the mode switch returns it
+    s32 result UB_INIT(0); /* left unset as in the original: only the default of the mode switch returns it
                  * unset, and every caller passes mode 1 or 2 */
     struct SaveCopyHeader *buf;
     u8 *bodyDst;
@@ -522,7 +522,7 @@ s32 writeSaveRecord(s32 mode, u32 slot, s32 rec, void *hdr, void *body, s32 size
 }
 
 s32 readSaveRecord(s32 mode, u32 slot, s32 rec, void *dest, s32 size) {
-    s32 result; /* left unset as in the original: only the default of the mode switch returns it
+    s32 result UB_INIT(0); /* left unset as in the original: only the default of the mode switch returns it
                  * unset, and every caller passes mode 1 or 2 */
     struct SaveCopyHeader *buf;
     u8 *body;
