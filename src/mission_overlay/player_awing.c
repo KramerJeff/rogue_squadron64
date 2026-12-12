@@ -34,11 +34,28 @@
 #include "hob.h"
 #include "main/object_collision.h"
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_awing", strAwingGlwb);
+f32 gAwingShotScale[3] = { 1.0f, 1.0f, 2.0f };
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_awing", strAwingGlwa);
+struct CraftAnimEntry gAwingCraftAnimEntries[6] = {
+    { "trl2", 0, 1, { 0, 0 }, 0.5f, 0.4f },
+    { "trl2", 1, 1, { 0, 0 }, 0.5f, 0.4f },
+    { "trl2", 0, 2, { 0, 0 }, 0.4f, 0.25f },
+    { "trl2", 1, 2, { 0, 0 }, 0.4f, 0.25f },
+    { "glwa", 0, 0x31, { 0, 0 }, 4.0f, 0.2f },
+    { "glwb", 0, 0x31, { 0, 0 }, 4.0f, 0.2f },
+};
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_awing", strAwingTrl2);
+struct CraftAnimList gAwingCraftAnimList = { 6, { 0, 0, 0 }, gAwingCraftAnimEntries };
+
+u16 gLockOnTargetCategories[6] = { 0x1F, 5, 6, 7, 0xFFFF, 0 };
+
+f32 gAwingCockpitBlasterOffsets[2][3] = {
+    { -0.35f, -0.1f, -0.75f },
+    { 0.35f, -0.1f, -0.75f },
+};
+
+f32 gAwingUnitNegY[3] = { 0.0f, -1.0f, 0.0f };
+f32 gAwingUnitX[3] = { 1.0f, 0.0f, 0.0f };
 
 
 void playerAwingInit(s32 *state, s32 playerIndex, s32 flags) {
@@ -145,9 +162,6 @@ typedef struct {
     f32 m[4][3];
 } AwingMtx;
 
-extern f32 gAwingCockpitBlasterOffsetZ;
-extern f32 gAwingUnitNegY[];
-extern f32 gAwingUnitX[];
 
 static inline void poseAwingPitchNode(u8 *obj, struct meshdef0 *node, f32 angle) {
     f32 (*mtx)[3] = (f32 (*)[3])(obj + 0x1C);
@@ -267,7 +281,6 @@ typedef struct LockFrame {
     LockV3 dir; /* 0x0C */
     LockV3 up;  /* 0x18 */
 } LockFrame;
-extern u16 gLockOnTargetCategories[];
 
 u16 acquireLockOnTarget(LockFrame *frame, LockV3 *outPos, u16 prevTarget, f32 range, f32 minDot, f32 shotSpeed, u8 hemisphere) {
     LockV3 toTarget;
@@ -361,8 +374,6 @@ typedef struct {
     f32 y;
     f32 z;
 } ImpV3;
-extern f32 gAwingCockpitBlasterOffsets[][3];
-extern f32 gAwingShotScale[3];
 
 void playerAwingFireBlaster(u8 *state, s32 side, ImpV3 *muzzleOut) {
     f32 m[4][3];
@@ -458,13 +469,13 @@ void playerAwingUpdateWeapons(AwingState *state, f32 dt) {
             // acquireLockOnTarget call (a saved register up to transformVec3ByMat34). Two identical arms give the
             // block a label, which stops the skip; the jump pass merges the arms again, so no code is added.
             if (state != NULL) {
-                craftMtx.m[3][0] += p->frame.v.fwd[0] * gAwingCockpitBlasterOffsetZ;
-                craftMtx.m[3][1] += p->frame.v.fwd[1] * gAwingCockpitBlasterOffsetZ;
-                craftMtx.m[3][2] += p->frame.v.fwd[2] * gAwingCockpitBlasterOffsetZ;
+                craftMtx.m[3][0] += p->frame.v.fwd[0] * gAwingCockpitBlasterOffsets[0][2];
+                craftMtx.m[3][1] += p->frame.v.fwd[1] * gAwingCockpitBlasterOffsets[0][2];
+                craftMtx.m[3][2] += p->frame.v.fwd[2] * gAwingCockpitBlasterOffsets[0][2];
             } else {
-                craftMtx.m[3][0] += p->frame.v.fwd[0] * gAwingCockpitBlasterOffsetZ;
-                craftMtx.m[3][1] += p->frame.v.fwd[1] * gAwingCockpitBlasterOffsetZ;
-                craftMtx.m[3][2] += p->frame.v.fwd[2] * gAwingCockpitBlasterOffsetZ;
+                craftMtx.m[3][0] += p->frame.v.fwd[0] * gAwingCockpitBlasterOffsets[0][2];
+                craftMtx.m[3][1] += p->frame.v.fwd[1] * gAwingCockpitBlasterOffsets[0][2];
+                craftMtx.m[3][2] += p->frame.v.fwd[2] * gAwingCockpitBlasterOffsets[0][2];
             }
         }
         mat3x3InverseInto(invMtx.m, craftMtx.m);
@@ -505,7 +516,6 @@ smooth:
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u8 gAwingCraftAnimList[];
 
 void playerAwingInit(s32 *, s32, s32);
 
@@ -539,7 +549,7 @@ s32 playerAwingUpdate(struct NpcContext *self, u16 msg, u32 *arg) {
         loadPlayerStartPosition(p, NULL);
         playerAwingInit(state, (s32)*spawnArgs, hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot(p, 0, gAwingCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, &gAwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.125f, 0.125f, 0);

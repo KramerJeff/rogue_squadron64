@@ -93,3 +93,12 @@ rom:0xB80C4 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
   constants in fs0-fs5 and load them all up front in the target's order; the literals 20/60/5/50/0.4 stay at their
   stores. The `gPlayers + 0x4` relocation pair already matches in the current split. File is `OBJECT MATCH`; every
   function but the `fake_func` padding is now C.
+
+## Data and bss
+
+Defined: gAwingShotScale, gAwingCraftAnimEntries[6], gAwingCraftAnimList, gLockOnTargetCategories u16[6], gAwingCockpitBlasterOffsets f32[2][3], gAwingUnitNegY, gAwingUnitX. Local CraftAnimEntry/CraftAnimList structs. 
+
+### Aliases
+- gAwingCockpitBlasterOffsetZ = gAwingCockpitBlasterOffsets[0][2] (offset 8; uses rewritten, still matches).
+
+INCLUDE_RODATA removed: strAwingGlwb, Glwa, Trl2. Strings in the craft anim table are literals now; their INCLUDE_RODATA lines are gone. check_func.py prints a .data first-difference PROBLEM and 'symbol str...: other objects reference it' because the target relocation names the string symbol while ours names .rodata+offset (tool gap, not a code difference). Checked by hand: rodata size and bytes match, and every string reloc offset equals the original symbol's offset in build/ref.
