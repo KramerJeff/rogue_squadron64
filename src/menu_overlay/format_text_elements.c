@@ -21,19 +21,10 @@
 #include "menu_overlay/format_text_elements.h"
 #include "menu_overlay/jfif_handling.h"
 
-/*
-BSS, for when matching it is possible
 char gAlphaAssetNameBuf[0x40];
-nonmatching gGrad1TextureId, 0x2
-nonmatching gGrad2TextureId, 0x2
-nonmatching gScreenFadeRate, 0xC
-*/
-
-// Interim BSS externs
-extern char gAlphaAssetNameBuf[0x40];
-extern u16 gGrad1TextureId;
-extern u16 gGrad2TextureId;
-extern f32 gScreenFadeRate;
+u16 gGrad1TextureId;
+u16 gGrad2TextureId;
+f32 gScreenFadeRate;
 
 u8  gTextureContextCount = 0;
 u32 gBackdropRequestNextToken = 0x00000001;

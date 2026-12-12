@@ -53,3 +53,7 @@ loadNamedTextureDescriptor (361).
 - `offs = a; offs += b; offs *= c; offs >>= 1;` kept a single pseudo (in-place mflo/srl), where `offs = (offs*c)>>1` did not.
 - Reusing `s32 fmt` with `(u16)fmt == 2` reproduced the target's late `andi 0xffff`.
 - Ordering the stores to the stack params struct (format, unkC, flags) fixed the register choice at the top of openBackdropDecode.
+
+## Data and bss
+
+bss defined in C: gAlphaAssetNameBuf, gGrad1TextureId, gGrad2TextureId, gScreenFadeRate. No aliases. OBJECT MATCH.
