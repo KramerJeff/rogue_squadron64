@@ -254,3 +254,9 @@ Copying a parameter into a working local after the first call is the natural C s
   match: a `for` loop, swapped compare, `while (1)` with `break`, a goto loop, a do-while with a guard (score 11).
 - The trailing padding word 0x19C00016 is now a C array, `const u32 rodata_padding_font_and_player_anim[]`, in
   place of the `__asm__` block (unique name: `rodata_junk` already exists as a global in vec3_matrix_utils.c).
+
+## Data and bss
+
+Defined `fontIconTextureNames`, `fontIconAdvances`, `fontIconOffsets`, 12 font descriptors as `struct Font D_main_8009EDE0/EEE4/F020/F124/F260/F364/F4D0/F608/F740/F878/F9B0/FB0C` (positional initialisers), the glyph-width tables `D_main_8009EDA8/EFE8/F228/F468/F5D4/F70C/F844/F97C/FAB4` as `u8[]`, and `gFonts` (`&D_main_...`). Deleted the `INCLUDE_RODATA` lines for strR..strCreditsChars (the font strings are now literals in the tables); the three glyph-template lines stay (used by functions). The extern lines for the three `fontIcon*` symbols were removed.
+
+Difference left in check_func: three table words (`+0x500`, `+0x604`, `+0x9E0`) point at `"normal11"` (0x8003B4D0, twice) and at a font name inside `strSubtitleChars` (0x8003B5C8). splat has no symbol there (they sit inside `strNormal10Chars`/`strSubtitleChars`), so the target word is an absolute number with no relocation, while ours is a relocation to `.rodata+0xC0` / `.rodata+0x1B8`. A scratch copy of check_func that accepts `0x8003B410 + rodata offset` for such words reported no other difference and no PROBLEM line (rodata size matches). Fix for the orchestrator: add `strNormal11 = 0x8003B4D0;` and a symbol at `0x8003B5C8` to symbol_files and re-split (or accept at the flip, the link places both strings at the same addresses).
