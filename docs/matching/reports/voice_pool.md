@@ -110,3 +110,13 @@ clamps and adds through `avail`. Without the final `queued = avail; return queue
 ## Data and bss
 
 Defined `speechSampleOffsetsAllocated`, `gSpeechActive` and the pad bytes at `junk_800A5122` as seven u16 globals (`junk_800A5122`, `D_main_800A5124..512E`): a u8[14] or a struct of it was aligned to 4 and moved the symbol. OBJECT MATCH.
+
+## Data and bss
+
+Defined (80153420 0x0-0x1270): one `struct SpeechStream gSpeechStreams[1]` of 0x1228 bytes holding everything the old views named (framesLeft at +0x11A0, slotState +0x1200, vol/pan/span/prio, sampleRate, streamId, pcmBuffer, pcmBufferSamples, stopCountdown, fxVol, samplesPlayed +0x121C, duration +0x1220, handle +0x1224), then `gSpeechNextHandle`, `gSpeechMutexQueue`, `gSpeechMutexMsg[1]`, `gSpeechServiceStartTime`, `numSpeechSamples`, `gSpeechPcmBuffer`, `gSpeechServiceTime`, `speechSampleOffsets`, `gSpeechServiceEndTime`, `speechFile`. `struct SpeechSlot` and all view structs are gone. `stopCountdown` is no longer volatile: a volatile field changes `serviceVoicePoolFrame` (the target reads it through a hoisted pointer); the old volatile view was used only for one store in `stopVoiceSlotSynced`.
+
+## Aliases
+
+- `gSpeechSlots` = `gSpeechStreams[0].slotState`; `gSpeechSlotVol`/`Pan`/`Span`/`Prio`/`SampleRate`/`StreamId`/`PcmBuffer`/`PcmBufferSamples`/`StopCountdown`/`FxVol`/`SamplesPlayed`/`Duration`/`Handle` = the same-named fields of `gSpeechStreams[0]`; `gSpeechStreamFramesLeft` = `gSpeechStreams[0].framesLeft`
+
+check_func: OBJECT MATCH.
