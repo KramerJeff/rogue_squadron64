@@ -573,6 +573,10 @@ def resolve_reference_aliases(ref, cand, src):
     if pieces:
         masked, targets = ref["text"]
         ref["text"] = (masked, [apply_aliases(t, pieces) for t in targets])
+        defined = {s["name"] for s in cand["elf"].symbols if s["shndx"] != 0 and s["name"]}
+        undefined_labels = {n: p for n, p in pieces.items() if n not in defined}
+        masked, targets = cand["text"]
+        cand["text"] = (masked, [apply_aliases(t, undefined_labels) for t in targets])
 
 
 def check(src, obj, names, show_all_diffs, quiet=False):

@@ -161,6 +161,26 @@ class DataCheckTest(unittest.TestCase):
         cf.resolve_reference_aliases(ref, cand, SRC)
         self.assertGreater(self.score(ref, cand), 0)
 
+    WIDE_FOO = "\t.bss\n\t.globl gFoo\ngFoo:\n\t.space 0x20\n\t.size gFoo, 0x20\n"
+
+    def test_candidate_undefined_piece_label_resolves(self):
+        ref, cand = self.alias_pair(self.LOAD_TAIL + self.WIDE_FOO)
+        self.assertEqual(self.score(ref, cand), 0)
+        self.assertEqual(cf.compare_symbols(ref, cand, SRC), [])
+
+    def test_candidate_undefined_name_not_in_piece_differs(self):
+        ref, cand = self.alias_pair("\t.text\n\tlui $2, %hi(gOther)\n\tlw $2, %lo(gOther)($2)\n" + self.WIDE_FOO)
+        self.assertGreater(self.score(ref, cand), 0)
+
+    def test_candidate_undefined_piece_label_at_other_offset_differs(self):
+        self.assemble("build/ref/src/main/f.o", "\t.text\n\tlui $2, %hi(gFoo+4)\n\tlw $2, %lo(gFoo+4)($2)\n")
+        self.assemble("build/ref/asm/data/main/f.bss.o", self.PIECE)
+        self.write_owners("asm/data/main/f.bss.o 0x0 0x20 " + SRC + "\n")
+        ref = cf.load(os.path.join(self.ref_dir, "src/main/f.o"), with_dis=False)
+        cand = cf.load(self.assemble("cand/f.o", self.LOAD_TAIL + self.WIDE_FOO), with_dis=False)
+        cf.resolve_reference_aliases(ref, cand, SRC)
+        self.assertGreater(self.score(ref, cand), 0)
+
     STR_REF = "\t.text\n\tnop\n\t.section .rodata\n\t.space 0x10\n\t.globl strA\nstrA:\n\t.asciz \"abc\"\n\t.space 0xC\n"
 
     def piece_pair(self, ref_c, piece, cand, kind="data"):
