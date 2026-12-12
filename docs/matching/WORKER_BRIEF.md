@@ -381,8 +381,8 @@ Rules that decide the layout:
 
 - **Bss order.** `tools/modern-asn64.py` emits file-local (`static`, `.lcomm`) bss symbols first, then globals
   (`.comm`), each group in definition order, and aligns each object by its size alone: over 4 bytes on 8, 3 or 4
-  bytes on 4, 2 bytes on 2, 1 byte not at all (the original asn64 does the same; the hash confirmed it,
-  2026-12-12). So a file whose original has a static after a global cannot use `static` there; make it a global
+  bytes on 4, 2 bytes on 2, 1 byte not at all. ROM evidence confirms sizes 1, 2 and 4 (2026-12-12); sizes 3
+  and 5 to 7 are assumed, since no object of those sizes has tested them. So a file whose original has a static after a global cannot use `static` there; make it a global
   with splat's name. A pointer at +0 and a 0x54-byte struct give the struct +8. Alignment is by size, not type: a
   `u8[4]` is 4-aligned and a `u8[3]` too. Never add a filler only to align a following object of 4 bytes or less;
   the tool already does it (an earlier tool did not, and the fillers it needed were removed).
