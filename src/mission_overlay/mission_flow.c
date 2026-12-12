@@ -14,7 +14,6 @@ extern u8 gMissionModeStep;
 extern u8 gPauseRaisedMissionFlag100;
 extern f32 gObjectiveTimers[8];
 extern u8 gDyingPlayerIndex;
-extern u8 D_mission_overlay_8010CA19[3];
 extern u32 gMissionFlags;
 extern u32 gMissionMode;
 
@@ -73,7 +72,6 @@ u8 gMissionModeStep;
 u8 gPauseRaisedMissionFlag100;
 f32 gObjectiveTimers[8];
 u8 gDyingPlayerIndex;
-u8 D_mission_overlay_8010CA19[3];
 u32 gMissionFlags;
 u32 gMissionMode;
 

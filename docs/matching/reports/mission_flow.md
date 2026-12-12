@@ -75,8 +75,8 @@ The file defines its data and bss. `check_func.py` prints one `.data` PROBLEM, w
   `extern` above its first use. The nine `INCLUDE_RODATA` craft-name lines are gone (literals in the table).
 - `.bss` (0x50): the ten symbols, global, in address order. gcc orders `.comm` by first declaration, and
   `mission_flow.h` declares five of them in a different order, so the file declares all of them with `extern` before
-  its includes, in target order, and defines them after the includes. `gDyingPlayerIndex` is one byte but the next word
-  is 4-aligned in the target, so the filler global `D_mission_overlay_8010CA19[3]` follows it.
+  its includes, in target order, and defines them after the includes. `gDyingPlayerIndex` is one byte; modern-asn64 aligns
+  the next 4-byte object to 4, so no filler follows it (the earlier `D_mission_overlay_8010CA19[3]` is gone).
 - `gMissionMode` is `u32` in the header; the target reserves 0x10 bytes (the rest unused).
 - Tool limit: a `.data` word that points at a function defined in the same file is `ext pauseMission` on the
   target side and `func:pauseMission` on ours, so `check_func.py` calls it a difference. Checked by hand: every
