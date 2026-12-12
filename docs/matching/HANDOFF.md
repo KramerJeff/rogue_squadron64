@@ -299,6 +299,15 @@ If the hash does not match: do not snapshot. Compare the converted symbols' addr
 files, and the section sizes with the old objects (`mips-linux-gnu-objdump -h`). The usual causes are bss order
 (statics are emitted before globals), an object over 4 bytes realigned to 8, or a missing non-zero padding word.
 
+**A data word pointing into the middle of a string** (2026-12-12, `font_and_player_anim`: `"normal11"` at 0x8003B4D0
+sat inside the `strNormal10Chars` label) is a plain number in splat's object, so `check_func.py` reports `target
+00000000 {abs} vs yours {.rodata+off}` and cannot reach `OBJECT MATCH` before the flip. Adding a label there and
+re-splitting only changes the message to `{strNormal11} vs {.rodata+0xC0}`, because the old ref C object does not
+define it. Check by hand that the file's rodata start plus the offset equals the target address, then flip: the hash
+decides, and after the snapshot the file checks against itself. Do not keep such a label once the string is a literal.
+Main's first-half data owners (`display_list_builder` ... `texture_loader`) also appear in the second `(.data)` list
+of `provisional.ld`; the first occurrence places the section and the later line is a no-op.
+
 ## Orchestrator fixes after a wave
 
 Only with no worker running. Batch every reloc and symbol fix of the wave into one re-split.
