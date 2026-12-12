@@ -58,7 +58,8 @@ class Elf:
 
     def __init__(self, path):
         self.path = path
-        d = open(path, "rb").read()
+        with open(path, "rb") as fh:
+            d = fh.read()
         self.d = d
         if d[:4] != b"\x7fELF" or d[4] != 1 or d[5] != 2:
             raise SystemExit(f"{path}: not a big-endian ELF32 object")
@@ -326,7 +327,9 @@ def link_order():
     path = LD_PATH if LD_PATH else os.path.join(ROOT, "provisional.ld")
     order = {}
     if os.path.exists(path):
-        for n, line in enumerate(open(path)):
+        with open(path) as fh:
+            lines = fh.readlines()
+        for n, line in enumerate(lines):
             m = re.search(r"build/(asm/data/\S+\.o)\(", line)
             if m and m.group(1) not in order:
                 order[m.group(1)] = n
@@ -337,7 +340,9 @@ def read_owner_lines():
     path = OWNERS_PATH if OWNERS_PATH else os.path.join(ROOT, "tools", "data_owners.txt")
     out = []
     if os.path.exists(path):
-        for line in open(path):
+        with open(path) as fh:
+            lines = fh.readlines()
+        for line in lines:
             f = line.split()
             if len(f) == 4 and not line.lstrip().startswith("#"):
                 out.append((f[0], int(f[1], 0), int(f[2], 0), f[3]))
