@@ -52,3 +52,16 @@ Both remaining functions matched; the file is at OBJECT MATCH with every functio
 ## Data and bss in C (2026-12-12)
 
 Owns `9EAC0.data.s`: `gWaterBlendCountMax` (s32 0) and the non-zero pad `D_main_8009DEC4` (u32[3]). The `extern` for `gWaterBlendCountMax` was deleted. OBJECT MATCH.
+
+## Data and bss (80136FD0 0x0-0x600)
+
+- Defined in target order before the includes (`grid_layer.h` declares `gWaterTerrain` first otherwise). The typedefs the definitions need moved above the includes, with `PR/ultratypes.h` and `hmp.h`.
+- Filler: `D_main_bss_801374A8` (u8[8]) after `gWaterTerrain` (0x58 bytes): `gWaterTileIndices` sits at +0x4E0 in the target, the tool would put it at +0x4D8.
+- `gWaterCells` is `GridVariantSrc[4]`; the type's tail is now `GridColor colors[25]` at 0x54 (was `pad48`, `color0Alpha`, `pad58`). `GridColor` moved above it; `GridColorSet` was removed (unused).
+- `gWaterWaveAmplitudeWorld` stays an extern (defined in terrain_grid_raster).
+
+## Aliases
+
+- `gWaterCellColors` = `gWaterCells[0].colors` (+0x54)
+- `gWaterTile0Heights` = `gWaterTiles[0].tiles[0].heights` (+0x5)
+- `gWaterTile2` = `gWaterTiles[0].tiles[2]` (+0x3C, read as `.pad0`)
