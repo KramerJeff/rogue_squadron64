@@ -481,3 +481,7 @@ local axis in the aim-cue function became f32 axis[3] (AtStVec3 is struct Struct
 ## B11 fix, 2026-12-07
 
 AtStVec3U (union of f32 v[3] and AtStVec3 s) for locals in npcAtStHandleDestruction and the playerAtStUpdate death branch; spawnOrientedNpc gets (struct UnkVec3 *)pos.v; computeTurnVectorTowardTarget gets (struct Struct3f *)axis; atStHeadHasLos passes m, not m[0], as the matrix. Object still matches.
+
+## Data and bss
+
+Defined in C: gAtStLodDistances, gAtStForwardAxis, gAtStShotScale, gAtStWalkStepTimes/Sounds, gAtStStartStepTimes/Sounds, gAtStStopStepTimes/Sounds, gAtStCameraDefs (u32[90], was extern u8[]), and the pad D_mission_overlay_8010A844 (u32[3]). No INCLUDE_RODATA removed, no aliases. check_func: OBJECT MATCH.
