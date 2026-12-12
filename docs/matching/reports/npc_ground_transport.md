@@ -118,3 +118,20 @@ What decided it (the first draft was written from the npcWaterCraftUpdate siblin
 ## Vec3f cleanup, 2026-12-06
 
 Retyped the file-local `NpcVec3` from `{ f32 x, y, z; }` to `{ f32 v[3]; }` (struct kept so whole-struct copies still work) and rewrote every `.x/.y/.z` use as `.v[0..2]`, passing `X.v` instead of `&X.x`. This clears all 13 "region of size 4" warnings. No sites kept; `check_func.py` ends in OBJECT MATCH.
+
+## Data and bss
+
+Converted 2026-12-12 by the wave orchestrator, after the check_func fix that maps a `.rodata` offset to the name the
+reference object defines there. Defined in address order: `gGroundTransportLodDistances` (one float),
+`gGroundTransportForwardAxis`, `gGroundTransportShadowParams[3]`, `gGroundTransportGunParams[3]`,
+`gCombatTransportTwinGunParams`, `gGroundTransportTurretDefs[3]` (stride 0x50) and the pad
+`D_mission_overlay_8010AAF4[3]` (`0, 0xC7C00058, 0x3C018010`); bss `gGroundTransportNextHitSpeechTime`.
+`struct NpcTurretDef` and `struct NpcPathDef` moved above the data. The yaw limits are 181 / -181 degrees, not 180.
+The five node strings are literals in the table; their `INCLUDE_RODATA` lines are gone (gcc emits them in reverse
+order of first use, which is the target order). check_func: OBJECT MATCH.
+
+## Aliases
+
+- `D_mission_overlay_8010AA54` is `gGroundTransportTurretDefs[1]`.
+- `D_mission_overlay_8010AAA4` is `gGroundTransportTurretDefs[2]`.
+- `gCombatTransportTwinGunParamsVal` is `gCombatTransportTwinGunParams.val`; its one use now reads the field.
