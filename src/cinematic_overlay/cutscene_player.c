@@ -3527,25 +3527,32 @@ void updateCutsceneEntryEmitters(struct cuts_file_constant *cutscene, f32 dt) {
         }
     }
 }
-INCLUDE_ASM("asm/nonmatchings/cinematic_overlay/cutscene_player", destroyCutsceneEntryEmitter);
-
-#if 0
-// NON_MATCHING: score 8 - regalloc: 0xFFFF constant and the slot id swap s0/s1 (id 4 refs/10 insns beats the constant 4/26, whose length local-alloc doubles as a set-once REG_EQUIV constant; cse removes every second set); the build-check fork needs register asm pins; see report
+// TODO(revisit): matching tricks, approved by the owner 2026-12-12 (union-constructor clobbers on `none`, always-false NULL check on `base`, index copy `i`); see the report.
+typedef union { u32 w; } EmitterSlotNone;
 void destroyCutsceneEntryEmitter(u8 entry) {
+    u32 i = entry;
     u16 slot;
     u16 emitter;
+    EmitterSlotNone none;
+    struct CutsceneEntry *base;
 
-    if (gCutsceneEntries[entry].emitterSlot != 0xFFFF) {
-        slot = gCutsceneEntries[entry].emitterSlot;
+    none.w = 0xFFFF;
+    base = gCutsceneEntries;
+    slot = base[i].emitterSlot;
+    if (slot != none.w) {
+        if (base == NULL) {
+            emitter = 0;
+        }
         emitter = getNextNpcIndexInChain(slot);
-        if (emitter != 0xFFFF) {
+        if (emitter != none.w) {
             destroyNpcSlotByIndexU16(emitter);
         }
         destroyNpcSlotChain(slot);
-        gCutsceneEntries[entry].emitterSlot = 0xFFFF;
+        gCutsceneEntries[i].emitterSlot = none.w;
+        none = (EmitterSlotNone){ 0 };
+        none = (EmitterSlotNone){ 0 };
     }
 }
-#endif
 
 void clearCutsceneEffectSlots(void) {
     u32 i;

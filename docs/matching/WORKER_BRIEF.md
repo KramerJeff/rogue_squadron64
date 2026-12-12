@@ -527,7 +527,17 @@ Priorities:
 - A constant register set exactly once gets a `REG_EQUIV` note in local-alloc's `update_equiv_regs`, which **doubles
   its `REG_LIVE_LENGTH`** in `.lreg` (13 insns shows as 26), halving its priority. A second set removes the doubling,
   but cse deletes a redundant set on any path it can see, and flow deletes a dead one before counting sets
-  (`destroyCutsceneEntryEmitter`, cutscene_player, wave 20: still at score 8, see that report).
+  (`destroyCutsceneEntryEmitter`, cutscene_player, wave 20). What does work, with the owner's approval: hold the
+  constant in a one-member union and assign it a constructor after its last use (`none = (U){ 0 };`). The
+  `(clobber (reg))` that stays is a set and a ref with no code: one removes the doubling, each further one adds a
+  ref (that function needed two).
+- **A local temporary tied to a dying operand** (`addu v1,s2,v1` where the target has `addu v0,s2,v1`): local-alloc
+  ties the result to an operand that dies in the insn, if both are local to the block. A pseudo used in more than
+  one block is not tied, and global-alloc then gives the result the lowest free register. An always-false NULL
+  check on the pointer in the next block does that without code (an approved kind of trick). A second set or a
+  clobber would too, but then the pointer's load is no longer a sched "register birth" and moves up; and a variable
+  assigned from the pointer puts its load ahead of later expressions, so the statement order may need an index
+  copy first (same function).
 - **Global-alloc priorities can tie exactly**, and then the lower pseudo number wins. Swapping the operands of one
   expression (`(row >> vs) * w1 + (col >> hs)`) lengthens a live range by one insn and breaks the tie
   (`jfif_handling`: 122 -> 88; the final match replaced this swap, see the next point).
