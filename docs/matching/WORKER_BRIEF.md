@@ -367,7 +367,8 @@ orchestrator: if a header has to change (a struct size, a declaration), say so i
    - bss as plain tentative definitions (`struct TowCableState gTowCableState;`), no initialiser, no `static`
      unless the order rule below allows it;
    - keep splat's names (`D_mission_overlay_8010967C`) unless a header already names the symbol. Every global in the
-     splat object must still exist at the same offset: `check_func.py` checks symbol offsets.
+     splat object must still exist at the same offset (`check_func.py` checks symbol offsets), except field aliases
+     (below).
    - **Padding.** gas pads the object's `.data` and `.bss` to 16 bytes with zeros, so trailing zero padding needs
      nothing. A non-zero "unreferenced pad" word that splat labels (`0x0C00A467` after `gTowCableUpAxis`) is a
      global `u32 D_<seg>_<addr> = 0x...;` under splat's name.
@@ -381,13 +382,15 @@ Rules that decide the layout:
 - **Bss order.** `tools/modern-asn64.py` emits file-local (`static`, `.lcomm`) bss symbols first, then globals
   (`.comm`), each group in definition order, and puts any object over 4 bytes on an 8-byte boundary. So a file whose
   original has a static after a global cannot use `static` there; make it a global with splat's name. A 4-byte
-  object is not realigned: a pointer at +0 and a 0x50-byte struct give the struct +8.
-- **A struct whose tail is a separate symbol.** splat names every address the code reaches with its own
-  `%hi/%lo`, so the last field of a struct can show up as its own symbol (`gTowCableAttachId` at
-  `gTowCableState + 0x50`). Both symbols must exist, so the struct has to end where the next symbol starts: shrink
-  the struct (an orchestrator header change), define the tail symbol after it, and write accesses that the target
-  makes through the struct's base register as base plus offset (`*(u32 *)((u8 *)&gTowCableState + 0x50)`).
-  Accesses the target makes by name use the tail symbol.
+  object is not realigned: a pointer at +0 and a 0x54-byte struct give the struct +8.
+- **Field aliases (owner ruling, 2026-12-12).** splat labels every address the code reaches with its own
+  `%hi`/`%lo`, so a field of a struct or an element of an array can show up as its own symbol. In tow_cable,
+  `gTowCableAttachId` was `gTowCableState.attachId` at +0x50. A splat label that falls inside a struct or array
+  that your C defines is a field alias, not a global. Define the full struct or array, write every access as the
+  field (`st.attachId`, `table[i]`), and do not define the alias. List each alias in your report under
+  `## Aliases` (name and `struct.field`). The orchestrator deletes those names from `symbol_files/` at the flip.
+  `check_func.py` resolves a reference relocation to an alias as `struct+offset`, and it does not ask for the
+  alias symbol. Never shrink the struct to make room for an alias, and never use a byte-offset cast for that.
 - **`extern` only in headers.** A header declares a global with `extern`. A definition without `extern` in a header
   becomes a `.comm` in every file that includes it. Delete your file's own `extern` lines for symbols it now defines.
 - **Strings reached through data.** A table that points at strings makes those strings this file's `.rodata`:
@@ -395,6 +398,10 @@ Rules that decide the layout:
   (`PROBLEM: .rodata: size` too big). Keep an `INCLUDE_RODATA` line with an `extern` only if a function still in
   assembly uses the string; there are none left in this project. `check_func.py` compares each `.data` relocation's
   target by section and offset.
+- **Data alignment.** In `.data`, an object whose type needs 8-byte alignment (a `double`, an `s64`, or a struct
+  that contains one) is put on an 8-byte boundary. That moves every later offset. `.bss` objects over 4 bytes are
+  8-aligned anyway (above). `check_func.py` reports the shift as a size or symbol-offset `PROBLEM`; then look for a
+  type with the original's alignment.
 - Never change the file's compiler or flags for its data, and never put data in an `__asm__` block.
 
 ## First things to try

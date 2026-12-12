@@ -90,17 +90,18 @@ The file now defines its data and bss; `asm/data/mission_overlay/tow_cable.{data
 
 - `.data` (0x10): `gTowCableUpAxis` `{ 0.0f, 1.0f, 0.0f }`, then `D_mission_overlay_8010967C = 0x0C00A467`. splat
   calls that word an unreferenced pad, but it is not zero, so it has to be defined.
-- `.bss` (0x60, the last 4 bytes are gas's 16-byte padding): `gTowCableSegments` +0, `gTowCableState` +8,
-  `gTowCableAttachId` +0x58, all globals, in that order.
-- `gTowCableAttachId` is the field at `gTowCableState + 0x50`: `fireTowCable` and `dropTowCableOnAtAtFall` reach it
-  through the state's base register, `loadTowCableSegments` and `getTowCableAttachId` by its own symbol. Both symbols
-  must stay, so `struct TowCableState` in the header lost its `attachId` field (size 0x50, was 0x54) and
-  `dropTowCableOnAtAtFall` reads `*(u32 *)((u8 *)&gTowCableState + 0x50)`, the same form `fireTowCable` already used.
-  With the 0x54 struct, `gTowCableAttachId` landed at +0x60.
-- Before the flip, `check_func.py` printed no `PROBLEM:` lines but scored 12 functions `DIFF`: their only
-  differences were `{HI16 gTowCableState}` against `{HI16 .bss+0x8}` and the like (the old reference reached the
-  symbols by name). After the flip, hash and `--snapshot`, the file is `OBJECT MATCH`.
+- `.bss` (0x60): `gTowCableSegments` +0 and `gTowCableState` +8 (0x54 bytes, ending at 0x5C), both globals, in that
+  order. gas pads the section to 0x60.
+- `gTowCableAttachId` (0x8010B738) was a splat label for `gTowCableState.attachId` at +0x50, not a variable.
+  `fireTowCable` and `dropTowCableOnAtAtFall` reach it through the state's base register
+  (`addiu a2,a1,%lo(gTowCableState); lw v0,80(a2)`). It is not defined in C: all accesses use the field, and the
+  name was deleted from `symbol_files/mission_overlay.txt` (owner ruling 9, 2026-12-12). A first try shrank the
+  struct to 0x50, defined `gTowCableAttachId` after it and read it through a byte-offset cast. That matched but
+  misdescribed the layout, and it was reverted.
+- `fireTowCable` keeps its older `*(s32 *)(s + 0x50) += 1` through `u8 *s`. `gTowCableState.attachId += 1` there
+  makes the function 4 instructions longer.
 - The two strings still use `INCLUDE_RODATA` and `extern`; no data points at them, so they were left alone.
-- `check_func.py` now maps those offsets back to names, so the same check before a flip ends in `OBJECT MATCH`.
-  Plain `gTowCableAttachId == attachId` in `dropTowCableOnAtAtFall` scores 2: it loads the symbol with its own
-  `lui`/`lw` where the target has `addiu a2,a1,%lo(gTowCableState); lw v0,80(a2)`. So the base-plus-offset form stays.
+
+## Aliases
+
+- `gTowCableAttachId` = `gTowCableState.attachId` (deleted from the symbol files at the flip).

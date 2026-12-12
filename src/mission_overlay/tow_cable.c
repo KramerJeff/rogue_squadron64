@@ -20,7 +20,6 @@ u32 D_mission_overlay_8010967C = 0x0C00A467;
 
 struct TowCableSegment *gTowCableSegments;
 struct TowCableState gTowCableState;
-s32 gTowCableAttachId;
 
 void computeTowCableEnd(struct TowCableState *state) {
     if (gTowCableSegments[state->head].active != 0) {
@@ -368,7 +367,7 @@ void loadTowCableSegments(void) {
     if (!(gGameSettingsFlags1 & 1)) {
         setMeshInstanceFlags(&gTowCableSegments->mesh, NULL, 0x30000000, 0);
     }
-    gTowCableAttachId = 0;
+    gTowCableState.attachId = 0;
 }
 
 void resetTowCable(void) {
@@ -385,7 +384,7 @@ void freeTowCableSegments(void) {
 }
 
 s32 getTowCableAttachId(void) {
-    return gTowCableAttachId;
+    return gTowCableState.attachId;
 }
 
 typedef struct TowCableXform12 { s32 m[12]; } TowCableXform12;
@@ -421,7 +420,7 @@ void tightenTowCable(void) {
 }
 
 void dropTowCableOnAtAtFall(s32 attachId) {
-    if ((gTowCableState.state == 3) && (*(u32 *)((u8 *)&gTowCableState + 0x50) == (u32)attachId)) {
+    if ((gTowCableState.state == 3) && (gTowCableState.attachId == (u32)attachId)) {
         gTowCableState.state = 4;
     }
 }

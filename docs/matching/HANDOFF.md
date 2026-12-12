@@ -254,11 +254,16 @@ Moving `.data` / `.bss` from splat's assembly into C (`docs/ROADMAP.md`, "What i
 "Data and bss" in [WORKER_BRIEF.md](WORKER_BRIEF.md) and end with `check_func.py` at `OBJECT MATCH`. The pilot was
 `mission_overlay/tow_cable` (2026-12-12). Once per wave, with no worker running:
 
-1. **Header changes** the workers asked for (struct sizes, declarations), then re-check those files.
+1. **Header changes** the workers asked for (struct sizes, declarations), then re-check those files. Main data
+   that overlay files use (`9EAE0`, `9F850`, `80130B10`, `80130BD0`) stays global, with an `extern` in a shared
+   header. Those overlay files must still pass `check_all.sh` in the same wave.
 2. **Flip** each converted file: in `roguesquadron.yaml` the segment type `data` becomes `.data` and `bss` becomes
    `.bss`; in `provisional.ld` the line `build/asm/data/<seg>/<file>.data.o(.data);` becomes
    `build/src/<seg>/<file>.o(.data);` (same for `.bss`), or is deleted if the `src` line is already there. For a
-   range of a shared blob, the blob is split first (`data_queue.py --propose`, `tools/data_owners.txt`).
+   range of a shared blob, the blob is split first (`data_queue.py --propose`, `tools/data_owners.txt`). Delete
+   from `symbol_files/` every field alias listed under `## Aliases` in the workers' reports (a splat label inside a
+   struct or array the C now defines, such as `gTowCableAttachId` = `gTowCableState.attachId`), so the symbol
+   files name only what the C defines. Grep `reloc_addrs.txt` and the yaml for the name as well.
 3. **Delete the stale assembly**: `asm/data/<seg>/<file>.data.s` / `.bss.s` and `build/asm/data/<seg>/<file>.*.o`.
    splat does not remove them and the `Makefile` still assembles every `.s` under `asm/data` (`--snapshot` copies
    only objects named in `provisional.ld`, so they do no harm there). `data_queue.py --check` reports each one as

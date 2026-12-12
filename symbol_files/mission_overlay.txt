@@ -1643,7 +1643,6 @@ gMusicZoneStack = 0x8010C320; // segment:mission_overlay was D_mission_overlay_8
 gMusicBaseSong = 0x8010C400; // segment:mission_overlay was D_mission_overlay_8010C400
 gMusicLevelSongStarted = 0x8010C424; // segment:mission_overlay was D_mission_overlay_8010C424
 gTowCableState = 0x8010B6E8; // segment:mission_overlay was D_mission_overlay_8010B6E8
-gTowCableAttachId = 0x8010B738; // segment:mission_overlay was D_mission_overlay_8010B738
 strTowCablePath = 0x800A53E0; // segment:mission_overlay was D_mission_overlay_800A53E0
 strTowCableObject = 0x800A53F8; // segment:mission_overlay was D_mission_overlay_800A53F8
 playerCraftCockpitHobNames = 0x8010A0FC; // segment:mission_overlay was D_mission_overlay_8010A0FC
