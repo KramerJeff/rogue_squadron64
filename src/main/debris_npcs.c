@@ -12,8 +12,16 @@
 #include "main/math_vec_trig.h"
 #include "main/npc_slots.h"
 #include "main/debris_npcs.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80139020.h"
+#include "PR/os.h"
+#include "PR/ultratypes.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "main/scene_slots.h"
 #include "levels.h"
 #include "main/random_effect_npcs.h"
@@ -31,8 +39,11 @@ void *rs_malloc(u32, u16);
 
 #include "npc_common.h"
 
+extern struct UnkSfxRoot gTrailRenderNodeTemplate;
+extern s32 gActiveTrailCount;
 extern u8 gGlowMatrixFreeCount;
 extern u8 *gGlowMatrixFreeList;
+extern void *gGlowMatrixCache;
 extern u16 glowBlinkPhaseRates[][4];
 
 struct UnkBurstVec3 {
@@ -538,7 +549,11 @@ struct UnkSfxRoot {
     struct UnkSfxQuad quads[7];
 }; // size = 0x224
 
-extern struct UnkSfxRoot gTrailRenderNodeTemplate;
+struct UnkSfxRoot gTrailRenderNodeTemplate;
+s32 gActiveTrailCount;
+u8 gGlowMatrixFreeCount;
+u8 *gGlowMatrixFreeList;
+void *gGlowMatrixCache;
 
 struct MeVec3 {
     f32 v[3];
@@ -604,8 +619,7 @@ struct MeDrawMsg {
     struct MeDrawList *list;
 };
 
-#define ME_CAMERA ((struct MeCamera *)gPrimaryViewCamera)
-extern s32 gActiveTrailCount;
+#define ME_CAMERA ((struct MeCamera *)gSceneViewSlots[0].camera)
 
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -879,7 +893,7 @@ s32 trailNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
                         q++;
                     }
                     if (ME_TARGET(data) == getPlayerNpcSlot(0) &&
-                        ((gPlayer0FlagWord.flags & 0x100) || ME_CAMERA->unk04 == 3)) {
+                        ((gPlayers[0].inner.stateFlags.flags & 0x100) || ME_CAMERA->unk04 == 3)) {
                         break;
                     }
                     head = vis->list->head;
@@ -942,7 +956,7 @@ s32 addMeshGlowsAtAttachPoint(struct GlowNode *node, void *mesh, void *attachNam
         node->unk24 = 45.0f;
         scale = glowScales[glowType & 0x1F];
         if (scale <= 0.5f) {
-            node->scaleX = node->scaleY = scale * ((gGameSettingsFlags1 & 1) ? 1.1f : 1.3f);
+            node->scaleX = node->scaleY = scale * ((gGameSettings.unlockAndSettingsFlags[1] & 1) ? 1.1f : 1.3f);
         } else {
             node->scaleX = node->scaleY = scale;
         }
@@ -1067,7 +1081,6 @@ struct UnkDatAttachOwner {
     u16 unk08;
 };
 
-extern void *gGlowMatrixCache;
 extern f32 glowCameraOffsets[];
 
 void queueMeshGlowsForDraw(struct GlowNode *node, struct UnkDatAttachOwner *owner, struct UnkDatCamera *camera) {
@@ -1201,8 +1214,6 @@ struct UnkSfxMeshFlag hobGlowFlags[41] = {
     { NULL, 0x0 },
 };
 u32 D_main_800A0D64[3] = { 0x00402021, 0x00041840, 0x00621821 };
-extern void *gGlowMatrixCache;
-extern s32 gActiveTrailCount;
 
 
 void loadSfxAsset(void) {
@@ -1498,7 +1509,6 @@ void spawnShockwaveAtFrame(s32 flags, void *frame, void *color, f32 startScale, 
     }
 }
 
-extern s32 gActiveTrailCount;
 
 /* tmpl.attachIdx (the attach-point index) is left unset, as in the original. trailNpcHandler copies it
  * to data+0xB on message 1 (0x80070244), but its only read of data+0xB (0x80070590) is behind
