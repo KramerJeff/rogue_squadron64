@@ -83,3 +83,24 @@ No change; the only region warning is submitMeshInstanceIfVisible 48 in 12 (line
 The file is the snowspeeder tow cable, not a camera (the name stays). Structs `TowCableSegment` (was
 `D_mission_overlay_8010B6E0_type`) and `TowCableState` (was `D_mission_overlay_8010B6E8_type`) in the file's header got
 field names; `TowCableState.endPos` is at 0x40 (the old `unk44` name was off by 4). OBJECT MATCH.
+
+## Data and bss in C (pilot, 2026-12-12)
+
+The file now defines its data and bss; `asm/data/mission_overlay/tow_cable.{data,bss}.s` are gone from the build.
+
+- `.data` (0x10): `gTowCableUpAxis` `{ 0.0f, 1.0f, 0.0f }`, then `D_mission_overlay_8010967C = 0x0C00A467`. splat
+  calls that word an unreferenced pad, but it is not zero, so it has to be defined.
+- `.bss` (0x60, the last 4 bytes are gas's 16-byte padding): `gTowCableSegments` +0, `gTowCableState` +8,
+  `gTowCableAttachId` +0x58, all globals, in that order.
+- `gTowCableAttachId` is the field at `gTowCableState + 0x50`: `fireTowCable` and `dropTowCableOnAtAtFall` reach it
+  through the state's base register, `loadTowCableSegments` and `getTowCableAttachId` by its own symbol. Both symbols
+  must stay, so `struct TowCableState` in the header lost its `attachId` field (size 0x50, was 0x54) and
+  `dropTowCableOnAtAtFall` reads `*(u32 *)((u8 *)&gTowCableState + 0x50)`, the same form `fireTowCable` already used.
+  With the 0x54 struct, `gTowCableAttachId` landed at +0x60.
+- Before the flip, `check_func.py` printed no `PROBLEM:` lines but scored 12 functions `DIFF`: their only
+  differences were `{HI16 gTowCableState}` against `{HI16 .bss+0x8}` and the like (the old reference reached the
+  symbols by name). After the flip, hash and `--snapshot`, the file is `OBJECT MATCH`.
+- The two strings still use `INCLUDE_RODATA` and `extern`; no data points at them, so they were left alone.
+- `check_func.py` now maps those offsets back to names, so the same check before a flip ends in `OBJECT MATCH`.
+  Plain `gTowCableAttachId == attachId` in `dropTowCableOnAtAtFall` scores 2: it loads the symbol with its own
+  `lui`/`lw` where the target has `addiu a2,a1,%lo(gTowCableState); lw v0,80(a2)`. So the base-plus-offset form stays.

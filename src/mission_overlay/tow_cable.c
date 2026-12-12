@@ -15,9 +15,12 @@
 #include "main/bss_80130B10.h"
 #include "main/scene_slots.h"
 
-// Interim BSS externs: the 60-segment ring (allocated by loadTowCableSegments) and the state machine.
-extern struct TowCableSegment *gTowCableSegments;
-extern struct TowCableState  gTowCableState;
+f32 gTowCableUpAxis[3] = { 0.0f, 1.0f, 0.0f };
+u32 D_mission_overlay_8010967C = 0x0C00A467;
+
+struct TowCableSegment *gTowCableSegments;
+struct TowCableState gTowCableState;
+s32 gTowCableAttachId;
 
 void computeTowCableEnd(struct TowCableState *state) {
     if (gTowCableSegments[state->head].active != 0) {
@@ -33,7 +36,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/tow_cable", strTowCablePath);
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/tow_cable", strTowCableObject);
 
-extern f32 gTowCableUpAxis[3];
 extern u8 D_main_bss_80138058[];
 
 typedef struct { f32 x, y, z; } CableV3;
@@ -352,7 +354,6 @@ s32 countTowCableLaps(f32 *speederPos, u8 *wrapState, f32 *legPoints, f32 maxDis
 
 extern char strTowCablePath[];
 extern char strTowCableObject[];
-extern s32 gTowCableAttachId;
 
 void loadTowCableSegments(void) {
     struct object_entry *obj;
@@ -382,8 +383,6 @@ void freeTowCableSegments(void) {
     }
     rs_free(gTowCableSegments);
 }
-
-extern s32 gTowCableAttachId;
 
 s32 getTowCableAttachId(void) {
     return gTowCableAttachId;
@@ -422,7 +421,7 @@ void tightenTowCable(void) {
 }
 
 void dropTowCableOnAtAtFall(s32 attachId) {
-    if ((gTowCableState.state == 3) && (gTowCableState.attachId == (u32)attachId)) {
+    if ((gTowCableState.state == 3) && (*(u32 *)((u8 *)&gTowCableState + 0x50) == (u32)attachId)) {
         gTowCableState.state = 4;
     }
 }

@@ -28,8 +28,7 @@ struct TowCableState {
     Vec3f  target;      /* 0x34 */
     Vec3f  endPos;      /* 0x40: free end of the cable (computeTowCableEnd) */
     u32    endFallSpeed; /* 0x4C: read and written as an f32 */
-    u32    attachId;    /* 0x50: gTowCableAttachId, incremented per attach */
-}; // size 0x54(?)
+}; // size 0x50; gTowCableAttachId follows it and is read through it at +0x50
 
 void computeTowCableEnd(struct TowCableState*);
 void resetTowCable(void);
