@@ -15,14 +15,23 @@
 #include "hmp.h"
 #include "game_settings.h"
 #include "main/npc_slots.h"
-#include "main/bss_80139020.h"
+#include "PR/ultratypes.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "rs_math.h"
 #include "main/math_vec_trig.h"
 #include "mission_overlay/hud_targeting.h"
 #include "main/dat_file_loading.h"
 #include "main/display_list_builder.h"
 #include "main/texture_loader.h"
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 
 struct RadarVec3 {
     f32 v[3];
@@ -96,8 +105,6 @@ u8 gRadarPaletteAtSt[0x30] = {
 };
 u32 D_mission_overlay_8010A088[2] = { 0x08042880, 0x00000000 };
 
-extern u16 gLevelTerrainWidth;
-extern struct hmp_tile *gLevelTerrainTiles;
 
 void rasterizeRadarTerrainColumn(struct Radar *radar, s32 x) {
     s32 y;
@@ -122,9 +129,9 @@ void rasterizeRadarTerrainColumn(struct Radar *radar, s32 x) {
     }
     if (y > 0) {
         if (y <= maxY) {
-            tileIdx += y * gLevelTerrainWidth;
+            tileIdx += y * gLevelTerrain.width;
         } else {
-            tileIdx += maxY * gLevelTerrainWidth;
+            tileIdx += maxY * gLevelTerrain.width;
         }
     }
     tiles = gLevelTerrain.tiles;
@@ -168,7 +175,7 @@ void rasterizeRadarTerrainRow(struct Radar *radar, s32 y) {
             tileIdx += maxX;
         }
     }
-    tiles = gLevelTerrainTiles;
+    tiles = gLevelTerrain.tiles;
     while (x < end) {
         tile = &tiles[*tileIdx & 0x1FFF];
         px = &row[x & 0x1F];
@@ -759,14 +766,14 @@ void renderRadarMinimap(struct Radar *radar) {
         }
     }
     speed = sqrtfAsm(craft[3] * craft[3] + craft[5] * craft[5]);
-    if (gPrimaryViewCamera->viewMode != 3 || !(gGameSettings.unlockAndSettingsFlags[0] & 0x10) || radar->hasCockpitRadar == 0) {
+    if (gSceneViewSlots[0].camera->viewMode != 3 || !(gGameSettings.unlockAndSettingsFlags[0] & 0x10) || radar->hasCockpitRadar == 0) {
         radar->radarmeshdef1.vertex_pointers[0] = radar->hudOctagonCorners;
         *(struct RadarMat43 *)radar->radarmeshdef0.mtx = *(struct RadarMat43 *)radar->matrix1;
         alpha = gHudOpacity;
     } else {
         copyCockpitModelMatrix((struct UnkMat4x3Copy *)radar->radarmeshdef0.mtx);
         radar->radarmeshdef1.vertex_pointers[0] = radar->cockpitOctagonCorners;
-        if ((gGameSettings.unlockAndSettingsFlags[0] & 0x10) && !(gPlayer0FlagWord.flags & 0x100) &&
+        if ((gGameSettings.unlockAndSettingsFlags[0] & 0x10) && !(gPlayers[0].inner.stateFlags.flags & 0x100) &&
             getCockpitDisplayTimer() == 0.0f && (!isBombSightActive() || !getHudSecondaryWeaponCount())) {
             alpha = 1.0f;
         } else {

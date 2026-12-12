@@ -23,7 +23,9 @@
 #include "controller_settings.h"
 #include "game_settings.h"
 #include "PR/os_cont.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 
 void *findCockpitModelNode(char *name);
 

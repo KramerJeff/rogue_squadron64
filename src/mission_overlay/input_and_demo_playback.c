@@ -13,8 +13,16 @@
 #include "player.h"
 
 #include "main/data_9E9D0.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80136FD0.h"
+#include "PR/os.h"
+#include "PR/ultratypes.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "hmp.h"
+#include "common_types.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
 #include "main/random_numbers.h"
 #include "main/lookup_tables_asset_load.h"
 #include "main/game_settings_save.h"
@@ -156,10 +164,6 @@ void initControllerBindings(void) {
 // or that string interning order is sensitive to things like function names
 const char demo_format[] = "demo/%s_DEM";
 
-/* gGameSettings+0x16 (set when no controller was ready at boot) and gGameSettings+0x10 (gGameSettingsFlags1);
-   the target names them with their own symbols */
-extern u8 gGameSettingsNoControllerAtBoot;
-
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 // https://decomp.me/scratch/6pt2m
@@ -168,13 +172,13 @@ void updateControllerInputs(f32 dt) {
     s32 controller;
     u16 buttons;
 
-    if ((gGameSettingsNoControllerAtBoot != 0) || (gMissionMode == 7)) {
+    if ((gGameSettings.noControllerAtBoot != 0) || (gMissionMode == 7)) {
         gPolledControllerPads[0].stick_x = 0;
         gPolledControllerPads[0].stick_y = 0;
         gPolledControllerPads[0].button = 0;
     }
 
-    if (gGameSettingsFlags1 & 0x20) {
+    if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
         applyDemoInputToPad(0, demoInputs);
     }
 

@@ -1,9 +1,10 @@
 // A 3D sound emitter that follows an NPC (spawned by each player craft and by wingmen). The player crafts
 // and npc_wingman spawn attached3DSoundEmitterNpcHandler with Emitter3DSpawn {ownerSlot, descIdx}; it takes an NPC
 // reference to the owner, adds a MusyX emitter (sndAddEmitter) with the fx, distances and volumes of
-// attachedSoundEmitterDescs[descIdx], joins gNpcCategoryHeadSoundEmitters, and every tick (action 3) moves the
+// attachedSoundEmitterDescs[descIdx], joins gNpcCategoryHeads[0x1C], and every tick (action 3) moves the
 // emitter to the owner's frame and pitch-bends it by the owner's distance and frame value f10. Action 2 removes it.
 #include "common.h"
+#include "main/npc_cues_emitters.h"
 #include "player.h"
 #include "PR/ultratypes.h"
 
@@ -66,7 +67,6 @@ Emitter3DDesc attachedSoundEmitterDescs[18] = {
     { 0x32, 0, 90, 0.6f, 12.0f, 1.875f, 3.75f, 0x1000, 0x1000 },
     { 0xE, 0, 120, 0.5f, 1e+01f, 1.875f, 3.75f, 0x1000, 0x1000 },
 };
-extern u16 gNpcCategoryHeadSoundEmitters;
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -102,7 +102,7 @@ s32 attached3DSoundEmitterNpcHandler(struct NpcContext *npc, u16 action, void *s
             fxId = 0x78;
         }
         sndAddEmitter(&ctx->emitter, (struct SndFVector *)frame, (struct SndFVector *)&frame->x, desc->maxDis, desc->comp, 0xF, fxId, desc->maxVol, desc->minVol);
-        linkNpcIntoChain(gNpcCategoryHeadSoundEmitters, npc);
+        linkNpcIntoChain(gNpcCategoryHeads[0x1C], npc);
         return 1;
     case 2:
         destroyNpcSlotChain(ctx->ownerRef);
@@ -117,7 +117,7 @@ s32 attached3DSoundEmitterNpcHandler(struct NpcContext *npc, u16 action, void *s
         if (frame == NULL) {
             goto destroy;
         }
-        if (owner == (u16)getPlayerNpcSlot(0) && (gPlayer0FlagWord.flags & 0x100)) {
+        if (owner == (u16)getPlayerNpcSlot(0) && (gPlayers[0].inner.stateFlags.flags & 0x100)) {
             sndUpdateEmitter(&ctx->emitter, (struct SndFVector *)frame, (struct SndFVector *)&frame->x, 0);
             return 1;
         }

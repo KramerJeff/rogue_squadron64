@@ -5,7 +5,13 @@
 // startLevelBackgroundMusic is the per-frame entry (mission_flow); updateMusicSwitches picks the next song and
 // switchToPendingSong cross-fades to it, keeping up to 8 old songs in gMusicSongSlots for resuming.
 #include "common.h"
-#include "main/bss_80136FD0.h"
+#include "PR/ultratypes.h"
+#include "hmp.h"
+#include "common_types.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
 #include "mission_overlay/mission_flow.h"
 
 #include "mission_overlay/song_slots_cues.h"

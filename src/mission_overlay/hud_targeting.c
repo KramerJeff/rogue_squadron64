@@ -15,8 +15,16 @@
 #include "player.h"
 #include "secondary_weapons.h"
 
-#include "main/bss_80139020.h"
-#include "main/bss_80130B10.h"
+#include "PR/ultratypes.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "main/math_vec_trig.h"
 #include "main/texture_loader.h"
 #include "main/npc_slots.h"
@@ -78,7 +86,7 @@ u8 configurePlayerSecondaryWeaponHud(u8 hudIdx, u8 weapon, u8 ammoCount, u8 isAd
     hud->secondaryWeaponCount = ammoCount;
     hud->secondaryWeaponReset = ammoCount;
     hud->secondaryWeaponIsAdvanced = isAdvanced;
-    hud->crosshairOnOff = (gGameSettingsFlags0 >> 7) & 1;
+    hud->crosshairOnOff = (gGameSettings.unlockAndSettingsFlags[0] >> 7) & 1;
     hud->fireOnRelease = (gMissionFlags >> 0xA) & 1;
 
     for (i = 0; i < 10; i++) {
@@ -373,7 +381,7 @@ u8 updateSecondaryWeaponFireState(u8 idx, f32 dt, f32 *aim, struct MeshInstance 
 
     fired = 0;
     h = (struct HudInstance *)&gTargetingHuds[idx];
-    h->crosshairOnOff = (gGameSettingsFlags0 >> 7) & 1;
+    h->crosshairOnOff = (gGameSettings.unlockAndSettingsFlags[0] >> 7) & 1;
     if (getPlayerVehicleId(0) == CRAFT_XWING && !areXwingSFoilsOpen(0)) {
         disabled = 1;
         if (0.0f < h->alpha_scaling) {

@@ -5,7 +5,13 @@
 // frame), runActorEffectCommand (runs one effect command). Also the model animation cache (load_model_animation)
 // and the objective check handles (addBooleanCountHandle, addTimerHandle, checkObjectiveHandles).
 #include "common.h"
-#include "main/bss_80136FD0.h"
+#include "PR/ultratypes.h"
+#include "hmp.h"
+#include "common_types.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
 #include "main/npc_slots.h"
 
 struct UnkScriptCursor {
@@ -2278,7 +2284,7 @@ void executeActorType4Effect(struct UnkType1Actor *actor, f32 dt) {
             turn = 1.0f;
             k = grid->scale + 0.1f;
             near = 0;
-            if (gPrimaryViewCamera->slotIndex >= 4 || (gPrimaryViewCamera->flags & 0x10)) {
+            if (gSceneViewSlots[0].camera->slotIndex >= 4 || (gSceneViewSlots[0].camera->flags & 0x10)) {
                 near = 1;
             }
             if (near) {
@@ -2798,7 +2804,6 @@ void syncType1ActorFrameToAnchorIfZeroGate(struct UnkType1Actor *actor, Vec3f pu
     }
 }
 
-extern u16 gNpcCategoryHeadCollidables;
 
 u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *actor, f32 range, s32 damage) {
     struct UnkSlotEvent5 ev5;
@@ -2808,7 +2813,7 @@ u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *actor, f32 range, s32 damage
 
     ret = 0;
     idx = findNpcHitAlongVelocityExcluding(getNpcFrame(actor->npcSlot), actor->npcSlot, range, 0xFFFF,
-                                                gNpcCategoryHeadCollidables, 0);
+                                                gNpcCategoryHeads[0xE], 0);
     if (idx != 0xFFFF) {
         ev6 = actor->npcSlot;
         slotDispatcherIter(idx, 6, (UNIDENTIFIED_TYPE *)&ev6);

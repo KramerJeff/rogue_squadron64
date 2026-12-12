@@ -6,7 +6,12 @@
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "main/dat_npc_setup.h"
-#include "main/bss_80136FD0.h"
+#include "hmp.h"
+#include "common_types.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
 #include "main/dat_file_loading.h"
 #include "mission_overlay/radar_display.h"
 

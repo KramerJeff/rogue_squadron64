@@ -18,7 +18,9 @@
 #include "main/matrix_frame_math.h"
 #include "main/object_collision.h"
 #include "main/craft_npc_spawning.h"
-#include "main/bss_80139020.h"
+#include "hob.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/player_craft_physics.h"
 
 f32 D_mission_overlay_8010B4E0[3] = { 0.0f, 1.0f, 0.0f };
@@ -132,7 +134,7 @@ u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pit
             for (i = 1; i < 6; i++) {
                 computeAttachPointTransform(self->object, craftCollisionProbePointNames[i - 1], 0, probes[i].pos, NULL, 0);
             }
-            if (gPrimaryViewCamera->viewMode == 3) {
+            if (gSceneViewSlots[0].camera->viewMode == 3) {
                 switch (self->craftType) {
                     case 0:
                         probeOffset[0] = probeOffset[2] = 0.0f;
