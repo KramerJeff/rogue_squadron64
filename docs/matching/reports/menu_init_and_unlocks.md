@@ -50,3 +50,7 @@ Started from the permuter lead (best candidate scored 10 on its scale), tried it
   arithmetic, `t = (struct MenuModeEntry *)(gMenuOverlayScreen * sizeof(struct MenuModeEntry) + (u32)base);`.
   Pointer `+` gets canonicalised with the pointer first; an integer `+` keeps the source operand order.
 Nothing needed outside the file. The header-fix wishes listed above still stand.
+
+## Data and bss
+
+Data: menuScreenBootConfigs, dLevelByDemoId, debugChooserCameraSetup (local struct), debugChooserCameraMatrix (explicit zero init so it stays in .data), D_menu_overlay_800CD468. bss: gMenuOverlayScreen, filler D_menu_overlay_800CFF58 u8[8], gSavedBootConfig. No aliases. OBJECT MATCH.
