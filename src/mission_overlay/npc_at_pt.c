@@ -257,7 +257,7 @@ void aimAtPtGunAtTarget(AtPt *npc, f32 dt) {
         f32 flatAxis[4];
         f32 flatAim[4];
 
-        predictTargetLeadPosition(npc->frame.m[0], (void *)getObjectMeshTransformOrLocal(npc->obj, (u8 *)targetBuf), 10.0f, targetPos);
+        predictTargetLeadPosition(npc->frame.m[0], (void *)getObjectMeshTransformOrLocal(npc->obj, targetBuf), 10.0f, targetPos);
         buildMat34FromFrame((void *)mtx, npc->frame.m, 1.0f);
         mat3x3InverseInto((void *)inv, (void *)mtx);
         transformVec3ByMat34((void *)inv, targetPos, aimDir);

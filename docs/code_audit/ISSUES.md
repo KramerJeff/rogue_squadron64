@@ -407,8 +407,20 @@ These do not affect the SN compiler that builds the ROM.
     `spawnOrientedNpc`/`spawnOrientedEffectIfBudgetOkAlt` positions take `void *` with a typed local, because callers
     pass several layouts of the same thing. 177 casts at callers went. Pointer-type warnings 108 -> 89; 545 in all.
     Removing a cast in front of pointer arithmetic (`(u8 *)p + n`) changes the scaling: the cast stays there.
-  - **Left:** `updatePlayerHudFrame` (a `void *` message with a local scores 93) and `queueMeshGlowsForDraw`
-    (`struct MeshInstance *` scores 17-34) keep their types and the casts at callers; `meshdef1.vertex_pointers` holds
+  - **Zero** (2026-12-12): six workers cleared the last 47 files (stray `&` on arrays, some real types, otherwise one
+    cast at the call). Then: the dat-item name helpers (`playStageMusicForNamedDatItem`, `startCutsceneCamera`,
+    `calculateDatItemDistanceToPlayer`, `rampNamedDatItemPathSpeed`, `dealDamagetoDatItem`,
+    `switchStageMusicForDatItem`) take `const char *`, and the level files' name arrays are `const char` (same
+    rodata bytes); the const stops at those wrappers with one cast each, because the lookups below them are not
+    const yet. `findModelChildNodeByName` takes `struct MeshInstance *`; `setupActorAnchorTransformType1`,
+    `applyDatObjectiveTriggerEffect`, `spawnDatStructureNpcByType` and `getObjectMeshTransformOrLocal` take `void *`
+    with a typed local. `-Wincompatible-pointer-types`, its discards-qualifiers form and `-Wpointer-sign` are all 0;
+    411 warnings in all (unused parameters and variables, sign compares, maybe-uninitialized).
+  - **Left:** many single casts at calls where a header type is still a placeholder. `updatePlayerHudFrame` (a
+    `void *` message with a local scores 93) and `queueMeshGlowsForDraw`
+    (`struct MeshInstance *` scores 17-34) keep their types and the casts at callers; `allocFaceRefChunk` returns a
+    display-list buffer that callers use as `Gfx **`; `struct ui_element_mk2.prev/next` are `struct ui_element *`;
+    `TextureDescriptor`, `SndListener` and the song command structs are private or incomplete; `meshdef1.vertex_pointers` holds
     `Vec3f *` in the bridge hob; `resolveNpcAttachmentPos`'s second parameter is a position, not a `Mat4x3`;
     `ActorObject.health` holds either a value or an `s32 *` table by `status.b.hasSpawnData`.
 - **Before tranche 3** (2026-12-07, after the B11 fixes: 1,873 in all, 1,044 `-Wincompatible-pointer-types`, 378

@@ -162,7 +162,7 @@ struct DatItemHealthQuery {
 
 extern s32 gMissionDifficulty;
 
-s32 dealDamagetoDatItem(char *name, s32 damage) {
+s32 dealDamagetoDatItem(const char *name, s32 damage) {
     u8 *item;
     u8 *rec;
     s32 idx;
@@ -392,7 +392,7 @@ u8 addTimerHandleWrapper(void (*handle)(), f32 timerValue) {
 }
 
 
-void startCutsceneCamera(char *cameraItemName) {
-    gCutsceneCameraItemName = cameraItemName;
+void startCutsceneCamera(const char *cameraItemName) {
+    gCutsceneCameraItemName = (char *)cameraItemName;
     gMissionEventRequests |= 0x40;
 }

@@ -381,7 +381,7 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
         AtAtVec3P fwdFlat;
         AtAtVec3P axisFlat;
 
-        objMtx = getObjectMeshTransformOrLocal(actor->obj, (u8 *)objMtxBuf);
+        objMtx = getObjectMeshTransformOrLocal(actor->obj, objMtxBuf);
         predictTargetLeadPosition((f32 *)actor, (f32 (*)[3])objMtx, 10.0f, AAV(targetPos));
         buildMat34FromFrame(mtx, (f32 (*)[3])actor, 1.0f);
         mat3x3InverseInto(inv, mtx);

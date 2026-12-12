@@ -101,12 +101,12 @@ void lvi_scheduleRogueTenDownCutscene(void) {
     playStageMusicForNamedDatItem("MUSICRNG_LevelSettings", 1);
 }
 
-const u8 lv_i_camera_on_rogue[24] = {
+const char lv_i_camera_on_rogue[24] = {
     "Camera_on_Rogue\0\x8c\xc6\0 \x8c\xe7\0$"
 };
 
 void lvi_playRogueTenDownCutscene(void) {
-    startCutsceneCamera((char *)lv_i_camera_on_rogue);
+    startCutsceneCamera(lv_i_camera_on_rogue);
     playObjectiveVoiceLine2(0x2BDU, 1.0f);
     playObjectiveVoiceLine2(0x11AU, 0.0f);
     playObjectiveVoiceLine2(0x11BU, 0.0f);

@@ -347,7 +347,7 @@ s32 fireWdTurretGuidedShot(struct SlotChainOwner_7CEA0 *self) {
     if (tmpl->requiredCounter != 0 && gObjectiveCounts[tmpl->requiredCounter - 1] < tmpl->requiredCount) {
         return 0;
     }
-    m = getObjectMeshTransformOrLocal(ctx->actor, (u8 *)buf);
+    m = getObjectMeshTransformOrLocal(ctx->actor, buf);
     if (ctx->tmpl->unkB4 * 0.25f < m[1]) {
         return 0;
     }
@@ -415,7 +415,7 @@ void aimOrientNpcTowardTarget(struct AimCtx_7CEA0 *turret, f32 dt) {
 
     r = isPendingChildNpcActive(turret->actor);
     if (r == 1 && computeActorAnchorDeltaAfterLOS(turret->actor) == r) {
-        predictTargetLeadPosition(turret->frame[0], (f32 (*)[3])getObjectMeshTransformOrLocal(turret->actor, (u8 *)buf),
+        predictTargetLeadPosition(turret->frame[0], (f32 (*)[3])getObjectMeshTransformOrLocal(turret->actor, buf),
                                                      gTurretTypeParams[turret->type].shotSpeed, rel);
         buildMat34FromFrame(m, turret->frame, 1.0f);
         mat3x3InverseInto(inv, m);

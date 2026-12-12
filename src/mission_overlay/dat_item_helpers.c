@@ -14,7 +14,7 @@
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-f32 calculateDatItemDistanceToPlayer(char *name) {
+f32 calculateDatItemDistanceToPlayer(const char *name) {
     f32 d[3];
     f32 *itemPos;
     f32 *playerPos;
@@ -56,7 +56,7 @@ struct UnkSpawnEffectEvent {
     u8 pad19[7];
 };
 
-void rampNamedDatItemPathSpeed(u8 *name, f32 speed, s32 relative, f32 rampTime) {
+void rampNamedDatItemPathSpeed(const char *name, f32 speed, s32 relative, f32 rampTime) {
     struct UnkSpawnEffectEvent event;
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)name);
 
@@ -221,12 +221,12 @@ void fadeOutSpeechForDatItem(void) {
     fadeOutSpeechAndLockQueue();
 }
 
-void playStageMusicForNamedDatItem(char *name, s32 arg) {
+void playStageMusicForNamedDatItem(const char *name, s32 arg) {
     triggerStageMusicForNamedDatItem((char *)name, arg);
 }
 
-void switchStageMusicForDatItem(u8 *name, s32 arg) {
-    switchStageMusicForNamedDatItem(name, arg);
+void switchStageMusicForDatItem(const char *name, s32 arg) {
+    switchStageMusicForNamedDatItem((u8 *)name, arg);
 }
 
 void triggerSoundCueByType(s32 cue) {

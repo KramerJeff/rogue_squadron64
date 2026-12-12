@@ -1492,7 +1492,7 @@ void updateHangarBays(void) {
                 if (t >= 1.0f) {
                     BAY(i).timer -= BAY(i).period;
                     t = BAY(i).timer / BAY(i).period;
-                    setupActorAnchorTransformType1(BAY(i).anchor, BAY(i).datItem + 0x10, &BAY(i).pos, (struct UnkAnchorTransform *)BAY(i).rot.v, t);
+                    setupActorAnchorTransformType1(BAY(i).anchor, BAY(i).datItem + 0x10, &BAY(i).pos, BAY(i).rot.v, t);
                 }
                 { struct HangarBayDescriptor *d1 = &gHangarBayDescriptorArrayPtr[i];
                 placeOnSplineWithOrientation(d1->anchor, d1->datItem + 0x10, &d1->pos, d1->rot.v, d1->unk224,

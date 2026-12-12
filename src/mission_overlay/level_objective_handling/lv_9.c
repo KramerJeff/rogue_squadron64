@@ -100,13 +100,13 @@ void lv9_tryScheduleGenCamera(void) {
     }
 }
 
-const u8 lv_9_camera_gen[16] = {
+const char lv_9_camera_gen[16] = {
     "Camera_Gen\x00\x20\xC7\xC2\x00\xD8"
 };
 
 void lv9_startGenCamera(void) {
     setObjectiveBoolean(0x20, 1U);
-    startCutsceneCamera((char *)lv_9_camera_gen);
+    startCutsceneCamera(lv_9_camera_gen);
     setObjectiveBoolean(0xE, 1U);
 }
 

@@ -56,7 +56,7 @@ struct MeshInstance *instantiateHobObjectByName(char *name);
 void releaseFlaggedMeshInstanceMeshes(struct MeshInstance *);
 struct UnkModelChildNode;
 struct UnkModelChildOwner;
-struct UnkModelChildNode *findModelChildNodeByName(struct UnkModelChildOwner *, u8 *);
+struct UnkModelChildNode *findModelChildNodeByName(struct MeshInstance *, u8 *);
 struct UnkSceneObjectMeshOwner;
 void releaseMeshInstanceTree(struct UnkSceneObjectMeshOwner **);
 

@@ -1364,7 +1364,8 @@ struct UnkModelChildOwner {
     struct UnkModelChildOwnerInner *objectEntry;
 };
 
-struct UnkModelChildNode *findModelChildNodeByName(struct UnkModelChildOwner *inst, u8 *name) {
+struct UnkModelChildNode *findModelChildNodeByName(struct MeshInstance *mesh, u8 *name) {
+    struct UnkModelChildOwner *inst = (struct UnkModelChildOwner *)mesh;
     struct UnkModelChildNode *node = inst->objectEntry->namedMeshes;
     u32 i;
 

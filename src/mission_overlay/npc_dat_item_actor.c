@@ -137,7 +137,7 @@ s32 datItemActorNpcHandler(struct NpcContext *npc, u16 action, void *arg) {
                     params.f30 = &ctx->item->f30;
                     params.spawned = &ctx->item->spawned;
                     ctx->item->spawned++;
-                    spawnDatStructureNpcByType((u8 *)&params);
+                    spawnDatStructureNpcByType(&params);
                     ctx->timer = ctx->item->interval;
                 }
             } else {

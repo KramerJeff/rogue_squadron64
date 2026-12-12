@@ -233,7 +233,7 @@ void aimGroundTroopAtTarget(FsNpc *npc, f32 dt) {
         f32 flatAim[4];
         void *targetPos;
 
-        targetPos = getObjectMeshTransformOrLocal(npc->obj, (u8 *)targetBuf);
+        targetPos = getObjectMeshTransformOrLocal(npc->obj, targetBuf);
         buildMat34FromFrame(mtx, (f32 (*)[3])npc, 1.0f);
         mat3x3InverseInto(inv, mtx);
         transformVec3ByMat34(inv, targetPos, aimDir);

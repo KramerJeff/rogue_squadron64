@@ -118,7 +118,7 @@ void npcTankDroidComputeAimMotion(u8 *npc, f32 dt) {
 
     hasTarget = isPendingChildNpcActive(*(struct ActorObject **)(npc + 0x38));
     if (hasTarget == 1 && (los = computeActorAnchorDeltaAfterLOS(*(struct ActorObject **)(npc + 0x38))) == hasTarget) {
-        targetPos = getObjectMeshTransformOrLocal(*(void **)(npc + 0x38), (u8 *)meshBuf);
+        targetPos = getObjectMeshTransformOrLocal(*(void **)(npc + 0x38), meshBuf);
         buildMat34FromFrame(frameMtx, (f32 (*)[3])npc, 1.0f);
         mat3x3InverseInto(invMtx, frameMtx);
         transformVec3ByMat34(invMtx, targetPos, dir.w);

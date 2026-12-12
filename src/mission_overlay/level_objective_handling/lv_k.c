@@ -11,7 +11,7 @@
 
 s32 gLvKMissionEnded;
 
-const u8 lv_k_musicrng_levelsettings[32] = {
+const char lv_k_musicrng_levelsettings[32] = {
     "MUSICRNG_LevelSettings\x00\x00\x8F\xC2\x00\x24\x94\x43\x00\x00"
 };
 
@@ -21,14 +21,14 @@ s32 lvk_checkComplexObjectives(f32 dt) {
     if (gLvKMissionEnded == 0) {
         if ((getObjectiveCount(1) == 0x25) && (getObjectiveCount(2) == 0xF)) {
             gLvKMissionEnded = 1;
-            playStageMusicForNamedDatItem((char *)lv_k_musicrng_levelsettings, 0);
+            playStageMusicForNamedDatItem(lv_k_musicrng_levelsettings, 0);
             triggerSoundCueByType(0);
             addTimerHandleWrapper(lvk_signalMissionWon, 5.5f);
         } else if (getObjectiveCount(1) == 0x25) {
             boolean4 = getObjectiveBoolean(4);
             if (boolean4 == 1) {
                 gLvKMissionEnded = boolean4;
-                playStageMusicForNamedDatItem((char *)lv_k_musicrng_levelsettings, 0);
+                playStageMusicForNamedDatItem(lv_k_musicrng_levelsettings, 0);
                 triggerSoundCueByType(1);
                 addTimerHandleWrapper(lvk_signalMissionFailed, 4.5f);
             }

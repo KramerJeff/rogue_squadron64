@@ -82,7 +82,7 @@ s32 checkDatTriggerZoneCrossings(MovingPoint *mover, f32 dt, u16 *zoneList) {
                 type = zone->type;
                 if (type < 0x1A) {
                     if (type >= 0x18) {
-                        applyDatObjectiveTriggerEffect((u8 *)zone, 0);
+                        applyDatObjectiveTriggerEffect(zone, 0);
                     }
                 }
             }
@@ -91,7 +91,7 @@ s32 checkDatTriggerZoneCrossings(MovingPoint *mover, f32 dt, u16 *zoneList) {
             type = zone->type;
             if (type < 0x1A) {
                 if (type >= 0x18) {
-                    applyDatObjectiveTriggerEffect((u8 *)zone, 1);
+                    applyDatObjectiveTriggerEffect(zone, 1);
                 }
             }
         }

@@ -10,11 +10,11 @@
 
 s32 gLvDShieldDownTriggered;
 
-const u8 lv_d_camera_01[] = {
+const char lv_d_camera_01[] = {
     "Camera_01"
 };
 
-const u8 lv_d_musicrng_levelsettings[] = {
+const char lv_d_musicrng_levelsettings[] = {
     "MUSICRNG_LevelSettings"
 };
 
@@ -40,11 +40,11 @@ s32 lvd_checkComplexObjectives(f32 dt) {
     }
     if ((getObjectiveCount(0x32) == 0xC) && (gLvDShieldDownTriggered == 0)) {
         gLvDShieldDownTriggered = 1;
-        startCutsceneCamera((char *)lv_d_camera_01);
+        startCutsceneCamera(lv_d_camera_01);
         activateObjectiveCompleteFlag(1);
         playObjectiveVoiceLine2(0xF5U, 0.0f);
         playObjectiveVoiceLine2(0x172U, 0.5f);
-        playStageMusicForNamedDatItem((char *)lv_d_musicrng_levelsettings, 0);
+        playStageMusicForNamedDatItem(lv_d_musicrng_levelsettings, 0);
         triggerSoundCueByType(3);
     }
     return 0;

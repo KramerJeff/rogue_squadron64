@@ -1227,7 +1227,8 @@ void initActorTargeting(struct ActorObject *obj, f32 coneDeg, f32 range, f32 alt
 
 void zmemcpy(void *, void *, u32);
 
-void *getObjectMeshTransformOrLocal(struct ActorObject *obj, u8 *buf) {
+void *getObjectMeshTransformOrLocal(struct ActorObject *obj, void *local) {
+    u8 *buf = local;
     struct NpcContext *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(obj->targeting.targetChain, NULL));
 
     if (buf == NULL || ctx->mesh == NULL) {

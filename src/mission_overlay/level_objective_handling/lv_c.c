@@ -60,31 +60,31 @@ s32 lvc_checkComplexObjectives(f32 dt) {
     return 0;
 }
 
-const u8 lv_c_city_cam_01[] = {
+const char lv_c_city_cam_01[] = {
     "City_Cam_01"
 };
 
-const u8 lv_c_musicrng_levelsettings[] = {
+const char lv_c_musicrng_levelsettings[] = {
     "MUSICRNG_LevelSettings"
 };
 
-const u8 lv_c_camera_at_st[] = {
+const char lv_c_camera_at_st[] = {
     "Camera_AT_ST"
 };
 
-const u8 lv_c_city_cam_02[] = {
+const char lv_c_city_cam_02[] = {
     "City_Cam_02"
 };
 
-const u8 lv_c_train_engine[] = {
+const char lv_c_train_engine[] = {
     "Train_Engine"
 };
 
-const u8 lv_c_train_cargo_02[] = {
+const char lv_c_train_cargo_02[] = {
     "Train_Cargo_02"
 };
 
-const u8 lv_c_train_cargo_01[] = {
+const char lv_c_train_cargo_01[] = {
     "Train_Cargo_01"
 };
 
@@ -92,23 +92,23 @@ void lvc_updateTrainMusic(f32 dt) {
     f32 distance;
 
     if (getObjectiveCount(0x78) == 0) {
-        distance = calculateDatItemDistanceToPlayer((char *)lv_c_train_cargo_02);
+        distance = calculateDatItemDistanceToPlayer(lv_c_train_cargo_02);
     } else if (getObjectiveCount(0x79) == 0) {
-        distance = calculateDatItemDistanceToPlayer((char *)lv_c_train_cargo_01);
+        distance = calculateDatItemDistanceToPlayer(lv_c_train_cargo_01);
     } else {
-        distance = calculateDatItemDistanceToPlayer((char *)lv_c_train_engine);
+        distance = calculateDatItemDistanceToPlayer(lv_c_train_engine);
     }
     if (distance < 20.0f) {
         if (gLvCTrainMusicActive == 0) {
             gLvCTrainMusicActive = 1;
-            playStageMusicForNamedDatItem((char *)lv_c_musicrng_levelsettings, 1);
+            playStageMusicForNamedDatItem(lv_c_musicrng_levelsettings, 1);
         }
         gLvCTrainMusicHoldTimer = 10.0f;
     } else if (gLvCTrainMusicActive != 0) {
         gLvCTrainMusicHoldTimer -= dt;
         if (gLvCTrainMusicHoldTimer <= 0.0f) {
             gLvCTrainMusicActive = 0;
-            playStageMusicForNamedDatItem((char *)lv_c_musicrng_levelsettings, 0);
+            playStageMusicForNamedDatItem(lv_c_musicrng_levelsettings, 0);
         }
     }
 }
@@ -129,12 +129,12 @@ void lvc_scheduleSeerdonBlockadeCutscene(void) {
 }
 
 void lvc_playSeerdonBlockadeCutscene(void) {
-    startCutsceneCamera((char *)lv_c_city_cam_01);
+    startCutsceneCamera(lv_c_city_cam_01);
     playObjectiveVoiceLine2(0x1D1U, 0.0f);
     triggerSoundCueByType(4);
     setObjectiveBoolean(0x78, 1U);
     gLvCTrainMusicEnabled = 0;
-    playStageMusicForNamedDatItem((char *)lv_c_musicrng_levelsettings, 0);
+    playStageMusicForNamedDatItem(lv_c_musicrng_levelsettings, 0);
 }
 
 void lvc_scheduleAtStCameraCutscene(void) {
@@ -142,7 +142,7 @@ void lvc_scheduleAtStCameraCutscene(void) {
 }
 
 void lvc_playAtStCameraCutscene(void) {
-    startCutsceneCamera((char *)lv_c_camera_at_st);
+    startCutsceneCamera(lv_c_camera_at_st);
     playObjectiveVoiceLine2(0x2CAU, 5.0f);
     triggerSoundCueByType(3);
 }
@@ -152,7 +152,7 @@ void lvc_scheduleBomberWarningCutscene(void) {
 }
 
 void lvc_playBomberWarningCutscene(void) {
-    startCutsceneCamera((char *)lv_c_city_cam_02);
+    startCutsceneCamera(lv_c_city_cam_02);
     playObjectiveVoiceLine2(0x2A5U, 0.0f);
     triggerSoundCueByType(4);
 }
@@ -163,7 +163,7 @@ void lvc_playInboundFightersDialogue(void) {
 }
 
 void lvc_stopTrainAndCompleteObjective(void) {
-    rampNamedDatItemPathSpeed((u8 *)lv_c_train_engine, 0.0f, 0, 2.0f);
+    rampNamedDatItemPathSpeed(lv_c_train_engine, 0.0f, 0, 2.0f);
     activateObjectiveCompleteFlag(1);
 }
 

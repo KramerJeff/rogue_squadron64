@@ -42,7 +42,7 @@ s32 lv6_checkComplexObjectives(f32 dt) {
     goto why;
 }
 
-const u8 lv_6_string[] = {
+const char lv_6_string[] = {
     "MUSICRNG_LevelSettings"
 };
 
@@ -77,7 +77,7 @@ void lv6_playBombUpgradeVoice(void) {
 }
 
 void lv6_playLevelSettingsMusic(void) {
-    playStageMusicForNamedDatItem((char *)lv_6_string, 0);
+    playStageMusicForNamedDatItem(lv_6_string, 0);
 }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/level_objective_handling/lv_6", fake_func_801044D8);

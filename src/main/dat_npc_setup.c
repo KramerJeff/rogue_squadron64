@@ -544,7 +544,8 @@ u16 setupNpcUpdateFunctions(u8 *item) {
     return id;
 }
 
-u16 spawnDatStructureNpcByType(u8 *item) {
+u16 spawnDatStructureNpcByType(void *datItem) {
+    u8 *item = datItem;
     u16 slot;
     u16 id;
     f32 dt;
@@ -700,7 +701,8 @@ typedef struct {
     u8 value;
 } DatTriggerEffect;
 
-void applyDatObjectiveTriggerEffect(u8 *item, u8 which) {
+void applyDatObjectiveTriggerEffect(void *datItem, u8 which) {
+    u8 *item = datItem;
     DatTriggerEffect *e;
 
     switch (*(u16 *)item) {

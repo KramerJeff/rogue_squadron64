@@ -232,7 +232,7 @@ s32 fireTurretGuidedShots(struct TurretOwner *self) {
 
     ctx = self->ctx;
     tmpl = ctx->tmpl;
-    if (((f32 *)getObjectMeshTransformOrLocal(ctx->obj, (u8 *)emitA))[1] > tmpl->p.f[14] * 0.25f) {
+    if (((f32 *)getObjectMeshTransformOrLocal(ctx->obj, emitA))[1] > tmpl->p.f[14] * 0.25f) {
         return 0;
     }
     shots = &tmpl->p.i[gMissionDifficulty + 10];
@@ -336,7 +336,7 @@ s32 fireTurretLasersOrGuidedShots(u8 *self) {
         sndAddEmitter(0, (struct SndFVector *)npc, (struct SndFVector *)(npc + 0x24), 18.0f, 0.5f, 0, 0x16, 0x7F, 0x28);
         return 0;
     } else {
-        if (*(f32 *)(getObjectMeshTransformOrLocal(*(void **)(npc + 0x38), (u8 *)emitA) + 4) > *(f32 *)(tmpl + 0xD4) * 0.25f) {
+        if (*(f32 *)(getObjectMeshTransformOrLocal(*(void **)(npc + 0x38), emitA) + 4) > *(f32 *)(tmpl + 0xD4) * 0.25f) {
             return 0;
         }
         shots = (s32 *)&tmpl[gMissionDifficulty * 4 + 0xC4];
@@ -466,7 +466,7 @@ void aimTurretAtTarget(struct TurretCtx *ctx, f32 dt) {
         f32 quat[4];
         void *target;
 
-        target = getObjectMeshTransformOrLocal(ctx->obj, (u8 *)meshBuf);
+        target = getObjectMeshTransformOrLocal(ctx->obj, meshBuf);
         /* Two calls (cross-jumped into one): float literals in an argument register become lui immediates. */
         if (ctx->kind != 1) {
             predictTargetLeadPosition(ctx->frame.m[0], target, 10.0f, rel.v);

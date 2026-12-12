@@ -75,7 +75,7 @@ f32  getNpcHealthPercentage(struct ActorObject *);
 s32  getNpcDetailLevelByIndex(u16);
 void setObjectDetailLevel(struct ActorObject *, s32);
 s32  getObjectDetailLevel(struct ActorObject *);
-void *getObjectMeshTransformOrLocal(struct ActorObject *, u8 *);
+void *getObjectMeshTransformOrLocal(struct ActorObject *, void *);
 void clearPendingChildNpc(struct ActorObject *);
 void setObjectFlagBit4(struct NpcContext *);
 void clearObjectFlagBit4(struct NpcContext *);

@@ -406,7 +406,7 @@ f32 getCockpitDisplayTimer(void) {
 
 
 void *findCockpitModelNode(char *name) {
-    return findModelChildNodeByName((struct UnkModelChildOwner *)*gActiveCockpitNpc, (u8 *)name);
+    return findModelChildNodeByName((struct MeshInstance *)*gActiveCockpitNpc, (u8 *)name);
 }
 
 void copyCockpitModelMatrix(struct UnkMat4x3Copy *out) {

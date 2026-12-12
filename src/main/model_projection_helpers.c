@@ -178,7 +178,8 @@ struct UnkAnchorTransform {
     s32 roll;
 };
 
-void setupActorAnchorTransformType1(void *spline, void *offset, void *out, struct UnkAnchorTransform *rot, f32 t) {
+void setupActorAnchorTransformType1(void *spline, void *offset, void *out, void *angles, f32 t) {
+    struct UnkAnchorTransform *rot = angles;
     placeOnSplineWithOrientation(spline, offset, out, rot, 1.0f, 1.0f, t);
     rot->roll = 0;
 }

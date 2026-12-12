@@ -41,7 +41,7 @@ s32 lv2_initializeObjectTracking(void) {
 
 // This is here to force a specific string ordering, if matching isn't a concern
 // replace the variable reference with raw copies of this string
-const u8 string0_lv_2[] = {
+const char string0_lv_2[] = {
     "MUSICRNG_LevelSettings"
 };
 
@@ -158,7 +158,7 @@ s32 lv2_checkComplexObjectives(f32 dt) {
             startCutsceneCamera("Camera_01");
             activateObjectiveCompleteFlag(2);
             setObjectiveBooleans(gLv2NonnahAttackBooleans, 0);
-            playStageMusicForNamedDatItem((char *)string0_lv_2, 0);
+            playStageMusicForNamedDatItem(string0_lv_2, 0);
         }
     }
     bool63b = getObjectiveBoolean(0x63);
@@ -169,7 +169,7 @@ s32 lv2_checkComplexObjectives(f32 dt) {
             startCutsceneCamera("Camera_02");
             activateObjectiveCompleteFlag(2);
             setObjectiveBooleans(gLv2NonnahAttackBooleans, 0);
-            playStageMusicForNamedDatItem((char *)string0_lv_2, 0);
+            playStageMusicForNamedDatItem(string0_lv_2, 0);
         }
     }
     bool63c = getObjectiveBoolean(0x63);
@@ -180,7 +180,7 @@ s32 lv2_checkComplexObjectives(f32 dt) {
             startCutsceneCamera("Camera_03");
             activateObjectiveCompleteFlag(2);
             setObjectiveBooleans(gLv2NonnahAttackBooleans, 0);
-            playStageMusicForNamedDatItem((char *)string0_lv_2, 0);
+            playStageMusicForNamedDatItem(string0_lv_2, 0);
         }
     }
     if (getObjectiveBoolean(0x1F) == 0) {
@@ -338,14 +338,14 @@ void lv2_queueInboundFightersCamera06(void) {
 // 15 bytes of padding that shoves everything out of place
 // So instead we have to pull some shenanigans to make things play nice
 // If matching isn't a concern, see the comment in `lv2_showInboundFightersCamera06`
-const u8 padded_string_lv_2[12] = {
+const char padded_string_lv_2[12] = {
     "Camera_06\x00\x00\x24"
 };
 
 void lv2_showInboundFightersCamera06(void) {
     playObjectiveVoiceLine2(0x11DU, 0.0f);
     playObjectiveVoiceLine2(0x1E3U, 0.5f);
-    startCutsceneCamera((char *)padded_string_lv_2);
+    startCutsceneCamera(padded_string_lv_2);
     // If matching isn't a concern, use this instead of the call above
     // startCutsceneCamera("Camera_06");
     triggerSoundCueByType(3);

@@ -172,7 +172,7 @@ void lvg_clearReverseWarning(void) {
     gLvGReverseWarned = 0;
 }
 
-const u8 lv_g_musicrng_levelsettings[36] = {
+const char lv_g_musicrng_levelsettings[36] = {
     "MUSICRNG_LevelSettings\x00\x24\x94\x43\x00\x00\x00\x60\x20\x21\x0C\x01\x53\x78"
 };
 
@@ -188,7 +188,7 @@ void lvg_updateRouteMusicAndEndCue(f32 dt) {
         } else if (getObjectiveBoolean(7) != 0) {
             gLvGRouteMusicTrack = 3;
         }
-        playStageMusicForNamedDatItem((char *)lv_g_musicrng_levelsettings, gLvGRouteMusicTrack);
+        playStageMusicForNamedDatItem(lv_g_musicrng_levelsettings, gLvGRouteMusicTrack);
     } else if (gLvGEndCuePlayed == 0) {
         if (getObjectiveBoolean(3) != 0) {
             gLvGEndCuePlayed = 1;
