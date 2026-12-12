@@ -92,3 +92,17 @@ only the `fake_func_80083C28` pad is left in assembly.
   pool word at its end, giving the original order DB18, DB1C, DB20. OBJECT MATCH.
 - `findModelAnimKeyframeByPhase`'s `do { } while (0)` (the `zero:` goto target) stays; its comment now records that
   without it gcc 2.7.2 swaps t2/t3/t4 (score 15, rechecked today).
+
+## Data and bss
+
+Defined (80139990 0x1000-0x1290): `struct UnkModelAnimSlot gActiveModelAnimSlots[32]` (0x14 each: nodeMatrices, nodeCount, header, channels, active, ownsBuffer) and `u8 **gModelAnimFlattenCursor`. The five per-field view structs and externs are gone; every access is a field of the one array and the file still matches.
+
+## Aliases
+
+- `gModelAnimSlotNodeCounts` = `gActiveModelAnimSlots[0].nodeCount`
+- `gModelAnimSlotHeaders` = `gActiveModelAnimSlots[0].header`
+- `gModelAnimSlotChannels` = `gActiveModelAnimSlots[0].channels`
+- `gModelAnimSlotActiveFlags` = `gActiveModelAnimSlots[0].active`
+- `gModelAnimSlotOwnsBuffer` = `gActiveModelAnimSlots[0].ownsBuffer`
+
+check_func: OBJECT MATCH.
