@@ -6,7 +6,12 @@
 #include "common.h"
 #include "PR/ultratypes.h"
 #include "main/terrain_sampling.h"
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 
 typedef struct {
     u16 texIndex;
@@ -22,9 +27,6 @@ typedef struct {
     f32 z;
 } TerrainNormal;
 
-extern f32 gLevelTerrainBaseHeight;
-extern u16 gLevelTerrainWidth;
-extern u16 gLevelTerrainHeight;
 extern s32 gWaterLevel;
 
 f32 intersectRayWithHmpTile(f32 x0, f32 y0, f32 z0, f32 dx, f32 dy, f32 dz, HmpTile *tile);
@@ -110,7 +112,7 @@ f32 sampleTerrainHeightAtWorldXz(f32 x, f32 z, void *unused UNUSED, f32 *out) {
         }
     }
     h *= scale;
-    h += gLevelTerrainBaseHeight;
+    h += gLevelTerrain.origin[1];
     if (out != NULL) {
         scale = sqrtfAsm(out[3] * out[3] + 1.0f + out[5] * out[5]);
         out[3] /= scale;
@@ -297,7 +299,7 @@ f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused UNUSED, f32 *
         }
     }
     h *= scale;
-    h += gLevelTerrainBaseHeight;
+    h += gLevelTerrain.origin[1];
     if (out != NULL) {
         out[0] = x;
         out[1] = h;
@@ -415,12 +417,12 @@ s32 raycastTerrain(f32 *pos, f32 *dir, void *ignored, f32 *out) {
     } else if (dz < 0.0f && pz - (f32)(s32)pz == 0.0f) {
         tileIdx += gLevelTerrain.width * ((s32)pz - 1);
     } else {
-        tileIdx += gLevelTerrainWidth * (s32)pz;
+        tileIdx += gLevelTerrain.width * (s32)pz;
     }
-    if ((f32)gLevelTerrainWidth <= px + dx || px + dx < 0.0f) {
+    if ((f32)gLevelTerrain.width <= px + dx || px + dx < 0.0f) {
         outside = 1;
     }
-    if ((f32)gLevelTerrainHeight <= pz + dz || pz + dz < 0.0f) {
+    if ((f32)gLevelTerrain.height <= pz + dz || pz + dz < 0.0f) {
         outside = 1;
     }
     for (;;) {

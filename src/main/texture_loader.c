@@ -8,7 +8,12 @@
 
 #include "compiler/gcc/memory.h"
 
-#include "main/bss_801128E0.h"
+#include "PR/os.h"
+#include "PR/mbi.h"
+#include "PR/sptask.h"
+#include "PR/ultratypes.h"
+#include "main/display_list_builder.h"
+#include "main/video_scheduler.h"
 #include "main/overlay_loading.h"
 #include "main/main_heap.h"
 #include "main/display_list_builder.h"

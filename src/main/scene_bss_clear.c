@@ -4,7 +4,8 @@
 
 #include "main/main_heap.h"
 #include "main/scene_bss_clear.h"
-#include "main/bss_8010D200.h"
+#include "PR/ultratypes.h"
+#include "main/boot_threads.h"
 
 #include "controller_settings.h"
 #include "main/data_9E9D0.h"

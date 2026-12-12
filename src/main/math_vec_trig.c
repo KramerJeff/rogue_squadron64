@@ -9,7 +9,12 @@
 #include "rs_math.h"
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
-#include "main/bss_801128E0.h"
+#include "PR/os.h"
+#include "PR/mbi.h"
+#include "PR/sptask.h"
+#include "PR/ultratypes.h"
+#include "main/display_list_builder.h"
+#include "main/video_scheduler.h"
 
 double fabs(double); /* gcc builtin, expanded inline (no fabs is linked) */
 

@@ -13,7 +13,12 @@
 #include "main/npc_cues_emitters.h"
 #include "main/math_vec_trig.h"
 #include "main/streamed_voices_3d_audio.h"
-#include "main/bss_80139020.h"
+#include "PR/ultratypes.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/random_effect_npcs.h"
 #include "main/grid_cell_mesh.h"
 #include "main/mesh_objects.h"
 #include "main/terrain_sampling.h"
@@ -23,7 +28,9 @@
 #include "main/debris_npcs.h"
 #include "mission_stats.h"
 #include "common_variables.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -429,9 +436,6 @@ typedef struct {
 } GuidedTypeQuery;
 
 extern s32 gLightsPalette;
-extern u16 D_main_bss_80139566;
-extern u16 D_main_bss_80139568;
-extern u16 gNpcCategoryHeadCollidables;
 extern f32 gAudioListenerPos[3];
 
 s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
@@ -511,18 +515,18 @@ s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
         case 0xA:
         case 0xE:
             pal = gParticlePalette + 0x140;
-            linkNpcIntoChain(D_main_bss_80139566, self);
+            linkNpcIntoChain(gNpcCategoryHeads[3], self);
             break;
         case 0xD:
             pal = gParticlePalette + 0x180;
-            linkNpcIntoChain(D_main_bss_80139566, self);
+            linkNpcIntoChain(gNpcCategoryHeads[3], self);
             break;
         default:
             pal = gParticlePalette + 0x160;
-            linkNpcIntoChain(D_main_bss_80139568, self);
+            linkNpcIntoChain(gNpcCategoryHeads[4], self);
             break;
         }
-        linkNpcIntoChain(gNpcCategoryHeadCollidables, self);
+        linkNpcIntoChain(gNpcCategoryHeads[0xE], self);
         vec[0] = vec[1] = 0.0f;
         vec[2] = -0.1f;
         s->event = spawnTrailNpc(self->slot, 0.03f, 0xC, (s32)vec, (s32)pal, 0, 1);
@@ -594,7 +598,7 @@ s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
                 goto integrate;
             }
             found = findNpcHitAlongVelocityExcluding(s->frame.m[0], self->slot, dt,
-                                                          s->age < 1.0f ? s->owner : -1, gNpcCategoryHeadCollidables, &hit);
+                                                          s->age < 1.0f ? s->owner : -1, gNpcCategoryHeads[0xE], &hit);
             if (found != 0xFFFF) {
                 if (s->owner == getPlayerNpcSlot(0)) {
                     missionStats.shots_landed++;

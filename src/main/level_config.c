@@ -4,7 +4,10 @@
 // the getLevel*/copyLevelConfig* accessors read by the terrain and sky code, getLevelExpansionMemoryBudget and
 // getLevelTimeLimit.
 #include "common.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "PR/ultratypes.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "game_config.h"
 #include "common_variables.h"
 

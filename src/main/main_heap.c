@@ -5,12 +5,15 @@
 // setOverlayGapHeap, discardFramebufferHeap, getTotalFreeHeapSize, findLargestFreeHeapChunk.
 #include "common.h"
 #include "game_config.h"
-#include "main/bss_8010D200.h"
+#include "PR/ultratypes.h"
+#include "main/boot_threads.h"
 
 #include "PR/os.h"
 #include "main/main_heap.h"
 #include "main/video_scheduler.h"
-#include "main/bss_801128E0.h"
+#include "PR/mbi.h"
+#include "PR/sptask.h"
+#include "main/display_list_builder.h"
 
 
 OSMesgQueue gHeapLockQueue;

@@ -9,7 +9,10 @@
 #include "hob.h"
 #include "main/math_vec_trig.h"
 #include "main/192E0.h"
-#include "main/bss_80139020.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "main/object_collision.h"
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }

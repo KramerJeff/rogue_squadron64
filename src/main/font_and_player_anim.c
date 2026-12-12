@@ -14,7 +14,11 @@
 #include "main/asset_dma_manifest.h"
 #include "main/192E0.h"
 #include "main/texture_loader.h"
-#include "main/bss_80130BD0.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 #include "main/font_and_player_anim.h"
 #include "main/lookup_tables_asset_load.h"
 

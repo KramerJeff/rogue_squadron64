@@ -12,7 +12,9 @@
 #include "main/pi_dma_worker.h"
 #include "main/service_workers.h"
 #include "main/string_utils.h"
-#include "main/bss_8010D200.h"
+#include "PR/ultratypes.h"
+#include "main/boot_threads.h"
+#include "game_config.h"
 #include "main/rs_heap_blocks.h"
 #include "compiler/gcc/string.h"
 

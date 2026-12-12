@@ -12,7 +12,12 @@
 #include "main/texture_loader.h"
 #include "main/asset_dma_manifest.h"
 #include "main/string_utils.h"
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 #include "common_variables.h"
 
 enum PlayerCraft dDefaultCraftForLevel[NUM_LEVELS] = { 0, 0, 2, 4, 0, 0, 4, 1, 0, 0, 2, 4, 0, 1, 0, 3, 7, 0, 4 };

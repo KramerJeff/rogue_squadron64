@@ -5,14 +5,21 @@
 // (updateCloudLayers) and adds two screen rects split along the horizon line (addSkyHorizonScreenRects).
 // State: struct SkyState. Also holds allocAllInitialNpcSlots.
 #include "common.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "PR/ultratypes.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 
 #include "hob.h"
 #include "common_variables.h"
 #include "game_settings.h"
 #include "levels.h"
 
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "main/npc_slots.h"
 #include "main/sky.h"
 #include "main/math_vec_trig.h"
@@ -22,7 +29,10 @@
 #include "main/level_config.h"
 #include "main/192E0.h"
 #include "main/random_numbers.h"
-#include "main/bss_80130BD0.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 #include "main/matrix_frame_math.h"
 #include "main/scene_slots.h"
 
@@ -951,7 +961,7 @@ s32 skyNpcHandler(struct NpcContext *self, u16 action, void *payload) {
             }
             load_hmt_and_hob(name, 0, 0, 0);
             *(u8 **)((u8 *)walker + 0xED4) = (u8 *)instantiateHobObjectByName("jade_moon");
-            orientSkyBody(v, walker->bodyOffset[0], (struct SkyLightDir *)gLevelTerrainLight0, 2.0f, 0.0f, 13.0f, 0.0f);
+            orientSkyBody(v, walker->bodyOffset[0], (struct SkyLightDir *)gLevelTerrain.lights[0], 2.0f, 0.0f, 13.0f, 0.0f);
             walker->bodyScale[0] = 2.0f;
             setMeshInstanceFlags(walker->bodyMesh[0], 0, 0x470000, 0);
             walker->bodyCount = 1;
@@ -972,7 +982,7 @@ s32 skyNpcHandler(struct NpcContext *self, u16 action, void *payload) {
         case 1:
             load_hmt_and_hob("gnrc_stuff/bark_moon", 0, 0, 0);
             *(u8 **)((u8 *)walker + 0xED4) = (u8 *)instantiateHobObjectByName("moon");
-            orientSkyBody(v, walker->bodyOffset[0], (struct SkyLightDir *)gLevelTerrainLight0, 1.8f, 5.0f, 0.0f, 30.0f);
+            orientSkyBody(v, walker->bodyOffset[0], (struct SkyLightDir *)gLevelTerrain.lights[0], 1.8f, 5.0f, 0.0f, 30.0f);
             walker->bodyScale[0] = 1.0f;
             setMeshInstanceFlags(walker->bodyMesh[0], 0, 0x70000, 0);
             walker->bodyCount = 1;
@@ -980,7 +990,7 @@ s32 skyNpcHandler(struct NpcContext *self, u16 action, void *payload) {
         default:
             break;
         }
-        walker->lightDir = ((struct SkyLightDir *)gLevelTerrainLight0)->dir;
+        walker->lightDir = ((struct SkyLightDir *)gLevelTerrain.lights[0])->dir;
         walker->unkF10 = 0;
         break;
     case 2:
@@ -1000,7 +1010,7 @@ s32 skyNpcHandler(struct NpcContext *self, u16 action, void *payload) {
         f32 frame[12];
         u8 **ctx = args;
 
-        extractFrameFromMat34((f32 (*)[3])view, (f32 (*)[3])((u8 *)gPrimaryViewCamera + 0x28));
+        extractFrameFromMat34((f32 (*)[3])view, (f32 (*)[3])((u8 *)gSceneViewSlots[0].camera + 0x28));
         if (walker->mesh != NULL) {
             walker->scale = 18.0f;
             for (i = 0; i < 16; i++) {
