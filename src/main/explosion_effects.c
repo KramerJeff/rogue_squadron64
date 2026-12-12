@@ -266,7 +266,7 @@ s32 npcWaterSprayUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 case 1:
                 case 2:
                 case 3:
-                    s->mesh = instantiateNamedMeshInstance((u8 *)strWtrspray);
+                    s->mesh = instantiateNamedMeshInstance((char *)strWtrspray);
                     setMeshInstanceFlags((struct UnkMeshTree *)s->mesh, NULL, 0x09010000, 0);
                     *(struct UnkSprayVec *)s->m[0] = *(struct UnkSprayVec *)args->pos;
                     s->m[1][0] = 0.0f;
@@ -1839,9 +1839,9 @@ s32 npcWakeUpdate(struct NpcContext *self, u16 msg, void *arg) {
     switch (msg) {
         case 1:
             args = arg;
-            s->mesh0 = instantiateNamedMeshInstance((u8 *)"wake");
+            s->mesh0 = instantiateNamedMeshInstance("wake");
             setMeshInstanceFlags((struct UnkMeshTree *)s->mesh0, NULL, 0x09010000, 0);
-            s->mesh1 = instantiateNamedMeshInstance((u8 *)"wake");
+            s->mesh1 = instantiateNamedMeshInstance("wake");
             setMeshInstanceFlags((struct UnkMeshTree *)s->mesh1, NULL, 0x09010000, 0);
             *(struct UnkMat43Copy *)s->m0 = *(struct UnkMat43Copy *)args->source;
             vec3Cross(side, s->m0[2], s->m0[1]);
@@ -2364,7 +2364,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                 ctx->coilSlot[i] = spawnInheritedNpcVariantC(self->slot, name, NULL);
                 name[2]++;
             }
-            computeAttachPointTransform(ctx->mesh, (u8 *)"03", 0, ctx->beamMtx[0], NULL, 0);
+            computeAttachPointTransform(ctx->mesh, "03", 0, ctx->beamMtx[0], NULL, 0);
             ctx->beamMtx[2][0] = -ctx->beamMtx[2][0];
             ctx->beamMtx[2][1] = -ctx->beamMtx[2][1];
             ctx->beamMtx[2][2] = -ctx->beamMtx[2][2];
@@ -2526,7 +2526,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                 ctx->dat.glowType != 0xFF) {
                 queueMeshGlowsForDraw(&ctx->dat, (void *)ctx->mesh, (void *)draw);
             }
-            computeAttachPointTransform(ctx->mesh, (u8 *)"03", 0, ctx->beamMtx[0], NULL, 0);
+            computeAttachPointTransform(ctx->mesh, "03", 0, ctx->beamMtx[0], NULL, 0);
             ctx->beamMtx[2][0] = -ctx->beamMtx[2][0];
             ctx->beamMtx[2][1] = -ctx->beamMtx[2][1];
             ctx->beamMtx[2][2] = -ctx->beamMtx[2][2];
@@ -2574,7 +2574,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                             tag[1] = c1;
                             tag[2] = c7;
                             tag[3] = 0;
-                            computeAttachPointTransform(ctx->mesh, (u8 *)tag, 0, m[0], NULL, 0);
+                            computeAttachPointTransform(ctx->mesh, (char *)tag, 0, m[0], NULL, 0);
                             spawnOrientedNpc(2, (void *)m, NULL, 0, ctx->scale * 1.3f, ctx->scale * 1.9f, 0.8f,
                                              0.6f);
                             spawnOrientedNpc(2, (void *)m, NULL, 0, ctx->scale * 1.1f, ctx->scale + ctx->scale,

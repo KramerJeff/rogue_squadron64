@@ -1123,7 +1123,7 @@ void loadWeaponsHobObjects(void) {
     load_hmt_and_hob("weapons", NULL, 0, 0);
     for (i = 0; i < 15; i++) {
         if (weaponHobObjectNames[i] != NULL) {
-            gWeaponHobObjects[i] = getHobObjectByName((u8 *)weaponHobObjectNames[i]);
+            gWeaponHobObjects[i] = getHobObjectByName((char *)weaponHobObjectNames[i]);
             gWeaponHobObjects[i]->meshdef0->inner.meshdef1_pointer->flags |= 0x10000;
         } else {
             gWeaponHobObjects[i] = NULL;

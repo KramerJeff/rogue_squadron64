@@ -817,7 +817,7 @@ void loadIntroCrawlModels(u8 crawlId) {
     gIntroCrawlModels[1].name = "-starwars_logo";
     for (i = 0; i < 2; i++) {
         m = &gIntroCrawlModels[i];
-        m->mesh = instantiateHobObjectByName((u8 *)extractTextBeforeFmtChar(m->name));
+        m->mesh = instantiateHobObjectByName((char *)extractTextBeforeFmtChar(m->name));
         if (i == 1) {
             color[0] = introCrawlYellowColor[0] * 0.00390625f;
             color[1] = introCrawlYellowColor[1] * 0.00390625f;
@@ -847,7 +847,7 @@ void loadIntroCrawlModels(u8 crawlId) {
         load_hmt_and_hob(gPostIntroCrawlHobFiles[crawlId][i], NULL, 1, 0x10000);
     }
     for (i = 0; i < gPostIntroCrawlNumCraft[crawlId]; i++) {
-        gPostIntroCrawlCraft[i].mesh = instantiateHobObjectByName((u8 *)gPostIntroCrawlCraftObjectNames[crawlId][i]);
+        gPostIntroCrawlCraft[i].mesh = instantiateHobObjectByName((char *)gPostIntroCrawlCraftObjectNames[crawlId][i]);
         gPostIntroCrawlCraft[i].mesh->lodDistances = (void *)gIntroCrawlCraftLodDistances;
         gPostIntroCrawlCraft[i].routeT = i * -0.05f;
         gPostIntroCrawlCraft[i].modelInstance = allocAndSetupModelInstance(gPostIntroCrawlCraft[i].mesh);
@@ -925,7 +925,7 @@ void selectPostCrawlCraft(u8 crawlId) {
             gPostIntroCrawlHobFiles[crawlId][i] = hobFile;
             break;
         }
-        if (rs_strcmp((u8 *)gPostIntroCrawlHobFiles[crawlId][i], (u8 *)hobFile) == 0) {
+        if (rs_strcmp((char *)gPostIntroCrawlHobFiles[crawlId][i], (char *)hobFile) == 0) {
             break;
         }
     }

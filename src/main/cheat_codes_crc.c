@@ -67,7 +67,7 @@ static u8 savedCheatCodeIndices[] = {
 /* mode 0 sets the cheat, 1 clears it, anything else only looks it up. Returns 0 for an unknown code, for HALIFAX? (it
    arms the next code as a Naboo Starfighter code) and for that next code, else 1 when the cheat is now on and 2 when it is off;
    *outSaveable = 1 when the cheat is one that is kept in the save. */
-u8 applyCheatCodeFromInput(u8 *code, u8 mode, u8 *outSaveable) {
+u8 applyCheatCodeFromInput(char *code, u8 mode, u8 *outSaveable) {
     u8 found;
     u8 nowActive;
     u8 result;
@@ -85,7 +85,7 @@ u8 applyCheatCodeFromInput(u8 *code, u8 mode, u8 *outSaveable) {
     nowActive = 0;
     found = 0;
     crc32LUT = make_crc32_lut();
-    codeCrc = rs_crc32(crc32LUT, code, 8U);
+    codeCrc = rs_crc32(crc32LUT, (u8 *)code, 8U);
     if (CHEAT_IS_ACTIVE(gGameSettings.cheatCodeFlags[0], CHEAT_BIT_HALIFAX)) {
         UNSET_CHEAT_FLAG(gGameSettings.cheatCodeFlags[0], CHEAT_BIT_HALIFAX);
         gGameSettings.nabooStarfighterCheatHash = load_naboo_starfighter(codeCrc);

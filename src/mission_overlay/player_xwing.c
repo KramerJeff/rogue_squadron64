@@ -120,8 +120,8 @@ void playerXwingInit(XwState *state, s32 playerIndex, s32 flags) {
     gXwingSFoilsClosed[state->playerIndex] = 0;
     gXwingSFoilProgress[state->playerIndex] = state->sFoilProgress;
     state->speedScale = 1.0f;
-    state->wingNodeA = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, (u8 *)"wngrot_a", 0);
-    state->wingNodeB = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, (u8 *)"wngrot_b", 0);
+    state->wingNodeA = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "wngrot_a", 0);
+    state->wingNodeB = findMeshInstanceNodeByName((struct UnkHmtOwner *)p->object, "wngrot_b", 0);
     buildRotationMatrixFromEulerAngles((void *)(state->wingNodeA + 0x1C), 0.0f, 0.0f, -10.0f);
     buildRotationMatrixFromEulerAngles((void *)(state->wingNodeB + 0x1C), 0.0f, 0.0f, 10.0f);
     state->missileSide = 0;
@@ -289,7 +289,7 @@ void playerXwingFireBlaster(XwState *state, u32 side, f32 *muzzleOut) {
     f32 angle;
 
     p = &gPlayers[state->playerIndex].inner;
-    computeAttachPointTransform((void *)p->object, (side & 2) ? (u8 *)"b" : (u8 *)"a", side & 1, m[0], NULL, 0);
+    computeAttachPointTransform((void *)p->object, (side & 2) ? "b" : "a", side & 1, m[0], NULL, 0);
     if (gSceneViewSlots[state->playerIndex].camera->viewMode == 3) {
         accumulateVectorInObjectFrame(m[0], &gXwingCockpitBlasterOffsets[side * 3], p);
     }

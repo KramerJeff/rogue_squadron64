@@ -1,4 +1,4 @@
-// The game's own C string helpers on u8 strings: rs_strcpy / rs_strncpy / rs_strcat / rs_strncat,
+// The game's own C string helpers, comparing bytes as unsigned: rs_strcpy / rs_strncpy / rs_strcat / rs_strncat,
 // rs_strcmp / rs_strncmp, the ASCII case-insensitive rs_strcasecmp / rs_strncasecmp / rs_tolower, and rs_memset.
 #include "common.h"
 
@@ -13,7 +13,7 @@ static __inline__ u8 lowerChar(u8 c) {
     return c;
 }
 
-s32 rs_strcasecmp(u8 *left, u8 *right) {
+s32 rs_strcasecmp(char *left, char *right) {
     s32 leftLen;
     s32 rightLen;
     s32 checkLen;
@@ -25,9 +25,9 @@ s32 rs_strcasecmp(u8 *left, u8 *right) {
     if (rightLen < leftLen) {
         rightLen = leftLen;
     }
-    tempLeft = left;
+    tempLeft = (u8 *)left;
     checkLen = rightLen;
-    tempRight = right;
+    tempRight = (u8 *)right;
     while (checkLen > 0) {
         if ((*tempLeft == 0) && (*tempRight == 0)) return 0;
         if (lowerChar(*tempLeft) > lowerChar(*tempRight)) return 1;
@@ -130,7 +130,7 @@ s32 rs_strcmp(char *left, char *right) {
     return 0;
 }
 
-s32 rs_strncmp(u8 *left, u8 *right, s32 count) {
+s32 rs_strncmp(char *left, char *right, s32 count) {
     u32 unused0;
     u8 *tempLeft;
     u8 *tempRight;
@@ -139,8 +139,8 @@ s32 rs_strncmp(u8 *left, u8 *right, s32 count) {
     u8 unused1;
     u8 unused2;
 
-    tempLeft = left;
-    tempRight = right;
+    tempLeft = (u8 *)left;
+    tempRight = (u8 *)right;
     while (count > 0) {
         if ((*tempLeft == 0) && (*tempRight == 0)) return 0;
         leftChar = *tempLeft;

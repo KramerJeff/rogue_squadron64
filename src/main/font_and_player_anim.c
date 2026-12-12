@@ -932,7 +932,7 @@ void clearFontGlyphTables(u16 fontId) {
     font->usedSlotMask = 0;
 }
 
-char *getFontCharToGlyph(u8 fontId) {
+u8 *getFontCharToGlyph(u8 fontId) {
     return gFonts[fontId]->charToGlyph;
 }
 

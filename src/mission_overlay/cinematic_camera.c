@@ -351,7 +351,7 @@ s32 countTowCableLaps(f32 *speederPos, u8 *wrapState, f32 *legPoints, f32 maxDis
 }
 
 extern char strTowCablePath[];
-extern u8 strTowCableObject[];
+extern char strTowCableObject[];
 extern s32 gTowCableAttachId;
 
 void loadTowCableSegments(void) {

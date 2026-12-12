@@ -821,7 +821,7 @@ struct AtAtDrawMsg {
 /* What a hit came from: the part name. */
 struct AtAtHitPart {
     u8 pad00[0x24];
-    u8 *name;                    /* 0x24 */
+    char *name;                  /* 0x24 */
 };
 
 /* Message 5 (hit). */
@@ -1112,7 +1112,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 union AtAtFrame saved;
 
                 saved = ctx->frame;
-                computeAttachPointTransform((void *)ctx->mesh, (u8 *)strAtAtGunAttachA, 0, ctx->frame.m[0], NULL, 0);
+                computeAttachPointTransform((void *)ctx->mesh, (char *)strAtAtGunAttachA, 0, ctx->frame.m[0], NULL, 0);
                 if (validateActorTargetLOS(ctx->obj) == 1) {
                     hasLos = 1;
                 }
@@ -1295,7 +1295,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         if (ctx->shadow != NULL) {
             struct UnkHmtTexInfo tex;
 
-            computeAttachPointTransform((void *)ctx->mesh, (u8 *)strAtAtBodyAttach, 0, tex.pos, NULL, 0);
+            computeAttachPointTransform((void *)ctx->mesh, (char *)strAtAtBodyAttach, 0, tex.pos, NULL, 0);
             updateCraftShadow(draw->nodes, draw->render, (void *)&tex, ctx->shadow);
             return 1;
         }

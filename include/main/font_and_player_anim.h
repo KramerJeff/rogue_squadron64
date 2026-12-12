@@ -13,7 +13,7 @@ struct ui_element_mk2 *createBlankGlyphElement(s16, s16);
 s16  getGlyphWidthByTextureId(u16, u16);
 void initFonts(void);
 void clearFontGlyphTables(u16);
-char *getFontCharToGlyph(u8);
+u8 *getFontCharToGlyph(u8);
 struct ui_element_mk2 *getFontTextElement(u16, u16);
 void insertFontTextElements(u16, u8);
 struct ui_element *setFontText(u16 fontId, char *text, u16 slot, s16 x, s16 y);

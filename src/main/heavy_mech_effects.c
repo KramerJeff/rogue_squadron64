@@ -75,7 +75,7 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
 
         tmpIdx = 0;
         *(HmNode **)(d + 4) = findMeshInstanceNodeByName((struct UnkHmtOwner *)getNpcContextByIndex(*(u16 *)arg)->mesh,
-                                                      (u8 *)*(s32 *)(arg + 4), 0);
+                                                      (char *)*(s32 *)(arg + 4), 0);
         *(u16 *)d = createNpcReference(npc->slot, *(u16 *)arg);
         node = *(HmNode **)(d + 4);
         parent = node->parent;

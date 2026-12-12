@@ -31,7 +31,7 @@ struct TextureDataSlot {
     u16   texture_size;     /* 0x0C */
     u16   tlutSlot;         /* 0x0E gTextureTluts index, 0xFFFF = none */
     u8   *texture_data;     /* 0x10 */
-    u8    texture_name[16]; /* 0x14 */
+    char  texture_name[16]; /* 0x14 */
 }; // size 0x24
 
 void  initTextureLUTAndAllocBuffers(u16, u16);

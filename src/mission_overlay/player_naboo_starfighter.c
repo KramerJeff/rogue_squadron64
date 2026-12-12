@@ -195,7 +195,7 @@ extern f32 gNabooStarfighterShotScale[3];
 
 
 void playerNabooStarfighterFireBlaster(NabooState *state, s32 side, NabooVec *muzzlePos) {
-    u8 *attachName = (u8 *)"a_b"; /* matching trick: the string address goes through a local (lui into v0, not a1) */
+    char *attachName = "a_b"; /* matching trick: the string address goes through a local (lui into v0, not a1) */
     s32 gun = side & 1;
     struct inner_player_struct *p = &gPlayers[state->playerIndex].inner;
     Mat4x3 m; /* position, forward, up, filled by computeAttachPointTransform */

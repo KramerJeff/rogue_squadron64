@@ -484,7 +484,7 @@ s32 handleHUD(struct NpcContext *self, u16 msg, UNIDENTIFIED_TYPE *payload) {
         hud->radar = initializeRadar(&hud->radarMesh, &mtx);
         buildScaleMat34(*mtx, 0.13f, 0.13f, 0.2f);
         translateMat34(*mtx, 0.55f, -0.372f, 0.9f);
-        rs_strcpy((u8 *)buf, (u8 *)gPlayerCraftAssetPaths[getPlayerVehicleId(0)]);
+        rs_strcpy((char *)buf, (char *)gPlayerCraftAssetPaths[getPlayerVehicleId(0)]);
         i = probeNumberedAssetFilenameInline(buf, NULL, gHudHighResVariant);
         hud->texIds[7] = loadAndRelocateAsset(buf, NULL, 0);
         initHudElement(hud, 2, &hud->texIds[7], NULL, -140, -100, 1.0f, i != 0);
@@ -546,7 +546,7 @@ s32 handleHUD(struct NpcContext *self, u16 msg, UNIDENTIFIED_TYPE *payload) {
             }
         }
         load_hmt_and_hob("gnrc_stuff/r_logo_ref", NULL, 0, 0);
-        hud->medal = instantiateHobObjectByName((u8 *)"r_logo_ref");
+        hud->medal = instantiateHobObjectByName("r_logo_ref");
         name = "gnrc_stuff/r_logo"; // dead store: its string is in the target's .rodata here
         setMeshInstanceFlags((struct UnkMeshTree *)hud->medal, NULL, 0x30440000, 0x100008);
         if (gGameSettingsFlags1 & 1) {

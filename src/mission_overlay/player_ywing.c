@@ -198,7 +198,7 @@ void playerYwingAimTurret(struct inner_player_struct *p, YwingState *state, f32 
         state->lockTarget = lock;
         buildMat34FromFrame(craftMtx, p->frame.m, 1.0f);
         mat3x3InverseInto(invMtx, craftMtx);
-        computeAttachPointTransform((struct MeshInstance *)p->object, (u8 *)"scnd", 0, mountMtx[0], 0, 0);
+        computeAttachPointTransform((struct MeshInstance *)p->object, "scnd", 0, mountMtx[0], 0, 0);
         if (gSceneViewSlots[state->playerIndex].camera->viewMode == 3) {
             accumulateVectorInObjectFrame(mountMtx, gYwingCockpitSecondaryMountOffset, p);
         }
@@ -262,7 +262,7 @@ static inline void fireYwingBlasterInline(s32 *playerIndex, s32 side, EffectCueV
 
     sideBit = side & 1;
     p = &gPlayers[*playerIndex].inner;
-    computeAttachPointTransform((struct MeshInstance *)p->object, (u8 *)name, sideBit, &scratch->v.x, 0, 0);
+    computeAttachPointTransform((struct MeshInstance *)p->object, (char *)name, sideBit, &scratch->v.x, 0, 0);
     if (gSceneViewSlots[*playerIndex].camera->viewMode == 3) {
         accumulateVectorInObjectFrame(&scratch->v, &gYwingCockpitBlasterOffsets[sideBit], p);
     }
@@ -415,7 +415,7 @@ void playerYwingFireBlaster(s32 *playerIndex, s32 side, EffectCueVec *muzzleOut)
 
     sideBit = side & 1;
     p = &gPlayers[*playerIndex].inner;
-    computeAttachPointTransform((struct MeshInstance *)p->object, (u8 *)name, sideBit, &scratch.v.x, 0, 0);
+    computeAttachPointTransform((struct MeshInstance *)p->object, (char *)name, sideBit, &scratch.v.x, 0, 0);
     if (gSceneViewSlots[*playerIndex].camera->viewMode == 3) {
         accumulateVectorInObjectFrame(&scratch.v, &gYwingCockpitBlasterOffsets[sideBit], p);
     }

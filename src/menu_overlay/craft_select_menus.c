@@ -324,7 +324,7 @@ void initLevelSelectScreen(s32 controllerIndex, s32 startLevelMask, s32 unlocked
     load_hmt_and_hob("frontend/bridge/bridge", NULL, 0, 0);
     for (i = 0; i < 4; i++) {
         scene = &gBridgeScenes[i];
-        scene->mesh = (struct MeshListObj *)instantiateHobObjectByName((u8 *)extractTextBeforeFmtChar(scene->name));
+        scene->mesh = (struct MeshListObj *)instantiateHobObjectByName((char *)extractTextBeforeFmtChar(scene->name));
         setMat34Identity((void *) ((u8 *) scene->mesh + 0x28));
         setMeshInstanceFlags(scene->mesh, NULL, 0x14800000, 0);
         dat = getDatItemByName(bridgeDatFilePointer, scene->name + 1);
@@ -1056,7 +1056,7 @@ void bridgeLoadShipBlueprints(struct UiLookupTable *uiList) {
         texture = &image->ent;
         full_header_image_offset_convert(texture, (u32)texture);
         material.material_type = 1;
-        rs_strcpy(material.material_name, (u8 *) texture->texture_name_offset);
+        rs_strcpy(material.material_name, (char *) texture->texture_name_offset);
         texture->flags_type = 0x2004;
         bridgeShipBlueprintTextureIds[i] = registerHmtTextureInTable(&material, texture, 1U);
         rs_memset(&bridgeShipBlueprints[i], 0U, 0x30U);

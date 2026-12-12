@@ -259,8 +259,8 @@ s32 fireTurretGuidedShots(struct TurretOwner *self) {
     args.e = 0;
     args.f = -1.0f;
     args.g = 2;
-    computeAttachPointTransform(ctx->mesh, (u8 *)"a_b", 0, emitA[0], matrix, 0);
-    computeAttachPointTransform(ctx->mesh, (u8 *)"a_b", 1, emitB[0], matrix, 1);
+    computeAttachPointTransform(ctx->mesh, "a_b", 0, emitA[0], matrix, 0);
+    computeAttachPointTransform(ctx->mesh, "a_b", 1, emitB[0], matrix, 1);
     generatePerpEmitDirectionWithJitter(ctx->obj, emitA[0], 0);
     generatePerpEmitDirectionWithJitter(ctx->obj, emitB[0], 1);
     idA = idB;

@@ -154,7 +154,7 @@ void initControllerBindings(void) {
 
 // The funny placement of this is likely an indicator that either the wrong compiler is being used
 // or that string interning order is sensitive to things like function names
-const u8 demo_format[] = "demo/%s_DEM";
+const char demo_format[] = "demo/%s_DEM";
 
 /* gGameSettings+0x16 (set when no controller was ready at boot) and gGameSettings+0x10 (gGameSettingsFlags1);
    the target names them with their own symbols */

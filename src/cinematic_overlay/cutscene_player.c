@@ -985,7 +985,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
         if (!((u8)cutscene->entries[i].flags & 0x80)) {
             continue;
         }
-        rs_strcpy((u8 *)name, (u8 *)cutscene->entries[i].name);
+        rs_strcpy((char *)name, (char *)cutscene->entries[i].name);
         name[gCutsceneEntries[i].nameEnd + 1] = 0;
         for (j = strlen(name) - 1; j >= 0; j--) {
             if (name[j] == '/') {
@@ -999,25 +999,25 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
         if (!(u8)bytesDifferInline((u8 *)&name[j], strCutsceneNamePrefixL, 2)) {
             j += 2;
         }
-        rs_strcpy((u8 *)lower, (u8 *)name);
+        rs_strcpy((char *)lower, (char *)name);
         for (k = j; k < strlen(&lower[j]); k += 2) {
             if (lower[k] >= 'A' && lower[k] <= 'Z') {
                 lower[k] |= 0x20;
             }
         }
-        for (assetIdx = 0; rs_strcmp((u8 *)gCutsceneAssetPaths[assetIdx].name, (u8 *)"***") != 0; assetIdx++) {
-            if (rs_strcmp((u8 *)&lower[j], (u8 *)gCutsceneAssetPaths[assetIdx].name) == 0) {
+        for (assetIdx = 0; rs_strcmp((char *)gCutsceneAssetPaths[assetIdx].name, "***") != 0; assetIdx++) {
+            if (rs_strcmp((char *)&lower[j], (char *)gCutsceneAssetPaths[assetIdx].name) == 0) {
                 break;
             }
         }
         if ((u8)bytesDifferInline((u8 *)name, strCutsceneNamePrefixL, 2)) {
             found = 0;
             path = strlen(gCutsceneAssetPaths[assetIdx].path) != 0 ? gCutsceneAssetPaths[assetIdx].path : name;
-            if (levelId == 0x13 && (gGameSettingsCheatCodeFlags & 2) && rs_strcmp((u8 *)path, (u8 *)"pl_crafts/vwing") == 0) {
+            if (levelId == 0x13 && (gGameSettingsCheatCodeFlags & 2) && rs_strcmp((char *)path, "pl_crafts/vwing") == 0) {
                 path = "pl_crafts/rmobil";
             }
             for (n = 0; n < nLoaded; n++) {
-                if (rs_strcmp((u8 *)loaded[n], (u8 *)path) == 0) {
+                if (rs_strcmp((char *)loaded[n], (char *)path) == 0) {
                     found = 1;
                     break;
                 }
@@ -1025,7 +1025,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
             if (!found && !pass) {
                 load_hmt_and_hob(path, NULL, (gCutsceneAssetPaths[assetIdx].flags >> 6) & 1,
                                  ((gCutsceneAssetPaths[assetIdx].flags & 0x20) != 0) << 16);
-                rs_strcpy((u8 *)loaded[nLoaded], (u8 *)path);
+                rs_strcpy((char *)loaded[nLoaded], (char *)path);
                 nLoaded++;
             }
         }
@@ -1416,7 +1416,7 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                                 // the caller masks the result to a byte (andi 0xFF): the original saw a u8 return type
                                 if ((u8)matchKeywordWithPriority((struct KeywordHolder **)CUE_ENTRY(e)->hob,
                                                                  (u8 *)keywords[i >> 1], i & 1) != 0) {
-                                    if (computeAttachPointTransform(CUE_ENTRY(e)->hob, (u8 *)keywords[i >> 1], i & 1,
+                                    if (computeAttachPointTransform(CUE_ENTRY(e)->hob, (char *)keywords[i >> 1], i & 1,
                                                                m[0], NULL, 0) != 0) {
                                         m[3][0] = 0.0f;
                                         m[3][1] = 0.0f;
@@ -2011,31 +2011,31 @@ s32 getCutsceneDestroyedModel(char *name, char *out, s32 burstPos, u8 variant) {
     u8 spawn;
 
     if (gCutsceneUseDestroyedModels != 0) {
-        if (rs_strcmp((u8 *)"i_gtu_hi", (u8 *)name) == 0) {
+        if (rs_strcmp("i_gtu_hi", (char *)name) == 0) {
             if (out != NULL) {
                 strcpy(out, "i_gtu_hi_dst");
             }
             found = 1;
         }
-        if (rs_strcmp((u8 *)"i_mtu_hi", (u8 *)name) == 0) {
+        if (rs_strcmp("i_mtu_hi", (char *)name) == 0) {
             if (out != NULL) {
                 strcpy(out, "i_gtu_hi_dst");
             }
             found = 1;
         }
-        if (rs_strcmp((u8 *)"megaturret", (u8 *)name) == 0) {
+        if (rs_strcmp("megaturret", (char *)name) == 0) {
             if (out != NULL) {
                 strcpy(out, "megaturdst");
             }
             found = 1;
         }
-        if (rs_strcmp((u8 *)"r_tur_hi", (u8 *)name) == 0) {
+        if (rs_strcmp("r_tur_hi", (char *)name) == 0) {
             if (out != NULL) {
                 strcpy(out, "r_tur_dst");
             }
             found = 1;
         }
-        if (rs_strcmp((u8 *)"b_ttu_hi", (u8 *)name) == 0) {
+        if (rs_strcmp("b_ttu_hi", (char *)name) == 0) {
             if (out != NULL) {
                 strcpy(out, "b_ttu_dst");
             }
@@ -2150,7 +2150,7 @@ static inline struct NpcContext *findCutsceneNpcByName(char *name, struct findAc
          idx = revalidateNpcSlotIteratorS32(iter)) {
         ctx = getNpcContextByIndex(idx);
         if (ctx != NULL && ctx->mesh != 0 &&
-            rs_strcmp((u8 *)name, (u8 *)((struct CutsceneDebrisModel *)ctx->mesh)->name) == 0) {
+            rs_strcmp((char *)name, (char *)((struct CutsceneDebrisModel *)ctx->mesh)->name) == 0) {
             if (out != NULL) {
                 *out = idx;
             }
@@ -3221,7 +3221,7 @@ struct UnkCinematicFade *loadBackdropAsset(char *name, s32 tileW, s32 tileH, u8 
     texName[1] = obj->slot + 'A';
     rs_memset((u8 *)&mat, 0, sizeof(mat));
     rs_memset((u8 *)&tex, 0, sizeof(tex));
-    rs_strcpy((u8 *)mat.material_name, (u8 *)matName);
+    rs_strcpy((char *)mat.material_name, (char *)matName);
     tex.texture_name_offset = texName;
     tex.width = obj->tileW;
     tex.height = obj->tileH;

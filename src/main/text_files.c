@@ -39,7 +39,7 @@ u16 *languageStringOffsets = NULL;
 u32 data_pad_562A0 = 0x00431021;
 
 /* The assignments inside the setupAssetDma argument lists, and the store through void ** (not .data), are needed to match. */
-s32 loadTxtFile(u8 *name, u8 isVoice) {
+s32 loadTxtFile(char *name, u8 isVoice) {
     void *handle;
     s32 size;
     u8 *p;
@@ -81,7 +81,7 @@ void loadGameOrFrontTxtFile(char *name) {
 
 char *getGameOrFrontText(s32 textId) {
     if ((textId >= 0) && (textId < languageStringcount)) {
-        return &languageData.data[languageData.offsets[textId]];
+        return (char *)&languageData.data[languageData.offsets[textId]];
     }
     return NULL;
 }
@@ -135,7 +135,7 @@ void getVoiceText(s32 textId) {
 
 /* The caller passes the text id; this function does not read it. */
 char *getVoiceTxtStringPtr(u16 textId) {
-    return voiceTxtString;
+    return (char *)voiceTxtString;
 }
 
 INCLUDE_ASM("asm/nonmatchings/main/text_files", fake_func_80055A2C);

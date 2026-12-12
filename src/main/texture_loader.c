@@ -628,7 +628,7 @@ u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt
     if (slot == 0xFFFF) {
         for (i = 0; i < gTextureSlotCount; i++) {
             if (gTextureDataSlots[i].format != 0 &&
-                rs_strncmp(gTextureDataSlots[i].texture_name, (u8 *)name, 16) == 0) {
+                rs_strncmp(gTextureDataSlots[i].texture_name, name, 16) == 0) {
                 return i;
             }
         }
@@ -643,7 +643,7 @@ u16 loadTextureToMemory(void *pixels, void *plte, u16 width, u16 height, u16 fmt
         dst = gTextureDataSlots[slot].texture_data;
     }
     if (i != gTextureSlotCount) {
-    rs_strncpy(gTextureDataSlots[i].texture_name, (u8 *)name, 16);
+    rs_strncpy(gTextureDataSlots[i].texture_name, name, 16);
     gTextureDataSlots[i].levels = levels;
     gTextureDataSlots[i].format = imageTypeToTextureFormat(fmt);
     gTextureDataSlots[i].width = width;
@@ -1489,7 +1489,7 @@ u16 parseHmtMaterials(s32 slot, struct material_entry *mat, struct texture_entry
             ((struct MaterialParams *)gMaterialParamsTable)[slot] = *(struct MaterialParams *)&mat->misc_float;
         }
         if (gMaterialNames != NULL) {
-            rs_strncpy((u8 *)gMaterialNames + slot * 16, (u8 *)mat->material_name, 16);
+            rs_strncpy((char *)gMaterialNames + slot * 16, (char *)mat->material_name, 16);
         }
         gMaterialSlots[slot].material_type = mat->material_type;
         gMaterialSlots[slot].textureSlot = mat->texture_index;
@@ -1556,16 +1556,16 @@ u16 findTextureByName(char *name) {
         if (type != 0) {
             if (gMaterialNames != NULL) {
                 if (type & 2) {
-                    if (rs_strncmp((u8 *)gMaterialNames + i * 16, (u8 *)name, 16) == 0) {
+                    if (rs_strncmp((char *)gMaterialNames + i * 16, name, 16) == 0) {
                         return i;
                     }
                 } else {
-                    if (rs_strncmp(gTextureDataSlots[gMaterialSlots[i].textureSlot].texture_name, (u8 *)name, 16) == 0) {
+                    if (rs_strncmp(gTextureDataSlots[gMaterialSlots[i].textureSlot].texture_name, name, 16) == 0) {
                         return i;
                     }
                 }
             } else if (type & 1) {
-                if (rs_strncmp(gTextureDataSlots[gMaterialSlots[i].textureSlot].texture_name, (u8 *)name, 16) == 0) {
+                if (rs_strncmp(gTextureDataSlots[gMaterialSlots[i].textureSlot].texture_name, name, 16) == 0) {
                     return i;
                 }
             }

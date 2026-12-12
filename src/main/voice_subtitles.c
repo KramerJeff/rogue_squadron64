@@ -153,7 +153,7 @@ void tickVoiceSubtitleDisplay(f32 dt) {
             if (str[k] == ' ') {
                 lastSpace = i;
             }
-            if (((u8 *)getFontCharToGlyph(gSubtitleFontId))[str[k]] != 0xFF) {
+            if (getFontCharToGlyph(gSubtitleFontId)[str[k]] != 0xFF) {
                 glyphs[i].x = glyphs[i].x - shift;
                 if (wrapWidth < glyphs[i].x) {
                     line += gActiveSubtitle->lineHeight;

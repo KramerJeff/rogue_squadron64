@@ -158,7 +158,7 @@ struct HangarView {
 
 extern struct HangarView gHangarView;
 #define HANGAR_HMT(owner, name) \
-    ((struct HangarMaterial *)findMeshInstanceNodeByName((struct UnkHmtOwner *)(owner), (u8 *)(name), NULL))
+    ((struct HangarMaterial *)findMeshInstanceNodeByName((struct UnkHmtOwner *)(owner), (name), NULL))
 
 void addHangarBayToDrawList(u16 index) {
 
@@ -511,7 +511,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
         } else if (c == '1') {
             copySource = i;
         }
-        gHangarBayDescriptorArrayPtr[i].model = (struct HangarModel *)instantiateHobObjectByName((u8 *)(
+        gHangarBayDescriptorArrayPtr[i].model = (struct HangarModel *)instantiateHobObjectByName((char *)(
             ((i != gHangarNabooBayIndex) || hangarNabooStarfighterAvailable)
                 ? hangarExtractName((char *)gHangarBayDescriptorArrayPtr[i].name)
                 : "xwing"));

@@ -286,7 +286,7 @@ void playerVwingFireBlaster(struct VwingState *st, s32 side, f32 spiralAngle, u8
     muzzleIndex = side & 1;
     cueFlag = cueFlagArg;
     p = &gPlayers[st->slot].inner;
-    computeAttachPointTransform((struct MeshInstance *)p->object, (u8 *)name, muzzleIndex, &muzzle.v[0].x, 0, 0);
+    computeAttachPointTransform((struct MeshInstance *)p->object, (char *)name, muzzleIndex, &muzzle.v[0].x, 0, 0);
     if (gSceneViewSlots[st->slot].camera->viewMode == 3) {
         accumulateVectorInObjectFrame(&muzzle.v[0], &gVwingCockpitBlasterOffsets[muzzleIndex], p);
     }

@@ -218,7 +218,7 @@ s32 tickAtPtCannonFireEffect(struct AtPtSlot *owner, s32 barrel) {
     AtPt *ctx;
 
     ctx = owner->ctx;
-    computeAttachPointTransform(ctx->mesh, (u8 *)"a_b", barrel, (f32 *)muzzle, 0, 0);
+    computeAttachPointTransform(ctx->mesh, "a_b", barrel, (f32 *)muzzle, 0, 0);
     if (barrel == 0) {
         setActorGunBarrelDelay(ctx->obj, 0.06666667f, 0);
         ctx->fade = 0.0f;

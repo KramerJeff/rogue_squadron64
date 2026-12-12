@@ -404,7 +404,7 @@ struct MenuSaveSlot {
     s16 screenY;
     f32 scale;
     s32 account;
-    u8 name[4]; // account name, 3 chars + NUL
+    char name[4]; // account name, 3 chars + NUL
     u8 rank;
     u8 isEmpty;
     u8 imageReady;
@@ -986,7 +986,7 @@ void runMainMenu(u8 port, u8 flags) {
                     case 11:
                         sndFXStart(0x18, 0x5F, 0x40);
                         loadSlot = 0;
-                        createAccountProfile((u8 *)view->text[0], (u8)gSelectedSaveSlot);
+                        createAccountProfile((char *)view->text[0], (u8)gSelectedSaveSlot);
                         goto startGame;
                     case 12:
                         sndFXStart(0x19, 0x64, 0x40);
@@ -2041,8 +2041,8 @@ void readAccountForSelectionScreen(void) {
                 lvl = 0xF;
             }
             sprintf((char *)imageName, "level%d", lvl);
-            rs_strcpy(gMenuSaveSlots[i].name, (u8 *)gMenuSaveSlots[i].account);
-            if (strlen((char *)gMenuSaveSlots[i].name) != 3) {
+            rs_strcpy(gMenuSaveSlots[i].name, (char *)gMenuSaveSlots[i].account);
+            if (strlen(gMenuSaveSlots[i].name) != 3) {
                 *(struct UnkFourBytes *)gMenuSaveSlots[i].name = *(struct UnkFourBytes *)"---";
             }
             gMenuSaveSlots[i].rank = ((u8 *)gMenuSaveSlots[i].account)[4];
@@ -2105,7 +2105,7 @@ void updateSaveSlotImages(u8 slotIndex, char *imageName, f32 dt) {
     u32 alpha;
 
     if (imageName != 0) {
-        rs_strcpy((u8 *)&gMenuSaveSlotPendingImages[slotIndex * 0x48], (u8 *)imageName);
+        rs_strcpy((char *)&gMenuSaveSlotPendingImages[slotIndex * 0x48], (char *)imageName);
         (gMenuSaveSlotPendingImages + slotIndex * 0x48)[0x20] = 4;
         return;
     }
@@ -2131,7 +2131,7 @@ void updateSaveSlotImages(u8 slotIndex, char *imageName, f32 dt) {
             }
             if (slot->imageFade <= 0.0f) {
                 slot->imageFade = 0.0f;
-                slot->imageRequest = requestBackdropDecode(slot->image, (u8 *)gMenuSaveSlots + 0x21 + (u8)i * 0x48);
+                slot->imageRequest = requestBackdropDecode(slot->image, (char *)gMenuSaveSlots + 0x21 + (u8)i * 0x48);
                 slot->imageReady = 0;
                 slot->imageState = 0;
             }
@@ -2161,7 +2161,7 @@ void updateSaveSlotImages(u8 slotIndex, char *imageName, f32 dt) {
         found:
             slot->imageReady = 1;
             slot->imageState = 2;
-            slot->isEmpty = rs_strcmp((u8 *)gMenuSaveSlots + 0x21 + (u8)m * 0x48, (u8 *)"empty") == 0;
+            slot->isEmpty = rs_strcmp((char *)gMenuSaveSlots + 0x21 + (u8)m * 0x48, "empty") == 0;
             break;
         case 2:
             fading = &gMenuSaveSlots[(u8)i];
@@ -2997,7 +2997,7 @@ struct MenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
         gCurrentMenuData.text[n] = ">>>";
         gCurrentMenuData.kind[n] = 0x1C;
         n++;
-        rs_strcpy((u8 *)gCurrentMenuData.text[1], (u8 *)concertHallSongs[gConcertHallDisplayIndex].name);
+        rs_strcpy((char *)gCurrentMenuData.text[1], (char *)concertHallSongs[gConcertHallDisplayIndex].name);
         gCurrentMenuData.pos[0].x = -0xC8;
         gCurrentMenuData.pos[0].y = 0x7D;
         gCurrentMenuData.pos[1].y = 0x59;
@@ -3904,7 +3904,7 @@ void buildControllerButtonLabels(u8 *labels, u8 setting) {
             text[len] = '/';
             len++;
         }
-        rs_strcpy((u8 *)(text + len), (u8 *)getGameOrFrontText(controllerActionTextIds[actionIdx]));
+        rs_strcpy((char *)(text + len), (char *)getGameOrFrontText(controllerActionTextIds[actionIdx]));
         mask = *used | actionBit;
         *used = mask;
         if ((0xE00 >> actionIdx) & 1) {
@@ -5080,7 +5080,7 @@ void createMissionResultBanner(u8 result) {
     char *names[4] = { strMenuTyComplete, strMenuTyFailed, strMenuTyFailed, strMenuTyOver };
     f32 scales[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 
-    rs_strcpy((u8 *)buf, (u8 *)names[result]);
+    rs_strcpy((char *)buf, (char *)names[result]);
     if (result != 3) {
         if (gGameSettings.languageSelect == 1) {
             sprintf(buf, "%s_d", names[result]);
@@ -5172,7 +5172,7 @@ u8 postLevelStatScreen(struct mission_stats *stats, u8 level, u8 failed) {
         sprintf(buf, ((s8)gMissionState.numLives[0] != 1) ? getGameOrFrontText(0xD0) : getGameOrFrontText(0xD1), (s8)gMissionState.numLives[0]);
     }
     if (unlock != NULL) {
-        rs_strcpy((u8 *)buf, (u8 *)unlock);
+        rs_strcpy((char *)buf, (char *)unlock);
     }
     setFontText(8, buf, 2, -0x100, -0x48);
     setFontText(8, buf, 3, -0xFF, -0x46);
@@ -6296,7 +6296,7 @@ void runConcertHallScreen(u8 port) {
                         }
                     } while (0);
                 relabel:
-                    rs_strcpy((u8 *)view->text[1], (u8 *)concertHallSongs[gConcertHallDisplayIndex].name);
+                    rs_strcpy((char *)view->text[1], (char *)concertHallSongs[gConcertHallDisplayIndex].name);
                     relayoutMenuRows(view, 2, 0);
                     break;
                 case 0x1D:
@@ -6603,14 +6603,14 @@ void drawConcertHallBackdropCraft(struct MenuRenderLink **list, struct UnkMenuBa
             }
             craft->unk1 += (u8)((rand() & 1) + 1); // the u8 cast keeps the rand term computed before the unk1 load
             craft->unk1 %= 18;
-            craft->unk10 = (struct MenuModelObject *)instantiateHobObjectByName((u8 *)concertHallBackdropCrafts[craft->unk1].name);
+            craft->unk10 = (struct MenuModelObject *)instantiateHobObjectByName((char *)concertHallBackdropCrafts[craft->unk1].name);
             craft->unk14 = allocAndSetupModelInstance(craft->unk10);
             if (craft->unk14->unk02 < 0) {
                 rs_free(craft->unk14);
                 craft->unk14 = NULL;
             }
             createMeshGlows((struct GlowNode *)&craft->unk18, (struct UnkDatMesh **)craft->unk10);
-            if (rs_strcmp((u8 *)strMenuImpShuttle, (u8 *)concertHallBackdropCrafts[craft->unk1].name) == 0) {
+            if (rs_strcmp((char *)strMenuImpShuttle, (char *)concertHallBackdropCrafts[craft->unk1].name) == 0) {
                 matA = (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)craft->unk10, "wngrot_a", &keyA);
                 composeInterpolatedNodeMatrices(matA, (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)craft->unk10, "wngrot_b", &keyB),
                                                 keyA, keyB, 115.0f);

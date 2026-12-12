@@ -165,13 +165,13 @@ s32 pollDmaSlotStep(s32 slot) {
     return 0;
 }
 
-struct manifest_entry *find_manifest_entry(s32 idx, u8 *entry_name, u32 unused) {
-    u8 path[0x100];
-    u8 component[0x18];
+struct manifest_entry *find_manifest_entry(s32 idx, char *entry_name, u32 unused) {
+    char path[0x100];
+    char component[0x18];
     s32 dirEntries;
     s32 remaining;
-    u8 *cursor;
-    u8 *slash;
+    char *cursor;
+    char *slash;
     struct manifest_entry *entry;
 
     // Copy the segment's path prefix to path
@@ -237,7 +237,7 @@ struct manifest_entry *find_manifest_entry(s32 idx, u8 *entry_name, u32 unused) 
     return NULL;
 }
 
-static inline struct manifest_entry *findEntryInSegments(s32 *seg, u8 *name, u32 flag) {
+static inline struct manifest_entry *findEntryInSegments(s32 *seg, char *name, u32 flag) {
     u32 i;
     struct manifest_entry *e;
 
@@ -863,7 +863,7 @@ s32 teardownAssetManifestService(void) {
     return 1;
 }
 
-s32 setManifestPathPrefix(s32 segment, u8 *prefix) {
+s32 setManifestPathPrefix(s32 segment, char *prefix) {
     if (segment == -1) {
         return 0;
     }

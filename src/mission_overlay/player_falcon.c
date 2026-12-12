@@ -190,15 +190,15 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_falcon", strFalconBlaste
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_falcon", strFalconBlasterAttachAB);
 
-extern u8 *gFalconBlasterAttachNames[];
+extern char *gFalconBlasterAttachNames[];
 extern f32 gFalconShotScale[3];
 
 
 void playerFalconFireBlasters(s32 *state, s32 pair) {
     u8 pos[0x30];
     u8 dir[0x30];
-    u8 **table = gFalconBlasterAttachNames; /* separate local: sets the address load order */
-    u8 **name = table + (u8)pair;
+    char **table = gFalconBlasterAttachNames; /* separate local: sets the address load order */
+    char **name = table + (u8)pair;
     struct inner_player_struct *p = &gPlayers[*state].inner;
     s32 clip;
 

@@ -450,7 +450,7 @@ s32 guidedEffectNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
         GuidedFrame *src;
         u8 *pal;
 
-        s->mesh = instantiateHobObjectByName((u8 *)weaponHobObjectNames[t->type]);
+        s->mesh = instantiateHobObjectByName((char *)weaponHobObjectNames[t->type]);
         s->mesh->lodDistances = gGuidedEffectLodDistances;
         self->frame = &s->frame;
         self->mesh = (u32)s->mesh;

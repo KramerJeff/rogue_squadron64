@@ -620,7 +620,7 @@ typedef struct {
     HaFrame frame;    /* 0x00 */
     f32 scale[3];     /* 0x30 */
     u16 parentSlot;           /* 0x3C */
-    u8 *name;         /* 0x40 */
+    char *name;       /* 0x40 */
 } HeavySpawn;
 
 s32 attachedShieldNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {

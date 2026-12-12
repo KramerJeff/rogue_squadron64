@@ -156,7 +156,7 @@ void applySaveSlotToMissionState(u8 accountIndex) {
     ms = &gMissionState;
     for (; j < 1; j++) {
         ((u8 *)ms)[1 + j] = acct->playerRank; /* playerRank */
-        rs_strcpy((u8 *)&gGameSettings + 7 + j * 4, (u8 *)acct); /* name, 4 bytes with the terminator */
+        rs_strcpy((char *)&gGameSettings + 7 + j * 4, (char *)acct); /* name, 4 bytes with the terminator */
         gGameSettings.unlockAndSettingsFlags[j] =
             (gGameSettings.unlockAndSettingsFlags[j] & 0xFF8001FF) | (acct->unlockFlags & 0x7FFE00);
     }
@@ -452,7 +452,7 @@ s32 getLastSelectedAccount(void) {
     return gSaveDataBody.lastAccountIndex;
 }
 
-void createAccountProfile(u8 *name, s32 id) {
+void createAccountProfile(char *name, s32 id) {
     u32 i;
     struct MissionState *ms;
 
@@ -461,7 +461,7 @@ void createAccountProfile(u8 *name, s32 id) {
     ms = &gMissionState;
     for (; i < 1; i++) {
         ((u8 *)ms)[1 + i] = 0; /* playerRank */
-        rs_strcpy((u8 *)&gGameSettings + 7 + i * 4, name); /* name, 4 bytes with the terminator */
+        rs_strcpy((char *)&gGameSettings + 7 + i * 4, name); /* name, 4 bytes with the terminator */
         gGameSettings.unlockAndSettingsFlags[i] &= 0xFF8001FF;
     }
     gMissionState.maxUnlockedLevel = 0;
@@ -504,7 +504,7 @@ extern struct account_data gAccountDataScratch;
 struct account_data *loadAccountDataIntoStruct(u8 accountIndex) {
     struct account_data *acc = &gAccountDataScratch;
 
-    rs_strcpy((u8 *)acc->name, (u8 *)gGameSettings.name);
+    rs_strcpy((char *)acc->name, (char *)gGameSettings.name);
     acc->playerRank = gMissionState.playerRank;
     acc->maxUnlockedLevel = gMissionState.maxUnlockedLevel;
     acc->unlockFlags = gGameSettings.unlockAndSettingsFlags[0] & 0x7FFE00;

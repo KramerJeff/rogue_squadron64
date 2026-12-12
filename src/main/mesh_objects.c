@@ -146,7 +146,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
             }
         }
         *slash = variant + '0';
-        if (get_manifest_entry_type(gDataManifestSlot, (u8 *)path) != 1) {
+        if (get_manifest_entry_type(gDataManifestSlot, (char *)path) != 1) {
             sprintf(path, "%s_HMT", name);
             variant = 0;
         }
@@ -159,7 +159,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
     setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, hmt);
     teardownAssetDma(gMainLoopWorkerId, handle);
-    if (rs_strcmp((u8 *)name, (u8 *)"pl_crafts/koelsch") == 0) {
+    if (rs_strcmp((char *)name, "pl_crafts/koelsch") == 0) {
         decrypt_ns_hmt((u8 *)hmt, size, gGameSettingsNabooStarfighterCheatHash);
         animColors = NULL;
     }
@@ -390,7 +390,7 @@ struct MeshInstance *instantiateHobObjectByName(char *name) {
     s32 idx;
     s32 four;
 
-    p = name;
+    p = (u8 *)name;
     i = 0;
     while (*p != 0) {
         i += *p++;
@@ -496,7 +496,7 @@ struct MeshInstance *instantiateNamedMeshInstance(char *name) {
     u32 idx;
 
     sum = 0;
-    p = name;
+    p = (u8 *)name;
     while (*p != 0) {
         sum += *p++;
     }
@@ -669,7 +669,7 @@ struct object_entry *getHobObjectByName(char *name) {
     u32 idx;
 
     sum = 0;
-    p = name;
+    p = (u8 *)name;
     while (*p != 0) {
         sum += *p++;
     }
@@ -1470,12 +1470,12 @@ void walkMeshdef0TreeApplyAnimColors(struct meshdef0 *node, f32 *colorScale) {
 }
 
 struct UnkNameTreeNode {
-    u8 name[7];
+    char name[7];
     u8 count;
 };
 
 struct UnkNameTreeCursor {
-    u8 name[6];
+    char name[6];
     u16 count;
     u8 *next;
 };

@@ -190,9 +190,9 @@ void playerTieInterceptorFireBlaster(TieFire *state, u32 side) {
     p = &gPlayers[state->playerIndex].inner;
     /* matching trick: the call is written out in both arms so the string address goes straight into a1 */
     if (gun & 2) {
-        computeAttachPointTransform((void *)p->object, (u8 *)"c_d", gun & 1, m[0], NULL, 0);
+        computeAttachPointTransform((void *)p->object, "c_d", gun & 1, m[0], NULL, 0);
     } else {
-        computeAttachPointTransform((void *)p->object, (u8 *)"a_b", gun & 1, m[0], NULL, 0);
+        computeAttachPointTransform((void *)p->object, "a_b", gun & 1, m[0], NULL, 0);
     }
     if (gSceneViewSlots[state->playerIndex].camera->viewMode == 3) {
         accumulateVectorInObjectFrame(m[0], &gTieInterceptorCockpitBlasterOffsets[(gun & 3) * 3], p);

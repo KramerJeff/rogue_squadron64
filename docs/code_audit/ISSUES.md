@@ -356,8 +356,16 @@ These do not affect the SN compiler that builds the ROM.
   `instantiateNamedMeshInstance`, `getHobObjectByName`, `computeAttachPointTransform`, `findMeshInstanceNodeByName`,
   `loadGameOrFrontTxtFile`, `loadVoiceTxtFile`, `get_manifest_entry_type`, the five name lookups in
   `dat_item_helpers.h`, `dealDamagetoDatItem` and `startCutsceneCamera`. `rs_strncat` keeps `u8 *`: its loop tests a
-  byte read through the parameter, so `char *` would change `lbu` to `lb`. The 139 left are mostly `u8 *` locals
-  and fields that hold names and are passed to these functions; each needs the file rechecked.
+  byte read through the parameter, so `char *` would change `lbu` to `lb`.
+  - **No `-Wpointer-sign` left** (2026-12-12, second commit; 1,496 warnings in all). Stale `(u8 *)` casts at call
+    sites became `(char *)` or went (string literals). Name fields and tables are `char`: the manifest entry and data
+    block names, `ManifestSegment.pathPrefix`, `texture_name`, the attach-point cursor in `mesh_objects.c`, the menu
+    save slot name, the AT-AT hit part, the model animation cache, the probe point and Falcon blaster tables.
+    `rs_strncmp`, `rs_strcasecmp`, `find_manifest_entry`, `setManifestPathPrefix`, `loadTxtFile`,
+    `createAccountProfile` and `applyCheatCodeFromInput` take `char *`; `getFontCharToGlyph` returns the `u8 *`
+    table it holds. **Method note:** where code reads the name's bytes and compares or sums them (the name hashes in
+    `mesh_objects.c`, the `ply` test in `dat_event_triggers.c`, the `'-'` test in `npc_phased_destruction.c`), keep
+    a `u8 *` local and cast at the call, since `char` there turns `lbu` into `lb`.
 - **Next:** the warnings (2026-12-07, after the B11 fixes: 1,873 in all, 1,044 `-Wincompatible-pointer-types`, 378
   `-Wpointer-sign`). `-Wincompatible-pointer-types` is mostly struct views of one object passed between
   files, and most of it goes away as structs get real names (the naming plan in the roadmap). `findAssetAcrossSegments`

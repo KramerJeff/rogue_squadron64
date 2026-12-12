@@ -171,7 +171,7 @@ void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight
     file->ent.flags_type |= flags;
     for (i = 0; i < n; i++) {
         sprintf(mat.material_name, "%s_%d", prefix, i);
-        rs_strcpy((u8 *)file->ent.texture_name_offset, (u8 *)mat.material_name);
+        rs_strcpy((char *)file->ent.texture_name_offset, (char *)mat.material_name);
         *out = registerHmtTextureInTable(&mat, &file->ent, 0);
         file->ent.pixel_offsets[0] += row;
         out++;

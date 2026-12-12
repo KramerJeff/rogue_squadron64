@@ -510,7 +510,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
         load_hmt_and_hob(path, gWorldLightColor, 1, 0);
     }
     if (gCurrentLevel == LEVEL_TALORAAN) {
-        struct MeshInstance *mesh = instantiateHobObjectByName((u8 *)"b_tsp_hi");
+        struct MeshInstance *mesh = instantiateHobObjectByName("b_tsp_hi");
 
         if (mesh != NULL) {
             mesh->object_entry->afloat_list[2] *= 1.5f;
@@ -678,7 +678,7 @@ s32 npcStaticPropUpdate(struct NpcContext *self, u16 msg, union DatPropMsg *arg)
                     name = nameBuf;
                 }
             }
-            ctx->mesh = instantiateHobObjectByName((u8 *)name);
+            ctx->mesh = instantiateHobObjectByName((char *)name);
             if (ctx->mesh == NULL) {
                 destroyNpcSlotByIndex(self->slot);
                 return 0;

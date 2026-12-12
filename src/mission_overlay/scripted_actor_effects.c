@@ -2821,14 +2821,14 @@ u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *actor, f32 range, s32 damage
 
 struct UnkModelAnimation {
     void *anim;
-    u8 name[0x20];
+    char name[0x20];
 };
 
 extern struct UnkModelAnimation gModelAnimationCache[];
 
 void *load_asset(char *);
 
-extern u8 gModelAnimationCacheNames[];
+extern char gModelAnimationCacheNames[];
 
 void *load_model_animation(char *name) {
     s32 i;
@@ -2841,7 +2841,7 @@ void *load_model_animation(char *name) {
     freeSlot = -1;
     for (; i < 16; i++) {
         if (gModelAnimationCache[i].anim != NULL) {
-            if (rs_strcmp(gModelAnimationCache[i].name, (u8 *)name) == 0) {
+            if (rs_strcmp(gModelAnimationCache[i].name, (char *)name) == 0) {
                 return gModelAnimationCache[i].anim;
             }
         } else {
@@ -2852,7 +2852,7 @@ void *load_model_animation(char *name) {
         return NULL;
     }
     off = freeSlot * 0x24;
-    rs_strcpy(gModelAnimationCacheNames + off, (u8 *)name);
+    rs_strcpy(gModelAnimationCacheNames + off, (char *)name);
     p = load_asset(name);
     slot = (void **)(gModelAnimationCacheNames - 4 + off);
     *slot = p;

@@ -140,7 +140,7 @@ void parseDatEventTriggers(u8 **datItems, s32 count) {
             case 0x19:
                 planarOnly = *(s32 *)(obj + 0x44);
                 names = (u8 *)(*(s32 *)(obj + 0x68) + (s32)obj); /* integer add: offset first in the addu */
-                linkedItem = getLevelDatItemByName((u8 *)(*(s32 *)(obj + 0x80) + (s32)obj)); /* integer add, as above; linkedItem is its own local (v1, not a2) */
+                linkedItem = getLevelDatItemByName((char *)(*(s32 *)(obj + 0x80) + (s32)obj)); /* integer add, as above; linkedItem is its own local (v1, not a2) */
                 if (linkedItem != NULL) {
                     linkedItem->flags |= 4;
                 }
@@ -183,7 +183,7 @@ void parseDatEventTriggers(u8 **datItems, s32 count) {
                                     }
                                 }
                             } else {
-                                targetItem = getLevelDatItemByName(names);
+                                targetItem = getLevelDatItemByName((char *)names);
                                 if (targetItem != NULL) {
                                     u16 w;
                                     for (i = 0; i < 0xB; i++) {

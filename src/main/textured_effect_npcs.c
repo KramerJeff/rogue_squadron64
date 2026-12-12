@@ -831,7 +831,7 @@ struct WdCtx_7CEA0 {
  * tiltWorldDevastatorForDeadParts: an inline's strings are emitted where it is defined. Message 4 calls
  * computeAttachPointTransform directly (through this inline its out pointer would be kept in a saved register). */
 static inline void wdLookupVacuumNode(struct WdCtx_7CEA0 *ctx, f32 *out) {
-    computeAttachPointTransform(ctx->mesh, (u8 *)"vacu0", 0, out, NULL, 0);
+    computeAttachPointTransform(ctx->mesh, "vacu0", 0, out, NULL, 0);
 }
 
 struct QuatPhaseCtx_7CEA0 {
@@ -1823,7 +1823,7 @@ s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 sndUpdateEmitter((void *)ctx->audio1, (void *)v, (void *)ctx->frame.m[3], 0x7F);
             }
             if (ctx->audio2Active != 0) {
-                computeAttachPointTransform(ctx->mesh, (u8 *)"vacu0", 0, node[0], NULL, 0);
+                computeAttachPointTransform(ctx->mesh, "vacu0", 0, node[0], NULL, 0);
                 sndUpdateEmitter((void *)ctx->audio2, (void *)node[0], (void *)ctx->frame.m[3], 0x78);
             }
             for (j = 0; j < 4; j++) {

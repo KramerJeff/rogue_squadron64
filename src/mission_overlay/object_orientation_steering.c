@@ -68,7 +68,7 @@ struct ProbeDamageMsg {
 
 extern u8 D_main_bss_80138058[];
 extern u16 craftCollisionNpcCategories[];
-extern u8 *craftCollisionProbePointNames[];
+extern char *craftCollisionProbePointNames[];
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 

@@ -257,7 +257,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
     case 1:
         o->item = arg;
         it = arg;
-        o->mesh = instantiateHobObjectByName((u8 *)it->meshName);
+        o->mesh = instantiateHobObjectByName((char *)it->meshName);
         o->variant = it->variant;
         o->frame.v.pos.v[0] = it->pos[0];
         o->frame.v.pos.v[1] = it->pos[1];
@@ -288,7 +288,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
         o->soundActive = 0;
         name = (u8 *)(it->nameOff + (s32)it);
         if (*name != '-') {
-            initActorAsType1((struct UnkType1Actor *)o->actor, getLevelDatItemByName(name), o->unk50, o->item->fA0, o->item->f98, o->item->f9C, 0);
+            initActorAsType1((struct UnkType1Actor *)o->actor, getLevelDatItemByName((char *)name), o->unk50, o->item->fA0, o->item->f98, o->item->f9C, 0);
             switch (o->variant) {
             case 0:
             case 1:
