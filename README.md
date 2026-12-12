@@ -34,27 +34,23 @@ This repository contains no game code or assets from the ROM. You need your own 
 Counts as of 2026-12-12, from the built objects. Functions are the `FUNC` symbols in each C file's object, without
 the padding `fake_func_*` stubs; "in asm" are those still `INCLUDE_ASM`. "Code bytes" is the `.text` of the C files
 minus the size of the functions still in assembly. To compare with earlier dates, use the asm column: 293 on
-2026-11-28, 111 on 2026-12-01, 47 on 2026-12-03, 4 on 2026-12-04, 3 on 2026-12-06, 2 on 2026-12-07, 1 now.
+2026-11-28, 111 on 2026-12-01, 47 on 2026-12-03, 4 on 2026-12-04, 3 on 2026-12-06, 2 on 2026-12-07, 0 now.
 
 | Segment | C files | Files fully in C | Functions in C | Functions in asm | Function % | Code bytes % |
 |---|---:|---:|---:|---:|---:|---:|
-| `main` | 70 | 69 | 1,138 | 1 | 99.9% | 99.9% |
+| `main` | 70 | 70 | 1,139 | 0 | **100%** | **100%** |
 | `zlib` (inflate only) | 8 | 8 | 27 | 0 | **100%** | **100%** |
 | `mission_overlay` | 69 | 69 | 782 | 0 | **100%** | **100%** |
 | `menu_overlay` | 9 | 9 | 210 | 0 | **100%** | **100%** |
 | `cinematic_overlay` | 1 | 1 | 58 | 0 | **100%** | **100%** |
-| **Total** | **157** | **156** | **2,215** | **1** | **99.9%** | **99.9%** |
+| **Total** | **157** | **157** | **2,216** | **0** | **100%** | **100%** |
 
 `main` has two fewer C files than before 2026-12-04: `main/080E0` and `main/94A80` turned out to be hand-written
 assembly and are now built as splat `hasm` segments, together with the first three functions of `main/level_config`
 (14 functions in all).
 
-One function is left in assembly (133 instructions). It has a draft below its `INCLUDE_ASM` line and has been
-through dedicated passes and the permuter:
-
-| Function | File | Instructions | Why it is still in assembly |
-|---|---|---:|---|
-| `mat3x3InverseInto` | `main/math_vec_trig` | 133 | Draft at score 12; no plain-C version without register pins or a barrier. |
+No function in the C files is left in assembly. The last one, `mat3x3InverseInto`, matched on 2026-12-12 when
+`main/math_vec_trig` stopped being built with `-ffast-math` (see [`docs/HISTORY.md`](docs/HISTORY.md)).
 
 Not counted above, because they are not game C:
 
@@ -108,6 +104,10 @@ For live numbers, run `python3 tools/match_queue.py` (functions left per file) a
   `TODO(revisit)`), one declaration per original object for the split structs, and every open "needs investigation"
   item settled against the shipped data. The findings are in
   [`docs/code_audit/ISSUES.md`](docs/code_audit/ISSUES.md). The owner booted the ROM in an emulator.
+- **7-12 Dec 2026**: the **last three functions** matched. `macHandleActive` and `destroyCutsceneEntryEmitter` took
+  owner-approved tricks built on a union-constructor clobber. `mat3x3InverseInto` took none: the open MusyX source
+  has the same routine with a plain `-(a - b)`, which showed that the math file was never built with `-ffast-math`.
+  Every function in the C files is now C.
 
 ---
 
@@ -194,7 +194,7 @@ assets/**/*.bin ──ld -r -b binary──▶ .o ──────────
 - **SN GCC 2.8.1** (`cc1n64.exe` from [sn64](https://github.com/marijnvdwerf/sn64)) at `-O2` is the default.
 - **SN GCC 2.7.2** (`GCC272SN0001`, from [decompme/compilers](https://github.com/decompme/compilers)) for the files
   pinned to it in the `Makefile`: most of the audio engine, the threading and frame-sync code, the renderer
-  (`main/display_list_builder`, also `-O3`), the math library (`main/math_vec_trig`, also `-ffast-math`) and all of zlib (`-O3`).
+  (`main/display_list_builder`, also `-O3`), the math library (`main/math_vec_trig`) and all of zlib (`-O3`).
 
 Every function in a file is built with the same compiler and flags. A function that does not match is never fixed by
 changing its file's compiler.

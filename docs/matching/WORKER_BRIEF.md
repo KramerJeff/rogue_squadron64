@@ -89,8 +89,9 @@ static inline f32 sqrtfAsmMovable(f32 x) { f32 r; __asm__("sqrt.s %0,%1" : "=f"(
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 ```
 
-- `sqrtf` only becomes `sqrt.s` without a NaN check in files built with `-ffast-math`. In other files a bare
-  `sqrt.s` in the target has matched with `sqrtfAsm`, probably an inline-asm sqrt in the original headers.
+- `sqrtf` only becomes `sqrt.s` without a NaN check under `-ffast-math`, and no file in this game is built with it
+  (the math file was thought to be until 2026-12-12). A bare `sqrt.s` in the target matches with `sqrtfAsm` or
+  `sqrtfAsmMovable`, probably an inline-asm sqrt in the original headers.
 - When the target schedules other instructions across the `sqrt.s` (a volatile asm is a barrier), use
   `sqrtfAsmMovable`, approved by the owner on 2026-12-04. It matched `normalize_vector`, `quatFromAxisAngleSafe`,
   `convertMat3x4ToQuat` (main/math_vec_trig) and `buildOrientedFaceGeometry` (main/display_list_builder). Statement
@@ -1103,13 +1104,15 @@ Retyping:
   `if (c) return a; return -a;` instead of `a = -a; return a;` (mission_overlay/npc_train_car).
 - An unsigned float-to-int conversion copied into a saved register (`mfc1`/`or`, then `move sN` in both arms): a
   `static inline` that returns the converted value. In `drawGlyphGrid` this also fixed the whole s-register map.
-- **A `neg.s` fed by a `sub.s` in a `-ffast-math` file** (`mat3x3InverseInto`, main/math_vec_trig, 2026-12-06).
-  `-ffast-math` turns `-(a - b)` into `b - a`: at tree level for one expression, and in `combine` for
-  `t = a - b; t = -t;`. The target is one `neg.s` short of yours. Run `--try-compilers` first: if the function matches
-  only without `-ffast-math`, the fold is the whole problem. `combine` keeps the `neg` only if an input of the
-  subtraction is written again between the two statements (`use_crosses_set_p`). In plain C that means a variable set
-  twice. Its first set then stops counting as a "birthing" insn for gcc 2.7.2 sched1 (`birthing_insn_p` needs
-  `reg_n_sets == 1`), so it moves to the top of the block. No legal shape has been found that avoids both.
+- **A function that matches only under another flag set means the file's flags are wrong** (`mat3x3InverseInto`,
+  main/math_vec_trig, 2026-12-12). The file was pinned to `-ffast-math` because `sqrtf` and `x / 2.0f` in ten
+  functions needed it, and this one function matched only without it (`-ffast-math` folds `-(a - b)` into `b - a`).
+  One file has one flag set, so one side had to be a source difference. It was the ten: with `sqrtfAsmMovable` for
+  the three bare `sqrtf` calls and `degrees * (M_DTOR_F / 2.0f)` for `DEGREE_TO_RADIAN_F(degrees) / 2.0f`, the whole
+  file matches without the flag. Before splitting a file by flags, check the padding: here neither `.text` nor
+  `.rodata` had 16-byte padding at the would-be boundaries, and a jump table's `.align 3` only worked out as one
+  section. And look for the routine in open source: the MusyX decomp's `salInvertMatrix` is this function, written
+  as a plain `-(a - b)`.
 
 ## Inline helpers
 
