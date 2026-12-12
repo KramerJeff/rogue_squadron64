@@ -552,7 +552,7 @@ s32 handleHUD(struct NpcContext *self, u16 msg, void *payload) {
         if (gGameSettingsFlags1 & 1) {
             setMeshInstanceFlags(hud->medal, NULL, 0x10420000, 0x31C00000);
         }
-        hud->medalModel = findModelChildNodeByName(hud->medal, (u8 *)"wnd_a");
+        hud->medalModel = findModelChildNodeByName((struct UnkModelChildOwner *)hud->medal, (u8 *)"wnd_a");
         hud->dimState = 0;
         hud->barTexIds[0] = loadAndRelocateAsset("ov/ov_wb", NULL, 0);
         hud->barTexIds[1] = loadAndRelocateAsset("ov/ov_wp", NULL, 0);

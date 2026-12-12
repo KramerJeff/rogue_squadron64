@@ -32,7 +32,7 @@ typedef struct {
     u16 descIdx;
     u8 b6;
     u8 pad7;
-    u8 emitter[0x44];
+    struct SndEmitter emitter;
     Emitter3DDesc *desc;
 } Emitter3DCtx;
 
@@ -82,12 +82,12 @@ s32 attached3DSoundEmitterNpcHandler(struct NpcContext *npc, u16 action, void *s
         } else {
             fxId = 0x78;
         }
-        sndAddEmitter((struct SndEmitter *)ctx->emitter, (struct SndFVector *)frame, (struct SndFVector *)&frame->x, desc->maxDis, desc->comp, 0xF, fxId, desc->maxVol, desc->minVol);
+        sndAddEmitter(&ctx->emitter, (struct SndFVector *)frame, (struct SndFVector *)&frame->x, desc->maxDis, desc->comp, 0xF, fxId, desc->maxVol, desc->minVol);
         linkNpcIntoChain(gNpcCategoryHeadSoundEmitters, npc);
         return 1;
     case 2:
         destroyNpcSlotChain(ctx->ownerRef);
-        sndRemoveEmitter((struct SndEmitter *)ctx->emitter);
+        sndRemoveEmitter(&ctx->emitter);
         return 1;
     case 3:
         owner = getNextNpcIndexInChain(ctx->ownerRef);
@@ -99,10 +99,10 @@ s32 attached3DSoundEmitterNpcHandler(struct NpcContext *npc, u16 action, void *s
             goto destroy;
         }
         if (owner == (u16)getPlayerNpcSlot(0) && (gPlayer0FlagWord.flags & 0x100)) {
-            sndUpdateEmitter(ctx->emitter, frame, &frame->x, 0);
+            sndUpdateEmitter(&ctx->emitter, (struct SndFVector *)frame, (struct SndFVector *)&frame->x, 0);
             return 1;
         }
-        sndUpdateEmitter(ctx->emitter, frame, &frame->x, desc->maxVol);
+        sndUpdateEmitter(&ctx->emitter, (struct SndFVector *)frame, (struct SndFVector *)&frame->x, desc->maxVol);
         pitch = (s32)(-frame->f10 * desc->pitchScale + 8192.0f);
         dist = sqrtfAsm(frame->x * frame->x + frame->y * frame->y + frame->z * frame->z);
         pitch = pitch + (dist + 0.5f - desc->pitchMinDist) / (desc->pitchMaxDist - desc->pitchMinDist) * desc->pitchDistRange;
@@ -115,7 +115,7 @@ s32 attached3DSoundEmitterNpcHandler(struct NpcContext *npc, u16 action, void *s
             clamped = 0;
         }
         pitch = clamped;
-        sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)ctx->emitter), pitch);
+        sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)&ctx->emitter), pitch);
         return 1;
     }
     return 1;

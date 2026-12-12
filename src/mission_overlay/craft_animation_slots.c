@@ -93,15 +93,15 @@ void resolveCraftAnimationNodeHandles(u8 *craft) {
 
     switch (*(u16 *)(craft + 0xB4)) {
     case 0:
-        gPlayerEngineGlow.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
-        gPlayerEngineGlow.nodes[1] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_b");
+        gPlayerEngineGlow.nodes[0] = (CraftGlowNode **)findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
+        gPlayerEngineGlow.nodes[1] = (CraftGlowNode **)findModelChildNodeByName(*(void **)craft, (u8 *)"glw_b");
         gPlayerEngineGlow.nodeCount = 2;
         break;
     case 1:
     case 2:
     case 3:
     case 7:
-        gPlayerEngineGlow.nodes[0] = findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
+        gPlayerEngineGlow.nodes[0] = (CraftGlowNode **)findModelChildNodeByName(*(void **)craft, (u8 *)"glw_a");
         gPlayerEngineGlow.nodeCount = 1;
         break;
     default:

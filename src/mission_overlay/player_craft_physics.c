@@ -480,7 +480,7 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
             effectScaleB = 0.2f;
             if (heightAboveGround < groundEffectHeight) {
                 if (((struct CameraViewModeView *)gPrimaryViewCamera)->viewMode != 3) {
-                    spawnGatedDistanceEffectPair(craft->npcSlot, craft->frame.v.pos, effectScaleA, 4.0f, -85.0f, 0.05f, 0.2f, (s32)buf, effectScaleB);
+                    spawnGatedDistanceEffectPair(craft->npcSlot, (struct UnkTrailSource *)craft->frame.v.pos, effectScaleA, 4.0f, -85.0f, 0.05f, 0.2f, (s32)buf, effectScaleB);
                 }
                 startCraftGroundWashSound(craft);
             } else if (craft->groundSoundActive != 0) {
@@ -509,7 +509,7 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
     }
     if (heightAboveGround < groundEffectHeight) {
         if (((struct CameraViewModeView *)gPrimaryViewCamera)->viewMode != 3) {
-            spawnGatedDistanceEffectPair(craft->npcSlot, craft->frame.v.pos, effectScaleA, 10.0f, 60.0f, 0.2f, 0.5f, (s32)buf, effectScaleB);
+            spawnGatedDistanceEffectPair(craft->npcSlot, (struct UnkTrailSource *)craft->frame.v.pos, effectScaleA, 10.0f, 60.0f, 0.2f, 0.5f, (s32)buf, effectScaleB);
         }
         startCraftGroundWashSound(craft);
     } else if (craft->groundSoundActive != 0) {
@@ -1297,6 +1297,7 @@ end:
 extern s32 gMissionDifficulty;
 extern u8 gDebugFreeCameraActive;
 extern OSContPad gPolledControllerPads[];
+struct MovingPoint;
 s32 checkDatTriggerZoneCrossings(struct MovingPoint *, f32, u16 *);
 void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *, f32, f32 *, f32 *, f32 *, u8 *, u8 *);
 

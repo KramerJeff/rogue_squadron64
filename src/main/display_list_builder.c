@@ -1141,7 +1141,7 @@ void recordDeferredDrawRefA(u32 meshFlags, Gfx *ref) {
 
     if (meshFlags & 0x40000000) {
         if (gFaceRefCount >= 0x40U) {
-            gFaceRefBlock = allocFaceRefChunk();
+            gFaceRefBlock = (Gfx **)allocFaceRefChunk();
             gFaceRefCount = 0;
         }
         count = &gFaceRefCount;
@@ -1154,7 +1154,7 @@ void recordDeferredDrawRefB(u32 meshFlags) {
 
     if (meshFlags & 0x40000000) {
         if (gFaceRefCount >= 0x40U) {
-            gFaceRefBlock = allocFaceRefChunk();
+            gFaceRefBlock = (Gfx **)allocFaceRefChunk();
             gFaceRefCount = 0;
         }
         count = &gFaceRefCount;
@@ -1165,7 +1165,7 @@ void recordDeferredDrawRefB(u32 meshFlags) {
 void recordDeferredDrawRefC(u32 meshFlags, Gfx *ref) {
     if (meshFlags & 0x40000000) {
         if (gFaceRefCount >= 0x40U) {
-            gFaceRefBlock = allocFaceRefChunk();
+            gFaceRefBlock = (Gfx **)allocFaceRefChunk();
             gFaceRefCount = 0;
         }
         gFaceRefBlock[gFaceRefCount++] = ref;
@@ -1175,7 +1175,7 @@ void recordDeferredDrawRefC(u32 meshFlags, Gfx *ref) {
 void recordDeferredDrawRefD(u32 meshFlags) {
     if (meshFlags & 0x40000000) {
         if (gFaceRefCount >= 0x40U) {
-            gFaceRefBlock = allocFaceRefChunk();
+            gFaceRefBlock = (Gfx **)allocFaceRefChunk();
             gFaceRefCount = 0;
         }
         gFaceRefBlock[gFaceRefCount++] = NULL;
@@ -2989,7 +2989,7 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
                     emitMaterialTexturedDL(fn->face->matIdx, flags, 0x14, &modeCache, &alphaCache);
                     do {
                         if (fn->face->flags & 3) {
-                            gDisplayListHead = buildOrientedFaceGeometry(gDisplayListHead, fn->face, world);
+                            gDisplayListHead = buildOrientedFaceGeometry(gDisplayListHead, (struct OrientedFace *)fn->face, world);
                         }
                         fn = fn->next;
                     } while (fn != NULL);
@@ -3099,7 +3099,7 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
                                 emitMaterialTexturedDLAlt(i, flags, 0x14, &modeCache);
                                 last = i;
                             }
-                            gDisplayListHead = buildOrientedFaceGeometry(gDisplayListHead, f, world);
+                            gDisplayListHead = buildOrientedFaceGeometry(gDisplayListHead, (struct OrientedFace *)f, world);
                         }
                         fn = fn->next;
                     } while (fn != NULL);

@@ -2554,7 +2554,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
             self->ctx = s;
             self->flags |= 0x100;
             s->mesh = (struct VortexMesh_7CEA0 *)instantiateHobObjectByName("vortex");
-            setMeshInstanceFlags(s->mesh, 0, 0x10000, 0);
+            setMeshInstanceFlags((struct MeshInstance *)s->mesh, 0, 0x10000, 0);
             s->tex = v->tex;
             s->tex.vel[0] = s->tex.vel[1] = s->tex.vel[2] = 0.0f;
             f = s->mesh->unk00->unk34;

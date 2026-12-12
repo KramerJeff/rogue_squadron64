@@ -54,7 +54,7 @@ const u8 padded_string_lv_1[32] = {
 void lv1_announceConvoyStart(void) {
     playObjectiveVoiceLine2(0x4CU, 0.0f);
     playObjectiveVoiceLine2(0x29CU, 3.0f);
-    playStageMusicForNamedDatItem(padded_string_lv_1, 0);
+    playStageMusicForNamedDatItem((char *)padded_string_lv_1, 0);
     // If matching isn't a concern, use this instead of the call above
     //playStageMusicForNamedDatItem("MUSICRNG_ConvoyStart", 0);
 }

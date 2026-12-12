@@ -141,7 +141,7 @@ void initControllerBindings(void) {
         preset = gGameSettings.controllerSetting;
         gPressOnlyButtonMask[controller] = 0;
         clearControllerInputState(controller);
-        presetBindings = &controllerSettingPresets[preset]->asArray;
+        presetBindings = controllerSettingPresets[preset]->asArray;
         for (i = 0; i < CONTROLLER_INPUT_NUM; i++) {
             gControllerBindings[controller].asArray[i] = presetBindings[i];
         }

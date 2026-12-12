@@ -1270,7 +1270,7 @@ void seqInit(void) {
         seqInstance[i].isFree = 1; 
     }
     prevNote = NULL;
-    noteFree = &seqNote;
+    noteFree = seqNote;
     for (j = 0; j < 0x100; j++) {
         seqNote[j].prev = prevNote;
         if (prevNote != NULL) {

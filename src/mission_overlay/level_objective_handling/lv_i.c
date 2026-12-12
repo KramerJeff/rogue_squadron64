@@ -106,7 +106,7 @@ const u8 lv_i_camera_on_rogue[24] = {
 };
 
 void lvi_playRogueTenDownCutscene(void) {
-    startCutsceneCamera(lv_i_camera_on_rogue);
+    startCutsceneCamera((char *)lv_i_camera_on_rogue);
     playObjectiveVoiceLine2(0x2BDU, 1.0f);
     playObjectiveVoiceLine2(0x11AU, 0.0f);
     playObjectiveVoiceLine2(0x11BU, 0.0f);

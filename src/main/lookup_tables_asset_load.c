@@ -76,13 +76,13 @@ struct ui_element_mk2 *rebuildActiveDisplayObjectList(struct UiLookupTable *tabl
     for (i = 0; i < count; i++) {
         cur = active[i];
         if (i != 0) {
-            cur->next = active[i - 1];
+            cur->next = (struct ui_element *)active[i - 1];
         } else {
             cur->next = NULL;
         }
         cur = active[i];
         if (i != (count - 1)) {
-            cur->prev = active[i + 1];
+            cur->prev = (struct ui_element *)active[i + 1];
         } else {
             cur->prev = NULL;
         }

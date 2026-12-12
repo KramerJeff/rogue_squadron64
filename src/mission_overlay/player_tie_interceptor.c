@@ -338,7 +338,7 @@ s32 playerTieInterceptorUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
         return 1;
     case 3:
         playerTieInterceptorUpdateFlight((TieState *)state, *(f32 *)msgData);
-        playerTieInterceptorUpdateWeapons(state, *msgData);
+        playerTieInterceptorUpdateWeapons((TieFire *)state, *msgData);
         return 1;
     case 5:
         handlePlayerCraftHit(&gPlayers[state[0]].inner, msgData);
@@ -356,7 +356,7 @@ s32 playerTieInterceptorUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
                     updateCraftShadow(((struct NpcRenderMsg *)msgData)->path, ((struct NpcRenderMsg *)msgData)->ctx, (struct BankingBasis *)&p->frame, p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, msgData, p->frame.f);
+            updatePlayerHudFrame(0, (struct HudCam **)msgData, p->frame.f);
         }
         return 1;
     }

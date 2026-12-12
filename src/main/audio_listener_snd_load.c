@@ -194,7 +194,7 @@ void initAudioListenerFromCamera(void) {
     gAudioListenerUp[0] = -camera->unk2C;
     gAudioListenerUp[1] = -camera->unk38;
     gAudioListenerUp[2] = -camera->unk44;
-    sndAddListener(gAudioListener, gAudioListenerPos, gAudioListenerHeading, gAudioListenerHeading, gAudioListenerUp, 2.0f, 2.0f, 50.0f, 0, 0x7F);
+    sndAddListener((struct SndListener *)gAudioListener, gAudioListenerPos, gAudioListenerHeading, gAudioListenerHeading, gAudioListenerUp, 2.0f, 2.0f, 50.0f, 0, 0x7F);
 }
 
 s32 loadSongFileById(OSId workerId, s32 songId) {
@@ -273,12 +273,12 @@ void updateAudioListenerVelocity(f32 frameTime) {
     gAudioListenerUp[0] = -camera->unk2C;
     gAudioListenerUp[1] = -camera->unk38;
     gAudioListenerUp[2] = -camera->unk44;
-    sndUpdateListener(gAudioListener, gAudioListenerPos, gAudioListenerVelocity, gAudioListenerHeading, gAudioListenerUp, 0x7F);
+    sndUpdateListener((struct SndListener *)gAudioListener, gAudioListenerPos, gAudioListenerVelocity, gAudioListenerHeading, gAudioListenerUp, 0x7F);
 }
 
 
 void teardownAudioListenerNode(void) {
-    sndRemoveListener(gAudioListener);
+    sndRemoveListener((struct SndListener *)gAudioListener);
 }
 
 void silenceAndFreeSndData(void) {

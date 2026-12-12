@@ -125,7 +125,7 @@ s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
     case 4:
         npc->visible = submitMeshInstanceIfVisible(((struct NpcRenderMsg *)data)->ctx, npc->mesh, npc->frame.v.pos, npc->cullRadius);
         if (npc->visible != 0 && npc->glows[0].glowType != 0xFF) {
-            queueMeshGlowsForDraw(npc->glows, npc->mesh, data);
+            queueMeshGlowsForDraw(npc->glows, (struct UnkDatAttachOwner *)npc->mesh, (struct UnkDatCamera *)data);
             return 1;
         }
         break;

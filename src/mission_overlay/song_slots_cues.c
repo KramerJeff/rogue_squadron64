@@ -292,7 +292,7 @@ void switchToPendingSong(void) {
         fade.time1 = gMusicPendingSong.fadeOutMs;
         fade.time2 = gMusicPendingSong.fadeInMs;
         fade.vol2 = gMusicPendingSong.volume;
-        sndSeqCrossFade(&fade, &gMusicPendingSong);
+        sndSeqCrossFade((struct SongCmd *)&fade, (s32 *)&gMusicPendingSong);
         return;
     }
     slot = findSongSlot(&gMusicPendingSong);

@@ -587,7 +587,7 @@ s32 playerAwingUpdate(struct NpcContext *self, u16 msg, u32 *arg) {
                     updateCraftShadow((struct CraftNode **)arg[2], (void *)arg[0], (struct BankingBasis *)&p->frame, (struct CraftShadow *)p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, arg, p->frame.f);
+            updatePlayerHudFrame(0, (struct HudCam **)arg, p->frame.f);
         }
         return 1;
     }

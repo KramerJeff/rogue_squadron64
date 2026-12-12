@@ -77,7 +77,7 @@ void lv6_playBombUpgradeVoice(void) {
 }
 
 void lv6_playLevelSettingsMusic(void) {
-    playStageMusicForNamedDatItem(lv_6_string, 0);
+    playStageMusicForNamedDatItem((char *)lv_6_string, 0);
 }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/level_objective_handling/lv_6", fake_func_801044D8);

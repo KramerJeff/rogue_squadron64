@@ -36,7 +36,7 @@ void fatalErrorHalt(char *text1, char* text2, s32 number) {
         clearSize = len;
     }
     rs_memset(buf, 0U, clearSize);
-    rs_strncpy(buf, text, len);
+    rs_strncpy((char *)buf, text, len);
     while(1);
 }
 

@@ -6609,7 +6609,7 @@ void drawConcertHallBackdropCraft(struct MenuRenderLink **list, struct UnkMenuBa
                 rs_free(craft->unk14);
                 craft->unk14 = NULL;
             }
-            createMeshGlows((struct GlowNode *)&craft->unk18, craft->unk10);
+            createMeshGlows((struct GlowNode *)&craft->unk18, (struct MeshInstance *)craft->unk10);
             if (rs_strcmp((char *)strMenuImpShuttle, (char *)concertHallBackdropCrafts[craft->unk1].name) == 0) {
                 matA = (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)craft->unk10, "wngrot_a", &keyA);
                 composeInterpolatedNodeMatrices(matA, (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)craft->unk10, "wngrot_b", &keyB),

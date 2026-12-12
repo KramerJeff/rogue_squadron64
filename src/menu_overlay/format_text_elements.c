@@ -418,7 +418,7 @@ struct TextureContext *allocBlankTextureContext(s16 width, s16 height) {
     ctx->nibblesPerPixel = 1U;
     ctx->tileTextureIds = rs_malloc(tileCount * sizeof(u16), 0U);
     elem = rs_malloc(sizeof(struct ui_element), 0U);
-    ctx->uiElement = elem;
+    ctx->uiElement = (struct ui_element *)elem;
     rs_memset(elem, 0U, sizeof(struct ui_element));
     elem->texture_id_pointer = rs_malloc(ctx->tileCount * sizeof(u16), 0U);
     pixelBytes = (ctx->width * ctx->height * ctx->nibblesPerPixel) / 2;
@@ -751,7 +751,7 @@ u8 isScreenFadeActive(void) {
 
 void endScreenFade(struct UiLookupTable *uiTable, UNIDENTIFIED_TYPE *camera) {
     if (gScreenFadeActive != NULL) {
-        removeLookupTableEntry(uiTable, gScreenFadeActive->uiElement);
+        removeLookupTableEntry(uiTable, (struct ui_element_mk2 *)gScreenFadeActive->uiElement);
         gScreenFadeActive = NULL;
         gTextureContextCount -= 1;
         if (!(gBootConfig.memoryConfig.flags & 0x80)) {

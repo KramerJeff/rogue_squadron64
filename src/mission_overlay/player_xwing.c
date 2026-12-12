@@ -490,7 +490,7 @@ s32 playerXwingUpdate(struct NpcContext *self, u16 msg, f32 *arg) {
                     updateCraftShadow(((struct NpcRenderMsg *)arg)->path, ((struct NpcRenderMsg *)arg)->ctx, (struct BankingBasis *)&p->frame, p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, arg, p->frame.f);
+            updatePlayerHudFrame(0, (struct HudCam **)arg, p->frame.f);
         }
         return 1;
     }

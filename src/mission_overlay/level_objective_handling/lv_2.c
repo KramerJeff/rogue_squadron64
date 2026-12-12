@@ -157,8 +157,8 @@ s32 lv2_checkComplexObjectives(f32 dt) {
             gLv2Site1CameraCutDone = bool01b;
             startCutsceneCamera("Camera_01");
             activateObjectiveCompleteFlag(2);
-            setObjectiveBooleans(&gLv2NonnahAttackBooleans, 0);
-            playStageMusicForNamedDatItem(string0_lv_2, 0);
+            setObjectiveBooleans(gLv2NonnahAttackBooleans, 0);
+            playStageMusicForNamedDatItem((char *)string0_lv_2, 0);
         }
     }
     bool63b = getObjectiveBoolean(0x63);
@@ -168,8 +168,8 @@ s32 lv2_checkComplexObjectives(f32 dt) {
             gLv2Site2CameraCutDone = bool02b;
             startCutsceneCamera("Camera_02");
             activateObjectiveCompleteFlag(2);
-            setObjectiveBooleans(&gLv2NonnahAttackBooleans, 0);
-            playStageMusicForNamedDatItem(string0_lv_2, 0);
+            setObjectiveBooleans(gLv2NonnahAttackBooleans, 0);
+            playStageMusicForNamedDatItem((char *)string0_lv_2, 0);
         }
     }
     bool63c = getObjectiveBoolean(0x63);
@@ -179,8 +179,8 @@ s32 lv2_checkComplexObjectives(f32 dt) {
             gLv2Site3CameraCutDone = bool03b;
             startCutsceneCamera("Camera_03");
             activateObjectiveCompleteFlag(2);
-            setObjectiveBooleans(&gLv2NonnahAttackBooleans, 0);
-            playStageMusicForNamedDatItem(string0_lv_2, 0);
+            setObjectiveBooleans(gLv2NonnahAttackBooleans, 0);
+            playStageMusicForNamedDatItem((char *)string0_lv_2, 0);
         }
     }
     if (getObjectiveBoolean(0x1F) == 0) {
@@ -345,7 +345,7 @@ const u8 padded_string_lv_2[12] = {
 void lv2_showInboundFightersCamera06(void) {
     playObjectiveVoiceLine2(0x11DU, 0.0f);
     playObjectiveVoiceLine2(0x1E3U, 0.5f);
-    startCutsceneCamera(padded_string_lv_2);
+    startCutsceneCamera((char *)padded_string_lv_2);
     // If matching isn't a concern, use this instead of the call above
     // startCutsceneCamera("Camera_06");
     triggerSoundCueByType(3);

@@ -21,14 +21,14 @@ s32 lvk_checkComplexObjectives(f32 dt) {
     if (gLvKMissionEnded == 0) {
         if ((getObjectiveCount(1) == 0x25) && (getObjectiveCount(2) == 0xF)) {
             gLvKMissionEnded = 1;
-            playStageMusicForNamedDatItem(lv_k_musicrng_levelsettings, 0);
+            playStageMusicForNamedDatItem((char *)lv_k_musicrng_levelsettings, 0);
             triggerSoundCueByType(0);
             addTimerHandleWrapper(lvk_signalMissionWon, 5.5f);
         } else if (getObjectiveCount(1) == 0x25) {
             boolean4 = getObjectiveBoolean(4);
             if (boolean4 == 1) {
                 gLvKMissionEnded = boolean4;
-                playStageMusicForNamedDatItem(lv_k_musicrng_levelsettings, 0);
+                playStageMusicForNamedDatItem((char *)lv_k_musicrng_levelsettings, 0);
                 triggerSoundCueByType(1);
                 addTimerHandleWrapper(lvk_signalMissionFailed, 4.5f);
             }

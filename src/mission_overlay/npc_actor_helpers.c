@@ -965,7 +965,7 @@ s32 initActorRenderDescriptorIfUninit(struct ActorObject *owner, u8 destroyed, s
             if (savePos == 1) {
                 desc->pos = *(struct UnkARVec3 *)getNpcFrame(owner->npcSlot);
             }
-            insertDatItemIntoGrid(desc, &desc->pos);
+            insertDatItemIntoGrid(desc, (f32 *)&desc->pos);
         }
     } else {
         if (desc->npcSlot == owner->npcSlot) {
@@ -1012,7 +1012,7 @@ void initActorRenderDescriptorWithNpcVelocity(struct ActorObject *src, struct Un
 
     if (src->status.b.hasSpawnData == 0) {
         pos = getNpcFrame(src->npcSlot);
-        computeFrameEulerAngles(pos, &facing);
+        computeFrameEulerAngles((f32 (*)[3])pos, (f32 *)&facing);
         desc->pos = *pos;
         desc->rot = facing;
     }

@@ -40,11 +40,11 @@ s32 lvd_checkComplexObjectives(f32 dt) {
     }
     if ((getObjectiveCount(0x32) == 0xC) && (gLvDShieldDownTriggered == 0)) {
         gLvDShieldDownTriggered = 1;
-        startCutsceneCamera(lv_d_camera_01);
+        startCutsceneCamera((char *)lv_d_camera_01);
         activateObjectiveCompleteFlag(1);
         playObjectiveVoiceLine2(0xF5U, 0.0f);
         playObjectiveVoiceLine2(0x172U, 0.5f);
-        playStageMusicForNamedDatItem(lv_d_musicrng_levelsettings, 0);
+        playStageMusicForNamedDatItem((char *)lv_d_musicrng_levelsettings, 0);
         triggerSoundCueByType(3);
     }
     return 0;

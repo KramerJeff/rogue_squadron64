@@ -106,7 +106,7 @@ const u8 lv_9_camera_gen[16] = {
 
 void lv9_startGenCamera(void) {
     setObjectiveBoolean(0x20, 1U);
-    startCutsceneCamera(lv_9_camera_gen);
+    startCutsceneCamera((char *)lv_9_camera_gen);
     setObjectiveBoolean(0xE, 1U);
 }
 

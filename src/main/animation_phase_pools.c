@@ -51,7 +51,7 @@ void tickAnimatedTextures(f32 dt) {
             if (idx != (e->phase >> 8)) {
                 idx = (e->phase >> 8) % e->frameCount;
                 e->frames->data = getTextureDataByMaterialId(e->frames->id);
-                uploadTextureDescriptorData(e->frames, (u8 *)e->frames + 0x14 + e->frames->size * idx);
+                uploadTextureDescriptorData((struct TextureDescriptor *)e->frames, (u8 *)e->frames + 0x14 + e->frames->size * idx);
             }
         }
     }
@@ -74,7 +74,7 @@ u16 loadAnimatedTextureFrames(char *name, char *assetName) {
     if (idx == 0xFFFF) {
         return 0xFFFF;
     }
-    if (!(u8)fillTextureDescriptorNoCopy(idx, &desc)) {
+    if (!(u8)fillTextureDescriptorNoCopy(idx, (struct TextureDescriptor *)&desc)) {
         return 0xFFFF;
     }
     for (slot = 0; slot < gAnimationPhasePoolCount; slot++) {
@@ -107,7 +107,7 @@ u16 loadAnimatedTextureFrames(char *name, char *assetName) {
         full_header_image_offset_convert((struct texture_entry *)(p + 4), (u32)(p + 4));
         pal = *(u8 **)(p + 0x24);
         dst = (u8 *)e->frames + (desc.size * i + 0x14);
-        loadAndDecodeTexture(e->frames, &dst, p + 4, pal);
+        loadAndDecodeTexture((struct TextureDescriptor *)e->frames, &dst, p + 4, pal);
         p = (u8 *)(((s32)p + *(s32 *)p + 7) & ~3);
     }
     rs_free(file);

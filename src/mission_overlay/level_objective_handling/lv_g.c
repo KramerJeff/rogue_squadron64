@@ -188,7 +188,7 @@ void lvg_updateRouteMusicAndEndCue(f32 dt) {
         } else if (getObjectiveBoolean(7) != 0) {
             gLvGRouteMusicTrack = 3;
         }
-        playStageMusicForNamedDatItem(lv_g_musicrng_levelsettings, gLvGRouteMusicTrack);
+        playStageMusicForNamedDatItem((char *)lv_g_musicrng_levelsettings, gLvGRouteMusicTrack);
     } else if (gLvGEndCuePlayed == 0) {
         if (getObjectiveBoolean(3) != 0) {
             gLvGEndCuePlayed = 1;

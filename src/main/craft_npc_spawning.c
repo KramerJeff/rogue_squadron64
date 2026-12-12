@@ -499,7 +499,7 @@ s32 fadingShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             params.v[6] = 0.0f;
             params.v[7] = 1.0f;
             params.v[8] = 0.0f;
-            updateCraftShadow(NULL, NULL, &params, ctx);
+            updateCraftShadow(NULL, NULL, (struct BankingBasis *)&params, ctx);
             ctx->meshFlags.b.mode = 4;
             state->pos[0] = ctx->posX;
             state->pos[1] = ctx->posY;

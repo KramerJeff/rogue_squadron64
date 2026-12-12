@@ -532,8 +532,8 @@ struct MeshInstance *instantiateNamedMeshInstance(char *name) {
         inst->meshdef1[0].next_meshdef1_pointer = NULL;
         inst->object_entry = oe;
         inst->meshdef1[0].flags &= ~8;
-        inst->meshdef1[0].facegroup_pointer = (u8 *)inst + ((u8 *)inst->meshdef1[0].facegroup_pointer - (u8 *)src + 0x58);
-        inst->meshdef1[0].facegroup_pointer->face_offset = (u8 *)inst + ((u8 *)inst->meshdef1[0].facegroup_pointer->face_offset - (u8 *)src + 0x58);
+        inst->meshdef1[0].facegroup_pointer = (struct facegroup *)((u8 *)inst + ((u8 *)inst->meshdef1[0].facegroup_pointer - (u8 *)src + 0x58));
+        inst->meshdef1[0].facegroup_pointer->face_offset = (struct face *)((u8 *)inst + ((u8 *)inst->meshdef1[0].facegroup_pointer->face_offset - (u8 *)src + 0x58));
         resetMeshFrameStamp(m);
         return inst;
     }

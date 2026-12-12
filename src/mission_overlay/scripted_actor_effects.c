@@ -2495,7 +2495,7 @@ s32 initActorAsType1(struct UnkType1Actor *actor, struct UnkType1Src *node, f32 
     s->splineArg = splineArg;
     s->heightOffset = 0.0f;
     pos = getNpcFrame(actor->npcSlot);
-    setupActorAnchorTransformType1(s, node->spline, pos, &s->rotX, s->splineT);
+    setupActorAnchorTransformType1(s, node->spline, pos, (struct UnkAnchorTransform *)&s->rotX, s->splineT);
     s->rollDelta = 0.0f;
     s->bobAmplitude = 0.0f;
     s->bobAmplitudeOverride = 0.0f;
@@ -2561,7 +2561,7 @@ u8 initActorAsType1WithAnchor(struct UnkType1Actor *actor, struct UnkType1Src *n
     s->nextEventIdx = 0;
     s->splineArg = splineArg;
     s->heightOffset = 0.0f;
-    setupActorAnchorTransformType1(s, node->spline, getNpcFrame(actor->npcSlot), &s->rotX, s->splineT);
+    setupActorAnchorTransformType1(s, node->spline, getNpcFrame(actor->npcSlot), (struct UnkAnchorTransform *)&s->rotX, s->splineT);
     s->tiltRate = 0.0f;
     s->tilt = 0.0f;
     return 1;

@@ -206,7 +206,7 @@ void playerNabooStarfighterFireBlaster(NabooState *state, s32 side, NabooVec *mu
 
     computeAttachPointTransform((struct MeshInstance *)p->object, attachName, gun, m[0], 0, 0);
     if (gSceneViewSlots[state->playerIndex].camera->viewMode == 3) {
-        accumulateVectorInObjectFrame(m[0], &gNabooStarfighterCockpitBlasterOffsets[gun], p);
+        accumulateVectorInObjectFrame(m[0], (f32 *)&gNabooStarfighterCockpitBlasterOffsets[gun], p);
     }
     if (state->lockTarget != 0xFFFF) {
         dir[0] = state->lockPos.x - m[0][0];
@@ -358,7 +358,7 @@ s32 playerNabooStarfighterUpdate(struct NpcContext *self, u16 msg, u32 *msgData)
                     updateCraftShadow((struct CraftNode **)msgData[2], (void *)msgData[0], (struct BankingBasis *)&p->frame, (struct CraftShadow *)p->craftShadow);
                 }
             }
-            updatePlayerHudFrame(0, msgData, p->frame.f);
+            updatePlayerHudFrame(0, (struct HudCam **)msgData, p->frame.f);
         }
         return 1;
     }

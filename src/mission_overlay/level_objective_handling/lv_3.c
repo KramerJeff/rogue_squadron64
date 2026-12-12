@@ -103,7 +103,7 @@ const u8 tech_center_main[] = {
 void lv3_playHanSoloArrival(void) {
     setObjectiveBoolean(0xB, 1U);
     setObjectiveBoolean(0xC, 1U);
-    startCutsceneCamera(camera_solo_new);
+    startCutsceneCamera((char *)camera_solo_new);
     playObjectiveVoiceLine2(0x1E8U, 0.0f);
     playObjectiveVoiceLine2(0x1E6U, 0.0f);
     playObjectiveVoiceLine2(0x156U, 0.0f);
@@ -126,7 +126,7 @@ void lv3_startCityUnderAttack(void) {
     increaseObjectiveCount(1, 6);
     setObjectiveBoolean(6, 1U);
     setObjectiveBoolean(0x27, 1U);
-    startCutsceneCamera(camera_gvt_bldg);
+    startCutsceneCamera((char *)camera_gvt_bldg);
     playObjectiveVoiceLine2(0x5AU, 0.5f);
     playObjectiveVoiceLine2(0x235U, 0.0f);
     increaseObjectiveCount(0xD, 1);
@@ -182,7 +182,7 @@ void lv3_playMadineCall(void) {
 }
 
 void lv3_showMadineCamera(void) {
-    startCutsceneCamera(camera_cm_1);
+    startCutsceneCamera((char *)camera_cm_1);
     increaseObjectiveCount(0xF, 1);
     setObjectiveBoolean(8, 1U);
     addTimerHandleWrapper(lv3_setBoolean9ClearBoolean8, 8.0f);
@@ -233,7 +233,7 @@ void lv3_showScoutWalkerAlert(void) {
     setObjectiveBoolean(0x13, 1U);
     setObjectiveBoolean(0x14, 1U);
     increaseObjectiveCount(0x17, 1);
-    startCutsceneCamera(camera_hl_shuttle);
+    startCutsceneCamera((char *)camera_hl_shuttle);
     playObjectiveVoiceLine2(5U, 0.0f);
     increaseObjectiveCount(6, 1);
     setObjectiveBoolean(0x6F, 1U);
@@ -259,15 +259,15 @@ void lv3_playTowCableHintVoice(void) {
 }
 
 void lv3_damageGovtBuilding1(void) {
-    dealDamagetoDatItem(gvt_bldg_main, 0x3A98);
+    dealDamagetoDatItem((char *)gvt_bldg_main, 0x3A98);
 }
 
 void lv3_damageTechCenter(void) {
-    dealDamagetoDatItem(tech_center_main, 0x32C8);
+    dealDamagetoDatItem((char *)tech_center_main, 0x32C8);
 }
 
 void lv3_damageGovtBuilding2(void) {
-    dealDamagetoDatItem(gvt_bldg_main, 0x3A98);
+    dealDamagetoDatItem((char *)gvt_bldg_main, 0x3A98);
 }
 
 void lv3_clearBoolean6F(void) {

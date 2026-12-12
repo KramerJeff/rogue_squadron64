@@ -171,7 +171,7 @@ void initMission(void) {
         if (c->active != 0) {
             PLAYER_VIEW_CAMERAS[i].flags &= ~1;
             PLAYER_VIEW_CAMERAS[i].targetMtx = &gPlayerCraftMatrices[i];
-            initTransformNodeFromVectors(&PLAYER_VIEW_CAMERAS[i], gZeroVector, gZeroVector);
+            initTransformNodeFromVectors((struct UnkTransformNode *)&PLAYER_VIEW_CAMERAS[i], (struct UnkSceneVec3Words *)gZeroVector, (struct UnkSceneVec3Words *)gZeroVector);
             PLAYER_VIEW_CAMERAS[i].motionMode = 2;
         }
     }
@@ -208,15 +208,9 @@ void initMission(void) {
     }
 }
 
-struct TimeSnapshot {
-    u8 pad0[0x1C];
-    f32 frameStep;
-    f32 elapsed;
-    u8 pad24[4];
-};
 struct CamDispatchArgs {
     void *ptrs[6];
-    f32 frame[12];
+    Mat4x3 frame;
     void *meshPair;
 };
 struct MissionEventHandler {
@@ -242,7 +236,7 @@ void tickMissionModeComplete(void);
 void tickMissionModePlay(void);
 
 void runMissionLoop(void) {
-    struct TimeSnapshot snap;
+    struct timeSnapshotFiller_arg0 snap;
     struct CamDispatchArgs args;
     f32 dtArg;
     f32 dt;
@@ -262,13 +256,13 @@ void runMissionLoop(void) {
         zero = 0.0f;
         do {
         timeSnapshotFiller(&snap);
-        dt = snap.elapsed;
-        rem = floatModulo(dt, snap.frameStep);
+        dt = snap.frameDeltaSec;
+        rem = floatModulo(dt, snap.viPeriodSec);
         if (rem > zero) {
-            if (rem / snap.frameStep < 0.5f) {
+            if (rem / snap.viPeriodSec < 0.5f) {
                 dt -= rem;
             } else {
-                dt = dt + snap.frameStep - rem;
+                dt = dt + snap.viPeriodSec - rem;
             }
         }
         if (dt <= zero) {
@@ -367,7 +361,7 @@ void runMissionLoop(void) {
                 cam->mesh.next_meshdef0_pointer = NULL;
                 cam->mesh.two_floats[0] = 0.0f;
                 cam->mesh.meshdef1_pointer = &cam->meshdef1;
-                buildTranslationMat34(cam->mesh.mtx, args.frame[0], args.frame[1], args.frame[2]);
+                buildTranslationMat34(cam->mesh.mtx, args.frame[0][0], args.frame[0][1], args.frame[0][2]);
                 cam->meshdef1.sourceMesh = 0;
                 cam->meshdef1.prev_meshdef1_pointer = NULL;
                 cam->meshdef1.next_meshdef1_pointer = NULL;
