@@ -172,3 +172,29 @@ Every music object is now declared once with its real type and every part of it 
 The zone stack loop assigns where it should compare (`sh` then `beqz` at `0x800EDE28`): every one of the 8
 entries takes the new level song, not only those holding the old one. The C keeps it with an
 `// original game bug, kept to match` comment; listed in `docs/code_audit/ISSUES.md` section 4.
+
+## Data and bss in C (2026-12-12)
+
+The file defines its data and bss; `check_func.py` ends in `OBJECT MATCH`.
+
+- `.data` (0x160): `musicSongTable` (50 `UnkSongTableEntry`, volume and loadOrder split from the third halfword),
+  `levelMusicSongIds` (24 bytes), `musicCueSongIds` (8 `u16`), then the non-zero pad words `D_mission_overlay_8010B314`.
+- `.bss` (0x390): every `gMusic*` object in address order. The structs and the extern lines for these symbols moved
+  to the top of the file (`UnkSongTableEntry`, `UnkSoundDescriptorEntry`, `SongParams` are defined before the data).
+- The song descriptors are 0x24 bytes but sit 0x30 apart (the tool only 8-aligns), so each is followed by filler
+  globals `D_mission_overlay_<addr+0x24>` (`u32`) and `<addr+0x28>` (`u8[8]`). Other fillers keep later offsets:
+  `D_mission_overlay_8010C2FE[2]`, `8010C311[3]` + `C314` + `C318` + `C31C`, `8010C425[3]` + `C428` + `C42C`,
+  `8010C458[8]`. These are new names for unused bytes (no references).
+- `gMusicLevelCondSong` is `gMusicLevelParams.condSongIndex` (+0x22; `SongParams` is 0x28 bytes); its one use now
+  reads the field.
+- No `INCLUDE_RODATA` lines (no strings).
+
+## Aliases
+
+- `gMusicLevelCondSong` = `gMusicLevelParams.condSongIndex`
+- `D_mission_overlay_8010C0E4`, `D_mission_overlay_8010C0E8` = inside `gMusicCurrentSong`
+- `D_mission_overlay_8010C114` = inside `gMusicRequestedSong`
+- `D_mission_overlay_8010C14C`, `D_mission_overlay_8010C14D` = `gMusicPendingSong.stopOld` / `.muteOld`
+- `D_mission_overlay_8010C17A` = `gMusicZoneSong.songIndex`
+- `D_mission_overlay_8010C1A4` = inside `gMusicLevelSong`
+- `D_mission_overlay_8010C250`, `D_mission_overlay_8010C252` = `gMusicZoneParams.afterSongIndex` / `.condSongIndex`

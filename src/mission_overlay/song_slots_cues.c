@@ -74,14 +74,157 @@ struct MusicBankFull {
     /* 0x2C */ s32 condCountThreshold;
 };
 
-extern struct MusicBankFull gMusicZoneParams;
 
-extern struct SongDesc gMusicCurrentSong;
-extern struct SongSlot gMusicSongSlots[8];
-extern struct SongDesc gMusicZoneSong;
-extern struct SongDesc gMusicBaseSong;
-extern struct SongDesc gMusicLevelSong;
-extern struct SongDesc gMusicPendingSong;
+
+struct UnkSongTableEntry {
+    u16 groupId;
+    u16 songId;
+    u8 volume;
+    u8 loadOrder;
+};
+
+struct UnkSoundDescriptorEntry {
+    s32 seqId;
+    u16 groupId;
+    u16 songId;
+    u16 songIndex;
+    u8 volume;
+    u8 padB[0x11];
+};
+
+struct SongParams {
+    f32 switchTime;
+    u8 pad4[0x14];
+    s32 loopCount;
+    s32 maxRandomLoops;
+    u16 afterSongIndex;
+    u16 condSongIndex;
+    u16 unk24;
+    u8 unk26;
+    u8 resetSwitches;
+};
+
+struct UnkSongTableEntry musicSongTable[50] = {
+    { 0x0004, 0x0006, 0x78, 0x00 },
+    { 0x0004, 0x0007, 0x78, 0x00 },
+    { 0x0004, 0x0008, 0x78, 0x00 },
+    { 0x0004, 0x0009, 0x78, 0x00 },
+    { 0x0004, 0x000A, 0x78, 0x00 },
+    { 0x0005, 0x000B, 0x76, 0x00 },
+    { 0x0005, 0x000C, 0x76, 0x00 },
+    { 0x0006, 0x000D, 0x78, 0x00 },
+    { 0x0006, 0x000E, 0x78, 0x00 },
+    { 0x0007, 0x000F, 0x7C, 0x00 },
+    { 0x0007, 0x0010, 0x78, 0x00 },
+    { 0x0008, 0x0011, 0x78, 0x00 },
+    { 0x0008, 0x0012, 0x78, 0x00 },
+    { 0x0008, 0x0013, 0x78, 0x00 },
+    { 0x0008, 0x0014, 0x78, 0x00 },
+    { 0x0009, 0x0015, 0x78, 0x00 },
+    { 0x0009, 0x0016, 0x78, 0x00 },
+    { 0x000A, 0x0018, 0x78, 0x00 },
+    { 0x000A, 0x0019, 0x78, 0x00 },
+    { 0x000B, 0x001A, 0x78, 0x00 },
+    { 0x000B, 0x001B, 0x78, 0x00 },
+    { 0x000C, 0x001C, 0x78, 0x00 },
+    { 0x000C, 0x001D, 0x78, 0x00 },
+    { 0x000D, 0x001E, 0x73, 0x00 },
+    { 0x000E, 0x001F, 0x78, 0x00 },
+    { 0x000F, 0x0020, 0x78, 0x00 },
+    { 0x000F, 0x0021, 0x78, 0x00 },
+    { 0x0010, 0x0022, 0x78, 0x00 },
+    { 0x0010, 0x0023, 0x78, 0x00 },
+    { 0x0011, 0x0024, 0x78, 0x00 },
+    { 0x0012, 0x0025, 0x78, 0x00 },
+    { 0x0012, 0x0026, 0x78, 0x00 },
+    { 0x0012, 0x0027, 0x78, 0x00 },
+    { 0x0012, 0x0028, 0x78, 0x00 },
+    { 0x0013, 0x0029, 0x78, 0x00 },
+    { 0x0013, 0x002A, 0x78, 0x00 },
+    { 0x0014, 0x002B, 0x78, 0x00 },
+    { 0x0015, 0x002C, 0x78, 0x00 },
+    { 0x0016, 0x002D, 0x78, 0x00 },
+    { 0x0017, 0x002E, 0x78, 0x00 },
+    { 0x0017, 0x002F, 0x6E, 0x00 },
+    { 0x0018, 0x0030, 0x78, 0x00 },
+    { 0x0019, 0x0031, 0x78, 0x00 },
+    { 0x001A, 0x0032, 0x78, 0x00 },
+    { 0x001B, 0x0033, 0x78, 0x00 },
+    { 0x001C, 0x0034, 0x78, 0x00 },
+    { 0x001F, 0x005C, 0x78, 0x00 },
+    { 0x0021, 0x005F, 0x78, 0x00 },
+    { 0x0022, 0x0060, 0x78, 0x00 },
+    { 0xFFFF, 0xFFFF, 0xFF, 0x00 },
+};
+u8 levelMusicSongIds[24] = { 0x06, 0x0C, 0x0D, 0x0F, 0x06, 0x15, 0x18, 0x1A, 0x1C, 0x0F, 0x1E, 0x1F, 0x11, 0x20, 0x22, 0x0F, 0x25, 0x29, 0x1F, 0x06, 0x5F, 0x00, 0x00, 0x00 };
+u16 musicCueSongIds[8] = { 0x0035, 0x0036, 0x0037, 0x0059, 0x003C, 0x003A, 0x0039, 0x003B };
+u32 D_mission_overlay_8010B314[3] = { 0xAC400014, 0x8FC30018, 0x24620010 };
+
+struct SongDesc gMusicCurrentSong;
+u32 D_mission_overlay_8010C104;
+u8 D_mission_overlay_8010C108[8];
+struct SongDesc gMusicRequestedSong;
+u32 D_mission_overlay_8010C134;
+u8 D_mission_overlay_8010C138[8];
+struct SongDesc gMusicPendingSong;
+u32 D_mission_overlay_8010C164;
+u8 D_mission_overlay_8010C168[8];
+struct SongDesc gMusicZoneSong;
+u32 D_mission_overlay_8010C194;
+u8 D_mission_overlay_8010C198[8];
+struct SongDesc gMusicLevelSong;
+u32 D_mission_overlay_8010C1C4;
+u8 D_mission_overlay_8010C1C8[8];
+struct SongDesc gMusicQueuedLevelSong;
+u32 D_mission_overlay_8010C1F4;
+u8 D_mission_overlay_8010C1F8[8];
+struct SongDesc gMusicCueSong;
+u32 D_mission_overlay_8010C224;
+u8 D_mission_overlay_8010C228[8];
+struct MusicBankFull gMusicZoneParams;
+u8 gMusicSwitchInProgress;
+u8 gMusicSwitchIsFadeOut;
+u8 gMusicChangeRequested;
+u8 gMusicHasCurrentSong;
+u8 gMusicCuePlaying;
+u8 gMusicCueStarting;
+u8 gMusicCueFinished;
+u8 gMusicZoneChangePending;
+u8 gMusicCueRequested;
+u8 gMusicLevelSongChangePending;
+struct SongSlot gMusicSongSlots[8];
+u8 gMusicSongSlotCount;
+u8 gMusicCondActive;
+u8 gMusicCondMet;
+u8 gMusicCondMetPrev;
+u8 gMusicCondChanged;
+u8 gMusicCondBoolIndex;
+u8 gMusicCondBoolValue;
+u8 gMusicCondCountIndex;
+s32 gMusicCondCountThreshold;
+u8 gMusicTimerSwitchActive;
+u8 gMusicCounterSwitchActive;
+u8 D_mission_overlay_8010C2FE[2];
+f32 gMusicTimerElapsed;
+f32 gMusicTimerDuration;
+s32 gMusicCounterSwitchTarget;
+s32 gMusicCounterSwitchBase;
+u8 gMusicZoneStackDepth;
+u8 D_mission_overlay_8010C311[3];
+u32 D_mission_overlay_8010C314;
+u32 D_mission_overlay_8010C318;
+u32 D_mission_overlay_8010C31C;
+struct UnkSoundDescriptorEntry gMusicZoneStack[8];
+struct SongDesc gMusicBaseSong;
+u8 gMusicLevelSongStarted;
+u8 D_mission_overlay_8010C425[3];
+u32 D_mission_overlay_8010C428;
+u32 D_mission_overlay_8010C42C;
+struct SongParams gMusicLevelParams;
+u8 D_mission_overlay_8010C458[8];
+u8 D_mission_overlay_8010C460;
+u8 D_mission_overlay_8010C461;
+u8 D_mission_overlay_8010C462;
 
 void claimSongSlotForCurrentHandle(s32 muteOld) {
     s32 i;
@@ -136,10 +279,6 @@ struct SongPlayArgs {
 /* gMusicSongSlotCount read as s8 */
 #define MUSIC_SONG_SLOT_COUNT (*(s8 *)&gMusicSongSlotCount)
 
-extern u8 gMusicSwitchInProgress;
-extern u8 gMusicSwitchIsFadeOut;
-extern u8 gMusicHasCurrentSong;
-extern u8 gMusicSongSlotCount;
 
 static inline struct SongSlot *findSongSlot(struct SongDesc *song) {
     s32 i;
@@ -331,11 +470,6 @@ copy:
 
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
-extern u8 gMusicCondActive;
-extern u8 gMusicCondBoolIndex;
-extern u8 gMusicCondBoolValue;
-extern u8 gMusicCondCountIndex;
-extern s32 gMusicCondCountThreshold;
 
 u8 isMusicConditionMet(void) {
     s32 threshold;
@@ -366,17 +500,6 @@ ret0:
     return 0;
 }
 
-struct UnkSongTableEntry {
-    u16 groupId;
-    u16 songId;
-    u8 volume;
-    u8 loadOrder;
-};
-
-extern u16 gMusicLevelCondSong;
-extern u8 gMusicCondMet;
-extern u8 gMusicCondMetPrev;
-extern struct UnkSongTableEntry musicSongTable[];
 
 u8 selectAndStageNextSong(void) {
     s32 songIndex;
@@ -388,7 +511,7 @@ u8 selectAndStageNextSong(void) {
         gMusicCondMet = met;
         gMusicCondMetPrev = met;
         if (songIndex < 2) {
-            songIndex = gMusicLevelCondSong;
+            songIndex = gMusicLevelParams.condSongIndex;
         }
         if (songIndex == met) {
             gMusicZoneSong = gMusicCurrentSong;
@@ -407,20 +530,6 @@ u8 selectAndStageNextSong(void) {
     return 0;
 }
 
-struct UnkSoundDescriptorEntry {
-    s32 seqId;
-    u16 groupId;
-    u16 songId;
-    u16 songIndex;
-    u8 volume;
-    u8 padB[0x11];
-};
-
-extern struct UnkSoundDescriptorEntry gMusicZoneStack[];
-extern struct SongDesc gMusicQueuedLevelSong;
-extern struct SongDesc gMusicRequestedSong;
-extern u8 gMusicLevelSongChangePending;
-extern u8 gMusicChangeRequested;
 
 void applyQueuedLevelSong(s32 requestChange) {
     s32 i;
@@ -452,21 +561,6 @@ void applyQueuedLevelSong(s32 requestChange) {
     gMusicChangeRequested = requestChange;
 }
 
-extern struct SongDesc gMusicRequestedSong;
-extern struct SongDesc gMusicCueSong;
-extern u8 gMusicCueRequested;
-extern u8 gMusicCuePlaying;
-extern u8 gMusicCueStarting;
-extern u8 gMusicCueFinished;
-extern u8 gMusicZoneChangePending;
-extern u8 gMusicLevelSongChangePending;
-extern u8 gMusicTimerSwitchActive;
-extern u8 gMusicCounterSwitchActive;
-extern u8 gMusicCondChanged;
-extern f32 gMusicTimerElapsed;
-extern f32 gMusicTimerDuration;
-extern s32 gMusicCounterSwitchTarget;
-extern s32 gMusicCounterSwitchBase;
 
 void chooseRequestedSong(void) {
     struct SongDesc song;
@@ -613,16 +707,6 @@ void chooseRequestedSong(void) {
     }
 }
 
-extern u8 gMusicTimerSwitchActive;
-extern u8 gMusicCounterSwitchActive;
-extern f32 gMusicTimerElapsed;
-extern f32 gMusicTimerDuration;
-extern s32 gMusicCounterSwitchTarget;
-extern s32 gMusicCounterSwitchBase;
-extern u8 gMusicCuePlaying;
-extern u8 gMusicCueFinished;
-extern u8 gMusicSwitchInProgress;
-extern u8 gMusicCondChanged;
 
 void updateMusicSwitches(f32 dt) {
     u8 met;
@@ -691,8 +775,6 @@ struct UnkActiveSoundDescriptor {
     u16 unkA;
 };
 
-extern u8 gMusicZoneStackDepth;
-extern struct UnkSoundDescriptorEntry gMusicZoneStack[];
 
 void pushMusicZoneStack(void) {
     struct UnkSoundDescriptorEntry *base = gMusicZoneStack;
@@ -745,7 +827,6 @@ struct SongNode {
 };
 
 extern s32 gMainLoopWorkerId;
-extern u8 levelMusicSongIds[];
 void *rs_malloc(u32, u16);
 void rs_free(void *);
 
@@ -863,19 +944,6 @@ struct SongRequest {
     u8 pad3C[4];
 };
 
-struct SongParams {
-    f32 switchTime;
-    u8 pad4[0x14];
-    s32 loopCount;
-    s32 maxRandomLoops;
-    u16 afterSongIndex;
-    u16 condSongIndex;
-    u16 unk24;
-    u8 unk26;
-    u8 resetSwitches;
-};
-
-extern struct SongParams gMusicLevelParams;
 
 void stageSongFromRequestDescriptor(struct SongRequest *req) {
     gMusicLevelSong.seqId = -1;
@@ -909,29 +977,7 @@ void stageSongFromRequestDescriptor(struct SongRequest *req) {
     gMusicBaseSong = gMusicLevelSong;
 }
 
-extern u8 D_mission_overlay_8010C461;
-extern u8 D_mission_overlay_8010C460;
-extern u8 D_mission_overlay_8010C462;
 extern f32 gRadarNearbyNpcRadius;
-extern struct SongDesc gMusicRequestedSong;
-extern u8 gMusicSwitchInProgress;
-extern u8 gMusicCuePlaying;
-extern u8 gMusicHasCurrentSong;
-extern u8 gMusicChangeRequested;
-extern u8 gMusicCueFinished;
-extern u8 gMusicCueStarting;
-extern u8 gMusicCueRequested;
-extern u8 gMusicZoneChangePending;
-extern u8 gMusicLevelSongChangePending;
-extern u8 gMusicSongSlotCount;
-extern u8 gMusicCounterSwitchActive;
-extern u8 gMusicTimerSwitchActive;
-extern f32 gMusicTimerElapsed;
-extern s32 gMusicCounterSwitchTarget;
-extern u8 gMusicCondChanged;
-extern u8 gMusicCondMetPrev;
-extern u8 gMusicCondMet;
-extern s32 gMusicCounterSwitchBase;
 
 void resetMusicSubsystemState(u8 clearSongs) {
     s32 i;
@@ -975,7 +1021,6 @@ extern u8 *gSndPoolData;
 extern u8 *gSndProjData;
 extern void *gSndSampleAsset;
 extern s32 gMainLoopWorkerId;
-extern u8 gMusicLevelSongStarted;
 
 s32 initLevelMusicBank(void) {
     resetMusicSubsystemState(1);
@@ -1011,7 +1056,6 @@ s32 initLevelMusicBank(void) {
     return 1;
 }
 
-extern struct SongDesc gMusicPendingSong;
 
 void stopAllMusicWithFade(f32 fadeSeconds) {
     s32 i;
@@ -1031,8 +1075,6 @@ void stopAllMusicWithFade(f32 fadeSeconds) {
     resetMusicSubsystemState(1);
 }
 
-extern u8 levelMusicSongIds[];
-extern u8 gMusicSwitchIsFadeOut;
 
 void startLevelBackgroundMusic(f32 dt) {
     struct SongRequest req;
@@ -1085,7 +1127,6 @@ void startLevelBackgroundMusic(f32 dt) {
     }
 }
 
-extern u8 gMusicZoneChangePending;
 
 s32 applyMusicZoneRequest(struct SongRequest *req) {
     s32 songIndex;
@@ -1272,8 +1313,6 @@ void switchStageMusicForNamedDatItem(u8 *name, s32 which) {
     applyQueuedLevelSong(1);
 }
 
-extern u8 gMusicSwitchInProgress;
-extern struct SongDesc gMusicPendingSong;
 
 
 s32 stopMusicAndResetAudio(void) {
@@ -1296,7 +1335,6 @@ struct UnkStagedSong {
     u8 pad04[0x20];
 };
 
-extern u8 gMusicLevelSongStarted;
 
 s32 commitStagedSongAndPlay(void) {
     if (gMusicLevelSongStarted == 0) {
@@ -1324,9 +1362,6 @@ struct UnkSoundCueRequest {
     s16 unk12;
 };
 
-extern struct SongDesc gMusicCueSong;
-extern u8 gMusicCueRequested;
-extern u8 gMusicChangeRequested;
 
 void stageSoundCueRequestByIdAndParam(s32 groupId, s32 songId, s32 arg2 UNUSED, s32 arg3 UNUSED) {
     gMusicCueSong.songIndex = 1;
@@ -1343,7 +1378,6 @@ void stageSoundCueRequestByIdAndParam(s32 groupId, s32 songId, s32 arg2 UNUSED, 
     gMusicChangeRequested = 1;
 }
 
-extern u16 musicCueSongIds[];
 
 /* inlined copy of stageSoundCueRequestByIdAndParam (a non-static inline gets deferred and reorders .text) */
 static inline void stageSoundCueRequestInline(s32 groupId, s32 songId) {
