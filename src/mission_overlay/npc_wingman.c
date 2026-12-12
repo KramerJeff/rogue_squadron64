@@ -39,7 +39,15 @@
 #include "mission_overlay/dat_event_triggers.h"
 
 extern s32 gMissionDifficulty;
-extern f32 gWingmanShotSpeeds[];
+
+f32 gWingmanShotScales[8][3] = {
+    { 2.0f, 2.0f, 4.0f }, { 1.0f, 1.0f, 2.0f }, { 2.0f, 2.0f, 4.0f }, { 2.0f, 2.0f, 4.0f },
+    { 2.0f, 2.0f, 4.0f }, { 2.0f, 2.0f, 4.0f }, { 2.0f, 2.0f, 4.0f }, { 2.0f, 2.0f, 4.0f },
+};
+f32 gWingmanShotSpeeds[8] = { 16.0f, 16.0f, 16.0f, 16.0f, 16.0f, 16.0f, 16.0f, 16.0f };
+f32 gTieVariantLodDistances[2] = { 2.0f, 8.0f };
+f32 gTieVariantShotScale[3] = { 1.0f, 1.0f, 1.0f };
+u32 D_mission_overlay_8010A944[3] = { 0x8FC40088, 0x0C041B14, 0x00000000 };
 s32 npcWingmanState0(void *);
 s32 npcWingmanState1(void *, s32);
 s32 npcWingmanStateNoop(void);
@@ -113,7 +121,6 @@ void initWingmanFireCallback(u8 *npc) {
     initActorGun(*(struct ActorObject **)(npc + 0x38), *(f32 *)(def + 0xD0), *(f32 *)(def + 0xD4), *(f32 *)(def + 0xD8), *(f32 *)(def + 0xDC), callback, 0, gWingmanShotSpeeds[npc[0x5D]], 15.0f, 0);
 }
 
-extern f32 gWingmanShotScales[][3];
 
 typedef struct {
     u16 a;
@@ -1196,7 +1203,6 @@ s32 npcWingmanState6(struct UnkWingmanOwner *self) {
 const u32 D_mission_overlay_800A7B04[] = { 0x10600001, 0x00000000, 0x8FC2001C };
 
 extern f32 gHomingCueTurnRate;
-extern f32 gTieVariantShotScale[];
 
 s32 npcTieVariantTickEffects(void *self, s32 barrel) {
     u8 *npc = *(u8 **)((u8 *)self + 4);
@@ -1489,7 +1495,6 @@ typedef struct {
 } TvObj;
 
 extern u8 gCinematicActive;
-extern u8 gTieVariantLodDistances[];
 void npcTieVariantResetState(struct NpcContext *, void *, struct UnkObjectSpawnData *);
 
 s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
@@ -1543,7 +1548,7 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
             tie->mesh = instantiateHobObjectByName("tie_fighter");
             break;
         }
-        *(u8 **)((u8 *)tie->mesh + 4) = gTieVariantLodDistances;
+        *(u8 **)((u8 *)tie->mesh + 4) = (u8 *)gTieVariantLodDistances;
         if ((u16)act == 1) {
             tie->frame.v.pos[0] = *(f32 *)(rec + 0x10);
             tie->frame.v.pos[1] = *(f32 *)(rec + 0x14);

@@ -93,3 +93,7 @@ The `u8 *npc` / `u8 *tie` helpers (signatures kept, and they precede the typedef
 vector or frame. Raw scalar reads (`TF(0)`, `*(f32 *)(npc + 0x24)`) were left. All functions still match
 (`OBJECT MATCH`). Remaining clang warnings in the file are other issues (mesh `+ 0x28` matrices, `u8[48]` texture
 buffers, `NpcContext` / `SndEmitter` views).
+
+## Data and bss
+
+Defined in C: gWingmanShotScales (f32[8][3]), gWingmanShotSpeeds, gTieVariantLodDistances (f32[2]; the one use got a (u8 *) cast), gTieVariantShotScale, pad D_mission_overlay_8010A944 (u32[3]). No aliases, no INCLUDE_RODATA removed (the attach strings are not in the data). check_func: OBJECT MATCH.
