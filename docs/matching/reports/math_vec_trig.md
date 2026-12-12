@@ -221,3 +221,9 @@ Lesson for the brief: under gcc 2.7.2 `-ffast-math`, a source `neg.s` that feeds
     `degrees * (M_DTOR_F / 2.0f)`. The flag had been folding the division into the constant.
   The other seven differed only through shifted `.rodata` offsets.
 - Verified: `check_func.py` 32 matched, `OBJECT MATCH`; full build hash; `check_all.sh` 157 files, 0 failing.
+
+## Data and bss
+
+Defined in `.data` (`38440.data.s`): `quatNextAxis` (`u8[4]`), `gCachedFovDegrees`, `gCachedFovCotangent` (zero floats stay in `.data`),
+`gUnitDiagonalVec3` (0.57735026f x3). Filler: `D_main_80037858` (`u32[2]`, 0xCB460483 0x4A062814, the non-zero bytes after `gUnitDiagonalVec3`).
+The local extern of `quatNextAxis` was removed. No aliases. No INCLUDE_RODATA removed.
