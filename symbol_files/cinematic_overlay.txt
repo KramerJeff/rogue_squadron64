@@ -3,8 +3,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 strCutsceneTypeSpecial = 0x800A5140; // type:asciz segment:cinematic_overlay
-strCutsceneTypeExtro   = 0x800A5148; // type:asciz segment:cinematic_overlay
-strCutsceneTypeIntro   = 0x800A5150; // type:asciz segment:cinematic_overlay
 strCinPlCraftsVwing    = 0x800A517C; // type:asciz segment:cinematic_overlay
 D_800A5300             = 0x800A5300; // type:asciz segment:cinematic_overlay
 strCinRedbox1          = 0x800A5304; // type:asciz segment:cinematic_overlay
@@ -199,7 +197,6 @@ gCutsceneAssetAnims = 0x800B0B40; // segment:cinematic_overlay was D_cinematic_o
 gCutsceneWingMoves = 0x800B0BC0; // segment:cinematic_overlay was D_cinematic_overlay_800B0BC0 was gCutsceneActionSlots
 gCutsceneEffectSlots = 0x800B0D00; // segment:cinematic_overlay was D_cinematic_overlay_800B0D00
 gCutsceneCamera = 0x800B1910; // segment:cinematic_overlay was D_cinematic_overlay_800B1910
-gCutsceneCameraMatrix = 0x800B1938; // segment:cinematic_overlay was D_cinematic_overlay_800B1938
 gCutsceneCameraPos = 0x800B0940; // segment:cinematic_overlay was D_cinematic_overlay_800B0940
 gCutsceneCameraPosPtr = 0x800B1A08; // segment:cinematic_overlay was D_cinematic_overlay_800B1A08
 gCutsceneEntryPos = 0x800B0950; // segment:cinematic_overlay was D_cinematic_overlay_800B0950
@@ -229,5 +226,4 @@ gCutsceneFadeRate = 0x800B1EE8; // segment:cinematic_overlay was D_cinematic_ove
 strCutsceneNamePrefixL = 0x800A52B4; // segment:cinematic_overlay was D_cinematic_overlay_800A52B4
 strWngrotA = 0x800A54A8; // segment:cinematic_overlay was D_cinematic_overlay_800A54A8
 strWngrotB = 0x800A54B4; // segment:cinematic_overlay was D_cinematic_overlay_800A54B4
-gCutsceneShadowDrawList = 0x800B09C4; // segment:cinematic_overlay was D_cinematic_overlay_800B09C4
 gCutsceneSkipShadowListHead = 0x800B0B1D; // segment:cinematic_overlay was D_cinematic_overlay_800B0B1D

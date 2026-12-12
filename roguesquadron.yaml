@@ -686,19 +686,19 @@ segments:
       - [0x00130D90, c,       "menu_overlay/intro_crawl"]
       - [0x00132FA0, c,       "menu_overlay/menu_voice_lines"]
       - [0x001331E0, c,       "menu_overlay/medals_and_rank"]
-      - [0x00133580, data,    "menu_overlay/hangar_scene"]
+      - [0x00133580, .data,    "menu_overlay/hangar_scene"]
       - [0x00133890, .data,    "menu_overlay/bridge_level_select"]
       - [0x001339F0, .data,    "menu_overlay/format_text_elements"]
-      - [0x00133A10, data,    "menu_overlay/menu_screens"]
-      - [0x00134450, data,    "menu_overlay/menu_init_and_unlocks"]
-      - [0x00134610, data,    "menu_overlay/intro_crawl"]
-      - [0x001346B0, data,    "menu_overlay/1346B0"]
-      - {type: bss, vram: 0x800CD520, name: "menu_overlay/hangar_scene"}
-      - {type: bss, vram: 0x800CDA90, name: "menu_overlay/bridge_level_select"}
-      - {type: bss, vram: 0x800CE6B0, name: "menu_overlay/format_text_elements"}
-      - {type: bss, vram: 0x800CE700, name: "menu_overlay/menu_screens"}
-      - {type: bss, vram: 0x800CFF50, name: "menu_overlay/menu_init_and_unlocks"}
-      - {type: bss, vram: 0x800CFFB0, name: "menu_overlay/intro_crawl"}
+      - [0x00133A10, .data,    "menu_overlay/menu_screens"]
+      - [0x00134450, .data,    "menu_overlay/menu_init_and_unlocks"]
+      - [0x00134610, .data,    "menu_overlay/intro_crawl"]
+      - [0x001346B0, .data,    "menu_overlay/medals_and_rank"]
+      - {type: .bss, vram: 0x800CD520, name: "menu_overlay/hangar_scene"}
+      - {type: .bss, vram: 0x800CDA90, name: "menu_overlay/bridge_level_select"}
+      - {type: .bss, vram: 0x800CE6B0, name: "menu_overlay/format_text_elements"}
+      - {type: .bss, vram: 0x800CE700, name: "menu_overlay/menu_screens"}
+      - {type: .bss, vram: 0x800CFF50, name: "menu_overlay/menu_init_and_unlocks"}
+      - {type: .bss, vram: 0x800CFFB0, name: "menu_overlay/intro_crawl"}
       - {type: .bss, vram: 0x800D03D0, name: "menu_overlay/medals_and_rank"}
 
   # This segment has 5 non-zero words in it
@@ -717,8 +717,8 @@ segments:
       # This rodata section isn't playing nice with the rodata migration for some reason
       - [0x137580, .rodata, "cinematic_overlay/cutscene_player"]
       - [0x1381D0, c,      "cinematic_overlay/cutscene_player"]
-      - [0x141B00, data,   "cinematic_overlay/cutscene_player"]
-      - {type: bss, vram: 0x800B0940, name: "cinematic_overlay/cutscene_player"}
+      - [0x141B00, .data,   "cinematic_overlay/cutscene_player"]
+      - {type: .bss, vram: 0x800B0940, name: "cinematic_overlay/cutscene_player"}
 
   # This segment has 1 non-zero word in it
   # That I can tell nothing in this segment is ever referenced

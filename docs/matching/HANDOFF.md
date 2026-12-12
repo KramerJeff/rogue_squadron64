@@ -265,7 +265,11 @@ Moving `.data` / `.bss` from splat's assembly into C (`docs/ROADMAP.md`, "What i
    struct or array the C now defines, such as `gTowCableAttachId` = `gTowCableState.attachId`), so the symbol
    files name only what the C defines. Grep `reloc_addrs.txt` and the yaml for the name as well. Delete the
    `strX` labels whose `INCLUDE_RODATA` lines the workers removed too (now anonymous literals): list them with
-   `git diff -U0 src | grep '^-INCLUDE_RODATA'` and confirm nothing else references them.
+   `git diff -U0 src | grep '^-INCLUDE_RODATA'` and confirm nothing else references them. Keep the label of a
+   string that directly follows an `INCLUDE_RODATA` label the file still has: without it splat grows the kept
+   label over the string, the C emits the string a second time, and the file's `.rodata` grows (2026-12-12:
+   `strMenuEDread` after `D_menu_overlay_800A5130` in hangar_scene, `strCutsceneTypeSpecial` after
+   `D_cinematic_overlay_800A5130` in cutscene_player; a `size:` attribute on the kept label did not stop splat).
 3. **Delete the stale assembly**: `asm/data/<seg>/<file>.data.s` / `.bss.s` and `build/asm/data/<seg>/<file>.*.o`.
    splat does not remove them and the `Makefile` still assembles every `.s` under `asm/data` (`--snapshot` copies
    only objects named in `provisional.ld`, so they do no harm there). `data_queue.py --check` reports each one as
@@ -277,8 +281,12 @@ Moving `.data` / `.bss` from splat's assembly into C (`docs/ROADMAP.md`, "What i
    `undefined_syms_auto.txt` (and `undefined_funcs_auto.txt`). A symbol assigned there is a linker-script
    assignment that silently overrides the C definition, so a misplaced object still links to the right address and
    the hash cannot catch it. (tow_cable had none: splat-defined objects are not in these files, but sized symbols
-   inside a blob can be.)
-6. **Build and check**: `make -j10 && sha1sum build/tyler.z64 && python3 tools/data_queue.py --check`. The hash must
+   inside a blob can be.) A name assigned there that the C still uses under that name (`gAccountErased` =
+   0x800CCC55, defined by menu_screens as splat's `D_menu_overlay_800CCC55`) means the C should define the object
+   under the assigned name: rename the definition, drop the file's `extern` lines, delete the assignment.
+6. **Build and check**: `rm -rf build/src build/asm && make -j10 && sha1sum build/tyler.z64 && python3
+   tools/data_queue.py --check`. The `Makefile` does not track the `asm/nonmatchings` files an object includes, nor
+   `tools/modern-asn64.py`, so after a re-split or an asn64 change a plain `make` can link stale objects. The hash must
    match and `--check` must exit 0 (16-aligned ranges, no gaps or overlaps, owners exist, no stale assignment, no
    stale asm source). Also look up each converted symbol in `build/tyler.elf.map`.
 7. **Only after the hash matched**: `python3 tools/check_func.py --snapshot && bash tools/check_all.sh`, expecting

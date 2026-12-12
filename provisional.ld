@@ -1053,15 +1053,14 @@ SECTIONS
         menu_overlay_TEXT_END = .;
         menu_overlay_TEXT_SIZE = ABSOLUTE(menu_overlay_TEXT_END - menu_overlay_TEXT_START);
         menu_overlay_DATA_START = .;
-        build/asm/data/menu_overlay/hangar_scene.data.o(.data);
+        build/src/menu_overlay/hangar_scene.o(.data);
         build/src/menu_overlay/bridge_level_select.o(.data);
         build/src/menu_overlay/format_text_elements.o(.data);
-        build/asm/data/menu_overlay/menu_screens.data.o(.data);
-        build/asm/data/menu_overlay/menu_init_and_unlocks.data.o(.data);
+        build/src/menu_overlay/menu_screens.o(.data);
+        build/src/menu_overlay/menu_init_and_unlocks.o(.data);
         build/src/menu_overlay/jfif_handling.o(.data);
-        build/asm/data/menu_overlay/intro_crawl.data.o(.data);
+        build/src/menu_overlay/intro_crawl.o(.data);
         build/src/menu_overlay/medals_and_rank.o(.data);
-        build/asm/data/menu_overlay/1346B0.data.o(.data);
         . = ALIGN(., 16);
         menu_overlay_DATA_END = .;
         menu_overlay_DATA_SIZE = ABSOLUTE(menu_overlay_DATA_END - menu_overlay_DATA_START);
@@ -1071,13 +1070,13 @@ SECTIONS
     {
         FILL(0x00000000);
         menu_overlay_BSS_START = .;
-        build/asm/data/menu_overlay/hangar_scene.bss.o(.bss);
-        build/asm/data/menu_overlay/bridge_level_select.bss.o(.bss);
-        build/asm/data/menu_overlay/format_text_elements.bss.o(.bss);
-        build/asm/data/menu_overlay/menu_screens.bss.o(.bss);
-        build/asm/data/menu_overlay/menu_init_and_unlocks.bss.o(.bss);
+        build/src/menu_overlay/hangar_scene.o(.bss);
+        build/src/menu_overlay/bridge_level_select.o(.bss);
+        build/src/menu_overlay/format_text_elements.o(.bss);
+        build/src/menu_overlay/menu_screens.o(.bss);
+        build/src/menu_overlay/menu_init_and_unlocks.o(.bss);
         build/src/menu_overlay/jfif_handling.o(.bss);
-        build/asm/data/menu_overlay/intro_crawl.bss.o(.bss);
+        build/src/menu_overlay/intro_crawl.o(.bss);
         build/src/menu_overlay/medals_and_rank.o(.bss);
         . = ALIGN(., 16);
         menu_overlay_BSS_END = .;
@@ -1118,7 +1117,7 @@ SECTIONS
         cinematic_overlay_TEXT_END = .;
         cinematic_overlay_TEXT_SIZE = ABSOLUTE(cinematic_overlay_TEXT_END - cinematic_overlay_TEXT_START);
         cinematic_overlay_DATA_START = .;
-        build/asm/data/cinematic_overlay/cutscene_player.data.o(.data);
+        build/src/cinematic_overlay/cutscene_player.o(.data);
         . = ALIGN(., 16);
         cinematic_overlay_DATA_END = .;
         cinematic_overlay_DATA_SIZE = ABSOLUTE(cinematic_overlay_DATA_END - cinematic_overlay_DATA_START);
@@ -1132,7 +1131,7 @@ SECTIONS
     {
         FILL(0x00000000);
         cinematic_overlay_BSS_START = .;
-        build/asm/data/cinematic_overlay/cutscene_player.bss.o(.bss);
+        build/src/cinematic_overlay/cutscene_player.o(.bss);
         . = ALIGN(., 16);
         cinematic_overlay_BSS_END = .;
         cinematic_overlay_BSS_SIZE = ABSOLUTE(cinematic_overlay_BSS_END - cinematic_overlay_BSS_START);
