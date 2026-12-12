@@ -3,7 +3,8 @@
 dataBlockHeaderSize = 0x40;
 
 /* Thread stacks that splat gives no label (no code names them except through their end address): the pre-NMI
- * thread's (main/boot_threads.c) and the VI retrace thread's (main/video_scheduler.c). */
+ * thread's (in main/boot_threads.c's bss range) and the VI retrace thread's (in main/display_list_builder.c's
+ * bss range; main/video_scheduler.c uses it). */
 preNmiThreadStack = 0x8010D5A0;    /* 0x800 bytes, up to the thread struct gPreNmiThread */
 viRetraceThreadStack = 0x8011A928; /* 0x2000 bytes, up to the DP interrupt stack dpInterruptThreadStack */
 osMemSize = 0x80000318;            /* libultra: RDRAM size, written by the boot code (D_80000318) */

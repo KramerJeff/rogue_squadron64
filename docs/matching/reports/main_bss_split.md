@@ -29,6 +29,9 @@ Each C file's bss is one contiguous run, linked in `.text` order, and each input
    end. The sizes behind that come from the C declarations, not from splat, whose size is the distance to the next
    label.
 
+Some labels end up in a file that does not use them; that is expected. The original linker allocated these as common
+symbols, which interleaves files, so no rule-consistent boundary puts every label with its user.
+
 Windows (text order between existing C `.bss` lines):
 
 | Blob | Between | Files in the window |
