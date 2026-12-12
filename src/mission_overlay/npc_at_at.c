@@ -37,13 +37,36 @@
 #include "main/string_utils.h"
 #include "mission_overlay/npc_at_at.h"
 
+struct AtAtVec3 {
+    f32 x, y, z;
+};
+
+extern char strAtAtLegLlft[];
+extern char strAtAtLegLlrt[];
+extern char strAtAtLegRlrt[];
+extern char strAtAtLegRlft[];
+extern char strAtAtLegLlfb[];
+extern char strAtAtLegLlrb[];
+extern char strAtAtLegRlrb[];
+extern char strAtAtLegRlfb[];
+
+f32 atAtLodDistances = 22.0f;
+f32 atAtLodDistancesAlt = 22.0f;
+struct AtAtVec3 atAtForwardAxis = { 0.0f, 0.0f, 1.0f };
+f32 atAtShotScale[3] = { 3.0f, 3.0f, 3.0f };
+f32 atAtStepSoundTimes[9] = { 0.139f, 0.202f, 0.378f, 0.447f, 0.632f, 0.712f, 0.881f, 0.954f, 2.0f };
+u8 atAtStepSoundKinds[8] = { 0, 1, 0, 1, 0, 1, 0, 1 };
+char *atAtLegAttachPointNames[9] = {
+    strAtAtLegLlft, strAtAtLegLlrt, strAtAtLegRlrt, strAtAtLegRlft, strAtAtLegLlfb,
+    strAtAtLegLlrb, strAtAtLegRlrb, strAtAtLegRlfb, NULL,
+};
+
 struct UnkHmtTex30 {
     f32 pos[3];
     u8 padC[0x24];
 };
 
 extern u16 gNpcCategoryHeadTowableAtAts[]; /* slot table entry gNpcCategoryHeads[16], named on its own */
-extern char *atAtLegAttachPointNames[];
 
 u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *outPoints, s32 *outPointIdx) {
     f32 *playerPos;
@@ -185,7 +208,6 @@ struct UnkCueEvent {
     u8 pad14[0xC];
 };
 
-extern f32 atAtShotScale[3];
 struct SndEmitter;
 struct SndFVector;
 
@@ -213,10 +235,6 @@ s32 fireAtAtCannon(struct UnkSpawnOwner *owner, s32 gun) {
     }
     return 0;
 }
-
-struct AtAtVec3 {
-    f32 x, y, z;
-};
 
 /* Rows: position, forward, up, velocity. */
 union AtAtFrame {
@@ -357,7 +375,6 @@ typedef struct {
 
 #define AAV(v) ((f32 *)&(v))
 
-extern struct AtAtVec3 atAtForwardAxis;
 void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
     Mat4x3 mtx;
     Mat4x3 inv;
@@ -506,8 +523,6 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
         }
     }
 }
-
-extern f32 atAtStepSoundTimes[];
 
 void startAtAtDeathAnimation(struct UnkAtAtActor *actor) {
     f32 u UNUSED;
@@ -859,9 +874,6 @@ struct AtAtHeavyMechTmpl {
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_at_at", strAtAtNoItemName);
 
 extern char strAtAtNoItemName[];
-extern f32 atAtLodDistances;
-extern f32 atAtLodDistancesAlt;
-extern u8 atAtStepSoundKinds[];
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void rs_free(void *);

@@ -195,3 +195,7 @@ Tested one change at a time against the fork form:
 The old draft's single out-of-order integer store early in a long constant-store block was enough to change sched1's
 order of the seven float constant loads and with it the FPR assignment; two permuter passes and ~10 hand variants
 (all on the FP constants) never touched it.
+
+## Data and bss
+
+Defined in C (address order): atAtLodDistances, atAtLodDistancesAlt, atAtForwardAxis, atAtShotScale, atAtStepSoundTimes, atAtStepSoundKinds, atAtLegAttachPointNames. The leg strings are owned by npc_probe_droid (its INCLUDE_RODATA), so the table uses `extern char strAtAtLeg*[]`. `struct AtAtVec3` moved above the data block. No INCLUDE_RODATA removed, no aliases. check_func: OBJECT MATCH.
