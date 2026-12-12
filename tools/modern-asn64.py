@@ -84,6 +84,15 @@ def get_line_tokens(line: str) -> List[str]:
     stripped: str = line.strip().split("#")[0].strip()
     return [s.strip() for s in stripped.split()]
 
+def common_alignment(size: int) -> str:
+    if size > 4:
+        return "\t.align 3\n"
+    if size > 2:
+        return "\t.align 2\n"
+    if size == 2:
+        return "\t.align 1\n"
+    return ""
+
 with open(input_filename, mode="r") as input_file:
     input_lines: List[str] = input_file.readlines()
     preprocessed: List[str] = [
@@ -419,16 +428,14 @@ with open(input_filename, mode="r") as input_file:
     if len(comm_symbols) > 0 or len(lcomm_symbols) > 0:
         preprocessed.append("\t.section\t.bss\n")
     for (symbol, size) in lcomm_symbols:
-        if int(size) > 4:
-            preprocessed.append("\t.align 3\n")
+        preprocessed.append(common_alignment(int(size)))
         preprocessed.append(
             f"\t.globl {symbol}\n"
             f"{symbol}:\n"
             f"\t.space {size}\n"
         )
     for (symbol, size) in comm_symbols:
-        if int(size) > 4:
-            preprocessed.append("\t.align 3\n")
+        preprocessed.append(common_alignment(int(size)))
         preprocessed.append(
             f"\t.globl {symbol}\n"
             f"{symbol}:\n"

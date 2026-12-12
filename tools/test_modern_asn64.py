@@ -103,5 +103,32 @@ class DelaySlotReorderTest(unittest.TestCase):
         self.assertEqual(output, ["multu $3,$4", "jr $2", "nop"])
 
 
+class CommonAlignmentTest(unittest.TestCase):
+    def bss(self, source):
+        output = preprocess(source)
+        lines = [" ".join(line.split()) for line in output.splitlines()]
+        return lines[lines.index(".section .bss"):]
+
+    def test_small_commons_get_natural_alignment(self):
+        lines = self.bss("\t.comm\ta,1\n\t.comm\tb,2\n\t.comm\tc,3\n\t.comm\td,4\n\t.comm\te,8\n")
+        self.assertEqual(lines, [
+            ".section .bss",
+            ".globl a", "a:", ".space 1",
+            ".align 1", ".globl b", "b:", ".space 2",
+            ".align 2", ".globl c", "c:", ".space 3",
+            ".align 2", ".globl d", "d:", ".space 4",
+            ".align 3", ".globl e", "e:", ".space 8",
+        ])
+
+    def test_small_lcomm_gets_natural_alignment(self):
+        lines = self.bss("\t.lcomm\ta,1\n\t.lcomm\tb,2\n\t.lcomm\tc,4\n")
+        self.assertEqual(lines, [
+            ".section .bss",
+            ".globl a", "a:", ".space 1",
+            ".align 1", ".globl b", "b:", ".space 2",
+            ".align 2", ".globl c", "c:", ".space 4",
+        ])
+
+
 if __name__ == "__main__":
     unittest.main()

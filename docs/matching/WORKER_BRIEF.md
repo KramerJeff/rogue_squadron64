@@ -380,9 +380,12 @@ orchestrator: if a header has to change (a struct size, a declaration), say so i
 Rules that decide the layout:
 
 - **Bss order.** `tools/modern-asn64.py` emits file-local (`static`, `.lcomm`) bss symbols first, then globals
-  (`.comm`), each group in definition order, and puts any object over 4 bytes on an 8-byte boundary. So a file whose
-  original has a static after a global cannot use `static` there; make it a global with splat's name. A 4-byte
-  object is not realigned: a pointer at +0 and a 0x54-byte struct give the struct +8.
+  (`.comm`), each group in definition order, and aligns each object by its size alone: over 4 bytes on 8, 3 or 4
+  bytes on 4, 2 bytes on 2, 1 byte not at all (the original asn64 does the same; the hash confirmed it,
+  2026-12-12). So a file whose original has a static after a global cannot use `static` there; make it a global
+  with splat's name. A pointer at +0 and a 0x54-byte struct give the struct +8. Alignment is by size, not type: a
+  `u8[4]` is 4-aligned and a `u8[3]` too. Never add a filler only to align a following object of 4 bytes or less;
+  the tool already does it (an earlier tool did not, and the fillers it needed were removed).
 - **Common order follows the first declaration.** gcc orders the `.comm` (global bss) symbols of a file by the
   first time each name is declared in the translation unit, and an `extern` in an included header counts. If a
   header declares your bss globals in another order than the target, put the definitions (or `extern` lines in
