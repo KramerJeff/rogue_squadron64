@@ -69,3 +69,11 @@ function to a draft is not possible from a worker: the file is fully in C, so th
 - The union alias of `gSpeechRingIndex` in `enqueueSpeechClip` is gone: the count is the existing `s16`
   declaration, and the byte reads are `((u8 *)&gSpeechRingIndex)[1]` (the low byte, `lbu sym+1`). Matched on the
   first try.
+
+## Data and bss in C (2026-12-12)
+
+bss 0x9B0 defined before the first extern (struct `SpeechQueueEntry` moved up), all duplicate externs deleted. Fillers: `D_main_bss_80139B78[8]` (after `gSpeechAssetBuffer`, which is a pointer, label sized 0xC) and `D_main_bss_80139C90[0x800]` (unlabelled block after `gSpeechMusicDucked`). Also defines `gMeshInstanceIdFreeTop` (u16) and `gMeshInstanceIdFreeList[0x80]`, used by mesh_objects.
+
+## Aliases
+
+`gSpeechRingIndexLowByte` = low byte of `gSpeechRingIndex`, now `((u8 *)&gSpeechRingIndex)[1]` as the file already did elsewhere.
