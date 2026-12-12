@@ -80,3 +80,7 @@ Declarations of the shared functions called here now agree with their definition
   - Lesson (for the orchestrator to fold into the worker brief): the earlier depth worker's analysis ("walker needs 9
     refs") was right, and the legal way to add them was a store per arm, which reads like ordinary code. Another
     stuck old draft that the fork's shape matched at once; check the fork first.
+
+## Data and bss in C (2026-12-12)
+
+Owns `9EAE0.data.s` 0xCF0-0xD30: `D_main_8009EBD0` (`f32[4]` 1000, 2, 3, 200), `D_main_8009EBE0` (`f32 *[9]`, all pointing at `D_main_8009EBD0`) and the pad `D_main_8009EC04` (`u32[3]`). The file-local `extern char D_main_8009EBD0[]` was deleted; the one use now casts to `(char *)`. OBJECT MATCH.

@@ -22,6 +22,10 @@
 #include "main/scene_slots.h"
 #include "main/string_utils.h"
 
+f32 D_main_8009EBD0[4] = { 1000.0f, 2.0f, 3.0f, 200.0f };
+f32 *D_main_8009EBE0[9] = { D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0 };
+u32 D_main_8009EC04[3] = { 0x8FC500D0, 0x0C00A49C, 0x00000000 };
+
 struct OverlayFaceMesh {
     u8 pad00[0x8];
     u32 *faces;       /* 0x08 */
@@ -321,7 +325,7 @@ void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *self, f32 *eye, f32 
     }
 }
 
-extern char D_main_8009EBD0[];
+
 extern u16 D_main_bss_80139594;
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -344,7 +348,7 @@ s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *pa
             return 1;
         }
         setupCraftEnvMapAndEngineNodes((s32)model, (struct AnimTexState *)state, *state);
-        *(char **)(model + 4) = D_main_8009EBD0;
+        *(char **)(model + 4) = (char *)D_main_8009EBD0;
         linkNpcIntoChain(D_main_bss_80139594, self);
         return 1;
     case 2:
