@@ -5,6 +5,24 @@
 // (setEmitterPosition). Entry points: allocAndInitParticlePool, initEmitterTemplate, spawnParticleEmitter.
 #include "common.h"
 
+#include "PR/ultratypes.h"
+
+typedef struct {
+    f32 posX;
+    s32 posY;
+    f32 posZ;
+    s32 velX, velY, velZ;
+    f32 radiusSq, pull;
+    u8 isAttractor;
+} EmitterForceField;
+
+void *gParticlePool;
+s16 gParticleFreeHead;
+u8 D_main_bss_80130BD8[8];
+EmitterForceField gBurstEmitterAttractor;
+u8 *gParticlePalette;
+u8 *gParticleSprites;
+
 #include "main/npc_slots.h"
 #include "main/npc_spawn_groups.h"
 #include "main/random_numbers.h"
@@ -14,12 +32,15 @@
 #include "main/math_vec_trig.h"
 #include "main/matrix_frame_math.h"
 #include "main/lookup_tables_asset_load.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "main/asset_subchunk_loading.h"
-#include "main/bss_80130B10.h"
-
-extern void *gParticlePool;
-extern s16 gParticleFreeHead;
+#include "PR/os.h"
+#include "main/main_game_loop.h"
 
 typedef struct { s16 prev; s16 next; u8 pad[0x68]; } PartCell;
 
@@ -650,17 +671,6 @@ static inline void initEmitterTemplateInl(NpcCtxInit *self, u8 *tf) {
     self->cullRadius = c5;
 }
 
-typedef struct {
-    f32 posX;
-    s32 posY;
-    f32 posZ;
-    s32 velX, velY, velZ;
-    f32 radiusSq, pull;
-    u8 isAttractor;
-} EmitterForceField;
-
-extern EmitterForceField gBurstEmitterAttractor;
-extern u16 gPlayerNpcSlot;
 
 /* Inlined copy of attachEmitterToNpc (defined below); spawnRandomBurstNpc inlines its body. */
 static inline void attachEmitterToNpcInl(u16 emitter, u16 npc, struct UnkTargetVec3Words *offset, f32 inheritScaleArg) {
@@ -684,7 +694,7 @@ void spawnRandomBurstNpc(u16 npc) {
     NpcCtxInit tmpl;
     u8 *ctx;
     /* needed to match: the key's address taken up front puts its lui after the 0xFFFF compare constant */
-    u16 *key = &gPlayerNpcSlot;
+    u16 *key = &gPlayers[0].inner.npcSlot;
     u16 id;
 
     ctx = getNpcFrame(npc);

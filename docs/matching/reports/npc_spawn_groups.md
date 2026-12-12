@@ -171,3 +171,7 @@ Nothing outside the file needs to change.
 ## Vec3f cleanup, 2026-12-06
 
 BurstNpc f144/f148/f14C became f32 f144[3] (zero-init chain reordered before f150 to keep the original store order); NpcCtxInit f2C/w30/w34 became f32 f2C[3] (w30/w34 stores are now f2C[1]/f2C[2] = 0.0f); 3 region warnings fixed. All functions still match.
+
+## Data and bss
+
+Defined `gParticlePool`, `gParticleFreeHead`, `gBurstEmitterAttractor` (`EmitterForceField` moved to the top), `gParticlePalette`, `gParticleSprites` above the includes, because `npc_spawn_groups.h` declares the last two first. Filler: `D_main_bss_80130BD8` (8 bytes, puts the attractor on 0x10). No aliases. `check_func.py`: OBJECT MATCH.
