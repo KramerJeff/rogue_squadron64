@@ -666,13 +666,12 @@ compile after the layout below.
   `gEliteRoguesState` is `struct EliteRoguesState` (`resetEliteRoguesState` writes `state`, `start`, `timer`;
   `UnkMenuSelectionState` is gone). Moved up the file unchanged: `EliteRoguesState`, `MenuListNode`,
   `MenuDispatchCtx`, `UnkControllerMapEntry`, `ConcertHallEntry`, `ConcertHallSongBank`, `UnkMenuBackdropAsset`.
-- **Fillers** (modern-asn64 puts objects over 4 bytes on 8, objects of 4 or less are packed, so some gaps take two or
-  three fillers): `D_menu_overlay_800CE726` (u16) + `800CE728[8]`, `800CE828[8]` (splat's pad name),
-  `800CE928[8]`, `800CEF32` (u16, splat's pad name), `800CEF38[8]`, `800CEFE8[8]`, `800CF016` (u16) +
-  `800CF018[8]`, `800CF084` (u32) + `800CF088[8]`, `800CF118[8]`, `800CF152` (u16), `800CF163` (u8),
-  `800CF178[8]`, `800CFA72` (u16) + `800CFA74` (u32) + `800CFA78[8]`, `800CFB04` (u32) + `800CFB08[8]`,
-  `800CFE14` (u32) + `800CFE18[8]`. The three song configs are 0x26-byte `UnkMenuScreenAudioCue`s; A and C sit in
-  0x30 slots.
+- **Fillers** (modern-asn64 puts objects over 4 bytes on 8, 3 or 4 bytes on 4 and 2 bytes on 2, so only real gaps
+  need one): `D_menu_overlay_800CE728[8]`, `800CE828[8]` (splat's pad name), `800CE928[8]`, `800CEF38[8]`,
+  `800CEFE8[8]`, `800CF018[8]`, `800CF088[8]`, `800CF118[8]`, `800CF178[8]`, `800CFA78[8]`, `800CFB08[8]`,
+  `800CFE18[8]`. The fillers that only aligned the next object were removed on 2026-12-12: `800CE726`, `800CEF32`,
+  `800CF016`, `800CF084`, `800CF152`, `800CF163`, `800CFA72`, `800CFA74`, `800CFB04`, `800CFE14`. The three song
+  configs are 0x26-byte `UnkMenuScreenAudioCue`s; A and C sit in 0x30 slots.
 - Field-alias rewrites: `updateSaveSlotImages` copies into `gMenuSaveSlots[i].pendingImage` and sets `imageState`;
   `cycleAccountLabelText` takes `&gMenuSaveSlots[front]` and reads `name`, `rank`, `account`. Both still MATCH.
 
