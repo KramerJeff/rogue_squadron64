@@ -1979,12 +1979,7 @@ struct SceneMeshNode {
 
 // K&R definition with four parameters. processSceneNode passes its own ctx as renderCtx (the original leaves ctx in
 // a3 from its own entry, so the explicit argument costs no instruction).
-s32 renderLitTexturedMeshFaces(world, inv, mesh, renderCtx)
-    f32 (*world)[3] UNUSED;
-    f32 (*inv)[3];
-    struct SceneMeshNode *mesh;
-    s32 renderCtx;
-{
+s32 renderLitTexturedMeshFaces(f32 (*world)[3] UNUSED, f32 (*inv)[3], struct SceneMeshNode *mesh, s32 renderCtx) {
     u8 mask;
     struct DisplayListBuffer *chunk;
     struct SceneLight *l;

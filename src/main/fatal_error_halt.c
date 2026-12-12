@@ -16,8 +16,11 @@ s32 getAppNmiBufferRegion(s32 **start, s32 *size) {
 // This string is funny because it has to contain the leftover linker junk
 // If 100% matching isn't a concern, make "%s\n%d\n%s\n" a string literal
 // in the `sprintf` call in `fatalErrorHalt`
-const char error_format[16] = {
-    "%s\n%d\n%s\n\0\x32\x8C\x80\0\x32\xB4"
+const struct {
+    char text[10];
+    u8 pad[6];
+} error_format = {
+    "%s\n%d\n%s\n", { 0x32, 0x8C, 0x80, 0x00, 0x32, 0xB4 }
 };
 
 void fatalErrorHalt(char *text1, char* text2, s32 number) {
@@ -28,7 +31,7 @@ void fatalErrorHalt(char *text1, char* text2, s32 number) {
     u32 unused UNUSED;
     u32 clearSize;
 
-    len = sprintf(text, error_format, text1, (int)number, text2) + 1;
+    len = sprintf(text, error_format.text, text1, (int)number, text2) + 1;
     getAppNmiBufferRegion(&buf, &bufSize);
     if ((u32)bufSize < len) {
         clearSize = bufSize;

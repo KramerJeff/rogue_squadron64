@@ -420,7 +420,11 @@ These do not affect the SN compiler that builds the ROM.
     accept it and emit nothing). Six workers then cleared 108 files: unused parameters marked `UNUSED`; unused locals
     deleted where the file still matched, otherwise marked (many are frame padding: deleting a `pad[]` moves the
     frame); sign compares and format arguments cast to the type C already converts to; a few `default: break;`.
-    411 -> 59 warnings. Left: 53 maybe-uninitialized locals (an initializer adds code in every case tried; some are
+    411 -> 59 warnings. Then: the two format arrays with padding after the NUL became a struct of the text and the
+    padding bytes (same symbol, size and bytes), the K&R definition of `renderLitTexturedMeshFaces` became a
+    prototype one (no promoted parameter types, so no change), and the always-false mask compare got a `(u16)` cast
+    (a local instead changes the code). 59 -> 54. Self-initialising a local (`u32 ret = ret;`) keeps the match but
+    clang still warns. Before that: 53 maybe-uninitialized locals (an initializer adds code in every case tried; some are
     original-game bugs from section 4), two K&R definitions kept to match in `display_list_builder.c`, two format
     strings with an embedded NUL and one runtime format (`menu_screens.c` `sprintf(buf, text)`), all ROM data, and
     one always-false mask compare the original also has (`grid_cell_cache.c`).

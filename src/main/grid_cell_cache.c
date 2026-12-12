@@ -294,7 +294,7 @@ struct GridCellNode *getGridCellValueAt(s32 col, s32 row, s32 mode) {
     if (entryIdx != 0xFFFF && (i & 0x8000) && mode) {
         return (struct GridCellNode *)gDoublyLinkedNodePool12[entryIdx & 0x7FFF].payload;
     }
-    if ((gLevelTerrain.tile_indices[idx] & 0x1FFF) == 0xFFFF) {
+    if ((u16)(gLevelTerrain.tile_indices[idx] & 0x1FFF) == 0xFFFF) {
         return NULL;
     }
     cells = gGridCells;

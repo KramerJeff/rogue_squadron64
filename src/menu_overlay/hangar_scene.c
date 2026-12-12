@@ -1732,7 +1732,12 @@ const struct BridgeSecWeaponTextIds bridgeSecondaryWeaponTextIds = {
 };
 const char strMenuFmtThreeStrings[] = "%s%s%s";
 // "%s%s" followed by junk bytes that sit at the end of this file's .rodata in the ROM
-const char strMenuFmtTwoStrings[20] = "%s%s\x00\x04\x18\x80\x00\x62\x18\x21\x00\x03\x21\x00\x00\x82\x20\x21";
+const struct {
+    char text[5];
+    u8 pad[15];
+} strMenuFmtTwoStrings = {
+    "%s%s", { 0x04, 0x18, 0x80, 0x00, 0x62, 0x18, 0x21, 0x00, 0x03, 0x21, 0x00, 0x00, 0x82, 0x20, 0x21 }
+};
 
 extern char strMenuEmpty[]; // ""
 
@@ -1762,7 +1767,7 @@ char *hangarGenerateSecondaryWeaponString(enum Level level, enum PlayerCraft cra
         }
         sprintf(hangarSecondaryWeaponStrings[slot], strMenuFmtThreeStrings, prefix, advancedText, getGameOrFrontText(weapon));
     } else {
-        sprintf(hangarSecondaryWeaponStrings[slot], strMenuFmtTwoStrings, getGameOrFrontText(0x49), getGameOrFrontText(0x57));
+        sprintf(hangarSecondaryWeaponStrings[slot], strMenuFmtTwoStrings.text, getGameOrFrontText(0x49), getGameOrFrontText(0x57));
     }
     hangarActiveSecondaryWeaponString++;
     hangarActiveSecondaryWeaponString &= 3;
