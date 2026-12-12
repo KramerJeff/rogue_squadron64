@@ -137,4 +137,4 @@ call, the prototype is the orchestrator's; adding an `f32 f[12]` member to `unio
 
 ## Data and bss
 
-Defined `gTurretForwardAxis`, `gTurretShotScale`, `gTurretAimHeightOffsets`, `gTurretPitchLimits[5]` and the pad `D_mission_overlay_8010A5F8`. The 11th float of the pitch-limit run (0.0f at 0x8010A5F4) has no splat label, so it is an extra global `f32 D_pad_8010A5F4`; rename or fold it at the flip if wanted. `gTurretShotScale` keeps a forward `extern` near the top because functions above the definition use it. `check_func`: OBJECT MATCH.
+Defined `gTurretForwardAxis`, `gTurretShotScale`, `gTurretAimHeightOffsets`, `gTurretPitchLimits[5]` and the pad `D_mission_overlay_8010A5F8`. The 11th float of the pitch-limit run (0.0f at 0x8010A5F4) has no splat label, so it is the filler global `f32 D_mission_overlay_8010A5F4`. `gTurretShotScale` keeps a forward `extern` near the top because functions above the definition use it. `check_func`: OBJECT MATCH.

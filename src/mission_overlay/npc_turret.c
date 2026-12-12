@@ -404,7 +404,7 @@ TurretVec3 gTurretForwardAxis = { { 0.0f, 0.0f, 1.0f } };
 f32 gTurretShotScale[3] = { 2.0f, 2.0f, 4.0f };
 f32 gTurretAimHeightOffsets[5] = { 18.0f, 18.4053f, 20.5f, 19.0f, 22.0f };
 TurretPitchLimit gTurretPitchLimits[5] = { { 45.0f, 0.0f }, { 45.0f, 0.0f }, { 45.0f, -20.0f }, { 5.0f, -5.0f }, { 45.0f, -45.0f } };
-f32 D_pad_8010A5F4 = 0.0f;
+f32 D_mission_overlay_8010A5F4 = 0.0f;
 u32 D_mission_overlay_8010A5F8[2] = { 0x8FC30030, 0x8C6200B8 };
 
 
