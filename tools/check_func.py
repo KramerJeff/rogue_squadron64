@@ -186,8 +186,21 @@ class Elf:
                         if a <= where < b:
                             sec, where = "func:" + name, where - a
                             break
+                elif sec in (".data", ".bss"):
+                    owner = self.global_at(sym["shndx"], where)
+                    if owner:
+                        targets.append((rname, "ext", owner[0], where - owner[1]))
+                        continue
                 targets.append((rname, sec, "", where))
         return masked, targets
+
+    def global_at(self, shndx, where):
+        best = None
+        for s in self.symbols:
+            if s["bind"] == 1 and s["shndx"] == shndx and s["name"] and s["value"] <= where:
+                if best is None or s["value"] > best[1]:
+                    best = (s["name"], s["value"])
+        return best
 
 
 def fmt_target(t):

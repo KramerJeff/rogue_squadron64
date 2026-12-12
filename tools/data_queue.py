@@ -196,6 +196,24 @@ def c_defined_data_symbols(root):
     return found
 
 
+def stale_asm_sources(root):
+    linked = linked_objects(root)
+    if linked is None:
+        return []
+    out = []
+    top = os.path.join(root, "asm", "data")
+    for base, _dirs, files in os.walk(top):
+        for name in files:
+            if not re.search(r"\.(data|bss|rodata)\.s$", name):
+                continue
+            rel = os.path.relpath(os.path.join(base, name), root).replace(os.sep, "/")
+            if rel.startswith("asm/data/libultra/") or rel == "asm/data/main_bss.bss.s":
+                continue
+            if rel[:-2] + ".o" not in linked:
+                out.append(f"stale asm source: {rel}")
+    return sorted(out)
+
+
 def do_check(root):
     problems = []
     objs = remaining_objects(root)
@@ -232,6 +250,7 @@ def do_check(root):
     for sym, obj in sorted(c_defined_data_symbols(root).items()):
         if sym in assigned:
             problems.append(f"stale assignment: {sym} is defined in {obj} but still assigned in {assigned[sym]}")
+    problems += stale_asm_sources(root)
     if problems:
         return 1, "\n".join(problems) + f"\n{len(problems)} problems\n"
     return 0, "OK\n"

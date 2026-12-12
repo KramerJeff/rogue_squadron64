@@ -78,6 +78,42 @@ class DataCheckTest(unittest.TestCase):
         problem = cf.compare_data_section(ref, c, ".data", SRC)
         self.assertTrue(problem and problem.startswith(".data"), problem)
 
+    BSS = "\t.bss\n\t.globl gBar\ngBar:\n\t.space 8\n\t.globl gFoo\ngFoo:\n\t.space 0x10\n"
+    LOAD_FOO = "\t.text\n\tlui $2, %hi(gFoo)\n\tlw $2, %lo(gFoo)($2)\n"
+
+    def text_pair(self, ref_asm, cand_asm):
+        r = self.assemble("build/ref/src/main/f.o", ref_asm)
+        c = self.assemble("cand/f.o", cand_asm)
+        return cf.load(r, with_dis=False), cf.load(c, with_dis=False)
+
+    def score(self, ref, cand):
+        return cf.compare_function(ref, cand, "f", (0, ref["elf"].size(".text")),
+                                   (0, cand["elf"].size(".text")))[0]
+
+    def test_own_section_reloc_resolves_to_symbol_name(self):
+        ref, cand = self.text_pair(self.LOAD_FOO, self.LOAD_FOO + self.BSS)
+        self.assertEqual(self.score(ref, cand), 0)
+
+    def test_own_section_reloc_field_offset_resolves(self):
+        load = "\t.text\n\tlui $2, %hi(gFoo+4)\n\tlw $2, %lo(gFoo+4)($2)\n"
+        ref, cand = self.text_pair(load, load + self.BSS)
+        self.assertEqual(self.score(ref, cand), 0)
+
+    def test_own_section_reloc_wrong_offset_still_differs(self):
+        load = "\t.text\n\tlui $2, %hi(.bss+4)\n\tlw $2, %lo(.bss+4)($2)\n"
+        ref, cand = self.text_pair(self.LOAD_FOO, load + self.BSS)
+        self.assertGreater(self.score(ref, cand), 0)
+
+    def test_own_section_reloc_without_symbol_still_differs(self):
+        load = "\t.text\n\tlui $2, %hi(.bss+8)\n\tlw $2, %lo(.bss+8)($2)\n"
+        ref, cand = self.text_pair(self.LOAD_FOO, load + "\t.bss\n\t.space 0x18\n")
+        self.assertGreater(self.score(ref, cand), 0)
+
+    def test_data_reloc_to_own_bss_resolves_to_symbol_name(self):
+        data = "\t.text\n\tnop\n\t.data\n\t.word gFoo\n"
+        ref, cand = self.text_pair(data, data + self.BSS)
+        self.assertIsNone(cf.compare_data_section(ref, cand, ".data"))
+
     def test_owner_range_line(self):
         self.assemble("build/ref/src/main/f.o", "\t.text\n\tnop\n")
         self.assemble("build/ref/x.bss.o", "\t.bss\n\t.space 0x40\n")

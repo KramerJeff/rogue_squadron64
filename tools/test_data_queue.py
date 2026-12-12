@@ -99,6 +99,22 @@ class DataQueueTest(unittest.TestCase):
         code, out = self.run_dq("--check")
         self.assertEqual(code, 0, out)
 
+    def test_check_flags_stale_asm_source(self):
+        self.write("asm/data/mission_overlay/old_file.data.s", BSS_TOW)
+        self.write("asm/data/mission_overlay/old_file.rodata.s", BSS_TOW)
+        self.write("asm/data/libultra/gu/foo.data.s", BSS_TOW)
+        self.write("asm/data/main/8F970.s", BSS_TOW)
+        self.write("asm/data/main_bss.bss.s", BSS_TOW)
+        code, out = self.run_dq("--check")
+        self.assertEqual(code, 1, out)
+        self.assertIn("stale asm source: asm/data/mission_overlay/old_file.data.s", out)
+        self.assertIn("stale asm source: asm/data/mission_overlay/old_file.rodata.s", out)
+        self.assertNotIn("libultra", out)
+        self.assertNotIn("8F970", out)
+        self.assertNotIn("main_bss", out)
+        self.assertNotIn("tow_cable", out)
+        self.assertNotIn("8010D200", out)
+
     def test_check_rejects_unaligned_range(self):
         self.write("src/main/user_a.c", "int f(void) { return gA; }\n")
         self.write("tools/data_owners.txt", "asm/data/main/8010D200.bss.o 0x0 0x18 src/main/user_a.c\n")
