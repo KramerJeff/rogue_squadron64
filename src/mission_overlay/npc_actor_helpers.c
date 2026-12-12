@@ -29,9 +29,13 @@ struct UnkTargetDatItem {
 };
 
 extern s32 gMissionDifficulty;
+struct UnkNpcGroupEnt { u8 grp; u8 kind; };
+s32 gTargetPlayerChanceByDifficulty[4] = { 20, 40, 60, 80 };
+s32 gTargetPlayerAltConeChanceByDifficulty[4] = { 0, 20, 40, 60 };
+struct UnkNpcGroupEnt gRaycastNpcCategoryList[8] = {
+    { 0, 1 }, { 1, 1 }, { 5, 1 }, { 6, 0 }, { 7, 1 }, { 8, 0 }, { 9, 1 }, { 0xFF, 1 },
+};
 extern u16 gNpcCategoryHeadPlayers;
-extern s32 gTargetPlayerChanceByDifficulty[];
-extern s32 gTargetPlayerAltConeChanceByDifficulty[];
 
 u16 getPlayerNpcSlot(s32 arg0);
 
@@ -871,8 +875,6 @@ struct UnkRayHit {
     u8 pad20[8];
 };
 
-struct UnkNpcGroupEnt { u8 grp; u8 kind; };
-extern struct UnkNpcGroupEnt gRaycastNpcCategoryList[];
 
 f32 raycastTerrainAndNpcs(f32 *origin, f32 *dir, u16 self, u16 *outIdx, f32 len, f32 minDist, f32 *outDist,
                           struct UnkARVec3 *outNormal, u8 flags, u8 *outFlags) {
@@ -1376,8 +1378,8 @@ void setGunBarrelDelay(struct ActorGun *sub, f32 delay) {
     }
 }
 
-extern f32 gEmitJitterPitch;
-extern f32 gEmitJitterYaw;
+f32 gEmitJitterPitch;
+f32 gEmitJitterYaw;
 
 void generatePerpEmitDirectionWithJitter(struct ActorObject *obj, f32 *frame, u8 keepJitter) {
     Vec3f axis;

@@ -171,3 +171,9 @@ complete.
 ## B11 fix, 2026-12-07
 
 computeTurnAxisTowardTarget, computeTurnVectorTowardTarget, computeTurnVectorAndDistanceToTarget: local axis is now union { Vec3f v; struct Struct3f s; } passed as axis.v; copy out via axis.s. Object still matches.
+
+## Data and bss
+
+Defined in C: `gTargetPlayerChanceByDifficulty`, `gTargetPlayerAltConeChanceByDifficulty` (s32[4]),
+`gRaycastNpcCategoryList` (UnkNpcGroupEnt[8], struct moved up), bss `gEmitJitterPitch`, `gEmitJitterYaw`.
+No aliases, no INCLUDE_RODATA lines removed. `OBJECT MATCH`.
