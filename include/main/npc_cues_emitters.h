@@ -3,6 +3,12 @@
 
 #include "PR/ultratypes.h"
 
+struct object_entry;
+
+extern u16 gNpcCategoryHeads[0x20];
+extern struct object_entry *gWeaponHobObjects[0xF];
+extern u16 gTieBombSprite;
+
 extern u8 weaponLightFrameStarts[16];
 extern char *weaponHobObjectNames[15];
 

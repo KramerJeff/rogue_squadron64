@@ -3,6 +3,10 @@
 
 #include "PR/ultratypes.h"
 
+extern u8 gExplosionTextures[];
+extern u8 gSmokeColorRampAlt[16][4];
+extern u8 gSmokeColorRamp[16][4];
+
 void spawnRandomScaleColoredEffectFromCaller(void *pos, f32 scale, f32 finalScale, u8 *color);
 
 /* Texture ids filled by loadExplosionTextures from "ionexp_IMGS" and "ionex2_IMGS". */

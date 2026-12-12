@@ -6,6 +6,18 @@
 
 #include "hob.h"
 
+struct MeshInstance {
+    struct object_entry *object_entry; /* 0x00 */
+    UNIDENTIFIED_TYPE *lodDistances;   /* 0x04 */
+    u16 flags;                         /* 0x08 */
+    u8  currentLod;                    /* 0x0A */
+    u8  id;                            /* 0x0B */
+    struct meshdef0_inner meshdef0[1]; /* 0x0C */
+    struct meshdef1 meshdef1[1];       /* 0x58 */
+}; // size = 0xB4
+
+extern struct MeshInstance *gMeshInstancePool;
+
 #include "main/bss_80139020.h"
 
 struct hobObjectListItem {

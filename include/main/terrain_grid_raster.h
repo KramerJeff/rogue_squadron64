@@ -4,7 +4,12 @@
 #include "common_types.h"
 
 #include "PR/ultratypes.h"
+#include "hmp.h"
 struct NpcContext;
+
+extern struct hmp_context gLevelTerrain; /* the level's HMP terrain header */
+extern struct rgba gLevelClearColor;
+extern void *gLevelTerrainLight0;
 
 struct hmp_related_linked_list {
     u16 prev;      /* 0x0 */

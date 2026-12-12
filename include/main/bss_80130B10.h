@@ -4,13 +4,7 @@
 #include "PR/os.h"
 #include "PR/ultratypes.h"
 
-extern OSContPad gPolledControllerPads[];
-extern f32 gMissionElapsedTime;
-
-extern u32 gGameSettingsFlags0; /* gGameSettings.unlockAndSettingsFlags[0] */
-extern s32 gGameSettingsFlags1; /* gGameSettings.unlockAndSettingsFlags[1] */
-extern s32 gGameSettingsCheatCodeFlags;
-extern u8 *gParticlePalette;
-extern u8 *gParticleSprites;
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 
 #endif

@@ -5,16 +5,8 @@
 #include "common_types.h"
 #include "hmp.h"
 
-extern s32  gDataManifestSlot;
-extern OSId gMainLoopWorkerId;
-
-extern struct hmp_context gLevelTerrain; /* the level's HMP terrain header */
-extern struct rgba gLevelClearColor;
-
-struct GridCellNode;
-extern void *gLevelTerrainLight0;
-extern void *gGridCellNormals;
-extern struct GridCellNode *gGridCells;
-extern void *gGridLitColorBufs[2];
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 
 #endif

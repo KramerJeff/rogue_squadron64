@@ -3,8 +3,7 @@
 
 #include "PR/ultratypes.h"
 
-extern u32 gPreviousButtonsPressed[];
-extern u32 gNewButtonsPressed[];
-extern u16 gGroundTroopAnimSlots[];
+#include "main/controller_input.h"
+#include "main/dat_npc_setup.h"
 
 #endif

@@ -2,6 +2,10 @@
 #define MAIN_NPC_SPAWN_GROUPS_H
 
 #include "PR/ultratypes.h"
+#include "common_types.h"
+
+extern u8 *gParticlePalette;
+extern u8 *gParticleSprites;
 
 void allocAndInitParticlePool(void);
 void freeParticlePool(void);

@@ -4,6 +4,8 @@
 #include "PR/ultratypes.h"
 #include "hmp.h"
 
+extern struct hmp_context gWaterTerrain;
+
 void initWaterFromLevelData(struct hmp_context*, s32);
 void updateWaterWaves(f32);
 void initTerrainTextureAnims(s32);
