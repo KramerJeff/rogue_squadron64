@@ -32,6 +32,75 @@ struct CockpitLightItem {
     u8 type;
 };
 
+f32 craftCockpitViewOffsets[9][3] = {
+    { 0.0f, 6.24f, 7.9f },
+    { 0.0f, 1.2f, 3.9f },
+    { 0.0f, 1.3f, 3.8f },
+    { 0.0f, 1.5f, 3.0f },
+    { 0.0f, 1.98f, 2.47f },
+    { 13.25f, 0.5f, -1.36f },
+    { 0.0f, 0.0f, 1.0f },
+    { 0.0f, 3.5f, 0.7f },
+    { 0.0f, 6.51f, 8.8f },
+};
+char *playerCraftCockpitHobNames[9] = {
+    "c_xwg",
+    "c_ywg",
+    "c_awg",
+    "c_vwg",
+    "c_spdr",
+    "c_fal",
+    "c_tie",
+    "c_t16",
+    "c_kolsch",
+};
+f32 craftCockpitModelScales[9] = { 0.05f, 0.1f, 0.1388889f, 0.13157895f, 0.05882353f, 0.07692308f, 0.055555556f, 0.071428575f, 0.05882353f };
+f32 craftCockpitLookLimits[9][3] = {
+    { 45.0f, -4e+01f, 3.0f },
+    { 47.0f, -27.0f, 1e+01f },
+    { 6e+01f, -45.0f, 1e+01f },
+    { 6e+01f, -8.0f, 1e+01f },
+    { 5e+01f, -25.0f, 1e+01f },
+    { 59.0f, -45.0f, 8.0f },
+    { 25.0f, -28.0f, 1e+01f },
+    { 3e+01f, -2e+01f, 1e+01f },
+    { 6e+01f, -45.0f, 15.0f },
+};
+f32 craftCockpitNearPlanes[9] = { 0.1171875f, 0.1171875f, 0.1171875f, 0.1171875f, 0.1171875f, 0.1171875f, 0.1171875f, 0.1171875f, 0.1171875f };
+f32 craftCockpitFarPlanes[9] = { 39.0625f, 27.34375f, 27.34375f, 27.34375f, 31.25f, 31.25f, 35.15625f, 27.34375f, 35.15625f };
+f32 gCockpitNearPlane = 0.1171875f;
+f32 gCockpitFarPlane = 93.75f;
+f32 gCockpitDisplayTimer = 0.0f;
+f32 cockpitLightPhaseDurations[3][4] = {
+    { 1.0f, 0.1f, 0.5f, 0.2f },
+    { 0.5f, 0.1f, 1.5f, 0.6f },
+    { 1.5f, 0.1f, 0.2f, 0.2f },
+};
+struct CockpitLightItem D_mission_overlay_8010A234[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
+struct CockpitLightItem D_mission_overlay_8010A26C[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg3r", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
+struct CockpitLightItem D_mission_overlay_8010A2A4[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
+struct CockpitLightItem D_mission_overlay_8010A2DC[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 1 }, { "ckpg3g", 0 }, { 0, 0 } };
+struct CockpitLightItem D_mission_overlay_8010A314[6] = { { "ckpg1r", 2 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
+struct CockpitLightItem D_mission_overlay_8010A344[6] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg3g", 1 }, { 0, 0 } };
+struct CockpitLightItem D_mission_overlay_8010A374[6] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2w", 1 }, { 0, 0 } };
+struct CockpitLightItem D_mission_overlay_8010A3A4[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
+struct CockpitLightItem D_mission_overlay_8010A3DC[7] = { { "ckpg1r", 1 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 2 }, { "ckpg2g", 2 }, { "ckpg2w", 0 }, { 0, 0 } };
+struct rgba gCockpitLightWhite = { 0xFF, 0xFF, 0xFF, 0xFF };
+struct rgba gCockpitLightYellow = { 0xFF, 0xFF, 0x00, 0xFF };
+struct rgba gCockpitLightRed = { 0xFF, 0x00, 0x00, 0xFF };
+struct CockpitLightItem *craftCockpitLightLists[9] = {
+    D_mission_overlay_8010A234,
+    D_mission_overlay_8010A26C,
+    D_mission_overlay_8010A2A4,
+    D_mission_overlay_8010A2DC,
+    D_mission_overlay_8010A314,
+    D_mission_overlay_8010A344,
+    D_mission_overlay_8010A374,
+    D_mission_overlay_8010A3A4,
+    D_mission_overlay_8010A3DC,
+};
+u32 D_mission_overlay_8010A444[3] = { 0x8FC30030, 0xC44C0004, 0xC46E000C };
+
 struct CockpitLightElement {
     u8 pad00[0x48];
 };
@@ -44,8 +113,6 @@ struct CockpitLightState {
     u8 phase[6];                             /* 0x1E1 */
 };
 
-extern struct CockpitLightItem *craftCockpitLightLists[];
-extern f32 cockpitLightPhaseDurations[][4];
 
 void initCockpitLightTimers(struct CockpitLightState *state, u8 vehicleId) {
     u8 i;
@@ -65,43 +132,6 @@ void initCockpitLightTimers(struct CockpitLightState *state, u8 vehicleId) {
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitKolsch);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitT16);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitTie);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitFal);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitSpdr);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitVwg);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitAwg);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitYwg);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitXwg);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg2w);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg2g);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg2r);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg1w);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg1g);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg1r);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg3r);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg3g);
-
-extern struct rgba gCockpitLightWhite;
-extern struct rgba gCockpitLightYellow;
-extern struct rgba gCockpitLightRed;
 
 void tickCockpitLights(struct CockpitLightState *state, u8 vehicleId, f32 dt) {
     u8 i;
@@ -166,7 +196,7 @@ struct CockpitModel {
     struct UnkMat4x3Copy mtx; /* model matrix */
 };
 
-extern struct CockpitModel **gActiveCockpitNpc;
+struct CockpitModel **gActiveCockpitNpc;
 
 struct CockpitDrawNode {
     struct CockpitDrawNode *next;
@@ -209,14 +239,6 @@ extern OSContPad gPolledControllerPads[];
 extern u16 gNpcCategoryHeads[];
 extern union ControllerSettings gControllerBindings[4];
 extern f32 gStickNormalized[4][2];
-extern char *playerCraftCockpitHobNames[];
-extern f32 craftCockpitViewOffsets[][3];
-extern f32 craftCockpitModelScales[];
-extern f32 craftCockpitNearPlanes[];
-extern f32 craftCockpitFarPlanes[];
-extern f32 gCockpitDisplayTimer;
-extern f32 gCockpitNearPlane;
-extern f32 gCockpitFarPlane;
 
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -380,8 +402,6 @@ void nudgeCockpitSway(struct inner_player_struct *player, f32 *dir, f32 scale UN
     }
 }
 
-extern f32 gCockpitNearPlane;
-extern f32 gCockpitFarPlane;
 
 void getCockpitClipPlanes(f32 *nearPlane, f32 *farPlane) {
     *nearPlane = gCockpitNearPlane;
@@ -398,7 +418,6 @@ void accumulateVectorInObjectFrame(f32 *out, f32 *local, void *object) {
     out[2] = out[2] + (side[2] * local[0] + frame[9] * local[1] + frame[6] * local[2]);
 }
 
-extern f32 gCockpitDisplayTimer;
 
 f32 getCockpitDisplayTimer(void) {
     return gCockpitDisplayTimer;
