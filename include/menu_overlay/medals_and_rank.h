@@ -4,6 +4,9 @@
 #include "PR/ultratypes.h"
 #include "mission_stats.h"
 
+extern char creditsString[];
+extern char *gCreditsTextPtr;
+
 void loadMedalInfo(void);
 u8 getMissionMedal(u8 levelId, struct mission_stats *stats);
 u8 calculatePlayerRank(u8*);
