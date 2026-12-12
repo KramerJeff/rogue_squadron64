@@ -719,3 +719,33 @@ about 1,800 compiles; RTL dumps in `~/rs64_work/clob/`.
 `npc_common.h` for `GlowNode`. All 26 cast-and-offset uses in `cutscene_player.c` use the members; none were left
 as casts. `cutscene_player.c`, `dat_file_loading.c` and `main_game_loop.c` (the files that include the header) are
 all `OBJECT MATCH`.
+
+## Data and bss (2026-12-12)
+
+All of the file's `.data` (0x1290, 13 symbols) and `.bss` (0x15B0, 55 symbols) are now defined in C, in address order
+after `INCLUDE_RODATA D_cinematic_overlay_800A5130`. `check_func`: OBJECT MATCH.
+
+- The struct types the tables use were moved to the top of the file: `CutsceneAssetPath`, `CutsceneSlotOffset`,
+  `CinematicVideoMode`, `CinematicVec3`, `CinematicListNode`, `CinematicDispatchLink`, `CinematicDispatchCtx`,
+  `UnkCutsceneActionSlot`, `CutsceneBurstChild`. Every scattered `extern` for these symbols was deleted.
+- Data: `cutsceneTypeStrings` (string literals), `gCutsceneSongFadeTime` (`s32` = 1000), `endingMedalTintColors[3][3]`,
+  `gBackdropTextureSlot` (`u8`), `cutsceneSfxIds[102]`, `gCutsceneIdMappingTable[94]`, `gCutsceneAssetPaths[32]`,
+  `cutsceneAssetShadowParams[32]`, `cutsceneViSettings[3][20]`, `cutsceneLevelMaxGridCells[20]`,
+  `gCutsceneFadeOverlay`, `gCutsceneFadeHoldFrames`.
+- `CutsceneAssetPath.unk30` is now `f32 unk30[3]` (the bytes are floats: 3, 8, 1000 or 1000, 1000, 1000).
+- `gCutsceneFadeOverlay` is now `struct UnkCinematicFade *`; the casts at its uses are gone.
+- `gCutsceneCamera` is a `struct CameraObject` (0xF8): the target's `gCutsceneCameraMatrix` at +0x28 is its `mtx`.
+  The unused local `CinematicListener` view was deleted. `gCutsceneSavedBootConfig` is a `struct game_config`.
+- Removed `INCLUDE_RODATA` lines: `strCutsceneTypeSpecial`, `strCutsceneTypeExtro`, `strCutsceneTypeIntro` (now the
+  literals of `cutsceneTypeStrings`).
+- Fillers (not in the splat object). Bss: `D_cinematic_overlay_800B09D8[8]`, `800B0B38[8]`, `800B1908[8]`,
+  `800B1A38[8]`, `800B1B18[8]` (8-byte gaps). modern-asn64 now gives a 2-byte object 2-alignment and a 3- or 4-byte
+  object 4-alignment, so the alignment-only fillers `800B09B1`, `800B0B15[3]` and `800B0B26` are gone. Data: `u16 D_cinematic_overlay_800B093A =
+  0x25C8`, unlabelled non-zero bytes after `gCutsceneFadeHoldFrames`.
+
+## Aliases
+
+- `D_cinematic_overlay_800AF6BE`: `gCutsceneSongFadeTime` low half (+2). Passing the `s32` to `sndSeqVolume`'s `u16`
+  parameter gives the target's `lhu 2(...)`.
+- `gCutsceneShadowDrawList`: `gCutsceneRenderLists[1]`.
+- `gCutsceneCameraMatrix`: `gCutsceneCamera.mtx` (+0x28).
