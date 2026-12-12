@@ -14,6 +14,9 @@
 #include "main/bss_80136FD0.h"
 #include "main/bss_80130BD0.h"
 
+s32 gWaterBlendCountMax = 0;
+u32 D_main_8009DEC4[3] = { 0x00000000, 0x03C0E821, 0x8FBE0020 };
+
 /* view of an hmp_tile: the 25 height samples at 0x05 */
 typedef struct {
     u8 pad0[5];
@@ -119,7 +122,6 @@ extern GridVariantSrc gWaterCells[];
 extern GridColorSet gWaterCellColors[];
 extern GridTileSet gWaterTiles[];
 extern s32 gWaterLevel;
-extern s32 gWaterBlendCountMax;
 
 extern f32 gWaterWaveAmplitudeWorld;
 extern u8 gWaterEnabled;

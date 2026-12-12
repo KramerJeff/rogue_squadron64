@@ -48,3 +48,7 @@ Both remaining functions matched; the file is at OBJECT MATCH with every functio
   `gWaterTile0Heights` (tile 0 heights) and `gWaterTile2` (tile 2), used only by this function. They are
   declared as `u8[]` externs. Optional cleanup for the orchestrator: addend relocs onto `gWaterTiles` would
   let the C use `gWaterTiles[sel].e[k]`; not needed for the match.
+
+## Data and bss in C (2026-12-12)
+
+Owns `9EAC0.data.s`: `gWaterBlendCountMax` (s32 0) and the non-zero pad `D_main_8009DEC4` (u32[3]). The `extern` for `gWaterBlendCountMax` was deleted. OBJECT MATCH.
