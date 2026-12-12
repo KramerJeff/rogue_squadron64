@@ -159,6 +159,38 @@ names. The structs `CraftCueDef`, `CraftAnchorDef`, `CraftPathDef`, `SplVec3` mo
 in address order with the five turret node strings (`gun_1`, `gun_2`, `rohr_trn`, `brrl_trn`, `top_trn`) as literals;
 their `INCLUDE_RODATA` lines are gone. check_func: OBJECT MATCH.
 
+## Struct fields
+
+The field notes below were comments on the structs before they moved above the data (base 44824f8).
+
+`struct CraftAnchorDef` (`gWaterCraftTurretDefs`): one craft kind's two turrets.
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 0x00 | `topNodeNames[2]` | yaw nodes, found into topNodes/topBones |
+| 0x08 | `barrelNodeNames[2]` | pitch nodes, barrelNodes/barrelBones |
+| 0x10 | `recoilNodeNames[2]` | recoilNodes/recoilBones |
+| 0x18 | `aimOffset[2][3]` | added to the target direction, times the craft scale |
+| 0x30 | `baseAngle[2]` | |
+| 0x38 | `yawMax[2]` | |
+| 0x40 | `yawMin[2]` | |
+| 0x48 | `pitchMax[2]` | |
+| 0x50 | `pitchMin[2]` | |
+| 0x58 | `recoilDistance[2]` | |
+
+`struct CraftPathDef` (`gWaterCraftShadowParams`, stride 0x1C): shadow parameters per kind, for `allocateCraftShadow`.
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 0x00 | `unk00` | shadow fadeHeight (0x14); 0 = no shadow |
+| 0x04 | `unk04` | shadow lightShift (0x10) |
+| 0x08 | `unk08` | shadow halfLength, scaled |
+| 0x0C | `unk0C` | shadow halfWidth, scaled |
+| 0x10 | `unk10` | shadow forwardOffset (0x04), scaled |
+| 0x14 | `unk14` | shadow alphaScale (0x18) |
+| 0x18 | `unk18` | |
+| 0x1A | `unk1A` | shadow type |
+
 ## Aliases
 
 - `gWaterCraftGun2ShotParams` is `gWaterCraftGunShotParams[0].shotScale[1]` (+0xC); its `range` read at float index

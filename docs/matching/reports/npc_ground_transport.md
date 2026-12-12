@@ -130,6 +130,36 @@ reference object defines there. Defined in address order: `gGroundTransportLodDi
 The five node strings are literals in the table; their `INCLUDE_RODATA` lines are gone (gcc emits them in reverse
 order of first use, which is the target order). check_func: OBJECT MATCH.
 
+## Struct fields
+
+The field notes below were comments on the structs before they moved above the data (base 44824f8).
+
+`struct NpcTurretDef` (`gGroundTransportTurretDefs`, stride 0x50): one kind's two turrets.
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 0x00 | `yawNodeNames[2]` | mesh node names of the parts that yaw |
+| 0x08 | `barrelNodeNames[2]` | mesh node names of the barrels (pitch, recoil) |
+| 0x10 | `aimOffset[2]` | added to the target position, times the scale |
+| 0x28 | `yawMax[2]` | degrees |
+| 0x30 | `yawMin[2]` | |
+| 0x38 | `pitchMax[2]` | |
+| 0x40 | `pitchMin[2]` | |
+| 0x48 | `recoilDistance[2]` | |
+
+`struct NpcPathDef` (`gGroundTransportShadowParams`, stride 0x1C): shadow parameters per kind, for `allocateCraftShadow`.
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 0x00 | `unk00` | shadow fadeHeight (0x14) |
+| 0x04 | `unk04` | shadow lightShift (0x10) |
+| 0x08 | `unk08` | shadow halfLength, scaled |
+| 0x0C | `unk0C` | shadow halfWidth, scaled |
+| 0x10 | `unk10` | shadow forwardOffset (0x04), scaled |
+| 0x14 | `unk14` | shadow alphaScale (0x18) |
+| 0x18 | `unk18` | |
+| 0x1A | `unk1A` | shadow type |
+
 ## Aliases
 
 - `D_mission_overlay_8010AA54` is `gGroundTransportTurretDefs[1]`.

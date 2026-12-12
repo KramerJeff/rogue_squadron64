@@ -257,6 +257,40 @@ node strings are literals and their `INCLUDE_RODATA` lines are gone. `fireTrainE
 `gTrainCarGunParams[kind].scale[1]` and `.val[1]` instead of the row-of-12 view through `gTrainCarGunParamsGun1`;
 it still matches. check_func: OBJECT MATCH.
 
+## Struct fields
+
+The field notes below were comments on the structs before they moved above the data (base 44824f8).
+
+`struct TrainTurretDef` (`gTrainCarTurretDefs`, stride 0x90): one car kind's three guns.
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 0x00 | `yawNodeNames[3]` | mesh node names of the parts that yaw |
+| 0x0C | `pitchNodeNames[3]` | mesh node names of the parts that pitch |
+| 0x18 | `barrelNodeNames[3]` | mesh node names of the barrels (recoil) |
+| 0x24 | `aimOffset[3]` | added to the target position, times the scale |
+| 0x48 | `angleOffset[3]` | rest angle added to yaw and pitch (non-zero: the 360 wrap limits) |
+| 0x54 | `yawMax[3]` | degrees |
+| 0x60 | `yawMin[3]` | |
+| 0x6C | `pitchMax[3]` | |
+| 0x78 | `pitchMin[3]` | |
+| 0x84 | `recoilDistance[3]` | |
+
+`struct CraftPathDef` (`gTrainCarShadowParams`, stride 0x1C): shadow parameters per kind, for `allocateCraftShadow`.
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 0x00 | `unk00` | shadow fadeHeight (0x14) |
+| 0x04 | `unk04` | shadow lightShift (0x10) |
+| 0x08 | `unk08` | shadow halfLength, scaled |
+| 0x0C | `unk0C` | shadow halfWidth, scaled |
+| 0x10 | `unk10` | shadow forwardOffset (0x04), scaled |
+| 0x14 | `unk14` | shadow alphaScale (0x18) |
+| 0x18 | `unk18` | |
+| 0x1A | `unk1A` | shadow type |
+
+`gRebelTrainLastHitSpeechTime` and `gImperialTrainLastHitSpeechTime` hold the time of the last hit speech line.
+
 ## Aliases
 
 - `gTrainCarGunParamsGun1` is `gTrainCarGunParams[0].scale[1]` (+0xC).
