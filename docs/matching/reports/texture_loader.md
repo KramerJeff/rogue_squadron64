@@ -97,3 +97,8 @@ nothing.
 
 Original bug kept: in case 6 with flag 0xC000, the level loop has no `lod++`. It is commented in the code and listed
 in `docs/code_audit/ISSUES.md` section 4.
+
+## Data and bss
+
+Defined in `.data` (`38460.data.s`): `gMaterialCombineModes` (`Gfx[512]`, written as `{ { w0, w1 } }` pairs) and `gMaterialCycleTypes` (`u8[0x80]`).
+No fillers, no aliases. No INCLUDE_RODATA removed.
