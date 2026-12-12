@@ -30,9 +30,27 @@
 
 void playerVwingInit(s32 *, s32, s32);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_vwing", strVwingGlwa);
+typedef struct {
+    f32 x, y, z;
+} VwingVec;
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_vwing", strVwingTrl);
+f32 gVwingShotScale[3] = { 1.0f, 1.0f, 2.0f };
+
+struct CraftAnimEntry gVwingCraftAnimEntries[4] = {
+    { "trl", 0, 3, { 0, 0 }, 0.8f, 0.5f },
+    { "trl", 1, 3, { 0, 0 }, 0.8f, 0.5f },
+    { "glwa", 0, 0x11, { 0, 0 }, 4.0f, 0.8f },
+    { "glwa", 1, 0x11, { 0, 0 }, 4.0f, 0.8f },
+};
+
+struct CraftAnimList gVwingCraftAnimList = { 4, { 0, 0, 0 }, gVwingCraftAnimEntries };
+
+VwingVec gVwingCockpitBlasterOffsets[2] = {
+    { -0.55f, -0.07f, -1.0f },
+    { 0.55f, -0.07f, -1.0f },
+};
+
+u32 D_mission_overlay_8010998C = 0x46020002;
 
 void playerVwingInit(s32 *state, s32 player, s32 flags) {
     struct inner_player_struct *p = &gPlayers[player].inner;
@@ -94,10 +112,6 @@ void playerVwingInit(s32 *state, s32 player, s32 flags) {
     *(u16 *)(state + 8) = 0xFFFF;
 }
 
-typedef struct {
-    f32 x, y, z;
-} VwingVec;
-
 struct VwingState {
     s32 slot;
     struct meshdef0 *node[2]; /* 0x04 */
@@ -113,8 +127,6 @@ struct VwingState {
     VwingVec lockPos;
 };
 
-extern VwingVec gVwingCockpitBlasterOffsets[];
-extern f32 gVwingShotScale[3];
 f32 acosfApprox(f32);
 s32 dispatchCueByCategory(s32, u16, f32 *, f32 *, s32, f32, f32);
 
@@ -437,7 +449,6 @@ lock:
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u8 gVwingCraftAnimList[];
 
 void playerVwingInit(s32 *, s32, s32);
 void playerVwingUpdateFlight(struct VwingState *, f32);
@@ -474,7 +485,7 @@ s32 playerVwingUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
         loadPlayerStartPosition(p, NULL);
         playerVwingInit(state, (s32)*spawnArgs, hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot(p, 0, gVwingCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, &gVwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         if (gGameSettingsCheatCodeFlags & 2) {

@@ -145,3 +145,7 @@ No header, symbol or reloc changes needed.
 
 Orchestrator follow-up (2026-11-30): `player.h` now types `unk250` as `struct PlayerMtx { f32 m[4][3]; }` and
 `unk280` as `struct Struct3f`, and `playerVwingUpdateFlight` is enabled (the file is all C).
+
+## Data and bss
+
+Defined: gVwingShotScale, gVwingCraftAnimEntries[4], gVwingCraftAnimList, gVwingCockpitBlasterOffsets VwingVec[2] (typedef moved to the top), D_mission_overlay_8010998C (pad word). No aliases. INCLUDE_RODATA removed: strVwingGlwa, strVwingTrl. Strings in the craft anim table are literals now; their INCLUDE_RODATA lines are gone. check_func.py prints a .data first-difference PROBLEM and 'symbol str...: other objects reference it' because the target relocation names the string symbol while ours names .rodata+offset (tool gap, not a code difference). Checked by hand: rodata size and bytes match, and every string reloc offset equals the original symbol's offset in build/ref.
