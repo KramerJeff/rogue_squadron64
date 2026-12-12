@@ -1303,7 +1303,7 @@ void playExitSoundAndToggleScreenMeshes(void) {
     releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[2].mesh);
     releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gBridgeScenes[3].mesh);
     requestViFlagsClear(1);
-    startScreenFade(bridgeUiList, (struct TextOverlayDims *)bridgeCameraSetup, 24.0f);
+    startScreenFade(bridgeUiList, bridgeCameraSetup, 24.0f);
 }
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/craft_select_menus", fake_func_800B2628);

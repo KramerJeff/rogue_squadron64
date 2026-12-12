@@ -201,7 +201,7 @@ void setupCraftEnvMapAndEngineNodes(s32 model, struct AnimTexState *self, u16 un
            unk24 walker swapped saved registers (score 7) */
         if (node != NULL) {
             (*node)->flags &= ~8;
-            zmemcpy((u8 *)self->engineRestPositions[i], (u8 *)(*self->engineNodes[i])->positions, 0x80);
+            zmemcpy(self->engineRestPositions[i], (*self->engineNodes[i])->positions, 0x80);
             self->unk24[i] = 0;
         } else {
             self->unk24[i] = 0;

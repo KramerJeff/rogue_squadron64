@@ -573,7 +573,7 @@ s32 trailNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             key = MEH_TMPL->directTarget == 0 ? createNpcReference(0xFFFF, MEH_TMPL->npc) : -1;
             data->key = key;
             data->npc = MEH_TMPL->npc;
-            zmemcpy((u8 *)&data->root, (u8 *)&gTrailRenderNodeTemplate, sizeof(struct UnkSfxRoot));
+            zmemcpy(&data->root, &gTrailRenderNodeTemplate, sizeof(struct UnkSfxRoot));
             data->root.unk10 = &data->root.unk4C;
             data->root.unk6C = &data->root.unkA8;
             data->root.vertexBuffer = data->verts;
@@ -880,7 +880,8 @@ struct UnkDatMesh {
     struct UnkDatMeshInfo *info;
 };
 
-s32 createMeshGlows(struct GlowNode *node, struct UnkDatMesh **mesh) {
+s32 createMeshGlows(struct GlowNode *node, struct MeshInstance *inst) {
+    struct UnkDatMesh **mesh = (struct UnkDatMesh **)inst;
     s32 ret;
     s32 startProgress;
     s32 flags;
@@ -1372,14 +1373,14 @@ void spawnOrientedEffectIfBudgetOk(struct UnkVec3 *pos, struct UnkVec3 *up, void
     }
 }
 
-void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, void *color, f32 startScale, f32 endScale, f32 duration) {
+void spawnOrientedEffectIfBudgetOkAlt(void *pos, void *up, void *color, f32 startScale, f32 endScale, f32 duration) {
     struct UnkOrientFrame frame;
     struct UnkOrientedNpcTemplate tmpl;
     struct UnkOrientFrame *fp;
 
-    frame.pos = *pos;
+    frame.pos = *(struct UnkVec3 *)pos;
     if (up != NULL) {
-        frame.up = *up;
+        frame.up = *(struct UnkVec3 *)up;
     } else {
         frame.up.x = 0.0f;
         frame.up.z = 0.0f;
@@ -1404,14 +1405,14 @@ void spawnOrientedEffectIfBudgetOkAlt(struct UnkVec3 *pos, struct UnkVec3 *up, v
     }
 }
 
-void spawnOrientedNpc(s32 flags, struct UnkVec3 *pos, struct UnkVec3 *up, void *color, f32 startScale, f32 endScale, f32 heightScale, f32 duration) {
+void spawnOrientedNpc(s32 flags, void *pos, void *up, void *color, f32 startScale, f32 endScale, f32 heightScale, f32 duration) {
     struct UnkOrientFrame frame;
     struct UnkOrientedNpcTemplate tmpl;
     struct UnkOrientFrame *fp;
 
-    frame.pos = *pos;
+    frame.pos = *(struct UnkVec3 *)pos;
     if (up != NULL) {
-        frame.up = *up;
+        frame.up = *(struct UnkVec3 *)up;
     } else {
         frame.up.x = 0.0f;
         frame.up.z = 0.0f;

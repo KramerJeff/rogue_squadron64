@@ -383,7 +383,7 @@ s32 npcWaterSprayUpdate(struct NpcContext *self, u16 msg, void *arg) {
                                 v[0] = s->m[0][0];
                                 v[1] = s->m[0][1] - gWaterWaveAmplitudeWorld - 0.05f;
                                 v[2] = s->m[0][2];
-                                spawnOrientedEffectIfBudgetOkAlt((struct UnkVec3 *)v, NULL, 0, 0.01f,
+                                spawnOrientedEffectIfBudgetOkAlt(v, NULL, 0, 0.01f,
                                                                  s->unk58 * 0.6f, 1.0f / s->rate * 2.2f);
                             }
                         }
@@ -909,7 +909,7 @@ void triggerDistanceScaledExplosion(f32 *origin, f32 scale, f32 arg2, f32 arg3) 
         }
         spawnNpcOfType(explosionEffectNpcHandler, &tmpl, 1, 10);
     }
-    spawnOrientedNpc(0x8002, (struct UnkVec3 *)pos, 0, &color0, 0.05f, 0.18f, 0.4f, 0.5f);
+    spawnOrientedNpc(0x8002, pos, 0, &color0, 0.05f, 0.18f, 0.4f, 0.5f);
     spawnCameraConeSparkBurst(pos, 0.1f, 0.4f);
 }
 
@@ -1261,8 +1261,8 @@ void spawnScaledOrientedEffectTriple(f32 *pos, f32 scale) {
     struct UnkDebrisTemplate tmpl;
     f32 y;
 
-    spawnOrientedNpc(3, (struct UnkVec3 *)pos, 0, &color, scale * 0.1f, scale * 0.7f, scale * 0.7f, scale * 0.37f);
-    spawnOrientedNpc(1, (struct UnkVec3 *)pos, 0, &color, scale * 0.15f, scale * 1.5f, scale * 0.5f, scale * 0.7f);
+    spawnOrientedNpc(3, pos, 0, &color, scale * 0.1f, scale * 0.7f, scale * 0.7f, scale * 0.37f);
+    spawnOrientedNpc(1, pos, 0, &color, scale * 0.15f, scale * 1.5f, scale * 0.5f, scale * 0.7f);
     y = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, 0) - 2.0f;
     if (y < pos[1]) {
         tmpl.pos[0] = pos[0];
@@ -1550,7 +1550,8 @@ static inline void extrapolateInline(f32 *src, s32 unused, struct UnkVec3Struct 
     dst->z = src[2] - src[5] * t;
 }
 
-void extrapolateNpcPositionForCurrentMode(struct UnkMotionNpc *hit) {
+void extrapolateNpcPositionForCurrentMode(void *msg) {
+    struct UnkMotionNpc *hit = msg;
     Vec3f pos;
     Vec3f unusedTmp; // needed to match: unused local, gives the 0x40 frame
     f32 *src = hit->motion;
@@ -1698,7 +1699,7 @@ void updateSullustAmbientBursts(void) {
                 }
                 spawnNpcOfType(explosionEffectNpcHandler, &tmpl, 1, 10);
             }
-            spawnOrientedNpc(0x8002, (struct UnkVec3 *)ep, NULL, &color0, 0.4f, 1.3f, 0.4f, 0.5f);
+            spawnOrientedNpc(0x8002, ep, NULL, &color0, 0.4f, 1.3f, 0.4f, 0.5f);
             ep[1] -= 0.3f;
             spawnCameraConeSparkBurst(ep, 0.2f, 0.4f);
             spawnSmokePuff(ep, 2.5f, (u8 *)gSmokeColorRampAlt);
@@ -2136,7 +2137,7 @@ void spawnWaterSprayDebrisAndBurst(f32 *pos, f32 width, f32 endWidth, f32 height
         tmpl.scaleBuf[0] = pos[0];
         tmpl.scaleBuf[1] = (pos[1] - gWaterWaveAmplitudeWorld) - 0.05f;
         tmpl.scaleBuf[2] = pos[2];
-        spawnOrientedEffectIfBudgetOkAlt((struct UnkVec3 *)tmpl.scaleBuf, 0, 0, width * 0.3f, endWidth * 0.6f, duration * 2.2f);
+        spawnOrientedEffectIfBudgetOkAlt(tmpl.scaleBuf, 0, 0, width * 0.3f, endWidth * 0.6f, duration * 2.2f);
     }
 }
 
@@ -2561,7 +2562,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                 u8 c0;
                 u8 c1;
 
-                extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)hit);
+                extrapolateNpcPositionForCurrentMode(hit);
                 if (hit->src != NULL && (name = hit->src->part) != NULL && (c0 = name[0]) == 'c' &&
                     (c1 = name[1]) == 'b' && name[2] == '_') {
                     u8 c7 = name[7];
@@ -2709,10 +2710,10 @@ void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *owner, u8 which) {
             spawnExplosionSprite(pos, ((rand() & 0x7F) - 64.0f) * 0.0625f + 10.0f);
         }
     }
-    spawnOrientedNpc(0, (struct UnkVec3 *)owner->debrisPos[which], (struct UnkVec3 *)up.v, &color, 0.5f, 15.0f, 1.5f, 0.5f);
-    spawnOrientedNpc(0, (struct UnkVec3 *)owner->debrisPos[which], (struct UnkVec3 *)up.v, &color, 0.5f, 14.0f, 1.5f, 1.0f);
-    spawnOrientedNpc(0, (struct UnkVec3 *)owner->debrisPos[which], (struct UnkVec3 *)up.v, &color, 0.5f, 13.0f, 1.5f, 1.5f);
-    spawnOrientedNpc(2, (struct UnkVec3 *)owner->debrisPos[which], (struct UnkVec3 *)up.v, &color, 0.5f, 12.0f, 0.75f, 0.25f);
+    spawnOrientedNpc(0, owner->debrisPos[which], up.v, &color, 0.5f, 15.0f, 1.5f, 0.5f);
+    spawnOrientedNpc(0, owner->debrisPos[which], up.v, &color, 0.5f, 14.0f, 1.5f, 1.0f);
+    spawnOrientedNpc(0, owner->debrisPos[which], up.v, &color, 0.5f, 13.0f, 1.5f, 1.5f);
+    spawnOrientedNpc(2, owner->debrisPos[which], up.v, &color, 0.5f, 12.0f, 0.75f, 0.25f);
     destroyNpcSlotByIndex(owner->debris[which]);
     owner->debris[which] = 0xFFFF;
     owner->fx[which] = 0xFFFF;
@@ -2750,7 +2751,7 @@ void initSpawnedNpcHealthAndDetail(struct UnkSpawnedNpcOwner *owner) {
     for (i = 0; i < 8; i++) {
         ctx->coilHealth[i] = *(gMissionDifficulty + ctx->tmpl->unk6C);
     }
-    setNpcHealth(ctx->obj, ctx->tmpl->unk6C, (struct UnkNpcHealthStats *)ctx->tmpl);
+    setNpcHealth(ctx->obj, ctx->tmpl->unk6C, ctx->tmpl);
     setObjectDetailLevel(ctx->obj, ctx->tmpl->unk8C);
 }
 

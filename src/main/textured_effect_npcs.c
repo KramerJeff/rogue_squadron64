@@ -600,7 +600,7 @@ void spawnWorldDevastatorTurrets(struct DatEmitterCtx_7CEA0 *wd) {
             wd->emitter[(s16)wd->emitterCount++] = slot;
         }
     }
-    zmemcpy((u8 *)sh.healthData, (u8 *)wd->tmpl->unkBC, 0x10);
+    zmemcpy(sh.healthData, wd->tmpl->unkBC, 0x10);
     sh.scale = wd->tmpl->scaleX;
     sh.parent = wd->obj->ownerSlot;
     computeAttachPointTransform(wd->mesh, "shld", 0, sh.frame[0], 0, 0);
@@ -1156,7 +1156,7 @@ void updateWorldDevastatorFall(struct WalkerCtx_7CEA0 *wd, f32 dt) {
     s32 i;
     f32 g;
 
-    zmemcpy((u8 *)wd->frame, (u8 *)wd->savedFrame, 0x30);
+    zmemcpy(wd->frame, wd->savedFrame, 0x30);
     wd->frame[3][1] += dt * 0.7f;
     wd->frame[0][0] += wd->frame[3][0] * dt;
     wd->frame[0][1] += wd->frame[3][1] * dt;
@@ -1188,7 +1188,7 @@ void updateWorldDevastatorFall(struct WalkerCtx_7CEA0 *wd, f32 dt) {
         walkerStepSound(wd, 0x75);
         walkerStepSound(wd, 0x77);
     }
-    zmemcpy((u8 *)wd->savedFrame, (u8 *)wd->frame, 0x30);
+    zmemcpy(wd->savedFrame, wd->frame, 0x30);
 }
 
 struct OrientedEffectFrame {
@@ -1920,8 +1920,8 @@ s32 npcWorldDevastatorUpdate(struct NpcContext *self, u16 msg, void *arg) {
                     spawnTerrainPointLight(pos.v);
                     sndAddEmitter(NULL, (void *)ctx->frame.m[0], (void *)ctx->frame.m[3], 25.0f, 0.8f, 0, 0x23, 0x7F, 0x64);
                     /* 3.6000001f: the rodata word is 0x40666667, one ulp above 3.6f (probably a folded product in the original). */
-                    spawnOrientedNpc(2, (struct UnkVec3 *)pos.v, NULL, 0, 2.25f, 3.6000001f, 1.0f, 0.6f);
-                    spawnOrientedNpc(1, (struct UnkVec3 *)pos.v, NULL, col, 2.25f, 5.7f, 2.0f, 1.0f);
+                    spawnOrientedNpc(2, pos.v, NULL, 0, 2.25f, 3.6000001f, 1.0f, 0.6f);
+                    spawnOrientedNpc(1, pos.v, NULL, col, 2.25f, 5.7f, 2.0f, 1.0f);
                     n = 40;
                     for (j = 0; j < n; j++) {
                         randomDirectionInCone(p2, v2, spread * 0.5f, 0x3C, 0, 0);
@@ -2272,7 +2272,7 @@ s32 worldDevastatorTurretNpcHandler(u8 *self, u16 action, u8 *arg) {
             /* separate copy of the message pointer; the target keeps it in its own register */
             u8 *hit = arg;
             if (getNpcCurrentHealth(obj->obj) > 0) {
-                extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)arg);
+                extrapolateNpcPositionForCurrentMode(arg);
                 sndAddEmitter(0, (struct SndFVector *)obj->frame.r.pos.v, (struct SndFVector *)obj->frame.r.vel.v, 24.0f, 0.4f, 0, 0x2A, 0x7E, 0x3C);
                 if (dealDamageToNpc(obj->obj, *(u16 *)(arg + 6)) <= 0) {
                     obj->state = 1;
@@ -2486,8 +2486,8 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
                     spawnDebris1Npc(pos, vel, a, b, c);
                     spawnCameraConeSparkBurst(pos, 0.1f, 2.0f);
                 }
-                spawnOrientedNpc(2, (struct UnkVec3 *)s->tex.pos, 0, 0, s->scale * 25.0f, s->scale * 30.0f, 1.0f, 1.0f);
-                spawnOrientedNpc(3, (struct UnkVec3 *)s->tex.pos, 0, 0, s->scale * 22.0f, s->scale * 34.0f, 1.0f, 0.8f);
+                spawnOrientedNpc(2, s->tex.pos, 0, 0, s->scale * 25.0f, s->scale * 30.0f, 1.0f, 1.0f);
+                spawnOrientedNpc(3, s->tex.pos, 0, 0, s->scale * 22.0f, s->scale * 34.0f, 1.0f, 0.8f);
                 spawnExplosionSprite(s->tex.pos, s->radius * 4.0f);
                 sndAddEmitter(0, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 24.0f, 0.7f, 0, 0x22, 0x7F, 0x50);
                 destroyNpcSlotByIndex(self->index);
@@ -2505,7 +2505,7 @@ s32 npcShieldGeneratorUpdate(struct VortexSelf_7CEA0 *self, u16 action, void *ar
         case 5:
             msg = arg;
             if (msg->weaponType != 7 || getNpcCurrentHealth(s->actor) >= 0) {
-                extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)msg);
+                extrapolateNpcPositionForCurrentMode(msg);
                 sndAddEmitter(0, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x3C);
                 if (dealDamageToNpc(s->actor, msg->strength) <= 0) {
                     s->state = 1;
@@ -2754,7 +2754,7 @@ void initWorldDevastatorActor(struct TimedEffectOwner *self) {
         healthData = p->healthData;
         data = p;
     }
-    health = setNpcHealth(obj, (s32 *)healthData, (struct UnkNpcHealthStats *)p);
+    health = setNpcHealth(obj, (s32 *)healthData, p);
     ctx->part0Health = ctx->part1Health = ctx->part2Health = ctx->part3Health = health;
     ctx->partsDead = 0;
     ctx->partsDeadCount = 0;

@@ -440,7 +440,7 @@ s32 playerFalconUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
         loadPlayerStartPosition(p, NULL);
         playerFalconInit((FalconState *)state, (s32)*spawnArgs, hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot((u8 *)p, 0, &gFalconCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, &gFalconCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.6125f, 0.6125f, 5);
@@ -479,7 +479,7 @@ s32 playerFalconUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
         return 1;
     case 4:
         p = &gPlayers[*state].inner;
-        releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
+        releaseMeshInstanceId(p->object);
         if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)msgData)->ctx, p->object, p->frame.v.pos, 1.0f);

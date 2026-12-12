@@ -288,7 +288,7 @@ void playerVwingFireBlaster(struct VwingState *st, s32 side, f32 spiralAngle, u8
     p = &gPlayers[st->slot].inner;
     computeAttachPointTransform((struct MeshInstance *)p->object, (char *)name, muzzleIndex, &muzzle.v[0].x, 0, 0);
     if (gSceneViewSlots[st->slot].camera->viewMode == 3) {
-        accumulateVectorInObjectFrame(&muzzle.v[0].x, &gVwingCockpitBlasterOffsets[muzzleIndex].x, (f32 *)p);
+        accumulateVectorInObjectFrame(&muzzle.v[0].x, &gVwingCockpitBlasterOffsets[muzzleIndex].x, p);
     }
     if (gPlayers[st->slot].inner.fire_mode == 1) {
         quatFromAxisAngle(quat, &muzzle.v[1].x, spiralAngle);
@@ -474,7 +474,7 @@ s32 playerVwingUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
         loadPlayerStartPosition(p, NULL);
         playerVwingInit(state, (s32)*spawnArgs, hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)gVwingCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, gVwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         if (gGameSettingsCheatCodeFlags & 2) {
@@ -518,7 +518,7 @@ s32 playerVwingUpdate(struct NpcContext *self, u16 msg, u32 *msgData) {
         return 1;
     case 4:
         p = &gPlayers[*state].inner;
-        releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
+        releaseMeshInstanceId(p->object);
         if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 if (gGameSettingsCheatCodeFlags & 2) {

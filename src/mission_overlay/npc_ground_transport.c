@@ -171,7 +171,7 @@ void initGroundTransportObject(struct NpcOwner *owner) {
     }
     actor->unkD2 = 0;
     actor->unkD8 = actor->tmpl->unk90;
-    setNpcHealth(actor->object, &actor->tmpl->health, (struct UnkNpcHealthStats *)actor->tmpl);
+    setNpcHealth(actor->object, &actor->tmpl->health, actor->tmpl);
     setObjectDetailLevel(actor->object, actor->tmpl->detailLevel);
     i = gMissionDifficulty;
     actor->turretTurnRate = ((f32 *)(i + (s32 *)actor->tmpl))[0xC0 / 4];
@@ -651,7 +651,7 @@ extern struct NpcPathDef gGroundTransportShadowParams[];
 extern f32 gGroundTransportNextHitSpeechTime;
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 f32 sinf(f32);
-void zmemcpy(u8 *, u8 *, u32);
+void zmemcpy(void *, void *, u32);
 
 /* Bobs the transport up and down. An inline: its locals form one stack chunk that the destruction
    vectors reuse afterwards. */
@@ -866,7 +866,7 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
                         spawnDebris1Npc(pos, vel, 30.0f, 0.8f, 0.3f);
                     }
                     spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.0f, 0.7f, 1.2f, 0.5f);
-                    zmemcpy((u8 *)&mat, (u8 *)ctx, 0x30);
+                    zmemcpy(&mat, ctx, 0x30);
                     mat.m[3][0] = ctx->radius * 0.4f;
                     mat.m[3][1] = ctx->radius * 0.4f;
                     mat.m[3][2] = ctx->radius * 0.9f;
@@ -885,7 +885,7 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
                         spawnDebris1Npc(pos, vel, 30.0f, 0.8f, 0.3f);
                     }
                     spawnDestructionEffectBurst(ctx->frame.m[0], 0xFFFF, 1.0f, 0.7f, 1.2f, 0.5f);
-                    zmemcpy((u8 *)&mat, (u8 *)ctx, 0x30);
+                    zmemcpy(&mat, ctx, 0x30);
                     mat.m[3][0] = ctx->radius * 0.8f;
                     mat.m[3][1] = ctx->radius * 0.4f;
                     mat.m[3][2] = ctx->radius * 0.8f;

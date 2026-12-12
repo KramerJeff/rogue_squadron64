@@ -390,7 +390,7 @@ void runIntroCrawl(u8 ctrl, u8 crawlId) {
         if ((skip || done) && !isScreenFadeActive()) {
             sndSeqVolume(0, 300, gIntroCrawlSongHandle, 1);
             sndVolume(0, 300, 0xFE);
-            startScreenFade(gIntroCrawlOverlayUiTable, (struct TextOverlayDims *)&gIntroCrawlCameraSetup, 16.0f);
+            startScreenFade(gIntroCrawlOverlayUiTable, &gIntroCrawlCameraSetup, 16.0f);
         }
     }
     sndSilence();
@@ -540,7 +540,7 @@ f32 buildIntroCrawlTextMesh(u8 crawlId, struct meshdef0_inner *page) {
                     buf = rs_malloc(vbytes, 0);
                     mesh->m.vertex_pointers[0] = buf;
                     mesh->verts = buf;
-                    zmemcpy(buf, (u8 *)work.verts, vbytes);
+                    zmemcpy(buf, work.verts, vbytes);
                 }
                 mesh->m.vertex_counts[0] = nverts;
                 resetMeshFrameStamp(&mesh->m);

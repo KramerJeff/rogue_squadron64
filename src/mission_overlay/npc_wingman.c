@@ -50,7 +50,7 @@ void npcWingmanResetState(struct NpcContext *self, void *unused1, struct UnkObje
     u8 *def = *(u8 **)(npc + 0x34);
 
     rs_memset(npc + 0x68, 0, 0x30);
-    if (setNpcHealth(*(struct ActorObject **)(npc + 0x38), (s32 *)(def + 0x6C), (struct UnkNpcHealthStats *)def) > 0) {
+    if (setNpcHealth(*(struct ActorObject **)(npc + 0x38), (s32 *)(def + 0x6C), def) > 0) {
         initActorTargeting((struct ActorObject *)*(s32 *)(npc + 0x38), ((f32 *)(def + 0xC0))[gMissionDifficulty], ((f32 *)(def + 0xC4))[gMissionDifficulty], ((f32 *)(def + 0xC8))[gMissionDifficulty], ((f32 *)(def + 0xCC))[gMissionDifficulty]);
         setObjectDetailLevel(*(struct ActorObject **)(npc + 0x38), *(s32 *)(def + 0xAC));
         npc[0x5C] = 0;
@@ -963,7 +963,7 @@ s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
         {
         u8 *hitMsg = ((u8 *)payload);
         if (getNpcCurrentHealth(wm->obj) > 0) {
-            extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)payload);
+            extrapolateNpcPositionForCurrentMode(payload);
             if (wm->skipHitSound == 0) {
                 sndAddEmitter(0, (struct SndFVector *)wm->frame.v.pos, (struct SndFVector *)wm->frame.v.vel, 14.0f, 0.4f, 0, 0x1B, 0x7E, 0x5A);
             }
@@ -1396,7 +1396,7 @@ void npcTieVariantHandleDestruction(u8 *tie, u16 projectileSlot, u16 shooterSlot
     case 0:
         spawnExplosionSprite(((union PlayerFrame *)tie)->v.pos, TF(0x8C) * 4.0f);
         buildRandomCameraFacingOrientation(NULL, dir, 0.0f, 0, 5, 1);
-        spawnOrientedNpc(1, (struct UnkVec3 *)((union PlayerFrame *)tie)->v.pos, (struct UnkVec3 *)dir, 0, 0.1f, 0.7f, 0.15f, 1.0f);
+        spawnOrientedNpc(1, ((union PlayerFrame *)tie)->v.pos, dir, 0, 0.1f, 0.7f, 0.15f, 1.0f);
         tie[0x87] = 5;
         if (rand() & 1) {
             n = (s16)((s16)rand() % 2) + 3;
@@ -1773,7 +1773,7 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
         {
         u8 *hitMsg = ((u8 *)payload);
         if (getNpcCurrentHealth(tie->obj) > 0) {
-            extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)payload);
+            extrapolateNpcPositionForCurrentMode(payload);
             if (tie->kind != 4) {
                 sndAddEmitter(0, (struct SndFVector *)tie->frame.v.pos, (struct SndFVector *)tie->frame.v.vel, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x5A);
             } else {

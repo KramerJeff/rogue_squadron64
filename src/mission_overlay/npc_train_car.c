@@ -252,7 +252,7 @@ void initTrainCarObject(struct NpcContext *self, struct AttachState *state) {
     state->unkC = actor->tmpl->unk90;
     actor->readyToFall = 0;
     actor->hatchDestroyed = 0;
-    setNpcHealth(actor->object, &actor->tmpl->health, (struct UnkNpcHealthStats *)actor->tmpl);
+    setNpcHealth(actor->object, &actor->tmpl->health, actor->tmpl);
     setObjectDetailLevel(actor->object, actor->tmpl->detailLevel);
     kind = actor->kind;
     switch (kind) {
@@ -1237,7 +1237,7 @@ struct CraftSetMsg {
 extern f32 gTrainCarLodDistances[];
 extern struct CraftPathDef gTrainCarShadowParams[];
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
-void zmemcpy(u8 *, u8 *, u32);
+void zmemcpy(void *, void *, u32);
 f32 sinf(f32);
 
 /* The engine (kind 0) or the rebel engine (kind 3) checks the cars behind it, last first: the dead ones are told
@@ -1532,7 +1532,7 @@ s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
                                         fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
                     }
                     spawnDestructionEffectBurst((f32 *)ctx, 0xFFFF, 2.0f, 1.5f, 1.2f, 0.8f);
-                    zmemcpy((u8 *)frame, (u8 *)ctx, 0x30);
+                    zmemcpy(frame, ctx, 0x30);
                     getNpcModelExtentAndCenter(self->slot, frame[3], pos);
                     frame[0][0] += pos[0];
                     frame[0][1] += pos[1];
@@ -1653,7 +1653,7 @@ s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
                 }
             default:
                 if (getNpcCurrentHealth(ctx->object) > 0) {
-                    extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)hit);
+                    extrapolateNpcPositionForCurrentMode(hit);
                     sndAddEmitter(NULL, (void *)ctx, (void *)ctx->velocity, 24.0f, 0.4f, 0, 0x2A, 0x6E, 0x50);
                     if (ctx->kind == 0) {
                         struct CraftTemplate *t = ctx->tmpl;

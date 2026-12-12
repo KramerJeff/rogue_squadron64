@@ -268,7 +268,7 @@ struct TextureContext *cloneTextureContextLayout(struct TextureContext *parent, 
     return ctx;
 }
 
-void zmemcpy(u8 *, u8 *, u32);
+void zmemcpy(void *, void *, u32);
 
 struct TextureContext *loadNamedTextureDescriptor(char *name, u16 tileWidth, u16 tileHeight, u8 setFlag2000) {
     char name1[8];
@@ -685,7 +685,8 @@ struct TextOverlayDims {
     s32 screenHeight;
 };
 
-void startScreenFade(struct UiLookupTable *uiTable, struct TextOverlayDims *dims, f32 rate) {
+void startScreenFade(struct UiLookupTable *uiTable, void *view, f32 rate) {
+    struct TextOverlayDims *dims = view;
     struct ui_element *sprite;
     f32 halfY;
     f32 scaleX;

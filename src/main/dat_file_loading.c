@@ -713,7 +713,7 @@ s32 npcStaticPropUpdate(struct NpcContext *self, u16 msg, void *payload) {
                 maxScale = ctx->item->scale[0];
             }
             ctx->radius = ctx->mesh->object_entry->afloat_list[2] * maxScale;
-            createMeshGlows(&ctx->dat, (struct UnkDatMesh **)ctx->mesh);
+            createMeshGlows(&ctx->dat, ctx->mesh);
             return 1;
         case 2:
             if (ctx->mesh != NULL) {

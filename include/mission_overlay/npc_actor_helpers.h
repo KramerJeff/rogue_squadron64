@@ -68,7 +68,7 @@ s32  gatherAndSortNearbyNpcViewPoints(f32 *, u16, struct UnkViewPointSet *);
 u8   checkGunLineOfFire(struct ActorObject *, f32 *, s32, f32 *);
 s32  initActorRenderDescriptorIfUninit(struct ActorObject *, u8, struct UnkActorRenderDesc *, u8, struct ObjectiveCallArgs *);
 void initActorRenderDescriptorWithNpcVelocity(struct ActorObject *, struct UnkRenderDescriptor *);
-s32  setNpcHealth(struct ActorObject *, s32 *, struct UnkNpcHealthStats *);
+s32  setNpcHealth(struct ActorObject *, s32 *, void *);
 s32  getNpcCurrentHealth(struct ActorObject *);
 s32  getNpcMissingHealth(struct ActorObject *);
 f32  getNpcHealthPercentage(struct ActorObject *);

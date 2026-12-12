@@ -498,7 +498,7 @@ s32 spawnChildNpcWithTransform(struct NpcContext *self, u16 msgId, void *msgData
             view = msgData;
         }
         if (view->mtx != NULL) {
-            zmemcpy((u8 *)buf, view->mtx, 0x30);
+            zmemcpy(buf, view->mtx, 0x30);
         }
         zero = 0.0f;
         buf->mtx[3][2] = zero;
@@ -536,7 +536,7 @@ s32 spawnChildNpcWithTransform(struct NpcContext *self, u16 msgId, void *msgData
             break;
         case 2:
             PARENT_MTX(parentFrame, view->parentSlot);
-            zmemcpy((u8 *)buf, (u8 *)parentFrame, 0x30);
+            zmemcpy(buf, parentFrame, 0x30);
             *(ChildVec3 *)buf->offset = *(ChildVec3 *)((struct ChildSpawnMsgView *)msgData)->offset; /* msgData, not view: s5 */
             break;
         }

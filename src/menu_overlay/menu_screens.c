@@ -960,7 +960,7 @@ void runMainMenu(u8 port, u8 flags) {
                     case 2:
                     launch:
                         if (!isScreenFadeActive()) {
-                            startScreenFade(gMenuBackUiElementTable, (struct TextOverlayDims *)&gMenuCameraSetup, 16.0f);
+                            startScreenFade(gMenuBackUiElementTable, &gMenuCameraSetup, 16.0f);
                             state = 3;
                             sndSeqVolume(0, 0x190, gMenuSongHandle, 1);
                         }
@@ -1640,7 +1640,7 @@ void runMainMenu(u8 port, u8 flags) {
                 setFontTextAlpha(5, 0xA, 0x55);
                 setFontTextAlpha(5, 9, 0xFE);
                 if (colorT == 1.0f) {
-                    zmemcpy((u8 *)view, (u8 *)saved, 0xF8);
+                    zmemcpy(view, saved, 0xF8);
                     colorT = 0.0f;
                     layoutMenuRowTexts(view, view->activeRows, 0);
                     optStep = 4;
@@ -3193,14 +3193,14 @@ void updateMenuPerFrame(struct MenuView *view, f32 dt, f32 fade, u8 setAlpha, u8
         }
         e = getFontTextElement(5, 10);
         src = getFontTextElement(5, 9);
-        zmemcpy((u8 *)e, (u8 *)src, 0x30);
+        zmemcpy(e, src, 0x30);
         wave = fade * 5.0f;
         e->xpos = src->xpos + wave;
         e->ypos = src->ypos + wave;
         e->rgba = mainMenuBlackColor;
         e = getFontTextElement(5, 8);
         src = getFontTextElement(5, view->cursor);
-        zmemcpy((u8 *)e, (u8 *)src, 0x30);
+        zmemcpy(e, src, 0x30);
         e->xpos = src->xpos + view->shadowOffset;
         e->ypos = src->ypos + view->shadowOffset;
         e->rgba = mainMenuBlackColor;
@@ -3292,7 +3292,7 @@ struct MenuView *saveMenuAndShowConfirmPrompt(struct MenuView *view) {
     s32 p;
     struct ui_element_mk2 *elem;
 
-    zmemcpy((u8 *)&gSavedMenuData, (u8 *)view, 0xF8);
+    zmemcpy(&gSavedMenuData, view, 0xF8);
     view->text[0] = getGameOrFrontText(0xBA);
     view->text[1] = getGameOrFrontText(0xBC);
     view->text[2] = getGameOrFrontText(0xBD);
@@ -4242,7 +4242,7 @@ u8 updateLetterWheel(void **list, struct LetterWheel *ctx, u8 pad, f32 fade, f32
         rotateMat34Y(ctx->mat0, ctx->angle + k * 69.69f);
         rotateMat34X(ctx->mat0, ctx->pitch);
         translateMat34(ctx->mat0, 0.0f, ctx->height, 2.41421f - k * 0.8172f);
-        zmemcpy((u8 *)ctx->mat1, (u8 *)ctx->mat0, 0x30);
+        zmemcpy(ctx->mat1, ctx->mat0, 0x30);
         ctx->meshA.flags &= ~0x60;
         ctx->meshB.flags &= ~0x60;
         list[1] = &gLetterWheelLight;
@@ -5355,7 +5355,7 @@ void runCreditsScreen(s32 unused) {
             }
             updateCreditsText(text, 1.0f, dt);
             if (alpha == 0.0f && !isScreenFadeActive()) {
-                startScreenFade(gMenuBackUiElementTable, (struct TextOverlayDims *)&gMenuCameraSetup, 16.0f);
+                startScreenFade(gMenuBackUiElementTable, &gMenuCameraSetup, 16.0f);
                 state = 2;
                 sndSeqVolume(0, 400, gMenuSongHandle, 1);
             }
@@ -6609,7 +6609,7 @@ void drawConcertHallBackdropCraft(struct MenuRenderLink **list, struct UnkMenuBa
                 rs_free(craft->unk14);
                 craft->unk14 = NULL;
             }
-            createMeshGlows((struct GlowNode *)&craft->unk18, (struct UnkDatMesh **)craft->unk10);
+            createMeshGlows((struct GlowNode *)&craft->unk18, craft->unk10);
             if (rs_strcmp((char *)strMenuImpShuttle, (char *)concertHallBackdropCrafts[craft->unk1].name) == 0) {
                 matA = (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)craft->unk10, "wngrot_a", &keyA);
                 composeInterpolatedNodeMatrices(matA, (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)craft->unk10, "wngrot_b", &keyB),

@@ -200,7 +200,7 @@ void playerYwingAimTurret(struct inner_player_struct *p, YwingState *state, f32 
         mat3x3InverseInto(invMtx, craftMtx);
         computeAttachPointTransform((struct MeshInstance *)p->object, "scnd", 0, mountMtx[0], 0, 0);
         if (gSceneViewSlots[state->playerIndex].camera->viewMode == 3) {
-            accumulateVectorInObjectFrame(mountMtx[0], gYwingCockpitSecondaryMountOffset, (f32 *)p);
+            accumulateVectorInObjectFrame(mountMtx[0], gYwingCockpitSecondaryMountOffset, p);
         }
         transformVec3ByMat34(invMtx, lockPos, toTarget);
         transformVec3ByMat34(invMtx, mountMtx[0], localMount);
@@ -264,7 +264,7 @@ static inline void fireYwingBlasterInline(s32 *playerIndex, s32 side, EffectCueV
     p = &gPlayers[*playerIndex].inner;
     computeAttachPointTransform((struct MeshInstance *)p->object, (char *)name, sideBit, &scratch->v.x, 0, 0);
     if (gSceneViewSlots[*playerIndex].camera->viewMode == 3) {
-        accumulateVectorInObjectFrame(&scratch->v.x, &gYwingCockpitBlasterOffsets[sideBit].x, (f32 *)p);
+        accumulateVectorInObjectFrame(&scratch->v.x, &gYwingCockpitBlasterOffsets[sideBit].x, p);
     }
     dispatchCueByCategory(0, p->npcSlot, (f32 *)&scratch->v, gYwingShotScale, 1, 12.5f, p->blasterDamageMultiplier);
     *muzzleOut = scratch->v;
@@ -351,7 +351,7 @@ s32 playerYwingUpdate(struct NpcContext *self, u16 msg, u32 *arg) {
         playerYwingInit(state, (s32)*spawnArgs, hasSlot);
         configurePlayerSecondaryWeaponHud(1, 1, 0xFF, 0);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)gYwingCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, gYwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.15f, 0.3f, 3);
@@ -390,7 +390,7 @@ s32 playerYwingUpdate(struct NpcContext *self, u16 msg, u32 *arg) {
         return 1;
     case 4:
         p = &gPlayers[state->playerIndex].inner;
-        releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
+        releaseMeshInstanceId(p->object);
         if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible((struct UnkRenderCtx *)arg[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);
@@ -417,7 +417,7 @@ void playerYwingFireBlaster(s32 *playerIndex, s32 side, EffectCueVec *muzzleOut)
     p = &gPlayers[*playerIndex].inner;
     computeAttachPointTransform((struct MeshInstance *)p->object, (char *)name, sideBit, &scratch.v.x, 0, 0);
     if (gSceneViewSlots[*playerIndex].camera->viewMode == 3) {
-        accumulateVectorInObjectFrame(&scratch.v.x, &gYwingCockpitBlasterOffsets[sideBit].x, (f32 *)p);
+        accumulateVectorInObjectFrame(&scratch.v.x, &gYwingCockpitBlasterOffsets[sideBit].x, p);
     }
     dispatchCueByCategory(0, p->npcSlot, (f32 *)&scratch.v, gYwingShotScale, 1, 12.5f, p->blasterDamageMultiplier);
     *muzzleOut = scratch.v;

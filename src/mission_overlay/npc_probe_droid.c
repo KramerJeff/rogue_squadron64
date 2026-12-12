@@ -88,7 +88,7 @@ void initProbeDroidObject(struct NpcContext *self, void *unused1, struct UnkObje
     probe->timer = 0.0f;
     probe->delay = fabsfAsm(((f32)(rand() & 0x7F) - 64.0f) * 0.03125f) + 1.0f;
     rec = probe->rec;
-    setNpcHealth(probe->obj, (s32 *)(rec + 0x6C), (struct UnkNpcHealthStats *)rec);
+    setNpcHealth(probe->obj, (s32 *)(rec + 0x6C), rec);
     initActorTargeting(probe->obj, *(f32 *)(rec + gMissionDifficulty * 4 + 0xA0), *(f32 *)(rec + gMissionDifficulty * 4 + 0xA4), *(f32 *)(rec + gMissionDifficulty * 4 + 0xA8), *(f32 *)(rec + gMissionDifficulty * 4 + 0xAC));
     setObjectDetailLevel(probe->obj, *(s32 *)(rec + 0x90));
     initActorGun(probe->obj, *(f32 *)(rec + 0xB0), *(f32 *)(rec + 0xB4), *(f32 *)(rec + 0xB8), *(f32 *)(rec + 0xBC), fireProbeDroidShot, 0, 10.0f, 15.0f, *(f32 *)(rec + gMissionDifficulty * 4 + 0xC0));
@@ -385,7 +385,7 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
         sndAddEmitterEx(&probe->audio, (struct SndFVector *)probe, &probe->vel, 15.0f, 0.8f, 0xF, 0x1E, 1, 0x6E, 0);
         probe->audioOn = 1;
         probe->soundTimer = 0.0f;
-        createMeshGlows(&probe->tree, (struct UnkDatMesh **)probe->mesh);
+        createMeshGlows(&probe->tree, probe->mesh);
         return 1;
     case 2:
         if (probe->audioOn == 1) {
@@ -565,7 +565,7 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
     case 5:
         hitMsg = data;
         if (getNpcCurrentHealth(probe->obj) > 0) {
-            extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)hitMsg);
+            extrapolateNpcPositionForCurrentMode(hitMsg);
             sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.6f, 0, 0x2A, 0x7D, 0x50);
             if (dealDamageToNpc(probe->obj, *(u16 *)(hitMsg + 6)) <= 0) {
                 if (*(u8 **)(hitMsg + 8) != NULL) {
@@ -590,7 +590,7 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
                         probe->state = 4;
                         probe->deathKind = rand() & 1;
                         buildRandomCameraFacingOrientation(0, debrisVel, 0.0f, 0, 5, 1);
-                        spawnOrientedNpc(1, (struct UnkVec3 *)probe, (struct UnkVec3 *)debrisVel, 0, 0.1f, 0.5f, 0.1f, 1.0f);
+                        spawnOrientedNpc(1, probe, debrisVel, 0, 0.1f, 0.5f, 0.1f, 1.0f);
                         break;
                     case 1:
                         probe->state = 3;

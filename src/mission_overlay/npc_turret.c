@@ -139,7 +139,7 @@ void npcTurretResetState(NiActor *self) {
     struct NiObj *ctx = self->obj;
     u8 *tmpl;
 
-    if (setNpcHealth(ctx->obj, (s32 *)(ctx->tmpl + 0x6C), (struct UnkNpcHealthStats *)ctx->tmpl) > 0) {
+    if (setNpcHealth(ctx->obj, (s32 *)(ctx->tmpl + 0x6C), ctx->tmpl) > 0) {
         ctx->state = 0;
     } else {
         ctx->state = 3;

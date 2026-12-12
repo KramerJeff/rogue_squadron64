@@ -216,7 +216,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
             orig = hob;
             hob = rs_malloc(orig->size + 4, 16);
             origBase = (u8 *)orig; // after the call: sched1 moves the copy back up into the load delay slot
-            zmemcpy((u8 *)hob, (u8 *)orig, orig->size + 4);
+            zmemcpy(hob, orig, orig->size + 4);
             base = (u8 *)hob; // same, after zmemcpy
         }
         for (i = 0; i < hob->object_count; i++) {
@@ -455,7 +455,7 @@ struct MeshInstance *instantiateHobObjectByName(char *name) {
             src = p0->ents[i].meshdef0_offset;
             *(u32 *)&n0[i].two_floats[0] = *(u32 *)&src->inner.two_floats[0];
             *(u32 *)&n0[i].two_floats[1] = *(u32 *)&src->inner.two_floats[1];
-            zmemcpy((u8 *)n0[i].mtx, (u8 *)src->inner.mtx, 0x30);
+            zmemcpy(n0[i].mtx, src->inner.mtx, 0x30);
             prev = NULL;
             if (*offs != 0) {
                 n0[i].meshdef1_pointer = m;
@@ -516,7 +516,7 @@ struct MeshInstance *instantiateNamedMeshInstance(char *name) {
         src = (struct meshdef1 *)hobObjectListItems[idx].object_entry->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0];
         inst = rs_malloc(((u32 *)src)[-1] + 0x58, 0);
         m = inst->meshdef1;
-        zmemcpy((u8 *)m, (u8 *)src, ((u32 *)src)[-1]);
+        zmemcpy(m, src, ((u32 *)src)[-1]);
         oe = hobObjectListItems[idx].object_entry;
         inst->flags = 0x1001;
         inst->lodDistances = NULL;
@@ -961,7 +961,7 @@ s32 computeAttachPointTransform(struct MeshInstance *inst, char *name, s32 idx, 
                 if (m0->parent == NULL) {
                     if (nodeMtx != NULL) {
                         mtx = (f32 *)nodeMtx;
-                        zmemcpy((u8 *)mtx, (u8 *)m0->mtx, 0x30);
+                        zmemcpy(mtx, m0->mtx, 0x30);
                     } else {
                         mtx = (f32 *)m0->mtx;
                     }
@@ -1033,7 +1033,7 @@ s32 computeNamedAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 id
                 if (m0->parent == NULL) {
                     if (nodeMtx != NULL) {
                         mtx = (f32 *)nodeMtx;
-                        zmemcpy((u8 *)mtx, (u8 *)m0->mtx, 0x30);
+                        zmemcpy(mtx, m0->mtx, 0x30);
                     } else {
                         mtx = (f32 *)m0->mtx;
                     }
@@ -1556,15 +1556,9 @@ u8 readNextAttachPoint(struct UnkNameTreeCursor *cursor) {
     return 0;
 }
 
-struct UnkCleanupMesh {
-    u8 pad0[8];
-    u16 flags;
-    u8 padA;
-    u8 id;
-};
 
 
-void releaseMeshInstanceId(struct UnkCleanupMesh *inst) {
+void releaseMeshInstanceId(struct MeshInstance *inst) {
     if (inst->id != 0 && !(inst->flags & 0x20)) {
         gMeshInstanceIdFreeList[++gMeshInstanceIdFreeTop] = inst->id;
         inst->id = 0;

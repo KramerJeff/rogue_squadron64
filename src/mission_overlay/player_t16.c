@@ -247,7 +247,7 @@ s32 playerT16Update(struct NpcContext *self, u16 msg, f32 *msgData) {
         loadPlayerStartPosition(p, NULL);
         playerT16Init(state, (s32)spawnArgs[0], hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)gT16CraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, gT16CraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.25f, 0.25f, 6);
@@ -286,7 +286,7 @@ s32 playerT16Update(struct NpcContext *self, u16 msg, f32 *msgData) {
         return 1;
     case 4:
         p = &gPlayers[state[0]].inner;
-        releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
+        releaseMeshInstanceId(p->object);
         if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)msgData)->ctx, p->object, p->frame.v.pos, 1.0f);

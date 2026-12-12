@@ -487,7 +487,7 @@ void tickGunFireCycle(struct ActorObject *owner, struct ActorGun *sub, f32 dt, f
     }
 }
 
-void zmemcpy(u8 *, u8 *, u32);
+void zmemcpy(void *, void *, u32);
 
 static inline void *getObjectMeshTransformOrLocalInline(struct ActorObject *obj, u8 *buf) {
     struct NpcContext *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(obj->targeting.targetChain, NULL));
@@ -495,7 +495,7 @@ static inline void *getObjectMeshTransformOrLocalInline(struct ActorObject *obj,
     if (buf == NULL || ctx->mesh == NULL) {
         return ctx->frame;
     }
-    zmemcpy(buf, (u8 *)ctx->frame, 0x30);
+    zmemcpy(buf, ctx->frame, 0x30);
     transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, (f32 *)buf);
     return buf;
 }
@@ -1018,13 +1018,13 @@ void initActorRenderDescriptorWithNpcVelocity(struct ActorObject *src, struct Un
     }
 }
 
-s32 setNpcHealth(struct ActorObject *obj, s32 *healthByDifficulty, struct UnkNpcHealthStats *healthStats) {
-    struct UnkNpcHealthStats *stats = healthStats;
+s32 setNpcHealth(struct ActorObject *obj, s32 *healthByDifficulty, void *tmpl) {
+    struct UnkNpcHealthStats *stats = tmpl;
 
     if (obj->status.b.hasSpawnData == 0) {
         obj->health = (s32)healthByDifficulty;
-        if (healthStats->maxHealth == 0x80000000) {
-            healthStats->maxHealth = healthByDifficulty[gMissionDifficulty];
+        if (stats->maxHealth == 0x80000000) {
+            stats->maxHealth = healthByDifficulty[gMissionDifficulty];
         }
         obj->maxHealth = stats->maxHealth;
     } else {
@@ -1225,7 +1225,7 @@ void initActorTargeting(struct ActorObject *obj, f32 coneDeg, f32 range, f32 alt
     obj->targeting.retargetTimer = retargetDelay;
 }
 
-void zmemcpy(u8 *, u8 *, u32);
+void zmemcpy(void *, void *, u32);
 
 void *getObjectMeshTransformOrLocal(struct ActorObject *obj, u8 *buf) {
     struct NpcContext *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(obj->targeting.targetChain, NULL));
@@ -1233,7 +1233,7 @@ void *getObjectMeshTransformOrLocal(struct ActorObject *obj, u8 *buf) {
     if (buf == NULL || ctx->mesh == NULL) {
         return ctx->frame;
     }
-    zmemcpy(buf, (u8 *)ctx->frame, 0x30);
+    zmemcpy(buf, ctx->frame, 0x30);
     transformMeshPartIntoWorld((struct MeshInstance *)ctx->mesh, (f32 *)buf);
     return buf;
 }
@@ -1413,7 +1413,7 @@ void generatePerpEmitDirectionWithJitter(struct ActorObject *obj, f32 *frame, u8
 u8 checkGunLineOfFireAhead(struct ActorObject *owner, u8 *frame, f32 step, s32 gun, f32 *outDist) {
     f32 m[4][3];
 
-    zmemcpy((u8 *)m, frame, 0x30);
+    zmemcpy(m, frame, 0x30);
     m[0][0] += m[1][0] * step;
     m[0][1] += m[1][1] * step;
     m[0][2] += m[1][2] * step;

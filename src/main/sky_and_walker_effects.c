@@ -490,12 +490,12 @@ void loadSkyHorizonHob(struct SkyState *walker) {
     }
     copy = rs_malloc((u16)offset, 0);
     nquads = 0;
-    zmemcpy(copy, (u8 *)fg->face_offset, (u16)offset);
+    zmemcpy(copy, fg->face_offset, (u16)offset);
     maxX = ((s32 (*)(void))getLevelHorizonBandHeight)(); /* the target uses the result unextended: the original saw an int return */
     /* f now walks the destination faces, and is reused for the source face of each horizon quad */
     f = fg->face_offset;
     for (i = 0; i < 16; i++) {
-        zmemcpy((u8 *)&walker->segments[i], (u8 *)obj->meshdef0->inner.meshdef1_pointer, sizeof(struct meshdef1));
+        zmemcpy(&walker->segments[i], obj->meshdef0->inner.meshdef1_pointer, sizeof(struct meshdef1));
         walker->segments[i].next_meshdef1_pointer = NULL;
         walker->segments[i].prev_meshdef1_pointer = NULL;
         if (i < 8) {
@@ -514,7 +514,7 @@ void loadSkyHorizonHob(struct SkyState *walker) {
             for (j = 0; j < counts[i]; j++) {
                 struct face *src = (struct face *)(copy + bufs[i][j]);
 
-                zmemcpy((u8 *)f, (u8 *)src, FACE_SIZE(src));
+                zmemcpy(f, src, FACE_SIZE(src));
                 f = (struct face *)((u8 *)f + FACE_SIZE(f));
             }
         } else if (gCurrentLevel != 10) {

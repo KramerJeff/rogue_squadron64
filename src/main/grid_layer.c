@@ -194,7 +194,7 @@ void initWaterFromLevelData(struct hmp_context *terrain, s32 tileCount) {
         gWaterBlendBufs[0] = rs_malloc(n * 25, 0);
         gWaterBlendBufs[1] = rs_malloc(n * 25, 0);
     }
-    zmemcpy((u8 *)&gWaterTerrain, (u8 *)terrain, sizeof(struct hmp_context));
+    zmemcpy(&gWaterTerrain, terrain, sizeof(struct hmp_context));
     gWaterTerrain.tile_indices = gWaterTileIndices;
     gWaterTerrain.height = 4;
     gWaterTerrain.width = 4;

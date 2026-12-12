@@ -46,7 +46,7 @@ void initTankDroidObject(struct NpcContext *self, void *unused1, struct UnkObjec
     tmpl = droid->tmpl;
     droid->recoilOffset = 0;
     droid->turnSpeed = *(f32 *)(gMissionDifficulty * 4 + (s32)droid->tmpl + 0xB8);
-    setNpcHealth(droid->obj, (s32 *)(droid->tmpl + 0x6C), (struct UnkNpcHealthStats *)droid->tmpl);
+    setNpcHealth(droid->obj, (s32 *)(droid->tmpl + 0x6C), droid->tmpl);
     tmplByDifficulty = (u8 *)(gMissionDifficulty * 4 + (s32)droid->tmpl);
     initActorTargeting(droid->obj, *(f32 *)(tmplByDifficulty + 0xB0), *(f32 *)(tmplByDifficulty + 0xB4), *(f32 *)(tmplByDifficulty + 0xBC), *(f32 *)(tmplByDifficulty + 0xC0));
     initActorGun(droid->obj, *(f32 *)(tmpl + 0xC4), *(f32 *)(tmpl + 0xC8), *(f32 *)(tmpl + 0xCC), *(f32 *)(tmpl + 0xD0), fireTankDroidWeaponA, 0, 10.0f, 15.0f, 0);
@@ -497,7 +497,7 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
         {
         u8 *hitMsg = data;
         if (getNpcCurrentHealth(*(void **)(droid + 0x38)) > 0) {
-            extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)data);
+            extrapolateNpcPositionForCurrentMode(data);
             sndAddEmitter(0, (struct SndFVector *)droid, (struct SndFVector *)(droid + 0x24), 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
             if (getObjectDetailLevel(*(void **)(droid + 0x38)) == 1 && gCinematicActive == 0) {
                 func_mission_overlay_800EFD6C(0x1F4);

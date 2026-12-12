@@ -415,7 +415,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
     case 5:
         hit = arg;
         if (getNpcCurrentHealth((struct ActorObject *)o->actor) > 0) {
-            extrapolateNpcPositionForCurrentMode((struct UnkMotionNpc *)hit);
+            extrapolateNpcPositionForCurrentMode(hit);
             switch (o->variant) {
             case 1:
                 sndAddEmitter(0, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
@@ -489,7 +489,7 @@ void initPhasedCraftObject(struct NpcContext *self, void *unused1, struct UnkObj
 
     ctx->state = 0;
     ctx->unk50 = ctx->item->unk94;
-    setNpcHealth(ctx->actor, ctx->item->health, (struct UnkNpcHealthStats *)ctx->item);
+    setNpcHealth(ctx->actor, ctx->item->health, ctx->item);
     setObjectDetailLevel(ctx->actor, ctx->item->detailLevel);
 }
 

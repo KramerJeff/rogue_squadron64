@@ -40,7 +40,7 @@ void decodeBackdropTiles(struct UnkFormatMessage *ctx, struct UnkFormatGlyphs *d
 void closeBackdropDecode(struct UnkFormatMessage *ctx, struct UnkFormatGlyphs *dec);
 u8 requestBackdropDecode(struct TextureContext *ctx, char *name);
 s32 pollBackdropDecodeReply(u8 *token);
-void startScreenFade(struct UiLookupTable *uiTable, struct TextOverlayDims *dims, f32 rate);
+void startScreenFade(struct UiLookupTable *uiTable, void *view, f32 rate);
 void attachDropShadow(void *uiTable, struct UnkReticleMesh *ctx, f32 size, u8 layer);
 void updateDropShadow(struct UiLookupTable *ownerTable, struct UiLookupTable *shadowTable, u8 *ctx, f32 offset);
 void createDropShadowSprites(void *uiTable, struct DropShadow *pair, struct ui_element *owner, s32 ownerWidth, s32 ownerHeight, f32 size, u8 layer);

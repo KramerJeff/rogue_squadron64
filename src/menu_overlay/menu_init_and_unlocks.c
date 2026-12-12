@@ -95,7 +95,7 @@ void menuOverlayInit(struct GameSettings *settings, u8 startScreen, s32 screenAr
     gMenuOverlayScreen = startScreen;
     gMenuOverlayActive = 1;
     modeTable = menuScreenBootConfigs; // needed to match: hoisted modeTable gives the t0 table register
-    zmemcpy(gSavedBootConfig, (u8 *)&gBootConfig, 0x50);
+    zmemcpy(gSavedBootConfig, &gBootConfig, 0x50);
     initNewAndPreviousButtonsPressed();
     do {
         sndSilence();
@@ -237,7 +237,7 @@ void menuOverlayInit(struct GameSettings *settings, u8 startScreen, s32 screenAr
         releaseOverlayGapHeap();
     } while ((u32)(gMenuOverlayScreen - 11) >= 2);
     settings->secondaryWeapon = getSecondaryWeaponForLevelAndCraft(settings->currentLevel, settings->vehicleId, 0);
-    zmemcpy((u8 *)&gBootConfig, gSavedBootConfig, 0x50);
+    zmemcpy(&gBootConfig, gSavedBootConfig, 0x50);
     gMenuOverlayActive = 0;
 }
 

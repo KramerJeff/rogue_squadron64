@@ -176,7 +176,7 @@ void initWaterCraftObject(struct CraftOwner *owner) {
     }
     actor->unk9B = 0;
     actor->unkA0 = actor->tmpl->unk90;
-    setNpcHealth(actor->obj, &actor->tmpl->health, (struct UnkNpcHealthStats *)actor->tmpl);
+    setNpcHealth(actor->obj, &actor->tmpl->health, actor->tmpl);
     setObjectDetailLevel(actor->obj, actor->tmpl->detailLevel);
     difficulty = gMissionDifficulty;
     actor->turnSpeed = ((f32 *)(difficulty + (s32 *)actor->tmpl))[0xC0 / 4];
@@ -654,8 +654,8 @@ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
             sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
             break;
         }
-        spawnOrientedNpc(0x8002, (struct UnkVec3 *)&pos, NULL, NULL, effectScale * 0.75f, effectScale * 1.2f, 1.0f, 0.6f);
-        spawnOrientedNpc(0x8001, (struct UnkVec3 *)&pos, NULL, &color, effectScale * 0.5f, effectScale * 0.7f, 1.0f, 0.4f);
+        spawnOrientedNpc(0x8002, &pos, NULL, NULL, effectScale * 0.75f, effectScale * 1.2f, 1.0f, 0.6f);
+        spawnOrientedNpc(0x8001, &pos, NULL, &color, effectScale * 0.5f, effectScale * 0.7f, 1.0f, 0.4f);
         debrisCount = (s16)((s16)rand() % 5) + 10;
         for (i = 0; i < debrisCount; i++) {
             randomDirectionInCone(&debrisPos.x, &debrisVel.x, actor->radius * 0.5f, 0x3C, 0, 0);

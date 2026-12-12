@@ -632,7 +632,7 @@ void copyAccountRecordAndMarkActive(struct account_data *account, u8 accountInde
     }
     slot = &gSaveDataBody.accounts[accountIndex];
     if (account != slot) {
-        zmemcpy((u8 *)slot, (u8 *)account, sizeof(struct account_data));
+        zmemcpy(slot, account, sizeof(struct account_data));
     }
     gSaveDataBody.lastAccountIndex = accountIndex;
     gSaveDataBody.activeAccountsMask |= (1 << accountIndex);

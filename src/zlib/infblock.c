@@ -292,7 +292,7 @@ s32 inflate_blocks_free(inflate_blocks_statef *s, z_stream *z, u32 *c) {
 }
 
 void inflate_set_dictionary(inflate_blocks_statef *s, const u8 *d, u32 n) {
-    zmemcpy((u8 *)s->window, d, n);
+    zmemcpy(s->window, d, n);
     s->read = s->write = s->window + n;
 }
 

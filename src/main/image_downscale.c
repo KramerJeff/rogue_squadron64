@@ -72,7 +72,7 @@ s32 downscaleImageHalfResBoxFilter(HalfImg *img) {
                 h2 = uh >> 17;
                 out = img->data;
                 buf = rs_malloc(w * h * 3, 0);
-                zmemcpy(buf, (u8 *)out, w * h * 3);
+                zmemcpy(buf, out, w * h * 3);
                 xstep = (f32)(w - 2) / (f32)(w2 - 2);
                 ystep = (f32)(h - 2) / (f32)(h2 - 2);
                 idx = 3;

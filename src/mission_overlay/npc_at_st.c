@@ -505,8 +505,8 @@ void npcAtStHandleDestruction(struct AtStActor *ctx) {
     sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
     if (gGameSettings.expansionPakPresent != 0) {
 spawn:
-        spawnOrientedNpc(0x8002, (struct UnkVec3 *)pos.v, NULL, NULL, fxScale * 0.75f, fxScale * 1.2f, 1.0f, 0.6f);
-        spawnOrientedNpc(0x8001, (struct UnkVec3 *)pos.v, NULL, &color, fxScale * 0.75f, fxScale * 0.9f, 1.0f, 0.4f);
+        spawnOrientedNpc(0x8002, pos.v, NULL, NULL, fxScale * 0.75f, fxScale * 1.2f, 1.0f, 0.6f);
+        spawnOrientedNpc(0x8001, pos.v, NULL, &color, fxScale * 0.75f, fxScale * 0.9f, 1.0f, 0.4f);
     } else {
         /* gCurrentLevel is an enum (unsigned here); the target compares signed (slti). */
         switch ((s32)gCurrentLevel) {
@@ -623,7 +623,7 @@ struct AtStSetMsg {
 
 extern f32 gAtStLodDistances[];
 void rs_free(void *);
-void zmemcpy(u8 *, u8 *, u32);
+void zmemcpy(void *, void *, u32);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 void initAtStObject(struct AtStOwner *owner);
@@ -911,7 +911,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 m = ctx->head->mtx;
                 buildRotationMatrixX(rot, -ctx->headPitch);
                 rotateMat34Y(rot, ctx->headYaw);
-                zmemcpy((u8 *)tmp, (u8 *)m, 0x30);
+                zmemcpy(tmp, m, 0x30);
                 mat3x4Multiply(tmp, rot, m);
                 mat = ctx->chinPart;
                 m = ctx->chin->mtx;
@@ -1470,8 +1470,8 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
     switch (msg) {
     case 1:
         pl->savedCameraDefs = rs_malloc(0x168, 0);
-        zmemcpy((u8 *)pl->savedCameraDefs, (u8 *)gXWingCameraDefs, 0x168);
-        zmemcpy((u8 *)gXWingCameraDefs, (u8 *)gAtStCameraDefs, 0x168);
+        zmemcpy(pl->savedCameraDefs, gXWingCameraDefs, 0x168);
+        zmemcpy(gXWingCameraDefs, gAtStCameraDefs, 0x168);
         pl->savedLookAround = gControllerBindings[0].asStruct.look_around;
         gControllerBindings[0].asStruct.look_around = 0;
         pl->savedSettingsBit80 = (gGameSettings.unlockAndSettingsFlags[0] & 0x80) >> 7;
@@ -1538,7 +1538,7 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         resetTargetingHudStates();
         break;
     case 2:
-        zmemcpy((u8 *)gXWingCameraDefs, (u8 *)pl->savedCameraDefs, 0x168);
+        zmemcpy(gXWingCameraDefs, pl->savedCameraDefs, 0x168);
         rs_free(pl->savedCameraDefs);
         gControllerBindings[0].asStruct.look_around = pl->savedLookAround;
         if (pl->savedSettingsBit80 != 0) {
@@ -1630,7 +1630,7 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
             m = pl->head->mtx;
             buildRotationMatrixX(rot, -pl->headPitch);
             rotateMat34Y(rot, pl->headYaw);
-            zmemcpy((u8 *)tmp, (u8 *)m, 0x30);
+            zmemcpy(tmp, m, 0x30);
             mat3x4Multiply(tmp, rot, m);
             mat = pl->chinPart;
             m = pl->chin->mtx;
@@ -1656,7 +1656,7 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
         pos = ps->frame.m;
         buildMat34FromFrame(ps->object->meshdef0[0].mtx, pos, 0.2f);
         buildMat34FromFrame((f32 (*)[3])gPlayerCraftMatrices, pos, 1.0f);
-        releaseMeshInstanceId((struct UnkCleanupMesh *)ps->object);
+        releaseMeshInstanceId(ps->object);
         if (!(ps->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[ps->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible(((struct NpcRenderMsg *)args)->ctx, ps->object, pos[0], 1.0f);
@@ -1682,7 +1682,7 @@ void initAtStObject(struct AtStOwner *owner) {
 
     actor->recoilT = 1.0f;
     actor->recoil = 0;
-    if (setNpcHealth(actor->obj, &tmpl->health, (struct UnkNpcHealthStats *)tmpl) > 0) {
+    if (setNpcHealth(actor->obj, &tmpl->health, tmpl) > 0) {
         actor->state = 0;
         actor->unk7C = 0;
         i = gMissionDifficulty;

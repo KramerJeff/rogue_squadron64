@@ -540,7 +540,7 @@ s32 playerAwingUpdate(struct NpcContext *self, u16 msg, u32 *arg) {
         loadPlayerStartPosition(p, NULL);
         playerAwingInit(state, (s32)*spawnArgs, hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot((u8 *)p, 0, (struct CraftAnimList *)gAwingCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, gAwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.125f, 0.125f, 0);
@@ -579,7 +579,7 @@ s32 playerAwingUpdate(struct NpcContext *self, u16 msg, u32 *arg) {
         return 1;
     case 4:
         p = &gPlayers[*state].inner;
-        releaseMeshInstanceId((struct UnkCleanupMesh *)p->object);
+        releaseMeshInstanceId(p->object);
         if (!(p->stateFlags.flags & 0x100)) {
             if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {
                 submitMeshInstanceIfVisible((struct UnkRenderCtx *)arg[0], (struct MeshInstance *)p->object, p->frame.v.pos, 1.0f);

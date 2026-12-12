@@ -750,7 +750,7 @@ s32 runHangarSelectionFrame(u8 level) {
         if (gHangarVoiceLine != NULL) {
             requestVoiceLineFadeOut(gHangarVoiceLine);
         }
-        startScreenFade(gHangarUiElementTable, (struct TextOverlayDims *)&gHangarView, 24.0f);
+        startScreenFade(gHangarUiElementTable, &gHangarView, 24.0f);
     }
     if (stepScreenFade(gHangarUiElementTable, &gHangarView, gHangarDeltaTime)) {
         return gHangarSelectionResult;
@@ -1219,7 +1219,7 @@ void updateHangarBayScene(u8 level) {
             launch:
                 if (!isScreenFadeActive()) {
                     gHangarSelectionResult = hangarMap1ToCraftIdMap[gHangarCurrentBayCraft];
-                    startScreenFade(gHangarUiElementTable, (struct TextOverlayDims *)&gHangarView, 24.0f);
+                    startScreenFade(gHangarUiElementTable, &gHangarView, 24.0f);
                     sndSeqVolume(0, 0x15E, gHangarLaunchSongHandle, 1);
                     sndVolume(0, 0x15E, 0xFE);
                     hangarCameraState = 8;
@@ -1316,7 +1316,7 @@ void updateHangarBayScene(u8 level) {
             }
             if ((gHangarLaunchProgress > 0.95f) && !isScreenFadeActive()) {
                 gHangarSelectionResult = hangarMap1ToCraftIdMap[gHangarCurrentBayCraft];
-                startScreenFade(gHangarUiElementTable, (struct TextOverlayDims *)&gHangarView, 24.0f);
+                startScreenFade(gHangarUiElementTable, &gHangarView, 24.0f);
                 sndSeqVolume(0, 0x190, gHangarLaunchSongHandle, 1);
                 sndVolume(0, 0x190, 0xFE);
             }
@@ -1594,7 +1594,7 @@ struct ShadowHob {
     struct ShadowFace faces[4];
 };
 
-void zmemcpy(u8 *, u8 *, u32);
+void zmemcpy(void *, void *, u32);
 extern u8 hangarShipShadowFaces[];
 
 void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color) {

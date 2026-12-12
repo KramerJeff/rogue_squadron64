@@ -400,15 +400,17 @@ These do not affect the SN compiler that builds the ROM.
     effects, `unidentified_0E4C70` and six player crafts. Private mesh views became `struct MeshInstance`: the
     matrix at 0x28 is `meshdef0[0].mtx`, 0x1C is `meshdef0[0].meshdef1_pointer`, 0x58 is `meshdef1`, 0x64 is
     `meshdef1[0].flags`. Pointer-type warnings 240 -> 108; 564 warnings in all.
-  - **Left, header changes the workers proposed** (each removes casts they added): `updatePlayerHudFrame`'s second
-    parameter is the render message (a `void *` with a local scores 93, so it needs another form);
-    `accumulateVectorInObjectFrame`'s frame is a `struct inner_player_struct *`; `releaseMeshInstanceId` takes a
-    `struct MeshInstance *`; `allocateCraftAnimationStateForSlot` wants `struct inner_player_struct *` and a defined
-    `struct CraftAnimList`; `zmemcpy` wants `void *`; `requestVoiceLineFadeOut` takes the voice-line sequence;
-    `startScreenFade` takes a camera setup; `createMeshGlows`/`queueMeshGlowsForDraw` take a `struct MeshInstance *`;
-    `spawnOrientedNpc` takes an `f32 *` position; `meshdef1.vertex_pointers` holds `Vec3f *` in the bridge hob.
-    Also `resolveNpcAttachmentPos`'s second parameter is a position, not a `Mat4x3`, and `ActorObject.health` holds
-    either a value or an `s32 *` table by `status.b.hasSpawnData`.
+  - **Header fixes** (2026-12-12): `zmemcpy` (and its eight local prototypes) takes `void *`;
+    `releaseMeshInstanceId` and `createMeshGlows` take `struct MeshInstance *`; `requestVoiceLineFadeOut` takes
+    `struct VoiceLineSequence *`; `startScreenFade`, `accumulateVectorInObjectFrame`,
+    `allocateCraftAnimationStateForSlot`, `setNpcHealth` (template), `extrapolateNpcPositionForCurrentMode` and the
+    `spawnOrientedNpc`/`spawnOrientedEffectIfBudgetOkAlt` positions take `void *` with a typed local, because callers
+    pass several layouts of the same thing. 177 casts at callers went. Pointer-type warnings 108 -> 89; 545 in all.
+    Removing a cast in front of pointer arithmetic (`(u8 *)p + n`) changes the scaling: the cast stays there.
+  - **Left:** `updatePlayerHudFrame` (a `void *` message with a local scores 93) and `queueMeshGlowsForDraw`
+    (`struct MeshInstance *` scores 17-34) keep their types and the casts at callers; `meshdef1.vertex_pointers` holds
+    `Vec3f *` in the bridge hob; `resolveNpcAttachmentPos`'s second parameter is a position, not a `Mat4x3`;
+    `ActorObject.health` holds either a value or an `s32 *` table by `status.b.hasSpawnData`.
 - **Before tranche 3** (2026-12-07, after the B11 fixes: 1,873 in all, 1,044 `-Wincompatible-pointer-types`, 378
   `-Wpointer-sign`). `-Wincompatible-pointer-types` is mostly struct views of one object passed between
   files, and most of it goes away as structs get real names (the naming plan in the roadmap). `findAssetAcrossSegments`

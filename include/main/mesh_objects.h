@@ -39,7 +39,7 @@ struct MeshInstance *instantiateNamedMeshInstance(char *);
 struct UnkMeshTree;
 void setMeshInstanceFlags(struct MeshInstance *, struct meshdef1 *, u32, u32);
 struct UnkCleanupMesh;
-void releaseMeshInstanceId(struct UnkCleanupMesh *);
+void releaseMeshInstanceId(struct MeshInstance *);
 s32  isMeshSphereVisible(void *, s32, void *, f32);
 struct UnkNameTreeOwner;
 s32  findAttachPointByName(struct UnkNameTreeOwner *, u8 *, s32 *);

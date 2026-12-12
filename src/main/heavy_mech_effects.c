@@ -81,7 +81,7 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
         parent = node->parent;
         tmpMtx = u.tmp;
         if (parent == NULL) {
-            zmemcpy(restMtx, (u8 *)node->m, 0x30);
+            zmemcpy(restMtx, node->m, 0x30);
         } else {
             src = node->m;
             node = parent;
@@ -285,7 +285,7 @@ void concatChildTransformAlongChain(struct UnkChainNode *node, f32 *out) {
     f32 *prev;
 
     if (node->next == NULL) {
-        zmemcpy((u8 *)out, (u8 *)node->mtx, 0x30);
+        zmemcpy(out, node->mtx, 0x30);
         return;
     }
     src = node->mtx;

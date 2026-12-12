@@ -302,7 +302,7 @@ static inline s32 findTrailPuffTargets(GuidedEffect *obj, u16 *hits, TrailTarget
             aim->ids[n] = aim->ids[i];
         }
     }
-    zmemcpy((u8 *)hits, (u8 *)query->aim.ids, 0xE);
+    zmemcpy(hits, query->aim.ids, 0xE);
     return n;
 }
 

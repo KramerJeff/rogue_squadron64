@@ -129,7 +129,7 @@ s32 particleEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgData)
     case 1:
         s = rs_malloc(0x164, 0);
         self->ctx = s;
-        zmemcpy((u8 *)s, msgData, 0x80);
+        zmemcpy(s, msgData, 0x80);
         s->particleHead = 0xFFFF;
         s->followRef = 0xFFFF;
         s->spawnAccum.bits = 0;

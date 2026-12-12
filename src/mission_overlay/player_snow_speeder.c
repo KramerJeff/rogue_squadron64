@@ -378,7 +378,7 @@ void playerSnowSpeederFireBlasters(void *argv, struct inner_player_struct *p, f3
 
     if (gSceneViewSlots[p->playerIndex].camera->viewMode == 3) {
         computeAttachPointTransform((void *)p->object, "ab", 0, muzzle.r0.v, (void *)&attachScratch, 0);
-        accumulateVectorInObjectFrame(muzzle.r0.v, gSnowSpeederCockpitBlasterOffsets, (f32 *)p);
+        accumulateVectorInObjectFrame(muzzle.r0.v, gSnowSpeederCockpitBlasterOffsets, p);
         muzzlePos = muzzle.r0.v;
         if (state->lockTarget != 0xFFFF) {
             turnShotTowardLockTarget(state, muzzlePos);
@@ -386,7 +386,7 @@ void playerSnowSpeederFireBlasters(void *argv, struct inner_player_struct *p, f3
         dispatchCueByCategory(0, p->npcSlot, muzzlePos, gSnowSpeederShotScale, 1, 12.5f, p->blasterDamageMultiplier);
         soundPos = muzzle.r0;
         computeAttachPointTransform((void *)p->object, "ab", 1, muzzlePos, (void *)&attachScratch, 1);
-        accumulateVectorInObjectFrame(muzzlePos, gSnowSpeederCockpitBlasterOffsets + 3, (f32 *)p);
+        accumulateVectorInObjectFrame(muzzlePos, gSnowSpeederCockpitBlasterOffsets + 3, p);
         if (state->lockTarget != 0xFFFF) {
             turnShotTowardLockTarget(state, muzzlePos);
         }
@@ -623,7 +623,7 @@ s32 playerSnowSpeederUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
         playerSnowSpeederInit(state, (s32)spawnArgs[0], hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
         loadTowCableSegments();
-        allocateCraftAnimationStateForSlot((u8 *)p, 0, (void *)gSnowSpeederCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, (void *)gSnowSpeederCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.125f, 0.125f, 4);

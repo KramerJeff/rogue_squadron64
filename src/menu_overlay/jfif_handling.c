@@ -270,7 +270,7 @@ out:
 }
 
 s32 resetJfifDecodeState(JfifState *s, void *params) {
-    zmemcpy((u8 *)s, (u8 *)params, 0x30);
+    zmemcpy(s, params, 0x30);
     if ((s->flags & 1) && (s->adjust[0] < -256 || s->adjust[0] > 256)) {
         return 0x12;
     }
@@ -1333,9 +1333,9 @@ void prepare_range_limit_table(JfifState *s) {
     for (i = 0x80; i < 0x200; i++) {
         t[i] = 0xFF;
     }
-    zmemcpy((u8 *)(t + 0x380), (u8 *)s->rangeLimit, 0x80);
+    zmemcpy((t + 0x380), s->rangeLimit, 0x80);
     s->rangeLimit5 = rs_malloc(size, s->allocFlags);
-    zmemcpy((u8 *)s->rangeLimit5, (u8 *)buf, size);
+    zmemcpy(s->rangeLimit5, buf, size);
     for (i = 0; i < size; i++) {
         s->rangeLimit5[i] >>= 3;
     }

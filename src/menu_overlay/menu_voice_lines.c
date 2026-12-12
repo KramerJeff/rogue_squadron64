@@ -91,8 +91,8 @@ struct VoiceLineSequence *mallocVoiceLineStruct(u16 *clips, f32 gapTime, u8 volu
     return line;
 }
 
-void requestVoiceLineFadeOut(u8 *line) {
-    line[0x1E] = 1; // fadeOutRequested
+void requestVoiceLineFadeOut(struct VoiceLineSequence *line) {
+    line->fadeOutRequested = 1;
 }
 
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/menu_voice_lines", fake_func_800CC038);

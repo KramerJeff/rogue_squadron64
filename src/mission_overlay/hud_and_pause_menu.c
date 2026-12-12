@@ -1629,7 +1629,7 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
         frame[0][1] += frame[1][1];
         frame[0][2] += frame[1][2];
         buildMat34FromFrame(s->mini_meshdef0.mtx, frame, 1.0f);
-        zmemcpy((u8 *)s->mini_meshdef0.mtx, (u8 *)gSceneViewSlots[0].camera->mtx.m, 0x30);
+        zmemcpy(s->mini_meshdef0.mtx, gSceneViewSlots[0].camera->mtx.m, 0x30);
         translateMat34(s->mini_meshdef0.mtx, s->mini_meshdef0.mtx[0][2], s->mini_meshdef0.mtx[1][2],
                       s->mini_meshdef0.mtx[2][2]);
         f1 = 2.0f * s->dimFade;

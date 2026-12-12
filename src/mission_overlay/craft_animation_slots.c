@@ -276,7 +276,8 @@ static __inline__ void resetCraftAnimationSlotInline(u8 index) {
     gPlayerEngineGlow.glowScale = 1.0f;
 }
 
-void allocateCraftAnimationStateForSlot(u8 *craft, u8 slot, CraftAnimList *list) {
+void allocateCraftAnimationStateForSlot(void *craft, u8 slot, void *attachList) {
+    CraftAnimList *list = attachList;
     u8 i;
     u8 j;
 

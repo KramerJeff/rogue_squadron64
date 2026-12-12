@@ -388,7 +388,8 @@ void getCockpitClipPlanes(f32 *nearPlane, f32 *farPlane) {
     *farPlane = gCockpitFarPlane;
 }
 
-void accumulateVectorInObjectFrame(f32 *out, f32 *local, f32 *frame) {
+void accumulateVectorInObjectFrame(f32 *out, f32 *local, void *object) {
+    f32 *frame = object;
     Vec3f side;
 
     vec3Cross(side, frame + 7, frame + 4);

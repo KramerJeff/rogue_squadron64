@@ -151,7 +151,7 @@ void initActorFromSpawnTemplate(struct UnkSpawnOwner *owner) {
     struct UnkSpawnTemplate *tmpl;
     s32 difficulty;
 
-    health = setNpcHealth(actor->obj, &actor->tmpl->health, (struct UnkNpcHealthStats *)actor->tmpl);
+    health = setNpcHealth(actor->obj, &actor->tmpl->health, actor->tmpl);
     setObjectDetailLevel(actor->obj, actor->tmpl->detailLevel);
     if (health > 0) {
         tmpl = actor->tmpl;
@@ -622,9 +622,9 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
         if (gGameSettings.expansionPakPresent != 0) {
             debrisCount = 80;
         spawn:
-            spawnOrientedNpc(0x8002, (struct UnkVec3 *)&center, NULL, NULL, size * 2.2f, size * 3.5f, 1.0f, 1.0f);
-            spawnOrientedNpc(0x8003, (struct UnkVec3 *)&center, NULL, NULL, size + size, size * 3.3f, 1.0f, 0.9f);
-            spawnOrientedNpc(1, (struct UnkVec3 *)&center, NULL, &color, size, size * 4.9f, 1.5f, 2.0f);
+            spawnOrientedNpc(0x8002, &center, NULL, NULL, size * 2.2f, size * 3.5f, 1.0f, 1.0f);
+            spawnOrientedNpc(0x8003, &center, NULL, NULL, size + size, size * 3.3f, 1.0f, 0.9f);
+            spawnOrientedNpc(1, &center, NULL, &color, size, size * 4.9f, 1.5f, 2.0f);
         } else {
             switch ((s32)gCurrentLevel) {
             case 3:
@@ -662,7 +662,7 @@ void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
         i = 0;
         center.y -= 0.5f;
         spawnExplosionSprite(&center, size * 3.0f);
-        spawnOrientedNpc(2, (struct UnkVec3 *)&center, NULL, NULL, size * 0.4f, size * 0.7f, 1.0f, 1.0f);
+        spawnOrientedNpc(2, &center, NULL, NULL, size * 0.4f, size * 0.7f, 1.0f, 1.0f);
         spawnDestructionEffectBurst((f32 *)&tex, 0xFFFF, 2.0f, size, 0.8f, 0.6f);
         for (; i < 12; i++) {
             randomDirectionInCone(AAV(debrisPos), AAV(debrisVel), actor->radius * 0.125f, 0xA0, 0, 0);
@@ -865,7 +865,7 @@ extern u8 atAtStepSoundKinds[];
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void rs_free(void *);
-void zmemcpy(u8 *, u8 *, u32);
+void zmemcpy(void *, void *, u32);
 void setRandomPartLaunch(f32 *);
 
 /* Footstep sounds of the walk cycle (the same code as playAtStFootstepSounds in npc_at_st.c). */
@@ -1256,7 +1256,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 rotateMat34X(m, ctx->headPitch * 0.5f);
                 translateMat34(m, mat->pivotX, mat->pivotY, mat->pivotZ);
                 buildRotationMatrixY(rot, ctx->headYaw * 0.25f);
-                zmemcpy((u8 *)tmp, (u8 *)m, 0x30);
+                zmemcpy(tmp, m, 0x30);
                 mat3x4Multiply(tmp, rot, m);
                 mat = ctx->headPart;
                 m = ctx->headNode->mtx;

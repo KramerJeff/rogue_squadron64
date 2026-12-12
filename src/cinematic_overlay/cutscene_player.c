@@ -1324,13 +1324,13 @@ u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 time, u8 cue
                         spawnRandomParticleWithParent(CUE_ENTRY(e)->pos, 0xFFFF, f, 0);
                         break;
                     case 2:
-                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->pos, (struct UnkVec3 *)&up, &col,
+                        spawnOrientedNpc(0, CUE_ENTRY(e)->pos, &up, &col,
                                          0.5f, f, 1.5f, 0.7f);
                         f *= 0.9f;
-                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->pos, (struct UnkVec3 *)&up, &col,
+                        spawnOrientedNpc(0, CUE_ENTRY(e)->pos, &up, &col,
                                          0.5f, f, 1.5f, 1.4f);
                         f *= 0.9f;
-                        spawnOrientedNpc(0, (struct UnkVec3 *)CUE_ENTRY(e)->pos, (struct UnkVec3 *)&up, &col,
+                        spawnOrientedNpc(0, CUE_ENTRY(e)->pos, &up, &col,
                                          0.5f, f, 1.5f, 2.1f);
                         break;
                     case 3:
@@ -1685,7 +1685,7 @@ void initCutsceneVideo(struct CinematicViewSetup *view, u8 level, u8 type) {
     u32 height;
     u8 *table;
 
-    zmemcpy(gCutsceneSavedBootConfig, (u8 *)&gBootConfig, 0x50);
+    zmemcpy(gCutsceneSavedBootConfig, &gBootConfig, 0x50);
     gCutsceneViewWidth = 0x280;
     gCutsceneViewHeight = 0xAA;
     gCutsceneLetterboxHeight = 0x23;
@@ -2219,10 +2219,10 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             if (ctx != NULL) {
                 p.pos = *(struct CinematicVec3 *)ctx->frame;
                 p.pos.y -= 3.0f;
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
-                spawnOrientedNpc(2, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 12.0f, 0.75f,
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
+                spawnOrientedNpc(2, &p.pos, &p.dir, &col, 0.5f, 12.0f, 0.75f,
                                  0.25f);
                 slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&p);
             }
@@ -2232,9 +2232,9 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
                 p.pos = *(struct CinematicVec3 *)ctx->frame;
                 p.name = "cb_trns8";
                 p.pos.y -= 6.0f;
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
                 for (i = 0; i < 12; i++) {
                     randomDirectionInCone(v30, v40, 1.5f, 120, 0, 0);
                     v30[0] = p.pos.x + v30[0];
@@ -2253,10 +2253,10 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             if (ctx != NULL) {
                 p.pos = *(struct CinematicVec3 *)ctx->frame;
                 p.pos.y -= 7.0f;
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
-                spawnOrientedNpc(0, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
-                spawnOrientedNpc(2, (struct UnkVec3 *)&p.pos, (struct UnkVec3 *)&p.dir, &col, 0.5f, 8.0f, 0.75f,
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 15.0f, 1.5f, 0.7f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
+                spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
+                spawnOrientedNpc(2, &p.pos, &p.dir, &col, 0.5f, 8.0f, 0.75f,
                                  0.35f);
                 slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&p);
                 v40[0] = 0.0f;
@@ -2311,9 +2311,9 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
                     spawnDebris1Npc(&pos, v40, a5, b5, ((rand() & 0x7F) - 64.0f) / 320.0f + 0.6f);
                 }
             }
-            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.7f, 0.7f * 1.2f, 1.0f, 0.55f);
-            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 1.05f * 1.2f, 1.0f, 0.5f);
-            spawnOrientedNpc(2, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.3f, 1.4f * 1.2f, 1.0f, 0.45f);
+            spawnOrientedNpc(2, &pos, v40, &col, 0.7f, 0.7f * 1.2f, 1.0f, 0.55f);
+            spawnOrientedNpc(2, &pos, v40, &col, 0.5f, 1.05f * 1.2f, 1.0f, 0.5f);
+            spawnOrientedNpc(2, &pos, v40, &col, 0.3f, 1.4f * 1.2f, 1.0f, 0.45f);
             s.type = 2;
             *(struct CinematicVec3 *)s.pos = pos;
             s.timeLeft = 3.0f;
@@ -2356,10 +2356,10 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             v40[1] = 0.1f;
             v40[2] = 0.1f;
             normalize_vector(v40);
-            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 22.0f, 1.5f, 1.2f);
-            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 21.0f, 1.5f, 2.4f);
-            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 20.0f, 1.5f, 3.6f);
-            spawnOrientedNpc(0, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 19.0f, 1.5f, 4.8f);
+            spawnOrientedNpc(0, &pos, v40, &col, 0.5f, 22.0f, 1.5f, 1.2f);
+            spawnOrientedNpc(0, &pos, v40, &col, 0.5f, 21.0f, 1.5f, 2.4f);
+            spawnOrientedNpc(0, &pos, v40, &col, 0.5f, 20.0f, 1.5f, 3.6f);
+            spawnOrientedNpc(0, &pos, v40, &col, 0.5f, 19.0f, 1.5f, 4.8f);
             break;
         case 7:
             pos.x = DEBRIS_SPOS().x - 1.25f;
@@ -2375,8 +2375,8 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             v40[0] = 1.0f;
             v40[1] = 0.1f;
             v40[2] = 0.1f;
-            spawnOrientedNpc(1, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 6.0f, 6.5f, 1.5f);
-            spawnOrientedNpc(1, (struct UnkVec3 *)&pos, (struct UnkVec3 *)v40, &col, 0.5f, 5.0f, 5.0f, 1.0f);
+            spawnOrientedNpc(1, &pos, v40, &col, 0.5f, 6.0f, 6.5f, 1.5f);
+            spawnOrientedNpc(1, &pos, v40, &col, 0.5f, 5.0f, 5.0f, 1.0f);
             break;
         case 8:
             s.timer = 0;
@@ -2416,7 +2416,7 @@ static inline void insertCutsceneSlotInline(struct CutsceneEffectSlot *slot) {
 
     for (i = 0; i < 0x40; i++) {
         if (gCutsceneEffectSlots[i].type == 0) {
-            zmemcpy((u8 *)&gCutsceneEffectSlots[i], (u8 *)slot, sizeof(struct CutsceneEffectSlot));
+            zmemcpy(&gCutsceneEffectSlots[i], slot, sizeof(struct CutsceneEffectSlot));
             break;
         }
     }
@@ -2481,7 +2481,7 @@ void tickCutsceneEffectSlots(struct CutsceneSceneNode **head, f32 dt) {
                     dir[0] = 0.0f;
                     dir[1] = 1.0f;
                     dir[2] = 0.0f;
-                    spawnOrientedNpc(2, (struct UnkVec3 *)pos, (struct UnkVec3 *)dir, &col, 0.5f, 3.0f, 1.0f, 0.35f);
+                    spawnOrientedNpc(2, pos, dir, &col, 0.5f, 3.0f, 1.0f, 0.35f);
                     for (j = 0; j < 8; j++) {
                         spawn[0] = pos[0] + RAND_SPREAD() / 42.666668f;
                         spawn[1] = pos[1];
@@ -3415,9 +3415,9 @@ void cuts_0058_bubble_sort(struct cuts_file_constant *cutscene) {
                 a = &cutscene->events[i];
                 b = &cutscene->events[j];
                 if (a->frame > b->frame) {
-                    zmemcpy((u8 *)&temp, (u8 *)a, sizeof(struct CutsceneEvent));
-                    zmemcpy((u8 *)a, (u8 *)b, sizeof(struct CutsceneEvent));
-                    zmemcpy((u8 *)b, (u8 *)&temp, sizeof(struct CutsceneEvent));
+                    zmemcpy(&temp, a, sizeof(struct CutsceneEvent));
+                    zmemcpy(a, b, sizeof(struct CutsceneEvent));
+                    zmemcpy(b, &temp, sizeof(struct CutsceneEvent));
                 }
             }
         }
@@ -3433,7 +3433,7 @@ extern s32 gDataManifestSlot;
 void freeCutsceneResources(void) {
     freeTxtFile();
     freeManifestSegmentAssets(gDataManifestSlot);
-    zmemcpy((u8 *)&gBootConfig, gCutsceneSavedBootConfig, 0x50);
+    zmemcpy(&gBootConfig, gCutsceneSavedBootConfig, 0x50);
 }
 
 void applyInitialWingAngles(void);
@@ -3567,7 +3567,7 @@ void insertCutsceneEffectSlot(struct CutsceneEffectSlot *slot) {
 
     for (i = 0; i < 0x40; i++) {
         if (gCutsceneEffectSlots[i].type == 0) {
-            zmemcpy((u8 *)&gCutsceneEffectSlots[i], (u8 *)slot, sizeof(struct CutsceneEffectSlot));
+            zmemcpy(&gCutsceneEffectSlots[i], slot, sizeof(struct CutsceneEffectSlot));
             break;
         }
     }

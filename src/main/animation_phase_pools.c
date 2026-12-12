@@ -102,7 +102,7 @@ u16 loadAnimatedTextureFrames(char *name, char *assetName) {
     }
     e->frames = rs_malloc(e->frameCount * desc.size + 0x14, 0);
     p = file;
-    zmemcpy((u8 *)e->frames, (u8 *)&desc, 0x14);
+    zmemcpy(e->frames, &desc, 0x14);
     for (i = 0; i < e->frameCount; i++) {
         full_header_image_offset_convert((struct texture_entry *)(p + 4), (u32)(p + 4));
         pal = *(u8 **)(p + 0x24);
