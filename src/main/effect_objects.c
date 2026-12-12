@@ -5,6 +5,7 @@
 // updateCamerasAndViewMatrices), handleCameraViewButtons (view buttons),
 // renderSceneViewSlots (renders each view slot), plus the special cameras' spawn functions.
 #include "common.h"
+#include "main/npc_cues_emitters.h"
 #include "player.h"
 #include "levels.h"
 #include "controller_settings.h"
@@ -20,7 +21,10 @@
 #include "mission_overlay/vector_angle_helpers.h"
 #include "main/audio_listener_snd_load.h"
 #include "main/level_config.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "PR/ultratypes.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "main/dat_file_loading.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/craft_animation_slots.h"
@@ -136,7 +140,6 @@ struct UnkStickXY {
 extern struct UnkStickXY D_8010BDD8[];
 extern u16 D_8010BE1E;
 extern u16 D_8010BE38;
-extern u16 gNpcCategoryHeadCollidables;
 extern u32 D_8010C9E0;
 
 extern s32 gUseActiveViewSlot;
@@ -152,8 +155,7 @@ extern u8 D_main_bss_80138058[];
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-extern struct SceneEffectSlot gNpcTrackCameras[];
-extern struct {
+struct {
     u8 pad00[0x24];
     struct Vec3fCopy pos;
 } gNpcTrackCameraEyeMtx;
@@ -588,7 +590,7 @@ void updateCameraLineOfSight(struct CameraObject *obj, f32 dt) {
                 obj->occludedTime = 0.0f;
             }
         } else {
-            found = findNpcSegmentHitInline(obj->playerIndex, gNpcCategoryHeadCollidables, p, q, hit);
+            found = findNpcSegmentHitInline(obj->playerIndex, gNpcCategoryHeads[0xE], p, q, hit);
             if (found != 0xFFFF) {
                 obj->occludedTime = obj->occludedTime + dt;
                 if (obj->occludedTime > 0.5f) {
@@ -1364,7 +1366,6 @@ void initSceneViewSlots(void) {
 extern s32 D_8010CA1C;
 extern s32 D_8010BEA8[][16];
 // Slot 1 of gPlayerViewCameras under its own symbol.
-extern struct CameraObject gPlayerCloseViewCameras[][6];
 s32 countTrailingZeros16(u16);
 // &gPlayers[i].inner.craftMatrix as an integer address (matching trick for handleCameraViewButtons): loop.c then
 // makes it a giv from a hoisted gPlayers+4+592, as in the target.
@@ -1469,7 +1470,7 @@ void handleCameraViewButtons(void) {
             pl->viewIndex = 0;
             D_8010CA1C &= ~0x100;
         } else if (buttons & D_8010BE18[i].asStruct.close_view) {
-            obj = &gPlayerCloseViewCameras[i][0];
+            obj = &gPlayerViewCameras[i][1];
             startSceneNodeTransitionInline(i, cur, obj, mtx, 0.75f, 0.0f);
             pl->viewIndex = 1;
             D_8010CA1C &= ~0x100;
@@ -1727,7 +1728,7 @@ void setupPlayerViewCameras(struct UnkEffectPieceDef *def, s32 idx, void *unused
 }
 
 void startCrashOrbitCamera(struct inner_player_struct *player) {
-    struct CameraObject *obj = &gCrashCameras[player->playerIndex].obj;
+    struct CameraObject *obj = &gPlayerAuxCameras[player->playerIndex][1];
     struct PlayerMtx *mtx = &gPlayerCraftMatrices[player->playerIndex].mtx;
     f32 v[3];
     f32 f;
@@ -1845,7 +1846,7 @@ void startCrashCameraRandomView(struct inner_player_struct *player) {
     if (gSceneViewSlots[player->playerIndex].camera->viewMode == 3 && (rand() & 3)) {
         return;
     }
-    obj = &gCrashCameras[player->playerIndex].obj;
+    obj = &gPlayerAuxCameras[player->playerIndex][1];
     mtx = &gPlayerCraftMatrices[player->playerIndex].mtx;
     obj->motionMode = 0;
     obj->viewMode = 0;
@@ -2038,7 +2039,7 @@ void updateNpcTrackCameraEye(s32 idx, f32 unused UNUSED) {
     struct CameraObject *obj;
 
     if (gCableCamActive == 0) {
-        obj = &gNpcTrackCameras[idx].obj;
+        obj = &gPlayerAuxCameras[idx][3];
         if (obj->flags & 1) {
             *(struct PlayerMtx *)obj->anchorMtx = gPlayerCraftMatrices[idx].mtx;
             p[0] = 0;
@@ -2075,7 +2076,7 @@ void startNpcTrackCamera(s32 player, u16 npcIndex) {
     u8 *ctx;
     struct CameraObject *cur;
 
-    obj = &gNpcTrackCameras[player].obj;
+    obj = &gPlayerAuxCameras[player][3];
     mtx = &obj->mtx;
     obj->motionMode = 0;
     obj->viewMode = 0;
@@ -2247,10 +2248,6 @@ struct UnkLevelDatItem {
     s32 nameOffset;
 };
 
-extern struct {
-    struct CameraObject obj;
-    u8 padF8[0x3E0 - 0xF8];
-} gLevelDatCameras[];
 void resetHudInstancesAndUnbindNpcs(void);
 
 void startLevelDatCamera(s32 player, char *itemName) {
@@ -2265,7 +2262,7 @@ void startLevelDatCamera(s32 player, char *itemName) {
 
     resetHudInstancesAndUnbindNpcs();
     if (D_8010CA20 == 0 || D_8010CA20 == 7) {
-        obj = &gLevelDatCameras[player].obj;
+        obj = &gPlayerAuxCameras[player][2];
         if (gSceneViewSlots[player].camera->flags & 0x20) {
             gCableCamActive = 0;
         }
@@ -2538,7 +2535,6 @@ extern s32 D_8010CA20;
 extern struct UnkStickXY D_8010BDD8[];
 extern u16 D_8010BE1E;
 extern u16 D_8010BE38;
-extern u16 gNpcCategoryHeadCollidables;
 extern struct UnkSceneShakeState D_main_bss_80137D08[][2];
 
 struct UnkSceneVec3Words {
