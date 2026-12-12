@@ -88,6 +88,21 @@ class DataQueueTest(unittest.TestCase):
         self.assertNotIn("libultra", out)
         self.assertNotIn("zero.data", out)
 
+    def test_excludes_8F970_bss(self):
+        self.write(
+            "build/tyler.elf.map",
+            MAP
+            + " build/asm/data/main/8F970.bss.o(.bss)\n"
+            + " .bss           0x0000000080149470      0x580 build/asm/data/main/8F970.bss.o\n",
+        )
+        self.write("provisional.ld", LD + "        build/asm/data/main/8F970.bss.o(.bss);\n")
+        self.write("asm/data/main/8F970.bss.s", BSS_MAIN)
+        code, out = self.run_dq()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("8F970", out)
+        code, out = self.run_dq("--check")
+        self.assertEqual(code, 0, out)
+
     def test_address_named_object_has_unknown_owner_and_users(self):
         code, out = self.run_dq()
         line = [l for l in out.splitlines() if "8010D200.bss.o" in l][0]

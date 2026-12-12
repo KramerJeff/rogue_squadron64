@@ -14,7 +14,15 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_ROOT = os.path.dirname(HERE)
 
-EXCLUDED = ("libultra", "gspF3DEXMainData", "aspMainData", "rspbootText", "aspMainText", "gspF3DEXMainText")
+EXCLUDED = (
+    "libultra",
+    "gspF3DEXMainData",
+    "aspMainData",
+    "rspbootText",
+    "aspMainText",
+    "gspF3DEXMainText",
+    "main/8F970.bss.o",
+)
 ADDRESS_NAMED = re.compile(r"^[0-9A-Fa-f]+\.(data|bss|rodata)\.o$")
 MAP_ENTRY = re.compile(
     r"^ (\.(?:data|bss|rodata)\S*)\s+0x([0-9a-fA-F]+)\s+0x([0-9a-fA-F]+)\s+(build/(asm/data/\S+\.o))\s*$",
