@@ -169,3 +169,7 @@ Both files are `OBJECT MATCH`; the draft compiles when enabled (14). Nothing nee
   (`if (a < b ? !(d > 180) : a - b > 180)`). It is 133 instructions off: the loop gets smaller, loop.c hoists 180.0
   into `$f30`, and 70.0 loses its register.
 - Not permuted. Nothing needed outside the file.
+
+## Data and bss
+
+Defined: gFalconCraftAnimList (zeros), gFalconBlasterAttachNames char *[2], gFalconShotScale, D_mission_overlay_801099AC (pad word). The data block sits where the old INCLUDE_RODATA lines were: the strings must come after the earlier functions' rodata. No aliases. INCLUDE_RODATA removed: strFalconBlasterAttachCD, strFalconBlasterAttachAB. Strings in the craft anim table are literals now; their INCLUDE_RODATA lines are gone. check_func.py prints a .data first-difference PROBLEM and 'symbol str...: other objects reference it' because the target relocation names the string symbol while ours names .rodata+offset (tool gap, not a code difference). Checked by hand: rodata size and bytes match, and every string reloc offset equals the original symbol's offset in build/ref.

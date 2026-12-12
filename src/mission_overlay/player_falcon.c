@@ -30,7 +30,6 @@
 #include "main/craft_npc_spawning.h"
 #include "mission_overlay/player_xwing.h"
 #include "mission_overlay/input_and_demo_playback.h"
-
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 
@@ -186,13 +185,12 @@ void playerFalconUpdateFlight(FalconState *state, f32 dt) {
     setCameraFollowDistances(state->player, k, k, &gPlayerCraftMatrices[state->player], (p->flightParams[7] - state->speedScale * 2.25f) / (state->speedScale * 3.375f) + 1.0f, dt);
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_falcon", strFalconBlasterAttachCD);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_falcon", strFalconBlasterAttachAB);
 
-extern char *gFalconBlasterAttachNames[];
-extern f32 gFalconShotScale[3];
-
+struct CraftAnimList gFalconCraftAnimList = { 0, { 0, 0, 0 }, NULL };
+char *gFalconBlasterAttachNames[] = { "a_b", "c_d" };
+f32 gFalconShotScale[3] = { 2.0f, 2.0f, 4.0f };
+u32 D_mission_overlay_801099AC = 0xC7C2007C;
 
 void playerFalconFireBlasters(s32 *state, s32 pair) {
     f32 pos[12];
@@ -406,7 +404,6 @@ void playerFalconUpdateWeapons(s32 *state, f32 dt) {
     tickCraftAnimationSlot(0, dt);
 }
 
-extern struct CraftAnimList gFalconCraftAnimList;
 
 void playerFalconInit(FalconState *, s32, s32);
 
