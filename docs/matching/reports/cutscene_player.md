@@ -679,3 +679,35 @@ Header structs renamed: `CutsceneEffectSlot` (was `D_cinematic_overlay_800B0D00_
 `entryCount`, `eventCount`, `frameCount`, `duration`, `framesPerSecond`, event `frame`/`param0..3`). The `ENTRY_U32(i, 0x58)`
 cast stays as it was (it is `CutsceneEntry.animSlot`). The stale header prototype `func_cinematic_overlay_800AC75C` (a
 duplicate of `spawnCutsceneParticleEmitter`) is gone. OBJECT MATCH.
+
+## destroyCutsceneEntryEmitter: MATCHED (2026-12-12)
+
+**MATCH, with three owner-approved tricks (`TODO(revisit)`).** The file is `OBJECT MATCH` with 58 functions in C;
+only the padding `fake_func_800AF6A8` is left in assembly. Full build hash unchanged.
+
+The steps, each with the score it left (the old draft was 8):
+
+1. **The constant in a union, with clobbers (8 -> 4 -> 2).** `EmitterSlotNone none; none.w = 0xFFFF;` and, after the
+   last use, `none = (EmitterSlotNone){ 0 };` twice. gcc 2.8.1 expands each to `(clobber (reg))` plus a dead set that
+   flow deletes. One clobber makes the register set twice, so local-alloc no longer doubles its length
+   (`.lreg`: 5 refs across 13 insns, priority 0.77 against the slot id's 0.80). The second gives 6 refs across 14
+   (0.86), and the constant takes `s0`.
+   - The slot must be loaded before the test (`slot = ...; if (slot != none.w)`). With the test on the field, the
+     compare is done in SImode on a `zero_extend` of the memory and cse cannot merge it with the `u16 slot` copy: the
+     slot splits into two pseudos (`lhu a0` then `move s1,a0`, score 4).
+   - A literal `0xFFFF` in the first compare makes cse keep its own constant register and drop `none` (back to 8).
+     `none` as a `u16` union grows the frame (20). `EmitterSlotNone none = { 0xFFFF };` at the declaration moves a
+     register save (4).
+2. **The address temporary (2 -> 2, other row).** The target has `addu v0,s2,v1`; local-alloc tied the sum to the
+   dying base pointer (`addu v1,s2,v1`). The base must not be local to block 0. `base = gCutsceneEntries;` plus
+   `if (base == NULL) emitter = 0;` inside the `if` (before the first call) does that; flow deletes the dead store
+   and jump2 the empty branch. A base variable set twice, or a union base with a clobber, also fixes the register
+   but schedules its `lw` first (not a "register birth" any more).
+   - A pointer to the entry (`e = &gCutsceneEntries[entry]`, also as `entry + ptr`, `&entry[ptr]`) set in both
+     places gives the right registers but `addu v0,v1,s2` (pointer first), score 4.
+3. **The index copy (2 -> MATCH).** With `base` assigned by its own statement, the pointer load is emitted before the
+   index's zero-extension, and `andi a0,a0,0xff` came two slots late. `u32 i = entry;` (or `s32`) first restores the
+   order. `i` or `entry` in the final store both match.
+
+Removing any one of the three gives 7, 2 and 2. Scratch: the session's `dce/` generators (`genc.py` to `genn.py`),
+about 1,800 compiles; RTL dumps in `~/rs64_work/clob/`.
