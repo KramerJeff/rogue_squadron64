@@ -10,9 +10,24 @@
 #include "main/video_scheduler.h"
 #include "main/display_list_builder.h"
 
-extern volatile s8 gRetraceWaitActive;
-extern s32 gGfxUcodeText;
-extern s32 gGfxUcodeData;
+extern u8 gspF3DEXTextStart[];
+extern u8 gspF3DEXDataStart[];
+
+s32 gGfxUcodeText = (s32)gspF3DEXTextStart;
+s32 gGfxUcodeData = (s32)gspF3DEXDataStart;
+OSTask gspTask = { { 1, 0, 0, 0, 0, 0x1000, 0, 0x800, 0, 0x400 } };
+volatile s8 gRetraceWaitActive = 0;
+u8 viModeIndexLan1[4] = { 0x02, 0x10, 0x1E, 0x00 };
+u8 viModeIndexLpn1[4] = { 0x00, 0x0E, 0x1C, 0x00 };
+u8 viModeIndexLan2[4] = { 0x06, 0x14, 0x22, 0x00 };
+u8 viModeIndexLpn2[4] = { 0x04, 0x12, 0x20, 0x00 };
+u8 viModeIndexHaf1[4] = { 0x0B, 0x19, 0x27, 0x00 };
+u8 viModeIndexHpf1[4] = { 0x09, 0x17, 0x25, 0x00 };
+u8 viModeIndexHan1[4] = { 0x0A, 0x18, 0x26, 0x00 };
+u8 viModeIndexHpn1[4] = { 0x08, 0x16, 0x24, 0x00 };
+u8 viModeIndexHpf2[4] = { 0x0D, 0x1B, 0x29, 0x00 };
+u8 viModeIndexHpn2[16] = { 0x0C, 0x1A, 0x28, 0x21, 0xC9, 0xC5, 0x08, 0x00, 0xCB, 0x25, 0x01, 0x80, 0xCB, 0x25, 0x02, 0x81 };
+
 
 /* FbArbiter, SpSchedFlags, PostSwapFlags and ViModeCopy are in main/bss_801128E0.h. */
 
@@ -262,16 +277,6 @@ void submitAudioTask(s32 task) {
 
 extern OSViMode osViModeTable[];
 /* per-TV-type (getViModeType) indices into osViModeTable */
-extern u8 viModeIndexLan1[];
-extern u8 viModeIndexLpn1[];
-extern u8 viModeIndexLan2[];
-extern u8 viModeIndexLpn2[];
-extern u8 viModeIndexHaf1[];
-extern u8 viModeIndexHpf1[];
-extern u8 viModeIndexHan1[];
-extern u8 viModeIndexHpn1[];
-extern u8 viModeIndexHpf2[];
-extern u8 viModeIndexHpn2[];
 extern OSThread gViRetraceThread; /* VI retrace thread */
 extern OSThread gDpInterruptThread; /* DP interrupt thread */
 extern OSThread gSpTaskSchedThread; /* SP task scheduler thread */
