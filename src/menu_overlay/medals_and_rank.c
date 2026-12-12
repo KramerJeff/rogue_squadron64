@@ -12,6 +12,9 @@
 struct game_medal_info   gMedalRequirementScratch;
 struct asset_medal_info *medalInfo;
 
+char *gCreditsTextPtr = creditsString;
+u32 D_menu_overlay_800CD514[3] = { 0x0C01F603, 0x00000000, 0x8FC30024 };
+
 void loadMedalInfo(void) {
     medalInfo = load_asset("medal_info");
 }

@@ -1,0 +1,1 @@
+asm/data/menu_overlay/1346B0.data.o 0x0 0x10 src/menu_overlay/medals_and_rank.c
