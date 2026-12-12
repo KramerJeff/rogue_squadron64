@@ -242,3 +242,20 @@ New observations (pseudo roles: S = the `unk1C << 1` shift, F = first `tex_point
 ## Data and bss in C (2026-12-12)
 
 Owns `9EAD0.data.s`: `gTerrainTexLoadCount` (s32 0) and the non-zero pad `D_main_8009DED4` (u32[3]). The `extern` for `gTerrainTexLoadCount` was deleted. OBJECT MATCH.
+
+## Data and bss (80136FD0 0x640-0xAB0)
+
+Converted in Task 8: all 17 symbols defined before the includes in target order (`grid_cell_cache.h` declares four of
+them out of order), with filler `D_main_bss_80137618` (u8[8]) after `gTerrainTexCache`; the structs
+`TerrainTexCacheEntry`, `TerrainTexCacheRef`, `TerrainTexLoadRequest` moved above the includes, plus `PR/os_thread.h`.
+`OBJECT MATCH`.
+
+- `gTerrainTexCacheSizeLow` is the low halfword of `gTerrainTexCacheSize` (+0x2) and `gGridNormalBlockCountLow` that
+  of `gGridNormalBlockCount` (+0x2). The original code reached each halfword as a separate symbol, so gcc did not see
+  it alias the word. As a union (word + `{u16 hi, lo}`) gcc reloads the word after stores (DIFF 31/116/32 in
+  `allocAndInitGridCellArray`, `loadLevelTextureCache`, `resetTerrainTextureCacheLists`); as
+  `((u16 *)&gTerrainTexCacheSize)[1]` the scheduling differs (DIFF 18 and 10).
+- So both stay `extern u16 ...Low;`, resolved by `provisional.ld` (`gTerrainTexCacheSizeLow = gTerrainTexCacheSize +
+  2;`, same for `gGridNormalBlockCountLow`) and kept in the symbol files (Ruling 18).
+- `gLevelTerrainHeight` and `gLevelTerrainTexMap` (aliases into terrain_grid_raster's `gLevelTerrain`) are now
+  `gLevelTerrain.height` and `(u16 *)gLevelTerrain.tex_pointer`.
