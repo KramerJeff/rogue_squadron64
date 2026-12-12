@@ -8,10 +8,46 @@
 #include "PR/os.h"
 #include "PR/sptask.h"
 
-#include "main/bss_801128E0.h"
-#include "main/bss_8010D200.h"
-#include "game_config.h"
 #include "main/boot_threads.h"
+
+struct FaceBuckets {
+    void **heads;
+    u8 *stamps;
+};
+
+struct FramebufferPartition gBootHeapFixedRegion[1];
+struct FramebufferPartition gRebuildHeapFixedRegion;
+u8 gPreNmiPending;
+u8 gSoundInitialized; // set when sndInit succeeded at boot (the name is out of date: soundConfig is the MusyX setup)
+OSThread gIdleThread;
+u8 D_main_bss_8010D3C8[8];
+OSThread gVideoThread;
+OSMesgQueue gVideoThreadMesgQueue;
+OSMesg gPreNmiMesg;
+u16 gFieldScissorCmdCount;
+u8 preNmiThreadStack[0x800];
+OSThread gPreNmiThread;
+void *gFieldScissorCmds[0x20];
+OSMesg gVideoThreadMesg;
+u16 gMeshCommitCount;
+u16 gColorImageCmdCount;
+OSMesgQueue gPreNmiMesgQueue;
+u8 D_main_bss_8010DFF0[0x18];
+OSId gBootWorkerId;
+void *gColorImageCmds[0x20];
+void *gMeshCommitQueue[0x206];
+struct FaceBuckets gMaterialBuckets;
+void *gDepthBucketHeads[0x400];
+u8 gDepthBucketStamps[0x400];
+struct game_config *gBootConfigPtr;
+u8 D_main_bss_8010FCB8[0x220];
+u8 gIdleThreadStackTop[8];
+
+#include "PR/mbi.h"
+#include "PR/ultratypes.h"
+#include "main/display_list_builder.h"
+#include "main/video_scheduler.h"
+#include "game_config.h"
 #include "main/display_list_builder.h"
 #include "main/main_heap.h"
 #include "main/service_workers.h"
@@ -21,7 +57,6 @@
 
 // In entry_point.s (clears a BSS range)
 void func_entry_8000040C(void *, void *);
-extern u8 gIdleThreadStackTop[];
 
 struct PiDmaBatchRequest {
     s32 size;
@@ -41,43 +76,12 @@ extern void initSiQueue(void);
 extern u8 func_entry_80000400[];
 extern u8 D_B0101000[];
 extern u8 D_80100400[];
-extern OSId gBootWorkerId;
 // Prototypes as the assembly uses them (the shared headers declare several of these with the wrong types).
 extern void setViModeType(void);
 extern s32 reinitMusyXSound(s32, u8, u8, u8, u16, s32);
 extern void quitMusyXAfterAudioTask(void);
-extern struct FramebufferPartition gRebuildHeapFixedRegion;
-extern OSMesgQueue gVideoThreadMesgQueue;
-extern OSThread gPreNmiThread;
-extern OSMesg gVideoThreadMesg;
 void preNmiResetThread(void);
 
-
-// Interim BSS externs
-// This stuff very messy because I don't want to keep going back to 8010D200.bss.s
-// to find all this
-
-// gRebuildHeapFixedRegion, 0x8
-extern u8 gPreNmiPending;
-extern u8 gSoundInitialized; // set when sndInit succeeded at boot (the name is out of date: soundConfig is the MusyX setup)
-extern OSThread gIdleThread;
-extern OSThread gVideoThread;
-// gVideoThreadMesgQueue, 0x18
-extern OSMesg gPreNmiMesg;
-// gFieldScissorCmdCount, 0x804
-// gPreNmiThread, 0x1B0
-// gFieldScissorCmds, 0x80
-// gVideoThreadMesg, 0x4
-// gMeshCommitCount, 0x2
-// gColorImageCmdCount, 0x2
-extern OSMesgQueue gPreNmiMesgQueue;
-// gColorImageCmds, 0x80
-// gMeshCommitQueue, 0x818
-// gMaterialBuckets, 0x4
-// gMaterialBucketsStamps, 0x4
-// gDepthBucketHeads, 0x1000
-// gDepthBucketStamps, 0x400
-// gIdleThreadStackTop, 0x08
 
 u8 isPreNmiPending(void) {
     return gPreNmiPending;
@@ -228,8 +232,7 @@ u8 partitionFramebufferMemory(struct FramebufferPartition *region, s32 *heapEndO
     return 0;
 }
 
-/* The pre-NMI thread stack: 0x800 bytes before the thread struct gPreNmiThread (symbol in provisional.ld). */
-extern u8 preNmiThreadStack[0x800];
+/* The pre-NMI thread stack: 0x800 bytes before the thread struct gPreNmiThread. */
 #define PRE_NMI_STACK_TOP (preNmiThreadStack + sizeof(preNmiThreadStack))
 
 // End of the main BSS (the heap end). Inside an inline gcc 2.7.2 does not CSE the symbol address, so gBootHeapFixedRegion

@@ -123,3 +123,16 @@ Both drafts enabled and matching. `rs_main`: `D_238C2` un-ignored and defined in
 something references it directly, even with a size on the counter before it), so the stack top is written as the
 enclosing `gFieldScissorCmdCount` + 0x4 + 0x800 (commented integer address arithmetic, `PRE_NMI_STACK_TOP`), with reloc
 lines `gFieldScissorCmdCount addend:+0x804` at rom 0x1CDC/0x1CE0. File all C.
+
+## Data and bss
+
+Defined the whole 0x8010D200 range (24 labels plus `preNmiThreadStack`) in address order. Fillers: `D_main_bss_8010D3C8` (8 bytes after `gIdleThread`), `D_main_bss_8010DFF0` (0x18 after `gPreNmiMesgQueue`), `D_main_bss_8010FCB8` (0x220, the idle thread stack below `gIdleThreadStackTop`). `gMeshCommitQueue` is 0x206 pointers, `gDepthBucketHeads` 0x400 pointers (display_list_builder.c declares 0x200; the splat gap and the 0x400-entry stamps array say 0x400).
+
+- `gMaterialBuckets` is a local `struct FaceBuckets` (heads, stamps) of 8 bytes.
+- `gBootHeapFixedRegion` is defined as `[1]`, `gRebuildHeapFixedRegion` separately (no array alias).
+- `gBootConfigPtr` is last in the target. Its `extern` moved from `boot_threads.h` to `game_config.h`, and the file defines its bss right after `#include "main/boot_threads.h"` (which declares only `gBootHeapFixedRegion`, the first symbol) and includes the other headers after the definitions. Reordering the header alone cannot work: every symbol between the first and `gBootConfigPtr` would have to be declared before it.
+
+## Aliases
+- `gMaterialBucketsStamps` = `gMaterialBuckets.stamps` (+4).
+
+Remaining diff: `thread3_video_handle` loads `preNmiThreadStack+0x800` in the target and `gPreNmiThread` in mine. Both are the same address (the stack ends where the thread struct starts); `check_func.py` names the in-object offset after the symbol that starts there. Not a code difference: the Task 8 flip build matched the ROM hash, and after the snapshot `check_func.py` prints OBJECT MATCH.
