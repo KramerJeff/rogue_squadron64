@@ -5,6 +5,12 @@
 // updateDestructionDebrisNpc is the handler of a destructible dat structure (DebrisState / DebrisParams): hits,
 // health per difficulty, debris and swap to a wrecked model (attachDebrisModelVariant). Also small gPlayers getters.
 #include "common.h"
+#include "PR/ultratypes.h"
+
+u16 gShadowOcclusionTestCount;
+u32 gShadowOcclusionTestFrame;
+u16 gCraftShadowTextureIds[14];
+
 #include "main/192E0.h"
 
 #include "player.h"
@@ -18,15 +24,25 @@
 #include "textures.h"
 #include "main/asset_dma_manifest.h"
 #include "main/level_config.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80130BD0.h"
-#include "main/bss_80136FD0.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
+#include "main/grid_layer.h"
+#include "main/dat_file_loading.h"
 #include "main/dat_file_loading.h"
 #include "main/math_vec_trig.h"
 #include "main/random_numbers.h"
 #include "main/mesh_objects.h"
 #include "main/terrain_sampling.h"
-#include "main/bss_80139020.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "main/matrix_frame_math.h"
 #include "main/random_effect_npcs.h"
 #include "main/dat_npc_setup.h"
@@ -41,7 +57,6 @@
 
 
 // Interim BSS externs
-extern u16 gCraftShadowTextureIds[14];
 
 #include "npc_common.h"
 
@@ -60,7 +75,6 @@ struct SplineWalkerArgs {
 };
 
 extern f32 D_main_8003C9A0;
-extern u16 D_main_bss_80139594;
 
 struct CraftNode;
 struct BankingBasis;
@@ -202,8 +216,6 @@ struct CurvedPathRefB {
     f32 pos[3]; /* 0x4C */
 };
 
-extern u32 gShadowOcclusionTestFrame;
-extern u16 gShadowOcclusionTestCount;
 
 
 void loadCraftShadowTextures(s32 idx) {
@@ -349,8 +361,8 @@ void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBa
         pos[2] = basis->pos[2] + basis->fwd[2] * ctx->forwardOffset + (basis->up[0] * basis->fwd[1] - basis->up[1] * basis->fwd[0]) * ctx->sideOffset;
         pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, NULL);
         t = (pos[1] - basis->pos[1]) * ctx->lightShift;
-        pos[0] += ((struct CurvedPathRefA *)gLevelTerrainLight0)->lightDirX * t;
-        pos[2] += ((struct CurvedPathRefA *)gLevelTerrainLight0)->lightDirZ * t;
+        pos[0] += ((struct CurvedPathRefA *)gLevelTerrain.lights[0])->lightDirX * t;
+        pos[2] += ((struct CurvedPathRefA *)gLevelTerrain.lights[0])->lightDirZ * t;
         pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, NULL);
     } else {
         pos[0] = ctx->node.mtx[3][0];
@@ -366,9 +378,9 @@ void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBa
             gShadowOcclusionTestCount = 0;
         }
         if (gShadowOcclusionTestCount < 3) {
-            toCamera[0] = ((struct CurvedPathRefB *)gPrimaryViewCamera)->pos[0] - pos[0];
-            toCamera[1] = ((struct CurvedPathRefB *)gPrimaryViewCamera)->pos[1] - pos[1];
-            toCamera[2] = ((struct CurvedPathRefB *)gPrimaryViewCamera)->pos[2] - pos[2];
+            toCamera[0] = ((struct CurvedPathRefB *)gSceneViewSlots[0].camera)->pos[0] - pos[0];
+            toCamera[1] = ((struct CurvedPathRefB *)gSceneViewSlots[0].camera)->pos[1] - pos[1];
+            toCamera[2] = ((struct CurvedPathRefB *)gSceneViewSlots[0].camera)->pos[2] - pos[2];
             gShadowOcclusionTestCount++;
             if (raycastTerrain(pos, toCamera, D_main_bss_80138058, NULL)) {
                 ctx->fadeAlpha = -ABS(ctx->fadeAlpha);
@@ -456,10 +468,9 @@ s32 staticShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             state->pos[0] = ctx->node.mtx[3][0];
             state->pos[1] = ctx->node.mtx[3][1];
             state->pos[2] = ctx->node.mtx[3][2];
-            /* D_main_bss_80139594 is element [26] of the slot pool gNpcCategoryHeads (`gNpcCategoryHeads[26]`
-               gives the same code; only the relocation name differs). Read as an aggregate member, as in the
-               original: the target keeps this load below the pos stores (gcc's MEM_IN_STRUCT rule). */
-            linkNpcIntoChain(((struct { u16 v; } *)&D_main_bss_80139594)->v, self);
+            /* Read as an aggregate member, as in the original: the target keeps this load below the pos stores
+               (gcc's MEM_IN_STRUCT rule). */
+            linkNpcIntoChain(((struct { u16 v; } *)&gNpcCategoryHeads[0x1A])->v, self);
             return 1;
         case 2:
             rs_free(state->ctx);
@@ -705,7 +716,6 @@ u8 attachDebrisModelVariant(struct NpcContext *self, struct DebrisState *state) 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-extern u16 gNpcCategoryHeadCollidables;
 extern s32 gMissionDifficulty;
 extern s32 D_8010CA20;
 s32 getCutsceneDestroyedModel(char *, char *, s32, u8);
@@ -782,7 +792,7 @@ s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, void *payload) 
                 } else {
                     ctx->slot42 = 0xFFFF;
                 }
-                ctx->slot3C = linkNpcIntoChain(gNpcCategoryHeadCollidables, self);
+                ctx->slot3C = linkNpcIntoChain(gNpcCategoryHeads[0xE], self);
                 self->mesh = (u32)ctx->mesh;
                 ctx->mesh->flags |= 0x20;
             } else {
@@ -935,7 +945,7 @@ s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, void *payload) 
                     transformMeshPartIntoWorld(ctx->mesh, pos.v);
                     pos.v[1] = sampleTerrainHeightAtWorldXz(pos.v[0], pos.v[2], D_main_bss_80138058, NULL);
                     k = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f) + 1.5f;
-                    spawnDestructionEffectBurst(pos.v, 0xFFFF, (gGameSettingsFlags1 & 1) ? burstSize / 1.5f : burstSize, clampedPower * 0.8f,
+                    spawnDestructionEffectBurst(pos.v, 0xFFFF, (gGameSettings.unlockAndSettingsFlags[1] & 1) ? burstSize / 1.5f : burstSize, clampedPower * 0.8f,
                                                 clampedPower * 0.8f, k);
                     sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame[3], 24.0f, 0.8f, 0, 0x22, 0x7F, 0x50);
                     unregisterAndFreeNpcSlot(ctx->slot3C, self);

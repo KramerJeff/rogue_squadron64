@@ -146,3 +146,7 @@ only files with no reference object failing.
 ## Data and bss
 
 Defined `craftShadowQuadTemplate` as `u32[40]` (was `extern u8[]`). OBJECT MATCH.
+
+## Data and bss in C (2026-12-12)
+
+bss 0x30 defined right after `common.h` (the header declares the texture ids first): `gShadowOcclusionTestCount` (u16), `gShadowOcclusionTestFrame` (u32), `gCraftShadowTextureIds[14]`. No aliases. The `.data` range is not part of this batch.
