@@ -1927,7 +1927,8 @@ s32 npcWakeUpdate(struct NpcContext *self, u16 msg, void *arg) {
 
 INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", gSullustWakeBurstColor);
 
-extern u8 gWhiteWakeColor[];
+u8 gWhiteWakeColor[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
+u32 D_main_800A0D74[3] = { 0x3C01800F, 0x00220821, 0x8C2344C0 };
 s32 npcWakeUpdate(struct NpcContext *, u16, void *);
 extern struct UnkColor4 gSullustSplashColor;
 extern struct UnkColor4 gSullustWakeBurstColor;

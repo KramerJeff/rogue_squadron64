@@ -415,3 +415,7 @@ In `UnkWakeState`, `f32 unk80, unk84, unk88;` became `Vec3f unk80;`. Kept: the 2
 ## B11 fix, 2026-12-07
 
 spawnDebrisBurstFromTemplate: up is union { struct Struct3f s; Vec3f v; } (a plain Vec3f initialiser changed the rodata, DIFF 40); spawnOrientedNpc gets (struct UnkVec3 *)up.v and (struct UnkVec3 *)owner->debrisPos[which]. Object still matches.
+
+## Data and bss
+
+Defined `gWhiteWakeColor` (u8[4]) and the pad `D_main_800A0D74` (u32[3], leftover code words). OBJECT MATCH.
