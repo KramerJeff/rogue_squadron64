@@ -194,13 +194,21 @@ class Elf:
                 targets.append((rname, sec, "", where))
         return masked, targets
 
+    def globals_in(self, shndx):
+        syms = sorted((s["value"], s["name"], s["size"]) for s in self.symbols
+                      if s["bind"] == 1 and s["shndx"] == shndx and s["name"])
+        end = self.sections[shndx]["size"]
+        out = []
+        for i, (value, name, size) in enumerate(syms):
+            limit = syms[i + 1][0] if i + 1 < len(syms) else end
+            out.append((name, value, value + size if size else limit))
+        return out
+
     def global_at(self, shndx, where):
-        best = None
-        for s in self.symbols:
-            if s["bind"] == 1 and s["shndx"] == shndx and s["name"] and s["value"] <= where:
-                if best is None or s["value"] > best[1]:
-                    best = (s["name"], s["value"])
-        return best
+        for name, value, end in self.globals_in(shndx):
+            if value <= where < end:
+                return name, value
+        return None
 
 
 def fmt_target(t):
@@ -415,6 +423,8 @@ def compare_data_section(ref, cand, sec, src=None):
     else:
         rb, rr, _ = section_view(ref["elf"], sec)
     cb, cr, _ = section_view(cand["elf"], sec)
+    if ref.get("aliases"):
+        rr = {k: apply_aliases(v, ref["aliases"]) for k, v in rr.items()}
     if len(rb) != len(cb):
         return f"{sec}: size 0x{len(cb):X}, target 0x{len(rb):X}"
     if sec == ".bss" or not rb:
@@ -459,6 +469,8 @@ def compare_symbols(ref, cand, src=None):
             for name, off in expected_section(ref, src, sec)[2].items():
                 rs[name] = (sec, off)
     for name, where in rs.items():
+        if name in ref.get("aliases", {}):
+            continue
         if name in cs:
             if cs[name] != where:
                 problems.append(f"symbol {name}: at {cs[name][0]}+0x{cs[name][1]:X}, target {where[0]}+0x{where[1]:X}")
@@ -467,11 +479,48 @@ def compare_symbols(ref, cand, src=None):
     return problems
 
 
+def reference_aliases(ref, cand, src):
+    out = {}
+    if not src:
+        return out
+    e = cand["elf"]
+    for sec in (".data", ".bss"):
+        idx = e.by_name.get(sec)
+        if idx is None or not e.size(sec):
+            continue
+        own = e.globals_in(idx)
+        names = {n for n, _v, _e in own}
+        for name, off in expected_section(ref, src, sec)[2].items():
+            if name in names:
+                continue
+            for g, value, end in own:
+                if value <= off < end:
+                    out[name] = (g, off - value)
+                    break
+    return out
+
+
+def apply_aliases(t, aliases):
+    if t and t[1] == "ext" and t[2] in aliases:
+        g, delta = aliases[t[2]]
+        return (t[0], "ext", g, delta + t[3])
+    return t
+
+
+def resolve_reference_aliases(ref, cand, src):
+    aliases = reference_aliases(ref, cand, src)
+    ref["aliases"] = aliases
+    if aliases:
+        masked, targets = ref["text"]
+        ref["text"] = (masked, [apply_aliases(t, aliases) for t in targets])
+
+
 def check(src, obj, names, show_all_diffs, quiet=False):
     ref_path = os.path.join(REF_DIR, src[:-2] + ".o")
     if not os.path.exists(ref_path):
         raise SystemExit(f"no reference object {ref_path}; run with --snapshot on a matching build")
     ref, cand = load(ref_path), load(obj)
+    resolve_reference_aliases(ref, cand, src)
     rf = {n: (a, b) for n, a, b in ref["funcs"]}
     cf = {n: (a, b) for n, a, b in cand["funcs"]}
     stubs = cand["elf"].asm_stubs()

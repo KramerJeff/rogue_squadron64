@@ -114,6 +114,30 @@ class DataCheckTest(unittest.TestCase):
         ref, cand = self.text_pair(data, data + self.BSS)
         self.assertIsNone(cf.compare_data_section(ref, cand, ".data"))
 
+    PIECE = "\t.bss\n\t.globl gFoo\ngFoo:\n\t.space 0x10\n\t.globl gTail\ngTail:\n\t.space 0x10\n"
+    LOAD_TAIL = "\t.text\n\tlui $2, %hi(gTail)\n\tlw $2, %lo(gTail)($2)\n"
+
+    def alias_pair(self, cand):
+        self.assemble("build/ref/src/main/f.o", self.LOAD_TAIL)
+        self.assemble("build/ref/asm/data/main/f.bss.o", self.PIECE)
+        self.write_owners("asm/data/main/f.bss.o 0x0 0x20 " + SRC + "\n")
+        ref = cf.load(os.path.join(self.ref_dir, "src/main/f.o"), with_dis=False)
+        c = cf.load(self.assemble("cand/f.o", cand), with_dis=False)
+        cf.resolve_reference_aliases(ref, c, SRC)
+        return ref, c
+
+    def test_reference_label_inside_candidate_global_resolves(self):
+        ref, cand = self.alias_pair("\t.text\n\tlui $2, %hi(gFoo+0x10)\n\tlw $2, %lo(gFoo+0x10)($2)\n"
+                                    "\t.bss\n\t.globl gFoo\ngFoo:\n\t.space 0x14\n")
+        self.assertEqual(self.score(ref, cand), 0)
+        self.assertIsNone(cf.compare_data_section(ref, cand, ".bss", SRC))
+        self.assertEqual(cf.compare_symbols(ref, cand, SRC), [])
+
+    def test_reference_label_past_candidate_global_stays_different(self):
+        ref, cand = self.alias_pair("\t.text\n\tlui $2, %hi(.bss+0x10)\n\tlw $2, %lo(.bss+0x10)($2)\n"
+                                    "\t.bss\n\t.globl gFoo\ngFoo:\n\t.space 8\n\t.size gFoo, 8\n\t.space 0x18\n")
+        self.assertGreater(self.score(ref, cand), 0)
+
     def test_owner_range_line(self):
         self.assemble("build/ref/src/main/f.o", "\t.text\n\tnop\n")
         self.assemble("build/ref/x.bss.o", "\t.bss\n\t.space 0x40\n")
