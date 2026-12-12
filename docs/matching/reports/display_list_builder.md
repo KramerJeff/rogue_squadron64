@@ -1004,3 +1004,12 @@ ISSUES.md B13 / code_audit/phase4/triage.md P7. gcc `-Warray-bounds` / "region o
 - Local externs in other files: `video_scheduler.c:15` (`u32 gFrameRenderStateFrameCounter`), `render_mode_profiler.c:169`
   (`u8 D_main_bss_8011A898`), `texture_loader.c:1229` (`u8 D_main_bss_8011A899`). The labels still exist in the
   bss asm, so they link; they are the same object's fields.
+
+## Data and bss
+
+Defined in `.data` (from `38240.data.s` and `38250.data.s`, no gap between them): `gDefaultMaterialParams` (struct `MaterialParams`, moved to the top of the file),
+`gScreenOverlayFillPending`, `gFrameInitDisplayList` (`u32[65]`), `gMaterialRenderPresetModeTable`, `gRenderPresetModeTable`,
+`gMaterialSecondaryPresetModeTable`, `gSecondaryPresetModeTable`, `gIdentityFixedMtx` (`u32[16]`).
+Fillers: `D_main_80037651` (u8), `D_main_80037652` (u16), `D_main_80037654` (u32), the 7 zero bytes after `gScreenOverlayFillPending`.
+A `u8[7]` filler is 4-aligned by gcc and shifts everything after it; the three natural-size fillers do not.
+No aliases. No INCLUDE_RODATA removed. `gspTask` is defined in video_scheduler.c; `gGfxUcodeText` / `gGfxUcodeData` stay extern here.

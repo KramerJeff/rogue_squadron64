@@ -22,6 +22,60 @@
 
 extern u32 gBucketClearsPerFrame; // buckets cleared per frame
 
+struct MaterialParams {
+    f32 misc_float;
+    f32 one;
+    u32 zero;
+    u8 alwaysa;
+    u8 pad[3];
+}; // size 0x10
+
+struct MaterialParams gDefaultMaterialParams = { 1.0f, 1.0f, 0, 0, { 0, 0, 0 } };
+u8 gScreenOverlayFillPending = 0;
+u8 D_main_80037651 = 0;
+u16 D_main_80037652 = 0;
+u32 D_main_80037654 = 0;
+u32 gFrameInitDisplayList[65] = {
+    0x00000000, 0x00000000,
+    0xB6000000, 0x001F3204,
+    0xB7000000, 0x00800005,
+    0xBC000404, 0x00000002,
+    0xBC000C04, 0x00000002,
+    0xBC001404, 0x0000FFFE,
+    0xBC001C04, 0x0000FFFE,
+    0xBA001701, 0x00000000,
+    0xBA000801, 0x00000000,
+    0xB9000002, 0x00000000,
+    0xBA000402, 0x00000030,
+    0xBA001102, 0x00000000,
+    0xBA000903, 0x00000C00,
+    0xF9000000, 0x00000080,
+    0xB8000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000,
+};
+s32 gMaterialRenderPresetModeTable[1] = { 0 };
+s32 gRenderPresetModeTable[3] = { 0xC0, 0, 0x40 };
+s32 gMaterialSecondaryPresetModeTable[1] = { 0x80 };
+s32 gSecondaryPresetModeTable[4] = { 0x30, 0, 0x10, 0x20 };
+u32 gIdentityFixedMtx[16] = { 0x00010000, 0, 1, 0, 0, 0x00010000, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 };
+
 // Interim BSS externs
 extern s32 gDepthDrawEntryCount;
 extern struct DisplayListBuffer  *gDLChunkFreeList;
@@ -687,7 +741,6 @@ s32 disableScreenColorOverlay(void) {
     return 1;
 }
 
-extern u8 gScreenOverlayFillPending;
 extern u16 gMeshCommitCount;
 extern Gfx *gFrameMtxBuffers[];
 extern u16 gViewportX0;
@@ -776,7 +829,6 @@ extern struct DlRangeWord gPassEarlyTextStart[]; // early extra DL range start
 extern struct DlRangeWord gPassEarlyTextEnd[]; // early extra DL range end
 extern Gfx *gTextDLs[];
 extern u64 *gFrameDLStart;
-extern u8 gFrameInitDisplayList[];
 // Per-field view of the draw-ref table (the asm reaches each field through its own symbol).
 struct DrawRefWord12 {
     u32 v;
@@ -1243,14 +1295,6 @@ struct FaceMeshCtx {
     u8 pad28[4];
     u32 flags2;  /* 0x2C */
 };
-struct MaterialParams {
-    f32 misc_float;
-    f32 one;
-    u32 zero;
-    u8 alwaysa;
-    u8 pad[3];
-}; // size 0x10
-extern struct MaterialParams gDefaultMaterialParams;
 void transformAndEmitFaceVertices(u32 *, u16 *, u32 *, void *, u32, struct MaterialParams *, s32,
                                   struct FaceMeshCtx *);
 
@@ -1541,8 +1585,6 @@ void transformLightByType(struct SceneLight *light, f32 (*mtx)[3]) {
 }
 
 extern f32 gPrimDepth;
-extern s32 gMaterialRenderPresetModeTable[];
-extern s32 gMaterialSecondaryPresetModeTable[];
 extern s32 gRenderPresetModeBits;
 extern s32 gSecondaryPresetModeBits;
 extern u8 gAntialiasMode;
@@ -1626,8 +1668,6 @@ Gfx *appendRdpStateDl(Gfx *p, u32 flags, u8 *alphaCache, u8 *modeCache) {
     return p;
 }
 
-extern s32 gRenderPresetModeTable[];
-extern s32 gSecondaryPresetModeTable[];
 extern s32 gRenderPresetModeBits;
 extern s32 gSecondaryPresetModeBits;
 
@@ -2814,7 +2854,6 @@ struct SpriteFaceNode {
     struct SpriteFaceNode *next; /* 0x00 */
     struct SpriteFace *face;     /* 0x04 */
 };
-extern u8 gIdentityFixedMtx[];
 Gfx *buildOrientedFaceGeometry(Gfx *, struct OrientedFace *, f32 (*)[3]);
 
 // Appends one vertex to the vertex load (closing the load and opening a new one when it is full) and returns its
