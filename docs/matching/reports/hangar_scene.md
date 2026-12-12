@@ -428,3 +428,18 @@ until the symbol-file / `reloc_addrs.txt` change below is applied and the refs a
   `gHangarView +0x2C`).
 - GCC `-Warray-bounds` / `-Wstringop-overflow` reports for the file: all gone. Left (clang): the
   `model->unk0 + 0x5C` byte pointer passed as `f32 *` to projectModelBoundsToScreen (3 sites, not B11).
+
+## Data and bss
+
+All data and bss defined; planet name strings are literals in hangarLevelPlanetNames (their INCLUDE_RODATA lines removed, strMenuEmpty became ""). D_menu_overlay_800A5130 INCLUDE_RODATA kept. Fillers: D_menu_overlay_800CD718, 800CD978 (8-byte gaps). The alignment-only fillers 800CD601, 800CD6D1, 800CD6EA, 800CD969, 800CDA12 and 800CDA5A are gone: modern-asn64 now aligns 2-byte objects to 2 and 3- or 4-byte objects to 4. hangarActiveSecondaryWeaponString is now struct { u8 index; u8 pad[7]; }. check_func now resolves the negative-addend relocations in updateHangarBayScene (`gHangarCamStartPositions-12`); OBJECT MATCH.
+
+## Aliases
+
+- gHangarViewMatrix = gHangarView.mtx
+- D_menu_overlay_800CD774 = gHangarCamStartPositions[7]
+- D_menu_overlay_800CD824 = gHangarCameraAngles+4
+- D_menu_overlay_800CD920 = gHangarCamRoutes[4]
+- gHangarCraftList = gHangarCameraPos[1]; D_800CC3F1_133591 = gHangarCameraPos[1]+1
+- D_800CC3E5_133585 (pad after hangarCameraState)
+- D_menu_overlay_800CC525 = hangarBayShadowTextureIndex[5]
+- D_800CC6E9_133889 = hangarActiveSecondaryWeaponString.pad[0]

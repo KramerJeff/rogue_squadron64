@@ -40,31 +40,7 @@
 #include "main/dat_file_loading.h"
 #include "main/snd_file_parsing.h"
 
-// Interim Data externs
-extern u8 hangarActiveSecondaryWeaponString;
 
-// Interim BSS externs
-extern struct UiLookupTable *gHangarUiElementTable;
-extern char hangarSecondaryWeaponStrings[4][0x30];
-extern u8  gExtractedNameBuffer[0x20];
-extern u8  gHangarControllerIndex; // 0x800CD6D0
-extern f32 gHangarTargetBlendTime;
-extern f32 gHangarEyeBlendTime;
-extern Vec3f gHangarCameraTarget;
-extern Vec3f gHangarCameraEye;
-extern Vec3f gHangarBlendEyeStart;
-extern Vec3f gHangarBlendTargetStart;
-extern f32 gHangarDeltaTime;
-extern u8 gHangarCraftVoicePlayed[];
-extern u8 gHangarVoiceInterrupted;
-extern u8 gHangarVoiceCraft;
-extern f32 gHangarVoiceTimer;
-extern void *gHangarVoiceLine;
-extern void *gCraftVoiceLineLists[];
-extern u8 hangarBaytoMap1Map[];
-extern u8 hangarCameraState;
-extern u8 hangarDesiredBay;
-extern f32 gHangarCraftTextAlpha;
 u32 getControllerNewButtonsPressed(u8);
 
 struct HangarModelLink {
@@ -137,7 +113,6 @@ struct HangarBayDescriptor {
     u8 firstCopy[4]; // 0x274 [0]: index of the "*1"/"#1" entry this one copies
 }; // size 0x278
 
-extern struct HangarBayDescriptor *gHangarBayDescriptorArrayPtr;
 // The hangar view (0x800CD670, 0x5C bytes): same layout as struct CameraSetup in display_list_builder.c
 // (draw list head, viewport, fov, view matrix). setupCameraMatrices, the frustum/bounds tests and the screen
 // fade all take the whole view.
@@ -156,7 +131,208 @@ struct HangarView {
     Mat4x3 mtx;    // 0x2C view matrix (0x800CD69C)
 }; // size 0x5C
 
-extern struct HangarView gHangarView;
+// Camera route slots filled from the "camroute_%ld" dat items
+struct HangarCamRoute {
+    u8 anchor[0xC];        // 0x00
+    struct HangarVec3 *pos; // 0x0C
+    f32 offset[3];         // 0x10
+    f32 period;            // 0x1C
+    f32 unk20;             // 0x20
+}; // size 0x24
+
+
+// A light entry (gHangarLights); the same 0x58-byte layout as BridgeLight in bridge_level_select.c
+struct HangarCamState {
+    s32 unk0;
+    struct HangarCamState *prev; // 0x04
+    u8 unk8;
+    s32 unkC;
+    s32 unk10;
+    s32 unk14;
+    s32 unk18;
+    s32 unk1C;
+    s32 unk20;
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+    s32 unk30;
+    s32 unk34;
+    u8 pad38[0x20];
+}; // size 0x58
+
+
+struct SndListener {
+    u8 bytes[0x88];
+};
+
+struct HangarSongCmd {
+    s32 handle;
+    u8 pad04[0xC];
+    struct SNG_file_header *song;
+    u8 pad14[0x14];
+};
+
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", D_menu_overlay_800A5130);
+
+f32 gHangarCraftLodDistances[1] = { 100.0f };
+u8 hangarCameraState = 0;
+f32 gHangarCraftWobbleAmp = 0.5f;
+Vec3f gHangarCameraPos = { 1.0f, -27.0f, 1.0f };
+u8 hangarMap1ToCraftIdMap[12] = { 0x00, 0x04, 0x00, 0x02, 0x01, 0x03, 0x05, 0x06, 0x08, 0x00, 0x00, 0x00 };
+u8 hangarBaytoMap1Map[8] = { 0x02, 0x08, 0x05, 0x04, 0x06, 0x01, 0x03, 0x07 };
+u8 hangarBaytoCraftNameMap[8] = { 0x00, 0x08, 0x03, 0x01, 0x05, 0x04, 0x02, 0x06 };
+f32 hangarBayEyeRouteTimes[7] = { 0.828f, 0.8968f, 0.9953f, 0.1377f, 0.3001f, 0.5486f, 0.696f };
+f32 hangarBayTargetRouteTimes[7] = { 0.7968f, 0.8972f, 0.0006f, 0.1605f, 0.3716f, 0.5319f, 0.6651f };
+f32 hangarCraftLaunchRates[8] = { 0.5f, 0.3f, 0.3f, 0.5f, 0.5f, 0.25f, 0.5f, 0.15f };
+struct HangarSongCmd gHangarLaunchSongCmd = { 0x00000000, { 0x13, 0x88, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0xDC, 0x00, 0x00 }, NULL, { 0x00, 0x03, 0x00, 0x04, 0x7A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } };
+Vec3f gHangarListenerPos = { 0.0f, 0.0f, 0.0f };
+Vec3f gHangarListenerUp = { 0.0f, 1.0f, 0.0f };
+Vec3f gHangarListenerFront = { 1.0f, 0.0f, 0.0f };
+u16 D_menu_overlay_800CC4B8[4] = { 0x0075, 0x0076, 0x0077, 0xFFFF };
+u16 D_menu_overlay_800CC4C0[6] = { 0x007D, 0x007E, 0x007F, 0x0080, 0xFFFF, 0x0000 };
+u16 D_menu_overlay_800CC4CC[4] = { 0x0081, 0x0082, 0xFFFF, 0x0000 };
+u16 D_menu_overlay_800CC4D4[4] = { 0x0086, 0x0087, 0x0088, 0xFFFF };
+u16 D_menu_overlay_800CC4DC[4] = { 0x0078, 0x0079, 0xFFFF, 0x0000 };
+u16 D_menu_overlay_800CC4E4[4] = { 0x0083, 0x0084, 0x0085, 0xFFFF };
+u16 D_menu_overlay_800CC4EC[4] = { 0x007A, 0x007B, 0x007C, 0xFFFF };
+u16 D_menu_overlay_800CC4F4[2] = { 0xFFFF, 0x0000 };
+void *gCraftVoiceLineLists[8] = { D_menu_overlay_800CC4DC, D_menu_overlay_800CC4CC, D_menu_overlay_800CC4B8, D_menu_overlay_800CC4D4, D_menu_overlay_800CC4C0, D_menu_overlay_800CC4E4, D_menu_overlay_800CC4EC, D_menu_overlay_800CC4F4 };
+u8 hangarShadowBayOrder[8] = { 0x03, 0x05, 0x02, 0x04, 0x01, 0x06, 0x07, 0x08 };
+u8 hangarBayShadowTextureIndex[12] = { 0x00, 0x04, 0x02, 0x00, 0x03, 0x01, 0x05, 0x09, 0x08, 0x00, 0x00, 0x00 };
+Vec3f hangarCraftShadowScales[8] = {
+    { 3.5f, 0.0f, 3.5f },
+    { 6.0f, 0.0f, 5.0f },
+    { 6.0f, 0.0f, 6.5f },
+    { 4.5f, 0.0f, 8.0f },
+    { 3.5f, 0.0f, 3.5f },
+    { 16.5f, 0.0f, 14.5f },
+    { 3.5f, 0.0f, 3.5f },
+    { 4.8f, 0.0f, 6.5f }
+};
+struct dat_file_header *hangarDatFilePointer = NULL;
+struct rgba hangarYellowColor = { 0xE1, 0xAF, 0x00, 0xFF };
+struct rgba hangarWhiteColor = { 0xD7, 0xD8, 0xD7, 0xFF };
+u8 hangarRedColor[4] = { 0xFF, 0x80, 0x80, 0x6E };
+char *hangarLevelPlanetNames[19] = {
+    "+e_tatooine",
+    "+e_barkesh",
+    "+e_chorax",
+    "+e_corellia",
+    "+e_kasan",
+    "+e_jade",
+    "+e_con",
+    "+e_kile",
+    "+e_kessel",
+    "+e_kessel",
+    "+e_taloraan",
+    "+e_research",
+    "+e_chandrila",
+    "+e_volcano",
+    "+e_bacta",
+    "+e_calamari",
+    "",
+    "+e_dread",
+    ""
+};
+u8 hangarLevelPlanetSide[20] = { 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x01, 0x00 };
+f32 hangarLevelPlanetScales[19] = { 10.0f, 5.8f, 7.0f, 5.0f, 6.0f, 12.0f, 7.0f, 5.0f, 4.0f, 4.0f, 10.0f, 6.2f, 5.5f, 7.5f, 7.0f, 14.0f, 1.0f, 4.0f, 1.0f };
+u8 hangarShipShadowFaces[160] = {
+    0x00, 0x00, 0x00, 0x8E, 0x0A, 0x0C, 0x90, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03,
+    0x00, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x00, 0x10, 0x00, 0x08, 0x00,
+    0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8E, 0x0A, 0x0C, 0x90, 0x05,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x04, 0x00, 0x05, 0x00, 0x02, 0x10, 0x00, 0x00, 0x00,
+    0x10, 0x00, 0x08, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x8E, 0x0A, 0x0C, 0x90, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x06,
+    0x00, 0x07, 0x00, 0x04, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x10, 0x00, 0x10, 0x00, 0x10, 0x00,
+    0x10, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8E, 0x0A, 0x0C, 0x90, 0x05,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x07, 0x00, 0x08, 0x00, 0x05, 0x10, 0x00, 0x08, 0x00,
+    0x10, 0x00, 0x10, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00
+};
+struct {
+    u8 index;
+    u8 pad[7];
+} hangarActiveSecondaryWeaponString = { 0, { 0xC2, 0x00, 0x28, 0x8F, 0xC3, 0x00, 0x2C } };
+
+u8 gExtractedNameBuffer[0x20];
+char hangarSecondaryWeaponStrings[4][0x30];
+u8 gHangarFocusedBay;
+f32 gHangarDeltaTime;
+f32 gHangarElapsedFrames;
+struct HangarCamState gHangarLights[1];
+struct UiLookupTable *gHangarUiElementTable;
+struct AnimPhaseState *gHangarCraftNameText;
+struct HangarView gHangarView;
+u8 gHangarSelectPending;
+u8 hangarMilleniumFalconAvailable;
+u8 hangarTieInterceptorAvailable;
+u8 hangarNabooStarfighterAvailable;
+u8 gHangarControllerIndex;
+s32 gHangarSelectionResult;
+s32 gHangarAvailableCraftFlags;
+f32 gHangarCraftTextAlpha;
+f32 gHangarWeaponTextAlpha;
+u8 gHangarCurrentBayCraft;
+u8 gHangarEyeRouteIndex;
+u8 gHangarTargetRouteIndex;
+u8 hangarSettledBay;
+u8 hangarDesiredBay;
+u8 gHangarTieReturnBay;
+f32 gHangarCameraOrbitSpeed;
+f32 gHangarTargetOrbitSpeed;
+f32 gHangarCameraOrbitAccum;
+f32 gHangarTargetOrbitAccum;
+f32 gHangarTieRouteTime;
+f32 gHangarTieRouteDir;
+f32 gHangarTargetBlendTime;
+f32 gHangarEyeBlendTime;
+f32 gHangarEnvMapFlicker;
+f32 gHangarCraftRestHeight;
+f32 gHangarLaunchProgress;
+u8 D_menu_overlay_800CD718[8];
+struct HangarVec3 gHangarCamStartPositions[8];
+struct HangarVec3 gHangarCamWatchPositions[9];
+Vec3f gHangarWatchEyePos;
+Vec3f gHangarCameraTarget;
+Vec3f gHangarCameraEye;
+Vec3f gHangarCameraAngles;
+Vec3f gHangarLaunchStartPos;
+Vec3f gHangarLaunchStartRot;
+Vec3f gHangarTieEye;
+Vec3f gHangarTieTarget;
+Vec3f gHangarTieReturnEye;
+Vec3f gHangarTieReturnTarget;
+struct HangarCamRoute gHangarCamRoutes[6];
+u8 gHangarListenerRegistered;
+s32 gHangarSongHandle;
+s32 gHangarLaunchSongHandle;
+s32 gHangarAmbienceVoice;
+u8 D_menu_overlay_800CD978[8];
+struct SndListener gHangarAudioListener;
+u8 gHangarCraftVoicePlayed[8];
+u8 gHangarVoiceInterrupted;
+u8 gHangarVoiceCraft;
+f32 gHangarVoiceTimer;
+void *gHangarVoiceLine;
+f32 gHangarShadowLastHeight[8];
+u16 gHangarBayAddCursor;
+u16 gHangarBayCount;
+u16 gHangarPilotRunAnim;
+u16 gHangarBayIndexScratch;
+u16 gHangarRoofBayIndex;
+u16 gHangarTransport1BayIndex;
+u16 gHangarTransport2BayIndex;
+u16 gHangarStarsBayIndex;
+u16 gHangarBuildingBayIndex;
+u16 gHangarTieInterceptorBayIndex;
+u16 gHangarPlanetBayIndex;
+u16 gHangarNabooBayIndex;
+u16 gHangarXwingBayIndex;
+struct HangarBayDescriptor *gHangarBayDescriptorArrayPtr;
+Vec3f gHangarBlendEyeStart;
+Vec3f gHangarBlendTargetStart;
+struct AnimPhaseState *gHangarWeaponText;
+u8 gHangarWeaponTextCraft;
+
 #define HANGAR_HMT(owner, name) \
     ((struct HangarMaterial *)findMeshInstanceNodeByName((struct UnkHmtOwner *)(owner), (name), NULL))
 
@@ -180,42 +356,6 @@ void addHangarBayToDrawList(u16 index) {
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", D_menu_overlay_800A5130);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuEDread);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuEmpty);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuECalamari);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuEBacta);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuEVolcano);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuEChandrila);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuEResearch);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuETaloraan);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuEKessel);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuEKile);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuECon);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuEJade);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuEKasan);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuECorellia);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuEChorax);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuEBarkesh);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuETatooine);
-
 // A dat-file item as returned by getDatItemByName / findDatItemInTableByName
 struct HangarDatItem {
     u8 pad00[0x10];
@@ -227,85 +367,16 @@ struct HangarDatItem {
     f32 unk44;             // 0x44
 };
 
-// Camera route slots filled from the "camroute_%ld" dat items
-struct HangarCamRoute {
-    u8 anchor[0xC];        // 0x00
-    struct HangarVec3 *pos; // 0x0C
-    f32 offset[3];         // 0x10
-    f32 period;            // 0x1C
-    f32 unk20;             // 0x20
-}; // size 0x24
 
-// A light entry (gHangarLights); the same 0x58-byte layout as BridgeLight in bridge_level_select.c
-struct HangarCamState {
-    s32 unk0;
-    struct HangarCamState *prev; // 0x04
-    u8 unk8;
-    s32 unkC;
-    s32 unk10;
-    s32 unk14;
-    s32 unk18;
-    s32 unk1C;
-    s32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    s32 unk30;
-    s32 unk34;
-    u8 pad38[0x20];
-}; // size 0x58
 
 struct ShadowHob;
 void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color);
 void hangarSetSecondaryWeaponDisplay(u8 level, u8 craft);
 void updateHangarBayScene(u8);
-extern Vec3f hangarCraftShadowScales[8];
 extern OSId gMainLoopWorkerId;
 
 extern u8 gGameSettingsSpeechVolume;
 extern u32 gGameSettingsNabooStarfighterCheatHash;
-extern u8 gHangarCraftLodDistances[];
-extern u8 hangarBayShadowTextureIndex[];
-extern u8 D_menu_overlay_800CC525;
-extern char *hangarLevelPlanetNames[];
-extern u8 hangarLevelPlanetSide[];
-extern f32 hangarLevelPlanetScales[];
-extern u8 gHangarFocusedBay;
-extern struct HangarCamState gHangarLights[1];
-extern s32 gHangarAvailableCraftFlags;
-extern struct HangarVec3 gHangarCamStartPositions[8];
-extern struct HangarVec3 gHangarCamWatchPositions[9];
-extern struct HangarCamRoute gHangarCamRoutes[6];
-extern u8 gHangarListenerRegistered;
-extern s32 gHangarSongHandle;
-extern s32 gHangarAmbienceVoice;
-extern u16 gHangarBayAddCursor;
-extern u16 gHangarBayCount;
-extern u16 gHangarPilotRunAnim;
-extern u16 gHangarBayIndexScratch;
-extern u16 gHangarRoofBayIndex;
-extern u16 gHangarTransport1BayIndex;
-extern u16 gHangarTransport2BayIndex;
-extern u16 gHangarStarsBayIndex;
-extern u16 gHangarBuildingBayIndex;
-extern u16 gHangarTieInterceptorBayIndex;
-extern u16 gHangarPlanetBayIndex;
-extern u16 gHangarNabooBayIndex;
-extern u16 gHangarXwingBayIndex;
-extern f32 gHangarElapsedFrames;
-extern f32 gHangarWeaponTextAlpha;
-extern f32 gHangarShadowLastHeight[8];
-extern struct dat_file_header *hangarDatFilePointer;
-extern u8 hangarMilleniumFalconAvailable;
-extern u8 hangarNabooStarfighterAvailable;
-extern u8 hangarTieInterceptorAvailable;
-extern u8 hangarSettledBay;
-extern u8 hangarMap1ToCraftIdMap[];
-extern u8 gHangarCurrentBayCraft;
-extern struct rgba hangarYellowColor;
-extern struct rgba hangarWhiteColor;
-extern u8 hangarRedColor[4];
-extern struct AnimPhaseState *gHangarCraftNameText;
 
 static inline char *hangarExtractName(char *s) {
     s32 i = 0;
@@ -335,7 +406,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
     u32 i;
 
     if (gGameSettingsCheatCodeFlags & 2) {
-        D_menu_overlay_800CC525 = 0xB;
+        hangarBayShadowTextureIndex[5] = 0xB;
         hangarCraftShadowScales[1][0] *= 0.5f;
     }
     gHangarVoiceInterrupted = 0;
@@ -685,15 +756,6 @@ void hangarUpdateSecWeaponIfChanged(u8, u8, f32);
 void updateHangarBayScene(u8);
 void updateHangarShadows(void);
 void updateHangarBays(void);
-extern f32 gHangarElapsedFrames;
-extern struct AnimPhaseState *gHangarCraftNameText;
-extern s32 gHangarSelectionResult;
-extern f32 gHangarWeaponTextAlpha;
-extern u16 gHangarBayCount;
-extern u16 gHangarTransport1BayIndex;
-extern u16 gHangarTransport2BayIndex;
-extern u16 gHangarPlanetBayIndex;
-extern u8 hangarBaytoCraftNameMap[];
 
 s32 runHangarSelectionFrame(u8 level) {
     s32 i;
@@ -759,12 +821,6 @@ s32 runHangarSelectionFrame(u8 level) {
 }
 
 void setByteAcrossEntryList(struct UnkByteList *, u8);
-extern u8 hangarShadowBayOrder[8];
-extern Vec3f hangarCraftShadowScales[8];
-extern f32 gHangarShadowLastHeight[8];
-extern u8 hangarMap1ToCraftIdMap[];
-extern u8 hangarNabooStarfighterAvailable;
-extern u8 hangarTieInterceptorAvailable;
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -850,12 +906,6 @@ void updateHangarShadows(void) {
     }
 }
 
-struct SndListener;
-struct HangarSongCmd {
-    s32 handle;
-    u8 pad04[0xC];
-    struct SNG_file_header *song;
-};
 struct HangarMaterialLink {
     u8 pad00[8];
     struct meshdef1 *unk8;
@@ -876,40 +926,6 @@ void beginHangarCameraBlend(struct UnkCraftVec3Words *, struct UnkCraftVec3Words
 void placeOnSplineWithOrientation(void *, void *, void *, void *, f32, f32, f32);
 f32 sinf(f32);
 extern u8 gGameSettingsMusicVolume;
-extern f32 gHangarCraftWobbleAmp;
-extern Vec3f gHangarCameraPos;
-extern f32 hangarBayEyeRouteTimes[];
-extern f32 hangarBayTargetRouteTimes[];
-extern f32 hangarCraftLaunchRates[];
-extern struct HangarSongCmd gHangarLaunchSongCmd;
-extern Vec3f gHangarListenerPos;
-extern Vec3f gHangarListenerUp;
-extern Vec3f gHangarListenerFront;
-extern u8 gHangarSelectPending;
-extern s32 gHangarSelectionResult;
-extern u8 gHangarEyeRouteIndex;
-extern u8 gHangarTargetRouteIndex;
-extern u8 gHangarTieReturnBay;
-extern f32 gHangarCameraOrbitSpeed;
-extern f32 gHangarTargetOrbitSpeed;
-extern f32 gHangarCameraOrbitAccum;
-extern f32 gHangarTargetOrbitAccum;
-extern f32 gHangarTieRouteTime;
-extern f32 gHangarTieRouteDir;
-extern f32 gHangarEnvMapFlicker;
-extern f32 gHangarCraftRestHeight;
-extern f32 gHangarLaunchProgress;
-extern Vec3f gHangarWatchEyePos;
-extern Vec3f gHangarCameraAngles;
-extern Vec3f gHangarLaunchStartPos;
-extern Vec3f gHangarLaunchStartRot;
-extern Vec3f gHangarTieEye;
-extern Vec3f gHangarTieTarget;
-extern Vec3f gHangarTieReturnEye;
-extern Vec3f gHangarTieReturnTarget;
-extern s32 gHangarLaunchSongHandle;
-extern struct SndListener gHangarAudioListener;
-extern u16 gHangarXwingBayIndex;
 
 #define ABSDIFF(a, b) (((a) < (b)) ? ((b) - (a)) : ((a) - (b)))
 #define V3(v) (*(struct HangarVec3 *)(v))
@@ -1452,12 +1468,6 @@ void updateHangarBayScene(u8 level) {
 
 void placeOnSplineWithOrientation(void *, void *, void *, void *, f32, f32, f32);
 f32 sinf(f32);
-extern f32 gHangarCraftWobbleAmp;
-extern f32 gHangarEnvMapFlicker;
-extern u16 gHangarRoofBayIndex;
-extern u16 gHangarTieInterceptorBayIndex;
-extern u16 gHangarNabooBayIndex;
-extern u8 gHangarCurrentBayCraft;
 
 static inline void hangarSubVec3(struct HangarVec3 *out, struct HangarVec3 *a, struct HangarVec3 *b) {
     out->v[0] = a->v[0] - b->v[0];
@@ -1595,7 +1605,6 @@ struct ShadowHob {
 };
 
 void zmemcpy(void *, void *, u32);
-extern u8 hangarShipShadowFaces[];
 
 void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color) {
     s32 i;
@@ -1739,7 +1748,6 @@ const struct {
     "%s%s", { 0x04, 0x18, 0x80, 0x00, 0x62, 0x18, 0x21, 0x00, 0x03, 0x21, 0x00, 0x00, 0x82, 0x20, 0x21 }
 };
 
-extern char strMenuEmpty[]; // ""
 
 char *hangarGenerateSecondaryWeaponString(enum Level level, enum PlayerCraft craft) {
     struct BridgeSecWeaponTextIds textIds = bridgeSecondaryWeaponTextIds;
@@ -1751,7 +1759,7 @@ char *hangarGenerateSecondaryWeaponString(enum Level level, enum PlayerCraft cra
     u8 missileIndex;
 
     isAdvanced = 0;
-    slot = hangarActiveSecondaryWeaponString;
+    slot = hangarActiveSecondaryWeaponString.index;
     weapon = getSecondaryWeaponForLevelAndCraft(level, craft, gHangarControllerIndex);
     if (weapon != SECONDARY_WEAPON_NONE) {
         missileIndex = weapon - 2;
@@ -1763,14 +1771,14 @@ char *hangarGenerateSecondaryWeaponString(enum Level level, enum PlayerCraft cra
         if (isAdvanced) {
             advancedText = getGameOrFrontText(0x4B);
         } else {
-            advancedText = strMenuEmpty;
+            advancedText = "";
         }
         sprintf(hangarSecondaryWeaponStrings[slot], strMenuFmtThreeStrings, prefix, advancedText, getGameOrFrontText(weapon));
     } else {
         sprintf(hangarSecondaryWeaponStrings[slot], strMenuFmtTwoStrings.text, getGameOrFrontText(0x49), getGameOrFrontText(0x57));
     }
-    hangarActiveSecondaryWeaponString++;
-    hangarActiveSecondaryWeaponString &= 3;
+    hangarActiveSecondaryWeaponString.index++;
+    hangarActiveSecondaryWeaponString.index &= 3;
     return hangarSecondaryWeaponStrings[slot];
 }
 
@@ -1885,9 +1893,6 @@ void beginHangarCameraBlend(struct UnkCraftVec3Words *eye, struct UnkCraftVec3Wo
     *(struct UnkCraftVec3Words *)gHangarBlendTargetStart = *target;
 }
 
-extern u8 gHangarWeaponTextCraft;
-extern struct AnimPhaseState *gHangarWeaponText;
-extern struct rgba hangarWhiteColor;
 
 void hangarSetSecondaryWeaponDisplay(u8 level, u8 craft) {
     char *str = hangarGenerateSecondaryWeaponString(level, craft);
