@@ -16,22 +16,6 @@
 #include "main/mesh_objects.h"
 #include "levels.h"
 
-/* One attachment point of a craft model (list pointed to by the slot). */
-typedef struct {
-    /* 0x00 */ s32 attachName; /* char * of the attach point, passed as s32 */
-    /* 0x04 */ u8 attachIndex;
-    /* 0x05 */ u8 flags;
-    /* 0x06 */ u8 pad06[2];
-    /* 0x08 */ f32 unk08;
-    /* 0x0C */ f32 unk0C;
-} CraftAnimEntry;
-
-typedef struct CraftAnimList {
-    /* 0x00 */ u8 count;
-    /* 0x01 */ u8 pad01[3];
-    /* 0x04 */ CraftAnimEntry *entries;
-} CraftAnimList;
-
 struct CraftAnimSlot {
     /* 0x00 */ u8 *craft;
     /* 0x04 */ CraftAnimList *attachList;
@@ -43,7 +27,7 @@ struct CraftAnimSlot {
     /* 0x14 */ f32 modeTimer;     /* counts down, then clears requestedMode */
 };
 
-extern struct CraftAnimSlot gCraftAnimationSlots[];
+struct CraftAnimSlot gCraftAnimationSlots[1];
 
 /* One model vertex as the glow quads use it. */
 typedef struct {
@@ -78,7 +62,7 @@ typedef struct {
     /* 0xF4 */ f32 prevSpeed; /* craft speed (craft+0xE8) last frame */
     /* 0xF8 */ f32 glowScale;
 } CraftEngineGlow;
-extern CraftEngineGlow gPlayerEngineGlow;
+CraftEngineGlow gPlayerEngineGlow;
 
 
 void resolveCraftAnimationNodeHandles(u8 *);
@@ -159,8 +143,22 @@ typedef struct {
     /* 0x20 */ f32 maxAccel;
 } CraftGlowParams;
 
-extern CraftGlowParams gCraftEngineGlowParams[];
-extern Vec3f gCraftGlowUpAxis;
+s32 gCraftSpeedTrailColor[1] = { 0xFFFFFF69 };
+s32 gCraftThrustEffectColors[4] = { 0xFFFFFF55, 0xFF323255, 0x00BEFF55, 0xFFFF5A64 };
+s32 gCraftSpecialEffectColors[4] = { 0xFFFFFF64, 0xFF323264, 0x00BEFF64, 0xFFFF5A78 };
+CraftGlowParams gCraftEngineGlowParams[9] = {
+    { 2.25f, 3.75f, 0.95f, 0.18f, 1.8f, 0.5f, 2.0f, 0.35f, 15.0f },
+    { 1.6875f, 3.375f, 0.95f, 0.18f, 2.6f, 0.9f, 2.0f, 0.35f, 15.0f },
+    { 2.25f, 5.625f, 0.95f, 0.18f, 1.8f, 0.5f, 2.0f, 0.35f, 15.0f },
+    { 2.25f, 4.5f, 0.95f, 0.24f, 0.98f, 1.5f, 25.0f, 0.4f, 15.0f },
+    { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f },
+    { 2.25f, 5.625f, 0.95f, 0.18f, 1.8f, 0.5f, 2.0f, 0.35f, 15.0f },
+    { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f },
+    { 1.875f, 6.0f, 0.95f, 0.18f, 1.8f, 0.5f, 2.0f, 0.35f, 15.0f },
+    { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f },
+};
+Vec3f gCraftGlowUpAxis = { 0.0f, 1.0f, 0.0f };
+u32 D_mission_overlay_8010B684[3] = { 0x8FC30050, 0x8FC50050, 0x24A40010 };
 
 void scaleEngineGlowQuads(u8 *craft, f32 dt) {
     Vec4f quat;
@@ -296,10 +294,6 @@ void allocateCraftAnimationStateForSlot(void *craft, u8 slot, void *attachList) 
     resolveCraftAnimationNodeHandles(craft);
 }
 
-extern s32 gCraftSpeedTrailColor[];
-extern s32 gCraftThrustEffectColors[];
-extern s32 gCraftSpecialEffectColors[];
-
 void tickCraftAnimationSlot(u8 slot, f32 dt) {
     u8 n UNUSED; /* matching artifact: counted but never read; removing it changes register allocation */
     struct CraftAnimSlot *s;
@@ -320,9 +314,9 @@ void tickCraftAnimationSlot(u8 slot, f32 dt) {
                 for (i = 0; i < s->attachList->count; i++) {
                     if ((s->attachList->entries[i].flags & 1) && (trailsAllowed || (s->attachList->entries[i].flags & 0xF0))) {
                         if (s->requestedMode == 1) {
-                            s->npcs[0][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.0035f, (u8)(u32)(s->attachList->entries[i].unk0C * 6.0f), s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)&gCraftThrustEffectColors[s->attachList->entries[i].flags >> 4], 1);
+                            s->npcs[0][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.0035f, (u8)(u32)(s->attachList->entries[i].unk0C * 6.0f), (s32)s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)&gCraftThrustEffectColors[s->attachList->entries[i].flags >> 4], 1);
                         } else {
-                            s->npcs[0][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.0035f, (u8)(u32)(s->attachList->entries[i].unk0C * 7.0f), s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)&gCraftSpecialEffectColors[s->attachList->entries[i].flags >> 4], 1);
+                            s->npcs[0][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.0035f, (u8)(u32)(s->attachList->entries[i].unk0C * 7.0f), (s32)s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)&gCraftSpecialEffectColors[s->attachList->entries[i].flags >> 4], 1);
                         }
                     }
                 }
@@ -379,7 +373,7 @@ void tickCraftAnimationSlot(u8 slot, f32 dt) {
                     n = 0;
                     for (i = 0; i < s->attachList->count; i++) {
                         if (s->attachList->entries[i].flags & 2) {
-                            s->npcs[1][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.008f, (u8)(u32)(s->attachList->entries[i].unk0C * 3.0f), s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)gCraftSpeedTrailColor, 1);
+                            s->npcs[1][i] = spawnAttachPointTrailNpc(*(u16 *)(s->craft + 0xB6), s->attachList->entries[i].unk08 * 0.008f, (u8)(u32)(s->attachList->entries[i].unk0C * 3.0f), (s32)s->attachList->entries[i].attachName, s->attachList->entries[i].attachIndex, (s32)gCraftSpeedTrailColor, 1);
                             n++;
                         }
                     }

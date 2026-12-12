@@ -46,3 +46,17 @@ rom:0x101150 reloc:MIPS_HI16 symbol:gPlayerEngineGlow addend:+0xF4
 rom:0x101154 reloc:MIPS_LO16 symbol:gPlayerEngineGlow addend:+0xF4
 ```
 The two labels are referenced only by these two functions and `asm/data/mission_overlay/craft_animation_slots.bss.s`.
+
+## Data and bss in C (2026-12-12)
+
+The file defines its data and bss; `check_func.py` ends in `OBJECT MATCH`.
+
+- `.data` (0x180): `gCraftSpeedTrailColor[1]`, `gCraftThrustEffectColors[4]`, `gCraftSpecialEffectColors[4]` (all
+  `s32`, hex colours), `gCraftEngineGlowParams[9]` (nine `CraftGlowParams`, three of them all zero),
+  `gCraftGlowUpAxis`, pad `D_mission_overlay_8010B684[3]` (non-zero).
+- `.bss` (0x120): `gCraftAnimationSlots[1]` (one 0x18-byte slot) and `gPlayerEngineGlow` (the 0xFC-byte struct).
+
+## Aliases
+
+- `D_mission_overlay_8010CF48` = `gPlayerEngineGlow.nodeCount` (+0x10)
+- `D_mission_overlay_8010D02C` = `gPlayerEngineGlow.prevSpeed` (+0xF4)
