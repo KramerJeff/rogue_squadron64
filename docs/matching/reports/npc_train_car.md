@@ -246,3 +246,19 @@ Left as-is:
 ## Vec3f cleanup, 2026-12-06
 
 Retyped the file-local `AttVec3` from `{ f32 x, y, z; }` to `{ f32 v[3]; }` (struct kept so whole-struct copies still work) and rewrote every `.x/.y/.z` use as `.v[0..2]`, passing `X.v` instead of `&X.x`. This clears all 28 "region of size 4" warnings. No sites kept; `check_func.py` ends in OBJECT MATCH.
+
+## Data and bss
+
+Converted 2026-12-12 by the wave orchestrator. Defined in address order: `gTrainCarLodDistances[2]`,
+`gTrainCarForwardAxis`, `gTrainCarShadowParams[5]`, `gTrainCarGunParams[5]` (`struct AttachCueDef`, 0x30 each),
+`gTrainCarTurretDefs[5]` (stride 0x90; entries 2-4 are zero); bss `gRebelTrainLastHitSpeechTime`,
+`gImperialTrainLastHitSpeechTime`. `struct TrainTurretDef` and `struct CraftPathDef` moved above the data. The six
+node strings are literals and their `INCLUDE_RODATA` lines are gone. `fireTrainEngineGunB` now reads
+`gTrainCarGunParams[kind].scale[1]` and `.val[1]` instead of the row-of-12 view through `gTrainCarGunParamsGun1`;
+it still matches. check_func: OBJECT MATCH.
+
+## Aliases
+
+- `gTrainCarGunParamsGun1` is `gTrainCarGunParams[0].scale[1]` (+0xC).
+- `D_mission_overlay_8010AD20`, `D_mission_overlay_8010ADB0`, `D_mission_overlay_8010AE40`,
+  `D_mission_overlay_8010AED0` are `gTrainCarTurretDefs[1]` to `[4]`.

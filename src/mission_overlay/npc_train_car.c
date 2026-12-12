@@ -203,29 +203,77 @@ extern s32 gMissionDifficulty;
 extern char strTrainAttachPointA[];
 extern char strTrainAttachPointB[];
 extern char strTrainAttachPointC[];
-extern struct AttachCueDef gTrainCarGunParams[];
-/* gTrainCarGunParamsGun1 is gTrainCarGunParams[0].scale[1] (splat named the ABA0 + 0xC relocation).
-   The original indexed ABA0; the asm relocates against ABAC, so fireTrainEngineGunB reads the
-   table as rows of 12 floats from pos[1]: [k] is ABA0[k].scale[1] and [k][7] is ABA0[k].val[1]. */
-extern f32 gTrainCarGunParamsGun1[][12];
 
 
 struct SndFVector;
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strArmTrnNode);
+struct TrainTurretDef {
+    char *yawNodeNames[3];
+    char *pitchNodeNames[3];
+    char *barrelNodeNames[3];
+    AttVec3 aimOffset[3];
+    f32 angleOffset[3];
+    f32 yawMax[3];
+    f32 yawMin[3];
+    f32 pitchMax[3];
+    f32 pitchMin[3];
+    f32 recoilDistance[3];
+};
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strTpTrn3Node);
+struct CraftPathDef {
+    f32 unk00;
+    f32 unk04;
+    f32 unk08;
+    f32 unk0C;
+    f32 unk10;
+    f32 unk14;
+    u16 unk18;
+    u16 unk1A;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strBrTrn2Node);
+f32 gTrainCarLodDistances[] = { 8.0f, 20.0f };
+AttVec3 gTrainCarForwardAxis = { { 0.0f, 0.0f, 1.0f } };
+struct CraftPathDef gTrainCarShadowParams[5] = {
+    { 7.0f, 1.0f, 8.2f, 2.5f, 0.0f, 0.85f, 0, 11 },
+    { 7.0f, 1.0f, 8.2f, 2.5f, 0.0f, 0.85f, 0, 11 },
+    { 7.0f, 1.0f, 8.2f, 2.5f, 0.0f, 0.85f, 0, 11 },
+    { 7.0f, 1.0f, 8.2f, 2.5f, 0.0f, 0.85f, 0, 11 },
+    { 7.0f, 1.0f, 8.2f, 2.5f, 0.0f, 0.85f, 0, 11 },
+};
+struct AttachCueDef gTrainCarGunParams[5] = {
+    { { { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f } }, { 10.0f, 10.0f, 5.0f } },
+    { { { 1.5f, 1.5f, 1.5f }, { 1.5f, 1.5f, 1.5f }, { 1.0f, 1.0f, 1.0f } }, { 10.0f, 10.0f, 10.0f } },
+};
+struct TrainTurretDef gTrainCarTurretDefs[5] = {
+    {
+        { NULL, NULL, NULL },
+        { "tp_trn", "tp_trn_2", NULL },
+        { "br_trn", "br_trn_2", NULL },
+        { { { 0.0f, 2.2f, -0.985f } }, { { 0.0f, 0.4f, 0.0f } }, { { 0.0f, 0.0f, 0.0f } } },
+        { 0.0f, 0.0f, 0.0f },
+        { 0.0f, 0.0f, 0.0f },
+        { 0.0f, 0.0f, 0.0f },
+        { 180.0f, 20.0f, 0.0f },
+        { 0.0f, -10.0f, 0.0f },
+        { 1.2f, 0.5f, 0.0f },
+    },
+    {
+        { "tp_trn", "tp_trn_2", "tp_trn_3" },
+        { "br_trn", "br_trn_2", "arm_trn" },
+        { NULL, NULL, NULL },
+        { { { 0.0f, 2.85f, -4.536f } }, { { 0.0f, 2.85f, 4.536f } }, { { 0.0f, 3.8f, 0.0f } } },
+        { 0.0f, 180.0f, 180.0f },
+        { 120.0f, 120.0f, 181.0f },
+        { -120.0f, -120.0f, -181.0f },
+        { 45.0f, 45.0f, 45.0f },
+        { 0.0f, 0.0f, 0.0f },
+        { 0.8f, -0.8f, 0.0f },
+    },
+};
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strBrTrnNode);
+f32 gRebelTrainLastHitSpeechTime;
+f32 gImperialTrainLastHitSpeechTime;
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strTpTrn2Node);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_train_car", strTpTrnNode);
-
-extern f32 gRebelTrainLastHitSpeechTime; /* last speech time */
-extern f32 gImperialTrainLastHitSpeechTime; /* last speech time */
 s32 fireTrainEngineGunA(struct NpcContext *self, s32 point);
 s32 fireTrainEngineGunB(struct NpcContext *self, s32 point);
 s32 fireTrainEngineGuidedShot(struct NpcContext *self);
@@ -346,9 +394,8 @@ s32 fireTrainEngineGunB(struct NpcContext *self, s32 point) {
         resolveNpcAttachmentPos(actor->object, buf, gTrainCarGunParams[actor->kind].val[1], weight);
     }
     if (checkGunLineOfFire(actor->object, buf[0], 1, &progress) == 1) {
-        triggerCueWithSlotEffect(actor->object, 2, buf[0], gTrainCarGunParamsGun1[actor->kind], 0,
-                                 /* index-first, for the target's addu order */
-                                 (actor->kind + gTrainCarGunParamsGun1)[0][7], progress);
+        triggerCueWithSlotEffect(actor->object, 2, buf[0], gTrainCarGunParams[actor->kind].scale[1], 0,
+                                 gTrainCarGunParams[actor->kind].val[1], progress);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 15.0f, 0.3f, 0, 0xD, 0x6E, 0x28);
     }
     return 0;
@@ -568,22 +615,6 @@ void fireTrainCarGunsWhenVisible(struct AttachActor *actor, f32 dt) {
     }
 }
 
-/* Per car kind turret table (gTrainCarTurretDefs, stride 0x90), three guns. */
-struct TrainTurretDef {
-    char *yawNodeNames[3];    /* 0x00: mesh node names of the parts that yaw */
-    char *pitchNodeNames[3];  /* 0x0C: of the parts that pitch */
-    char *barrelNodeNames[3]; /* 0x18: of the barrels (recoil) */
-    AttVec3 aimOffset[3];     /* 0x24: added to the target position, times the scale */
-    f32 angleOffset[3];       /* 0x48: rest angle added to yaw and pitch (non-zero: the 360 wrap limits) */
-    f32 yawMax[3];            /* 0x54: degrees */
-    f32 yawMin[3];
-    f32 pitchMax[3];
-    f32 pitchMin[3];
-    f32 recoilDistance[3];    /* 0x84 */
-};
-
-extern struct TrainTurretDef gTrainCarTurretDefs[];
-extern AttVec3 gTrainCarForwardAxis;
 
 static inline f32 craftSignedYaw(AttVec3 *v) {
     AttVec3 cross;
@@ -1181,18 +1212,6 @@ void spawnTrainCarBurnEffects(struct AttachActor *car) {
     attachEmitterToNpc(idx, car->object->npcSlot, (struct UnkTargetVec3Words *)offset, 0.3f);
 }
 
-/* Shadow parameters per car kind, for allocateCraftShadow (gTrainCarShadowParams, stride 0x1C). */
-struct CraftPathDef {
-    f32 unk00; /* 0x00: shadow fadeHeight (0x14) */
-    f32 unk04; /* 0x04: shadow lightShift (0x10) */
-    f32 unk08; /* 0x08: shadow halfLength, scaled */
-    f32 unk0C; /* 0x0C: shadow halfWidth, scaled */
-    f32 unk10; /* 0x10: shadow forwardOffset (0x04), scaled */
-    f32 unk14; /* 0x14: shadow alphaScale (0x18) */
-    u16 unk18;
-    u16 unk1A; /* 0x1A: shadow type */
-};
-
 /* Message 4 (draw). */
 struct CraftDrawMsg {
     struct UnkRenderCtx *render; /* 0x00 */
@@ -1234,8 +1253,6 @@ struct CraftSetMsg {
     u8 pad19[3];
 };
 
-extern f32 gTrainCarLodDistances[];
-extern struct CraftPathDef gTrainCarShadowParams[];
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 void zmemcpy(void *, void *, u32);
 f32 sinf(f32);
