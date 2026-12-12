@@ -84,3 +84,7 @@ Declarations of the shared functions called here now agree with their definition
 ## Data and bss in C (2026-12-12)
 
 Owns `9EAE0.data.s` 0xCF0-0xD30: `D_main_8009EBD0` (`f32[4]` 1000, 2, 3, 200), `D_main_8009EBE0` (`f32 *[9]`, all pointing at `D_main_8009EBD0`) and the pad `D_main_8009EC04` (`u32[3]`). The file-local `extern char D_main_8009EBD0[]` was deleted; the one use now casts to `(char *)`. OBJECT MATCH.
+
+## Data and bss (80136FD0 0xAE0-0xCB0)
+
+- Defined `gEnvMapNormalCacheIds`, `gEnvMapViewDirCacheIds`, `gEnvMapNormalCache`, `gEnvMapViewDirCache`, `gEnvMapTextureId` where the externs were; removed the two later `extern u16 gEnvMapTextureId;` lines. No fillers.
