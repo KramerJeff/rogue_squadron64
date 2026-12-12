@@ -16,8 +16,17 @@
 #include "game_settings.h"
 #include "levels.h"
 
-#include "main/bss_80136FD0.h"
-#include "main/bss_80139020.h"
+#include "PR/ultratypes.h"
+#include "hmp.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "main/main_heap.h"
 #include "main/string_utils.h"
 #include "main/display_list_builder.h"
@@ -52,8 +61,7 @@ struct account_data;
 #include "common_variables.h"
 #include "main/controller_input.h"
 #include "main/random_effect_npcs.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80130BD0.h"
+#include "main/main_game_loop.h"
 #include "main/npc_cues_emitters.h"
 #include "main/explosion_effects.h"
 #include "main/song_sequencer.h"
@@ -626,7 +634,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     noopHandler_800AEB30(gCurrentCutsceneFile);
     cinematicShutdownAudioAndAssets();
     freeCutsceneResources();
-    if (type == 2 || (gGameSettingsFlags1 & 0x20)) {
+    if (type == 2 || (gGameSettings.unlockAndSettingsFlags[1] & 0x20)) {
         gGameSettings.musicVolume = savedMusic;
         gGameSettings.soundFxVolume = savedSfx;
         gGameSettings.speechVolume = savedSpeech;
@@ -642,7 +650,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
     if (type == 2 && level == 0x13) {
         setUnlockBitAndPersist(0);
     }
-    if (!(gGameSettingsFlags1 & 0x20) && type != 2) {
+    if (!(gGameSettings.unlockAndSettingsFlags[1] & 0x20) && type != 2) {
         if (type == 0) {
             unlockBit = level + 6;
         } else {
@@ -762,7 +770,6 @@ void sampleCutsceneTrack(struct CinematicTrackKey *keys, f32 *out, f32 t, f32 du
 struct UnkCinematicFade;
 
 extern u8 gEndingCutsceneActive;
-extern u8 gGameSettingsSpeechVolume;
 extern u16 gTerrainRenderNpcSlot;
 extern f32 D_main_bss_80136FAC;
 extern f32 gFogStartFraction;
@@ -820,7 +827,7 @@ void setupCutsceneLevel(u32 level, u8 type UNUSED) {
     allocAnimationPhasePool(0x10);
     resetCraftShadowTextureIds();
     allocAndInitParticlePool();
-    initSpeechSubsystem(0, gGameSettingsSpeechVolume);
+    initSpeechSubsystem(0, gGameSettings.speechVolume);
 }
 
 extern u16 gTerrainRenderNpcSlot;
@@ -1011,7 +1018,7 @@ struct CinematicVec3 *updateCutsceneCamera(u8 *ctx, struct cuts_file_constant *c
     quatFromAxisAngleSafe(quat, axis, angle);
     rotateMat34ByQuat(matrix, quat);
     translateMat34(matrix, gCutsceneCameraPos.x, gCutsceneCameraPos.y, gCutsceneCameraPos.z);
-    gPrimaryViewCamera = &gCutsceneCamera;
+    gSceneViewSlots[0].camera = &gCutsceneCamera;
     *(struct CinematicVec3 *)&gCutsceneCamera.pos = gCutsceneCameraPos;
     mat3x3InverseInto((f32 (*)[3])(ctx + 0x2C), matrix);
     placeYwingCockpit((f32 *)&gCutsceneCameraPos, quat);
@@ -1197,7 +1204,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
         if ((u8)bytesDifferInline((u8 *)name, strCutsceneNamePrefixL, 2)) {
             found = 0;
             path = strlen(gCutsceneAssetPaths[assetIdx].path) != 0 ? gCutsceneAssetPaths[assetIdx].path : name;
-            if (levelId == 0x13 && (gGameSettingsCheatCodeFlags & 2) && rs_strcmp((char *)path, "pl_crafts/vwing") == 0) {
+            if (levelId == 0x13 && (gGameSettings.cheatCodeFlags[0] & 2) && rs_strcmp((char *)path, "pl_crafts/vwing") == 0) {
                 path = "pl_crafts/rmobil";
             }
             for (n = 0; n < nLoaded; n++) {
@@ -1257,7 +1264,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
             gCutsceneEntries[i].animChannel = markModelAnimChannelEntryActive(ENTRY_U32(i, 0x58), 0);
             setModelAnimSlotCycleDuration(ENTRY_U32(i, 0x58), 1.0f);
         }
-        if ((gCutsceneEntries[i].assetFlags & 8) && !(gGameSettingsFlags1 & 1)) {
+        if ((gCutsceneEntries[i].assetFlags & 8) && !(gGameSettings.unlockAndSettingsFlags[1] & 1)) {
             setMeshInstanceFlags(gCutsceneEntries[i].hob, NULL, 0x20000000, 0);
             releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)gCutsceneEntries[i].hob);
         }
@@ -2277,7 +2284,6 @@ struct CutsceneDebrisModel {
     char *name; /* 0x00 */
 };
 
-extern u16 gNpcCategoryHeadCollidables;
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -2292,7 +2298,7 @@ static inline struct NpcContext *findCutsceneNpcByName(char *name, struct findAc
     s32 idx;
     struct NpcContext *ctx;
 
-    for (idx = findActiveNpcInSlotChainS32(gNpcCategoryHeadCollidables, iter); (idx & 0xFFFF) != 0xFFFF;
+    for (idx = findActiveNpcInSlotChainS32(gNpcCategoryHeads[0xE], iter); (idx & 0xFFFF) != 0xFFFF;
          idx = revalidateNpcSlotIteratorS32(iter)) {
         ctx = getNpcContextByIndex(idx);
         if (ctx != NULL && ctx->mesh != 0 &&
@@ -3126,7 +3132,7 @@ f32 tickLogoCutscene(u32 frame) {
     if (frame >= 121 && frame < 770) {
         ret = 2.0f;
     }
-    if (!(gGameSettingsFlags1 & 1)) {
+    if (!(gGameSettings.unlockAndSettingsFlags[1] & 1)) {
         if (frame >= 780 && frame < 996) {
             gSceneViSetFlags |= 0x11;
             gSceneViClearFlags &= ~0x11;

@@ -9,7 +9,12 @@
 #include "cheat_codes.h"
 #include "game_settings.h"
 
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 
 #include "main/main_heap.h"
 #include "main/service_workers.h"
@@ -47,8 +52,10 @@
 #include "main/video_scheduler.h"
 #include "main/debris_npcs.h"
 #include "save.h"
-#include "main/bss_80136FD0.h"
-#include "main/bss_80130B10.h"
+#include "PR/ultratypes.h"
+#include "main/grid_layer.h"
+#include "main/dat_file_loading.h"
+#include "main/main_game_loop.h"
 #include "main/data_9E9D0.h"
 
 struct UnkMenuScreenAudioCue {
@@ -2488,7 +2495,6 @@ void showAccountMedalCounts(u8 *medals) {
 
 struct VoiceLineSequence;
 struct AnimChannelFull;
-extern u8 gGameSettingsSpeechVolume;
 
 void initMainMenuGraphics(void) {
     gMenuCameraSetup.unk10 = 0x200;
@@ -2529,7 +2535,7 @@ void initMainMenuGraphics(void) {
     setFontTextColor(8, 0xE, &mainMenuGreyColor);
     setTextLayout(2, 0x200, 0);
     initMeshObjectTables();
-    initSpeechSubsystem(0, gGameSettingsSpeechVolume);
+    initSpeechSubsystem(0, gGameSettings.speechVolume);
     gMenuVoiceLine = 0;
     buildGradientTextures(150.0f);
     initBackdropDecodeWorker(5);
@@ -2793,8 +2799,6 @@ void drawSaveSlotLogos(void *list UNUSED, f32 fade) {
     }
 }
 
-extern u8 gMissionStateMaxUnlockedLevel;
-extern u8 gGameSettingsLanguage;
 u8 handleGameSettingsMenu(u8, struct MenuView *, u8, u8, u8);
 
 struct MenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
@@ -2866,7 +2870,7 @@ struct MenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
     case 2:
         gCurrentMenuData.backMenu = 0;
         gCurrentMenuData.title = getGameOrFrontText(0xA3);
-        if (gGameSettingsCheatCodeFlags & 0x180000) {
+        if (gGameSettings.cheatCodeFlags[0] & 0x180000) {
             gCurrentMenuData.text[n] = getGameOrFrontText(0xAB);
             gCurrentMenuData.kind[n] = 1;
             gCurrentMenuData.entry[n] = 8;
@@ -2946,7 +2950,7 @@ struct MenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
         gCurrentMenuData.title = getGameOrFrontText(0xAE);
         n = handleGameSettingsMenu(port, &gCurrentMenuData, 3, n, 0);
         sprintf(gControllerSettingsTitle, "%s: %s", getGameOrFrontText(0xB2),
-                getGameOrFrontText(languageTextIds[gGameSettingsLanguage]));
+                getGameOrFrontText(languageTextIds[gGameSettings.languageSelect]));
         if ((u8)isViModeTypePal()) { // the caller masks the s32 result to u8
             gCurrentMenuData.text[n] = getGameOrFrontText(0xB2);
             gCurrentMenuData.kind[n] = 1;
@@ -2988,7 +2992,7 @@ struct MenuView *setupMenuData(u8 kind, u8 port, u8 flags) {
         gCurrentMenuData.text[n] = getGameOrFrontText(0xA4);
         gCurrentMenuData.kind[n] = 6;
         n++;
-        if (gBiographyIndex < (u8)hasKasanMoorDefected(gMissionStateMaxUnlockedLevel)) { // masked to u8 by the caller
+        if (gBiographyIndex < (u8)hasKasanMoorDefected(gMissionState.maxUnlockedLevel)) { // masked to u8 by the caller
             gCurrentMenuData.text[n] = ">>>";
             gCurrentMenuData.kind[n] = 8;
             n++;
@@ -5138,8 +5142,6 @@ void createMissionResultBanner(u8 result) {
     setLookupEntryActive(gMenuUiElementTable, gMissionResultBanner, 1);
 }
 
-extern u8 gMissionStateMedalPerLevel[];
-extern u8 gGameSettingsSaveSlot;
 char *generateUnlockString(u8);
 struct account_data *loadAccountDataIntoStruct(u8);
 void registerSaveService(u8);
@@ -5181,7 +5183,7 @@ u8 postLevelStatScreen(struct mission_stats *stats, u8 level, u8 failed) {
     info = getMedalInfo(level, next);
     metMask = compareStatstoMedalInfo(info, stats);
     acc = calculateShotAccuracy(stats);
-    rank = calculatePlayerRank(gMissionStateMedalPerLevel);
+    rank = calculatePlayerRank(gMissionState.medalPerLevel);
     if (failed) {
         unlock = NULL;
     } else {
@@ -5190,7 +5192,7 @@ u8 postLevelStatScreen(struct mission_stats *stats, u8 level, u8 failed) {
     gMissionState.playerRank = rank;
     stopSaveServiceWorker();
     unlockLevelsAndCraftsBasedOnMedalsEarned(gMissionState.medalPerLevel);
-    loadAccountDataIntoStruct(gGameSettingsSaveSlot);
+    loadAccountDataIntoStruct(gGameSettings.saveSlot);
     registerSaveService(4);
     setFontText(8, getGameOrFrontText(missionResultTextIds[failed]), 0xE, -0x100, -0x64);
     setFontText(8, getGameOrFrontText(missionResultTextIds[failed]), 0xF, -0xFF, -0x62);
@@ -6142,7 +6144,7 @@ void runConcertHallScreen(u8 port) {
     song = 0;
     cueMenuScreenAudioB();
     prevFade = 0.0f;
-    if (gGameSettingsCheatCodeFlags & 0x20) {
+    if (gGameSettings.cheatCodeFlags[0] & 0x20) {
         title = "team";
     } else {
         title = "music";
@@ -6449,7 +6451,6 @@ void runConcertHallScreen(u8 port) {
     shutdownSongAssetLoadWorker();
 }
 
-extern u8 gGameSettingsSpeechVolume;
 u16 load_full_header_image(char *);
 void allocAllInitialNpcSlots(void);
 
@@ -6480,7 +6481,7 @@ void initConcertHallGraphics(void) {
     setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(5, 0xA), 0x19);
     setLookupEntryPriority(gMenuUiElementTable, getFontTextElement(5, 0xC), 0x19);
     initMeshObjectTables();
-    initSpeechSubsystem(0, gGameSettingsSpeechVolume);
+    initSpeechSubsystem(0, gGameSettings.speechVolume);
     initBackdropDecodeWorker(5);
     allocAnimationPhasePool(0x20);
     load_full_header_image("level/lv_5/ref_TM");

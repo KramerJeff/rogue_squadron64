@@ -4,6 +4,7 @@
 // "route_%d" splines of frontend/starwars.dat, with the crawl song and 3D engine sounds. Skippable once seen
 // (unlock bit crawlId + 1). Per-craft state is gPostIntroCrawlCraft (struct UnkModelViewerCraft).
 #include "common.h"
+#include "game_settings.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "common_variables.h"
 
@@ -15,14 +16,22 @@
 #include "main/lookup_tables_asset_load.h"
 #include "main/audio_listener_snd_load.h"
 #include "main/musyx_synth.h"
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 #include "hob.h"
 #include "main/mesh_objects.h"
 #include "main/resource_tracking.h"
 #include "main/snd_file_parsing.h"
 #include "main/dat_file_loading.h"
 #include "main/model_projection_helpers.h"
-#include "main/bss_80139020.h"
+#include "PR/ultratypes.h"
+#include "main/scene_slots.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "menu_overlay/hangar_scene.h"
 #include "main/main_heap.h"
 #include "main/192E0.h"
@@ -849,14 +858,13 @@ void loadIntroCrawlModels(u8 crawlId) {
 }
 
 /* gGameSettings.vehicleId; the assembly uses a separate symbol for this byte. */
-extern u8 gGameSettingsVehicleId;
 
 void selectPostCrawlCraft(u8 crawlId) {
     u8 i;
     char *objectName;
     char *hobFile;
 
-    switch (gGameSettingsVehicleId) {
+    switch (gGameSettings.vehicleId) {
     case CRAFT_XWING:
         hobFile = "pl_crafts/xwing";
         objectName = "xwing";

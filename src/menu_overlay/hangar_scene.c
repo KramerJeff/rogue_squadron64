@@ -35,8 +35,15 @@
 #include "main/mesh_objects.h"
 #include "main/resource_tracking.h"
 #include "main/song_sequencer.h"
-#include "main/bss_80136FD0.h"
-#include "main/bss_80130B10.h"
+#include "hmp.h"
+#include "common_types.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "main/dat_file_loading.h"
 #include "main/snd_file_parsing.h"
 
@@ -375,8 +382,6 @@ void hangarSetSecondaryWeaponDisplay(u8 level, u8 craft);
 void updateHangarBayScene(u8);
 extern OSId gMainLoopWorkerId;
 
-extern u8 gGameSettingsSpeechVolume;
-extern u32 gGameSettingsNabooStarfighterCheatHash;
 
 static inline char *hangarExtractName(char *s) {
     s32 i = 0;
@@ -405,7 +410,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
     u32 copySource;
     u32 i;
 
-    if (gGameSettingsCheatCodeFlags & 2) {
+    if (gGameSettings.cheatCodeFlags[0] & 2) {
         hangarBayShadowTextureIndex[5] = 0xB;
         hangarCraftShadowScales[1][0] *= 0.5f;
     }
@@ -413,7 +418,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
     for (i = 0; i < 8; i++) {
         gHangarCraftVoicePlayed[i] = 0;
     }
-    initSpeechSubsystem(0, gGameSettingsSpeechVolume);
+    initSpeechSubsystem(0, gGameSettings.speechVolume);
     gHangarVoiceLine = NULL;
     gHangarControllerIndex = controller;
     gHangarAvailableCraftFlags = craftFlags;
@@ -437,7 +442,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
     }
     hangarMilleniumFalconAvailable = ((u32)getAvailablePlayerCraftFlagsConsiderUnlocks(level) >> 5) & 1;
     hangarTieInterceptorAvailable = ((u32)getAvailablePlayerCraftFlagsConsiderUnlocks(level) >> 6) & 1;
-    if ((hangarNabooStarfighterAvailable = (gGameSettingsNabooStarfighterCheatHash != 0)) && (dDefaultCraftForLevel[level] != CRAFT_SNOWSPEEDER)) {
+    if ((hangarNabooStarfighterAvailable = (gGameSettings.nabooStarfighterCheatHash != 0)) && (dDefaultCraftForLevel[level] != CRAFT_SNOWSPEEDER)) {
         gHangarAvailableCraftFlags |= 0x100;
     }
     gFrameCounter = 0;
@@ -549,7 +554,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
     load_hmt_and_hob("frontend/hangar/hangar", NULL, 0, 0);
     load_hmt_and_hob("pl_crafts/snowspeeder", NULL, 0, 0);
     load_hmt_and_hob("pl_crafts/falcon", NULL, 0, 0);
-    load_hmt_and_hob((gGameSettingsCheatCodeFlags & 2) ? "pl_crafts/rmobil" : "pl_crafts/vwing", NULL, 0, 0);
+    load_hmt_and_hob((gGameSettings.cheatCodeFlags[0] & 2) ? "pl_crafts/rmobil" : "pl_crafts/vwing", NULL, 0, 0);
     load_hmt_and_hob("pl_crafts/xwing", NULL, 0, 0);
     load_hmt_and_hob("pl_crafts/ywing", NULL, 0, 0);
     load_hmt_and_hob("imp_stuff/tieinter", NULL, 0, 0);
@@ -557,7 +562,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
         // The original passes the cheat hash word in the animColors slot (as mission_flow.c does), and passes
         // 0x8000 unextended: this file called load_hmt_and_hob as if its flags were 32 bits, where the definition
         // and every other caller use s16 (C20 in docs/code_audit/ISSUES.md). The callee tests bits 0-2 only.
-        ((void (*)(char *, f32 *, u32, u32))load_hmt_and_hob)("pl_crafts/koelsch", (f32 *)gGameSettingsNabooStarfighterCheatHash, 0x8000, 0);
+        ((void (*)(char *, f32 *, u32, u32))load_hmt_and_hob)("pl_crafts/koelsch", (f32 *)gGameSettings.nabooStarfighterCheatHash, 0x8000, 0);
     }
     load_hmt_and_hob("pl_crafts/awing", NULL, 0, 0);
     if (strlen(hangarLevelPlanetNames[level]) != 0) {
@@ -606,7 +611,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
         sprintf(buf, "%s_route", (char *)gHangarBayDescriptorArrayPtr[i].name + 1);
         route = findDatItemInTableByName(hangarDatFilePointer, (u32 *)gHangarBayDescriptorArrayPtr[i].anchor, buf);
         if (route != NULL) {
-            if ((gGameSettingsCheatCodeFlags & 2) && (i == 5)) {
+            if ((gGameSettings.cheatCodeFlags[0] & 2) && (i == 5)) {
                 route->pos.v[1] += 0.9f;
             }
             item->pos = route->pos;
@@ -925,7 +930,6 @@ struct UnkCraftVec3Words;
 void beginHangarCameraBlend(struct UnkCraftVec3Words *, struct UnkCraftVec3Words *);
 void placeOnSplineWithOrientation(void *, void *, void *, void *, f32, f32, f32);
 f32 sinf(f32);
-extern u8 gGameSettingsMusicVolume;
 
 #define ABSDIFF(a, b) (((a) < (b)) ? ((b) - (a)) : ((a) - (b)))
 #define V3(v) (*(struct HangarVec3 *)(v))
@@ -1122,7 +1126,7 @@ void updateHangarBayScene(u8 level) {
                     gHangarLaunchSongCmd.handle = gHangarSongHandle;
                     gHangarLaunchSongCmd.song = findLoadedSongFile(4);
                     sndSeqCrossFade((struct SongCmd *)&gHangarLaunchSongCmd, &gHangarLaunchSongHandle);
-                    if (gGameSettingsMusicVolume >= 0x6F) {
+                    if (gGameSettings.musicVolume >= 0x6F) {
                         sndFXKeyOff(gHangarAmbienceVoice);
                     }
                     for (i = 1; i < 9; i++) {
@@ -1763,9 +1767,9 @@ char *hangarGenerateSecondaryWeaponString(enum Level level, enum PlayerCraft cra
     weapon = getSecondaryWeaponForLevelAndCraft(level, craft, gHangarControllerIndex);
     if (weapon != SECONDARY_WEAPON_NONE) {
         missileIndex = weapon - 2;
-        if ((missileIndex < 2U) && (gGameSettingsFlags0 & GAME_SETTING_MASK(GAME_SETTINGS_ADVANCED_MISSILES))) isAdvanced = 1;
-        if ((weapon == SECONDARY_WEAPON_BOMBS) && (gGameSettingsFlags0 & GAME_SETTING_MASK(GAME_SETTINGS_ADVANCED_BOMBS))) isAdvanced = 1;
-        if ((weapon == SECONDARY_WEAPON_PROTON_TORPEDOS) && (gGameSettingsFlags0 & GAME_SETTING_MASK(GAME_SETTINGS_ADVANCED_TORPEDOS))) isAdvanced = 1;
+        if ((missileIndex < 2U) && (gGameSettings.unlockAndSettingsFlags[0] & GAME_SETTING_MASK(GAME_SETTINGS_ADVANCED_MISSILES))) isAdvanced = 1;
+        if ((weapon == SECONDARY_WEAPON_BOMBS) && (gGameSettings.unlockAndSettingsFlags[0] & GAME_SETTING_MASK(GAME_SETTINGS_ADVANCED_BOMBS))) isAdvanced = 1;
+        if ((weapon == SECONDARY_WEAPON_PROTON_TORPEDOS) && (gGameSettings.unlockAndSettingsFlags[0] & GAME_SETTING_MASK(GAME_SETTINGS_ADVANCED_TORPEDOS))) isAdvanced = 1;
         weapon = textIds.ids[weapon];
         prefix = getGameOrFrontText(0x49);
         if (isAdvanced) {

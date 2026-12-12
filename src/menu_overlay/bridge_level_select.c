@@ -40,7 +40,11 @@
 #include "main/song_sequencer.h"
 #include "main/audio_listener_snd_load.h"
 #include "main/dat_file_loading.h"
-#include "main/bss_80136FD0.h"
+#include "PR/ultratypes.h"
+#include "hmp.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/grid_cell_cache.h"
 
 
 struct rgba bridgeYellowColor = {
@@ -162,7 +166,6 @@ struct BridgeRenderCtxFull {
     Mat4x3 mtx;                 /* 0x2C */
 }; // size = 0x5C
 
-extern u8 gGameSettingsSpeechVolume;
 extern OSId gMainLoopWorkerId;
 char *extractTextBeforeFmtChar(char *);
 
@@ -264,7 +267,7 @@ void initLevelSelectScreen(s32 controllerIndex, s32 startLevelMask, s32 unlocked
     bridgeLevelArrowsFadeRate = 0.0f;
     bridgeHologramBrightness = one;
     bridgeVoiceDelayTimer = 2.0f;
-    initSpeechSubsystem(0, gGameSettingsSpeechVolume);
+    initSpeechSubsystem(0, gGameSettings.speechVolume);
     bridgeBriefingVoiceLine = NULL;
     bridgeBriefingVoiceStarted = 0;
     pushSndGroup(3);
