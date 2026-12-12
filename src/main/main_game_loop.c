@@ -25,7 +25,7 @@
 #include "main/bss_80130BD0.h"
 #include "main/bss_80136FD0.h"
 #include "menu_overlay/menu_init_and_unlocks.h"
-#include "mission_overlay/player_hud_tracking.h"
+#include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/mission_flow.h"
 #include "main/boot_threads.h"
 

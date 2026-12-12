@@ -1,5 +1,5 @@
 // Detached mesh parts: heavyMechSubEffectNpcHandler unlinks a named node from an NPC's mesh (spawnHeavyMechSubEffect,
-// called by the destruction effects in explosion_effects.c and textured_effect_npcs.c) and flies it as a tumbling
+// called by the destruction effects in explosion_effects.c and world_devastator.c) and flies it as a tumbling
 // piece that bounces on the terrain. setRandomPartLaunch fills that spawn template with a random launch.
 // Also: concatChildTransformAlongChain (a node's matrix composed up its parent chain), setRandomFacingDirection, and
 // initWaterSprayEffectAndSfx, the level-start hook that loads the sfx/glow/trail data and the water spray particles.

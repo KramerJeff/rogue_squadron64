@@ -352,13 +352,13 @@ burst; the NPC destroys itself after both bursts (`debrisDone == 2`).
   audio flag 0x1D8, `GlowNode dat` 0x1DC. This is the same object that `UnkDebrisBurstOwner`
   (spawnDebrisBurstFromTemplate) and `UnkSpawnedNpcCtx` (initSpawnedNpcHealthAndDetail) view partially; they were
   not touched (not assigned), the call passes `(struct UnkDebrisBurstOwner *)ctx`.
-- `PgHeavyTmpl` (same layout as WdHeavyTmpl_7CEA0), `PgTickMsg`, `PgDrawMsg`, `PgHitSrc`/`PgHitMsg` (as in textured_effect_npcs),
+- `PgHeavyTmpl` (same layout as WdHeavyTmpl_7CEA0), `PgTickMsg`, `PgDrawMsg`, `PgHitSrc`/`PgHitMsg` (as in world_devastator),
   `PgDebrisMsg` (message 15), `PgVec3`.
 - The joint pose uses the typed `struct meshdef0` fields (flags, somevector0/1/2, somequat0) in two static inlines
   `pgJointBegin` / `pgJointEnd` (same code as poseSpeederFlap in mission_overlay/player_snow_speeder), around each joint's own
   rotation. `pgIsAlive` is the `B39 == 0 ? health > 0 : 1` u8 helper.
 - Includes added: mission_overlay/object_context_pool.h, main/dat_file_loading.h, main/dat_npc_setup.h, mission_overlay/slot_action_dispatch.h, npc_common.h.
-  Local declarations: findMeshInstanceNodeByName (`u8 *(void *, char *, void *)`, as textured_effect_npcs), setRandomPartLaunch,
+  Local declarations: findMeshInstanceNodeByName (`u8 *(void *, char *, void *)`, as world_devastator), setRandomPartLaunch,
   spawnHeavyMechSubEffect, sprintf, quadraticEaseInOut, `extern u8 gCutsceneIsExtro / 80130B39`
   (common_variables.h clashes with this file's `gCurrentLevel`). Strings and floats are literals; the
   "cb_trns1"/"cb1" copies are `strcpy` (gcc expands them to the lw/lw/lb and lw/sw block moves).

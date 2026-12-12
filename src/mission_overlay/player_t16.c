@@ -21,7 +21,7 @@
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/hud_targeting.h"
 #include "mission_overlay/craft_animation_slots.h"
-#include "mission_overlay/player_hud_tracking.h"
+#include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/player_xwing.h"
 #include "main/npc_cues_emitters.h"
 #include "main/craft_npc_spawning.h"

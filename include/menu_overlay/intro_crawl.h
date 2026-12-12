@@ -1,5 +1,5 @@
-#ifndef MENU_MODEL_VIEWER_H
-#define MENU_MODEL_VIEWER_H
+#ifndef MENU_INTRO_CRAWL_H
+#define MENU_INTRO_CRAWL_H
 
 #include "PR/ultratypes.h"
 #include "common_types.h"

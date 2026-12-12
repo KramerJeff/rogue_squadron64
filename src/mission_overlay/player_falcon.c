@@ -29,7 +29,7 @@
 #include "main/npc_cues_emitters.h"
 #include "main/craft_npc_spawning.h"
 #include "mission_overlay/player_xwing.h"
-#include "mission_overlay/player_hud_tracking.h"
+#include "mission_overlay/input_and_demo_playback.h"
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 

@@ -132,7 +132,7 @@ All 7 drafts compile together when enabled (checked by enabling all at once).
   `while (1)`/`for` forms of the back-off loop. Not permuted (score is above the permuter's useful range).
 
 ### Orchestrator
-- Nothing is blocked. Optional: `src/menu_overlay/craft_select_menus.c` declares `s32 updateTypewriterText(void *, f32)`;
+- Nothing is blocked. Optional: `src/menu_overlay/bridge_level_select.c` declares `s32 updateTypewriterText(void *, f32)`;
   the function returns u8 (its caller already masks with 0xFF), and `include/main/font_and_player_anim.h` has no prototype for it.
 
 ## Legitimacy fixes

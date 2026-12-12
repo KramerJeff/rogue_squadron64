@@ -115,7 +115,7 @@ through `shutdownMenuMessagingAndSpeech`.
 
 | Screen (called from the `menuOverlayInit` switch, `menu_init_and_unlocks.c`) | init | shutdown |
 |---|---|---|
-| case 1: `runLevelSelectScreen` (`:270-274`) | `initLevelSelectScreen` (`craft_select_menus.c:368`) | `shutdownLevelSelectScreen` (`:1273`) |
+| case 1: `runLevelSelectScreen` (`:270-274`) | `initLevelSelectScreen` (`bridge_level_select.c:368`) | `shutdownLevelSelectScreen` (`:1273`) |
 | case 2: `runMainMenu` (`menu_screens.c:618`) | `initMainMenuGraphics` (`:703` -> `:2373`) | `shutdownMenuMessagingAndSpeech(1)` (`:1824` -> `:6649`) |
 | case 3: `runMissionResultsScreen` | `initMainMenuGraphics` (`:4744`) | `:4890` |
 | case 8: `runCreditsScreen` | `initMenuScreenRenderContext` (`:5306` -> `:5418`) | `:5391` |
@@ -333,13 +333,13 @@ other reference in `src/`, `asm/` or the symbol files), and each wrapper has cal
 | Wrapper (type) | Caller | Parent slot | Parent's `unk08` set before the spawn |
 |---|---|---|---|
 | `spawnInheritedNpcVariantA` (2) | `npc_at_st.c:729` | `self->slot` | `self->frame = ctx` at line 713 (known safe) |
-| `spawnInheritedNpcVariantB` (0) | `textured_effect_npcs.c:710` `spawnWorldDevastatorVortices` | `arg0->unk38->unk198` | see below |
+| `spawnInheritedNpcVariantB` (0) | `world_devastator.c:710` `spawnWorldDevastatorVortices` | `arg0->unk38->unk198` | see below |
 | `spawnInheritedNpcVariantC` (1) | `npc_at_at.c:966`, `:968` | `self->slot` | `self->frame = ctx` at line 948 |
 | `spawnInheritedNpcVariantC` (1) | `explosion_effects.c:2375` (`npcPowerGeneratorUpdate`) | `self->slot` | `self->frame = ctx` at line 2362 |
 
-**The `textured_effect_npcs.c:710` parent.** `spawnWorldDevastatorVortices` calls VariantB only when
+**The `world_devastator.c:710` parent.** `spawnWorldDevastatorVortices` calls VariantB only when
 `gCinematicActive == 0`; the cinematic caller (`cutscene_player.c:1091`) passes `arg0 = NULL` under that flag and
-never reaches it. The other caller is the World Devastator handler's message 1 (`textured_effect_npcs.c:1729`).
+never reaches it. The other caller is the World Devastator handler's message 1 (`world_devastator.c:1729`).
 There `arg0` is the WD's own ctx; `ctx->obj` was created at line 1727 by `createAndInitObject(..., self, ...)`,
 which stores `obj->unk198 = npc->slot` (`object_context_pool.c:247`), so the parent slot is the World Devastator
 itself. `self->frame = ctx` is stored at line 1715, before both calls, and `ctx` is the non-NULL `rs_malloc`
@@ -351,7 +351,7 @@ occupied.
 **Message 3.** `par` is read only after `pid == buf->parentSlot`, where `pid` is the `unk16` of the NPC linked after
 `buf->linkSlot` (the link entry message 1 created with `linkNpcIntoChain(slot, parent)`, which records it in the
 parent's `unk1C`). `unk08` of an NPC is cleared only by `destroyNpcSlotByIndex` (`npc_slots.c:316`; no parent
-handler writes its `unk08` again: `npc_at_at.c`, `npc_at_st.c`, `explosion_effects.c` and `textured_effect_npcs.c`
+handler writes its `unk08` again: `npc_at_at.c`, `npc_at_st.c`, `explosion_effects.c` and `world_devastator.c`
 store it once, in message 1). `destroyNpcSlotByIndex` either defers (`unk1A != 0`: only flag 8 is set, `unk08` and
 the links stay) or clears `unk08`, sends the parent message 2 and then unlinks every slot in the parent's `unk1C`,
 the child's link entry included. The parents' message 2 handlers only destroy their own children and free assets;
@@ -471,7 +471,7 @@ A mission starts only after `menuOverlayInit(gs, 1 or 2, lvl)` at `menuLoop` ret
 (`gMenuOverlayScreen`), the exits that lead to a mission are:
 
 - state 1 (`runLevelSelectScreen`) accepted, then state 0 (hangar) / 6 (crawl) / 11. `runLevelSelectScreen` stores
-  `tickLevelSelectScreen()`, which returns `bridgeMenuDesiredLevel` (`craft_select_menus.c:479`). That starts at a
+  `tickLevelSelectScreen()`, which returns `bridgeMenuDesiredLevel` (`bridge_level_select.c:479`). That starts at a
   set bit below 19 of `1 << min(var_a2, currentLevel)` (`initLevelSelectScreen` loop `i < 19`, falling back to bit 0),
   goes down to 0 at least, and goes up only onto a bit of the mask `(1 << (var_a2 + 1)) - 1` with `var_a2 <= 0x12`.
   So 0..18.
@@ -664,7 +664,7 @@ level DAT files from the ROM (parsed with the s5data investigator's `~/rs64_work
 | `s->owner` (cue tracker, guided missile) | `t->owner` at spawn | Its shooter can die while the bolt flies (common) | Never sent to after spawn. Later uses are comparisons only (`excl`, `== getPlayerNpcSlot(0)`, the `owner` field of a kind-5 message, `triggerObjectDestructionEffects` arg2), and no kind-5 receiver sends to the owner field (`p8_messages.md`, dispatch kind 5 table). The one send, `slotDispatcherIter(s->owner, 0xB, &q)` (:380), is in case 1, synchronous with the shooter's own call | Not a problem |
 | `ctx->unkE8` (AT-AT) | `npc_at_at.c:1408`, from the speeder's sub-14 message = speeder's `p->npcSlot = self->slot` | The player speeder | Sent once (:1105), on the AT-AT's next tick (`unk6C = 1` forces `unk80 = 1.0`), then `unkE6 = 2`; the player cannot be destroyed in between | Not a problem |
 | `st->unkF0` (speeder, the reverse direction) | `player_snow_speeder.c:458/475` | AT-AT | Used only while `unk2C && unk2D` (the wrap); re-acquired by `findNearestNpcWithinRange` every frame otherwise; the AT-AT cannot die mid-wrap | Not a problem |
-| `obj->link` (WD attached emitter) | `textured_effect_npcs.c:2156` = WD's id | WD | WD case 2 destroys every tracked emitter (:1752). A killed emitter is untracked (:1975) and destroys itself within about 4 frames (count 3, timer ≤ 2/30 s) | Not a problem for tracked emitters; see Also found A4 |
+| `obj->link` (WD attached emitter) | `world_devastator.c:2156` = WD's id | WD | WD case 2 destroys every tracked emitter (:1752). A killed emitter is untracked (:1975) and destroys itself within about 4 frames (count 3, timer ≤ 2/30 s) | Not a problem for tracked emitters; see Also found A4 |
 | `ctx->vortex[]` (WD) | `:702` | Vortex | The vortex dies only after the WD sends it 0x10, and the WD clears `vortex[i]` at that send (:1655, :1881); WD case 2 destroys the rest (:1762). `deadVortex[]` is cleared by the vortex's 0xF/kind-2 report (:1999) or destroyed by the WD (:1933) | Not a problem, except by eviction (priority WD + 1) |
 | `ctx->fx[]` (power generator, `explosion_effects.c`) | `:2616, :2623` | Heavy-mech sub-effect | The sub-effect's timer expiry sends 0xF to the parent (0x800795A8); the parent matches `fx[i]`, sets `done->slot = 0xFFFF`, so the sub-effect stays alive and inert (`unk08 = NULL`); it dies only when the parent is gone (anchor check, 0x80079548) | Not a problem, except by eviction |
 | `pl->unkAC` (player AT-ST head) | `npc_at_st.c:1623` | Heavy-mech sub-effect | Spawned with `unk18 = -3.0f`, so the timer never expires (`HF(0x40) >= 0` fails); it dies only after the AT-ST does | Not a problem, except by eviction |
@@ -719,7 +719,7 @@ dead. Suggested comment at the `struct ProbeQueryMsg q;` in `findProbeNpcHit`:
 (`attachEmitterToNpc`, its inline copy in `spawnRandomBurstNpc`, `addEmitterForceField`,
 `setEmitterPosition`, `resolveNpcContextByIndex`) get their id either straight from
 `spawnParticleEmitter` / `spawnNpcOfType(particleEmitterNpcHandler, ...)` in the same call
-(`debris_npcs.c:107`, `explosion_effects.c:496/550/604/681/1785`, `textured_effect_npcs.c:1452/1493`,
+(`debris_npcs.c:107`, `explosion_effects.c:496/550/604/681/1785`, `world_devastator.c:1452/1493`,
 `npc_train_car.c:1171-1185`, `npc_wingman.c:506/532/557`, `cutscene_player.c:2882`), or through an anchor that is
 re-checked every frame (`updateCutsceneEntryEmitters`: `getNextNpcIndexInChain(unk0B8)` then `setEmitterPosition`;
 the anchor holds only the burst). `resolveNpcContextByIndex` has no callers. The other direction (a stale trail id
@@ -776,8 +776,8 @@ return 0 and write nothing. These callers ignore the result, so a missing name w
 | Caller | Call (address of the `jal`) | Model searched | Names |
 |---|---|---|---|
 | `npcAtAtHandleDestruction` (`mission_overlay/npc_at_at.c`), P8-S1-2 | `0x800CCD0C`, `0x800CD080`, `0x800CD0D8` | `actor->unk30 = instantiateHobObjectByName("atat")` | "sb", "sh" |
-| `spawnWorldDevastatorTurrets` (`main/textured_effect_npcs.c:601`), P8-S2-6 | `0x8007D408` | `ctx->mesh = instantiateHobObjectByName("wrld_dvstr")` (`npcWorldDevastatorUpdate`) | "shld" |
-| `spawnWorldDevastatorVortices` (`textured_effect_npcs.c:696`), P8-S2-6, in game | `0x8007D588` | the same `wrld_dvstr` mesh (`arg0->unk30`) | "01" .. "04" |
+| `spawnWorldDevastatorTurrets` (`main/world_devastator.c:601`), P8-S2-6 | `0x8007D408` | `ctx->mesh = instantiateHobObjectByName("wrld_dvstr")` (`npcWorldDevastatorUpdate`) | "shld" |
+| `spawnWorldDevastatorVortices` (`world_devastator.c:696`), P8-S2-6, in game | `0x8007D588` | the same `wrld_dvstr` mesh (`arg0->unk30`) | "01" .. "04" |
 | `spawnWorldDevastatorVortices`, cinematic (`cutscene_player.c:1091`) | same | `gCutsceneEntries[i].unk050` for asset index 14 | "01" .. "04" |
 | `spawnInheritedNpcVariantC` (`main/npc_slots.c`, section 4 row) | `0x8003FA64` | `parent->unk0C` of its two callers, below | see below |
 | `spawnInheritedNpcVariantC` from the AT-AT (`npc_at_at.c:966`, `:968`) | | `self->mesh = ctx->unk30` = "atat" | "sb", "sh" |

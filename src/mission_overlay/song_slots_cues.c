@@ -1,6 +1,6 @@
 // Music director: which song plays when. A song is a SongDesc (MusyX group and song ids, volume, fade times); the
 // candidates are the level song (gMusicLevelSong, from levelMusicSongIds / DAT items), music zones
-// (applyMusicZoneRequest, from npc_mounted_animation.c; a stack saves the base song), one-shot cues
+// (applyMusicZoneRequest, from music_zones.c; a stack saves the base song), one-shot cues
 // (stageSoundCueRequestByIdAndParam / initSoundCueRequest) and timer, loop-count and objective-condition switches.
 // startLevelBackgroundMusic is the per-frame entry (mission_flow); updateMusicSwitches picks the next song and
 // switchToPendingSong cross-fades to it, keeping up to 8 old songs in gMusicSongSlots for resuming.

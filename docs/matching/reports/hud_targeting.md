@@ -97,7 +97,7 @@ Not tried / not needed: inlines for the projection and the list append (written 
 
 ### Types (local to the file)
 - `struct HudCam` (the view passed as `struct HudCam **`): `tail` ui_element list at 0x08, `width`/`height` at
-  0x10/0x14, `fov` 0x20, `nearZ`/`farZ` 0x24/0x28, `Mat4x3 mtx` at 0x2C (sky_and_walker_effects's `struct SkyCam` is the same view).
+  0x10/0x14, `fov` 0x20, `nearZ`/`farZ` 0x24/0x28, `Mat4x3 mtx` at 0x2C (sky's `struct SkyCam` is the same view).
 - `struct HudVehicleSlot` / `HudVehicleSlotState` moved above the function and extended: `active` byte at slot+0,
   `Mat4x3 mtx` at state+0x28 (its translation row is the cockpit position used when `mode == 3`).
 - `struct HudByte2` / `HudFloat2` for `lockMarkerPixelAnchors` (five u8 x/y pairs, marker half-sizes) and

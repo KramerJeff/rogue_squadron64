@@ -4,7 +4,7 @@
 // flaps posed from stick X) and playerNabooStarfighterUpdateWeapons (single/linked blasters from "a_b", secondary
 // weapon, lock-on). The 0x24-byte state is NabooState, then the two flap nodes and materials at words 5-8.
 #include "common.h"
-#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
 #include "main/scene_slots.h"

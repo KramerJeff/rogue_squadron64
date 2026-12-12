@@ -179,13 +179,6 @@ struct CraftNode {
     struct CraftNode **prev; /* 0x04 */
 };
 
-struct CraftPrimList {
-    s32 unk0;
-    s32 unk4;
-    struct CraftShadowQuad *quads; /* 0x08 */
-    u32 count;                     /* 0x0C */
-};
-
 struct CurvedPathRefA {
     u8 pad0[0x10];
     f32 lightDirX;
@@ -290,28 +283,28 @@ struct CraftShadow *allocateCraftShadow(f32 halfWidth, f32 halfLength, u16 shado
     struct CraftShadow *ctx;
     u16 *texIds;
     u16 tex;
-    s32 zero;
+    struct meshdef0 *zero;
 
     ctx = rs_malloc(sizeof(struct CraftShadow), 0);
     loadCraftShadowTextures(shadowType & 0xF);
     texIds = gCraftShadowTextureIds;
     tex = texIds[shadowType & 0xF];
-    zero = ctx->nodePrev = ctx->unk28 = ctx->unk2C = 0; /* needed to match: chain stored before vertexCount */
-    ctx->vertexCount = 9;
-    ctx->faceGroup = &ctx->faceGroupNext;
-    ctx->nodeNext = zero;
-    ctx->nodeMesh = &ctx->meshNext;
-    ctx->unk34 = 0;
-    ctx->meshNext = ctx->meshPrev = 0;
-    ctx->meshSource = 0;
-    ctx->meshFlags.w = 0x02960001;
-    ctx->vertexCount2 = ctx->unk7C = ctx->unk88 = 0;
-    ctx->vertices = &ctx->quads[4];
-    ctx->vertices2 = 0;
-    resetMeshFrameStamp((struct meshdef1 *)&ctx->meshNext);
-    ctx->faceGroupNext = ctx->faceGroupPrev = 0;
-    ctx->faces = ctx->quads;
-    ctx->faceCount = 4;
+    zero = ctx->node.prev_meshdef0_pointer = ctx->node.parent = ctx->node.firstChild = NULL;
+    ctx->mesh.vertex_counts[0] = 9;
+    ctx->mesh.facegroup_pointer = &ctx->faceGroup;
+    ctx->node.next_meshdef0_pointer = zero;
+    ctx->node.meshdef1_pointer = &ctx->mesh;
+    ctx->node.two_floats[0] = 0;
+    ctx->mesh.next_meshdef1_pointer = ctx->mesh.prev_meshdef1_pointer = NULL;
+    ctx->mesh.sourceMesh = 0;
+    ctx->mesh.flags = 0x02960001;
+    ctx->mesh.vertex_counts[1] = ctx->mesh.unk10 = ctx->mesh.some_float = 0;
+    ctx->mesh.vertex_pointers[0] = (struct vertex *)ctx->grid;
+    ctx->mesh.vertex_pointers[1] = NULL;
+    resetMeshFrameStamp(&ctx->mesh);
+    ctx->faceGroup.next_facegroup = ctx->faceGroup.prev_facegroup = NULL;
+    ctx->faceGroup.face_offset = (struct face *)ctx->quads;
+    ctx->faceGroup.face_count = 4;
     zmemcpy(ctx->quads, craftShadowQuadTemplate, sizeof(ctx->quads));
     ctx->quads[0].tex = ctx->quads[1].tex = ctx->quads[2].tex = ctx->quads[3].tex = tex << 16;
     if (tex == texIds[5] || tex == texIds[12]) {
@@ -336,7 +329,7 @@ void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBa
     f32 t;
     u8 alpha;
     u32 i;
-    struct CraftPrimList *list;
+    struct facegroup *list;
     struct CraftShadowQuad *q;
     struct CraftNode *next;
 
@@ -349,9 +342,9 @@ void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBa
         pos[2] += ((struct CurvedPathRefA *)gLevelTerrainLight0)->lightDirZ * t;
         pos[1] = sampleTerrainHeightAtWorldXz(pos[0], pos[2], D_main_bss_80138058, NULL);
     } else {
-        pos[0] = ctx->posX;
-        pos[1] = ctx->posY;
-        pos[2] = ctx->posZ;
+        pos[0] = ctx->node.mtx[3][0];
+        pos[1] = ctx->node.mtx[3][1];
+        pos[2] = ctx->node.mtx[3][2];
     }
     if (drawList != NULL && !isSphereInViewFrustum(view, 0, pos, 1.0f, NULL)) {
         return;
@@ -396,9 +389,9 @@ void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBa
     }
     if (basis == NULL) {
         alpha = (u32)(ctx->alphaScale * ABS(ctx->fadeAlpha));
-        list = (struct CraftPrimList *)&ctx->faceGroupNext;
-        q = list->quads;
-        for (i = 0; i < list->count; i++) {
+        list = &ctx->faceGroup;
+        q = (struct CraftShadowQuad *)list->face_offset;
+        for (i = 0; i < list->face_count; i++) {
             q->alpha = alpha;
             q++;
         }
@@ -412,23 +405,23 @@ void updateCraftShadow(struct CraftNode **drawList, void *view, struct BankingBa
         }
         t *= ctx->alphaScale;
         alpha = (u32)(t * ABS(ctx->fadeAlpha));
-        list = (struct CraftPrimList *)&ctx->faceGroupNext;
-        q = list->quads;
-        for (i = 0; i < list->count; i++) {
+        list = &ctx->faceGroup;
+        q = (struct CraftShadowQuad *)list->face_offset;
+        for (i = 0; i < list->face_count; i++) {
             q->alpha = alpha;
             q++;
         }
         sampleCraftShadowGrid(pos, ctx, basis, 0.5f, 0.5f);
-        buildTranslationMat34((f32 (*)[3])((u8 *)ctx + 0x3C), pos[0], pos[1], pos[2]);
+        buildTranslationMat34(ctx->node.mtx, pos[0], pos[1], pos[2]);
     }
     if (drawList != NULL) {
         next = *drawList;
-        ((struct CraftNode *)&ctx->nodeNext)->next = next;
+        ((struct CraftNode *)&ctx->node)->next = next;
         if (next != NULL) {
-            next->prev = &((struct CraftNode *)&ctx->nodeNext)->next;
+            next->prev = &((struct CraftNode *)&ctx->node)->next;
         }
-        *drawList = (struct CraftNode *)&ctx->nodeNext;
-        ((struct CraftNode *)&ctx->nodeNext)->prev = NULL;
+        *drawList = (struct CraftNode *)&ctx->node;
+        ((struct CraftNode *)&ctx->node)->prev = NULL;
     }
 }
 
@@ -448,10 +441,10 @@ s32 staticShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             ctx->lightShift = 0.0f;
             ctx->fadeHeight = 100.0f;
             updateCraftShadow(NULL, NULL, args->unk0, ctx);
-            ctx->meshFlags.b.mode = 4;
-            state->pos[0] = ctx->posX;
-            state->pos[1] = ctx->posY;
-            state->pos[2] = ctx->posZ;
+            ctx->mesh.flags = (ctx->mesh.flags & ~0x0E000000) | 0x08000000;
+            state->pos[0] = ctx->node.mtx[3][0];
+            state->pos[1] = ctx->node.mtx[3][1];
+            state->pos[2] = ctx->node.mtx[3][2];
             /* D_main_bss_80139594 is element [26] of the slot pool gNpcCategoryHeads (`gNpcCategoryHeads[26]`
                gives the same code; only the relocation name differs). Read as an aggregate member, as in the
                original: the target keeps this load below the pos stores (gcc's MEM_IN_STRUCT rule). */
@@ -500,10 +493,10 @@ s32 fadingShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             params.v[7] = 1.0f;
             params.v[8] = 0.0f;
             updateCraftShadow(NULL, NULL, (struct BankingBasis *)&params, ctx);
-            ctx->meshFlags.b.mode = 4;
-            state->pos[0] = ctx->posX;
-            state->pos[1] = ctx->posY;
-            state->pos[2] = ctx->posZ;
+            ctx->mesh.flags = (ctx->mesh.flags & ~0x0E000000) | 0x08000000;
+            state->pos[0] = ctx->node.mtx[3][0];
+            state->pos[1] = ctx->node.mtx[3][1];
+            state->pos[2] = ctx->node.mtx[3][2];
             linkNpcIntoChain(gNpcCategoryHeads[10], self);
             return 1;
         case 2:

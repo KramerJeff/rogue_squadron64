@@ -2,6 +2,7 @@
 #define NPC_COMMON_H
 
 #include "PR/ultratypes.h"
+#include "hob.h"
 
 /* Structs shared by the NPC message handlers (each file used to carry its own copy). */
 
@@ -74,39 +75,9 @@ struct CraftShadow {
     f32 alphaScale;    /* 0x018 */
     s16 occlusionTestDelay; /* 0x01C */
     s16 fadeAlpha;     /* 0x01E */
-    s32 nodeNext;      /* 0x020 */
-    s32 nodePrev;      /* 0x024 */
-    s32 unk28;         /* 0x028 */
-    s32 unk2C;         /* 0x02C */
-    void *nodeMesh;    /* 0x030 */
-    s32 unk34;         /* 0x034 */
-    u8 pad38[0x60 - 0x38];
-    f32 posX;          /* 0x060 */
-    f32 posY;          /* 0x064 */
-    f32 posZ;          /* 0x068 */
-    s32 meshNext;      /* 0x06C */
-    s32 meshPrev;      /* 0x070 */
-    s32 meshSource;    /* 0x074 */
-    union {
-        u32 w;
-        struct {
-            u32 hi : 4;
-            u32 mode : 3;
-            u32 lo : 25;
-        } b;
-    } meshFlags;       /* 0x078 */
-    s32 unk7C;         /* 0x07C */
-    s32 vertexCount;   /* 0x080 */
-    s32 vertexCount2;  /* 0x084 */
-    s32 unk88;         /* 0x088 */
-    void *faceGroup;   /* 0x08C */
-    void *vertices;    /* 0x090 */
-    s32 vertices2;     /* 0x094 */
-    u8 pad98[0xC8 - 0x98];
-    s32 faceGroupNext; /* 0x0C8 */
-    s32 faceGroupPrev; /* 0x0CC */
-    void *faces;       /* 0x0D0 */
-    s32 faceCount;     /* 0x0D4 */
+    struct meshdef0_inner node; /* 0x020 */
+    struct meshdef1 mesh;       /* 0x06C */
+    struct facegroup faceGroup; /* 0x0C8 */
     struct CraftShadowQuad quads[4]; /* 0x0D8 */
     f32 grid[9][3];    /* 0x178 */
 }; // size 0x1E4

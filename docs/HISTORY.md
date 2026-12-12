@@ -1532,3 +1532,43 @@ padding in `.text` or `.rodata` at the boundaries, so it was one source file wit
 held: without the flag, the ten functions match once three `sqrtf` calls use the existing `sqrtfAsmMovable` helper
 and three half-angle expressions multiply by a folded constant. `-ffast-math` is no longer used anywhere in the
 build. The lesson is in `WORKER_BRIEF.md` and `HANDOFF.md`.
+
+## Housekeeping batch (2026-12-12)
+
+Branch `claude/housekeeping`. No byte of the ROM changed.
+
+**File renames.** Nine files whose name had stopped describing them, found by the naming waves (README, "Code
+architecture"). Every reference in `roguesquadron.yaml`, `provisional.ld`, `roguesquadron.ld`, `#include` lines,
+include guards, `INCLUDE_ASM` paths, per-file reports and docs changed with them; this file keeps the old names.
+
+| Old name | New name | What it is |
+|---|---|---|
+| `mission_overlay/cinematic_camera` | `tow_cable` | the snowspeeder tow cable |
+| `mission_overlay/unidentified_0E4C70` | `npc_static_structure` | the static-structure NPC |
+| `mission_overlay/hangar_display_npc` | `cockpit_model` | the cockpit model NPC |
+| `mission_overlay/npc_mounted_animation` | `music_zones` | music zones |
+| `mission_overlay/player_hud_tracking` | `input_and_demo_playback` | controller input and demo playback |
+| `main/textured_effect_npcs` | `world_devastator` | the World Devastator, its turrets, shield generator and vortices |
+| `main/sky_and_walker_effects` | `sky` | the level sky |
+| `menu_overlay/craft_select_menus` | `bridge_level_select` | the bridge level select screen |
+| `menu_overlay/model_viewer` | `intro_crawl` | the mission intro crawl |
+
+**Types.**
+
+- `account_data` bytes 0x06-0x0A are `packedMedals[5]` (2 bits per level, 19 levels); `parseAccountDataBytes` and
+  `packAccountProgressBits` index it instead of casting the struct to bytes.
+- `SaveDataBody.unkA3[8]` is `unlockBits[8]`. Its byte 5 (0xA8) is where the language is saved, and byte 6 the
+  Expansion Pak flag; the field named `languageSelect` at 0xAB was never used and is `unkAB`. The roadmap's "wrong
+  offset" note meant this: `GameSettings.languageSelect` at 0x06 is right. Extro unlock bits could reach byte 5; that
+  is ISSUES section 5, "U-bits".
+- `CutsceneEntry.unk0BC[0x80]` is `struct SndEmitter emitter` (0xBC), `u8 soundVolume` (0x100) and `struct GlowNode
+  glow` (0x104); all 26 uses in `cutscene_player.c` lost their casts.
+- `CraftShadow` embeds the engine's own structs from `hob.h`: `struct meshdef0_inner node` (0x20, the scene node; the old `posX/posY/posZ` are `node.mtx[3]`), `struct meshdef1 mesh` (0x6C) and `struct facegroup faceGroup` (0xC8). Only `craft_npc_spawning.c` reads them.
+- The unused `struct D_main_bss_801375D8_type` left `dat.h` (the global is `gLevelDat`).
+- Already settled before this batch: `inner_player_struct.cockpitNpcSlot` at 0x28E, `SeqInstance.unk110[6]`, and
+  the alias symbols (`D_menu_overlay_800CD774` is gone; `gCutsceneShadowDrawList` and the two preset-mode tables
+  are referenced from no C).
+
+**Documentation.** The seven hand-written assembly blocks in `main` are described in
+[`hand_written_asm`](hand_written_asm/hand_written_asm.md): what each holds, and the signs that rule out the
+compiler (`$at` used as a register, 64-bit `ld`/`sd`, `bal` to read the program counter).

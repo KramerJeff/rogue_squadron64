@@ -33,7 +33,7 @@ was left alone) and `spawnChildNpcWithTransform` (tier C).
 
 Header suggestions (optional, nothing is blocked): declare `revalidateNpcSlotIterator`,
 `findNextNpcFrameInSlotChain` and `spawnInheritedNpcVariantA/B/C` in `include/main/npc_slots.h`.
-`main/textured_effect_npcs.c` declares `u16 spawnInheritedNpcVariantB(u16, void *)`; the definition is `(s16, s32)`.
+`main/world_devastator.c` declares `u16 spawnInheritedNpcVariantB(u16, void *)`; the definition is `(s16, s32)`.
 
 ## Legitimacy fixes
 

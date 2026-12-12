@@ -4,7 +4,7 @@
 // inlined), two secondary weapon HUD instances (fire_secondary and special), the fire-mode toggle, then
 // playerYwingAimTurret, which locks on from the "scnd" mount and turns the "tpgn_trn" top turret.
 #include "common.h"
-#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
 #include "main/scene_slots.h"
@@ -27,7 +27,7 @@
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/player_xwing.h"
 #include "mission_overlay/player_awing.h"
-#include "mission_overlay/player_hud_tracking.h"
+#include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/hud_targeting.h"
 #include "mission_overlay/craft_animation_slots.h"
 

@@ -6,6 +6,7 @@
 
 #include "hob.h"
 #include "hud.h"
+#include "npc_common.h"
 
 struct CutsceneEvent {
     u32 sub_type; /* 0x00: event type (0 speech, 1/2 song start/stop, 3 sfx, 4 camera switch, 5 effect, ...) */
@@ -87,7 +88,10 @@ struct CutsceneEntry {
     Mat4x3 worldMatrix; /* 0x088 */
     u16 emitterSlot; /* 0x0B8: NPC reference to its particle emitter, 0xFFFF for none */
     u16 unk0BA; /* 0x0BA */
-    u8  unk0BC[0x13C - 0xBC]; /* 0x0BC: 3D sound node; [0x44] sound volume, [0x48] glow data */
+    struct SndEmitter emitter; /* 0x0BC */
+    u8  soundVolume; /* 0x100 */
+    u8  unk101[3];   /* 0x101 */
+    struct GlowNode glow; /* 0x104 */
 }; // size 0x13C
 
 struct CinematicListNode;

@@ -65,7 +65,7 @@ single `acc += cine` does not: a register's use in its own set is not counted), 
 its block and hoists it after the jump table (it records `deadSum` as a biv it cannot eliminate), and flow deletes
 the dead cycle, so it costs no code. It is commented in the source as needed to match. No uninitialised read and no
 `__asm__`; it is in the same class as the dead block-scoped computation kept in `updateBridgeHologram`
-(craft_select_menus), but the orchestrator may want the owner to look at it.
+(bridge_level_select), but the orchestrator may want the owner to look at it.
 
 Tried and not needed: the fork's `{ s32 f0 = ...; }` top statement (the draft's chained `% 2` form matches too), its
 `m200` block and `t1` block (plain `&=` statements match), and `m800` in the 0x400 block (the literal matches).

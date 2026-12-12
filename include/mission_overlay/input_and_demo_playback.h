@@ -1,5 +1,5 @@
-#ifndef MISSION_PLAYER_HUD_TRACKING_H
-#define MISSION_PLAYER_HUD_TRACKING_H
+#ifndef MISSION_INPUT_AND_DEMO_PLAYBACK_H
+#define MISSION_INPUT_AND_DEMO_PLAYBACK_H
 
 #include "PR/ultratypes.h"
 #include "PR/os.h"

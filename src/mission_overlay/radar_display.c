@@ -11,7 +11,7 @@
 #include "main/craft_npc_spawning.h"
 #include "levels.h"
 #include "mission_overlay/radar_display.h"
-#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/cockpit_model.h"
 #include "hmp.h"
 #include "game_settings.h"
 #include "main/npc_slots.h"

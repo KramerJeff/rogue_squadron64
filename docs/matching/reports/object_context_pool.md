@@ -6,7 +6,7 @@
 `UnkObjectSpawnData`; the pooled object has its payload at +0x1AC). It returns `s32` (0/1); `struct D_80130BB8_type`
 fields used are `unk10` (+0x10) and `unk16` (+0x16).
 
-Callers declare it locally as `void createAndInitObject(...)` (`main/textured_effect_npcs.c`, `mission_overlay/npc_probe_droid.c`, `npc_tank_droid.c`,
+Callers declare it locally as `void createAndInitObject(...)` (`main/world_devastator.c`, `mission_overlay/npc_probe_droid.c`, `npc_tank_droid.c`,
 `npc_wingman.c`); the header `mission_overlay/object_context_pool.h` does not declare it. No header change is required.
 The file's other two unmatched functions are tier B and were not attempted.
 

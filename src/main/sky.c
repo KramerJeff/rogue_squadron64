@@ -14,7 +14,7 @@
 
 #include "main/bss_80139020.h"
 #include "main/npc_slots.h"
-#include "main/sky_and_walker_effects.h"
+#include "main/sky.h"
 #include "main/math_vec_trig.h"
 #include "main/mesh_objects.h"
 #include "main/display_list_builder.h"
@@ -1067,4 +1067,4 @@ void allocAllInitialNpcSlots(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/sky_and_walker_effects", fake_func_8005C61C);
+INCLUDE_ASM("asm/nonmatchings/main/sky", fake_func_8005C61C);

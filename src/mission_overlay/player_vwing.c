@@ -5,7 +5,7 @@
 #include "common.h"
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
-#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
 #include "main/scene_slots.h"

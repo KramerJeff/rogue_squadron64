@@ -91,7 +91,7 @@ ripple with speed 0, so it never expires and `i` stays below 4).
 The earlier note was wrong: `buildMat34FromFrame` reads rows 0-2 of its second argument only (position from
 row 0, see its definition in main/matrix_frame_math.c), so the unset row 3 of `mm` is never read. No uninitialised read; the
 draft matches without the three zero stores. Retyped onto the shared structs (no byte offsets): `ShieldState`,
-`HeavySpawn` (the spawn block, `HeavyEmitterSpawn_7CEA0` in textured_effect_npcs), `HaFrame`/`HaV3` for the two block copies,
+`HeavySpawn` (the spawn block, `HeavyEmitterSpawn_7CEA0` in world_devastator), `HaFrame`/`HaV3` for the two block copies,
 `findFreeRipple`/`initRipple` in case 5. The parameter types are now the handler signature
 `(struct D_80130BB8_type *, u16, void *)`.
 
@@ -105,7 +105,7 @@ draft matches without the three zero stores. Retyped onto the shared structs (no
   copy changed nothing. Also the clamp branch layout and a b/a register swap.
 
 ### For the orchestrator
-- Header: `attachedShieldNpcHandler` is declared K&R `s32 ...();` in main/textured_effect_npcs.c and cast at its use;
+- Header: `attachedShieldNpcHandler` is declared K&R `s32 ...();` in main/world_devastator.c and cast at its use;
   it can now get a real prototype with the handler signature. `instantiateHobObjectByName` is declared locally here as
   `struct MeshInstance *instantiateHobObjectByName(u8 *)` (matches its definition in mesh_objects.c; not in mesh_objects.h).
 - Note for the owner: no UB left in the two new matches (the heavy "unset matrix row" was a misreading).

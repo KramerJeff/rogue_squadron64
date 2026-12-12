@@ -12,7 +12,7 @@
 
 #include "main/bss_80130B10.h"
 #include "main/musyx_synth.h"
-#include "mission_overlay/player_hud_tracking.h"
+#include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/song_slots_cues.h"
 #include "mission_overlay/mission_flow.h"
 

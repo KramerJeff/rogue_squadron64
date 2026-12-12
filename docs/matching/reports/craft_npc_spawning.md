@@ -130,3 +130,15 @@ register swap about 30 minutes (one `-dg -dl` RTL dump to read the allocation pr
   different (`gNpcCategoryHeads+0x34`), like the `[10]` uses in this file.
 - Kept, comments present: the trailing `.word` padding block (the allowed form) and the depth-1 `do {} while (0)` in
   `updateDestructionDebrisNpc` (re-tested: still needed, OBJECT DIFFERS without it).
+
+## Housekeeping 2026-12-12
+
+`struct CraftShadow` (include/npc_common.h) now embeds the engine's hob.h structs instead of flat fields:
+`struct meshdef0_inner node` at 0x20 (its `mtx` is the translation matrix at 0x3C, so the old `posX/Y/Z` are
+`node.mtx[3][0..2]`), `struct meshdef1 mesh` at 0x6C and `struct facegroup faceGroup` at 0xC8. npc_common.h now
+includes hob.h. allocateCraftShadow, updateCraftShadow and the two shadow handlers use the typed members; the
+`(u8 *)ctx + 0x3C` matrix cast and the local `CraftPrimList` are gone, and the mesh mode write is
+`mesh.flags = (mesh.flags & ~0x0E000000) | 0x08000000` instead of a bitfield. The `CraftNode` cast for the draw-list
+link stays, since meshdef0's `prev` is a plain pointer while the list stores the address of the previous `next`.
+Only this file touched the fields. `check_func.py`: 17 matched in C, 1 still asm, OBJECT MATCH; `check_all.sh` shows
+only files with no reference object failing.

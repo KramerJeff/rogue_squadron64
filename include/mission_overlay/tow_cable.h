@@ -1,5 +1,5 @@
-#ifndef MISSION_CINEMATIC_CAMERA_H
-#define MISSION_CINEMATIC_CAMERA_H
+#ifndef MISSION_TOW_CABLE_H
+#define MISSION_TOW_CABLE_H
 
 #include "PR/ultratypes.h"
 #include "common_types.h"

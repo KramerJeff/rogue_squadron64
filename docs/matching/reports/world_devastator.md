@@ -1,4 +1,4 @@
-# src/main/textured_effect_npcs.c report
+# src/main/world_devastator.c report
 
 Compiler: Makefile default (gcc 2.8.1 SN, -O2). No overrides needed. Final: OBJECT MATCH.
 

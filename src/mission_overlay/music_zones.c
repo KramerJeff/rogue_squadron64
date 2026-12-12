@@ -1,4 +1,4 @@
-// Music zones (the file name is historical: nothing here is about mounted animation). Each DAT item of subtype 0x10
+// Music zones. Each DAT item of subtype 0x10
 // (DAT_TYPE_6_MUSIC_RNG, items named MUSICRNG_*) spawns a zone NPC, musicZoneNpcHandler, which joins the
 // gNpcCategoryHeadMusicZones chain. Every frame, once the item's objective conditions hold, tickMusicZone checks the
 // first player's x/z against the zone box and sends a SongRequest to applyMusicZoneRequest (song_slots_cues.c) on
@@ -9,7 +9,7 @@
 #include "PR/ultratypes.h"
 #include "main/npc_slots.h"
 
-#include "mission_overlay/npc_mounted_animation.h"
+#include "mission_overlay/music_zones.h"
 
 #include "mission_overlay/song_slots_cues.h"
 
@@ -356,7 +356,7 @@ void resetMusicZones(void) {
     slotDispatcherIter(gNpcCategoryHeadMusicZones, 12, NULL);
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/npc_mounted_animation", fake_func_800ECE04);
+INCLUDE_ASM("asm/nonmatchings/mission_overlay/music_zones", fake_func_800ECE04);
 
 /* garbage words in the rodata alignment padding after the last literal */
 __asm__(".section .rodata\n"

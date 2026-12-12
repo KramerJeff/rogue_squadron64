@@ -48,7 +48,7 @@ Final: `check_func.py src/menu_overlay/hangar_scene.c` -> 16 matched in C, 3 sti
 updateHangarBayScene, the fake_func padding), OBJECT MATCH. Both assigned drafts matched.
 
 - extractTextBeforeFmtChar (25): MATCH. The function returns the buffer: `char *extractTextBeforeFmtChar(char *s)`
-  ending in `return (char *)gExtractedNameBuffer;`. The caller in menu_overlay/craft_select_menus.c already declares it that
+  ending in `return (char *)gExtractedNameBuffer;`. The caller in menu_overlay/bridge_level_select.c already declares it that
   way (`instantiateHobObjectByName(extractTextBeforeFmtChar(scene->name))`). The return keeps &D in v0 at the end, so the final
   `D[i] = 0` address is computed into i's register, and that is what gave i = v1 and the char = a1. About 30
   declaration, type, loop-shape and expression variants did not move the swap, and neither did one 900 s permuter run
@@ -349,7 +349,7 @@ New finding about the missing `addiu v1; move a0,v1` (target) versus our `addiu 
 ## Depth pass 17
 
 **hangarInitialize: MATCHED (score 4 -> 0, 1678 bytes).** The template was the sibling loop that already matches in
-menu_overlay/craft_select_menus (`initLevelSelectScreen`'s light-list init uses the same 0x58 struct). Two changes were needed,
+menu_overlay/bridge_level_select (`initLevelSelectScreen`'s light-list init uses the same 0x58 struct). Two changes were needed,
 and each one alone made the score worse (9 and 22):
 - `cam->prev = &gHangarLights[i - 1]` in the `i != 0` arm (it was `cam - 1`). This gives P (`&D[i]`) a
   second giv init, so P is still live at the copy when combine runs and the `addiu v1; move a0,v1` pair survives.

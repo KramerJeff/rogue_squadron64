@@ -329,7 +329,7 @@ segments:
       - [0x3B960, .rodata,  "main/voice_subtitles"]
       - [0x3B980, .rodata,  "main/mesh_objects"]
       - [0x3B9B0, .rodata,  "main/matrix_frame_math"]
-      - [0x3B9C0, .rodata,  "main/sky_and_walker_effects"]
+      - [0x3B9C0, .rodata,  "main/sky"]
       - [0x3BB60, .rodata,  "main/npc_cues_emitters"]
       - [0x3BDC0, .rodata,  "main/guided_effect_npcs"]
       - [0x3BF00, .rodata,  "main/random_effect_npcs"]
@@ -349,7 +349,7 @@ segments:
       - [0x3E0D0, .rodata,  "main/controller_input"]
       - [0x3E0F0, .rodata,  "main/image_downscale"]
       - [0x3E100, .rodata,  "main/shield_ripple_npcs"]
-      - [0x3E230, .rodata,  "main/textured_effect_npcs"]
+      - [0x3E230, .rodata,  "main/world_devastator"]
       - [0x3E710, .rodata,  "main/model_animation"]
       - [0x3E730, .rodata,  "main/musyx_synth"]
       - [0x3EA70, .rodata,  "main/streamed_voices_3d_audio"]
@@ -373,7 +373,7 @@ segments:
       - [0x56630, c,     "main/voice_subtitles"]
       - [0x56F50, c,     "main/mesh_objects"]
       - [0x5A750, c,     "main/matrix_frame_math"]
-      - [0x5AD20, c,     "main/sky_and_walker_effects"]
+      - [0x5AD20, c,     "main/sky"]
       - [0x5D220, c,     "main/npc_cues_emitters"]
       - [0x5FA70, c,     "main/guided_effect_npcs"]
       - [0x61290, c,     "main/random_effect_npcs"]
@@ -397,7 +397,7 @@ segments:
       - [0x7A8E0, c,     "main/controller_input"]
       - [0x7ACF0, c,     "main/image_downscale"]
       - [0x7B470, c,     "main/shield_ripple_npcs"]
-      - [0x7CEA0, c,     "main/textured_effect_npcs"]
+      - [0x7CEA0, c,     "main/world_devastator"]
       - [0x82E70, c,     "main/cheat_codes_crc"]
       - [0x831D0, textbin, "main/rspbootText"]
       - [0x832A0, c,     "main/model_animation"]
@@ -424,7 +424,7 @@ segments:
       - [0x9F850, data,  "main/9F850"]
       - [0x9F8A0, .data,  "main/text_files"]
       - [0x9F8B0, .data,  "main/mesh_objects"]
-      - [0x9F8C0, .data,  "main/sky_and_walker_effects"]
+      - [0x9F8C0, .data,  "main/sky"]
       - [0x9F8F0, .data,  "main/npc_cues_emitters"]
       - [0x9F960, data,  "main/9F960"] # guided_effect_npcs
       - [0x9F970, data,  "main/9F970"]
@@ -437,7 +437,7 @@ segments:
       - [0xA1690, data,  "main/A1690"] # debris_npcs
       - [0xA1970, data,  "main/A1970"]
       - [0xA1980, data,  "main/A1980"]
-      - [0xA1990, .data,  "main/textured_effect_npcs"]
+      - [0xA1990, .data,  "main/world_devastator"]
       - [0xA1AD0, .data,  "main/cheat_codes_crc"]
       - [0xA1B50, .data,  "main/musyx_synth"]
       - [0xA2360, data,  "main/A2360"]
@@ -456,7 +456,7 @@ segments:
       - [0x000A5D30, .rodata, "mission_overlay/vector_angle_helpers"]
       - [0x000A5DE0, .rodata, "mission_overlay/dat_event_triggers"]
       - [0x000A5DF0, .rodata, "mission_overlay/player_snow_speeder"]
-      - [0x000A5FE0, .rodata, "mission_overlay/cinematic_camera"]
+      - [0x000A5FE0, .rodata, "mission_overlay/tow_cable"]
       - [0x000A6030, .rodata, "mission_overlay/player_craft_physics"]
       - [0x000A6420, .rodata, "mission_overlay/player_xwing"]
       - [0x000A6590, .rodata, "mission_overlay/player_awing"]
@@ -466,11 +466,11 @@ segments:
       - [0x000A6AE0, .rodata, "mission_overlay/player_tie_interceptor"]
       - [0x000A6BE0, .rodata, "mission_overlay/player_t16"]
       - [0x000A6CD0, .rodata, "mission_overlay/player_naboo_starfighter"]
-      - [0x000A6DE0, .rodata, "mission_overlay/player_hud_tracking"]
+      - [0x000A6DE0, .rodata, "mission_overlay/input_and_demo_playback"]
       - [0x000A6E40, .rodata, "mission_overlay/attached_sound_emitter"]
       - [0x000A6E50, .rodata, "mission_overlay/hud_and_pause_menu"]
       - [0x000A7330, .rodata, "mission_overlay/radar_display"]
-      - [0x000A7480, .rodata, "mission_overlay/hangar_display_npc"]
+      - [0x000A7480, .rodata, "mission_overlay/cockpit_model"]
       - [0x000A7560, .rodata, "mission_overlay/dat_item_helpers"]
       - [0x000A7570, .rodata, "mission_overlay/npc_turret"]
       - [0x000A7780, .rodata, "mission_overlay/npc_probe_droid"]
@@ -483,13 +483,13 @@ segments:
       - [0x000A8910, .rodata, "mission_overlay/npc_radar_dish"]
       - [0x000A89E0, .rodata, "mission_overlay/npc_ground_transport"]
       - [0x000A8B60, .rodata, "mission_overlay/npc_train_car"]
-      - [0x000A8E70, .rodata, "mission_overlay/unidentified_0E4C70"]
+      - [0x000A8E70, .rodata, "mission_overlay/npc_static_structure"]
       - [0x000A8E90, .rodata, "mission_overlay/npc_water_craft"]
       - [0x000A90C0, .rodata, "mission_overlay/npc_ground_troops"]
       - [0x000A91C0, .rodata, "mission_overlay/npc_phased_destruction"]
       - [0x000A92D0, .rodata, "mission_overlay/npc_at_pt"]
       - [0x000A9490, .rodata, "mission_overlay/npc_power_up"]
-      - [0x000A9500, .rodata, "mission_overlay/npc_mounted_animation"]
+      - [0x000A9500, .rodata, "mission_overlay/music_zones"]
       - [0x000A9530, .rodata, "mission_overlay/song_slots_cues"]
       - [0x000A9570, .rodata, "mission_overlay/npc_actor_helpers"]
       - [0x000A9620, .rodata, "mission_overlay/scripted_actor_effects"]
@@ -520,7 +520,7 @@ segments:
       - [0x000AA780, c,    "mission_overlay/vector_angle_helpers"]
       - [0x000AB2D0, c,    "mission_overlay/dat_event_triggers"]
       - [0x000AB6E0, c,    "mission_overlay/player_snow_speeder"]
-      - [0x000ADF80, c,    "mission_overlay/cinematic_camera"]
+      - [0x000ADF80, c,    "mission_overlay/tow_cable"]
       - [0x000AEFF0, c,    "mission_overlay/player_craft_physics"]
       - [0x000B4EC0, c,    "mission_overlay/player_xwing"]
       - [0x000B64C0, c,    "mission_overlay/player_awing"]
@@ -530,11 +530,11 @@ segments:
       - [0x000BC930, c,    "mission_overlay/player_tie_interceptor"]
       - [0x000BD840, c,    "mission_overlay/player_t16"]
       - [0x000BE650, c,    "mission_overlay/player_naboo_starfighter"]
-      - [0x000BF800, c,    "mission_overlay/player_hud_tracking"]
+      - [0x000BF800, c,    "mission_overlay/input_and_demo_playback"]
       - [0x000C00A0, c,    "mission_overlay/attached_sound_emitter"]
       - [0x000C0390, c,    "mission_overlay/hud_and_pause_menu"]
       - [0x000C4DB0, c,    "mission_overlay/radar_display"]
-      - [0x000C70B0, c,    "mission_overlay/hangar_display_npc"]
+      - [0x000C70B0, c,    "mission_overlay/cockpit_model"]
       - [0x000C7EB0, c,    "mission_overlay/objective_tracking"]
       - [0x000C84A0, c,    "mission_overlay/dat_item_helpers"]
       - [0x000C89C0, c,    "mission_overlay/npc_turret"]
@@ -548,14 +548,14 @@ segments:
       - [0x000DCF00, c,    "mission_overlay/npc_radar_dish"]
       - [0x000DDED0, c,    "mission_overlay/npc_ground_transport"]
       - [0x000E0790, c,    "mission_overlay/npc_train_car"]
-      - [0x000E4C70, c,    "mission_overlay/unidentified_0E4C70"]
+      - [0x000E4C70, c,    "mission_overlay/npc_static_structure"]
       - [0x000E5080, c,    "mission_overlay/npc_water_craft"]
       - [0x000E7DD0, c,    "mission_overlay/npc_ground_troops"]
       - [0x000E9640, c,    "mission_overlay/npc_phased_destruction"]
       - [0x000EA6E0, c,    "mission_overlay/npc_at_pt"]
       - [0x000EC590, c,    "mission_overlay/npc_power_up"]
       - [0x000ECD10, c,    "mission_overlay/object_context_pool"]
-      - [0x000ED2F0, c,    "mission_overlay/npc_mounted_animation"]
+      - [0x000ED2F0, c,    "mission_overlay/music_zones"]
       - [0x000EDA10, c,    "mission_overlay/npc_dat_item_actor"]
       - [0x000EDD50, c,    "mission_overlay/song_slots_cues"]
       - [0x000F0980, c,    "mission_overlay/slot_action_dispatch"]
@@ -587,7 +587,7 @@ segments:
       - [0x0010A030, c,    "mission_overlay/level_objective_handling/lv_k"]
       - [0x0010A220, c,    "mission_overlay/level_objective_handling/lv_j"]
       - [0x0010A240, data,   "mission_overlay/player_snow_speeder"]
-      - [0x0010A270, data,   "mission_overlay/cinematic_camera"]
+      - [0x0010A270, data,   "mission_overlay/tow_cable"]
       - [0x0010A280, .data,   "mission_overlay/player_craft_physics"]
       - [0x0010A330, data,   "mission_overlay/player_xwing"]
       - [0x0010A400, data,   "mission_overlay/player_awing"]
@@ -597,11 +597,11 @@ segments:
       - [0x0010A5B0, data,   "mission_overlay/player_tie_interceptor"]
       - [0x0010A600, data,   "mission_overlay/player_t16"]
       - [0x0010A660, data,   "mission_overlay/player_naboo_starfighter"]
-      - [0x0010A6D0, .data,   "mission_overlay/player_hud_tracking"]
+      - [0x0010A6D0, .data,   "mission_overlay/input_and_demo_playback"]
       - [0x0010A700, data,   "mission_overlay/attached_sound_emitter"]
       - [0x0010A8B0, data,   "mission_overlay/hud_and_pause_menu"]
       - [0x0010ABE0, data,   "mission_overlay/radar_display"]
-      - [0x0010AC90, data,   "mission_overlay/hangar_display_npc"]
+      - [0x0010AC90, data,   "mission_overlay/cockpit_model"]
       - [0x0010B050, .data,   "mission_overlay/objective_tracking"]
       - [0x0010B1A0, data,   "mission_overlay/npc_turret"]
       - [0x0010B200, data,   "mission_overlay/npc_probe_droid"]
@@ -627,13 +627,13 @@ segments:
       - [0x0010C2B0, .data,   "mission_overlay/level_objective_handling/lv_1"]
       - [0x0010C2C0, .data,   "mission_overlay/level_objective_handling/lv_2"]
       - {type: bss, vram: 0x8010B6D0, name: "mission_overlay/player_snow_speeder"}
-      - {type: bss, vram: 0x8010B6E0, name: "mission_overlay/cinematic_camera"}
+      - {type: bss, vram: 0x8010B6E0, name: "mission_overlay/tow_cable"}
       - {type: bss, vram: 0x8010B740, name: "mission_overlay/player_craft_physics"}
       - {type: .bss, vram: 0x8010BC80, name: "mission_overlay/player_xwing"}
-      - {type: .bss, vram: 0x8010BCA0, name: "mission_overlay/player_hud_tracking"}
+      - {type: .bss, vram: 0x8010BCA0, name: "mission_overlay/input_and_demo_playback"}
       - {type: .bss, vram: 0x8010BFD0, name: "mission_overlay/hud_and_pause_menu"}
       - {type: bss, vram: 0x8010BFE0, name: "mission_overlay/radar_display"}
-      - {type: bss, vram: 0x8010C090, name: "mission_overlay/hangar_display_npc"}
+      - {type: bss, vram: 0x8010C090, name: "mission_overlay/cockpit_model"}
       - {type: bss, vram: 0x8010C0A0, name: "mission_overlay/npc_ground_transport"}
       - {type: bss, vram: 0x8010C0B0, name: "mission_overlay/npc_train_car"}
       - {type: bss, vram: 0x8010C0C0, name: "mission_overlay/npc_at_pt"}
@@ -668,37 +668,37 @@ segments:
     exclusive_ram_id: "800A5130_overlay"
     subsegments:
       - [0x0010C2D0, .rodata, "menu_overlay/hangar_scene"]
-      - [0x0010CA10, .rodata, "menu_overlay/craft_select_menus"]
+      - [0x0010CA10, .rodata, "menu_overlay/bridge_level_select"]
       - [0x0010CDC0, .rodata, "menu_overlay/format_text_elements"]
       - [0x0010CF70, .rodata, "menu_overlay/menu_screens"]
       - [0x0010E700, .rodata, "menu_overlay/menu_init_and_unlocks"]
       - [0x0010E880, .rodata, "menu_overlay/jfif_handling"]
-      - [0x0010EA50, .rodata, "menu_overlay/model_viewer"]
+      - [0x0010EA50, .rodata, "menu_overlay/intro_crawl"]
       - [0x0010ED70, .rodata, "menu_overlay/menu_voice_lines"]
       - [0x0010ED80, .rodata, "menu_overlay/medals_and_rank"]
       - [0x0010EDA0, rodata,  "menu_overlay/10EDA0"]
       - [0x00110410, c,       "menu_overlay/hangar_scene"]
-      - [0x00115E00, c,       "menu_overlay/craft_select_menus"]
+      - [0x00115E00, c,       "menu_overlay/bridge_level_select"]
       - [0x001197D0, c,       "menu_overlay/format_text_elements"]
       - [0x0011B970, c,       "menu_overlay/menu_screens"]
       - [0x0012CA40, c,       "menu_overlay/menu_init_and_unlocks"]
       - [0x0012DB10, c,       "menu_overlay/jfif_handling"]
-      - [0x00130D90, c,       "menu_overlay/model_viewer"]
+      - [0x00130D90, c,       "menu_overlay/intro_crawl"]
       - [0x00132FA0, c,       "menu_overlay/menu_voice_lines"]
       - [0x001331E0, c,       "menu_overlay/medals_and_rank"]
       - [0x00133580, data,    "menu_overlay/hangar_scene"]
-      - [0x00133890, .data,    "menu_overlay/craft_select_menus"]
+      - [0x00133890, .data,    "menu_overlay/bridge_level_select"]
       - [0x001339F0, .data,    "menu_overlay/format_text_elements"]
       - [0x00133A10, data,    "menu_overlay/menu_screens"]
       - [0x00134450, data,    "menu_overlay/menu_init_and_unlocks"]
-      - [0x00134610, data,    "menu_overlay/model_viewer"]
+      - [0x00134610, data,    "menu_overlay/intro_crawl"]
       - [0x001346B0, data,    "menu_overlay/1346B0"]
       - {type: bss, vram: 0x800CD520, name: "menu_overlay/hangar_scene"}
-      - {type: bss, vram: 0x800CDA90, name: "menu_overlay/craft_select_menus"}
+      - {type: bss, vram: 0x800CDA90, name: "menu_overlay/bridge_level_select"}
       - {type: bss, vram: 0x800CE6B0, name: "menu_overlay/format_text_elements"}
       - {type: bss, vram: 0x800CE700, name: "menu_overlay/menu_screens"}
       - {type: bss, vram: 0x800CFF50, name: "menu_overlay/menu_init_and_unlocks"}
-      - {type: bss, vram: 0x800CFFB0, name: "menu_overlay/model_viewer"}
+      - {type: bss, vram: 0x800CFFB0, name: "menu_overlay/intro_crawl"}
       - {type: .bss, vram: 0x800D03D0, name: "menu_overlay/medals_and_rank"}
 
   # This segment has 5 non-zero words in it

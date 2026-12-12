@@ -14,7 +14,7 @@ Item IDs: **P8-D1-n** (dispatch kinds 1-8), **P8-D2-n** (kinds 9 and above), **P
 | [Dispatch, kinds 1-6 and 8](#dispatch-kinds-1-6-and-8) | every `slotDispatcherIter` call with those kinds, plus forwarders | P8-D1-1 to P8-D1-4 |
 | [Dispatch, kinds 9 and above](#dispatch-kinds-9-and-above) | every send with a constant kind above 8 | P8-D2-1 to P8-D2-5 |
 | [Spawn messages, part 1](#spawn-messages-part-1-dat_npc_setup-and-other-main-files) | `dat_npc_setup.c` and other `main` files | P8-S1-n |
-| [Spawn messages, part 2](#spawn-messages-part-2-explosion-cue-effect-and-debris-files) | `explosion_effects.c`, `npc_cues_emitters.c`, `textured_effect_npcs.c`, `debris_npcs.c`, `random_effect_npcs.c`, `npc_spawn_groups.c` | P8-S2-n |
+| [Spawn messages, part 2](#spawn-messages-part-2-explosion-cue-effect-and-debris-files) | `explosion_effects.c`, `npc_cues_emitters.c`, `world_devastator.c`, `debris_npcs.c`, `random_effect_npcs.c`, `npc_spawn_groups.c` | P8-S2-n |
 | [Spawn messages, part 3](#spawn-messages-part-3-mission_overlay) | `src/mission_overlay/` | P8-S3-n |
 
 P8-D2-3 and P8-D2-5 were followed up in [`section5.md`](section5.md#p10-stale-npc-slot-ids-with-p8-d2-3-and-p8-d2-5-s5slots).
@@ -85,7 +85,7 @@ at +0 and nothing else.
 | runMissionLoop (mission_flow.c 246-428) | lists 3,4,1,10,5,0,6,8,7,9,31,27,28,30,11 | &dt (f32 local) |
 | cinematicLoopBody (cutscene_player.c 320-330) | lists 6,8,10,3,4,7,27 | &dt (f32 local) |
 | setupNpcUpdateFunctions / spawnDatStructureNpcByType (dat_npc_setup.c) | own slot after spawn | &dt = 1/30 |
-| spawnWorldDevastatorTurrets, spawnWorldDevastatorVortices (textured_effect_npcs.c ~540-730) | own slot | &rate (f32) |
+| spawnWorldDevastatorTurrets, spawnWorldDevastatorVortices (world_devastator.c ~540-730) | own slot | &rate (f32) |
 | spawnInherited* (npc_slots.c) | own slot | f32 local |
 
 | Receiver (sample) | Read |
@@ -115,7 +115,7 @@ for one private handler (updateEmitterParticles).
 | Receiver | Read |
 |---|---|
 | broadcast receivers (render handlers) | camera block fields within 0x4C |
-| vacuumDebrisParticleHandler (textured_effect_npcs.c 1289), the only C handler stored at template +0x60 | st[0]->unk04[0..2], st[1]->unk04, st[2] (f32 dt), *st[3] |
+| vacuumDebrisParticleHandler (world_devastator.c 1289), the only C handler stored at template +0x60 | st[0]->unk04[0..2], st[1]->unk04, st[2] (f32 dt), *st[3] |
 
 Note: the kind-2 path of particleEmitterNpcHandler calls updateEmitterParticles with arg4 = NULL, so
 st[3] would be NULL. With dt = 10000 the group is culled before the kind 4 send, so the path is not reached in
@@ -137,7 +137,7 @@ that f32.
 | sprayEffectEmitterNpcHandler (npc_cues_emitters.c 890) | `found` own slot | same |
 | damageNpcsInRadius (664) | targets | kind 9, hit NULL |
 | guidedEffectNpcHandler (guided_effect_npcs.c 611) | target | GuidedHitMsg, hit = GuidedHit (0x28) |
-| updateWorldDevastatorFall (textured_effect_npcs.c 1162) | unk1B6[i] attached emitters | {FFFF,FFFF,7,FFFF,0} |
+| updateWorldDevastatorFall (world_devastator.c 1162) | unk1B6[i] attached emitters | {FFFF,FFFF,7,FFFF,0} |
 | executeActorType1Effect (scripted_actor_effects.c ~924) | target | 12-byte msg |
 | executeActorType4Effect (2449) | target | kind 0, hit NULL |
 | deflectCraftFromCollisions (object_orientation_steering.c 330-350) | owner | ProbeDamageMsg |
@@ -150,7 +150,7 @@ that f32.
 |---|---|
 | Shield, AtSt, Phased, GroundTroop, Turret, TrainCar, Shuttle, VortexKill, ShieldDamage, RadarDish, NpcHit, AtPt | msg +0..+0x0B; hit fields only after a NULL check |
 | AtAt | hit->part->name (hit +0x24), NULL-guarded |
-| npcWordDevastator (textured_effect_npcs.c 1676) | hit->part (+0x24) → partHealth index |
+| npcWordDevastator (world_devastator.c 1676) | hit->part (+0x24) → partHealth index |
 | npcPowerGeneratorUpdate (explosion_effects.c 2333-2681) | hit->part name[0..2]=="cb_"; idx = name[7]-'1' into coilHealth |
 | debris (DebrisHitMsg) | proj->power at +0x20 |
 | handlePlayerCraftHit (player_craft_physics.c 1976) | type +4, strength +6, src +8 (NULL-guarded) |
@@ -215,7 +215,7 @@ No finding.
 ### Unresolved
 
 - **Template-data particle handlers at d+0x60** (kind 4 st[4] receiver). Only vacuumDebrisParticleHandler is
-  stored from C (textured_effect_npcs.c:1451). Other templates may install other handlers from data tables that
+  stored from C (world_devastator.c:1451). Other templates may install other handlers from data tables that
   were not walked, and their st[] reads are unchecked.
 - **Cutscene names to handler.** It is not confirmed which [14] handlers own "b_fac_hi", "b_pwrtran_hi" and
   "b_20sb_hi" (b_pwrtran_hi is likely npcPowerGeneratorUpdate). Doing so needs the level data that binds names to
@@ -285,11 +285,11 @@ through into another case (findings D2-1 and D2-2).
 
 | Site | Target (reach) | Sub | Payload (type, bytes written) |
 |---|---|---|---|
-| textured_effect_npcs.c:1654 | `ctx->vortex[i]` (one vortex NPC) | 0x10 | `WdEvent_7CEA0` (0x1C): 0x00, 0x02, 0x18 |
-| textured_effect_npcs.c:1879 | `ctx->vortex[idx]` | 0x10 | same |
-| textured_effect_npcs.c:2318 | `obj->link` (WD) | 0xF | `AvMsg_7CEA0`: 0x00 id, 0x02 = 0, 0x18 |
-| textured_effect_npcs.c:2552 | `s->unk70` (WD) | 0xF | `VortexEvent`: 0x00, 0x02 = 1, 0x18 |
-| textured_effect_npcs.c:2666 | `s->unk4C` (WD) | 0xF | 0x00, 0x02 = 2, 0x18 |
+| world_devastator.c:1654 | `ctx->vortex[i]` (one vortex NPC) | 0x10 | `WdEvent_7CEA0` (0x1C): 0x00, 0x02, 0x18 |
+| world_devastator.c:1879 | `ctx->vortex[idx]` | 0x10 | same |
+| world_devastator.c:2318 | `obj->link` (WD) | 0xF | `AvMsg_7CEA0`: 0x00 id, 0x02 = 0, 0x18 |
+| world_devastator.c:2552 | `s->unk70` (WD) | 0xF | `VortexEvent`: 0x00, 0x02 = 1, 0x18 |
+| world_devastator.c:2666 | `s->unk4C` (WD) | 0xF | 0x00, 0x02 = 2, 0x18 |
 | dat_item_helpers.c:66 `rampNamedDatItemPathSpeed` | `item->unk6` (any dat-item NPC; level code passes train-engine names only) | 5 | `UnkSpawnEffectEvent` (0x20): 0x04 f32, 0x08 s32 0, 0x0C f32, 0x10 u8, 0x18. 0x00-0x03 are unset |
 | dat_item_helpers.c:198 `setNamedDatItemDetailLevel` | `item->unk6` | 8 | `UnkDespawnEvent` (0x20): 0x00 s32, 0x18; 0x04-0x17 unset. **No callers** in src/ or data |
 | npc_at_at.c:580 | each NPC on the troop list `gNpcCategoryHeadGroundTroops` (troops only) | 9 | `UnkSlotEvent9`: 0x18 only |
@@ -345,7 +345,7 @@ guided handler, 8 and 9 the spray emitter, everything else the audio cue. So the
 |---|---|---|---|
 | guided_effect_npcs.c:350 | 0xA → guided | 0 | `TrailCueCmd`: target@2, s32 0@4 (read as f32 0.0), 15/10/7.5 at 8/0xC/0x10, flag 1@0x14 |
 | guided_effect_npcs.c:353 | same | 5 | id only |
-| textured_effect_npcs.c:365 / :368 | 0xB → guided | 0, then 4 | `SlotChainEvent`: 0x00-0x14; then value@0x18 |
+| world_devastator.c:365 / :368 | 0xB → guided | 0, then 4 | `SlotChainEvent`: 0x00-0x14; then value@0x18 |
 | hud_targeting.c:1148 | 0xA / 0xD → guided | 0 | `HudCueArgs`: all fields 0x00-0x14 |
 | hud_targeting.c:1193 | 0xE → guided type 0xE | 0 | id only (receiver reads only the id) |
 | npc_actor_helpers.c:1644 | any | 2 | `UnkCueMsg`: id, value@0x18, flag@0x1C |
@@ -389,7 +389,7 @@ See D2-3 and D2-4.
 ### Kind 12 (0xC): reset / respawn, no payload
 
 **Contract.** `arg` is NULL at all 4 sites: debris_npcs.c:1532 (`sendSlotActionTwelve`), hud_and_pause_menu.c:1719
-(HUD slot), mission_flow.c:872 (player slot), npc_mounted_animation.c:346 (anchor `8013959C`, mounted-animation NPCs).
+(HUD slot), mission_flow.c:872 (player slot), music_zones.c:346 (anchor `8013959C`, mounted-animation NPCs).
 No receiver reads `arg`: `musicZoneNpcHandler` (falls into case 2, which is empty), `handleHUD`,
 `trailNpcHandler`, the nine `player*Update` and `playerAtStUpdate`.
 `playerSnowSpeederUpdate` handles 12 the same way. No finding.
@@ -398,7 +398,7 @@ No receiver reads `arg`: `musicZoneNpcHandler` (falls into case 2, which is empt
 
 **Contract.** `arg` is the sender's own message-4 draw argument: a pointer whose first word is the render context,
 whose first word is a list head. Or `arg` is NULL, which only refreshes the transform. Senders:
-explosion_effects.c:2555, textured_effect_npcs.c:1846 and npc_at_st.c:1684 (each inside its own case 4, passing
+explosion_effects.c:2555, world_devastator.c:1846 and npc_at_st.c:1684 (each inside its own case 4, passing
 `arg2`), and heavy_mech_effects.c:137 (self, NULL). Every target id comes from `spawnHeavyMechSubEffect`.
 The only receiver, `heavyMechSubEffectNpcHandler`, NULL-checks `arg` (`beqz s5` at 0x80079914) before
 `lw 0(s5)` at 0x80079954. No finding.
@@ -578,7 +578,7 @@ None. Every handler is a direct symbol.
 ## Spawn messages, part 2: explosion, cue, effect and debris files
 
 Scope: every `spawnNpcOfType` call in `src/main/explosion_effects.c` (12), `npc_cues_emitters.c` (11),
-`textured_effect_npcs.c` (9), `debris_npcs.c` (7), `random_effect_npcs.c` (5), `npc_spawn_groups.c` (3): 47 sites.
+`world_devastator.c` (9), `debris_npcs.c` (7), `random_effect_npcs.c` (5), `npc_spawn_groups.c` (3): 47 sites.
 `spawnParticleEmitter` (npc_spawn_groups.c:782) passes its argument through, so its 9 senders inside
 these files were audited as well (and the 8 outside them were skimmed, see the last section).
 U1 and U2 (ISSUES.md section 8) are not repeated.
@@ -591,9 +591,9 @@ Background fact used below: `computeAttachPointTransform` (mesh_objects.c:926) w
 
 | ID | Status | Sender (file) | Handler | Offset / width read | What the sender does there | Reach | Evidence |
 |---|---|---|---|---|---|---|---|
-| P8-S2-1 | Confirmed (c), no effect found | `spawnWorldDevastatorTurrets` (textured_effect_npcs.c:602) | `npcShieldGeneratorUpdate` msg 1 passes the message `sh` on as `createAndInitObject(..., initShieldGeneratorActor, sp)`; `createAndInitObject` treats it as `UnkObjectSpawnData` | `sh+0x14` and `sh+0x10`, s32, stored as `obj->unk19C` / `obj->unk1A0`, which are `s32 *` counters (`(*unk19C)--`, `(*unk1A0)++` in `initActorRenderDescriptorIfUninit`) | Those bytes are `sh.unk00[0x10..0x17]` = floats `out[4]`, `out[5]` (the "shld" attach point's second vector) written by `computeAttachPointTransform`. Float bits become "pointers". Non-NULL spawn also sets `obj->unk1A7 = 1` | Every shield generator spawned by a dat emitter. Not dereferenced: a scan of the whole ELF for `lw ...,412(`/`416(` finds only `initActorRenderDescriptorIfUninit` reading object +0x19C/+0x1A0 (0x800f1f50, 0x800f1f68, 0x800f1f80), and it is only ever called with each NPC's own `ctx->obj`, never the shield generator's `s->unk34`. Same in the original | `createAndInitObject` 0x800ec5f8 `lw v0,20(s3)`, 0x800ec600 `lw v0,16(s3)`; sender passes `s1`=msg as 5th arg at 0x800814b4 |
+| P8-S2-1 | Confirmed (c), no effect found | `spawnWorldDevastatorTurrets` (world_devastator.c:602) | `npcShieldGeneratorUpdate` msg 1 passes the message `sh` on as `createAndInitObject(..., initShieldGeneratorActor, sp)`; `createAndInitObject` treats it as `UnkObjectSpawnData` | `sh+0x14` and `sh+0x10`, s32, stored as `obj->unk19C` / `obj->unk1A0`, which are `s32 *` counters (`(*unk19C)--`, `(*unk1A0)++` in `initActorRenderDescriptorIfUninit`) | Those bytes are `sh.unk00[0x10..0x17]` = floats `out[4]`, `out[5]` (the "shld" attach point's second vector) written by `computeAttachPointTransform`. Float bits become "pointers". Non-NULL spawn also sets `obj->unk1A7 = 1` | Every shield generator spawned by a dat emitter. Not dereferenced: a scan of the whole ELF for `lw ...,412(`/`416(` finds only `initActorRenderDescriptorIfUninit` reading object +0x19C/+0x1A0 (0x800f1f50, 0x800f1f68, 0x800f1f80), and it is only ever called with each NPC's own `ctx->obj`, never the shield generator's `s->unk34`. Same in the original | `createAndInitObject` 0x800ec5f8 `lw v0,20(s3)`, 0x800ec600 `lw v0,16(s3)`; sender passes `s1`=msg as 5th arg at 0x800814b4 |
 | P8-S2-2 | Confirmed (a), copied then overwritten: safe | four senders, see rows a-d | | | Row 3 (frame +0x24..0x2F) is never written, because `computeAttachPointTransform` fills only 0x24 bytes | Normal path for all four | see rows |
-| P8-S2-2a | Confirmed, safe | `spawnWorldDevastatorTurrets` (textured_effect_npcs.c:568-588) | `worldDevastatorTurretNpcHandler` msg 1 | copies spawn+0x04..+0x33 (0x30) into `obj` pos/fwd/up/vel; spawn+0x28..0x33 (`av.unk04[0x24..0x2F]`) unset | lookup writes av+0x04..0x27 only | `obj->vel` is zeroed right after the copy | copy loop 0x800801a8-0x800801cc; zero stores 0x800801dc-0x800801e4 |
+| P8-S2-2a | Confirmed, safe | `spawnWorldDevastatorTurrets` (world_devastator.c:568-588) | `worldDevastatorTurretNpcHandler` msg 1 | copies spawn+0x04..+0x33 (0x30) into `obj` pos/fwd/up/vel; spawn+0x28..0x33 (`av.unk04[0x24..0x2F]`) unset | lookup writes av+0x04..0x27 only | `obj->vel` is zeroed right after the copy | copy loop 0x800801a8-0x800801cc; zero stores 0x800801dc-0x800801e4 |
 | P8-S2-2b | Confirmed, safe | `spawnWorldDevastatorTurrets` (:602) | `npcShieldGeneratorUpdate` msg 1 | copies sh+0x00..0x2F into `s->tex`; sh+0x24..0x2F unset | lookup "shld" writes sh+0..0x23 | `s->tex.unk24` zeroed after the copy | copy 0x800813dc-0x800813f8 loop; zero 0x80081410-0x80081418 |
 | P8-S2-2c | Confirmed, safe | `spawnWorldDevastatorVortices` (:702, :706) | `npcVortexUpdate` msg 1 | copies v+0x00..0x2F into `s->tex`; v+0x24..0x2F unset | lookup "0N" writes v+0..0x23 | `s->tex.unk24` zeroed after the copy | copy 0x80081b68 loop; zero 0x80081b9c-0x80081ba4 |
 | P8-S2-2d | Confirmed, safe | `spawnWorldDevastatorVortices` (:726), `h.tex = v.tex` | `attachedShieldNpcHandler` msg 1 (still `INCLUDE_ASM`) | copies h+0x00..0x2F into `d->frame` (d+0x08..0x37); row 3 = d+0x2C..0x37 gets the unset h+0x24..0x2F | never set (copied from unset `v.tex.unk24`) | Msg 1 does not read row 3 (only rows 0-2 go through `transformVec3ByMat34`). The sender sends message 3 immediately after the spawn (line 728), whose `*(HaV3 *)d->frame[3] = ctx[3]` overwrites it before anything else runs. `npc->frame = d->frame` exposes the row in between, but nothing runs in between | copy loop 0x8007bc94-0x8007bcb8; msg 3 store 0x8007bec4-0x8007becc |
@@ -601,7 +601,7 @@ Background fact used below: `computeAttachPointTransform` (mesh_objects.c:926) w
 | P8-S2-4 | Confirmed (d), guarded: safe | `spawnAttachPointTrailNpc` (debris_npcs.c:1520) | `trailNpcHandler` | Not a message byte: `data->offset` (heap, data+0x28) is copied from `*tmpl.unk10` only if `unk10 != NULL`, and this sender always passes NULL, so it stays as `rs_malloc` left it. msg 4 reads it | `tmpl.unk08` (copied to data+0xC) comes from `computeNamedAttachPointTransform(..., name, idx, &tmpl.unk08, ...)` | Read only when data+0xC < 0. With a non-NULL name, a successful lookup stores `count >= 0`; msg 4 calls it with name NULL, which does not write it. All 28 entries of the six non-empty `CraftAnimList` tables (`gXwingCraftAnimList`, `...986C`, `...98DC`, `...996C`, `...9A40`, `...9AAC`; two lists are empty) have non-NULL name pointers (dumped from the ELF), so the unset `offset` is never used. If a name were NULL, `computeNamedAttachPointTransform` would read the unset `tmpl.unk08` as a skip count and leave it unset: not reachable with the shipped tables | conditional copy 0x8007024c-0x8007026c; guard `lw v0,12(s1)` / `bltz` 0x80070550-0x80070554; read `addiu a1,s1,40` 0x800705f0 |
 | P8-S2-5 | Confirmed (c), value unchanged | `spawnWaterSprayNpc`, `spawnWaterSprayDebrisAndBurst`, `spawnWaterSprayInline`, `spawnColoredWaterSprayInline` (explosion_effects.c) | `npcWaterSprayUpdate` | type read as u8 at +0x1F | written as s16/u16 at +0x1E with values 0..3 (big-endian low byte = value) | normal path | `lbu v0,31(s0)` 0x80072fe8 |
 | P8-S2-5b | Confirmed (c), value unchanged | `dispatchCueByCategory` (npc_cues_emitters.c:1066/1069) | `sprayEffectEmitterNpcHandler` | kind read as u8 at +0x17 | `tmpl.type` is s32 at +0x14, values 8/9 | normal path | `lbu v0,23(s1)` 0x8005dd28 |
-| P8-S2-6 | Possible | `spawnWorldDevastatorTurrets` ("shld", :601), `spawnWorldDevastatorVortices` ("01".."04", :696) | `npcShieldGeneratorUpdate`, `npcVortexUpdate`, `attachedShieldNpcHandler` | the whole frame (+0x00..0x23) | `computeAttachPointTransform`'s return value is ignored; if the name is missing from the model's attach-point list, `sh.unk00` / `v.tex` stay unset (first iteration) or keep the previous vortex's frame, and are sent as the NPC's position and axes. P8-S2-1's "pointers" would then be unset stack words | Depends on HOB asset data, not checked. (The `av` loop in the same function cannot miss: its names come from the same list via `readFirstAttachPoint`.) | C: textured_effect_npcs.c:601, :696 |
+| P8-S2-6 | Possible | `spawnWorldDevastatorTurrets` ("shld", :601), `spawnWorldDevastatorVortices` ("01".."04", :696) | `npcShieldGeneratorUpdate`, `npcVortexUpdate`, `attachedShieldNpcHandler` | the whole frame (+0x00..0x23) | `computeAttachPointTransform`'s return value is ignored; if the name is missing from the model's attach-point list, `sh.unk00` / `v.tex` stay unset (first iteration) or keep the previous vortex's frame, and are sent as the NPC's position and axes. P8-S2-1's "pointers" would then be unset stack words | Depends on HOB asset data, not checked. (The `av` loop in the same function cannot miss: its names come from the same list via `readFirstAttachPoint`.) | C: world_devastator.c:601, :696 |
 
 Handlers that write into the sender's stack message (no reader afterwards, recorded for completeness):
 `terrainPointLightNpcHandler` msg 1 does `arg->flags |= 3`; `npcDebris1Update` negates `arg->unk10`;
@@ -632,10 +632,10 @@ Offsets are message offsets. "all set" means every byte the handler's message-1 
 | npc_cues_emitters.c:1072, :1076, :1079, :1087 | `dispatchCueByCategory` (12; 4/5; 1; default) | `weaponCueNpcHandler` | `CueSpawnTmpl` | Reads +0x14, +0x18, +0x0C (0x30 frame), +0x10, scale, +0x1C, +0x1A: all set on every path (case 12 goes to `common`) |
 | npc_cues_emitters.c:1216 | `spawnTerrainPointLight` | `terrainPointLightNpcHandler` | `UnkByteDebrisTemplate` | flags 0x300: all read fields set |
 | npc_cues_emitters.c:1231 | `spawnTerrainPointLightColored` | `terrainPointLightNpcHandler` | `UnkByteDebrisTemplate` | As above |
-| textured_effect_npcs.c:568-588 (5) | `spawnWorldDevastatorTurrets` | `worldDevastatorTurretNpcHandler` | `AVEmitterSpawn_7CEA0` | Reads +0x00, +0x04..+0x33 (see P8-S2-2a), +0x34, +0x38, +0x3A (0..4): set |
-| textured_effect_npcs.c:602 | `spawnWorldDevastatorTurrets` | `npcShieldGeneratorUpdate` (+ `createAndInitObject`, `initShieldGeneratorActor`) | `ShieldSpawn_7CEA0` (0x48) | +0x30 f32, +0x44 u16 set; `setNpcHealth` reads `sh+0x34` as `s32[gMissionDifficulty]`, the 0x10 bytes copied from `unkBC` (in range for an index of 0..3); see P8-S2-1, -2b |
-| textured_effect_npcs.c:702, :706 | `spawnWorldDevastatorVortices` | `npcVortexUpdate` | `VortexSpawn_7CEA0` | scale, parent, idx set; `src` is U2 (section 8); row 3 is P8-S2-2c. Its nested `spawnWaterSprayNpc` passes a fully set `spray[3]` |
-| textured_effect_npcs.c:726 | `spawnWorldDevastatorVortices` | `attachedShieldNpcHandler` (shield_ripple_npcs.c) | `HeavyEmitterSpawn_7CEA0` | scale (+0x30), ctx (+0x3C), name (+0x40) set; row 3 is P8-S2-2d |
+| world_devastator.c:568-588 (5) | `spawnWorldDevastatorTurrets` | `worldDevastatorTurretNpcHandler` | `AVEmitterSpawn_7CEA0` | Reads +0x00, +0x04..+0x33 (see P8-S2-2a), +0x34, +0x38, +0x3A (0..4): set |
+| world_devastator.c:602 | `spawnWorldDevastatorTurrets` | `npcShieldGeneratorUpdate` (+ `createAndInitObject`, `initShieldGeneratorActor`) | `ShieldSpawn_7CEA0` (0x48) | +0x30 f32, +0x44 u16 set; `setNpcHealth` reads `sh+0x34` as `s32[gMissionDifficulty]`, the 0x10 bytes copied from `unkBC` (in range for an index of 0..3); see P8-S2-1, -2b |
+| world_devastator.c:702, :706 | `spawnWorldDevastatorVortices` | `npcVortexUpdate` | `VortexSpawn_7CEA0` | scale, parent, idx set; `src` is U2 (section 8); row 3 is P8-S2-2c. Its nested `spawnWaterSprayNpc` passes a fully set `spray[3]` |
+| world_devastator.c:726 | `spawnWorldDevastatorVortices` | `attachedShieldNpcHandler` (shield_ripple_npcs.c) | `HeavyEmitterSpawn_7CEA0` | scale (+0x30), ctx (+0x3C), name (+0x40) set; row 3 is P8-S2-2d |
 | debris_npcs.c:1333 | `spawnDebris1Npc` | `npcDebris1Update` | `UnkDebris1Template` | Reads +0x00, +0x04 (pointers), +0x08, +0x0C, +0x10: set. Its nested `spawnDebrisSmokeEmitter` passes `self->frame` = state (non-NULL), so `initEmitterTemplate` takes the `tf` path |
 | debris_npcs.c:1388 | `spawnOrientedEffectIfBudgetOk` | `shockwaveNpcHandler` | `UnkOrientedNpcTemplate` | +0x00 frame (pos, side, up, scale: all 0x30 set), +0x04 colour (NULL-checked), +0x08 flags, +0x0C..+0x14 set |
 | debris_npcs.c:1420 | `spawnOrientedEffectIfBudgetOkAlt` | `shockwaveNpcHandler` | same | All set |
@@ -650,7 +650,7 @@ Offsets are message offsets. "all set" means every byte the handler's message-1 
 | random_effect_npcs.c:437 | `spawnSmokePuff` | `smokePuffNpcHandler` | `UnkMinimalRandomTemplate` | Reads +0x00, +0x04, +0x08 (colour, not NULL-checked; every caller passes a table): set |
 | npc_spawn_groups.c:341 | `spawnEmitterParticle` (burst msg 4) | `*(npc_update *)(d+0x60)`: only ever `vacuumDebrisParticleHandler` (the one 0x40 sender) | `s32 sp50[4]` = {burst, particle, 0, 0} | Handler msg 1 reads burst +0x04..+0x0C, +0x70, +0x72 and particle +0x04..+0x0C, +0x1C: all set before the call (particle +0x1C at :334) |
 | npc_spawn_groups.c:701 | `spawnRandomBurstNpc` | `particleEmitterNpcHandler` | `NpcCtxInit` (0x80) | h7C = 3, b6C = 6: +0x60 / +0x6E not read (P8-S2-3); all other read fields set by `initCtxInl` and the sender |
-| npc_spawn_groups.c:782 | `spawnParticleEmitter`, senders in scope | `particleEmitterNpcHandler` | 0x80 burst template | explosion_effects.c:496 (h7C 3, b6C 2), :550 (3, 1), :604 (0x1B, 0x14, +0x6E set), :681 (0xB, 1), :1785 (3, 1); debris_npcs.c:107 (`initEmitterTemplate` tf path; 0x19 with +0x6E, or 0x09); textured_effect_npcs.c:1090 (1, 1), :1452 (0x41, +0x60 set), :1493 (1, 1). Every other read field (+0x00..+0x5C, +0x64..+0x6D, +0x70..+0x7C) is set by each |
+| npc_spawn_groups.c:782 | `spawnParticleEmitter`, senders in scope | `particleEmitterNpcHandler` | 0x80 burst template | explosion_effects.c:496 (h7C 3, b6C 2), :550 (3, 1), :604 (0x1B, 0x14, +0x6E set), :681 (0xB, 1), :1785 (3, 1); debris_npcs.c:107 (`initEmitterTemplate` tf path; 0x19 with +0x6E, or 0x09); world_devastator.c:1090 (1, 1), :1452 (0x41, +0x60 set), :1493 (1, 1). Every other read field (+0x00..+0x5C, +0x64..+0x6D, +0x70..+0x7C) is set by each |
 
 ### Not resolved / out of scope
 
@@ -704,7 +704,7 @@ that changes a value was found at any of the 25 sites.
 | All nine craft handlers, second spawn (e.g. player_xwing.c:461) | `attachedMeshOverlayNpcHandler` (src/main/resource_tracking.c:326) | `&self->slot`, a u16 inside the live NPC struct | Handler msg 1 reads only `lhu 0(a2)` (0x800542D4), 2 bytes, matching the u16 field; it then works from its own copy. a1 = `addiu a1,s3,22` (e.g. 0x800B5618). |
 | `npcWingmanUpdate` msg 1 (npc_wingman.c:842-844) | `attached3DSoundEmitterNpcHandler` | `WmSpawn {u16 slot; s16 kind}` at sp+40 | Both halves written (0x800D9728 `sh 40(sp)`, 0x800D973C `sh 42(sp)`). `kind` is s16 in the sender and u16 in the handler; the value is `u8 + 9`, always positive, so the bits agree. Index range: see P8-S3-1. |
 | `choosePlayerCraftAssets` (mission_flow.c:792) | `playerCraftUpdateFunctions[vehicleId]` (table at 0x8010B3C4, 9 entries: X-wing, Y-wing, A-wing, V-wing, snowspeeder, Falcon, TIE interceptor, T-16, Naboo) | `f32 pos[8]` at sp+96; only `pos[0] = (f32)i` written (0x800FB910 `swc1 $f0,96(sp)`) | Every handler's msg 1 reads only the f32 at +0 (all nine disassemblies: `lwc1 0(s2)` three times and `lwc1 0(s5)` once, e.g. X-wing 0x800B54C8, 0x800B551C, 0x800B5558, 0x800B5578); `pos[1..7]` are never read. `vehicleId` comes from `crafts[]` = `gGameSettings.vehicleId`; bounding of that index is not a message issue. |
-| `choosePlayerCraftAssets` (mission_flow.c:797) | `cockpitModelNpcHandler` (hangar_display_npc.c:235) | same `pos`, `pos[0] = i` | Msg 1 reads only `lwc1 0(s0)` (0x800C6920); `s0` is reloaded with a constant at 0x800C6924, so no further arg read. |
+| `choosePlayerCraftAssets` (mission_flow.c:797) | `cockpitModelNpcHandler` (cockpit_model.c:235) | same `pos`, `pos[0] = i` | Msg 1 reads only `lwc1 0(s0)` (0x800C6920); `s0` is reloaded with a constant at 0x800C6924, so no further arg read. |
 | `choosePlayerCraftAssets` level 0x14 path (mission_flow.c:772) | `playerAtStUpdate` (npc_at_st.c:1480) | `pos`, `pos[0] = 0.0f` (0x800FB798 `sw zero,96(sp)`) | Msg 1 body (0x800D2294..0x800D25F4) never reads the saved arg register `s5`; first use is 0x800D2628, in another case. Flag 2 gives `self->unk04` a 0x100 pool block, which msg 1 uses as `pl`. |
 | `choosePlayerCraftAssets` level 0x14 path (mission_flow.c:775) | `cockpitModelNpcHandler` | `pos`, `pos[0] = 0.0f` | As above: reads only the f32 at +0, which is set. |
 | `initMission` (mission_flow.c:209) | `terrainRenderNpcHandler` (src/main/terrain_grid_raster.c:1074) | NULL | Msg 1 does not read the arg: `s1 = a2` at 0x80044774 is overwritten (0x8004478C) before any use in the msg-1 path; the arg is used only in message 4. |

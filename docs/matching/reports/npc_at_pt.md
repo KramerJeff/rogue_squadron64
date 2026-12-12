@@ -91,7 +91,7 @@ Timings (wall clock): briefs, sibling reports and the .s about 25 minutes; whole
   tryGroundTroopFire in npc_ground_troops. Its two 0x30 locals form one freed chunk at 0x28. The destruction
   locals (at, dir, center, colour at 0x28/0x38/0x48/0x58) are carved from it. They must be freed again for message 4's
   three vectors (also 0x28/0x38/0x48). That happens when the destruction block itself ends in `destroy...; return 1;`.
-  With the return after the block, message 4 got 0x60/0x70/0x88 and the frame grew by 16. This confirms the textured_effect_npcs
+  With the return after the block, message 4 got 0x60/0x70/0x88 and the frame grew by 16. This confirms the world_devastator
   observation that a block's slots are reused only when the block ends in a return.
 - **The colour initializer must stay in the handler.** As a static inline defined before the handler, the inline's
   `u8 col[4] = {...}` is emitted to .rodata where the inline is defined, ahead of `"-"`; in the target it follows the
@@ -133,7 +133,7 @@ earlier pseudo canonical because `tmpl` is used only inside the current CSE bloc
 (about 2200 iterations, base 210, stopped early) found nothing better.
 
 ### For the NPC handler family
-- Same skeleton as npc_debris_field/npc_ground_troops/npc_water_craft/textured_effect_npcs. New here: a static inline's local array initializer is emitted to
+- Same skeleton as npc_debris_field/npc_ground_troops/npc_water_craft/world_devastator. New here: a static inline's local array initializer is emitted to
   .rodata where the inline is *defined*, so string/initializer order also tells which blocks were not inlines.
 - A `goto` into a then-block is the source form for "test A, fall into X, test B after X and jump back into X" when the
   duplicated-code cross-jump form leaves CSE differences in the first copy.
@@ -157,7 +157,7 @@ words). What the target needs, and why every source form tried fails:
   the copy must precede the addu after sched1. With the addu before the copy in the source, sched1 keeps it there
   (the copy sets a call-crossing pseudo, so it cannot become ready before the call is scheduled); with the copy
   first in the source, cse rewrites the addu to use C.
-- Identical-arm if/else (the textured_effect_npcs trick): makes cse/flow keep the copy, but C then spans blocks and becomes a
+- Identical-arm if/else (the world_devastator trick): makes cse/flow keep the copy, but C then spans blocks and becomes a
   global (ctx gets s0, 22 words differ). With the copy after the join instead (arms hold `e = row->unkB4[4]` and the
   `obj` load), C is local and ctx is in s1, but L is global and takes s0 by preference (9 words differ). Arms that
   cse sees differently (one arm reached by follow-jumps, the other starting at a label) are not cross-jumped;

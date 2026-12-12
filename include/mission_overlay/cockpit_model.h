@@ -1,5 +1,5 @@
-#ifndef MISSION_HANGAR_DISPLAY_NPC_H
-#define MISSION_HANGAR_DISPLAY_NPC_H
+#ifndef MISSION_COCKPIT_MODEL_H
+#define MISSION_COCKPIT_MODEL_H
 
 #include "PR/ultratypes.h"
 

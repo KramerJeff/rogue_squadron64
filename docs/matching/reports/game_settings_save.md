@@ -17,7 +17,7 @@ the file's own settings (gcc 2.8.1 `-O2`). Only `fake_func_8006F4AC` is still `I
   `(struct GameSettings *)(D_main_bss_80130B47 - 7)`. Using `gGameSettings` directly gives the same instructions,
   but `check_func.py` reports the relocation name as a difference.
 - The same name-only difference needed `D_main_bss_8013A5D4` (`gSaveDataBody.accounts`), `D_main_bss_8013A669`
-  (`gSaveDataBody.unkA3[6]`), `gGameSettingsFlags0` (`gGameSettings.unlockAndSettingsFlags[0]`) and
+  (`gSaveDataBody.unlockBits[6]`), `gGameSettingsFlags0` (`gGameSettings.unlockAndSettingsFlags[0]`) and
   `gMissionStateActiveUnlockFlags` (`gMissionState.activeUnlockFlags`).
 - `applyAccountUnlocksToSettings`: their `u32` counter truncated with `(u8)` at each use, and a `u8 idx` copy in the
   second loop.

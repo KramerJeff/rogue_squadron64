@@ -30,7 +30,7 @@
 #include "mission_overlay/scripted_actor_effects.h"
 #include "main/random_effect_npcs.h"
 #include "main/bss_80130B10.h"
-#include "mission_overlay/player_hud_tracking.h"
+#include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/object_context_pool.h"
 #include "main/dat_file_loading.h"
 #include "mission_overlay/dat_event_triggers.h"

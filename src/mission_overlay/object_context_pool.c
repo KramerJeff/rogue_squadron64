@@ -8,7 +8,7 @@
 #include "main/npc_slots.h"
 #include "mission_overlay/npc_ground_transport.h"
 #include "mission_overlay/npc_at_pt.h"
-#include "main/textured_effect_npcs.h"
+#include "main/world_devastator.h"
 
 #include "mission_overlay/object_context_pool.h"
 #include "mission_overlay/npc_actor_helpers.h"

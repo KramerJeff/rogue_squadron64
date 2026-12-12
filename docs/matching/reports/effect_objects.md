@@ -166,7 +166,7 @@ Three of the five assigned functions match, one is down to a relocation name, on
   - New local declarations: `craftCockpitLookLimits` moved above it (with a comment on the a/b/c limits),
     `gDebugFreeCameraActive`, a second `extern u8 gMissionPaused`, and local prototypes `u8
     getHudSecondaryWeaponCount(void)`, `u8 isBombSightActive(void)`, `f32 getCockpitDisplayTimer(void)` (they
-    agree with `include/mission_overlay/hud_targeting.h` and `hangar_display_npc.h`).
+    agree with `include/mission_overlay/hud_targeting.h` and `cockpit_model.h`).
 
 ### Drafts
 

@@ -615,7 +615,7 @@ s32 npcShieldUpdate(struct NpcContext *npc, u16 msg, void *arg) {
     return 1;
 }
 
-/* The spawn block of attachedShieldNpcHandler (HeavyEmitterSpawn_7CEA0 in main/textured_effect_npcs). */
+/* The spawn block of attachedShieldNpcHandler (HeavyEmitterSpawn_7CEA0 in main/world_devastator). */
 typedef struct {
     HaFrame frame;    /* 0x00 */
     f32 scale[3];     /* 0x30 */

@@ -292,7 +292,7 @@ notes below the tables.
 | Assets | `asset_dma_manifest`, `dat_file_loading`, `asset_subchunk_loading`, `text_files`, `mesh_objects`, `resource_tracking`, `texture_loader` | Finding entries in the data blob manifest, loading and relocating assets, DAT level files, HMT textures and HOB models, text files, images, the texture lookup tables |
 | Rendering | `display_list_builder` (gcc 2.7.2 `-O3`), `192E0` (asm), `math_vec_trig`, `matrix_frame_math`, `vec3_matrix_utils` | Scene graph nodes, mesh and material display lists, scene lights, the vertex cache, matrix and vector math, fast sin/atan approximations |
 | Terrain and grid | `terrain_grid_raster`, `grid_layer`, `grid_cell_cache`, `grid_cell_mesh` | The HMP height-map tile grid: streaming grid cells by distance, LOD, triangle scan conversion |
-| NPCs and objects | `npc_slots`, `npc_spawn_groups`, `sky_and_walker_effects`, `lookup_tables_asset_load`, `craft_npc_spawning`, `textured_effect_npcs`, `heavy_mech_effects`, `debris_npcs` | NPC slot allocation and dispatch, particle pools, lookup tables of display objects, craft records, specific NPC behaviours (vortex, shield generator, water spray) |
+| NPCs and objects | `npc_slots`, `npc_spawn_groups`, `sky`, `lookup_tables_asset_load`, `craft_npc_spawning`, `world_devastator`, `heavy_mech_effects`, `debris_npcs` | NPC slot allocation and dispatch, particle pools, lookup tables of display objects, craft records, specific NPC behaviours (vortex, shield generator, water spray) |
 | Players and crafts | `effect_objects`, `player_struct_init`, `font_and_player_anim`, `level_config`, `craft_npc_spawning` | Player and vehicle state, character and craft animation channels, fonts and texture sets |
 | Animation | `animation_phase_pools`, `model_animation`, `model_projection_helpers` | Animation phase pools, texture animation, model animation slots, easing helpers |
 | Input | `controller_si_polling`, `controller_input`, `cheat_codes_crc` | Controller polling, the Rumble Pak, button state, cheat code entry (CRC32 based) |
@@ -304,24 +304,19 @@ notes below the tables.
 ### `mission_overlay`: in-level gameplay
 
 Flight physics (`player_craft_physics` and one file per player craft, `player_xwing` to `player_naboo_starfighter`), weapons and secondary weapons, targeting and turning (`npc_actor_helpers`), the HUD and
-radar (`hud_and_pause_menu`, `radar_display`, `hud_targeting`), controller input and demo playback (`player_hud_tracking`), the NPC types (`npc_*`), in-level music cues and music zones (`song_slots_cues`, `npc_mounted_animation`),
+radar (`hud_and_pause_menu`, `radar_display`, `hud_targeting`), controller input and demo playback (`input_and_demo_playback`), the NPC types (`npc_*`), in-level music cues and music zones (`song_slots_cues`, `music_zones`),
 mission flow and cleanup (`mission_flow`: a mode plus event-request bits), and mission objectives. Each level has its own objective script in
 `level_objective_handling/lv_*.c` (`lv_0` Mos Eisley to `lv_k` the AT-ST level; functions `lvN_*`, globals `gLv<N>*`), reached through the
 per-level `LevelObjectiveScript` table (see [`docs/mission_objectives`](docs/mission_objectives/mission_objectives.md), which lists the
 level of each file and how to read a script).
 
-Files whose name is older than what they turned out to be: `cinematic_camera` is the snowspeeder tow cable,
-`unidentified_0E4C70` the static-structure NPC, `hangar_display_npc` the cockpit model, `npc_mounted_animation` the
-music zones, and in `main`, `textured_effect_npcs` is the World Devastator and its turrets and `sky_and_walker_effects`
-the sky.
-
 ### `menu_overlay`: the front end
 
-The hangar and craft select (`hangar_scene`), the bridge level select (`craft_select_menus`), the menu screens
+The hangar and craft select (`hangar_scene`), the bridge level select (`bridge_level_select`), the menu screens
 (`menu_screens`: main menu, settings, save slots and the letter wheel, the concert hall, credits, mission results), the
 per-screen boot configs, unlocks and the level chooser (`menu_init_and_unlocks`), medals and rank (`medals_and_rank`),
 the backdrop JPEG decode worker, screen fade and drop shadows (`format_text_elements`), the JFIF image decoder
-(`jfif_handling`, with IJG names), and the mission intro crawl (`model_viewer`). [`docs/menus`](docs/menus/menus.md)
+(`jfif_handling`, with IJG names), and the mission intro crawl (`intro_crawl`). [`docs/menus`](docs/menus/menus.md)
 describes them.
 
 ### `cinematic_overlay`: cutscenes
@@ -458,6 +453,7 @@ functions involved.
 | [`menus`](docs/menus/menus.md) | Menu screens and their structs |
 | [`mission_objectives`](docs/mission_objectives/mission_objectives.md) | Objective handles and the per-level objective tables |
 | [`controller_stuff`](docs/controller_stuff/controller_stuff.md) | Controller settings |
+| [`hand_written_asm`](docs/hand_written_asm/hand_written_asm.md) | The seven hand-written assembly blocks in `main` |
 | [`save_data`](docs/save_data/save_data.md) | Save data and medal info |
 | [`cheat_codes`](docs/cheat_codes/cheat_codes.md) | Cheat codes, their CRC32 check, and the Naboo Starfighter unlock |
 | [`subtitles`](docs/subtitles/subtitles.md) | Voice subtitles |
