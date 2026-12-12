@@ -443,8 +443,8 @@ def compare_data_section(ref, cand, sec, src=None):
     else:
         rb, rr, _ = section_view(ref["elf"], sec)
     cb, cr, _ = section_view(cand["elf"], sec)
-    if ref.get("aliases"):
-        rr = {k: apply_aliases(v, ref["aliases"]) for k, v in rr.items()}
+    if ref.get("pieces"):
+        rr = {k: apply_aliases(v, ref["pieces"]) for k, v in rr.items()}
     if src:
         own = own_definitions(ref)
         rr = {k: resolve_own_externs(v, own) for k, v in rr.items()}
@@ -540,19 +540,39 @@ def reference_aliases(ref, cand, src):
     return out
 
 
-def apply_aliases(t, aliases):
-    if t and t[1] == "ext" and t[2] in aliases:
-        g, delta = aliases[t[2]]
-        return (t[0], "ext", g, delta + t[3])
+def piece_targets(ref, cand, src):
+    """{name: (candidate globals of its section, offset)} for every global an absorbed piece defines."""
+    out = {}
+    if not src:
+        return out
+    e = cand["elf"]
+    for sec in (".data", ".bss"):
+        idx = e.by_name.get(sec)
+        if idx is None or not e.size(sec):
+            continue
+        own = e.globals_in(idx)
+        for name, off in expected_section(ref, src, sec)[2].items():
+            out[name] = (own, off)
+    return out
+
+
+def apply_aliases(t, pieces):
+    if t and t[1] == "ext" and t[2] in pieces:
+        own, off = pieces[t[2]]
+        where = off + t[3]
+        for g, value, end in own:
+            if value <= where < end:
+                return (t[0], "ext", g, where - value)
     return t
 
 
 def resolve_reference_aliases(ref, cand, src):
-    aliases = reference_aliases(ref, cand, src)
-    ref["aliases"] = aliases
-    if aliases:
+    ref["aliases"] = reference_aliases(ref, cand, src)
+    pieces = piece_targets(ref, cand, src)
+    ref["pieces"] = pieces
+    if pieces:
         masked, targets = ref["text"]
-        ref["text"] = (masked, [apply_aliases(t, aliases) for t in targets])
+        ref["text"] = (masked, [apply_aliases(t, pieces) for t in targets])
 
 
 def check(src, obj, names, show_all_diffs, quiet=False):

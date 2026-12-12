@@ -138,6 +138,29 @@ class DataCheckTest(unittest.TestCase):
                                     "\t.bss\n\t.globl gFoo\ngFoo:\n\t.space 8\n\t.size gFoo, 8\n\t.space 0x18\n")
         self.assertGreater(self.score(ref, cand), 0)
 
+    CAND_PIECE = "\t.bss\n\t.globl gFoo\ngFoo:\n\t.space 0x10\n\t.size gFoo, 0x10\n\t.globl gTail\ngTail:\n\t.space 0x10\n"
+
+    def test_ref_label_with_negative_addend_resolves(self):
+        load = "\t.text\n\tlui $2, %hi(gTail-12)\n\tlw $2, %lo(gTail-12)($2)\n"
+        self.assemble("build/ref/src/main/f.o", load)
+        self.assemble("build/ref/asm/data/main/f.bss.o", self.PIECE)
+        self.write_owners("asm/data/main/f.bss.o 0x0 0x20 " + SRC + "\n")
+        ref = cf.load(os.path.join(self.ref_dir, "src/main/f.o"), with_dis=False)
+        cand = cf.load(self.assemble("cand/f.o", load + self.CAND_PIECE), with_dis=False)
+        cf.resolve_reference_aliases(ref, cand, SRC)
+        self.assertEqual(self.score(ref, cand), 0)
+
+    def test_ref_label_with_negative_addend_wrong_offset_differs(self):
+        load = "\t.text\n\tlui $2, %hi(gTail-12)\n\tlw $2, %lo(gTail-12)($2)\n"
+        other = "\t.text\n\tlui $2, %hi(gFoo+8)\n\tlw $2, %lo(gFoo+8)($2)\n"
+        self.assemble("build/ref/src/main/f.o", load)
+        self.assemble("build/ref/asm/data/main/f.bss.o", self.PIECE)
+        self.write_owners("asm/data/main/f.bss.o 0x0 0x20 " + SRC + "\n")
+        ref = cf.load(os.path.join(self.ref_dir, "src/main/f.o"), with_dis=False)
+        cand = cf.load(self.assemble("cand/f.o", other + self.CAND_PIECE), with_dis=False)
+        cf.resolve_reference_aliases(ref, cand, SRC)
+        self.assertGreater(self.score(ref, cand), 0)
+
     STR_REF = "\t.text\n\tnop\n\t.section .rodata\n\t.space 0x10\n\t.globl strA\nstrA:\n\t.asciz \"abc\"\n\t.space 0xC\n"
 
     def piece_pair(self, ref_c, piece, cand, kind="data"):
