@@ -6,13 +6,13 @@ what was done, and how, is in [`HISTORY.md`](HISTORY.md). How to match a functio
 [`matching/HANDOFF.md`](matching/HANDOFF.md), and the code-quality work list is
 [`code_audit/ISSUES.md`](code_audit/ISSUES.md).
 
-## Where it stands (2026-12-07)
+## Where it stands (2026-12-12)
 
-- **2 of the 2,216 functions in the C files are left in assembly** (171 instructions), both near-miss drafts
-  that dedicated passes could not close: `destroyCutsceneEntryEmitter` (`cutscene_player.c`, score 8) and
-  `mat3x3InverseInto` (`math_vec_trig.c`, 12). Their notes are in the per-file reports
-  under [`matching/reports/`](matching/reports/). `macHandleActive` (`musyx_synth.c`) matched on 2026-12-07 with an
-  owner-approved union-constructor trick (`HISTORY.md`, "macHandleActive").
+- **1 of the 2,216 functions in the C files is left in assembly**: `mat3x3InverseInto` (`math_vec_trig.c`, 133
+  instructions, draft at score 12). Its notes are in the per-file report under
+  [`matching/reports/`](matching/reports/). `macHandleActive` (`musyx_synth.c`, 2026-12-07) and
+  `destroyCutsceneEntryEmitter` (`cutscene_player.c`, 2026-12-12) matched with owner-approved tricks built on a
+  union-constructor clobber (`HISTORY.md`, "macHandleActive" and "destroyCutsceneEntryEmitter").
 - Every C file matches and the ROM hash matches. The README's progress table has the per-segment numbers.
 - Both code audits are done; [`code_audit/ISSUES.md`](code_audit/ISSUES.md) lists what is still open.
 
@@ -44,12 +44,14 @@ In rough order of value.
      function pointer because the original files disagreed (`load_hmt_and_hob`'s `0x8000` in `hangar_scene.c`, C20).
      Call sites that still pass a differently typed pointer without a cast warn under `-W`; that belongs with section 7.
    - Section 7 (portability to current compilers): the clang warnings.
-   - The 22 `TODO(revisit)` matching tricks (ISSUES section 11): the two kept with an owner decision and the
+   - The 23 `TODO(revisit)` matching tricks (ISSUES section 11): the two kept with an owner decision and the
      identical-arms branches.
-2. **The two drafts.** Each has been through a dedicated pass and the permuter; only a new idea is worth a
-   session. Notes in the reports and the last-four pass in `HISTORY.md`. Tried on 2026-12-07 without success: a
-   whole-file compiler and flag sweep (96 settings per file), 12 more shapes of `destroyCutsceneEntryEmitter`, and a
-   4,044-variant search over shared temporaries in `mat3x3InverseInto` (best 24 with the `neg.s` kept).
+2. **The last draft, `mat3x3InverseInto`.** Only a new idea is worth a session. Tried without success: a
+   whole-file compiler and flag sweep (96 settings), a 4,044-variant search over shared temporaries (best 24 with the
+   `neg.s` kept), and 512 clobber variants (gcc 2.7.2 gives a one-float union or struct an integer mode, so the
+   clobber lands on an integer copy and costs an `mfc1`). Untested: building the 13 matrix functions from
+   `mat3x3InverseInto` to `buildRotationMatrixZ` as their own file without `-ffast-math` (they all match that way,
+   but it needs unpadded placement in the linker script and an owner decision).
 3. **Phase 6, beyond functions.** Not needed for "every function in C", but needed for a finished project:
    - Names and documentation: see [the plan below](#naming-and-documentation-plan).
    - Data and bss in C instead of splat's assembly.

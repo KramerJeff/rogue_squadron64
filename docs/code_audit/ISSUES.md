@@ -488,6 +488,14 @@ gcc 2.7.2 expands that to a lone `(clobber (reg))`: no code, but jump2 does not 
 default block past it, and it counts as a second set of `word` for sched1. Score without it: 58. The constructor is
 a GNU extension (section 7).
 
+**Added 2026-12-12, accepted by the owner with `TODO(revisit)`:** `destroyCutsceneEntryEmitter`,
+`src/cinematic_overlay/cutscene_player.c`. Three tricks, all needed: (1) the `0xFFFF` constant is held in a
+one-member union `none` that is assigned a constructor twice at the end (two code-free clobbers: the constant is no
+longer a set-once `REG_EQUIV` register and has six refs, so it outranks the slot id; score 7 without); (2) the
+entries pointer is read into `base` and tested in an always-false `if (base == NULL) emitter = 0;`, which makes it a
+multi-block pseudo that local-alloc cannot tie to the address temporary (score 2 without); (3) `u32 i = entry;`
+puts the index's zero-extension before the pointer load (score 2 without).
+
 **Removed by the 2026-12-06 investigation:**
 
 - `sndFXPedal`, `sndFXReverb` (`musyx_synth.c`): the always-true `if (array)` with

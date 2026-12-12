@@ -1502,3 +1502,20 @@ jump".
 Also tried that day, without a match (details in the reports' and the roadmap's notes): a 96-setting compiler and
 flag sweep of the three files, 12 shapes of `destroyCutsceneEntryEmitter` (best 8, unchanged), and three batches of
 shared-temporary variants of `mat3x3InverseInto` (4,044 compiles; best 24 with the `neg.s` kept, against the draft's 12).
+
+## destroyCutsceneEntryEmitter (2026-12-12)
+
+`destroyCutsceneEntryEmitter` (`cinematic_overlay/cutscene_player`, 38 instructions) matches; the cinematic overlay
+is fully in C. One function is left in assembly: `mat3x3InverseInto`.
+
+The draft had been at score 8 since wave 20: the `0xFFFF` constant, a set-once register whose length local-alloc
+doubles, lost `s0` to the slot id. The union-constructor clobber from `macHandleActive` is a set and a reference that
+costs no code, so two of them on a union holding the constant lifted its priority past the slot id's. Two smaller
+differences then showed (the address temporary's register and one instruction's place) and fell to an always-false
+NULL check on the entries pointer and an index copy. The owner approved the three tricks together; they are marked
+`TODO(revisit)` and listed in `ISSUES.md` section 11, and the lessons are in `WORKER_BRIEF.md`, "Register
+allocation".
+
+The same clobber does not help `mat3x3InverseInto`: gcc 2.7.2 gives a one-float union or struct an integer mode, so
+the clobber lands on an integer copy of the product, costs an `mfc1`, and the negation is still folded (512 variants,
+best 27 at 132 instructions).
