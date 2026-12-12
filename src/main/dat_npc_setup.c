@@ -70,7 +70,7 @@ extern u8 gTrooperAssetsLoaded;       /* [0x3B], trooper */
 extern u8 gRebelPilotAssetsLoaded;       /* [0x3C], rebel pilot */
 extern u8 gCivilianAssetsLoaded;       /* [0x3D], civilian */
 extern u8 gBlackSoldierAssetsLoaded;       /* [0x50], black soldier */
-extern f32 gConstYardWalkerLightColor[3];
+f32 gConstYardWalkerLightColor[3] = { 0.4196078479f, 0.4509803951f, 0.4823529422f };
 
 void loadShieldPalette(void);
 int sprintf(char *, const char *, ...);

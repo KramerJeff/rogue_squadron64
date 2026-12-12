@@ -105,3 +105,7 @@ rom:0x65AAC reloc:MIPS_LO16 symbol:strRebStuff
 - No permuter run (nothing left for it to find).
 
 **Orchestrator (2026-11-30):** the 39 lines above were added to `reloc_addrs.txt`, the tree re-split and the ROM hash re-checked; the draft was then switched on unchanged with `INCLUDE_RODATA(D_main_8003B830)` deleted, and `load_dat_file_assets` (669) MATCHES. The file is all C apart from its padding line.
+
+## Data and bss
+
+Defined `gConstYardWalkerLightColor` (f32[3]). The trailing zero word `D_main_8009FC4C` is padding. OBJECT MATCH.
