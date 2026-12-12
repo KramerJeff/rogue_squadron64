@@ -1,4 +1,4 @@
-// The mission intro crawl (the file name is historical): runIntroCrawl, called from menu_init_and_unlocks.c
+// The mission intro crawl: runIntroCrawl, called from menu_init_and_unlocks.c
 // with the level's crawl id, shows the planet title, the "starwars" logo flying away and the crawl text
 // (built as one quad mesh per glyph by buildIntroCrawlTextMesh), then tilts up for the craft flyby along the
 // "route_%d" splines of frontend/starwars.dat, with the crawl song and 3D engine sounds. Skippable once seen
@@ -27,7 +27,7 @@
 #include "main/main_heap.h"
 #include "main/192E0.h"
 #include "main/text_files.h"
-#include "menu_overlay/model_viewer.h"
+#include "menu_overlay/intro_crawl.h"
 #include "menu_overlay/format_text_elements.h"
 
 
@@ -54,17 +54,17 @@ s8 *gPostIntroCrawlHobFiles[4][4] = {
 extern char *gPostIntroCrawlCraftObjectNames[4][4];
 extern char *gPostIntroCrawlHobFiles[4][4];
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", strVwing);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl", strVwing);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", strAwing);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl", strAwing);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", strXwing);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl", strXwing);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", strPlCraftsVwing);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl", strPlCraftsVwing);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", strPlCraftsAwing);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl", strPlCraftsAwing);
 
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/model_viewer", strPlCraftsXwing);
+INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl", strPlCraftsXwing);
 
 struct UnkModelViewerView {
     struct meshdef0_inner *scene; /* the mesh list drawn */

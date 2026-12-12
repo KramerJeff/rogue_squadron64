@@ -1,5 +1,5 @@
-#ifndef MENU_CRAFT_SELECT_MENUS_H
-#define MENU_CRAFT_SELECT_MENUS_H
+#ifndef MENU_BRIDGE_LEVEL_SELECT_H
+#define MENU_BRIDGE_LEVEL_SELECT_H
 
 #include "PR/ultratypes.h"
 

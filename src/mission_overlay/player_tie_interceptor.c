@@ -4,7 +4,7 @@
 // playerTieInterceptorUpdateWeapons (single, linked and quad blaster modes over four guns "a_b"/"c_d", secondary
 // weapon, lock-on). The 0x18-byte state is seen as TieState (flight) and TieFire (weapons).
 #include "common.h"
-#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
 #include "main/scene_slots.h"
@@ -22,10 +22,10 @@
 #include "mission_overlay/player_awing.h"
 #include "main/bss_80139020.h"
 #include "mission_overlay/player_craft_physics.h"
-#include "mission_overlay/player_hud_tracking.h"
+#include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/hud_targeting.h"
 #include "mission_overlay/craft_animation_slots.h"
-#include "mission_overlay/player_hud_tracking.h"
+#include "mission_overlay/input_and_demo_playback.h"
 #include "main/craft_npc_spawning.h"
 #include "main/math_vec_trig.h"
 #include "main/192E0.h"

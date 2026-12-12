@@ -1,5 +1,5 @@
-#ifndef MISSION_NPC_MOUNTED_ANIMATION_H
-#define MISSION_NPC_MOUNTED_ANIMATION_H
+#ifndef MISSION_MUSIC_ZONES_H
+#define MISSION_MUSIC_ZONES_H
 
 #include "PR/ultratypes.h"
 

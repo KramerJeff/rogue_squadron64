@@ -193,15 +193,4 @@ struct dat_file_header {
     struct data_hashmap_bucket **buckets; /* 0x44 */
 }; // size 0x48
 
-struct D_main_bss_801375D8_type {
-    struct dat_file_header dat_data; /* 0x00 */
-    f32  unk04; /* 0x04 */
-    f32  unk08; /* 0x08 */
-    f32  unk0C; /* 0x0C */
-    f32  unk10; /* 0x10 */
-    u32  unk14; /* 0x14 */
-    u32  unk18; /* 0x18 */
-    u16 *unk1C; /* 0x1C */
-}; // size 0x20
-
 #endif

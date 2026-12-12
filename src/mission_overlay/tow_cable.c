@@ -1,4 +1,4 @@
-// The snowspeeder tow cable (the file name is historical: it has no camera code). A ring of 60 TowCableSegment
+// The snowspeeder tow cable. A ring of 60 TowCableSegment
 // meshes ("gnrc_stuff/tow_cable", object "cable") is laid behind the speeder while the cable pays out, pulled
 // toward the AT-AT's four leg points once the laps are done, and dropped onto the terrain when released.
 // TowCableState is the state machine. Entry points, all called from player_snow_speeder.c: loadTowCableSegments,
@@ -11,7 +11,7 @@
 #include "main/math_vec_trig.h"
 #include "main/mesh_objects.h"
 #include "main/terrain_sampling.h"
-#include "mission_overlay/cinematic_camera.h"
+#include "mission_overlay/tow_cable.h"
 #include "main/bss_80130B10.h"
 #include "main/scene_slots.h"
 
@@ -29,9 +29,9 @@ void computeTowCableEnd(struct TowCableState *state) {
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cinematic_camera", strTowCablePath);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/tow_cable", strTowCablePath);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cinematic_camera", strTowCableObject);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/tow_cable", strTowCableObject);
 
 extern f32 gTowCableUpAxis[3];
 extern u8 D_main_bss_80138058[];
@@ -431,4 +431,4 @@ u8 isTowCableDetached(void) {
     return ((gTowCableState.state == 0) || (gTowCableState.state == 4));
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/cinematic_camera", fake_func_800AE3E4);
+INCLUDE_ASM("asm/nonmatchings/mission_overlay/tow_cable", fake_func_800AE3E4);

@@ -268,7 +268,7 @@ In the event that there are less the 4 objectives, 0's fill out the rest of the 
 `missionObjectiveSpeechIds` (`0x80109D80`) is the matching table of speech clips (value + `0x2C0`, `0xFF` for
 none) that the pause screen reads out for each objective.
 
-The controller layer the HUD and pause menu read is in `src/mission_overlay/player_hud_tracking.c` (despite its
+The controller layer the HUD and pause menu read is in `src/mission_overlay/input_and_demo_playback.c` (despite its
 name): `gStickNormalized`, `gButtonHoldTime`, `gControllerBindings` and the demo playback.
 
 ## Radar Stuff

@@ -16,7 +16,7 @@
 #include "main/debris_npcs.h"
 #include "main/speech_playback.h"
 #include "main/dat_npc_setup.h"
-#include "mission_overlay/unidentified_0E4C70.h"
+#include "mission_overlay/npc_static_structure.h"
 #include "main/matrix_frame_math.h"
 #include "player.h"
 
@@ -154,6 +154,6 @@ s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/unidentified_0E4C70", fake_func_800E447C);
+INCLUDE_ASM("asm/nonmatchings/mission_overlay/npc_static_structure", fake_func_800E447C);
 
 const u32 D_mission_overlay_800A8288[2] = { 0x8FC2001C, 0x8FC3001C };

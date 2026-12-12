@@ -104,7 +104,7 @@ typed structs and the whole handler in one go about 25 minutes (compiled first t
   `f32 unkDC` (health fraction kept when the legs give way; 0 = explode at once).
 - `AtAtParent`, `AtAtDrawMsg`, `AtAtHitMsg` (+ `AtAtHitPart`, part name at 0x24), `AtAtSetMsg` (union `s32`/`u16` at
   0: detail level or sender slot, 0x04, sub-kind 0x18; also the message sent to the linked AT-AT), `AtAtHeavyMechTmpl`
-  (as in textured_effect_npcs/npc_at_st).
+  (as in world_devastator/npc_at_st).
 - `extern u16 gNpcCategoryHeadTowableAtAts[]` (was a scalar): it is slot-table entry `gNpcCategoryHeads[16]` under its own
   splat name, read as `[0]` (findNearestNpcWithinRange still matches).
 

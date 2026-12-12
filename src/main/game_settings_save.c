@@ -264,7 +264,7 @@ void applyAccountUnlocksToSettings(void) {
     gGameSettings.soundFxVolume = gSaveDataBody.soundFxVolume;
     gGameSettings.speechVolume = gSaveDataBody.speechVolume;
     gGameSettings.controllerSetting = gSaveDataBody.controllerSetting;
-    gGameSettings.languageSelect = gSaveDataBody.unkA3[5];
+    gGameSettings.languageSelect = gSaveDataBody.unlockBits[5];
     i = 0;
     do {
         u8 idx = i;
@@ -276,11 +276,11 @@ void applyAccountUnlocksToSettings(void) {
     } while ((u8)i < 0x1D);
     if (gGameSettings.expansionPakPresent == 0) {
         gGameSettings.unlockAndSettingsFlags[1] &= ~1;
-        if (gSaveDataBody.unkA3[6] == 1) {
+        if (gSaveDataBody.unlockBits[6] == 1) {
             serializeSettingsToSaveAndPersist();
         }
     } else {
-        if (gSaveDataBody.unkA3[6] == 0) {
+        if (gSaveDataBody.unlockBits[6] == 0) {
             gGameSettings.unlockAndSettingsFlags[1] |= 1;
             serializeSettingsToSaveAndPersist();
         }
@@ -299,7 +299,7 @@ void serializeSettingsToSaveAndPersist(void) {
     gSaveDataBody.soundFxVolume = gGameSettings.soundFxVolume;
     gSaveDataBody.speechVolume = gGameSettings.speechVolume;
     gSaveDataBody.controllerSetting = gGameSettings.controllerSetting;
-    gSaveDataBody.unkA3[5] = gGameSettings.languageSelect;
+    gSaveDataBody.unlockBits[5] = gGameSettings.languageSelect;
     i = 0;
     do {
         u8 idx = i;
@@ -310,7 +310,7 @@ void serializeSettingsToSaveAndPersist(void) {
         i++;
     } while ((u8)i < 0x1D);
     gSaveDataBody.saveMarker = 0x3A;
-    gSaveDataBody.unkA3[6] = gGameSettings.expansionPakPresent;
+    gSaveDataBody.unlockBits[6] = gGameSettings.expansionPakPresent;
     gSaveDataBody.nabooStarfighterCheatHash = gGameSettings.nabooStarfighterCheatHash;
     if (gSaveServiceWorkerId == -1) {
         if (!(u8)writeSaveRecord(1, 0, 0, buf, &gSaveDataBody, 0xB0)) {
@@ -329,15 +329,15 @@ void setUnlockBitAndPersist(u8 idx) {
     u8 buf[0x10];
     struct SaveDataBody *save = &gSaveDataBody;
 
-    byte = &save->unkA3[idx >> 3];
+    byte = &save->unlockBits[idx >> 3];
     if (!((*byte >> (idx & 7)) & 1)) {
-        save->unkA3[idx >> 3] |= 1 << (idx & 7);
+        save->unlockBits[idx >> 3] |= 1 << (idx & 7);
         if (gSaveServiceWorkerId != -1) {
             unregisterServiceWorker(gSaveServiceWorkerId);
         }
         gSaveServiceWorkerId = -1;
         save->saveMarker = 0x3A;
-        save->unkA3[6] = gGameSettings.expansionPakPresent;
+        save->unlockBits[6] = gGameSettings.expansionPakPresent;
         save->nabooStarfighterCheatHash = gGameSettings.nabooStarfighterCheatHash;
         if (!(u8)writeSaveRecord(1, 0, 0, buf, save, 0xB0)) {
             gGameSettings.saveFailed = 1;
@@ -518,7 +518,7 @@ void parseAccountDataBytes(struct account_data *account, u8 *medals) {
     u8 i;
 
     for (i = 0; i < 0x13; i++) {
-        medals[i] = (((u8 *)account + (i >> 2))[6] >> ((i & 3) * 2)) & 3;
+        medals[i] = (account->packedMedals[i >> 2] >> ((i & 3) * 2)) & 3;
     }
 }
 
@@ -526,10 +526,10 @@ void packAccountProgressBits(struct account_data *account, u8 *medals) {
     u8 i;
 
     for (i = 0; i < 5; i++) {
-        ((u8 *)account + i)[6] = 0;
+        account->packedMedals[i] = 0;
     }
     for (i = 0; i < 0x13; i++) {
-        ((u8 *)account + (i >> 2))[6] |= (medals[i] & 3) << ((i & 3) * 2);
+        account->packedMedals[i >> 2] |= (medals[i] & 3) << ((i & 3) * 2);
     }
 }
 
@@ -592,7 +592,7 @@ void resetMixerVolumesAndFlags(void) {
 s32 isUnlockBitSet(u8 bit) {
     u16 value;
     value = bit;
-    value = gSaveDataBody.unkA3[bit / 8] >> (value % 8);
+    value = gSaveDataBody.unlockBits[bit / 8] >> (value % 8);
     return value & 1;
 }
 
@@ -712,7 +712,7 @@ void persistSaveDataBody(void) {
     u8 buf[0x10];
 
     gSaveDataBody.saveMarker = 0x3A;
-    gSaveDataBody.unkA3[6] = gGameSettings.expansionPakPresent;
+    gSaveDataBody.unlockBits[6] = gGameSettings.expansionPakPresent;
     gSaveDataBody.nabooStarfighterCheatHash = gGameSettings.nabooStarfighterCheatHash;
     if (gSaveServiceWorkerId == -1) {
         if (!(u8)writeSaveRecord(1, 0, 0, buf, &gSaveDataBody, 0xB0)) {

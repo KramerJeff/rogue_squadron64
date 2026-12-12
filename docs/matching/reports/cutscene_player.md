@@ -711,3 +711,11 @@ The steps, each with the score it left (the old draft was 8):
 
 Removing any one of the three gives 7, 2 and 2. Scratch: the session's `dce/` generators (`genc.py` to `genn.py`),
 about 1,800 compiles; RTL dumps in `~/rs64_work/clob/`.
+
+## Housekeeping 2026-12-12
+
+`CutsceneEntry.unk0BC[0x80]` is now three typed members: `struct SndEmitter emitter` (0x0BC, size 0x44),
+`u8 soundVolume` (0x100, then `unk101[3]`) and `struct GlowNode glow` (0x104, size 0x38). The header now includes
+`npc_common.h` for `GlowNode`. All 26 cast-and-offset uses in `cutscene_player.c` use the members; none were left
+as casts. `cutscene_player.c`, `dat_file_loading.c` and `main_game_loop.c` (the files that include the header) are
+all `OBJECT MATCH`.

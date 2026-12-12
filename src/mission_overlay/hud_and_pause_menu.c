@@ -35,7 +35,7 @@
 #include "main/craft_npc_spawning.h"
 #include "main/game_settings_save.h"
 #include "main/musyx_synth.h"
-#include "mission_overlay/player_hud_tracking.h"
+#include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/mission_flow.h"
 #include "mission_overlay/hud_and_pause_menu.h"
 #include "mission_overlay/radar_display.h"

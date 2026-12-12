@@ -52,7 +52,8 @@ In rough order of value.
    - Data and bss in C instead of splat's assembly.
    - ~~libultra~~: done 2026-12-07. The build compiles libultra 2.0I (`libultra_rom`, IDO 5.3) from `ultralib`
      sources, all 121 files (`HISTORY.md`, "libultra from source").
-   - The four hand-written assembly blocks in `main` stay assembly; document them.
+   - ~~The hand-written assembly blocks in `main`~~: documented 2026-12-12 in
+     [`hand_written_asm`](hand_written_asm/hand_written_asm.md). They stay assembly.
    - Asset extraction for the data blob, using the format notes in `docs/` (the section 5 investigators' parsers
      for cutscene, HOB and DAT files, in `~/rs64_work/s5*/` in WSL, are a start).
    - The zlib version question in the README.
@@ -84,16 +85,12 @@ named 29 of the 30 most-referenced globals (`gLevelTerrain`, `gNpcCategoryHeads`
 All nine waves were done on 2026-12-06/07 (`HISTORY.md`, "Naming waves"; how to run one: `matching/HANDOFF.md`, "A
 naming wave"). What is left is mostly what names cannot fix:
 
-- **Not names but code or types.** Fields that need a type change (packed medals in `account_data` 0x06-0x0A,
-  `SeqInstance.unk110[6]`, `hud_struct.unknown_words208`, `CutsceneEntry.unk0BC`, the `CraftShadow` mesh blocks as real
-  embedded structs); symbols that are aliases into arrays (`D_menu_overlay_800CD774` is `gHangarCamWatchPositions -
-  0xC`, `D_cinematic_overlay_800B09C4` is `&gCutsceneRenderLists[1]`, the overlapping preset-mode tables at
-  `0x8003775C`/`0x8003776C`); `GameSettings.languageSelect` at the wrong offset (the code uses 0xA8) and
-  `inner_player_struct.cockpitNpcSlot` really at 0x28E; the unused stale `D_main_bss_801375D8_type` in `dat.h`.
-- **File names** older than what the files turned out to be (README, "Code architecture"): `cinematic_camera`
-  (tow cable), `unidentified_0E4C70` (static structures), `hangar_display_npc` (cockpit model),
-  `npc_mounted_animation` (music zones), `textured_effect_npcs` (World Devastator), `craft_select_menus` (bridge
-  level select), `model_viewer` (intro crawl), `player_hud_tracking` (controller input and demo playback).
+- ~~**Not names but code or types**~~: done 2026-12-12 (`HISTORY.md`, "Housekeeping batch"). `account_data.packedMedals`,
+  `CutsceneEntry` (emitter, volume, glow), the `CraftShadow` blocks (`hob.h` structs), `SaveDataBody.unlockBits` (byte 5 is the language).
+  The alias symbols, `SeqInstance.unk110[6]` and `cockpitNpcSlot` had been settled earlier; `GameSettings.languageSelect`
+  at 0x06 was right all along, and `hud_struct.unknown_words208` is an `unkXX` nothing reads.
+- ~~**File names** older than what the files turned out to be~~: done 2026-12-12 (`HISTORY.md`, "Housekeeping
+  batch").
 - **Left on purpose:** rodata constants of functions still in assembly, padding words, write-only globals, the
   hand-written entry segment's two names, and the `unkXX` that nothing reads.
 

@@ -1,11 +1,11 @@
-#ifndef MAIN_TEXTURED_EFFECT_NPCS_H
-#define MAIN_TEXTURED_EFFECT_NPCS_H
+#ifndef MAIN_WORLD_DEVASTATOR_H
+#define MAIN_WORLD_DEVASTATOR_H
 
 #include "PR/ultratypes.h"
 
 void resetVacuumTextureAnimsRegistered(void);
 
-/* Definitions in main/textured_effect_npcs.c. */
+/* Definitions in main/world_devastator.c. */
 struct NpcTexEffectOwner;
 struct SlotChainOwner_7CEA0;
 struct NamedEmitterCtx_7CEA0;

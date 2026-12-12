@@ -211,7 +211,7 @@ holds the game's own copy, restored on exit. `gMenuOverlayActive` is 1 for the w
 
 ## Bridge level select
 
-`craft_select_menus.c` is the level select on the bridge (the file name predates this). `runLevelSelectScreen`
+`bridge_level_select.c` is the level select on the bridge (the file name predates this). `runLevelSelectScreen`
 builds the bit mask of selectable levels and runs `initLevelSelectScreen` / `tickLevelSelectScreen`.
 `bridgeMenuState`: 0 set-up, 1 intro (0.5 s), 2 browsing levels (left/right), 3 craft view (A shows the craft
 blueprints and the upgrade text; A again confirms), 4 leaving. `bridgeTransitionState` 1..3 fades the
@@ -235,7 +235,7 @@ textures (built by `buildGradientTextures`) along the bottom and right edges of 
 
 ## Intro crawl
 
-`model_viewer.c` (named before its contents were known): `runIntroCrawl(ctrl, crawlId)` shows the planet title
+`intro_crawl.c` (named before its contents were known): `runIntroCrawl(ctrl, crawlId)` shows the planet title
 (backdrop `planet_%d`), the `starwars_logo` model receding, and the crawl text (front text
 `gIntroCrawlTextId[crawlId]`, one textured quad per glyph; `*` centres a line, `{` / `}` switch the glyph size),
 then tilts up to the flyby: up to four crafts (`gPostIntroCrawlCraft`) follow the `route_%d` splines of

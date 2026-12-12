@@ -11,7 +11,7 @@ moved since. The status of each kept trick is in [`../ISSUES.md`](../ISSUES.md) 
 | [B](#worker-b-craft_npc_spawning-voice_pool-npc_cues_emitters-speech_playback-debris_npcs) | `craft_npc_spawning.c`, `voice_pool.c`, `npc_cues_emitters.c`, `speech_playback.c`, `debris_npcs.c` |
 | [C](#worker-c-display_list_builder-gcc-272--o3) | `display_list_builder.c` |
 | [D](#worker-d-musyx_synth-gcc-272--o2) | `musyx_synth.c` |
-| [E](#worker-e-mesh_objects-textured_effect_npcs-effect_objects-controller_si_polling-and-four-mission_overlay-files) | `mesh_objects.c`, `textured_effect_npcs.c`, `effect_objects.c`, `controller_si_polling.c`, `npc_actor_helpers.c`, `player_craft_physics.c`, `npc_at_st.c`, `hud_and_pause_menu.c` |
+| [E](#worker-e-mesh_objects-world_devastator-effect_objects-controller_si_polling-and-four-mission_overlay-files) | `mesh_objects.c`, `world_devastator.c`, `effect_objects.c`, `controller_si_polling.c`, `npc_actor_helpers.c`, `player_craft_physics.c`, `npc_at_st.c`, `hud_and_pause_menu.c` |
 
 ## Worker A: asset_dma_manifest, font_and_player_anim, model_animation, streamed_voices_3d_audio
 
@@ -252,15 +252,15 @@ signatures of all non-static functions.
 - The address-resolving check:
   `src/main/musyx_synth.c: 162 matched in C, 2 still asm, 0 not matching` / `OBJECT MATCH`.
 
-## Worker E: mesh_objects, textured_effect_npcs, effect_objects, controller_si_polling and four mission_overlay files
+## Worker E: mesh_objects, world_devastator, effect_objects, controller_si_polling and four mission_overlay files
 
 ### Replace items
 
 | File:line | Function | What it was | Outcome | What was tried / what matched |
 |---|---|---|---|---|
 | src/main/mesh_objects.c:722,726,732,757 | rebuildMeshInstanceNodesInline | 4 do/while(0) nests, 10 levels, regalloc weights | **kept with comment** ("Matching trick, no legitimate form found yet") | No-nest forms, scores setMesh/addNpc/selectMesh: plain nested for + inner do/while 21/21/21 (loop.c reduces &m->unk08 in the inner loop; count loses v1); goto inner + for outer 23/23/23; goto + do/while outer 23/34/23; while outer 32; m as n + count 32. The goto inner loop is required (target's giv belongs to the outer loop). About 20 min; permuter not run (three callers must agree). |
-| src/main/textured_effect_npcs.c:2509 | npcShieldGeneratorUpdate | 2-deep nest in the debris loop | **replaced** | Plain `for (i = 0; i < n; i++)` with the statements written out matches. The nest predates the fabsfAsm fix. |
-| src/main/textured_effect_npcs.c:2807 | initWorldDevastatorActor | `if ((s32)ctx > 0)` identical arms | **replaced** by `if (ctx != NULL)` (identical arms kept, TODO(revisit)) | `ctx == NULL` and `ctx` also match; `obj`/`data` tests score 7-9. No if: 35; do/while(0): 36; NULL check on the stores only (real branch): 4. |
+| src/main/world_devastator.c:2509 | npcShieldGeneratorUpdate | 2-deep nest in the debris loop | **replaced** | Plain `for (i = 0; i < n; i++)` with the statements written out matches. The nest predates the fabsfAsm fix. |
+| src/main/world_devastator.c:2807 | initWorldDevastatorActor | `if ((s32)ctx > 0)` identical arms | **replaced** by `if (ctx != NULL)` (identical arms kept, TODO(revisit)) | `ctx == NULL` and `ctx` also match; `obj`/`data` tests score 7-9. No if: 35; do/while(0): 36; NULL check on the stores only (real branch): 4. |
 | src/main/effect_objects.c:2433 | finishLevelDatCamera | `if ((s32)item2 > 0)` identical arms | **replaced** by `if (item2 != NULL)` (identical arms + depth-1 do/while kept, TODO(revisit)) | Without the do/while, or plain statements: 12 (item2/index swap v1/a0). Also 12: a `type` local, flags load moved, `item` reused for both lookups. Real NULL check: 21. |
 | src/main/controller_si_polling.c:196 | stopAllRumbleEffects | empty `do { } while (0);` after osMotorStop | **replaced by a statement macro** `STOP_RUMBLE_MOTOR(pfs)` = `do { osMotorStop(pfs); } while (0)` | Honest caveat: the macro's loop notes are still what match (without any do/while loop.c hoists 4 and &gSIEventMesgQueue, two more s-regs). It is now the standard macro-wrapper shape, not an empty loop; the comment says so. Owner may still class it as a barrier. |
 | src/mission_overlay/npc_actor_helpers.c:582 | resolveNpcAttachmentPos | empty `do {} while (0);` | **replaced** | `fabsfAsm(angle)` (approved helper, already in the file) in place of `fabsf(angle)`: the 0.1f literal then loads after abs.s. |
@@ -283,8 +283,8 @@ signatures of all non-static functions.
 | effect_objects.c:2427 | finishLevelDatCamera | TODO(revisit) added (see above). |
 | mesh_objects.c:720/724, 740 | rebuildMeshInstanceNodesInline | covered by the new "Matching trick" block comment and the existing inline comments. |
 | mesh_objects.c:1590 | setMeshTreeFlags | frustration comment made neutral. |
-| textured_effect_npcs.c:545, 1456 | - | comments already present. |
-| textured_effect_npcs.c:2778/2781 | initWorldDevastatorActor | TODO(revisit) added. |
+| world_devastator.c:545, 1456 | - | comments already present. |
+| world_devastator.c:2778/2781 | initWorldDevastatorActor | TODO(revisit) added. |
 | npc_actor_helpers.c:140 | updateActorTargetSelection | inline reason comment already on :141. |
 | npc_actor_helpers.c:162/172 | updateActorTargetSelection | comment added: cases 7-10 set flags and fall through into 0-3 (not duplicates). |
 | npc_at_st.c:1583, 1722 | - | TODO(revisit) marker already on the line above. |
@@ -303,7 +303,7 @@ signatures of all non-static functions.
 ### Final check_func.py lines
 
 - src/main/mesh_objects.c: 36 matched in C, 1 still asm, 0 not matching / OBJECT MATCH
-- src/main/textured_effect_npcs.c: 23 matched in C, 1 still asm, 0 not matching / OBJECT MATCH
+- src/main/world_devastator.c: 23 matched in C, 1 still asm, 0 not matching / OBJECT MATCH
 - src/main/effect_objects.c: 35 matched in C, 1 still asm, 0 not matching / OBJECT MATCH
 - src/main/controller_si_polling.c: 16 matched in C, 1 still asm, 0 not matching / OBJECT MATCH
 - src/mission_overlay/npc_actor_helpers.c: 49 matched in C, 0 still asm, 0 not matching / OBJECT MATCH

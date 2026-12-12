@@ -7,7 +7,7 @@
 #include "common.h"
 #include "common_types.h"
 
-#include "main/textured_effect_npcs.h"
+#include "main/world_devastator.h"
 #include "main/main_heap.h"
 #include "main/bss_80139020.h"
 #include "mission_overlay/npc_actor_helpers.h"
@@ -197,7 +197,7 @@ void initWdTurretActor(struct NpcContext *self, void *unused1 UNUSED, struct Unk
     setObjectDetailLevel(ctx->actor, 1);
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/textured_effect_npcs", gTurretMuzzleAttachPoint);
+INCLUDE_RODATA("asm/nonmatchings/main/world_devastator", gTurretMuzzleAttachPoint);
 
 s32 fireWdTurretTwinShot(struct NpcTexEffectOwner *self) {
     struct NpcTexEffectCtx *ctx = self->ctx;
@@ -2810,4 +2810,4 @@ void initShieldGeneratorActor(struct NpcContext *self, void *unused1 UNUSED, str
     ctx->state = 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/main/textured_effect_npcs", fake_func_80082268);
+INCLUDE_ASM("asm/nonmatchings/main/world_devastator", fake_func_80082268);

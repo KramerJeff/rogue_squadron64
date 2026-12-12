@@ -4,7 +4,7 @@
 // modes through playerXwingFireBlaster, the secondary weapon, lock-on). gXwingSFoilsClosed / gXwingSFoilProgress
 // publish the S-foil state; areXwingSFoilsOpen is how the HUD and the craft animation slots read it.
 #include "common.h"
-#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
 #include "main/scene_slots.h"
@@ -32,7 +32,7 @@
 #include "mission_overlay/craft_animation_slots.h"
 #include "mission_overlay/player_awing.h"
 #include "mission_overlay/vector_angle_helpers.h"
-#include "mission_overlay/player_hud_tracking.h"
+#include "mission_overlay/input_and_demo_playback.h"
 #include "main/craft_npc_spawning.h"
 
 u32 gXwingSFoilsClosed[4];

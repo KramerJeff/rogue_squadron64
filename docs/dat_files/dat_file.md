@@ -39,7 +39,7 @@ Splines
 LOD related things, maybe boxes which dictate what LOD models to use at any given time?
 
 Things called `MUSICRNG_SomethingElseHere`.
-These (subtype 0x10) are music zones: `musicZoneNpcHandler` (`src/mission_overlay/npc_mounted_animation.c`) spawns one
+These (subtype 0x10) are music zones: `musicZoneNpcHandler` (`src/mission_overlay/music_zones.c`) spawns one
 per item, and `tickMusicZone` checks the player's x/z against the box (size at item+0x28/+0x30) and requests a song
 change on entering (song selector at +0x3E) and on leaving (+0x4A), once the item's objective boolean/count conditions
 hold.

@@ -1,4 +1,4 @@
-# src/menu_overlay/model_viewer.c
+# src/menu_overlay/intro_crawl.c
 
 ## Port from build-check
 
@@ -93,7 +93,7 @@ a variable assigned on only one path plus a `volatile` pad, which is not usable.
 - `reloc_addrs.txt`: `addiu $a0, $s6, 0x370` at rom 0x131498 (800CA2F8, `runIntroCrawl`) is an unpaired
   `%lo(gIntroCrawlCameraSetup)` (the `%hi` is at 0x130E3C). Proposed line:
   `rom:0x131498 reloc:MIPS_LO16 symbol:gIntroCrawlCameraSetup`. Until then C emits a relocation the target lacks.
-- `include/menu_overlay/model_viewer.h`: `runIntroCrawl` passes `craft` to `runMusyXTaskWrapper`
+- `include/menu_overlay/intro_crawl.h`: `runIntroCrawl` passes `craft` to `runMusyXTaskWrapper`
   (a0 set in the jal delay slot), so its definition here is now `void runMusyXTaskWrapper(u8 craft)` (the
   argument is unused; still MATCH). The header still says `(void)`; nothing includes it.
 - `src/menu_overlay/menu_init_and_unlocks.c` declares `runIntroCrawl(s32, u8)`; both parameters are stored with `sb`, so it is

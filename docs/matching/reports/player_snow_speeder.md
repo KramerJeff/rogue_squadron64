@@ -55,7 +55,7 @@ older `UnkVehicleSlotState` view (used by `releaseSnowSpeederTowCable`) describe
   callers here pass a Vec3/Mat4x3 buffer for the 4th argument and a `NULL`/Mat4x3 for the 5th; works with casts.
 - Several prototypes used here only exist locally in `.c` files (`findNearestNpcWithinRange` in npc_at_at,
   `playSpeechClipOncePerChange` in player_craft_physics, `fireTowCable` / `countTowCableLaps` /
-  `getTowCableAttachId` in cinematic_camera, `startPlayerRumblePattern` in player_craft_physics). Adding them to the owning headers
+  `getTowCableAttachId` in tow_cable, `startPlayerRumblePattern` in player_craft_physics). Adding them to the owning headers
   would let this file drop its local copies.
 - `playerSnowSpeederFireBlasters` takes a third `f32` argument (unused); no header declares it.
 

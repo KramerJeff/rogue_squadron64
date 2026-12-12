@@ -1,4 +1,4 @@
-// The cockpit model NPC (the file name is historical: this is not the hangar). mission_flow.c spawns one
+// The cockpit model NPC. mission_flow.c spawns one
 // cockpitModelNpcHandler per player with the craft's "pl_crafts/c_*" model; it follows the player's camera, sways
 // with the stick and with hits (nudgeCockpitSway), blinks the cockpit lights of craftCockpitLightLists, and is
 // linked into the draw list only in cockpit view, with its own near/far planes (getCockpitClipPlanes).
@@ -13,7 +13,7 @@
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
 #include "main/npc_slots.h"
-#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/hud_and_pause_menu.h"
 #include "main/main_heap.h"
 #include "main/craft_npc_spawning.h"
@@ -65,39 +65,39 @@ void initCockpitLightTimers(struct CockpitLightState *state, u8 vehicleId) {
     }
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitKolsch);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitKolsch);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitT16);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitT16);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitTie);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitTie);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitFal);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitFal);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitSpdr);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitSpdr);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitVwg);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitVwg);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitAwg);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitAwg);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitYwg);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitYwg);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCockpitXwg);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCockpitXwg);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg2w);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg2w);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg2g);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg2g);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg2r);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg2r);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg1w);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg1w);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg1g);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg1g);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg1r);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg1r);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg3r);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg3r);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hangar_display_npc", strCkpg3g);
+INCLUDE_RODATA("asm/nonmatchings/mission_overlay/cockpit_model", strCkpg3g);
 
 extern struct rgba gCockpitLightWhite;
 extern struct rgba gCockpitLightYellow;

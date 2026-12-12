@@ -47,7 +47,7 @@ computeAttachPointTransform (135), computeNamedAttachPointTransform (157).
 - mesh_objects.h `isHobObjectLoaded(char*)` is fine. The real signatures I used are `instantiateNamedMeshInstance(u8*)` returning
   MeshInstance*, `instantiateHobObjectByName(u8*)` returning the same,
   `computeAttachPointTransform(MeshInstance*, u8*, s32, f32 *out[9], Mat4x3, s32)`, and
-  `computeNamedAttachPointTransform(inst*, u8 *name or NULL, s32, s32 *index, f32 *out, Mat4x3, s32)`. Callers in textured_effect_npcs.c and debris_npcs.c
+  `computeNamedAttachPointTransform(inst*, u8 *name or NULL, s32, s32 *index, f32 *out, Mat4x3, s32)`. Callers in world_devastator.c and debris_npcs.c
   declare these loosely.
 - object_entry: 0x3C (`afloat_list[0]`) is really a u32 frame stamp, and 0x30 (`unknown_offsets[2]`) is the name-tree pointer.
 - `MeshInstance.unk08` is a u16, but the code also reads it as a u32 together with unk0A/unk0B (`& 0x10010000`, `& 0x8FF00`).
@@ -164,7 +164,7 @@ What mattered, roughly in order of score:
 ### For the orchestrator
 - `include/main/mesh_objects.h`: `void load_hmt_and_hob(char*, Vec3f, u16, u32);`. Then drop the `#define` /
   `#undef` pair around the include in mesh_objects.c. Callers declare their own local prototypes (cinematic_overlay/cutscene_player.c
-  twice, main/npc_cues_emitters.c, main/debris_npcs.c, main/explosion_effects.c, menu_overlay/craft_select_menus.c, menu_overlay/menu_screens.c,
+  twice, main/npc_cues_emitters.c, main/debris_npcs.c, main/explosion_effects.c, menu_overlay/bridge_level_select.c, menu_overlay/menu_screens.c,
   mission_overlay/mission_flow.c); they pass constants or `(x >> 6) & 1`, so changing them to u16 should not change their
   code, but run check_all.sh.
 

@@ -2232,7 +2232,7 @@ struct PgCtx {
     struct GlowNode dat;                      /* 0x1DC */
 };
 
-/* Same layout as WdHeavyTmpl_7CEA0 in main/textured_effect_npcs.c. */
+/* Same layout as WdHeavyTmpl_7CEA0 in main/world_devastator.c. */
 struct PgHeavyTmpl {
     u16 parent;
     u8 pad02[2];

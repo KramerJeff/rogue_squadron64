@@ -62,7 +62,7 @@ drawRogueLogoModel score 23, updateCreditsText score 5. Each sits under its `INC
   (`1 - i`, then `3 - i`). The 0x401A826B constant in `translateMat34` needs the literal `2.41421f` (not 2.4142135).
 - `initMainMenuGraphics`: needs `UnkMenuRenderCtx` (moved up in the file). The `createTypewriterText`
   call passes s16 values (-0xC8, -0x80, 0xB4), so it goes through the same s16-view function-pointer cast as in
-  `menu_overlay/craft_select_menus.c`.
+  `menu_overlay/bridge_level_select.c`.
 
 ### Drafts: what differs
 - `createMissionResultBanner`: the target holds the texture-element pointer in a second register (`move a0,v0`, used for the
@@ -87,7 +87,7 @@ drawRogueLogoModel score 23, updateCreditsText score 5. Each sits under its `INC
 
 ### Header notes
 - `main/font_and_player_anim.h`: `createTypewriterText` should be `(u16, s8, u16, s16, s16, s16, f32)` (see the AUDIT note
-  in craft_select_menus.c); this file now has a second cast call.
+  in bridge_level_select.c); this file now has a second cast call.
 - Moved within the file (declaration only): `struct UnkMenuMat`, `UnkMenuRenderCtx`, `UnkFourBytes`,
   `UnkMaterialTextureEffectSlot` (+extern). New local prototypes: `placeLetterWheelGlyph`,
   `resetLetterWheel` (inside the draft), `layoutNextCreditsPage` / `scrollCreditsPage`,

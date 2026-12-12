@@ -33,7 +33,7 @@ Until these are added the file ends `OBJECT DIFFERS` with only those name diffs;
 
 - `playerNabooStarfighterInit`: modelled on `playerTieInterceptorInit` in player_tie_interceptor. The `unk0CC[11] = 1.6f` store has to
   sit right after `unk0CC[12] = 3.0f`; earlier or later placements swap `$f10`/`$f12` (scores 9 to 30).
-  `gButtonHoldTime` is declared locally (`f32 [4][0x10]`, as in player_hud_tracking.h) with a local
+  `gButtonHoldTime` is declared locally (`f32 [4][0x10]`, as in input_and_demo_playback.h) with a local
   `gControllerBindings`. State layout: `[0]` player index, `+4` u8 toggle, `+6` u16 lock target, `+0x14/+0x18`
   the two material out-values, `+0x1C/+0x20` the `f_trns_l` / `f_trns_r` materials.
 - `playerNabooStarfighterUpdateWeapons`: same shape as `playerFalconUpdateWeapons`. Needs: `gPlayers[arg0->playerIdx].inner.fire_mode == 1`

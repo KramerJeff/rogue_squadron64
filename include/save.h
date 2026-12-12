@@ -7,9 +7,8 @@ struct account_data {
     /* 0x00 */ char name[4]; // has a null-terminator (I think?)
     /* 0x04 */ u8  playerRank;
     /* 0x05 */ u8  maxUnlockedLevel;
-    /* 0x06 */ u8  unk06;
-    /* 0x07 */ u8  unk07;
-    /* 0x08 */ u32 unk08;
+    /* 0x06 */ u8  packedMedals[5];
+    /* 0x0B */ u8  unk0B;
     /* 0x0C */ u32 unlockFlags;
     /* 0x10 */ u8  accountNumber;
     /* 0x11 */ u8  padding[3];
@@ -46,8 +45,8 @@ struct SaveDataBody {
     // This stuff is aligned super weirdly, so being a proper struct may not work, only time will tell
     struct EliteRogueData highscores[10]; /* 0x52 */
     u8  saveMarker;                       /* 0xA2 */
-    u8  unkA3[8];                         /* 0xA3 */
-    u8  languageSelect;                   /* 0xAB */
+    u8  unlockBits[8];                    /* 0xA3 */
+    u8  unkAB;                            /* 0xAB */
     u32 nabooStarfighterCheatHash;        /* 0xAC gGameSettings.nabooStarfighterCheatHash */
 }; // size 0xB0
 

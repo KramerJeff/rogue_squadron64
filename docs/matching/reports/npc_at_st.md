@@ -163,7 +163,7 @@ rom:0xD1C94 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
     `unk68`, `unk6C` are `f32` (timer and the two target angles).
   - `advancePlayerAtStLocomotion` now has the signature `u8 (struct AtStPlayer *, f32 dt)`: the caller passes
     `dt` in a1 and masks the result with `andi 0xFF`. The definition still matches (dt unused).
-  - Includes `main/bss_80130B10.h` (`OSContPad gPolledControllerPads[]`) and `mission_overlay/player_hud_tracking.h`
+  - Includes `main/bss_80130B10.h` (`OSContPad gPolledControllerPads[]`) and `mission_overlay/input_and_demo_playback.h`
     (`gControllerBindings[4]` ControllerSettings, `gStickNormalized[4][2]` sticks). The local
     `AtStSettingsBE18` view and `extern u16 gPolledControllerPads` are deleted; the playerAtStUpdate draft now uses
     `gControllerBindings[0].asStruct.look_around` and `gPolledControllerPads[0].button`.
@@ -333,7 +333,7 @@ minutes.
   saved; Mat4x3 m;`) its 0x60 chunk is freed, and message 4's block-local matrices are carved out of it (sp+0x38 and
   0x68); the three message-4 vectors then get new slots at 0x98/0xA8/0xB8. Message 4 must declare the matrices before
   the vectors (vectors first: score 14). Written as a plain block in case 3 instead: score 38 (+2 insns, `&m` CSE'd into
-  s0). Same rule as textured_effect_npcs: block locals are carved from freed inline chunks, inline addresses are not CSE'd.
+  s0). Same rule as world_devastator: block locals are carved from freed inline chunks, inline addresses are not CSE'd.
 - **One variable for two matrices.** Message 4's camera matrix pointer (`gPrimaryViewCamera->unk28`) and the head/chin
   part matrix are the same `f32 (*m)[3]`: the target keeps the camera pointer in s3, which only happens when it shares
   the pseudo with the part matrix that lives across calls.

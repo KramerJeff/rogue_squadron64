@@ -1,4 +1,4 @@
-// Controller input and demo playback (despite the file name, nothing here draws HUD). Each frame
+// Controller input and demo playback. Each frame
 // updateControllerInputs normalises the polled sticks into gStickNormalized, drops press-only buttons that were
 // already down last frame (gPressOnlyButtonMask, gPrevControllerPads) and accumulates gButtonHoldTime per button.
 // initControllerBindings and loadControllerBindingPreset copy a controllerSettingPresets entry into
@@ -18,7 +18,7 @@
 #include "main/random_numbers.h"
 #include "main/lookup_tables_asset_load.h"
 #include "main/game_settings_save.h"
-#include "mission_overlay/player_hud_tracking.h"
+#include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/mission_flow.h"
 
 union ControllerSettings *controllerSettingPresets[CONTROLLER_SETTING_NUM] = {
@@ -307,4 +307,4 @@ f32 getDemoRecordedTimestep(f32 dt) {
     return step;
 }
 
-INCLUDE_ASM("asm/nonmatchings/mission_overlay/player_hud_tracking", fake_func_800BF498);
+INCLUDE_ASM("asm/nonmatchings/mission_overlay/input_and_demo_playback", fake_func_800BF498);

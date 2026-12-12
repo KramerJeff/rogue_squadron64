@@ -1,4 +1,4 @@
-# mission_overlay/hangar_display_npc
+# mission_overlay/cockpit_model
 
 ## Port from build-check
 

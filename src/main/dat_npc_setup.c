@@ -22,13 +22,13 @@
 #include "main/npc_slots.h"
 #include "main/dat_npc_setup.h"
 #include "mission_overlay/npc_wingman.h"
-#include "mission_overlay/npc_mounted_animation.h"
+#include "mission_overlay/music_zones.h"
 #include "main/bss_80139990.h"
 #include "main/dat_file_loading.h"
 #include "mission_overlay/npc_probe_droid.h"
 #include "mission_overlay/npc_tank_droid.h"
 #include "mission_overlay/npc_phased_destruction.h"
-#include "mission_overlay/unidentified_0E4C70.h"
+#include "mission_overlay/npc_static_structure.h"
 
 
 s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *arg);

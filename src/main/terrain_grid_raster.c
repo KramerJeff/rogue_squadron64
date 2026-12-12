@@ -25,7 +25,7 @@
 #include "main/grid_cell_mesh.h"
 #include "main/grid_cell_cache.h"
 #include "main/asset_dma_manifest.h"
-#include "main/sky_and_walker_effects.h"
+#include "main/sky.h"
 #include "main/string_utils.h"
 
 extern f32 gTerrainViewDistanceScale;

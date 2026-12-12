@@ -65,10 +65,9 @@ struct SaveDataBody {
     /* 0x51 */ u8 lastAccountIndex;
     // This stuff is aligned super weirdly, so being a proper struct may not work, only time will tell
     /* 0x52 */ struct EliteRogueData highscores[10];
-    /* 0xA0 */ u32 unkA0;
-    /* 0xA4 */ u32 unkA4;
-    /* 0xA8 */ u8  languageSelect;
-    /* 0xA9 */ u8  padding[3]; // maybe?
+    /* 0xA2 */ u8  saveMarker; // 0x3A once saved
+    /* 0xA3 */ u8  unlockBits[8]; // isUnlockBitSet / setUnlockBitAndPersist; byte 5 (0xA8) holds the language, byte 6 (0xA9) the Expansion Pak flag
+    /* 0xAB */ u8  unkAB;
     /* 0xAC */ u32 nabooStarfighterCheatHash; // gGameSettings.nabooStarfighterCheatHash
 }; // size 0xB0
 

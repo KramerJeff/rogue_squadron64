@@ -104,7 +104,7 @@ Briefs, reports, siblings, .s and m2c: 35 min; whole draft in one go: 30 min (co
 
 ### For the orchestrator
 - None required. `instantiateHobObjectByName` (definition `u8 *`) and `findMeshInstanceNodeByName` (definition
-  `struct UnkHmtOwner *, u8 *, s32 *`, returns `u8 *`) still have local prototypes here as in npc_water_craft/textured_effect_npcs because no
+  `struct UnkHmtOwner *, u8 *, s32 *`, returns `u8 *`) still have local prototypes here as in npc_water_craft/world_devastator because no
   header declares them.
 
 ## Cleanup (2026-11-30)

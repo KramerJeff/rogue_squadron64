@@ -5,7 +5,7 @@
 // gun aim). acquireLockOnTarget scores the NPCs of gLockOnTargetCategories ahead of a frame, leading by the shot
 // speed; findLockOnTarget is its no-hemisphere wrapper, called by every craft.
 #include "common.h"
-#include "mission_overlay/hangar_display_npc.h"
+#include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
 #include "main/scene_slots.h"
@@ -29,7 +29,7 @@
 #include "main/192E0.h"
 #include "main/matrix_frame_math.h"
 #include "mission_overlay/player_xwing.h"
-#include "mission_overlay/player_hud_tracking.h"
+#include "mission_overlay/input_and_demo_playback.h"
 #include "controller_settings.h"
 #include "hob.h"
 #include "main/object_collision.h"

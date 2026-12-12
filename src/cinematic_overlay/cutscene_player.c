@@ -62,7 +62,7 @@ struct account_data;
 #include "main/boot_threads.h"
 #include "main/snd_file_parsing.h"
 #include "main/matrix_frame_math.h"
-#include "main/textured_effect_npcs.h"
+#include "main/world_devastator.h"
 #include "main/texture_loader.h"
 #include "main/text_files.h"
 #include "main/asset_dma_manifest.h"
@@ -1048,7 +1048,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
                     setMeshInstanceFlags(gCutsceneEntries[i].hob, NULL, 0x10000, 0);
                 }
             }
-            createMeshGlows((struct GlowNode *)&gCutsceneEntries[i].unk0BC[0x48], gCutsceneEntries[i].hob);
+            createMeshGlows(&gCutsceneEntries[i].glow, gCutsceneEntries[i].hob);
         }
         ((struct CutsceneHobView *)gCutsceneEntries[i].hob)->unk04 = gCutsceneAssetPaths[assetIdx].unk30;
         gCutsceneEntries[i].craftModel = NULL;
@@ -1238,9 +1238,9 @@ void buildCutsceneSceneGraph(struct CutsceneSceneNode **head, struct cuts_file_c
             if (gCutsceneEntries[i].assetFlags & 1) {
                 updateCraftEnvMapAndEngineFlicker(gCutsceneEntries[i].craftModel, (f32 *)gCutsceneCameraPosPtr, 6.0f);
             }
-            if (gCutsceneEntries[i].meshInstance == NULL && *(u8 *)(dat = (struct GlowNode *)&gCutsceneEntries[i].unk0BC[0x48]) != 0xFF) {
+            if (gCutsceneEntries[i].meshInstance == NULL && (dat = &gCutsceneEntries[i].glow)->glowType != 0xFF) {
                 advanceMeshGlowBlink(dat, gCutsceneEntries[i].hob, dt);
-                queueMeshGlowsForDraw((struct GlowNode *)&gCutsceneEntries[i].unk0BC[0x48], gCutsceneEntries[i].hob,
+                queueMeshGlowsForDraw(&gCutsceneEntries[i].glow, gCutsceneEntries[i].hob,
                                             (struct UnkDatCamera *)&gCutsceneRenderMsg);
             }
         }
@@ -1768,52 +1768,52 @@ void startCutsceneEntrySounds(struct cuts_file_constant *cutscene, Mat4x3 camera
         if (!(gCutsceneEntries[i].assetFlags & 2)) {
             continue;
         }
-        gCutsceneEntries[i].unk0BC[0x44] = 0;
+        gCutsceneEntries[i].soundVolume = 0;
         switch (gCutsceneEntries[i].assetIndex) {
             case 0:
-                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.3f, 15, 15, 120, 0);
-                gCutsceneEntries[i].unk0BC[0x44] = 90;
+                sndAddEmitter(&gCutsceneEntries[i].emitter, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.3f, 15, 15, 120, 0);
+                gCutsceneEntries[i].soundVolume = 90;
                 break;
             case 4:
-                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.0f, 15, 19, 120, 0);
-                gCutsceneEntries[i].unk0BC[0x44] = 90;
+                sndAddEmitter(&gCutsceneEntries[i].emitter, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.0f, 15, 19, 120, 0);
+                gCutsceneEntries[i].soundVolume = 90;
                 break;
             case 1:
-                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.3f, 15, 18, 120, 0);
-                gCutsceneEntries[i].unk0BC[0x44] = 100;
+                sndAddEmitter(&gCutsceneEntries[i].emitter, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.3f, 15, 18, 120, 0);
+                gCutsceneEntries[i].soundVolume = 100;
                 break;
             case 2:
-                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.5f, 15, 14, 120, 0);
-                gCutsceneEntries[i].unk0BC[0x44] = 100;
+                sndAddEmitter(&gCutsceneEntries[i].emitter, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.5f, 15, 14, 120, 0);
+                gCutsceneEntries[i].soundVolume = 100;
                 break;
             case 3:
-                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.3f, 15, 17, 120, 0);
-                gCutsceneEntries[i].unk0BC[0x44] = 100;
+                sndAddEmitter(&gCutsceneEntries[i].emitter, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.3f, 15, 17, 120, 0);
+                gCutsceneEntries[i].soundVolume = 100;
                 break;
             case 5:
-                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 12.0f, 0.6f, 15, 46, 120, 0);
-                gCutsceneEntries[i].unk0BC[0x44] = 120;
+                sndAddEmitter(&gCutsceneEntries[i].emitter, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 12.0f, 0.6f, 15, 46, 120, 0);
+                gCutsceneEntries[i].soundVolume = 120;
                 break;
             case 6:
-                sndAddEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.7f, 15, 111, 90, 0);
-                gCutsceneEntries[i].unk0BC[0x44] = 110;
+                sndAddEmitter(&gCutsceneEntries[i].emitter, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.7f, 15, 111, 90, 0);
+                gCutsceneEntries[i].soundVolume = 110;
                 break;
             case 7:
             case 8:
             case 9:
             case 10:
-                sndAddEmitterEx((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 21.0f, 0.6f, 15, 7, 1, 127, 40);
-                gCutsceneEntries[i].unk0BC[0x44] = 127;
+                sndAddEmitterEx(&gCutsceneEntries[i].emitter, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 21.0f, 0.6f, 15, 7, 1, 127, 40);
+                gCutsceneEntries[i].soundVolume = 127;
                 break;
             case 15:
             case 16:
             case 17:
-                sndAddEmitterEx((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.4f, 15, 57, 1, 90, 40);
-                gCutsceneEntries[i].unk0BC[0x44] = 120;
+                sndAddEmitterEx(&gCutsceneEntries[i].emitter, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 10.0f, 0.4f, 15, 57, 1, 90, 40);
+                gCutsceneEntries[i].soundVolume = 120;
                 break;
             case 14:
-                sndAddEmitterEx((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 34.0f, 0.8f, 15, 56, 1, 127, 80);
-                gCutsceneEntries[i].unk0BC[0x44] = 127;
+                sndAddEmitterEx(&gCutsceneEntries[i].emitter, (struct SndFVector *)gCutsceneEntries[i].pos, (struct SndFVector *)zeroVel, 34.0f, 0.8f, 15, 56, 1, 127, 80);
+                gCutsceneEntries[i].soundVolume = 127;
                 break;
         }
     }
@@ -1876,7 +1876,7 @@ void updateCutsceneAudio(struct cuts_file_constant *cutscene, Mat4x3 camera, f32
     for (i = 0; i < cutscene->entryCount; i++) {
         if (gCutsceneEntries[i].assetFlags & 2) {
             if (gCutsceneEntries[i].disabled != 1) {
-                vol = gCutsceneEntries[i].unk0BC[0x44];
+                vol = gCutsceneEntries[i].soundVolume;
             } else {
                 vol = 0.0f;
             }
@@ -1890,7 +1890,7 @@ void updateCutsceneAudio(struct cuts_file_constant *cutscene, Mat4x3 camera, f32
                 rel[1] *= 1.0f / dt;
                 rel[2] *= 1.0f / dt;
             }
-            sndUpdateEmitter((struct SndEmitter *)gCutsceneEntries[i].unk0BC, (struct SndFVector *)cur, (struct SndFVector *)rel, vol);
+            sndUpdateEmitter(&gCutsceneEntries[i].emitter, (struct SndFVector *)cur, (struct SndFVector *)rel, vol);
             *(struct CinematicVec3 *)gCutsceneEntries[i].prevPos = *(struct CinematicVec3 *)gCutsceneEntries[i].pos;
         }
     }

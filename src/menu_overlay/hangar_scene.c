@@ -236,7 +236,7 @@ struct HangarCamRoute {
     f32 unk20;             // 0x20
 }; // size 0x24
 
-// A light entry (gHangarLights); the same 0x58-byte layout as BridgeLight in craft_select_menus.c
+// A light entry (gHangarLights); the same 0x58-byte layout as BridgeLight in bridge_level_select.c
 struct HangarCamState {
     s32 unk0;
     struct HangarCamState *prev; // 0x04

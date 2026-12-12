@@ -37,7 +37,7 @@ Over 600 (skip per brief): renderLitTexturedMeshFaces, emitTexturedFaceDl, emitS
    - A u8 param that is used raw in an add but masked in compares should stay a `u8` param; do not copy it to a local (reserveColLoadSlots).
 
 ## Local declarations added (in this file only)
-- Header workaround: `#define enqueueMeshForDeferredRelease enqueueMeshForDeferredRelease_hdr` around `#include "main/display_list_builder.h"`. The header declares it `void`, but it returns s32 (0/1); callers in mesh_objects.c and model_viewer.c ignore the result. **Header fix suggested:** `s32 enqueueMeshForDeferredRelease(struct meshdef1*);`.
+- Header workaround: `#define enqueueMeshForDeferredRelease enqueueMeshForDeferredRelease_hdr` around `#include "main/display_list_builder.h"`. The header declares it `void`, but it returns s32 (0/1); callers in mesh_objects.c and intro_crawl.c ignore the result. **Header fix suggested:** `s32 enqueueMeshForDeferredRelease(struct meshdef1*);`.
 - gMaterialBucketsStamps was `void *` here; it is now `u8 *` (resetFaceBuckets indexes it).
 - New local structs:
   - MeshReleaseEntry and its overlays (0x1C each)

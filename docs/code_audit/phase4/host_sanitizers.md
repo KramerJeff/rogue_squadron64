@@ -169,7 +169,7 @@ shipped data; **artefact** = caused by the harness, host or shims.
 - Origin: the structure matches a widely copied public slerp whose antipodal branch also loops over three
   components.
 - Reach: only when two keys are exact negatives. `quatToRotationMatrix` normalises, so the effect would be one wrong
-  orientation, not a crash. Callers: `model_animation.c:489`, `textured_effect_npcs.c:960/985`,
+  orientation, not a crash. Callers: `model_animation.c:489`, `world_devastator.c:960/985`,
   `scripted_actor_effects.c:401`. Whether any animation data has negated neighbouring keys was not checked.
 
 ### H3. `rs_strncat` ignores its size (real; no callers)
@@ -184,7 +184,7 @@ shipped data; **artefact** = caused by the harness, host or shims.
 - Inputs: 43 ROM textures with format word 0x8303 (box, moons and others). The function returns 1 and stores the
   never-set `w2` / `h2` as the new size (256x256 on the host).
 - Reach:
-  - The only caller with the downscale flag (2) is the sky loader (`sky_and_walker_effects.c:931`, `level/sky_*`).
+  - The only caller with the downscale flag (2) is the sky loader (`sky.c:931`, `level/sky_*`).
   - All 277 RGB textures in the sky HMTs are 0x0303: 268 at 32x32 and 9 at 2x2.
   - So with the shipped data the bug is not reached. This answers the "asset data not checked" note in ISSUES.md
     section 4.

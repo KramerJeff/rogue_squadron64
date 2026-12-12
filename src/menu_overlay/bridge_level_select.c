@@ -1,4 +1,4 @@
-// The bridge level select screen (despite the file name, it picks a level, not a craft). A 3D "frontend/bridge"
+// The bridge level select screen. A 3D "frontend/bridge"
 // scene with a hologram of the level picture, the level name between arrows with its medal, the blueprints of
 // the crafts the level allows (green unlocked, red locked), a typewriter briefing with its voice line, and lights.
 // State: bridgeMenuState / bridgeTransitionState and the bridge* globals; BridgeLight / BridgeRenderCtxFull mirror
@@ -29,7 +29,7 @@
 #include "main/model_projection_helpers.h"
 #include "main/speech_playback.h"
 #include "main/musyx_synth.h"
-#include "menu_overlay/craft_select_menus.h"
+#include "menu_overlay/bridge_level_select.h"
 #include "menu_overlay/format_text_elements.h"
 #include "menu_overlay/menu_init_and_unlocks.h"
 #include "main/random_numbers.h"
@@ -1306,6 +1306,6 @@ void playExitSoundAndToggleScreenMeshes(void) {
     startScreenFade(bridgeUiList, bridgeCameraSetup, 24.0f);
 }
 
-INCLUDE_ASM("asm/nonmatchings/menu_overlay/craft_select_menus", fake_func_800B2628);
+INCLUDE_ASM("asm/nonmatchings/menu_overlay/bridge_level_select", fake_func_800B2628);
 
 const u32 D_menu_overlay_800A5C1C = 0xC4229840;
