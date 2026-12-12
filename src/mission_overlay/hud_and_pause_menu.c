@@ -47,41 +47,164 @@ u32 bss_pad1_0C0390;
 struct rgba gHudFadeColor;
 f32 gHudOpacity;
 
-// Interim Data externs
+struct PauseMenuEntry {
+    /* 0x0 */ u16 flags;
+    /* 0x2 */ s16 action;
+    /* 0x4 */ s16 arg;
+}; // size = 0x6
+
+struct PauseLightNode {
+    struct PauseLightNode *next;
+    struct PauseLightNode *prev;
+    u32 flags;
+    u32 pad0C[3];
+    Vec3f dir;
+    Vec3f color;
+    f32 range;
+    u32 pad34[9];
+};
+
+struct PauseLight {
+    struct PauseLightNode first;
+    struct PauseLightNode second;
+};
+
+char *gPlayerCraftAssetPaths[9] = {
+    "ov/ov_xwing",
+    "ov/ov_ywing",
+    "ov/ov_awing",
+    "ov/ov_vwing",
+    "ov/ov_spdr",
+    "ov/ov_falcon",
+    "ov/ov_intercept",
+    "ov/ov_t16",
+    "ov/ov_koelsch",
+};
+char *gSecondaryWeaponAssetPaths[4] = {
+    "missl",
+    "clust",
+    "torp",
+    "bomb",
+};
+struct rgba secondaryWeaponRingColors[3] = { { 0x23, 0xBA, 0x1F, 0xFF }, { 0xD1, 0xB8, 0x07, 0xFF }, { 0xF3, 0x20, 0x01, 0xFF } };
+struct rgba secondaryWeaponSymbolColors[3] = { { 0x3C, 0xDE, 0x1F, 0xFF }, { 0xFF, 0xFF, 0x4A, 0xFF }, { 0xFE, 0x47, 0x3D, 0xFF } };
+struct healthIndicatorColors advancedShieldColors[6] = {
+    { { 0x50, 0x5A, 0xFE, 0xFF }, { 0x50, 0x5A, 0xFE, 0xFF } },
+    { { 0x4F, 0xD9, 0x26, 0xFF }, { 0x4F, 0xD9, 0x26, 0xFF } },
+    { { 0xFF, 0xFF, 0x00, 0xFF }, { 0x4F, 0xD9, 0x26, 0xFF } },
+    { { 0xFF, 0x80, 0x00, 0xFF }, { 0xFF, 0xFF, 0x00, 0xFF } },
+    { { 0xEA, 0x00, 0x00, 0xFF }, { 0xFF, 0x80, 0x00, 0xFF } },
+    { { 0xEA, 0x00, 0x00, 0xFF }, { 0xEA, 0x00, 0x00, 0xFF } },
+};
+u8 missionObjectiveTextIds[0x14][4] = {
+    { 0x43, 0x44, 0x45, 0x46 },
+    { 0x47, 0x00, 0x00, 0x00 },
+    { 0x48, 0x49, 0x00, 0x00 },
+    { 0x4A, 0x4B, 0x4C, 0x4D },
+    { 0x4E, 0x4F, 0x50, 0x00 },
+    { 0x51, 0x52, 0x53, 0x00 },
+    { 0x54, 0x55, 0x56, 0x00 },
+    { 0x57, 0x58, 0x59, 0x00 },
+    { 0x5A, 0x5B, 0x00, 0x00 },
+    { 0x5C, 0x5D, 0x00, 0x00 },
+    { 0x5E, 0x5F, 0x00, 0x00 },
+    { 0x60, 0x61, 0x62, 0x63 },
+    { 0x64, 0x65, 0x00, 0x00 },
+    { 0x67, 0x66, 0x00, 0x00 },
+    { 0x68, 0x69, 0x6A, 0x6B },
+    { 0x6C, 0x6D, 0x00, 0x00 },
+    { 0x6E, 0x00, 0x00, 0x00 },
+    { 0x6F, 0x70, 0x00, 0x00 },
+    { 0x72, 0x73, 0x74, 0x00 },
+    { 0x00, 0x00, 0x00, 0x00 },
+};
+u32 D_mission_overlay_80109D7C = 0x00000000;
+u8 missionObjectiveSpeechIds[84] = {
+    0x00, 0x01, 0x02, 0x03, 0x04, 0xFF, 0xFF, 0xFF,
+    0x05, 0x06, 0xFF, 0xFF, 0x07, 0x08, 0x09, 0x0A,
+    0x0B, 0x0C, 0x0D, 0xFF, 0x0E, 0x0F, 0x10, 0xFF,
+    0x11, 0x12, 0x13, 0xFF, 0x14, 0x15, 0x16, 0xFF,
+    0x17, 0x18, 0xFF, 0xFF, 0x19, 0x1A, 0xFF, 0xFF,
+    0x1B, 0x1C, 0xFF, 0xFF, 0x1D, 0x1E, 0x1F, 0x20,
+    0x21, 0x22, 0xFF, 0xFF, 0x24, 0x23, 0xFF, 0xFF,
+    0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF,
+};
+struct PauseMenuEntry pauseMenuMissionObjectives[13] = {
+    { 0x2000, 36, 0 },
+    { 0x1000, 2, 0 },
+    { 0x2010, 0, 0 },
+    { 0x2010, 1, 0 },
+    { 0x2010, 2, 0 },
+    { 0x2010, 3, 0 },
+    { 0x8000, 32, 0 },
+    { 0x1000, 2, 0 },
+    { 0x4041, 33, 0 },
+    { 0x4021, 34, 3 },
+    { 0x4021, 46, 1 },
+    { 0x4021, 47, 2 },
+    { 0xFFFF, 0, 0 },
+};
+struct PauseMenuEntry pauseMenuGameSettings[11] = {
+    { 0x2000, 46, 0 },
+    { 0x1000, 2, 0 },
+    { 0x4005, 37, 1 },
+    { 0x4005, 38, 0 },
+    { 0x4105, 40, 5 },
+    { 0x4005, 39, 7 },
+    { 0x4005, 43, 3 },
+    { 0x4005, 42, 4 },
+    { 0x1000, 1, 0 },
+    { 0x4021, 57, 0 },
+    { 0xFFFF, 0, 0 },
+};
+struct PauseMenuEntry pauseMenuAudioSettings[22] = {
+    { 0x2000, 47, 0 },
+    { 0x1000, 2, 0 },
+    { 0x4201, 51, 0 },
+    { 0x4400, 0, 0 },
+    { 0x4800, 0, 0 },
+    { 0x4800, 0, 1 },
+    { 0x1000, 1, 0 },
+    { 0x4201, 52, 1 },
+    { 0x4400, 1, 0 },
+    { 0x4800, 1, 0 },
+    { 0x4800, 1, 1 },
+    { 0x1000, 1, 0 },
+    { 0x4201, 53, 2 },
+    { 0x4400, 2, 0 },
+    { 0x4800, 2, 0 },
+    { 0x4800, 2, 1 },
+    { 0x1000, 1, 0 },
+    { 0x4109, 41, 4 },
+    { 0x4109, 56, 7 },
+    { 0x1000, 1, 0 },
+    { 0x4021, 57, 0 },
+    { 0xFFFF, 0, 0 },
+};
+struct PauseMenuEntry pauseMenuAbortLevel[9] = {
+    { 0x1000, 12, 0 },
+    { 0x8000, 34, 0 },
+    { 0x1000, 4, 0 },
+    { 0x2000, 48, 0 },
+    { 0x1000, 2, 0 },
+    { 0x4081, 49, 0 },
+    { 0x1000, -2, 0 },
+    { 0x4021, 50, 0 },
+    { 0xFFFF, 0, 0 },
+};
+struct PauseLight gPauseMedalLights = {
+    { &gPauseMedalLights.second, 0, 0x01000000, { 0, 0, 0 }, { 0.0f, 0.0f, 1.0f }, { 0.25f, 0.25f, 0.25f }, 0.0f, { 0 } },
+    { 0, &gPauseMedalLights.first, 0x01000000, { 0, 0, 0 }, { -0.5f, 0.5f, 4.0f }, { 1.0f, 1.0f, 1.0f }, 10.0f, { 0 } },
+};
+u32 D_mission_overlay_80109FD4[3] = { 0x00403021, 0x0C008DB5, 0x00000000 };
+
 // One table of 6 entries at 0x80109CFC; updateHudHealthIndicator blends entry [n] into [n + 1]:
 //   [0]     advanced shield (blends into [1], full-health green)
 //   [1..3]  standard health, indexed by (1 - health) * 4, so [1 + 0..2] (reads up to [4])
 //   [3]     critical health (health < 0.25; reads [3] and [4])
-// The symbol files still split it into advancedShieldColors (0x8), standardHealthColors (0x10) and
-// criticalHealthColors (0x18), so the latter two are offsets into this array.
-extern struct healthIndicatorColors advancedShieldColors[6];
-extern u8 missionObjectiveTextIds[0x14][4];
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvKoelsch);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvT16);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvIntercept);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvFalcon);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvSpdr);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvVwing);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvAwing);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvYwing);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strOvXwing);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strWeaponBomb);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strWeaponTorp);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strWeaponClust);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_and_pause_menu", strWeaponMissl);
 
 void updateHudHealthIndicator(struct HudContext *hud, f32 dt) {
     f32 pulse;
@@ -345,10 +468,6 @@ extern s16 gHudHighResVariant;
 // gNpcCategoryHeads[11] (the NPC slot pool, see symbol_files). Read as an array element: as a plain scalar the
 // load is scheduled above the preceding texture-id store.
 extern u16 gNpcCategoryHeadHud[];
-extern char *gPlayerCraftAssetPaths[];
-extern char *gSecondaryWeaponAssetPaths[];
-extern struct rgba secondaryWeaponRingColors[];
-extern struct rgba secondaryWeaponSymbolColors[];
 void *findCockpitModelNode(char *);
 struct MeshInstance *instantiateHobObjectByName(char *);
 struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx);
@@ -843,11 +962,6 @@ s32 evalPauseMenuInputMode(s32 controller, s32 input) {
  * rest02, current_entry is signed, saveDelay is a u8, repeatTimer/unkD7C are floats), so this function uses a local view
  * of the same object, with the hud.h names where they agree.
  */
-struct PauseMenuEntry {
-    /* 0x0 */ u16 flags;
-    /* 0x2 */ s16 action;
-    /* 0x4 */ s16 arg;
-}; // size = 0x6
 
 /* The rotating medal model shown on the pause screen (HUD + 0x250). */
 struct PauseMedalObj {
@@ -921,7 +1035,6 @@ struct PauseScreenHud {
 };
 
 extern u8 gPauseRaisedMissionFlag100;
-extern u8 missionObjectiveSpeechIds[];
 extern u8 gGameSettingsMusicVolume;  // gGameSettings.musicVolume
 extern u8 gGameSettingsSoundFxVolume;  // gGameSettings.soundFxVolume
 extern u8 gGameSettingsSpeechVolume;  // gGameSettings.speechVolume
@@ -930,10 +1043,6 @@ extern s32 gSceneViSetFlags;
 extern s32 gSceneViClearFlags;
 extern u8 gDebugFreeCameraActive;
 extern u8 D_main_bss_80138926;
-extern struct PauseMenuEntry pauseMenuMissionObjectives[];
-extern struct PauseMenuEntry pauseMenuGameSettings[];
-extern struct PauseMenuEntry pauseMenuAudioSettings[];
-extern struct PauseMenuEntry pauseMenuAbortLevel[];
 s32 getSpeechPlaybackElapsedTime(f32 *arg0);
 
 void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
@@ -1270,12 +1379,7 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
     }
 }
 
-struct PauseLight {
-    /* 0x00 */ u8 pad00[0x70];
-    /* 0x70 */ Vec3f dir;
-};
 
-extern struct PauseLight gPauseMedalLights;
 extern u16 gSubtitleFontId;
 extern u8 gMissionStateCompletedObjectiveFlags; // gMissionState.completedObjectiveFlags
 extern u8 gMissionStateHiddenObjectiveFlags; // gMissionState.hiddenObjectiveFlags
@@ -1650,12 +1754,12 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
             // needed to match: through a temporary, the light's lui lands in sinf's delay slot, not bc1f's
             {
                 f32 t = sinf(s->dimPhase);
-                gPauseMedalLights.dir[0] = t;
+                gPauseMedalLights.second.dir[0] = t;
             }
             n = 0; // n doubles as the flip flag (the target keeps it in n's register, s6)
-            gPauseMedalLights.dir[1] = cosf(s->dimPhase);
-            gPauseMedalLights.dir[2] = 0.0f;
-            normalize_vector(gPauseMedalLights.dir);
+            gPauseMedalLights.second.dir[1] = cosf(s->dimPhase);
+            gPauseMedalLights.second.dir[2] = 0.0f;
+            normalize_vector(gPauseMedalLights.second.dir);
             if (f2 > 90.0f && f2 < 270.0f) {
                 n = 1;
             }
