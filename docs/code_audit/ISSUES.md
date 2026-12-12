@@ -349,6 +349,15 @@ These do not affect the SN compiler that builds the ROM.
     `load_hmt_and_hob(path, (f32 *)nabooStarfighterCheatHash, ...)` in `mission_flow.c`: the original passes the
     cheat hash word in the `animColors` slot. `renderTowCable` still takes `s32 *` (its caller
     in `cinematic_camera.c` casts); `struct NpcRenderMsg *` would be its real type.
+- **Tranche 3, started 2026-12-12** (branch `claude/portability-warnings`; ROM hash and `check_all.sh` unchanged):
+  functions that take a name or a string now take `char *`, so string literals pass without `-Wpointer-sign`
+  (378 to 139; 1,874 warnings to 1,635): `rs_strcpy`, `rs_strncpy`, `rs_strcat`, `rs_strcmp` (they read through
+  `u8 *` locals, as the C library compares unsigned bytes), `instantiateHobObjectByName`,
+  `instantiateNamedMeshInstance`, `getHobObjectByName`, `computeAttachPointTransform`, `findMeshInstanceNodeByName`,
+  `loadGameOrFrontTxtFile`, `loadVoiceTxtFile`, `get_manifest_entry_type`, the five name lookups in
+  `dat_item_helpers.h`, `dealDamagetoDatItem` and `startCutsceneCamera`. `rs_strncat` keeps `u8 *`: its loop tests a
+  byte read through the parameter, so `char *` would change `lbu` to `lb`. The 139 left are mostly `u8 *` locals
+  and fields that hold names and are passed to these functions; each needs the file rechecked.
 - **Next:** the warnings (2026-12-07, after the B11 fixes: 1,873 in all, 1,044 `-Wincompatible-pointer-types`, 378
   `-Wpointer-sign`). `-Wincompatible-pointer-types` is mostly struct views of one object passed between
   files, and most of it goes away as structs get real names (the naming plan in the roadmap). `findAssetAcrossSegments`

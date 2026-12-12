@@ -75,7 +75,7 @@ s32 loadTxtFile(u8 *name, u8 isVoice) {
     return 1;
 }
 
-void loadGameOrFrontTxtFile(u8 *name) {
+void loadGameOrFrontTxtFile(char *name) {
     loadTxtFile(name, 0);
 }
 
@@ -101,7 +101,7 @@ void freeTxtFile(void) {
     languageStringOffsets = NULL;
 }
 
-void loadVoiceTxtFile(u8 *name) {
+void loadVoiceTxtFile(char *name) {
     loadTxtFile(name, 1);
 }
 

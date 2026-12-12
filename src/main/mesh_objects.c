@@ -101,7 +101,7 @@ struct HobFile {
 };
 
 int sprintf(char *, const char *, ...);
-s32 get_manifest_entry_type(u32, u8 *);
+s32 get_manifest_entry_type(u32, char *);
 s32 get_asset_size_extra(s32, char *);
 void decrypt_ns_hmt(u8 *, s32, u32);
 void processMeshTreeExcludingList(struct meshdef0 *node, struct UnkMeshExcludeEntry *excl);
@@ -374,7 +374,7 @@ u8 isHobObjectLoaded(char *nameStr) {
     return idx != 0xFFFF;
 }
 
-struct MeshInstance *instantiateHobObjectByName(u8 *name) {
+struct MeshInstance *instantiateHobObjectByName(char *name) {
     struct MeshInstance *inst;
     struct meshdef0_prelude *p0;
     struct meshdef0_inner *n0;
@@ -484,7 +484,7 @@ struct MeshInstance *instantiateHobObjectByName(u8 *name) {
     return NULL;
 }
 
-struct MeshInstance *instantiateNamedMeshInstance(u8 *name) {
+struct MeshInstance *instantiateNamedMeshInstance(char *name) {
     struct MeshInstance *inst;
     struct meshdef1 *src;
     struct meshdef1 *m;
@@ -661,7 +661,7 @@ void releaseFlaggedMeshInstanceMeshes(struct MeshInstance *inst) {
     }
 }
 
-struct object_entry *getHobObjectByName(u8 *name) {
+struct object_entry *getHobObjectByName(char *name) {
     u8 *p;
     u8 *e;
     s32 sum;
@@ -932,7 +932,7 @@ struct UnkHmtTexNode {
     u8 count;
 };
 
-s32 computeAttachPointTransform(struct MeshInstance *inst, u8 *name, s32 idx, f32 *out, Mat4x3 nodeMtx, s32 useNodeMtx) {
+s32 computeAttachPointTransform(struct MeshInstance *inst, char *name, s32 idx, f32 *out, Mat4x3 nodeMtx, s32 useNodeMtx) {
     Mat4x3 chainMtx[2];
     struct UnkHmtTexNode *node;
     struct meshdef0_inner *m0;
@@ -1318,7 +1318,7 @@ struct UnkHmtOwner {
     struct UnkHmtMaterial nodes[1];
 };
 
-void *findMeshInstanceNodeByName(struct UnkHmtOwner *inst, u8 *name, s32 *outSrcNode) {
+void *findMeshInstanceNodeByName(struct UnkHmtOwner *inst, char *name, s32 *outSrcNode) {
     struct UnkHmtMaterialName *entry = inst->objectEntry->nodeNames;
     s32 i;
 

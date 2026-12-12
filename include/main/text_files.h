@@ -13,10 +13,10 @@ enum Language {
 };
 
 s32   loadTxtFile(u8*, u8);
-void  loadGameOrFrontTxtFile(u8*);
+void  loadGameOrFrontTxtFile(char *);
 char *getGameOrFrontText(s32 textId);
 void  freeTxtFile(void);
-void  loadVoiceTxtFile(u8*);
+void  loadVoiceTxtFile(char *);
 void  getVoiceText(s32);
 char *getVoiceTxtStringPtr(u16 textId);
 

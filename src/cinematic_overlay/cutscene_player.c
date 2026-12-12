@@ -1675,7 +1675,7 @@ extern struct CinematicVideoMode cutsceneViSettings[][20];
 s32 loadDataBlockManifest(char *);
 void addOverlayGapToHeap(u8);
 void allocAllInitialNpcSlots(void);
-void loadGameOrFrontTxtFile(u8 *);
+void loadGameOrFrontTxtFile(char *);
 void initVoiceSubtitleSystem(void);
 void setSubtitleOverlayScreenPos(s16, s16);
 

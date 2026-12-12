@@ -79,7 +79,7 @@ extern u8 gObjectiveBooleans[0x80];
 extern f32 gObjectiveTimers[8];
 void setRngSeed(u32);
 void allocAllInitialNpcSlots(void);
-void loadGameOrFrontTxtFile(u8 *);
+void loadGameOrFrontTxtFile(char *);
 void initVoiceSubtitleSystem(void);
 void initPlayerMissionStateFromSettings(void);
 void gatherActiveUnlockFlags(void);

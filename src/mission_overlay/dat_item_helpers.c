@@ -14,7 +14,7 @@
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-f32 calculateDatItemDistanceToPlayer(u8 *name) {
+f32 calculateDatItemDistanceToPlayer(char *name) {
     f32 d[3];
     f32 *itemPos;
     f32 *playerPos;
@@ -109,7 +109,7 @@ u8 initActorTowardNamedDatItem(char *actorName, char *nodeName) {
 }
 
 
-s32 initAnchoredActorTowardNamedDatItem(u8 *actorName, u8 *nodeName) {
+s32 initAnchoredActorTowardNamedDatItem(char *actorName, char *nodeName) {
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)actorName);
     void *target;
     struct UnkTowardActor *actor;
@@ -145,7 +145,7 @@ struct UnkHealthQuery {
 
 extern s32 gMissionDifficulty;
 
-s32 getDatItemHealth(u8 *name) {
+s32 getDatItemHealth(char *name) {
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)name);
     void *npc;
     struct UnkHealthQuery query;
@@ -170,7 +170,7 @@ s32 getDatItemHealth(u8 *name) {
 }
 
 
-f32 getDatItemHealthPercentage(u8 *name) {
+f32 getDatItemHealthPercentage(char *name) {
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)name);
     void *npc;
 
@@ -221,7 +221,7 @@ void fadeOutSpeechForDatItem(void) {
     fadeOutSpeechAndLockQueue();
 }
 
-void playStageMusicForNamedDatItem(u8 *name, s32 arg) {
+void playStageMusicForNamedDatItem(char *name, s32 arg) {
     triggerStageMusicForNamedDatItem((char *)name, arg);
 }
 

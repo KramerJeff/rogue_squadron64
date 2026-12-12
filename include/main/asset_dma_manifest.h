@@ -83,7 +83,7 @@ u8    setupAssetDma(OSId, struct ServiceMessage*, void*, u32, u32, void*);
 void  noopHandler_80004FC8(void);
 void  noopHandler_80004FD0(void);
 s32   setManifestPathPrefix(s32, u8*);
-s32   get_manifest_entry_type(u32, u8*);
+s32   get_manifest_entry_type(u32, char *);
 s32   get_asset_size_simple(s32, char*);
 s32   zlibReturnZeroStub(void);
 void  synchronousDmaTransfer(u8*, u8*, s32);

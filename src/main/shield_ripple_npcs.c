@@ -328,7 +328,7 @@ extern u8 shieldHitColorRed[];
 extern u8 shieldHitColorGreen[];
 extern void *gShieldPalette;
 
-struct MeshInstance *instantiateHobObjectByName(u8 *);
+struct MeshInstance *instantiateHobObjectByName(char *);
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline HaSlot *findFreeRipple(HaMeshState *ms) {

@@ -126,7 +126,7 @@ extern struct DatType0Item **gConditionalSpawnItems;
 
 int sprintf(char *, const char *, ...);
 void parseDatEventTriggers(u8 **, s32);                         /* mission_overlay/dat_event_triggers */
-struct MeshInstance *instantiateHobObjectByName(u8 *name);    /* main/mesh_objects */
+struct MeshInstance *instantiateHobObjectByName(char *name);    /* main/mesh_objects */
 
 struct dat_file_header *loadDatFile(char *levelDir) {
     char path[40];

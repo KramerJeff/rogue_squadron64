@@ -875,7 +875,7 @@ s32 setManifestPathPrefix(s32 segment, u8 *prefix) {
     return 1;
 }
 
-s32 get_manifest_entry_type(u32 segment, u8 *entry_name) {
+s32 get_manifest_entry_type(u32 segment, char *entry_name) {
     struct manifest_entry *entry;
 
     entry = findEntryInSegments((s32 *)&segment, entry_name, 1);

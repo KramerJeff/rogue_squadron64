@@ -350,7 +350,7 @@ extern char *gSecondaryWeaponAssetPaths[];
 extern struct rgba secondaryWeaponRingColors[];
 extern struct rgba secondaryWeaponSymbolColors[];
 void *findCockpitModelNode(char *);
-struct MeshInstance *instantiateHobObjectByName(u8 *);
+struct MeshInstance *instantiateHobObjectByName(char *);
 struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx);
 void renderRadarMinimap(struct Radar *radar);
 void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight, u16 *out, s32 maxFrames, s32 flags);

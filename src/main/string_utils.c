@@ -39,10 +39,10 @@ s32 rs_strcasecmp(u8 *left, u8 *right) {
     return 0;
 }
 
-u8 *rs_strcpy(u8 *dest, u8 *src) {
+char *rs_strcpy(char *dest, char *src) {
     u8 c;
-    u8 *s = src;
-    u8 *d = dest;
+    u8 *s = (u8 *)src;
+    u8 *d = (u8 *)dest;
 
     do {
         c = *s++;
@@ -51,10 +51,10 @@ u8 *rs_strcpy(u8 *dest, u8 *src) {
     return dest;
 }
 
-u8 *rs_strncpy(u8 *dest, u8 *src, s32 size) {
+char *rs_strncpy(char *dest, char *src, s32 size) {
     u8 c;
-    u8 *s = src;
-    u8 *d = dest;
+    u8 *s = (u8 *)src;
+    u8 *d = (u8 *)dest;
     u8 *out;
 
     while (size > 0) {
@@ -70,10 +70,10 @@ u8 *rs_strncpy(u8 *dest, u8 *src, s32 size) {
     return dest;
 }
 
-u8 *rs_strcat(u8 *dest, u8 *src) {
+char *rs_strcat(char *dest, char *src) {
     u8 c;
-    u8 *s = src;
-    u8 *d = dest;
+    u8 *s = (u8 *)src;
+    u8 *d = (u8 *)dest;
 
     while (*d != 0) {
         d++;
@@ -99,7 +99,7 @@ u8 *rs_strncat(u8 *dest, u8 *src, s32 size) {
     return dest;
 }
 
-s32 rs_strcmp(u8 *left, u8 *right) {
+s32 rs_strcmp(char *left, char *right) {
     s32 leftLen;
     s32 rightLen;
     s32 checkLen;
@@ -114,9 +114,9 @@ s32 rs_strcmp(u8 *left, u8 *right) {
         rightLen = leftLen;
     }
 
-    tempLeft = left;
+    tempLeft = (u8 *)left;
     checkLen = rightLen;
-    tempRight = right;
+    tempRight = (u8 *)right;
     while (checkLen > 0) {
         if ((*tempLeft == 0) && (*tempRight == 0)) break;
         leftChar = *tempLeft;
