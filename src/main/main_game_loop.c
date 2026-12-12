@@ -3,14 +3,37 @@
 // runMissionLoop, endMissionCleanup). After a mission it switches on gMissionState.missionResult:
 // 0 quit from the pause menu, 1 complete, 2 failed, 3 game over, 4/5 demo ended.
 #include "common.h"
+
+#include "PR/os.h"
+#include "PR/ultratypes.h"
+#include "mission_state.h"
+
+struct MissionState gMissionState;
+u8 gEndingCutsceneActive;
+u8 gCinematicActive;
+u8 gMenuOverlayActive;
+
+#include "game_settings.h"
+
+struct GameSettings gGameSettings;
+
+#include "levels.h"
+
+enum Level gCurrentLevel;
+
+#include "mission_stats.h"
+
+struct mission_stats missionStats;
+OSContPad gPolledControllerPads[4];
+u8 gCutsceneIsExtro;
+u16 gTerrainRenderNpcSlot;
+f32 gMissionElapsedTime;
+
 #include "common_variables.h"
 
 #include "main/main_game_loop.h"
 
-#include "PR/ultratypes.h"
 #include "game_config.h"
-#include "game_settings.h"
-#include "mission_state.h"
 
 #include "cinematic_overlay/cutscene_player.h"
 #include "main/overlay_loading.h"
@@ -21,9 +44,14 @@
 #include "main/font_and_player_anim.h"
 #include "main/level_config.h"
 #include "main/game_settings_save.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80130BD0.h"
-#include "main/bss_80136FD0.h"
+#include "main/npc_spawn_groups.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
+#include "main/grid_layer.h"
+#include "main/dat_file_loading.h"
 #include "menu_overlay/menu_init_and_unlocks.h"
 #include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/mission_flow.h"

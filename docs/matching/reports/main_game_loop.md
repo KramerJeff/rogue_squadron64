@@ -119,3 +119,17 @@ all 9 (single set, folded). `struct MissionState *st = &gMissionState; f(st->med
 ## Wave 16 gate (orchestrator)
 
 `mainGameLoop` enabled and matching after the reloc_addrs override `gMissionState addend:+0xC` at rom 0x3EEFC/0x3EF00.
+
+## Data and bss
+
+Defined the 0x80130B10 range above the includes, in target order, with `#include`s of `mission_state.h`, `game_settings.h`, `levels.h`, `mission_stats.h` interleaved so gcc keeps address order (the headers' externs would otherwise fix a different order). Defined: `gMissionState`, `gEndingCutsceneActive`, `gCinematicActive`, `gMenuOverlayActive`, `gGameSettings`, `gCurrentLevel`, `missionStats`, `gPolledControllerPads[4]`, `gCutsceneIsExtro` (u8), `gTerrainRenderNpcSlot` (u16), `gMissionElapsedTime`. No fillers.
+
+## Aliases
+- In `gMissionState`: `D_main_bss_80130B12` (+2), `gMissionStateResult` (+4), `gMissionStateCompletedObjectiveFlags` (+5), `gMissionStateHiddenObjectiveFlags` (+6), `D_main_bss_80130B17` (+7), `gMissionStateActiveUnlockFlags` (+8), `gMissionStateMedalPerLevel` (+0xC), `gMissionStateMaxUnlockedLevel` (+0x1F), `D_main_bss_80130B34` (+0x24), `D_main_bss_80130B35` (+0x25).
+- In `gGameSettings`: `gGameSettingsVehicleId` (+1), `gGameSettingsSaveSlot` (+4), `gGameSettingsLanguage` (+6), `D_main_bss_80130B47` (+7), `gGameSettingsFlags0` (+0xC), `gGameSettingsFlags1` (+0x10), `gGameSettingsNoControllerAtBoot` (+0x16), `gGameSettingsCheatCodeFlags` (+0x18), `gGameSettingsMusicVolume` (+0x20), `gGameSettingsSoundFxVolume` (+0x21), `gGameSettingsSpeechVolume` (+0x22), `D_main_bss_80130B63` (+0x23), `D_main_bss_80130B64` (+0x24), `gGameSettingsNabooStarfighterCheatHash` (+0x28), `D_main_bss_80130B6C` (+0x2C).
+- In `missionStats`: `D_main_bss_80130B86` (+0xE).
+- `gPolledPad2Errno` = `gPolledControllerPads[1].errno` (+0xA).
+
+At the Task 8 flip every other file's use of these alias names was rewritten to the field (`gGameSettings.unlockAndSettingsFlags[1]`, `gMissionState.missionResult`, `gPolledControllerPads[1].errno`, ...), the `main_game_loop.h` externs `gGameSettingsFlags0/1` and `gGameSettingsCheatCodeFlags` were deleted, and the names left the symbol files.
+
+`check_func.py`: OBJECT MATCH.
