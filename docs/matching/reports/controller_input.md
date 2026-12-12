@@ -112,3 +112,7 @@ Orchestrator (wave 17): the NULL-check match was first held for the owner (an al
 `(s32)self == 2`). The repo keeps the wave 16 draft at score 6; the matching file is saved in the session scratchpad
 as `7A8E0_null_check_match.c`.
 Owner decision 2026-12-03: always-false NULL checks are allowed. The match is enabled.
+
+## Data and bss
+
+Defined (80139990 0xFC0-0xFE0): `u32 gPreviousButtonsPressed[4]`, `u32 gNewButtonsPressed[4]` (declared extern in `main/controller_input.h`). No aliases. check_func: OBJECT MATCH.

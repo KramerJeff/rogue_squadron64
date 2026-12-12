@@ -7,10 +7,17 @@
 
 #include "game_settings.h"
 
-#include "main/bss_80130B10.h"
-#include "main/bss_80139990.h"
+#include "PR/os.h"
+#include "PR/ultratypes.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "main/controller_input.h"
+#include "main/dat_npc_setup.h"
 #include "main/controller_si_polling.h"
 #include "main/controller_input.h"
+
+u32 gPreviousButtonsPressed[4];
+u32 gNewButtonsPressed[4];
 
 void setNewAndPreviousButtonsPressed(void) {
     u32 unused[2] UNUSED; // unused; keeps the 0x28 frame (maybe a compiled-out helper's local)
