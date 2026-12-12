@@ -134,3 +134,7 @@ the `.lreg`/`.greg` dumps:
   now comes first) and the two callers pass `(struct NpcMeshState *)&d->ms` (same layout as `HaMeshState`).
 
 No permuter. No original-game bug involved.
+
+## Data and bss
+
+Defined `shieldHitRippleThreshold` (60000.0f), `shieldHitColorRed`, `shieldHitColorGreen` (u8[4]) and the pad word `D_main_800A0D8C` (0x00001021). OBJECT MATCH.

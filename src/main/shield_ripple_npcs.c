@@ -323,9 +323,10 @@ typedef struct {
 typedef struct { Mat4x3 m; } HaFrame;
 typedef struct { f32 x, y, z; } HaV3;
 
-extern f32 shieldHitRippleThreshold;
-extern u8 shieldHitColorRed[];
-extern u8 shieldHitColorGreen[];
+f32 shieldHitRippleThreshold = 60000.0f;
+u8 shieldHitColorRed[4] = { 0xEF, 0x51, 0x52, 0xFF };
+u8 shieldHitColorGreen[4] = { 0x84, 0xE7, 0x18, 0xFF };
+u32 D_main_800A0D8C = 0x00001021;
 extern void *gShieldPalette;
 
 struct MeshInstance *instantiateHobObjectByName(char *);
