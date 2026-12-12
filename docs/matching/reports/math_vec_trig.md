@@ -202,3 +202,22 @@ What blocks it:
 Lesson for the brief: under gcc 2.7.2 `-ffast-math`, a source `neg.s` that feeds on a `sub.s` survives only if
 `combine` cannot substitute the subtraction. Check `--try-compilers` first: a function that matches only without
 `-ffast-math` in a `-ffast-math` file is blocked by that fold, not by the shape of its C.
+
+## mat3x3InverseInto: MATCHED, and the file no longer uses -ffast-math (2026-12-12)
+
+**The file is `OBJECT MATCH` with all 32 functions in C and no trick.** The `Makefile` line
+`build/src/main/math_vec_trig.s: CFLAGS += -ffast-math` is gone; the file is plain gcc 2.7.2 `-O2`.
+
+- The open MusyX decomp (AxioDL/musyx, `snd_math.c`) has this routine as `salInvertMatrix`, with
+  `b = -(in->m[1][0] * in->m[2][2] - in->m[2][0] * in->m[1][2]);`. That is the old one-expression draft, which matches
+  only without `-ffast-math`.
+- A three-file split (13 matrix functions without the flag) was checked and rejected: `.text` has no padding at
+  0x8001C774 or 0x8001CF2C, `.rodata` has none at +0xA4 either, and the jump table at +0xA8 is 8-aligned only as
+  part of one section. It was one source file.
+- So the ten functions that "needed" `-ffast-math` had to differ in source. They did, in two ways only:
+  - `sqrtf(x)` (3 calls: `atan2Approx`, `vec3Length`, `isSphereInViewFrustum`) is now `sqrtfAsmMovable(x)`, like the
+    file's other square roots. Without the flag `sqrtf` adds the NaN check and a call.
+  - `DEGREE_TO_RADIAN_F(degrees) / 2.0f` (3 uses: `quatFromCardinalAxis`, `quatFromAxisAngle`) is now
+    `degrees * (M_DTOR_F / 2.0f)`. The flag had been folding the division into the constant.
+  The other seven differed only through shifted `.rodata` offsets.
+- Verified: `check_func.py` 32 matched, `OBJECT MATCH`; full build hash; `check_all.sh` 157 files, 0 failing.
