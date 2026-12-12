@@ -38,5 +38,6 @@ void updateCamerasAndViewMatrices(f32 dt);
 void startLevelDatCamera(s32, char *);
 
 extern char *gCutsceneCameraItemName; /* name of the effect object the objective waits for */
+extern char *gCableCamItemName;
 
 #endif

@@ -114,8 +114,6 @@ void loadLevelTextureCache(s32);
 void setSubtitleOverlayScreenPos(s16, s16);
 void choosePlayerCraftAssets(enum PlayerCraft *);
 
-extern u8 gZeroVector[]; // zero-filled in main data; initMission passes it as two vectors
-
 void initMission(void) {
     u8 unused[0x50] UNUSED;
     enum PlayerCraft crafts[2];
@@ -597,7 +595,6 @@ struct PrimaryViewSetupView {
     f32 fov;    /* SceneViewCamera.fov */
 };
 
-extern s32 gCableCamItemName;
 extern struct PrimaryViewSetupView gPrimaryViewSetup;
 extern f32 gHudOpacity; // defined f32 in hud_and_pause_menu.c
 extern u8 gGameSettingsVehicleId;
@@ -615,7 +612,7 @@ s32 beginCutsceneCamera(void) {
     if (gMissionMode != 7 && gMissionMode != 0) {
         return 0;
     }
-    if ((s32)gCutsceneCameraItemName != gCableCamItemName) {
+    if (gCutsceneCameraItemName != gCableCamItemName) {
         *(struct Vec3Copy *)gCameraItemReferencePos = *(struct Vec3Copy *)((u8 *)getLevelDatItemByName(gCutsceneCameraItemName) + 0x10);
         gMissionFlags |= 8;
         lookupActivePlayerCraftGridCell();
