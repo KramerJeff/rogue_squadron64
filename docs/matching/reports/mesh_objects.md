@@ -266,3 +266,13 @@ Forms tried (scores setMesh / addNpc / selectMesh):
   for/goto form; 25 min, -j 4, 38k iterations): base 170, best 140. The three 140 candidates add `count++; count--;`
   inside the inner loop, write `count = tmp == 0; if (count) return;`, or test `else if (count)`. All three only add
   references to count, so they confirm the mechanism; none is legitimate.
+
+## Data and bss in C (2026-12-12)
+
+bss 0x540 defined: `hobObjectListItems[0x60]`, filler `D_main_bss_80139488[8]` (hobObjectHashMap must start at +0x490; nothing labelled between), `hobObjectHashMap`, `gVisibilityBucketEvenCount/OddCount`, `gMeshInstancePool`, `gMeshInstancePoolFreeList`, `gMeshInstancePoolFreeCount`, `gMeshInstancePoolUsedCount`. `gMeshInstanceIdFreeTop/List` stay extern (speech_playback owns them).
+
+`extern struct MeshInstance *gMeshInstancePool;` was deleted from `include/main/mesh_objects.h` (only this file used it): gcc orders commons by first declaration, and that extern put the pool at +0. OBJECT MATCH.
+
+## Aliases
+
+- `hobObjectListTailNextIndex` = `hobObjectListItems[0x5F].nextIndex`
