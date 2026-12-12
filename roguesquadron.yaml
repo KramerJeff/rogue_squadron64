@@ -431,7 +431,7 @@ segments:
       - [0xA0850, data,  "main/A0850"]
       - [0xA08D0, .data,  "main/audio_listener_snd_load"]
       - [0xA0BE0, .data,  "main/speech_playback"]
-      - [0xA11D0, data,  "main/level_config"]
+      - [0xA11D0, .data,  "main/level_config"]
       - [0xA15C0, data,  "main/A15C0"]
       - [0xA1660, .data,  "main/game_settings_save"]
       - [0xA1690, data,  "main/A1690"] # debris_npcs
@@ -587,7 +587,7 @@ segments:
       - [0x0010A030, c,    "mission_overlay/level_objective_handling/lv_k"]
       - [0x0010A220, c,    "mission_overlay/level_objective_handling/lv_j"]
       - [0x0010A240, data,   "mission_overlay/player_snow_speeder"]
-      - [0x0010A270, data,   "mission_overlay/tow_cable"]
+      - [0x0010A270, .data,   "mission_overlay/tow_cable"]
       - [0x0010A280, .data,   "mission_overlay/player_craft_physics"]
       - [0x0010A330, data,   "mission_overlay/player_xwing"]
       - [0x0010A400, data,   "mission_overlay/player_awing"]
@@ -627,7 +627,7 @@ segments:
       - [0x0010C2B0, .data,   "mission_overlay/level_objective_handling/lv_1"]
       - [0x0010C2C0, .data,   "mission_overlay/level_objective_handling/lv_2"]
       - {type: bss, vram: 0x8010B6D0, name: "mission_overlay/player_snow_speeder"}
-      - {type: bss, vram: 0x8010B6E0, name: "mission_overlay/tow_cable"}
+      - {type: .bss, vram: 0x8010B6E0, name: "mission_overlay/tow_cable"}
       - {type: bss, vram: 0x8010B740, name: "mission_overlay/player_craft_physics"}
       - {type: .bss, vram: 0x8010BC80, name: "mission_overlay/player_xwing"}
       - {type: .bss, vram: 0x8010BCA0, name: "mission_overlay/input_and_demo_playback"}

@@ -248,6 +248,41 @@ overlay vram and keeps the auto name; `rename_symbols.py` now adds the attribute
 `entry` segment (splat never applies them, so `func_entry_80000400`/`8000040C` stay). A worker typing doc text with
 backticks inside `bash -c "..."` runs those words as commands; tell workers to write text with the file tools.
 
+## A data wave
+
+Moving `.data` / `.bss` from splat's assembly into C (`docs/ROADMAP.md`, "What is left", item 3). Workers follow
+"Data and bss" in [WORKER_BRIEF.md](WORKER_BRIEF.md) and end with `check_func.py` at `OBJECT MATCH`. The pilot was
+`mission_overlay/tow_cable` (2026-12-12). Once per wave, with no worker running:
+
+1. **Header changes** the workers asked for (struct sizes, declarations), then re-check those files.
+2. **Flip** each converted file: in `roguesquadron.yaml` the segment type `data` becomes `.data` and `bss` becomes
+   `.bss`; in `provisional.ld` the line `build/asm/data/<seg>/<file>.data.o(.data);` becomes
+   `build/src/<seg>/<file>.o(.data);` (same for `.bss`), or is deleted if the `src` line is already there. For a
+   range of a shared blob, the blob is split first (`data_queue.py --propose`, `tools/data_owners.txt`).
+3. **Delete the stale assembly**: `asm/data/<seg>/<file>.data.s` / `.bss.s` and `build/asm/data/<seg>/<file>.*.o`.
+   splat does not remove them and the `Makefile` still assembles every `.s` under `asm/data` (`--snapshot` copies
+   only objects named in `provisional.ld`, so they do no harm there). `data_queue.py --check` reports each one as
+   `stale asm source`. One that comes back after every split means its yaml line was not flipped: the
+   `level_config` data has been linked from C for a while, but its yaml line is still `data`.
+4. **Re-split**: `~/venvs/rogue_squadron64/bin/splat split roguesquadron.yaml`, then on Windows
+   `git checkout -- roguesquadron.ld undefined_syms_auto.txt`.
+5. **Delete stale assignments.** After the restore, delete the line of every converted symbol from
+   `undefined_syms_auto.txt` (and `undefined_funcs_auto.txt`). A symbol assigned there is a linker-script
+   assignment that silently overrides the C definition, so a misplaced object still links to the right address and
+   the hash cannot catch it. (tow_cable had none: splat-defined objects are not in these files, but sized symbols
+   inside a blob can be.)
+6. **Build and check**: `make -j10 && sha1sum build/tyler.z64 && python3 tools/data_queue.py --check`. The hash must
+   match and `--check` must exit 0 (16-aligned ranges, no gaps or overlaps, owners exist, no stale assignment, no
+   stale asm source). Also look up each converted symbol in `build/tyler.elf.map`.
+7. **Only after the hash matched**: `python3 tools/check_func.py --snapshot && bash tools/check_all.sh`, expecting
+   `0 failing`.
+8. **Commit** each C file with its report (`Move <what> data and bss into C in <segment>/<file>`), then the yaml,
+   `provisional.ld`, `undefined_syms_auto.txt` and header changes of the wave in one commit.
+
+If the hash does not match: do not snapshot. Compare the converted symbols' addresses in the map with the symbol
+files, and the section sizes with the old objects (`mips-linux-gnu-objdump -h`). The usual causes are bss order
+(statics are emitted before globals), an object over 4 bytes realigned to 8, or a missing non-zero padding word.
+
 ## Orchestrator fixes after a wave
 
 Only with no worker running. Batch every reloc and symbol fix of the wave into one re-split.

@@ -865,7 +865,7 @@ SECTIONS
         build/src/mission_overlay/vector_angle_helpers.o(.data);
         build/src/mission_overlay/dat_event_triggers.o(.data);
         build/asm/data/mission_overlay/player_snow_speeder.data.o(.data);
-        build/asm/data/mission_overlay/tow_cable.data.o(.data);
+        build/src/mission_overlay/tow_cable.o(.data);
         build/src/mission_overlay/player_craft_physics.o(.data);
         build/asm/data/mission_overlay/player_xwing.data.o(.data);
         build/asm/data/mission_overlay/player_awing.data.o(.data);
@@ -943,7 +943,7 @@ SECTIONS
         build/src/mission_overlay/vector_angle_helpers.o(.bss);
         build/src/mission_overlay/dat_event_triggers.o(.bss);
         build/asm/data/mission_overlay/player_snow_speeder.bss.o(.bss);
-        build/asm/data/mission_overlay/tow_cable.bss.o(.bss);
+        build/src/mission_overlay/tow_cable.o(.bss);
         build/asm/data/mission_overlay/player_craft_physics.bss.o(.bss);
         build/src/mission_overlay/player_xwing.o(.bss);
         build/src/mission_overlay/player_awing.o(.bss);

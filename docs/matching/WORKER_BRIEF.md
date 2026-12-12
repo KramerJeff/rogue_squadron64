@@ -349,6 +349,54 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
 - **Unreferenced strings in `.rodata`** are dead stores of string literals (`name = "gnrc_stuff/r_logo";`), which
   gcc deletes but whose strings stay (`hud_and_pause_menu` `handleHUD`).
 
+## Data and bss
+
+A data wave moves a file's `.data` and `.bss` from splat's assembly (`asm/data/<seg>/<file>.data.s`, `.bss.s`, or a
+range of a shared blob named in `tools/data_owners.txt`) into its C file. Every function is already C; you only add
+definitions. The pilot was `mission_overlay/tow_cable` (2026-12-12, see its report). You edit only your `.c` file and
+its report. The yaml, `provisional.ld`, `undefined_syms_auto.txt`, headers, symbol files and tools belong to the
+orchestrator: if a header has to change (a struct size, a declaration), say so in your report and stop there.
+
+1. **See it fail.** Put a first definition of each symbol in, even one of the wrong size, and delete the `extern`
+   lines for those symbols from the `.c` file. Run `check_func.py <file>`: expect `PROBLEM: .data: size ...` or a
+   `symbol X: at .bss+0x.., target ...` line, and `OBJECT DIFFERS`. `check_func.py` compares the section against
+   the splat object only once your section is non-empty.
+2. **Write the real definitions** in address order, at the top of the file after the includes:
+   - initialisers as real values: floats as `f` literals (check the hex), pointers as `&symbol` or a function name,
+     strings as literals;
+   - bss as plain tentative definitions (`struct TowCableState gTowCableState;`), no initialiser, no `static`
+     unless the order rule below allows it;
+   - keep splat's names (`D_mission_overlay_8010967C`) unless a header already names the symbol. Every global in the
+     splat object must still exist at the same offset: `check_func.py` checks symbol offsets.
+   - **Padding.** gas pads the object's `.data` and `.bss` to 16 bytes with zeros, so trailing zero padding needs
+     nothing. A non-zero "unreferenced pad" word that splat labels (`0x0C00A467` after `gTowCableUpAxis`) is a
+     global `u32 D_<seg>_<addr> = 0x...;` under splat's name.
+3. **See it pass:** no `PROBLEM:` lines and `OBJECT MATCH`. Once a global is defined in the file, gas reaches it
+   by section offset (`.bss+0x8`) where the target reached it by name. `check_func.py` maps a `.data`/`.bss` offset
+   back to the global that holds it (`gTowCableState+0x4C`) on both sides, so this does not show as a difference;
+   a `DIFF` that remains is real. The hash after the orchestrator's flip is the final test.
+
+Rules that decide the layout:
+
+- **Bss order.** `tools/modern-asn64.py` emits file-local (`static`, `.lcomm`) bss symbols first, then globals
+  (`.comm`), each group in definition order, and puts any object over 4 bytes on an 8-byte boundary. So a file whose
+  original has a static after a global cannot use `static` there; make it a global with splat's name. A 4-byte
+  object is not realigned: a pointer at +0 and a 0x50-byte struct give the struct +8.
+- **A struct whose tail is a separate symbol.** splat names every address the code reaches with its own
+  `%hi/%lo`, so the last field of a struct can show up as its own symbol (`gTowCableAttachId` at
+  `gTowCableState + 0x50`). Both symbols must exist, so the struct has to end where the next symbol starts: shrink
+  the struct (an orchestrator header change), define the tail symbol after it, and write accesses that the target
+  makes through the struct's base register as base plus offset (`*(u32 *)((u8 *)&gTowCableState + 0x50)`).
+  Accesses the target makes by name use the tail symbol.
+- **`extern` only in headers.** A header declares a global with `extern`. A definition without `extern` in a header
+  becomes a `.comm` in every file that includes it. Delete your file's own `extern` lines for symbols it now defines.
+- **Strings reached through data.** A table that points at strings makes those strings this file's `.rodata`:
+  write them as literals in the initialiser and delete their `INCLUDE_RODATA` lines, or they are emitted twice
+  (`PROBLEM: .rodata: size` too big). Keep an `INCLUDE_RODATA` line with an `extern` only if a function still in
+  assembly uses the string; there are none left in this project. `check_func.py` compares each `.data` relocation's
+  target by section and offset.
+- Never change the file's compiler or flags for its data, and never put data in an `__asm__` block.
+
 ## First things to try
 
 - Register allocation follows declaration order, first-use order of locals and the exact expression shape. Try
