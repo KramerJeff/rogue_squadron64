@@ -544,4 +544,4 @@ s32 getLevelTimeLimit(void) {
 
 INCLUDE_ASM("asm/nonmatchings/main/level_config", fake_func_8006B704);
 
-static const u32 padding_junk[] = {0x46246081, 0x46281081};
+static const u32 padding_junk[] UNUSED = {0x46246081, 0x46281081};

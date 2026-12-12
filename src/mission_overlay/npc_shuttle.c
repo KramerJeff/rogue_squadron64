@@ -182,7 +182,7 @@ s32 fireShuttleGunsA(struct NpcContext *self, s32 barrel);
 s32 fireShuttleGunsB(struct NpcContext *self, s32 barrel);
 s32 fireShuttleSecondary(struct NpcContext *self);
 
-void npcShuttleResetState(struct NpcContext *self, void *data, struct UnkObjectSpawnData *spawn) {
+void npcShuttleResetState(struct NpcContext *self, void *data UNUSED, struct UnkObjectSpawnData *spawn UNUSED) {
     ShuttleCtx *ctx = self->ctx;
     struct ShuttleTmpl *tmpl = ctx->tmpl;
 
@@ -348,7 +348,7 @@ s32 fireShuttleSecondary(struct NpcContext *self) {
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 projectileSlot, s32 shooterSlot, s32 damageType) {
+void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 projectileSlot UNUSED, s32 shooterSlot UNUSED, s32 damageType) {
     f32 velocity[4];
     f32 position[3];
     f32 transform[12];

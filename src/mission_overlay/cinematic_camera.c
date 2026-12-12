@@ -375,7 +375,6 @@ void resetTowCable(void) {
 }
 
 void freeTowCableSegments(void) {
-    s32 unused;
     u32 i;
 
     for (i = 0; i < 0x3C; i++) {
@@ -423,7 +422,7 @@ void tightenTowCable(void) {
 }
 
 void dropTowCableOnAtAtFall(s32 attachId) {
-    if ((gTowCableState.state == 3) && (gTowCableState.attachId == attachId)) {
+    if ((gTowCableState.state == 3) && (gTowCableState.attachId == (u32)attachId)) {
         gTowCableState.state = 4;
     }
 }

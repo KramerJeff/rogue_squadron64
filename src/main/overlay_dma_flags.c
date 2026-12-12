@@ -26,7 +26,7 @@ s32 processOverlayDmaStruct(struct overlay_dma *dma) {
         synchronousDmaTransfer(dma->src_addrs[i], dma->dest_addrs[i], dma->dma_size[i]);
     }
     if (dma->bss_addr != 0) {
-        rs_memset(dma->bss_addr, 0U, dma->bss_size);
+        rs_memset((void *)dma->bss_addr, 0U, dma->bss_size);
     }
     return 1;
 }

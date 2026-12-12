@@ -342,7 +342,6 @@ void aimAtStHeadAtTarget(struct AtStActor *ctx, f32 dt) {
     f32 maxStep;
     f32 yaw;
     f32 pitch;
-    f32 c;
     u8 r;
     u8 r2;
 
@@ -1061,7 +1060,7 @@ struct AtStPlayerMesh {
 
 u8 refreshPlayerSecondaryWeaponHud(u8);
 
-void playerAtStInit(s32 player, s16 flags) {
+void playerAtStInit(s32 player UNUSED, s16 flags) {
     struct inner_player_struct *p = &gPlayers[0].inner;
 
     p->stateFlags.flags = flags;
@@ -1154,7 +1153,7 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *pl, s32 barrel) {
             mtx = *(AtStMtx *)target->frame;
         } else {
             mtx = *(AtStMtx *)target->frame;
-            transformMeshPartIntoWorld(target->mesh, (f32 *)&mtx);
+            transformMeshPartIntoWorld((struct MeshInstance *)target->mesh, (f32 *)&mtx);
         }
         predictTargetLeadPosition(muzzle, mtx.m, 10.0f, axis);
         *(AtStVec3 *)&mtx.m[0] = *(AtStVec3 *)axis;
@@ -1175,7 +1174,7 @@ s32 spawnPlayerAtStCannonFire(struct AtStPlayer *pl, s32 barrel) {
     return 0;
 }
 
-u8 advancePlayerAtStLocomotion(struct AtStPlayer *pl, f32 dt) {
+u8 advancePlayerAtStLocomotion(struct AtStPlayer *pl, f32 dt UNUSED) {
     u8 hit[0x28];
     AtStVec3 pos;
     f32 dir[3];
@@ -1697,7 +1696,7 @@ void initAtStObject(struct AtStOwner *owner) {
     }
 }
 
-void updatePlayerAtStCameraFollow(s32 unused, f32 dt) {
+void updatePlayerAtStCameraFollow(s32 unused UNUSED, f32 dt) {
     // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
     /* Dead clamp (gcc deletes it), needed to match: dt crosses the block (mtc1 a1 at entry instead of sw a1), and
        the double compare holds $f0-$f3 at allocation, which puts dt in $f4. */

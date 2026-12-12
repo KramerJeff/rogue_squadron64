@@ -369,7 +369,7 @@ static inline void turnShotTowardLockTarget(struct SnowSpeederState *st, f32 *po
     rotateVec3ByQuat(quat, dir.v, pos + 6);
 }
 
-void playerSnowSpeederFireBlasters(void *argv, struct inner_player_struct *p, f32 unused) {
+void playerSnowSpeederFireBlasters(void *argv, struct inner_player_struct *p, f32 unused UNUSED) {
     struct SnowSpeederState *state = argv;
     EffectM43 muzzle;
     EffectM43 attachScratch;

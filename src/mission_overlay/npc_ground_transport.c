@@ -198,7 +198,7 @@ void initGroundTransportObject(struct NpcOwner *owner) {
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strTransportAttachPointA);
 
-s32 fireRebelTransportGun(struct NpcOwner *owner, s32 channel) {
+s32 fireRebelTransportGun(struct NpcOwner *owner, s32 channel UNUSED) {
     struct NpcActor *actor = owner->ctx;
     Mat4x3 buf;
     f32 progress;
@@ -220,7 +220,7 @@ s32 fireRebelTransportGun(struct NpcOwner *owner, s32 channel) {
     return 0;
 }
 
-s32 fireCargoTransportGun(struct NpcOwner *owner, s32 channel) {
+s32 fireCargoTransportGun(struct NpcOwner *owner, s32 channel UNUSED) {
     struct NpcActor *actor = owner->ctx;
     Mat4x3 buf;
     f32 progress;
@@ -242,7 +242,7 @@ s32 fireCargoTransportGun(struct NpcOwner *owner, s32 channel) {
     return 0;
 }
 
-s32 fireCombatTransportTwinGuns(struct NpcOwner *owner, s32 channel) {
+s32 fireCombatTransportTwinGuns(struct NpcOwner *owner, s32 channel UNUSED) {
     struct NpcActor *actor = owner->ctx;
     Mat4x3 buf0;
     Mat4x3 buf1;
@@ -270,7 +270,7 @@ s32 fireCombatTransportTwinGuns(struct NpcOwner *owner, s32 channel) {
     return 0;
 }
 
-s32 fireCombatTransportGun(struct NpcOwner *owner, s32 channel) {
+s32 fireCombatTransportGun(struct NpcOwner *owner, s32 channel UNUSED) {
     struct NpcActor *actor = owner->ctx;
     Mat4x3 buf;
     f32 progress;
@@ -543,7 +543,7 @@ void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
 
 #undef TURRET_DEF
 
-void updateGroundTransportTurretMatrices(struct NpcActor *actor, f32 dt) {
+void updateGroundTransportTurretMatrices(struct NpcActor *actor, f32 dt UNUSED) {
     f32 (*mtx)[3];
     struct NpcNodeXform *node;
     s32 i;

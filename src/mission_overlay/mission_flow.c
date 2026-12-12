@@ -95,7 +95,7 @@ void choosePlayerCraftAssets(enum PlayerCraft *);
 extern u8 gZeroVector[]; // zero-filled in main data; initMission passes it as two vectors
 
 void initMission(void) {
-    u8 unused[0x50];
+    u8 unused[0x50] UNUSED;
     enum PlayerCraft crafts[2];
     s32 i;
 
@@ -241,7 +241,6 @@ void runMissionLoop(void) {
     f32 dtArg;
     f32 dt;
     f32 rem;
-    struct MissionEventHandler *e;
     struct meshdef0 *node;
     s32 j;
     f32 zero;
@@ -835,7 +834,6 @@ void tickMissionModeRespawn(f32 dt) {
 
 s32 beginMissionExitFade(void) {
     s32 i;
-    union ControllerSettings *unusedBindings;
 
     for (i = 0; i < 1; i++) {
         gPressOnlyButtonMask[i] &= ~gControllerBindings[i].asStruct.fire_blasters;

@@ -14,7 +14,7 @@ s32 gLvIMissionFailed;
 s32 gLvIRogueTenCallDone;
 s32 gLvIMissionWon;
 
-s32 lvi_checkComplexObjectives(f32 dt) {
+s32 lvi_checkComplexObjectives(f32 dt UNUSED) {
     s32 boolean7;
 
     if ((getDatItemHealth("reb_generator") < 0x41) && (gLvIMissionFailed == 0)) {

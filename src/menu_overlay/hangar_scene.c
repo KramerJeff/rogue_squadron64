@@ -1669,7 +1669,6 @@ void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color
 
 
 void updateHangarVoiceLines(void) {
-    f32 unused;
 
     u8 craft;
     u8 craft2;
@@ -1701,8 +1700,6 @@ void updateHangarVoiceLines(void) {
 }
 
 s32 tickEasedCameraKeyframeBlend(Vec3f eyeGoal, Vec3f targetGoal, f32 dt) {
-    f32 unused1;
-    f32 unused2;
     s32 done;
 
     if (gHangarEyeBlendTime < 1.0f) {

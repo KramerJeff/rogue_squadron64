@@ -416,6 +416,14 @@ These do not affect the SN compiler that builds the ROM.
     `applyDatObjectiveTriggerEffect`, `spawnDatStructureNpcByType` and `getObjectMeshTransformOrLocal` take `void *`
     with a typed local. `-Wincompatible-pointer-types`, its discards-qualifiers form and `-Wpointer-sign` are all 0;
     411 warnings in all (unused parameters and variables, sign compares, maybe-uninitialized).
+  - **The rest** (2026-12-12): `include/common.h` defines `UNUSED` (`__attribute__((unused))`; both SN compilers
+    accept it and emit nothing). Six workers then cleared 108 files: unused parameters marked `UNUSED`; unused locals
+    deleted where the file still matched, otherwise marked (many are frame padding: deleting a `pad[]` moves the
+    frame); sign compares and format arguments cast to the type C already converts to; a few `default: break;`.
+    411 -> 59 warnings. Left: 53 maybe-uninitialized locals (an initializer adds code in every case tried; some are
+    original-game bugs from section 4), two K&R definitions kept to match in `display_list_builder.c`, two format
+    strings with an embedded NUL and one runtime format (`menu_screens.c` `sprintf(buf, text)`), all ROM data, and
+    one always-false mask compare the original also has (`grid_cell_cache.c`).
   - **Left:** many single casts at calls where a header type is still a placeholder. `updatePlayerHudFrame` (a
     `void *` message with a local scores 93) and `queueMeshGlowsForDraw`
     (`struct MeshInstance *` scores 17-34) keep their types and the casts at callers; `allocFaceRefChunk` returns a

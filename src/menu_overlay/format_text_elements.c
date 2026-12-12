@@ -402,7 +402,6 @@ struct TextureContext *allocBlankTextureContext(s16 width, s16 height) {
     s32 tilesPerRow;
     s32 tileCount;
     s32 pixelBytes;
-    u16 unused;
     u32 i;
     struct ui_element_mk2 *elem;
     struct TextureContext *ctx;
@@ -592,7 +591,7 @@ void decodeBackdrop(struct UnkFormatMessage *ctx, s32 name, s32 dmaWorker) {
     closeBackdropDecode(ctx, &dec);
 }
 
-void releaseTextureContextIndex(struct TextureContext *ctx) {
+void releaseTextureContextIndex(struct TextureContext *ctx UNUSED) {
     gTextureContextCount--;
 }
 
@@ -636,7 +635,6 @@ void closeBackdropDecode(struct UnkFormatMessage *ctx, struct UnkFormatGlyphs *d
 }
 
 void initBackdropDecodeWorker(u8 priority) {
-    u32 unused;
 
     gBackdropRequestNextToken = 1;
     gBackdropWorkerId = registerServiceWorker(8, 0x800, priority, runBackdropDecodeWorker);
@@ -713,7 +711,7 @@ void startScreenFade(struct UiLookupTable *uiTable, void *view, f32 rate) {
 }
 
 // camera is unused (callers pass their camera setup), so its exact type is immaterial
-u8 stepScreenFade(struct UiLookupTable *uiTable, UNIDENTIFIED_TYPE *camera, f32 dt) {
+u8 stepScreenFade(struct UiLookupTable *uiTable UNUSED, UNIDENTIFIED_TYPE *camera UNUSED, f32 dt) {
     f32 alpha;
     struct ui_element *elem;
     struct ui_element *sprite;
@@ -749,7 +747,7 @@ u8 isScreenFadeActive(void) {
     return gScreenFadeActive != NULL;
 }
 
-void endScreenFade(struct UiLookupTable *uiTable, UNIDENTIFIED_TYPE *camera) {
+void endScreenFade(struct UiLookupTable *uiTable UNUSED, UNIDENTIFIED_TYPE *camera UNUSED) {
     if (gScreenFadeActive != NULL) {
         removeLookupTableEntry(uiTable, (struct ui_element_mk2 *)gScreenFadeActive->uiElement);
         gScreenFadeActive = NULL;

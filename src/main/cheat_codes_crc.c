@@ -77,9 +77,9 @@ u8 applyCheatCodeFromInput(char *code, u8 mode, u8 *outSaveable) {
     u32 index;
     s32 one;
     u32 tableCrc;
-    u32 byte;
-    u8 bit;
-    s32 blah2;
+    u32 byte UNUSED;
+    u8 bit UNUSED;
+    s32 blah2 UNUSED;
     
 
     nowActive = 0;

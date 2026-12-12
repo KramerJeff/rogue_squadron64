@@ -306,7 +306,7 @@ static inline s32 findTrailPuffTargets(GuidedEffect *obj, u16 *hits, TrailTarget
     return n;
 }
 
-s32 emitTrailPuffAndCue(GuidedEffect *obj, f32 dt) {
+s32 emitTrailPuffAndCue(GuidedEffect *obj, f32 dt UNUSED) {
     u16 hits[7];
     s32 i;
     s32 slot;

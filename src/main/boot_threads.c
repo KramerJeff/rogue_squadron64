@@ -245,7 +245,7 @@ static inline u8 *mainBssEnd(void) {
     return start + size;
 }
 
-void thread3_video_handle(void *unused) {
+void thread3_video_handle(void *unused UNUSED) {
     s32 heapEnd;
     u32 regionCount;
     struct FramebufferPartition *base;

@@ -510,7 +510,7 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
 extern f32 atAtStepSoundTimes[];
 
 void startAtAtDeathAnimation(struct UnkAtAtActor *actor) {
-    f32 u;
+    f32 u UNUSED;
     f32 ten;
     f32 t;
     clearModelAnimChannelEntry(actor->animChannel);

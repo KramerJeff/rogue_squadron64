@@ -133,7 +133,7 @@ struct TexEffOwner_7CEA0 {
 
 extern s32 gMissionDifficulty;
 
-void initWdTurretActor(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+void initWdTurretActor(struct NpcContext *self, void *unused1 UNUSED, struct UnkObjectSpawnData *unused2 UNUSED) {
     struct TexEffOwner_7CEA0 *owner = (struct TexEffOwner_7CEA0 *)self;
     struct TexEffCtx_7CEA0 *ctx = owner->ctx;
     struct TexEffTmpl_7CEA0 *tmpl = ctx->tmpl;
@@ -409,7 +409,7 @@ void aimOrientNpcTowardTarget(struct AimCtx_7CEA0 *turret, f32 dt) {
     AvRow_7CEA0 b;
     f32 ang;
     f32 lim;
-    f32 dot;
+    f32 dot UNUSED;
     f32 len;
     u8 r;
 
@@ -722,7 +722,7 @@ void spawnWorldDevastatorVortices(struct NamedEmitterCtx_7CEA0 *wd, void *cinema
             h.scale[2] = wd->tmpl->scaleZ * 100.0f;
             h.parent = wd->obj->ownerSlot;
             h.name = name;
-            sprintf(name, "wshld%d", i + 1);
+            sprintf(name, "wshld%d", (int)(i + 1));
             h.tex = v.tex;
             h.tex.pos[1] += h.scale[1] * 0.08f;
             wd->shieldPart[i] = spawnNpcOfType(attachedShieldNpcHandler, &h, 4,
@@ -861,7 +861,7 @@ void tiltWorldDevastatorForDeadParts(struct QuatPhaseCtx_7CEA0 *wd, f32 dt) {
     AvRow_7CEA0 tmp;
     f32 a[3];
     f32 b[3];
-    s32 flags;
+    s32 flags UNUSED;
     f32 ang;
 
     buildMat34FromFrame(m, wd->frame, 1.0f);
@@ -2544,7 +2544,7 @@ s32 npcVortexUpdate(struct VortexSelf_7CEA0 *self, u16 msg, void *arg) {
     f32 f;
     f32 dt;
     void *src;
-    struct VortexNode_7CEA0 *head;
+    struct VortexNode_7CEA0 *head UNUSED;
 
     s = self->ctx;
     switch (msg) {
@@ -2799,7 +2799,7 @@ struct UnkSpawnNpcOwner {
 };
 
 
-void initShieldGeneratorActor(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *spawn) {
+void initShieldGeneratorActor(struct NpcContext *self, void *unused1 UNUSED, struct UnkObjectSpawnData *spawn) {
     struct UnkSpawnNpcOwner *owner = (struct UnkSpawnNpcOwner *)self;
     u8 *spawnData = (u8 *)spawn;
     struct UnkSpawnNpcCtx *ctx = owner->ctx;

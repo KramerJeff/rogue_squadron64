@@ -388,6 +388,8 @@ s32 load_dat_file_assets(void) {
         case LEVEL_THYFERRA:
             load_hmt_and_hob("gnrc_stuff/lamps", lightColor, 1, 0x10000);
             break;
+        default:
+            break;
     }
     name = NULL; // needed to match: keeps name live past lightColor, so CSE ties the loop-entry zero to name
     if (gShieldAssetsLoaded != 0 || gCurrentLevel == LEVEL_CALAMARI) {
@@ -587,7 +589,7 @@ u16 spawnDatStructureNpcByType(void *datItem) {
     return id;
 }
 
-s32 getDatItemSpawnMode(u8 *item, s32 difficulty) {
+s32 getDatItemSpawnMode(u8 *item, s32 difficulty UNUSED) {
     if (gGameSettings.expansionPakPresent == 0 && item[3] != 0) {
         return 0;
     }

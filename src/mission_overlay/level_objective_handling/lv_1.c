@@ -89,7 +89,7 @@ s32 lv1_calculateFriendliesSaved(void) {
     return 0;
 }
 
-s32 lv1_checkComplexObjectives(f32 dt) {
+s32 lv1_checkComplexObjectives(f32 dt UNUSED) {
     s32 bool06;
 
     if (gLv1MissionEnded == 0) {

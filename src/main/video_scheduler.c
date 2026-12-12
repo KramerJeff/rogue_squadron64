@@ -333,10 +333,10 @@ void initVideoSubsystem(s16 width, s16 height, u16 top, u16 bottom, s16 bpp, u8 
     fb = bufferArbiterAllocSlot(0);
     /* needed to match: the size written out in each arm (no shared variable) */
     if (bpp < 24) {
-        rs_memset(fb, 0, width * height * 2);
+        rs_memset((u8 *)fb, 0, width * height * 2);
         osWritebackDCache((void *)fb, width * height * 2);
     } else {
-        rs_memset(fb, 0, width * height * 4);
+        rs_memset((u8 *)fb, 0, width * height * 4);
         osWritebackDCache((void *)fb, width * height * 4);
     }
     bufferArbiterMarkSlotReady();

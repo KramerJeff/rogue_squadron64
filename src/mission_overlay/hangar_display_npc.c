@@ -365,7 +365,7 @@ s32 cockpitModelNpcHandler(struct NpcContext *self, u16 action, void *data) {
     return 1;
 }
 
-void nudgeCockpitSway(struct inner_player_struct *player, f32 *dir, f32 scale) {
+void nudgeCockpitSway(struct inner_player_struct *player, f32 *dir, f32 scale UNUSED) {
     f32 *cockpit = (f32 *)getNpcContextByIndex(gPlayers[player->playerIndex].inner.cockpitNpcSlot)->ctx;
 
     if (vec3Dot(dir, player->frame.v.fwd) > 0.0f) {

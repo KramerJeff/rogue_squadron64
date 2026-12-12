@@ -114,7 +114,7 @@ void mat3x3InverseInto(Mat4x3 dst, Mat4x3 src) {
     f32 m11;
     f32 m22;
     f32 cof01;
-    f32 temp_ft1_3;
+    f32 temp_ft1_3 UNUSED;
     f32 m10;
     f32 cof02;
     f32 m20;
@@ -202,7 +202,7 @@ void applyScaleToMat3x4(Mat4x3 m, f32 sx, f32 sy, f32 sz) {
 }
 
 void buildScaleMat34(Mat4x3 m, f32 sx, f32 sy, f32 sz) {
-    f32 zero = 0.0f;
+    f32 zero UNUSED = 0.0f;
     m[0][0] = sx;
     m[1][1] = sy;
     m[2][2] = sz;
@@ -365,7 +365,7 @@ void quatFromCardinalAxis(Vec4f q, u8 axis, f32 degrees) {
 
 void quatFromAxisAngleSafe(Vec4f q, Vec3f axis, f32 angle) {
     f32 half;
-    f32 len;
+    f32 len UNUSED;
     f32 sum;
 
     half = angle * 0.008726646f;
@@ -387,7 +387,7 @@ void quatFromAxisAngleSafe(Vec4f q, Vec3f axis, f32 angle) {
 }
 
 void quatFromAxisAngle(Vec4f q, Vec3f axis, f32 degrees) {
-    f32 unused;
+    f32 unused UNUSED;
     f32 sinHalf;
 
     q[0]  = cosf(degrees * (M_DTOR_F / 2.0f));

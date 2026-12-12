@@ -31,7 +31,7 @@ f32 intersectRayWithHmpTile(f32 x0, f32 y0, f32 z0, f32 dx, f32 dy, f32 dz, HmpT
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-f32 sampleTerrainHeightAtWorldXz(f32 x, f32 z, void *unused, f32 *out) {
+f32 sampleTerrainHeightAtWorldXz(f32 x, f32 z, void *unused UNUSED, f32 *out) {
     s32 ix;
     s32 iz;
     s32 tx;
@@ -124,7 +124,7 @@ f32 sampleTerrainHeightAtWorldXz(f32 x, f32 z, void *unused, f32 *out) {
 }
 
 /* z is const: its spilled stack home is then read-only (RTX_UNCHANGING), so sched2 may hoist its reloads above the out[] stores */
-f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused, f32 *out) {
+f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused UNUSED, f32 *out) {
     s8 heights[4][4];
     TerrainNormal nrm[3];
     s32 ix;
@@ -136,7 +136,7 @@ f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused, f32 *out) {
     f32 u;
     f32 v;
     f32 normalY;
-    f32 s2;
+    f32 s2 UNUSED;
     f32 scale;
     f32 h;
     f32 len;
@@ -145,7 +145,7 @@ f32 sampleTerrainSurfaceAtWorldXz(f32 x, const f32 z, void *unused, f32 *out) {
     f32 w;
     HmpTile *cell;
     HmpTile *neighbor;
-    s32 h0;
+    s32 h0 UNUSED;
 
     normalY = 256.0f / gLevelTerrain.heightScale;
     u = x - gLevelTerrain.extentX[0];
@@ -575,7 +575,7 @@ s32 raycastTerrain(f32 *pos, f32 *dir, void *ignored, f32 *out) {
     return 0;
 }
 
-s32 isTerrainCellBlockedAtWorldXz(f32 x, f32 z, void *unused) {
+s32 isTerrainCellBlockedAtWorldXz(f32 x, f32 z, void *unused UNUSED) {
     s32 ix;
     s32 iz;
     s32 tx;

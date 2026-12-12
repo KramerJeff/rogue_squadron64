@@ -131,8 +131,8 @@ void transformMeshVerticesForNpc(struct NpcMeshState *state) {
     // TODO(revisit): owner-approved dead-code trick (2026-12-03); replace it if the original source shape turns up.
     // Unused counters (flow deletes them), needed to match: without them the light loop's continue paths and
     // block layout change (score 29).
-    u8 checked;
-    u8 lit;
+    u8 checked UNUSED;
+    u8 lit UNUSED;
 
     dst = state->out;
     n = state->mesh->vertexCount;

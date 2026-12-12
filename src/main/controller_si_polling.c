@@ -167,7 +167,7 @@ s32 stopRumbleEffect(s32 effectId) {
     if (gRumbleSuspended == 0) {
         osRecvMesg(&gSiMutexQueue, NULL, 1);
         for (port = 0; port < 4; port++) {
-            if ((gRumblePakSlots[port].active != 0) && (effectId == gRumblePakSlots[port].effectId)) {
+            if ((gRumblePakSlots[port].active != 0) && ((u32)effectId == gRumblePakSlots[port].effectId)) {
                 gRumblePakSlots[port].flags |= 2;
                 osSendMesg(&gSiMutexQueue, NULL, 0);
                 return 1;
@@ -220,7 +220,7 @@ void stopAllRumbleEffects(void) {
     osSendMesg(&gSiMutexQueue, NULL, 0);
 }
 
-void siServiceThread(void *arg) {
+void siServiceThread(void *arg UNUSED) {
     osCreateMesgQueue(&gSIEventMesgQueue, &gSIEventMesgBuf, 1);
     osSetEventMesg(5U, &gSIEventMesgQueue, NULL);
     osContInit(&gSIEventMesgQueue, gControllerBits, gControllerStatuses);
@@ -330,7 +330,6 @@ s32 clearControllerPakPresence(u8 port) {
 
 s32 setRumbleSuspended(u8 suspend) {
     s32 port;
-    struct RumblePakSlot *unused;
 
     if ((gRumbleSuspended == 0) && (suspend)) {
         for (port = 0; port < 4; port++) {

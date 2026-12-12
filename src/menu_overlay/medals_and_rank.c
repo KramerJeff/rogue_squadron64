@@ -39,7 +39,6 @@ u8 getMissionMedal(u8 levelId, struct mission_stats *stats) {
 u8 calculatePlayerRank(u8 *medalsPerLevel) {
     u8 levelId;
     u8 points;
-    u8 unused;
 
     /*
     Bronze medals are worth 1 point, Silvers 2 points, and Golds 4 points.
@@ -123,4 +122,4 @@ u8 calculateShotAccuracy(struct mission_stats *stats) {
 INCLUDE_ASM("asm/nonmatchings/menu_overlay/medals_and_rank", fake_func_800CC3D4);
 
 // DO NOT DELETE ME, I am necessary for matching
-static const u32 datajunk = 0x8FC200C0;
+static const u32 datajunk UNUSED = 0x8FC200C0;

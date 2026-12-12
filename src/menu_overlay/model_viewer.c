@@ -207,8 +207,6 @@ void runIntroCrawl(u8 ctrl, u8 crawlId) {
     f32 textY;
     f32 (*mtx)[3];
     f32 (*lmtx)[3];
-    struct UnkModelViewerModel *m;
-    struct meshdef0_inner *head;
     u8 skip;
     u8 res;
     u8 i;
@@ -1001,7 +999,7 @@ Mat4x3 *setIntroCrawlListenerMtx(f32 y) {
     return &gIntroCrawlListenerMtx;
 }
 
-void runMusyXTaskWrapper(u8 crawlId) {
+void runMusyXTaskWrapper(u8 crawlId UNUSED) {
     runMusyXTaskLocked();
 }
 

@@ -723,7 +723,7 @@ void freeParticlePool(void) {
     rs_free(gParticlePalette);
 }
 
-void initEmitterTemplate(NpcCtxInit *self, u8 *tf, s32 unused) {
+void initEmitterTemplate(NpcCtxInit *self, u8 *tf, s32 unused UNUSED) {
     /* Matching artifact: the constants need named locals, loaded together before the stores. */
     f32 c10;
     f32 c2;

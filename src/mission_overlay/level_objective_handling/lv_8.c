@@ -81,7 +81,6 @@ s32 lv8_checkComplexObjectives(f32 dt) {
 }
 
 void lv8_updateCargoMusic(f32 dt) {
-    f32 unusedFloat;
 
     if (gLv8CargoMusicEnabled != 0) {
         if (calculateDatItemDistanceToPlayer("train_4_cargo") < 17.0f) {

@@ -53,7 +53,7 @@ u8 getViModeType(void) {
 }
 
 void setViModeType(void) {
-    u32 unused;
+    u32 unused UNUSED;
 
     switch (osTvType) {
         case OS_TV_PAL:

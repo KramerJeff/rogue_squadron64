@@ -386,7 +386,7 @@ s32 fireTrainEngineGuidedShot(struct NpcContext *self) {
     return 0;
 }
 
-s32 fireTrainDefenseTwinGuns(struct NpcContext *self, s32 point, s32 mode) {
+s32 fireTrainDefenseTwinGuns(struct NpcContext *self, s32 point UNUSED, s32 mode) {
     struct AttachActor *actor = self->ctx;
     struct AttachState *state = ((struct AttachState *)actor->object->payload);
     Mat4x3 buf0;
@@ -1009,7 +1009,7 @@ static inline void turretNodeEnd(Mat4x3 m, struct meshdef0 *node) {
 }
 
 /* dt is unused, but npcTrainCarUpdate passes it (mfc1 a1). */
-void updateTrainCarTurretMatrices(struct AttachActor *actor, f32 dt) {
+void updateTrainCarTurretMatrices(struct AttachActor *actor, f32 dt UNUSED) {
     struct AttachState *state = ((struct AttachState *)actor->object->payload);
     f32 (*m)[3];
     struct meshdef0 *node;

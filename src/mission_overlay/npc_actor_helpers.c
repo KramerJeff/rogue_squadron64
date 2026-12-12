@@ -443,7 +443,7 @@ f32 fabsf(f32);
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-void tickGunFireCycle(struct ActorObject *owner, struct ActorGun *sub, f32 dt, f32 unused) {
+void tickGunFireCycle(struct ActorObject *owner, struct ActorGun *sub, f32 dt, f32 unused UNUSED) {
     if (sub->fireCallback == NULL) {
         return;
     }
@@ -1023,7 +1023,7 @@ s32 setNpcHealth(struct ActorObject *obj, s32 *healthByDifficulty, void *tmpl) {
 
     if (obj->status.b.hasSpawnData == 0) {
         obj->health = (s32)healthByDifficulty;
-        if (stats->maxHealth == 0x80000000) {
+        if ((u32)stats->maxHealth == 0x80000000) {
             stats->maxHealth = healthByDifficulty[gMissionDifficulty];
         }
         obj->maxHealth = stats->maxHealth;
@@ -1103,15 +1103,10 @@ s32 isVectorInConeWriteDistance(Mat4x3 frame, f32 range, f32 cone, Vec3f target,
     return 0;
 }
 
-s32 computeTurnAxisTowardTarget(Mat4x3 frame, f32 range, f32 cone, Vec3f target, UNIDENTIFIED_TYPE *unused, struct Struct3f *outAxis) {
+s32 computeTurnAxisTowardTarget(Mat4x3 frame, f32 range, f32 cone, Vec3f target, UNIDENTIFIED_TYPE *unused UNUSED, struct Struct3f *outAxis) {
     Vec3f delta;
     union { Vec3f v; struct Struct3f s; } axis;
-    f32 *temp_s1;
     f32 cosAngle;
-    f32 temp_fs0;
-    f32 temp_fs1;
-    f32 temp_ft0;
-    f32 temp_fv0;
 
     delta[0] = target[0] - frame[0][0];
     delta[1] = target[1] - frame[0][1];
@@ -1520,7 +1515,7 @@ s32 copyRandomPipeDelimitedField(char *src, char *dst) {
     return 0;
 }
 
-u8 returnZero_800F3258(struct UnkScriptOwner *owner, s32 msg) {
+u8 returnZero_800F3258(struct UnkScriptOwner *owner UNUSED, s32 msg UNUSED) {
     return 0;
 }
 

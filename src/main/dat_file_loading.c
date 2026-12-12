@@ -216,7 +216,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                     maxPos[2] = v;
                 }
                 i++;
-            } while (i < dat->type0_count);
+            } while ((u32)i < dat->type0_count);
         }
     } else {
         dat->type0_ptrs = NULL;
@@ -255,7 +255,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                     maxPos[2] = v;
                 }
                 i++;
-            } while (i < dat->type2_count);
+            } while ((u32)i < dat->type2_count);
         }
     } else {
         dat->type2_ptrs = NULL;
@@ -282,7 +282,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                     item->unk2C = (u8 *)item + (u32)item->unk2C;
                 }
                 i++;
-            } while (i < dat->type3_count);
+            } while ((u32)i < dat->type3_count);
         }
     } else {
         dat->type3_ptrs = NULL;
@@ -314,7 +314,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                         break;
                 }
                 i++;
-            } while (i < dat->type6_count);
+            } while ((u32)i < dat->type6_count);
         }
     } else {
         dat->type6_ptrs = NULL;
@@ -336,7 +336,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
                     item->header.npcSlot = 0xFFFF;
                 }
                 i++;
-            } while (i < dat->type7_count);
+            } while ((u32)i < dat->type7_count);
         }
     } else {
         dat->type7_ptrs = NULL;
@@ -431,7 +431,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
     load_dat_file_assets();
 
     if (gCinematicActive != 0) {
-        for (i = 0; i < gLevelDat.file->type0_count; i++) {
+        for (i = 0; (u32)i < gLevelDat.file->type0_count; i++) {
             struct DatType0Item *item = (struct DatType0Item *)gLevelDat.file->type0_ptrs[i];
             u16 subtype = item->header.subtype;
 
@@ -451,7 +451,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
     }
 
     gConditionalSpawnCount = 0;
-    for (i = 0; i < dat->type0_count; i++) {
+    for (i = 0; (u32)i < dat->type0_count; i++) {
         struct DatType0Item *item = (struct DatType0Item *)dat->type0_ptrs[i];
         s32 spawnMode;
 
@@ -475,7 +475,7 @@ struct dat_file_header *loadDatFile(char *levelDir) {
 
         gConditionalSpawnItems = rs_malloc(gConditionalSpawnCount * 4, 0);
         n = 0;
-        for (i = 0; i < dat->type0_count; i++) {
+        for (i = 0; (u32)i < dat->type0_count; i++) {
             struct DatType0Item *item = (struct DatType0Item *)dat->type0_ptrs[i];
 
             if (!(item->flags & 4) && getDatItemSpawnMode((u8 *)item, gMissionDifficulty) == 2) {
@@ -487,14 +487,14 @@ struct dat_file_header *loadDatFile(char *levelDir) {
     }
 
     if (gCinematicActive == 0) {
-        for (i = 0; i < dat->type7_count; i++) {
+        for (i = 0; (u32)i < dat->type7_count; i++) {
             struct DatType7Item *item = (struct DatType7Item *)dat->type7_ptrs[i];
 
             if (!(item->flags & 4)) {
                 insertDatItemIntoGrid(item, item->pos);
             }
         }
-        for (i = 0; i < dat->type6_count; i++) {
+        for (i = 0; (u32)i < dat->type6_count; i++) {
             struct DatType6Item *item = (struct DatType6Item *)dat->type6_ptrs[i];
 
             if (item->flags & 0x80) {
@@ -825,7 +825,7 @@ s32 isPointXzWithinRangeOfRef(Vec3f ref, Vec3f pos) {
     }
 }
 
-static const u32 rodata_padding = 0x8FA605E8;
+static const u32 rodata_padding UNUSED = 0x8FA605E8;
 
 void lookupActivePlayerCraftGridCell(void) {
     f32 *pos;

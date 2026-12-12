@@ -178,7 +178,6 @@ void terrainTextureLoaderWorker(OSId *workerId);
 void loadLevelTextureCache(s32 reservedBytes) {
     struct LevelTexCache *cache;
     s32 i;
-    u16 id;
     struct TerrainTexCacheEntry *node;
     struct TerrainTexCacheEntry *entries;
     struct TerrainTexCacheEntry *tail;
@@ -225,7 +224,7 @@ void loadLevelTextureCache(s32 reservedBytes) {
     cache->mat.misc_float = 0.2f;
     cache->mat.one = 1.0f;
     for (i = 5; i < gTerrainTexCacheSize; i++) {
-        sprintf(cache->mat.material_name, "ltex_cache_%d", i);
+        sprintf(cache->mat.material_name, "ltex_cache_%d", (int)i);
         gTerrainTexCache[i].materialId = registerHmtTextureInTable(&cache->mat, &cache->tex, 0);
         gTerrainTexCache[i].tlutId = getMaterialTlutSlot(gTerrainTexCache[i].materialId);
         gTerrainTexCache[i].texMapSlot = 0xFFFF;

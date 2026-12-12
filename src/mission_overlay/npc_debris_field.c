@@ -148,7 +148,7 @@ struct NpcDebrisSetMsg {
 extern s32 gMissionDifficulty;
 f32 sinf(f32);
 
-void initDebrisFieldObject(struct NpcDebrisSlot *npc, s32 unused, struct NpcDebrisParent *parent) {
+void initDebrisFieldObject(struct NpcDebrisSlot *npc, s32 unused UNUSED, struct NpcDebrisParent *parent) {
     struct NpcDebrisContext *ctx;
     struct NpcDebrisTemplate *tmpl;
 

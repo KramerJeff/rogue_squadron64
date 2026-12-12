@@ -441,7 +441,7 @@ static inline void initHudElement(struct HudState *hud, s32 idx, u16 *tex, struc
 s32 handleHUD(struct NpcContext *self, u16 msg, void *payload) {
     char buf[24];
     struct HudState *hud = (struct HudState *)self->ctx;
-    char *name;
+    char *name UNUSED;
     s32 i; // one variable for every probe result, the radar loop, the weapon count and the draw loop (s3)
 
     switch (msg) {
@@ -1694,7 +1694,6 @@ void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
 
 void spawnHudNpc(void) {
     s32 i;
-    s32 var_v0;
     u32 objectiveCount;
 
     objectiveCount = 0;

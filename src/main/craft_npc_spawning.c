@@ -239,7 +239,7 @@ void loadCraftShadowTextures(s32 idx) {
 }
 
 
-void sampleCraftShadowGrid(f32 *pos, struct CraftShadow *ctx, struct BankingBasis *basis, f32 unusedA, f32 unusedB) {
+void sampleCraftShadowGrid(f32 *pos, struct CraftShadow *ctx, struct BankingBasis *basis, f32 unusedA UNUSED, f32 unusedB UNUSED) {
     f32 side[3];
     f32 halfWidth;
     f32 halfLength;

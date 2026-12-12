@@ -35,7 +35,7 @@ extern s32 gMissionDifficulty;
 typedef struct { u8 pad0[0x30]; void *mesh; u8 *tmpl; void *obj; u8 pad3C[0xB7]; u8 state; f32 turnSpeed; f32 recoilTimer; s32 recoilOffset; } TankDroidState;
 typedef struct { u8 pad0[4]; TankDroidState *droid; } TankDroidOwner;
 
-void initTankDroidObject(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+void initTankDroidObject(struct NpcContext *self, void *unused1 UNUSED, struct UnkObjectSpawnData *unused2 UNUSED) {
     void *selfPtr = self;
     TankDroidState *droid = ((TankDroidOwner *)selfPtr)->droid;
     u8 *tmpl;
@@ -60,7 +60,7 @@ struct SndFVector;
 extern f32 gTankDroidShotScaleA[];
 extern f32 gTankDroidShotScaleB[];
 
-s32 fireTankDroidWeapon(s32 self, s32 unused, s32 weapon) {
+s32 fireTankDroidWeapon(s32 self, s32 unused UNUSED, s32 weapon) {
     Mat4x3 muzzle;
     struct { s16 h58; u8 pad5A[0x16]; f32 f70; s8 b74; } cueMsg;
     f32 progress;

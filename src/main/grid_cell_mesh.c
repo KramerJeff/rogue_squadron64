@@ -270,7 +270,6 @@ void computeGridCellQuarterNormals(GridCell *cell, struct hmp_context *ctx) {
     s8 *right;
     s8 *up;
     s8 *down;
-    s8 *p;
     s32 i;
     Vec3f *n;
     f32 h;
@@ -682,7 +681,7 @@ void addPointLightsToVertexColor(u8 *out, f32 *normal, struct light_object **lig
     struct light_object *light;
     f32 r, g, b;
     f32 d;
-    f32 dot, distSq, radius, scale;
+    f32 dot, distSq, radius;
 
     light = *lights++;
     r = base[0];
@@ -996,7 +995,6 @@ s32 terrainPointLightNpcHandler(struct NpcContext *npc, u16 msgId, void *msgArgs
     s32 idx;
     s32 prev;
     s32 next;
-    u8 *frames;
     f32 frame;
     s32 i;
 

@@ -483,7 +483,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
 }
 
 
-void initPhasedCraftObject(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+void initPhasedCraftObject(struct NpcContext *self, void *unused1 UNUSED, struct UnkObjectSpawnData *unused2 UNUSED) {
     struct UnkChildNpcOwner *owner = (struct UnkChildNpcOwner *)self;
     struct UnkChildNpcCtx *ctx = owner->ctx;
 

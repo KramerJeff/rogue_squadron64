@@ -1280,7 +1280,7 @@ void setMeshInstanceLodAndRebuildNodes(struct MeshInstance *inst, s32 lod) {
 }
 
 
-s32 isMeshSphereVisible(void *ctx, s32 unused, void *pos, f32 radius) {
+s32 isMeshSphereVisible(void *ctx, s32 unused UNUSED, void *pos, f32 radius) {
     f32 dist[2];
 
     return isSphereInViewFrustum(ctx, 0, pos, radius, dist);
@@ -1395,7 +1395,6 @@ void setMeshInstanceFlags(struct MeshInstance *inst, struct meshdef1 *mesh, u32 
 }
 
 void remapMeshFaceMaterial(struct meshdef1 *mesh, u16 oldMaterial, u16 newMaterial) {
-    s32 unusedTemp;
     struct face *curFace;
     struct facegroup *fg;
     s32 n;

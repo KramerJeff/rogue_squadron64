@@ -301,7 +301,7 @@ extern s32 gCraftThrustEffectColors[];
 extern s32 gCraftSpecialEffectColors[];
 
 void tickCraftAnimationSlot(u8 slot, f32 dt) {
-    u8 n; /* matching artifact: counted but never read; removing it changes register allocation */
+    u8 n UNUSED; /* matching artifact: counted but never read; removing it changes register allocation */
     struct CraftAnimSlot *s;
     u8 trailsAllowed;
     u8 i;

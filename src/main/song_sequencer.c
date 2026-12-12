@@ -163,7 +163,7 @@ static inline u32 GetPublicId(u32 slot) {
                 break;
             }
         }
-    } while (pubId == -1);
+    } while (pubId == (u32)-1);
     seqInstance[slot].publicId = pubId;
     // needed to match: assigning the parameter makes the inline copy slot (the target's move a1,s5)
     slot = pubId;
@@ -177,7 +177,7 @@ s32 seqStartPlay(u8 *normPage, u8 *drumPage, u8 *midiSetup, struct SNG_file_head
     s32 bank;
     u32 *trackTab;
     u32 seqId;
-    u32 j;
+    u32 j UNUSED;
     u32 bpm;
     struct SNG_unk0C_type *mTrack;
     u8 *page;
@@ -1199,8 +1199,8 @@ void seqHandle(void) {
     u8 eventsActive;
     s32 timeSum;
     u32 time;
-    struct SeqInstance *song;
-    struct SeqPattern *pattern;
+    struct SeqInstance *song UNUSED;
+    struct SeqPattern *pattern UNUSED;
     struct SeqNote *note;
     struct SeqNote *next;
 

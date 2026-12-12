@@ -1665,7 +1665,7 @@ u8 *getTextureDataByMaterialId(u16 materialId) {
     return gTextureDataSlots[gMaterialSlots[materialId].textureSlot].texture_data;
 }
 
-s32 returnOne_80023334(u16 id, void *data) {
+s32 returnOne_80023334(u16 id UNUSED, void *data UNUSED) {
     return 1;
 }
 
@@ -1673,7 +1673,7 @@ u16 *getTextureTlutEntry(u16 tlutSlot) {
     return gTextureTluts[tlutSlot];
 }
 
-s32 returnOne_8002335C(u16 id, void *data) {
+s32 returnOne_8002335C(u16 id UNUSED, void *data UNUSED) {
     return 1;
 }
 

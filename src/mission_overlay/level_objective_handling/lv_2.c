@@ -45,7 +45,7 @@ const char string0_lv_2[] = {
     "MUSICRNG_LevelSettings"
 };
 
-s32 lv2_checkComplexObjectives(f32 dt) {
+s32 lv2_checkComplexObjectives(f32 dt UNUSED) {
     s32 bool01;
     s32 bool01c;
     s32 bool04;

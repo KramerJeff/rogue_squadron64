@@ -2000,7 +2000,7 @@ void loadLogoAndPilotHead(void) {
     if (gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_FLYDODGE) {
         headIndex = 0xC;
     }
-    sprintf(headName, "the_head%d", headIndex);
+    sprintf(headName, "the_head%d", (int)headIndex);
     gMenuPilotHeadTexture = loadNamedTextureDescriptor(headName, 0x20U, 0x20U, 0U);
     elem = getTextureContextUiElement(gMenuPilotHeadTexture);
     elem->flags |= 3;
@@ -2617,7 +2617,7 @@ static inline void linkSaveSlotLogo(struct MenuModelObject *obj, struct MenuRend
     gSaveSlotLogoRenderList = link;
 }
 
-void drawSaveSlotLogos(void *list, f32 fade) {
+void drawSaveSlotLogos(void *list UNUSED, f32 fade) {
     u8 i;
     struct MenuSaveSlot *slot;
     struct MenuModelObject *obj;
@@ -3289,7 +3289,6 @@ extern struct MenuView gSavedMenuData;
 struct MenuView *saveMenuAndShowConfirmPrompt(struct MenuView *view) {
     u32 i;
     s32 mask;
-    s32 p;
     struct ui_element_mk2 *elem;
 
     zmemcpy(&gSavedMenuData, view, 0xF8);
@@ -4177,10 +4176,6 @@ extern struct LetterWheelLight gLetterWheelLight;
 u8 updateLetterWheel(void **list, struct LetterWheel *ctx, u8 pad, f32 fade, f32 dt, u8 inputOn, u16 craft,
                           u8 wobble) {
     f32 v;
-    f32 w;
-    f32 y;
-    f32 d;
-    s16 x;
     f32 a;
     f32 t;
     f32 k;
@@ -4327,7 +4322,6 @@ u16 runEraseAccountConfirm(u8 reset, s32 state, f32 dt, struct MenuView *view, f
     f32 alpha;
     u8 j;
     s32 mask;
-    s32 p;
     u8 firstAsk;
     u32 i;
     char *txt;
@@ -4898,7 +4892,7 @@ extern struct UnkHelmetMatInner *gMedalLayerMeshes[];
 extern u16 gGoldTmImage;
 extern void *gMedalModel;
 
-void loadMedalModel(void **list) {
+void loadMedalModel(void **list UNUSED) {
     char buf[12];
     u8 i;
     struct UnkHelmetMatInner *mat;
@@ -4983,7 +4977,7 @@ void drawMedalModel(void **list, f32 fade, f32 animTime, f32 turn) {
 extern struct UnkMenuObjColor gRogueLogoLight;
 extern struct UnkMenuObjColor gMedalLight;
 
-void setMedalLightColors(s32 unused, u8 medal) {
+void setMedalLightColors(s32 unused UNUSED, u8 medal) {
     switch (medal) {
     case 0:
         gRogueLogoLight.unk24 = 0.20769233f;
@@ -5293,7 +5287,7 @@ void updateCreditsText(struct UnkMenuContent *arg0, f32 arg1, f32 arg2);
 void cueMenuScreenAudioC(void);
 void initMenuScreenRenderContext(void);
 
-void runCreditsScreen(s32 unused) {
+void runCreditsScreen(s32 unused UNUSED) {
     struct UnkMenuContent *text;
     f32 dt;
     f32 elapsed;
@@ -5448,7 +5442,6 @@ void updateCreditsText(struct UnkMenuContent *credits, f32 fade, f32 dt) {
     u16 key; // u16 (not u32/u8) gives the target's convert-into-a2-then-move sequence
     f32 alpha;
     u8 i;
-    u8 *p;
 
     switch (credits->unk14) {
     case 0:
@@ -5532,7 +5525,6 @@ s32 layoutNextCreditsPage(struct UnkMenuContent *credits) {
     u32 n;
     s32 k;
     s32 mask;
-    s32 p;
     u32 i;
     f32 y;
     f32 savedY;
@@ -5814,11 +5806,9 @@ void computeScaledEnvMapUvs(struct EnvMapMesh *mesh, Mat4x3 mtx, Vec3f eye, f32 
     u16 *verts;
     u16 *uvs;
     u32 info;
-    u16 *cache;
     f32 *nrm;
     s16 *v;
     f32 d;
-    s16 x;
 
     for (i = 0; i < 64; i++) {
         gMedalNormalCacheIds[i] = 0xFFFF;
@@ -5873,7 +5863,7 @@ void computeScaledEnvMapUvs(struct EnvMapMesh *mesh, Mat4x3 mtx, Vec3f eye, f32 
 void initMenuScreenCameraViewport(void);
 void setLegalScreenText(void);
 
-void runLegalScreen(s32 unused) {
+void runLegalScreen(s32 unused UNUSED) {
     struct MenuModelObject *obj;
     struct MenuRenderLink *node;
     struct MenuRenderLink *head;
@@ -6750,7 +6740,7 @@ next:
     }
 }
 
-void loadControllerModel(struct UnkMenuRenderCtx *camera) {
+void loadControllerModel(struct UnkMenuRenderCtx *camera UNUSED) {
     load_hmt_and_hob(strMenuControllerHob, NULL, 0, 0);
     // the call goes through a void * return type: a struct pointer return reschedules this function (DIFF 9)
     gControllerModel = ((void *(*)(u8 *))instantiateHobObjectByName)((u8 *)strMenuController);
@@ -6817,7 +6807,7 @@ struct ScreenWipeState {
 
 void updateScreenWipeMesh(struct ScreenWipeState *);
 
-void startScreenWipe(struct ScreenWipeState *wipe, s32 unused, s32 oldImage, s32 newImage) {
+void startScreenWipe(struct ScreenWipeState *wipe, s32 unused UNUSED, s32 oldImage, s32 newImage) {
     wipe->unk0C = rand() & 1;
     wipe->unk00 = 0;
     wipe->unk04 = oldImage;
@@ -6947,7 +6937,7 @@ void updateVolumeSlider(struct UiLookupTable *table, f32 fade, f32 y, s32 volume
     layoutDropShadowSprites(table, table, (void *)(gVolumeSlider + 0x60), 0.0f);
 }
 
-void setResultsTextAlpha(f32 fade, f32 dt) { // callers pass the frame step too; it is unused
+void setResultsTextAlpha(f32 fade, f32 dt UNUSED) { // callers pass the frame step too; it is unused
     u8 i;
     u8 alpha;
 
@@ -7052,8 +7042,6 @@ void scaleEmblemShadowSprite(f32 scale, u8 logo) {
 }
 
 void setMedalCountTextAlpha(f32 alpha) {
-    f32 unusedF;
-    s32 unusedI;
     u8 alphaByte;
 
     alphaByte = alpha * 254.0f;

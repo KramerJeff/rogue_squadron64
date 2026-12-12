@@ -44,7 +44,7 @@ s32 npcWingmanState0(void *);
 s32 npcWingmanState1(void *, s32);
 s32 npcWingmanStateNoop(void);
 
-void npcWingmanResetState(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+void npcWingmanResetState(struct NpcContext *self, void *unused1 UNUSED, struct UnkObjectSpawnData *unused2 UNUSED) {
     void *arg0 = self;
     u8 *npc = *(u8 **)((u8 *)arg0 + 4);
     u8 *def = *(u8 **)(npc + 0x34);
@@ -124,7 +124,7 @@ typedef struct {
     u8 pad15[0xB];
 } WsMsg;
 
-u8 npcWingmanStateEffectShared(u8 *npc, Mat4x3 buf, f32 unused, s32 effectMode) {
+u8 npcWingmanStateEffectShared(u8 *npc, Mat4x3 buf, f32 unused UNUSED, s32 effectMode) {
     WsMsg msg;
     f32 progress;
     u8 hit = 0;
@@ -336,7 +336,7 @@ typedef struct {
         }                                                                         \
         break;
 
-void npcWingmanPlaySpeech(u8 *npc, f32 dt, s32 mode) {
+void npcWingmanPlaySpeech(u8 *npc, f32 dt UNUSED, s32 mode) {
     WingSpeech *st;
     s32 clip;
     s32 hurtClip;
@@ -1023,7 +1023,6 @@ s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
             if (getNpcCurrentHealth(wm->obj) > 0) {
                 u8 *heads;
                 s32 headOffset;
-                u16 id;
                 unregisterAndFreeNpcSlot(wm->slot4A, self);
                 heads = (u8 *)gNpcCategoryHeads;
                 headOffset = 0x2C;
@@ -1886,7 +1885,7 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
 
 s32 npcTieVariantTickEffects(void *, s32);
 
-void npcTieVariantResetState(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+void npcTieVariantResetState(struct NpcContext *self, void *unused1 UNUSED, struct UnkObjectSpawnData *unused2 UNUSED) {
     void *arg0 = self;
     u8 *npc = *(u8 **)((u8 *)arg0 + 4);
     u8 *def = *(u8 **)(npc + 0x34);

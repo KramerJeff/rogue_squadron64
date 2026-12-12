@@ -539,7 +539,6 @@ s32 parseJfifSOSMarker(JfifState *s) {
     u8 ac;
     u16 rows;
     u16 q;
-    u8 id;
 
     s->ptr += 2;
     n = *s->ptr++;

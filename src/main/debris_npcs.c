@@ -1517,7 +1517,7 @@ void sendSlotActionTwelve(u16 slot) {
     }
 }
 
-void releaseMeshGlows(struct GlowNode *node, void *mesh) {
+void releaseMeshGlows(struct GlowNode *node, void *mesh UNUSED) {
     s32 i;
 
     if (node->glowType == 0xFF) {

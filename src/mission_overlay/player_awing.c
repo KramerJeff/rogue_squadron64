@@ -371,7 +371,6 @@ void playerAwingFireBlaster(u8 *state, s32 side, ImpV3 *muzzleOut) {
     struct inner_player_struct *p;
     s32 sideBit;
     f32 gunYaw;
-    char *name;
 
     p = &gPlayers[*(s32 *)state].inner;
     if (side & 1) {

@@ -1045,12 +1045,7 @@ void updatePlayerHudFrame(u8 idx, struct HudCam **cam, f32 *aim) {
 }
 
 void teardownHudInstancesAndUnbindNpcs(void) {
-    struct SndEmitter *unusedNode;
-    struct hud_struct *unusedHud;
-    struct hud_struct *unusedHud2;
-    u16 unusedTexId;
     u32 i;
-    u8 unusedByte;
 
     for (i = 0; i < 10;  i++) {
         releaseMaterialSlot(gTargetingHuds[0].texture_ids[i]);

@@ -260,7 +260,7 @@ struct UnkOrientState {
 f32 cosf(f32);
 
 
-void computeRandomizedOrientationFrame(void *actor, struct UnkOrientState *s, struct UnkNpcFrame *m, f32 dt) {
+void computeRandomizedOrientationFrame(void *actor UNUSED, struct UnkOrientState *s, struct UnkNpcFrame *m, f32 dt) {
     struct UnkVec4f q;
     struct UnkVec3f rot;
     struct UnkVec3f off;
@@ -939,7 +939,6 @@ anim:
     if (s->tilt != 0.0f || s->tiltRate != 0.0f) {
         Vec3f w;
         Vec4f q;
-        f32 ang;
         f32 *ax;
         if (s->tiltRate > 0.0f) {
             s->tilt += s->tiltRate * dt;
@@ -1883,7 +1882,7 @@ struct UnkEffectGridOwner {
     struct UnkEffectGrid grid;
 };
 
-s32 pickObstacleAvoidanceDirection(struct UnkEffectGridOwner *owner, s32 dtUnused, f32 *outZ, f32 *outX) {
+s32 pickObstacleAvoidanceDirection(struct UnkEffectGridOwner *owner, s32 dtUnused UNUSED, f32 *outZ, f32 *outX) {
     f32 m0[3];
     f32 m1[3];
     f32 m2[3];
@@ -2150,7 +2149,7 @@ void executeActorType4Effect(struct UnkType1Actor *actor, f32 dt) {
         } else {
             s->avoidTime += dt;
             lvl = grid->cells[3][1] * (grid->scale / 255.0f);
-            if (dir == s->avoidDir) {
+            if (dir == (u32)s->avoidDir) {
                 s->avoidDirCount++;
                 s->avoidRecheckTimer -= dt;
                 if (s->avoidRecheckTimer <= 0.0f) {
@@ -2165,7 +2164,7 @@ void executeActorType4Effect(struct UnkType1Actor *actor, f32 dt) {
                 }
                 s->otherDirCount = 0;
                 s->lastDir = s->avoidDir;
-            } else if (dir == s->lastDir) {
+            } else if (dir == (u32)s->lastDir) {
                 s->otherDirCount++;
                 if (s->otherDirCount >= 20 || lvl < 1.0f) {
                     goto activate;
@@ -2526,8 +2525,8 @@ s32 initActorAsType1(struct UnkType1Actor *actor, struct UnkType1Src *node, f32 
     return 1;
 }
 
-u8 initActorAsType1WithAnchor(struct UnkType1Actor *actor, struct UnkType1Src *node, f32 speed, f32 startTime, f32 offsetDist,
-                               f32 offsetAngle, f32 splineArg) {
+u8 initActorAsType1WithAnchor(struct UnkType1Actor *actor, struct UnkType1Src *node, f32 speed, f32 startTime, f32 offsetDist UNUSED,
+                               f32 offsetAngle UNUSED, f32 splineArg) {
     struct UnkType1Anim *s = (struct UnkType1Anim *)&actor->sub;
 
     actor->moveType = 1;

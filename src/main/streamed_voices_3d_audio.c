@@ -247,7 +247,7 @@ static inline u16 clip3FFF(u32 value) {
     return value;
 }
 
-void SetFXParameters(struct SndEmitter *em, f32 vol, f32 xPan, f32 yPan, f32 zPan, f32 doppler) {
+void SetFXParameters(struct SndEmitter *em, f32 vol, f32 xPan, f32 yPan UNUSED, f32 zPan, f32 doppler) {
     s32 vid = em->vid;
 
     if (em->flags & 0x100000) {

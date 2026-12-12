@@ -217,8 +217,8 @@ s32 loadSongFileById(OSId workerId, s32 songId) {
     i = 0;
     do {
         if (gLoadedSongFiles[i].songId == -1) {
-            for (j = 0; songAssetNames[j].songId != -1; j++) {
-                if (songAssetNames[j].songId == songId) {
+            for (j = 0; songAssetNames[j].songId != (u32)-1; j++) {
+                if (songAssetNames[j].songId == (u32)songId) {
                     sprintf(path, "sound/%s_SNG", songAssetNames[j].songName);
                     size = get_asset_size_extra(gDataManifestSlot, path);
                     gLoadedSongFiles[i].file = rs_malloc(size, 0);

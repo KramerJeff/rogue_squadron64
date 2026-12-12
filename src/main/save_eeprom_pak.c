@@ -424,7 +424,7 @@ readHeader:
             goto readHeader;
         }
         if (cbRet == 2) {
-            if (gGamesaveAsset.save_file_size < gGamesaveAsset.data_copy_count * gSaveDataBodySize + 0x20) {
+            if (gGamesaveAsset.save_file_size < (u32)(gGamesaveAsset.data_copy_count * gSaveDataBodySize + 0x20)) {
                 if (gSaveErrorCallback != NULL) {
                     gSaveErrorCallback(2);
                 }

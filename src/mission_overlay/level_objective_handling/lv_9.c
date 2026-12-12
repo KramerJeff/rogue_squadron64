@@ -42,7 +42,7 @@ s32 lv9_initializeObjectTracking(void) {
     return 0;
 }
 
-s32 lv9_checkComplexObjectives(f32 dt) {
+s32 lv9_checkComplexObjectives(f32 dt UNUSED) {
     if ((gLv9FailureTriggered == 0) && (getObjectiveCount(5) > 0)) {
         gLv9FailureTriggered = 1;
         requestMissionFailed();

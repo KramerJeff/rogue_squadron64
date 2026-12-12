@@ -131,13 +131,10 @@ s32 rs_strcmp(char *left, char *right) {
 }
 
 s32 rs_strncmp(char *left, char *right, s32 count) {
-    u32 unused0;
     u8 *tempLeft;
     u8 *tempRight;
     u32 leftChar;
     u32 rightChar;
-    u8 unused1;
-    u8 unused2;
 
     tempLeft = (u8 *)left;
     tempRight = (u8 *)right;
@@ -193,8 +190,6 @@ u8 rs_tolower(u8 c) {
     diff = c - 0x41;
     if (diff < 0x1A) {
         c = c + 0x20;
-    } else {
-        c = c;
     }
     return c;
 }

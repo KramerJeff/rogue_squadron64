@@ -79,7 +79,7 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 
 s32 fireProbeDroidShot(void *self);
 
-void initProbeDroidObject(struct NpcContext *self, void *unused1, struct UnkObjectSpawnData *unused2) {
+void initProbeDroidObject(struct NpcContext *self, void *unused1 UNUSED, struct UnkObjectSpawnData *unused2 UNUSED) {
     void *selfPtr = self;
     Probe *probe = *(Probe **)((u8 *)selfPtr + 4);
     u8 *rec;

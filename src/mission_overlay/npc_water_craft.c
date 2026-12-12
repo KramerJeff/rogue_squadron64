@@ -544,7 +544,7 @@ static inline void craftBoneEnd(CraftMat *m, struct CraftBone *bone) {
 }
 
 /* dt is unused, but npcWaterCraftUpdate passes it (mfc1 a1). */
-void poseWaterCraftTurrets(struct CraftActor *actor, f32 dt) {
+void poseWaterCraftTurrets(struct CraftActor *actor, f32 dt UNUSED) {
     CraftMat *m;
     struct CraftBone *bone;
     s32 i;

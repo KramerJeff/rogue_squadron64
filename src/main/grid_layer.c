@@ -310,7 +310,7 @@ void updateWaterWaves(f32 dt) {
 
 /* Cells fully under water (flag 0x40) take the water tile and its normals; cells partly under water (0x80) get a
    blended copy of their heights in this frame's gWaterBlendBufs: terrain below gWaterLevel, wave height elsewhere. */
-void applyWaterTileHeights(SelCell *cell, void *face, s32 level, s32 flags) {
+void applyWaterTileHeights(SelCell *cell, void *face UNUSED, s32 level UNUSED, s32 flags UNUSED) {
     s32 i = 0;
     s32 parity;
     u8 *dst;

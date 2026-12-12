@@ -1256,7 +1256,7 @@ struct RayCaster {
 extern f32 gRayProbeStep[3];
 extern f32 gRayProbeHit[6];
 
-s32 findNpcAlongDirectionRay(struct RayCaster *ray, s32 unused, f32 *hitPos, u16 chain) {
+s32 findNpcAlongDirectionRay(struct RayCaster *ray, s32 unused UNUSED, f32 *hitPos, u16 chain) {
     struct findActiveNpcInSlotChain_arg1 iter;
     u16 idx;
     u32 obj;

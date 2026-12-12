@@ -39,7 +39,7 @@ s32 lv3_initializeObjectTracking(void) {
     return 0;
 }
 
-s32 lv3_checkComplexObjectives(f32 dt) {
+s32 lv3_checkComplexObjectives(f32 dt UNUSED) {
     if ((getObjectiveBoolean(4) > 0) && (gLv3MissionFailed == 0)) {
         gLv3MissionFailed = 1;
         requestMissionFailed();

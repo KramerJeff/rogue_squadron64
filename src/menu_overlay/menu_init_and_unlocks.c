@@ -197,7 +197,6 @@ void menuOverlayInit(struct GameSettings *settings, u8 startScreen, s32 screenAr
             break;
         case 6:
             runIntroCrawl(0, getLevelIntroCrawlId(settings->currentLevel));
-        set11:
             gMenuOverlayScreen = 11;
             break;
         case 3:
@@ -282,7 +281,7 @@ u8 runLevelSelectScreen(struct GameSettings *settings, s32 controllerIndex) {
 }
 
 
-s32 runDebugOptionChooser(u8 mode, char *title) {
+s32 runDebugOptionChooser(u8 mode, char *title UNUSED) {
     char *texts[0x20];
     char line[0x80];
     char *controllerStyleNames[8] = { "ALPHA", "BETA", "GAMMA", "DELTA" };
@@ -337,7 +336,7 @@ s32 runDebugOptionChooser(u8 mode, char *title) {
         frameStartReset();
         for (i = 0; i <= lastIndex; i++) {
             sprintf(line, " %s", texts[i]);
-            if (i == selected) {
+            if (i == (u32)selected) {
                 line[0] = 0x3E;
             }
         }
@@ -350,7 +349,7 @@ s32 runDebugOptionChooser(u8 mode, char *title) {
             selected = (selected == 0) ? lastIndex : selected - 1;
         }
         if (getControllerNewButtonsPressed(0) & 0x100400) {
-            selected = (selected == lastIndex) ? 0 : selected + 1;
+            selected = ((u32)selected == lastIndex) ? 0 : selected + 1;
         }
         if (getControllerNewButtonsPressed(0) & 0x5000) {
             break;
@@ -449,8 +448,6 @@ void unlockLevelsAndCraftsBasedOnMedalsEarned(u8 *medalsPerLevel) {
     u8 unlockableAllGold;
     u8 anyLevelsUnlocked;
     u8 medal;
-    u8 unusedMedal;
-
     anyLevelsUnlocked = 0;
     normalAllBronze = 1;
     normalAllSilver = 1;
@@ -539,7 +536,7 @@ f32 advanceFrameAndGetDeltaTime(void) {
     return dt;
 }
 
-s32 getLevelHardwiredDifficulty(u8 levelId) {
+s32 getLevelHardwiredDifficulty(u8 levelId UNUSED) {
     return 0;
 }
 

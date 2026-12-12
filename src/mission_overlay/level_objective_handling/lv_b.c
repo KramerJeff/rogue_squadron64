@@ -229,7 +229,6 @@ s32 lvb_checkComplexObjectives(f32 dt) {
 }
 
 void lvb_updateMusicTrack(f32 dt) {
-    f32 unusedFloat;
     s32 shuttleMusicState;
     s32 bool1;
 

@@ -134,7 +134,7 @@ void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *, f32 *, f32);
 
 extern u16 gEnvMapTextureId;
 
-void setupCraftEnvMapAndEngineNodes(s32 model, struct AnimTexState *self, u16 unused) {
+void setupCraftEnvMapAndEngineNodes(s32 model, struct AnimTexState *self, u16 unused UNUSED) {
     char buf[16];
     s16 type;
     s32 i;
@@ -194,7 +194,7 @@ void setupCraftEnvMapAndEngineNodes(s32 model, struct AnimTexState *self, u16 un
     self->chromeNodeB = NULL;
     for (i = 0; i < 2; i++) {
         self->engineRestPositions[i] = rs_malloc(0x80, 0);
-        sprintf(buf, "eng_%c", i + 'a');
+        sprintf(buf, "eng_%c", (int)(i + 'a'));
         node = (struct OverlayMeshModel **)findModelChildNodeByName((void *)model, (u8 *)buf);
         self->engineNodes[i] = node;
         /* the flag is cleared in each arm; one store after the if gives the loop counter and the

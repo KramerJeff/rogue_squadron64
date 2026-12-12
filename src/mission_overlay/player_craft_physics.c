@@ -309,14 +309,14 @@ void playRandomDamageSpeech(struct inner_player_struct *craft) {
     if ((f32)(rand() & 0x3F) * 0.015625f >= 0.5f) {
         return;
     }
-    if (clip == gLastSpeechClipId) {
+    if ((u32)clip == gLastSpeechClipId) {
         do {
             if (gGameSettings.currentLevel != LEVEL_CALAMARI) {
                 clip = damageSpeechClips[(s32)((f32)(rand() & 0x3F) / 10.666667f)];
             } else {
                 clip = damageSpeechClipsCalamari[(s32)((f32)(rand() & 0x3F) / 10.666667f)];
             }
-        } while (clip == gLastSpeechClipId);
+        } while ((u32)clip == gLastSpeechClipId);
     }
     switch (craft->craftType) {
         case 0:
@@ -335,8 +335,8 @@ void playRandomDamageSpeech(struct inner_player_struct *craft) {
                 do {
                     t = (f32)(rand() & 0x3F) * 0.03125f;
                     clip = gGameSettings.currentLevel != LEVEL_CALAMARI ? t + 265.0f : t + 652.0f;
-                } while (clip == gLastSpeechClipId);
-                if (clip != gLastSpeechClipId && clip != 0x28C) {
+                } while ((u32)clip == gLastSpeechClipId);
+                if ((u32)clip != gLastSpeechClipId && clip != 0x28C) {
                     playSpeechClip(clip, 0x73, 0.0f, 0);
                     gLastSpeechClipId = clip;
                     gSpeechCooldownTimer = 5.0f;
@@ -443,7 +443,6 @@ void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *craft
     f32 effectScaleB;
     f32 groundEffectHeight;
     f32 heightAboveGround;
-    f32 s;
     f32 depth;
     f32 ceilingAltitude;
     f32 floorAltitude;
@@ -1840,7 +1839,7 @@ void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {
     {
         /* needed to match: the target frame has 0x60 unused bytes between the inlined scale matrix (sp+0xD8)
          * and pitch/yaw/roll (sp+0x168); an array declared here is placed after the inline's slot */
-        f32 unused[0x18];
+        f32 unused[0x18] UNUSED;
     }
 }
 
@@ -2086,7 +2085,7 @@ void resetSpeechOncePerLevelFlag(s32 clip) {
 
     if (clip != 0x28C) {
         for (i = 0; i < 0xE; i++) {
-            if (gOnceSpeechClipIds[i] == clip) {
+            if (gOnceSpeechClipIds[i] == (u32)clip) {
                 gOnceSpeechClipPlayed[i] = 0;
                 i = 0xE;
                 break;
@@ -2129,7 +2128,7 @@ void destroySceneNpcsAndUnlink(struct inner_player_struct *craft) {
 
 // This function appears to be unused, so the type of `craft` is immaterial
 // If I had to guess based on other functions in this file, its probably `struct inner_player_struct`
-void decaySpeechCooldownTimer(void *craft, f32 dt) {
+void decaySpeechCooldownTimer(void *craft UNUSED, f32 dt) {
     if (gSpeechCooldownTimer > 0.0f) {
         gSpeechCooldownTimer -= dt;
     }

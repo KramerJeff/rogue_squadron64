@@ -134,7 +134,7 @@ void getVoiceText(s32 textId) {
 }
 
 /* The caller passes the text id; this function does not read it. */
-char *getVoiceTxtStringPtr(u16 textId) {
+char *getVoiceTxtStringPtr(u16 textId UNUSED) {
     return (char *)voiceTxtString;
 }
 

@@ -275,10 +275,10 @@ f32 sinf(f32);
 void updateCloudLayers(void *list, void *camera, struct SkyState *walker, f32 *view, f32 *pos) {
     f32 cellPos[3];
     f32 rot[12];
-    f32 unusedMtx[12]; /* needed to match: two unreferenced locals the frame layout requires */
+    f32 unusedMtx[12] UNUSED; /* needed to match: two unreferenced locals the frame layout requires */
     f32 axis[3];
     f32 dir[3];
-    f32 unusedQuat[4];
+    f32 unusedQuat[4] UNUSED;
     f32 quat[4];
     struct CloudLayers *p;
     struct meshdef1 *clouds;
@@ -440,7 +440,7 @@ void loadSkyHorizonHob(struct SkyState *walker) {
         counts[i] = 0;
     }
     f = fg->face_offset;
-    for (i = 0; i < fg->face_count; i++) {
+    for (i = 0; (u32)i < fg->face_count; i++) {
         idx = FACE_INDICES(f);
         if (f->flags & 8) {
             for (j = 0; j < 4; j++) {
@@ -465,7 +465,7 @@ void loadSkyHorizonHob(struct SkyState *walker) {
     if (maxX < 10) {
         maxX = 10;
     }
-    for (i = 0, f = fg->face_offset; i < fg->face_count;
+    for (i = 0, f = fg->face_offset; (u32)i < fg->face_count;
          i++, offset += (f->stuffed_data >> 22) & 0xFC, f = (struct face *)((u8 *)f + ((f->stuffed_data >> 22) & 0xFC))) {
         idx = (u16 *)((u8 *)f + ((f->stuffed_data >> 16) & 0xFC));
         center.x = verts[idx[0]].x + (verts[idx[1]].x + verts[idx[2]].x - verts[idx[0]].x * 2) / 2;
@@ -925,7 +925,7 @@ s32 skyNpcHandler(struct NpcContext *self, u16 action, void *payload) {
             i = 1;
             break;
         }
-        sprintf(path, "level/sky_%c", (i < 10) ? i + '0' : i + 'W');
+        sprintf(path, "level/sky_%c", (int)((i < 10) ? i + '0' : i + 'W'));
         load_hmt_and_hob(path, 0, isCraftAvailableByIdx(0) != 0 ? 2 : 0, 0);
         walker->mesh = instantiateHobObjectByName("sky");
         loadSkyHorizonHob(walker);
@@ -976,6 +976,8 @@ s32 skyNpcHandler(struct NpcContext *self, u16 action, void *payload) {
             walker->bodyScale[0] = 1.0f;
             setMeshInstanceFlags(walker->bodyMesh[0], 0, 0x70000, 0);
             walker->bodyCount = 1;
+            break;
+        default:
             break;
         }
         walker->lightDir = ((struct SkyLightDir *)gLevelTerrainLight0)->dir;

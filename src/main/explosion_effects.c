@@ -871,7 +871,7 @@ struct UnkExplosionTemplate {
 };
 
 
-void triggerDistanceScaledExplosion(f32 *origin, f32 scale, f32 arg2, f32 arg3) {
+void triggerDistanceScaledExplosion(f32 *origin, f32 scale, f32 arg2 UNUSED, f32 arg3 UNUSED) {
     struct UnkExplosionTemplate tmpl;
     struct UnkColor4 color0 = { 0x80, 0x30, 0x30, 0xFF };
     struct UnkColor4 color1 = { 0x7C, 0x22, 0x06, 0xFF };
@@ -935,7 +935,7 @@ static inline void spawnWaterSprayInline(f32 *anchor, s16 type, f32 width, f32 e
     }
 }
 
-s32 triggerObjectDestructionEffects(f32 *hitPos, f32 *velocity, u16 shooter, s32 arg3) {
+s32 triggerObjectDestructionEffects(f32 *hitPos, f32 *velocity, u16 shooter, s32 arg3 UNUSED) {
     Vec3f pos;
     s32 v = isTerrainCellBlockedAtWorldXz(hitPos[0], hitPos[2], D_main_bss_80138058);
 
@@ -1344,7 +1344,7 @@ s32 heavyRandomBurstNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     struct UnkCameraView *view;
     Vec3f d;
     f32 dt;
-    f32 scale;
+    f32 scale UNUSED;
 
     switch (msg) {
         case 1:
@@ -1544,7 +1544,7 @@ struct UnkMotionNpc {
 
 extern s32 D_8010CA20;
 
-static inline void extrapolateInline(f32 *src, s32 unused, struct UnkVec3Struct *dst, f32 t) {
+static inline void extrapolateInline(f32 *src, s32 unused UNUSED, struct UnkVec3Struct *dst, f32 t) {
     dst->x = src[0] - src[3] * t;
     dst->y = src[1] - src[4] * t;
     dst->z = src[2] - src[5] * t;
@@ -1553,7 +1553,7 @@ static inline void extrapolateInline(f32 *src, s32 unused, struct UnkVec3Struct 
 void extrapolateNpcPositionForCurrentMode(void *msg) {
     struct UnkMotionNpc *hit = msg;
     Vec3f pos;
-    Vec3f unusedTmp; // needed to match: unused local, gives the 0x40 frame
+    Vec3f unusedTmp UNUSED; // needed to match: unused local, gives the 0x40 frame
     f32 *src = hit->motion;
     f32 scale;
 
@@ -1833,7 +1833,7 @@ s32 npcWakeUpdate(struct NpcContext *self, u16 msg, void *arg) {
     Vec4f q0;
     Vec4f q1;
     Vec4f q2;
-    u8 *color;
+    u8 *color UNUSED;
     f32 r;
     f32 dt;
 
@@ -2079,7 +2079,7 @@ u16 spawnEffectNpcWithRampedScaleExt(void *pos, u16 arg1, f32 startScale, f32 en
     return spawnEffectNpcWithRampedScaleInline(pos, arg1, startScale, endScale, growth, growthX, growthY, pullToCamera, fadeStart, duration);
 }
 
-void vec3ExtrapolateFirstOrder(f32 *motion, s32 unused, f32 *out, f32 t) {
+void vec3ExtrapolateFirstOrder(f32 *motion, s32 unused UNUSED, f32 *out, f32 t) {
     out[0] = motion[0] - motion[3] * t;
     out[1] = motion[1] - motion[4] * t;
     out[2] = motion[2] - motion[5] * t;
@@ -2412,7 +2412,7 @@ s32 npcPowerGeneratorUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                         tag[3] = 0;
                         setRandomPartLaunch((f32 *)&ht);
                         ht.unk18 = 0.0f;
-                        sprintf(text, "cb_trns%d", i + 1);
+                        sprintf(text, "cb_trns%d", (int)(i + 1));
                         spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, text);
                         destroyNpcSlotByIndex(ctx->coilSlot[i]);
                         ctx->coilSlot[i] = 0xFFFF;

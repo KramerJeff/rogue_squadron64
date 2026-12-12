@@ -45,7 +45,7 @@ static inline void buildCharLookupTable(u8 fontId) {
             glyph = 0;
         } else {
             for (i = 0; i < font->symbolCount; i++) {
-                if (font->symbolList[i] == c) {
+                if ((u32)font->symbolList[i] == c) {
                     glyph = i;
                     break;
                 }
@@ -344,7 +344,7 @@ f32 scaleFontTextAboutCenter(u16 fontId, u16 slot, f32 scale) {
     s16 i;
     s16 maxX;
     s16 minX;
-    f32 midx;
+    f32 midx UNUSED;
     f32 midy;
     f32 shrink;
     struct Font *font;
@@ -363,8 +363,8 @@ f32 scaleFontTextAboutCenter(u16 fontId, u16 slot, f32 scale) {
             minX = elem->xy_offset_pointer[i].x;
         }
     }
-    midx = (maxX - minX) * 0.5f;
     shrink = 1.0f - scale;
+    midx = (maxX - minX) * 0.5f;
     midy = shrink * (f32)((elem->xy_offset_pointer[elem->texture_count - 1].y + (u16)font->textureHeight) - elem->xy_offset_pointer[0].y);
     elem->width_scale = scale;
     elem->height_scale = scale;
@@ -392,7 +392,7 @@ static inline s32 glyphAdvance(struct Font *font, s32 x, u8 c) {
     return x + w;
 }
 
-void layoutFontText(u16 fontId, struct ui_element_mk2 *elem, u16 maxGlyphs, char *text, s16 elemX, s16 elemY) {
+void layoutFontText(u16 fontId, struct ui_element_mk2 *elem, u16 maxGlyphs UNUSED, char *text, s16 elemX, s16 elemY) {
     struct Font *font;
     struct xy_offset *pos;
     u32 count;
@@ -490,9 +490,9 @@ end:
     elem->xpos = elemX;
     elem->ypos = elemY;
     if (gTextLayoutFlags & 0x12) {
-        for (i = 0; i < count; i = j) {
-            for (j = i; j < count;) {
-                if (j++ < count - 1 && posBase[j].x <= posBase[j - 1].x) {
+        for (i = 0; (u32)i < count; i = j) {
+            for (j = i; (u32)j < count;) {
+                if ((u32)j++ < count - 1 && posBase[j].x <= posBase[j - 1].x) {
                     break;
                 }
             }
@@ -1069,7 +1069,6 @@ u8 isTypewriterIdle(struct UnkInitOnceStruct *tw) {
 }
 
 u16 getGlyphTextureIdS(u16 fontId, u8 c) {
-    s32 unused;
     u16 i;
     struct Font *font;
 
@@ -1096,7 +1095,6 @@ u16 getGlyphTextureIdA(u16 fontId, s32 charCode) {
 }
 
 s16 getGlyphWidth(u16 fontId, u8 c) {
-    s32 unused;
     u16 i;
     struct Font *font;
 

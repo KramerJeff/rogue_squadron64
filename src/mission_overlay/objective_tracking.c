@@ -245,8 +245,6 @@ u32 setObjectiveBoolean(s32 booleanIndex, u8 booleanValue) {
 }
 
 void setObjectiveBooleans(u8 *indices, s8 value) {
-    u8 *unusedPtr;
-    u8 unusedValue;
 
     while (*indices != 0) {
         gObjectiveBooleans[*indices++ - 1] = value;

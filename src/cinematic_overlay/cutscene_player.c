@@ -308,7 +308,7 @@ void cinematicLoopBody(u16 level, u8 type, u8 controller) {
             done = 1;
         }
         skip = done;
-        if ((gCutsceneFrame >= gCurrentCutsceneFile->frameCount - 10 || skip) && !(u8)isCutsceneFadeOutStarted()) {
+        if (((u32)gCutsceneFrame >= gCurrentCutsceneFile->frameCount - 10 || skip) && !(u8)isCutsceneFadeOutStarted()) {
             // needed to match: the fade time as a ternary in the argument list (a fadeTime local set by an if
             // leaves %hi(D_800B0AFC) in v0 and swaps the t0/t1 reloads; this way it is reloaded in t1 as in the target)
             startCutsceneFadeOut(gCutsceneOverlayList, (struct CinematicViewport *)&ctx,
@@ -416,9 +416,9 @@ struct cuts_file_constant *load_cutscene(u8 level_id, u8 cutscene_type) {
         end = strlen(file->entries[i].name) - 1;
         gCutsceneEntries[i].nameEnd = end;
         if (rs_strcmp(file->entries[i].name, "pl_crafts/t16") == 0) continue;
-        if (!((file->entries[i].name[end] - '0') < 0xAU)) continue;
+        if (!((u32)(file->entries[i].name[end] - 48) < 0xAU)) continue;
 
-        while (((file->entries[i].name[end] - '0') < 0xAU) || (file->entries[i].name[end] == '_')) {
+        while (((u32)(file->entries[i].name[end] - 48) < 0xAU) || (file->entries[i].name[end] == '_')) {
             end--;
         }
         gCutsceneEntries[i].nameEnd = end;
@@ -513,7 +513,7 @@ struct UnkCinematicFade *loadBackdropAsset(char *, s32, s32, u8);
 void *getBackdropElement(struct UnkCinematicFade *backdrop);
 void buildCutsceneGradientBuffers(void);
 
-void setupCutsceneLevel(u32 level, u8 type) {
+void setupCutsceneLevel(u32 level, u8 type UNUSED) {
     initMeshObjectTables();
     gFogStartFraction = 0.9f;
     D_main_bss_80136FAC = 5.0f;
@@ -633,7 +633,7 @@ void initCutsceneRenderMsg(s32 *sceneHead, Mat4x3 camera) {
     resetMeshFrameStamp(&gCutsceneRootMesh);
 }
 
-void renderCutsceneNpcs(struct CinematicListNode **list, u8 level) {
+void renderCutsceneNpcs(struct CinematicListNode **list, u8 level UNUSED) {
     struct CinematicListNode *node;
     struct CinematicListNode *first;
 
@@ -1000,7 +1000,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
             j += 2;
         }
         rs_strcpy((char *)lower, (char *)name);
-        for (k = j; k < strlen(&lower[j]); k += 2) {
+        for (k = j; (u32)k < strlen(&lower[j]); k += 2) {
             if (lower[k] >= 'A' && lower[k] <= 'Z') {
                 lower[k] |= 0x20;
             }
@@ -2941,8 +2941,8 @@ extern s32 gSceneViClearFlags;
 
 f32 tickLogoCutscene(u32 frame) {
     struct ui_element_mk2 *e;
-    f32 w;
-    f32 h;
+    f32 w UNUSED;
+    f32 h UNUSED;
     f32 v;
     f32 ret;
     void *sub;
@@ -3012,7 +3012,7 @@ f32 cosf(f32);
 struct EnvMapMesh;
 void computeEnvMapReflectionUvs(struct EnvMapMesh *, Mat4x3, Vec3f, f32);
 
-void tickEndingCutscene(u32 frame, f32 dt) {
+void tickEndingCutscene(u32 frame, f32 dt UNUSED) {
     Vec3f eye;
     struct ui_element_mk2 *e;
     f32 v;
@@ -3085,7 +3085,7 @@ void computeEnvMapReflectionUvs(struct EnvMapMesh *mesh, Mat4x3 mtx, Vec3f eye, 
     u16 *verts;
     u16 *uvs;
     u32 info;
-    u16 *cache;
+    u16 *cache UNUSED;
     f32 *nrm;
     s16 *v;
     f32 d;
@@ -3312,7 +3312,7 @@ struct UnkCinematicFade *createSolidBackdrop(s16 width, s16 height) {
 }
 
 void playEndingCutscene(u8 *medals, u8 controller) {
-    s32 unused;
+    s32 unused UNUSED;
     u8 allBronze;
     u8 allSilver;
     u8 allGold;
@@ -3424,7 +3424,7 @@ void cuts_0058_bubble_sort(struct cuts_file_constant *cutscene) {
     }
 }
 
-void noopHandler_800AEB30(struct cuts_file_constant *cutscene) {
+void noopHandler_800AEB30(struct cuts_file_constant *cutscene UNUSED) {
 }
 
 extern u8 gCutsceneSavedBootConfig[];
@@ -3504,7 +3504,7 @@ void rotateWingNodes(u8 *nodeA, u8 *nodeB, s32 xformA, s32 xformB, f32 angle) {
     }
 }
 
-void updateCutsceneEntryEmitters(struct cuts_file_constant *cutscene, f32 dt) {
+void updateCutsceneEntryEmitters(struct cuts_file_constant *cutscene, f32 dt UNUSED) {
     Vec3f offset;
     Vec3f pos;
     u32 emitter;
@@ -3668,7 +3668,7 @@ f32 cinematicComputeDt(void) {
     struct timeSnapshotFiller_arg0 time;
     f32 phase;
     f32 dt;
-    f32 unused;
+    f32 unused UNUSED;
 
     timeSnapshotFiller(&time);
     dt = time.frameDeltaSec;
@@ -3735,7 +3735,7 @@ s32 isCutsceneFadeOutStarted(void) {
     return gCutsceneFadeOverlay != 0;
 }
 
-s32 advanceCutsceneFadeOut(void *overlayList, void *ctx, f32 dt) {
+s32 advanceCutsceneFadeOut(void *overlayList UNUSED, void *ctx UNUSED, f32 dt) {
     f32 value;
 
     if (gCutsceneFadeOverlay != NULL) {
@@ -3752,7 +3752,7 @@ s32 advanceCutsceneFadeOut(void *overlayList, void *ctx, f32 dt) {
     return 0;
 }
 
-void removeCutsceneFadeOut(struct UiLookupTable *overlayList, void *ctx) {
+void removeCutsceneFadeOut(struct UiLookupTable *overlayList, void *ctx UNUSED) {
     if (gCutsceneFadeOverlay != NULL) {
         removeLookupTableEntry(overlayList, (struct ui_element_mk2 *)((struct UnkCinematicFade *)gCutsceneFadeOverlay)->elem);
         gCutsceneFadeOverlay = NULL;

@@ -187,7 +187,7 @@ static inline void evictOldestSongSlotIfFull(void) {
         i = 0;
         maxAge = 0;
         for (; i < 8; i++) {
-            if (maxAge < gMusicSongSlots[i].age) {
+            if (maxAge < (u32)gMusicSongSlots[i].age) {
                 maxAge = gMusicSongSlots[i].age;
                 oldest = i;
             }
@@ -608,7 +608,6 @@ void chooseRequestedSong(void) {
             gMusicCondChanged = 0;
         }
     }
-tail:
     if (gMusicLevelSongChangePending == 1 && SONG_DESC_KEY(gMusicRequestedSong) == SONG_DESC_KEY(gMusicLevelSong)) {
         applyQueuedLevelSong(0);
     }
@@ -768,7 +767,7 @@ void preloadSceneReferencedSongs(void) {
     }
     used = rs_malloc(songCount, 0);
     rs_memset(used, 0, songCount);
-    for (i = 0; i < ((struct SceneDat *)gLevelDat.file)->count; i++) {
+    for (i = 0; (u32)i < ((struct SceneDat *)gLevelDat.file)->count; i++) {
         item = ((struct SceneDat *)gLevelDat.file)->items[i];
         if (item->flags & 0x80) {
             if (item->songIndex0 >= 2) {
@@ -1329,7 +1328,7 @@ extern struct SongDesc gMusicCueSong;
 extern u8 gMusicCueRequested;
 extern u8 gMusicChangeRequested;
 
-void stageSoundCueRequestByIdAndParam(s32 groupId, s32 songId, s32 arg2, s32 arg3) {
+void stageSoundCueRequestByIdAndParam(s32 groupId, s32 songId, s32 arg2 UNUSED, s32 arg3 UNUSED) {
     gMusicCueSong.songIndex = 1;
     gMusicCueSong.volume = 0x7F;
     gMusicCueSong.groupId = groupId;
@@ -1379,10 +1378,10 @@ u8 getCurrentMusicVolume(void) {
     return gMusicCurrentSong.volume;
 }
 
-void func_mission_overlay_800EFD64(s32 arg0, s32 arg1) {
+void func_mission_overlay_800EFD64(s32 arg0 UNUSED, s32 arg1 UNUSED) {
 }
 
-void func_mission_overlay_800EFD6C(s32 arg0) {
+void func_mission_overlay_800EFD6C(s32 arg0 UNUSED) {
 }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/song_slots_cues", fake_func_800EFD74);

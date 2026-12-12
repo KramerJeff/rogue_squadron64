@@ -14,7 +14,7 @@ s32 gLv7Cam2Played;
 s32 gLv7ShuttleCamPlayed;
 s32 gLv7WedgeCamPlayed;
 
-s32 lv7_checkComplexObjectives(f32 dt) {
+s32 lv7_checkComplexObjectives(f32 dt UNUSED) {
     s32 done61;
     s32 done62;
     s32 done63;

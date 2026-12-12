@@ -32,7 +32,7 @@ extern s32 gPiDmaRingWriteIndex;
 extern volatile s32 gPiDmaWorkerBusy;
 extern OSId gPiDmaWorkerId;
 
-void piDmaWorker(OSId *workerId) {
+void piDmaWorker(OSId *workerId UNUSED) {
     struct PiDmaRingEntry *req;
 
     while (1) {
@@ -111,7 +111,7 @@ s32 initPiDmaWorker(void) {
 
 s32 sendServiceMessage(OSId, OSId, struct ServiceMessage *, s32);
 
-u8 dispatchPendingPiDmaToWorker(s32 unused) {
+u8 dispatchPendingPiDmaToWorker(s32 unused UNUSED) {
     u8 msg[0x18];
 
     if (gPiDmaRingReadIndex != gPiDmaRingWriteIndex) {

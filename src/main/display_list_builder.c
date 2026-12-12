@@ -947,7 +947,7 @@ s32 timeSnapshotFiller(struct timeSnapshotFiller_arg0 *out) {
 
     lockFbArbiter();
     now = osGetTime();
-    if (gTimeSnapshotPrevTime.v == -1) {
+    if (gTimeSnapshotPrevTime.v == (u32)-1) {
         out->snapshotDeltaSec = 0.0f;
         out->prevFrameCounter = 0;
         out->frameCounter = 0;
@@ -1299,7 +1299,6 @@ u32 emitTexturedFaceDl(struct TexFace *face, struct FaceMeshCtx *ctx, u32 prev, 
     u32 flags;
     u16 *idx;
     u32 *col;
-    s32 n;
     s32 cnt;
     s32 i;
     s32 m;
@@ -1981,7 +1980,7 @@ struct SceneMeshNode {
 // K&R definition with four parameters. processSceneNode passes its own ctx as renderCtx (the original leaves ctx in
 // a3 from its own entry, so the explicit argument costs no instruction).
 s32 renderLitTexturedMeshFaces(world, inv, mesh, renderCtx)
-    f32 (*world)[3];
+    f32 (*world)[3] UNUSED;
     f32 (*inv)[3];
     struct SceneMeshNode *mesh;
     s32 renderCtx;
@@ -2315,7 +2314,7 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
                 prev = ~node->face->flags;
                 do {
                     i = node->face->matIdx;
-                    if (i != last) {
+                    if (i != (u32)last) {
                         DL_ENSURE_ROOM();
                         gDPPipeSync(gDisplayListHead++);
                         emitMaterialTexturedDLAlt(i, flags, (node->face->flags & 4) ? 0 : 8, &modeCache);
@@ -2370,7 +2369,7 @@ struct UnlitMat {
 };
 
 
-s32 renderFlatMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node) {
+s32 renderFlatMeshFaceGroup(f32 (*world)[3] UNUSED, f32 (*inv)[3] UNUSED, struct SceneMeshNode *node) {
     u8 rs[2];
     struct UnlitMat *m;
     u32 flags;
@@ -2478,7 +2477,7 @@ struct UnlitMesh {
     struct DisplayListBuffer *dl; /* 0x54 */
 };
 
-s32 renderUnlitMeshFaces(s32 world, s32 inv, struct UnlitMesh *mesh) {
+s32 renderUnlitMeshFaces(s32 world UNUSED, s32 inv UNUSED, struct UnlitMesh *mesh) {
     struct DisplayListBuffer *chunk;
     struct UnlitMat *m;
     u32 si;
@@ -2870,7 +2869,7 @@ static inline Gfx *pushSpriteFaceVert2(Gfx *gfx, struct FaceVtx *v) {
         mode |= 4;                                 \
     }
 
-s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node) {
+s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3] UNUSED, struct SceneMeshNode *node) {
     u8 opaqueA;
     u8 opaqueB;
     u8 depthA;
@@ -3041,7 +3040,7 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
                         f = fn->face;
                         if (!(f->flags & 3)) {
                             i = f->matIdx;
-                            if (i != last) {
+                            if (i != (u32)last) {
                                 DL_ENSURE_ROOM();
                                 gDPPipeSync(gDisplayListHead++);
                                 emitMaterialTexturedDLAlt(i, flags, 4, &modeCache);
@@ -3093,7 +3092,7 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode 
                         f = fn->face;
                         if (f->flags & 3) {
                             i = f->matIdx;
-                            if (i != last) {
+                            if (i != (u32)last) {
                                 DL_ENSURE_ROOM();
                                 gDPPipeSync(gDisplayListHead++);
                                 emitMaterialTexturedDLAlt(i, flags, 0x14, &modeCache);
@@ -3359,7 +3358,7 @@ u8 traverseSceneGraphRecursive(struct SceneGraphNode *node, f32 (*parent)[3], f3
 
 // The if/else arms for s and t (not "t = 0; if (...)") are what make the target re-extend x0/y0 and reload the
 // screen size afterwards; u16 s/t give the 0xFFE0 mask inside gDPTextureRectangle.
-void drawTextGlyphRect(s32 unused, s16 x0, s16 y0, s16 x1, s16 y1, u16 dsdx, u16 dtdy) {
+void drawTextGlyphRect(s32 unused UNUSED, s16 x0, s16 y0, s16 x1, s16 y1, u16 dsdx, u16 dtdy) {
     u16 s;
     u16 t;
     Gfx *p;
@@ -3380,10 +3379,10 @@ void drawTextGlyphRect(s32 unused, s16 x0, s16 y0, s16 x1, s16 y1, u16 dsdx, u16
         } else {
             s = 0;
         }
-        if (y1 > gScreenHeight * 4) {
+        if ((u32)y1 > gScreenHeight * 4) {
             y1 = gScreenHeight * 4;
         }
-        if (x1 > gScreenWidth * 4) {
+        if ((u32)x1 > gScreenWidth * 4) {
             x1 = gScreenWidth * 4;
         }
         if (gDisplayListHead + 1 >= gDLChunkEnd) {
@@ -3783,7 +3782,7 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
                   frameStateU16(&gViewportY1) < frameStateU32(&gScreenHeight) ? frameStateU16(&gViewportY1) : frameStateU32(&gScreenHeight) - 1);
     gSPEndDisplayList(gDisplayListHead++);
     if (cam->scene != NULL) {
-        s32 pad[4]; // unused: the target frame has 16 bytes of locals allocated after perspNorm
+        s32 pad[4] UNUSED; // unused: the target frame has 16 bytes of locals allocated after perspNorm
         mat3x3InverseInto(gCameraInvMtx, cam->mtx);
         if (!traverseSceneGraphRecursive(cam->scene, cam->mtx, NULL, (struct SceneRenderCtx *)cam)) {
             return 0;
@@ -3903,12 +3902,12 @@ static inline void setF32S(f32 *p, f32 v) {
     ((struct { f32 v; } *)p)->v = v;
 }
 
-u8 initRenderSubsystem(s16 width, s16 height, s16 top, s16 bottom, s16 bpp, s32 fbs, s32 depthBuffer,
+u8 initRenderSubsystem(s16 width, s16 height, s16 top, s16 bottom, s16 bpp, s32 fbs UNUSED, s32 depthBuffer,
                                    struct DisplayListBuffer *pool, u32 poolSize, Gfx **dlBufs, u8 *textureArena,
-                                   s32 textureArenaSize, s32 outBuf, s32 outSize, u32 flags, u8 minRetraces, u16 nMats,
+                                   s32 textureArenaSize, s32 outBuf, s32 outSize, u32 flags, u8 minRetraces UNUSED, u16 nMats,
                                    u16 lutSize) {
     struct material_entry mat;
-    u32 pad[2]; // unused; the target frame has 8 more bytes
+    u32 pad[2] UNUSED; // unused; the target frame has 8 more bytes
     struct DisplayListBuffer *p;
     struct DisplayListBuffer *prev;
     struct DisplayListBuffer *end;
@@ -3918,7 +3917,6 @@ u8 initRenderSubsystem(s16 width, s16 height, s16 top, s16 bottom, s16 bpp, s32 
     Gfx *mtxBuf1;
     u32 clearDepth;
     u8 dpNotify0;
-    u32 j;
     u8 k;
     u8 *rm;
     u8 *cur;

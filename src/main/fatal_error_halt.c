@@ -25,12 +25,12 @@ void fatalErrorHalt(char *text1, char* text2, s32 number) {
     s32 *buf;
     char text[0x200];
     u32 len;
-    u32 unused;
+    u32 unused UNUSED;
     u32 clearSize;
 
-    len = sprintf(text, error_format, text1, number, text2) + 1;
+    len = sprintf(text, error_format, text1, (int)number, text2) + 1;
     getAppNmiBufferRegion(&buf, &bufSize);
-    if (bufSize < len) {
+    if ((u32)bufSize < len) {
         clearSize = bufSize;
     } else {
         clearSize = len;

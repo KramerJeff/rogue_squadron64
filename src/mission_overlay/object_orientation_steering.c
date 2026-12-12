@@ -96,7 +96,7 @@ static inline u16 findProbeNpcHit(u16 chain, u16 self, struct Struct3f *start, f
     return 0xFFFF;
 }
 
-u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pitch, f32 *yaw, f32 *roll,
+u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pitch, f32 *yaw, f32 *roll UNUSED,
                                      u8 *hitType) {
     f32 delta[3];
     f32 axis[3];

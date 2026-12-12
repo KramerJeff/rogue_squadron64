@@ -775,9 +775,6 @@ void *findFirstNpcFrameInSlotChain(u16 slot, struct findActiveNpcInSlotChain_arg
 
 void allocNpcContextArrays(void) {
     s32 i;
-    struct NpcContext **unusedPtrs;
-    struct NpcContext **unusedPtrIter;
-    struct NpcContext *unusedCtx;
 
     gNpcContextArray     = rs_malloc(sizeof(struct NpcContext)  * 0xC0, 0U);
     gNpcContextArrayPtrs = rs_malloc(sizeof(struct NpcContext*) * 0xC0, 0U);
@@ -885,7 +882,7 @@ void *getNpcFrame(u16 slot) {
     }
 }
 
-u16 createNpcReference(u16 unusedHead, u16 npcSlot) {
+u16 createNpcReference(u16 unusedHead UNUSED, u16 npcSlot) {
     u16 ref;
 
     ref = 0xFFFF;
