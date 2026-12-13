@@ -202,10 +202,10 @@ void setNamedDatItemDetailLevel(char *name, s32 detailLevel) {
     }
 }
 
-extern f32 gHomingCueTurnRate;
+extern f32 gHomingShotMaxSpeed;
 
-void setHomingCueTurnRate(f32 turnRate) {
-    gHomingCueTurnRate = turnRate;
+void setHomingShotMaxSpeed(f32 maxSpeed) {
+    gHomingShotMaxSpeed = maxSpeed;
 }
 
 

@@ -72,7 +72,7 @@ s32 lve_initializeObjectTracking(void) {
     setObjectiveBoolean(0x5C, 1U);
     setObjectiveBoolean(0x5D, 1U);
     setObjectiveTimer(7, 4.0f);
-    setHomingCueTurnRate(7.5f);
+    setHomingShotMaxSpeed(7.5f);
     return 0;
 }
 

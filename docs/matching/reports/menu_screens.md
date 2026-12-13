@@ -36,7 +36,7 @@ then enable the draft. No other function in this file's asm references `gEraseCo
 - `updateScreenWipeMesh`: `colX += 0.0f` (needed).
 - `placeLetterWheelGlyph`, `drawControllerModel`: `do { } while (0)` blocks.
 - `updateSaveSlotImages`: a `found:` label inside the switch, reached by `goto` from `case 0`.
-- Calls through casted function pointers, which are not strictly conforming C: `syncMusyXIfActive` (three
+- Calls through casted function pointers, which are not strictly conforming C: `setEchoConfigIfSynthActive` (three
   `cueMenuScreenAudio*` functions pass an argument to a `void(void)` function) and `getGlyphWidth`.
 
 ## Legitimacy fixes

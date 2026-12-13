@@ -90,6 +90,7 @@ still a draft (score 99).
 | `spawnInheritedNpcVariantB` | `src/main/npc_slots.c` | 4 | Same. |
 | `spawnInheritedNpcVariantC` | `src/main/npc_slots.c` | 17 | Ignores a failed attach point lookup. **Not reached** (section 5 run, 2026-12-06): its callers ask the AT-AT models for "sb"/"sh" and the one power generator model (`pwrgen_HOB`) for "cb1".."cb8", and every one is present. |
 | `attachedShieldNpcHandler` | `src/main/shield_ripple_npcs.c` | 99 | Passes three unset matrix values on. The draft uses zeros; intent unknown. |
+| `npcTieVariantTickEffects` | `src/mission_overlay/npc_wingman.c` | - | Found 2026-12-13 (naming wave 9 leftovers), already in C: the message 0xA it sends a homing shot leaves `steerPeriod`, `lifetime` and `avoidTerrain` unset, and `guidedEffectNpcHandler` reads all three (stack values). Reach not measured. |
 | `computeNamedAttachPointTransform` | `src/main/mesh_objects.c` | 2 | Was U3: `i` unset on the `name == NULL` path; only its parity is used, so the draft's `i = 0` gives the same result. **Normal path** (`spawnChildNpcWithTransform`). |
 | `loadTextureTile` | `src/main/texture_loader.c` | - | Matched directly with the bug kept (2026-12-03). Format 6 with flag 0xC000 (IA16): the mip-level loop never does `lod++`, so every level after the first gets the first level's shift values in its `SetTile`. Every other format increments it. Reach depends on whether any multi-level HMT texture uses that format; asset data not checked. |
 | `runMainMenu` | `src/menu_overlay/menu_screens.c` | - | Matched directly with the bugs kept (2026-12-03, wave 16). `resetEliteRoguesState` returns nothing, but its `v0` is read as the elite state (two sites). `drawSaveSlotLogos` is called with an extra argument, so its `f32` parameter is always 1.0f. |
@@ -175,26 +176,19 @@ Small open items from `claude/data-bss`. None changes the hash.
 
 ### Left from naming wave 9
 
-Open items from `claude/naming-leftovers` (2026-12-13). None changes the hash.
+Done 2026-12-13 except what is listed here (`HISTORY.md`, "Naming waves", wave 9 follow-up).
 
-- `undefined_syms_auto.txt` aliases still used from `main` C files: `D_8010BDD8` (`gStickNormalized`, read as a
-  struct `{x, y}` array), `D_8010BE18` (`gControllerBindings`: declaring it in `controller_settings.h` moves it in
-  `input_and_demo_playback`'s bss), `D_8010BE1E` / `D_8010BE38` (fields of `gControllerBindings[0]`) and
-  `D_8010BEA8` (`gButtonHoldTime`, read as `s32`). Each needs the reader's type changed and a hash check.
-- Type changes the names wait on: `sng.h` `SeqInstance.unk110[6]` is two track mute masks, the tick fraction, the
-  tick step, half the step and the bpm (`song_sequencer.c`); `CutsceneEmitterTemplate.unk00[4]` holds a cull radius
-  and a position; the echo configs name only the first element of their tap arrays; `TextureContext.pad20` holds
-  the image width and height at +0x30/+0x32 (`menu_screens.c`); `IdleCameraArgs.unk00`; `npc_turret.c`'s
-  message-0xA `lifetime` and `maxSpeed` are `s32` zeros that the receiver reads as `f32`.
-- `IntroCrawlEchoConfig` (intro_crawl) and `MenuEchoConfig` (menu_screens) are one struct declared twice; the
-  hand-written `buildSongTempoSchedule` and `tickAudioBufferUpdate` (`main/8F970`) build and run that echo delay
-  line, not a song schedule.
-- `D_main_bss_80138926` is read in three subsystems (debug free camera, a HUD mission flag, skipping hit damage) but
-  never written in C: likely a debug flag. `func_mission_overlay_800EFD64` / `800EFD6C` are empty stubs called from
-  hit handlers; their purpose is not shown.
-- `npc_wingman.c` sets the message-0xA `maxSpeed` from `gHomingCueTurnRate`: one of the two names is wrong.
-- Many `u32` data tables defined in C (about 40 across the overlays) hold MIPS instruction words between functions'
-  rodata; they are kept as padding.
+- `D_main_bss_80138926` keeps its `D_` name: nothing writes it in C or assembly, so it is always 0 in the retail
+  game. When set it would freeze the player cameras like `gPauseRequested`, keep `gMissionFlags` bit 1 clear under
+  the debug free camera (the world keeps running) and skip player hit damage: a debug flag whose writer was
+  compiled out.
+- `func_mission_overlay_800EFD64` / `800EFD6C` (the last two functions of `song_slots_cues.c`) keep their names:
+  empty stubs called from hit handlers (500), weapon cue spawns (250) and the player-craft hit handler (0, 0).
+  Likely compiled-out music combat-intensity hooks; only their place and callers say so.
+- About 40 `u32` data tables defined in C hold MIPS instruction words between functions' rodata; they stay as
+  padding.
+- `D_main_bss_80137D08`, `craftCockpitLookLimits` and `synthTrackVolume` still have a second declaration of a
+  different type in another file (`audit.py decls`, low class).
 
 ## 6. Declarations that disagree with definitions
 
@@ -537,7 +531,7 @@ wrong**; see section 4.
 ## 9. Fixed since the first audit
 
 Do not reopen these: results used from `dealDamageToNpc` and `isNpcWithinActiveReferenceRange` while declared
-`void`; `syncMusyXIfActive` argument forwarding; the `float`/`int` prototype group found in the ported code, including
+`void`; `setEchoConfigIfSynthActive` argument forwarding; the `float`/`int` prototype group found in the ported code, including
 the swapped arguments of `tickActorGun`; indexing before `D_main_bss_80137DBC` (now `gPlayers`);
 `TrailAimQuery.hits` sized for 32; the `normalize_vector` return type; duplicated include guards in five headers; and the
 missing declarations named in that audit (others remain, see section 7).

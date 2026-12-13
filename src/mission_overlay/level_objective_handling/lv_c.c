@@ -18,7 +18,7 @@ s32 lvc_initializeObjectTracking(void) {
     gLvCTrainMusicHoldTimer = 0;
     gLvCTrainMusicActive = 0;
     gLvCTrainMusicEnabled = 1;
-    setHomingCueTurnRate(7.5f);
+    setHomingShotMaxSpeed(7.5f);
     addBooleanCountHandleWrapper(lvc_playTrainUnderAttackDialogue, 0xB, 1, 0, 0);
     addBooleanCountHandleWrapper(lvc_playTrainDamagedDialogue, 0, 0, 0xA, 2);
     addBooleanCountHandleWrapper(lvc_scheduleSeerdonBlockadeCutscene, 0x3D, 1, 0, 0);

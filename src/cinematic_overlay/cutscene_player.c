@@ -2758,9 +2758,10 @@ void buildCutsceneGradientBuffers(void) {
     }
 }
 
-// The particle emitter template (initEmitterTemplate, spawnParticleEmitter); unk00 is cullRadius then pos.
+// The particle emitter template (initEmitterTemplate, spawnParticleEmitter).
 struct CutsceneEmitterTemplate {
-    f32 unk00[4];
+    f32 cullRadius;
+    f32 pos[3];
     f32 velX;  /* 0x10 */
     f32 velY;  /* 0x14 */
     f32 velZ;  /* 0x18 */
@@ -2787,7 +2788,7 @@ struct CutsceneEmitterTemplate {
     u8 *palette;  /* 0x68 */
     u8 spriteCount;   /* 0x6C */
     u8 paletteCount;   /* 0x6D */
-    s16 unk6E;  /* 0x6E */
+    s16 animRate;  /* 0x6E */
     s16 startSize;  /* 0x70 */
     s16 endSize;  /* 0x72 */
     s16 particleCount;  /* 0x74 */
@@ -2867,7 +2868,7 @@ void spawnCutsceneParticleEmitter(u8 slot, u8 type, f32 *pos, f32 *dir) {
             t.velX = 0.0f;
             t.velY = 0.0f;
             t.spriteCount = 11;
-            t.unk6E = 0x1E00;
+            t.animRate = 0x1E00;
             t.paletteCount = 0x10;
             t.startSize = 0x40;
             t.velZ = 0.0f;
@@ -2895,7 +2896,7 @@ void spawnCutsceneParticleEmitter(u8 slot, u8 type, f32 *pos, f32 *dir) {
             t.velX = 0.0f;
             t.velY = 0.0f;
             t.spriteCount = 11;
-            t.unk6E = 0x1E00;
+            t.animRate = 0x1E00;
             t.paletteCount = 0x10;
             t.startSize = 0x2C0;
             t.velZ = 0.0f;
@@ -2923,7 +2924,7 @@ void spawnCutsceneParticleEmitter(u8 slot, u8 type, f32 *pos, f32 *dir) {
             t.velX = 0.0f;
             t.velY = 0.0f;
             t.spriteCount = 11;
-            t.unk6E = 0x1E00;
+            t.animRate = 0x1E00;
             t.paletteCount = 0x10;
             t.startSize = 0x230;
             t.velZ = 0.0f;
@@ -2950,7 +2951,7 @@ void spawnCutsceneParticleEmitter(u8 slot, u8 type, f32 *pos, f32 *dir) {
             t.sprites = gExplosionTextures;
             t.spriteCount = 20;
             t.startSize = 0x40;
-            t.unk6E = 0;
+            t.animRate = 0;
             t.palette = 0;
             t.paletteCount = 0;
             t.flags |= 8;
@@ -2978,7 +2979,7 @@ void spawnCutsceneParticleEmitter(u8 slot, u8 type, f32 *pos, f32 *dir) {
         case 6:
             t.spriteCount = 1;
             t.sprites = gParticleSprites + 0x20;
-            t.unk6E = 0;
+            t.animRate = 0;
             t.palette = gCutsceneSparkPalettes[(s16)((s16)rand() % 3)];
             t.paletteCount = 0x20;
             t.flags |= 8;

@@ -117,14 +117,8 @@ void resetPlayerCameras(s32);
 void applyCameraLookAround(struct CameraObject *, f32);
 void updateCameraLineOfSight(struct CameraObject *, f32);
 extern u32 gMissionMode;
-// The analog stick of each player: an x/y float pair.
-struct UnkStickXY {
-    f32 x;
-    f32 y;
-};
-extern struct UnkStickXY D_8010BDD8[];
-extern u16 D_8010BE1E;
-extern u16 D_8010BE38;
+extern f32 gStickNormalized[4][2];
+extern union ControllerSettings gControllerBindings[4];
 extern u32 gMissionEventRequests;
 
 extern s32 gUseActiveViewSlot;
@@ -610,27 +604,27 @@ void updateFreeFlyCamera(struct CameraObject *obj, f32 dt) {
         roll = 0.0f;
         pitch = 0.0f;
         yaw = 0.0f;
-        if (gPolledControllerPads[0].button & D_8010BE1E) {
-            if (fabsfAsm(D_8010BDD8[0].x) > 0.1f || fabsfAsm(D_8010BDD8[0].y) > 0.1f) {
-                if (fabsfAsm(D_8010BDD8[0].x) > 0.1f) {
-                    yaw = D_8010BDD8[0].x * -90.0f * dt;
+        if (gPolledControllerPads[0].button & gControllerBindings[0].asStruct.look_around) {
+            if (fabsfAsm(gStickNormalized[0][0]) > 0.1f || fabsfAsm(gStickNormalized[0][1]) > 0.1f) {
+                if (fabsfAsm(gStickNormalized[0][0]) > 0.1f) {
+                    yaw = gStickNormalized[0][0] * -90.0f * dt;
                 }
-                if (fabsfAsm(D_8010BDD8[0].y) > 0.1f) {
-                    pitch = D_8010BDD8[0].y * 90.0f * dt;
+                if (fabsfAsm(gStickNormalized[0][1]) > 0.1f) {
+                    pitch = gStickNormalized[0][1] * 90.0f * dt;
                 }
                 goto after;
             }
         }
-        if (gPolledControllerPads[0].button & D_8010BE38) {
-            if (fabsfAsm(D_8010BDD8[0].x) > 0.1f) {
-                roll = D_8010BDD8[0].x * -90.0f * dt;
+        if (gPolledControllerPads[0].button & gControllerBindings[0].asStruct.roll) {
+            if (fabsfAsm(gStickNormalized[0][0]) > 0.1f) {
+                roll = gStickNormalized[0][0] * -90.0f * dt;
             }
         } else {
-            if (fabsfAsm(D_8010BDD8[0].y) > 0.1f) {
-                fwd = D_8010BDD8[0].y * 2.5;
+            if (fabsfAsm(gStickNormalized[0][1]) > 0.1f) {
+                fwd = gStickNormalized[0][1] * 2.5;
             }
-            if (fabsfAsm(D_8010BDD8[0].x) > 0.1f) {
-                yaw = D_8010BDD8[0].x * -90.0f * dt;
+            if (fabsfAsm(gStickNormalized[0][0]) > 0.1f) {
+                yaw = gStickNormalized[0][0] * -90.0f * dt;
             }
         }
     after:
@@ -803,12 +797,12 @@ void updateCameraOrientation(struct SceneViewSlot *node, struct CameraObject *ob
                 f = -f;
             }
             if (!(gGameSettings.unlockAndSettingsFlags[obj->playerIndex] & 0x1000000) ||
-                (!(gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.roll) &&
+                (!(gPolledControllerPads[obj->playerIndex].button & gControllerBindings[obj->playerIndex].asStruct.roll) &&
                  obj->rollBlend == 0.0f)) {
                 f = f * obj->rollFollowScale;
             }
             if ((gGameSettings.unlockAndSettingsFlags[obj->playerIndex] & 0x1000000) &&
-                (gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.roll) &&
+                (gPolledControllerPads[obj->playerIndex].button & gControllerBindings[obj->playerIndex].asStruct.roll) &&
                 obj->rollBlend != 0.0f && !(gPlayers[obj->playerIndex].inner.stateFlags.flags & 2)) {
                 f = f * obj->rollBlend;
             }
@@ -1036,17 +1030,17 @@ void applyCameraLookAround(struct CameraObject *obj, f32 dt) {
     }
     // An s32 copy of the u16 type: the target compares it signed (slti); a direct u16 compare gives sltiu.
     if (gMissionMode == 0 && (type = obj->viewMode) < 4 && type != 0) {
-        if (gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.look_around) {
-            if (D_8010BDD8[obj->playerIndex].x != 0.0f || D_8010BDD8[obj->playerIndex].y != 0.0f) {
-                if (D_8010BDD8[obj->playerIndex].x != 0.0f) {
-                    obj->lookYaw += -D_8010BDD8[obj->playerIndex].x * 90.0f * dt;
+        if (gPolledControllerPads[obj->playerIndex].button & gControllerBindings[obj->playerIndex].asStruct.look_around) {
+            if (gStickNormalized[obj->playerIndex][0] != 0.0f || gStickNormalized[obj->playerIndex][1] != 0.0f) {
+                if (gStickNormalized[obj->playerIndex][0] != 0.0f) {
+                    obj->lookYaw += -gStickNormalized[obj->playerIndex][0] * 90.0f * dt;
                 }
-                if (D_8010BDD8[obj->playerIndex].y != 0.0f) {
-                    obj->lookPitch += D_8010BDD8[obj->playerIndex].y * 90.0f * dt;
+                if (gStickNormalized[obj->playerIndex][1] != 0.0f) {
+                    obj->lookPitch += gStickNormalized[obj->playerIndex][1] * 90.0f * dt;
                 }
             }
-            if ((gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.look_around) &&
-                (D_8010BDD8[obj->playerIndex].x != 0.0f || D_8010BDD8[obj->playerIndex].y != 0.0f)) {
+            if ((gPolledControllerPads[obj->playerIndex].button & gControllerBindings[obj->playerIndex].asStruct.look_around) &&
+                (gStickNormalized[obj->playerIndex][0] != 0.0f || gStickNormalized[obj->playerIndex][1] != 0.0f)) {
                 if (gSceneViewSlots[obj->playerIndex].camera->viewMode == 3) {
                     if (obj->lookPitch < obj->lookPitchMin) {
                         obj->lookPitch = obj->lookPitchMin;
@@ -1072,8 +1066,8 @@ void applyCameraLookAround(struct CameraObject *obj, f32 dt) {
         }
         if ((gGameSettings.unlockAndSettingsFlags[obj->playerIndex] & 0x100) ||
             gSceneViewSlots[obj->playerIndex].camera->viewMode != 3) {
-            if (!(gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.look_around) ||
-                D_8010BDD8[obj->playerIndex].x == 0.0f) {
+            if (!(gPolledControllerPads[obj->playerIndex].button & gControllerBindings[obj->playerIndex].asStruct.look_around) ||
+                gStickNormalized[obj->playerIndex][0] == 0.0f) {
                 if (obj->lookYaw > 0.0f) {
                     obj->lookYaw = obj->lookYaw - dt * 90.0f;
                     if (obj->lookYaw < 0.0f) {
@@ -1086,8 +1080,8 @@ void applyCameraLookAround(struct CameraObject *obj, f32 dt) {
                     }
                 }
             }
-            if (!(gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.look_around) ||
-                D_8010BDD8[obj->playerIndex].y == 0.0f) {
+            if (!(gPolledControllerPads[obj->playerIndex].button & gControllerBindings[obj->playerIndex].asStruct.look_around) ||
+                gStickNormalized[obj->playerIndex][1] == 0.0f) {
                 if (obj->lookPitch > 0.0f) {
                     obj->lookPitch = obj->lookPitch - dt * 90.0f;
                     if (obj->lookPitch < 0.0f) {
@@ -1264,7 +1258,7 @@ void setCameraFollowDistances(s32 idx, f32 a, f32 b, void *mtx, f32 scale, f32 d
             break;
         }
         if (gGameSettings.unlockAndSettingsFlags[idx] & 0x1000000 &&
-            (gPolledControllerPads[idx].button & D_8010BE18[idx].asStruct.roll) &&
+            (gPolledControllerPads[idx].button & gControllerBindings[idx].asStruct.roll) &&
             !(gPlayers[idx].inner.stateFlags.flags & 2) && !(gSceneViewSlots[idx].camera->flags & 0x10)) {
             obj->rollBlend = obj->rollBlend + dt;
             if (obj->rollBlend > 1.0f) {
@@ -1278,13 +1272,13 @@ void setCameraFollowDistances(s32 idx, f32 a, f32 b, void *mtx, f32 scale, f32 d
         }
         j = obj->playerIndex;
         if (gPlayers[j].inner.craftType == 8 && obj->slotIndex < 2 &&
-            (gPolledControllerPads[j].button & D_8010BE18[j].asStruct.roll)) {
+            (gPolledControllerPads[j].button & gControllerBindings[j].asStruct.roll)) {
             obj->followDistance = b * 0.5f;
             // needed to match: obj->unk0C read again here (j gives one shared address, the target recomputes it),
             // and two ifs (one || test swaps the f24/f26 registers of a and scale).
-            if (gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.brakes2) {
+            if (gPolledControllerPads[obj->playerIndex].button & gControllerBindings[obj->playerIndex].asStruct.brakes2) {
                 obj->followDistance = b;
-            } else if (gPolledControllerPads[obj->playerIndex].button & D_8010BE18[obj->playerIndex].asStruct.brakes3) {
+            } else if (gPolledControllerPads[obj->playerIndex].button & gControllerBindings[obj->playerIndex].asStruct.brakes3) {
                 obj->followDistance = b;
             }
         }
@@ -1349,7 +1343,7 @@ void initSceneViewSlots(void) {
 }
 
 extern u32 gMissionFlags;
-extern s32 D_8010BEA8[][16];
+extern f32 gButtonHoldTime[4][0x10];
 // Slot 1 of gPlayerViewCameras under its own symbol.
 s32 countTrailingZeros16(u16);
 // &gPlayers[i].inner.craftMatrix as an integer address (matching trick for handleCameraViewButtons): loop.c then
@@ -1396,7 +1390,7 @@ void handleCameraViewButtons(void) {
             continue;
         }
         buttons = gPolledControllerPads[i].button;
-        if (buttons & D_8010BE18[i].asStruct.drop_camera) {
+        if (buttons & gControllerBindings[i].asStruct.drop_camera) {
             obj = &gPlayerViewCameras[i][5];
             obj->flags &= ~0x400;
             obj->pos.f[0] = p->inner.craftMatrix.m[3][0];
@@ -1408,8 +1402,8 @@ void handleCameraViewButtons(void) {
                 gMissionFlags |= 0x100;
             }
             resetAudioListenerPosition();
-            D_8010BEA8[i][countTrailingZeros16(D_8010BE18[i].asStruct.drop_camera)] = 0;
-        } else if (buttons & D_8010BE18[i].asStruct.switch_view) {
+            gButtonHoldTime[i][countTrailingZeros16(gControllerBindings[i].asStruct.drop_camera)] = 0.0f;
+        } else if (buttons & gControllerBindings[i].asStruct.switch_view) {
             if (cur->viewMode == 0) {
                 gMissionFlags &= ~0x100;
             }
@@ -1445,7 +1439,7 @@ void handleCameraViewButtons(void) {
             startSceneNodeTransitionInline(i, cur, obj, MTX(i), 0.75f, 0.0f);
         setView:
             pl->viewIndex = obj->slotIndex;
-        } else if (buttons & D_8010BE18[i].asStruct.cockpit_view) {
+        } else if (buttons & gControllerBindings[i].asStruct.cockpit_view) {
             obj = &gPlayerViewCameras[i][0];
             obj->pos.f[0] = p->inner.craftMatrix.m[3][0];
             obj->pos.f[1] = p->inner.craftMatrix.m[3][1];
@@ -1454,12 +1448,12 @@ void handleCameraViewButtons(void) {
             switchToPlayerViewCamera(i, 0, 0);
             pl->viewIndex = 0;
             gMissionFlags &= ~0x100;
-        } else if (buttons & D_8010BE18[i].asStruct.close_view) {
+        } else if (buttons & gControllerBindings[i].asStruct.close_view) {
             obj = &gPlayerViewCameras[i][1];
             startSceneNodeTransitionInline(i, cur, obj, mtx, 0.75f, 0.0f);
             pl->viewIndex = 1;
             gMissionFlags &= ~0x100;
-        } else if (buttons & D_8010BE18[i].asStruct.standard_view) {
+        } else if (buttons & gControllerBindings[i].asStruct.standard_view) {
             obj = &gPlayerViewCameras[i][2];
             // TODO(revisit): integer address arithmetic with a negated offset (same address as mtx). Needed to
             // match: CSE does not recognise it as mtx, so this is the last occurrence of the &craftMatrix giv and
@@ -2517,9 +2511,7 @@ struct UnkSceneShakeState {
 };
 
 extern u32 gMissionMode;
-extern struct UnkStickXY D_8010BDD8[];
-extern u16 D_8010BE1E;
-extern u16 D_8010BE38;
+extern f32 gStickNormalized[4][2];
 extern struct UnkSceneShakeState D_main_bss_80137D08[][2];
 
 struct UnkSceneVec3Words {

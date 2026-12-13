@@ -132,7 +132,7 @@ void initWingmanFireCallback(u8 *npc) {
 typedef struct {
     u16 id;
     u16 targetSlot;
-    s32 steerPeriod;
+    f32 steerPeriod;
     f32 lifetime, maxSpeed, turnRate;
     u8 avoidTerrain;
     u8 pad15[0xB];
@@ -161,7 +161,7 @@ u8 npcWingmanStateEffectShared(u8 *npc, Mat4x3 buf, f32 unused UNUSED, s32 effec
         case 3:
             msg.id = 0;
             msg.targetSlot = getActorTargetSlot(*(struct ActorObject **)(npc + 0x38));
-            msg.steerPeriod = 0;
+            msg.steerPeriod = 0.0f;
             msg.avoidTerrain = 0;
             msg.lifetime = 10.0f;
             msg.maxSpeed = 6.0f;
@@ -1208,7 +1208,7 @@ s32 npcWingmanState6(struct UnkWingmanOwner *self) {
 
 const u32 D_mission_overlay_800A7B04[] = { 0x10600001, 0x00000000, 0x8FC2001C };
 
-extern f32 gHomingCueTurnRate;
+extern f32 gHomingShotMaxSpeed;
 
 s32 npcTieVariantTickEffects(void *self, s32 barrel) {
     u8 *npc = *(u8 **)((u8 *)self + 4);
@@ -1219,9 +1219,10 @@ s32 npcTieVariantTickEffects(void *self, s32 barrel) {
     u8 hit;
     u16 cue;
 
+    // original game bug, kept to match: steerPeriod, lifetime and avoidTerrain are never set, and guidedEffectNpcHandler reads all three
     msg.id = 0;
     msg.targetSlot = getActorTargetSlot(*(struct ActorObject **)(npc + 0x38));
-    msg.maxSpeed = gHomingCueTurnRate;
+    msg.maxSpeed = gHomingShotMaxSpeed;
     switch (*(s16 *)(npc + 0x8A)) {
     case 0:
     case 2:

@@ -50,7 +50,7 @@ s32 lvb_initializeObjectTracking(void) {
     exchangeTurretFireEnabled(0, 0U);
     exchangeTurretFireEnabled(1, 0U);
     setObjectiveBoolean(0xC, 1U);
-    setHomingCueTurnRate(7.5f);
+    setHomingShotMaxSpeed(7.5f);
     addBooleanCountHandleWrapper(lvb_playFightersAtTwoSevenDialogue, 0x37, 1, 0, 0);
     addBooleanCountHandleWrapper(lvb_playWatchForFightersDialogue, 0, 0, 0xB, 4);
     addBooleanCountHandleWrapper(lvb_playSeekerTorpedoesFoundLine, 0x5C, 1, 0, 0);

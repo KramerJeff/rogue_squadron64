@@ -4301,9 +4301,9 @@ u8 *sndGetPlayBackInfo(void) {
     return 0;
 }
 
-void syncMusyXIfActive(void *songCfg) {
+void setEchoConfigIfSynthActive(struct EchoConfig *config) {
     if (gMusyXActiveFlag != 0) {
-        tickAudioBufferUpdate(songCfg);
+        setEchoConfig(config);
     }
 }
 

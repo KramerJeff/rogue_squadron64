@@ -47,7 +47,7 @@ const char lv_6_string[] = {
 };
 
 s32 lv6_initializeObjectTracking(void) {
-    setHomingCueTurnRate(15.0f);
+    setHomingShotMaxSpeed(15.0f);
     addBooleanCountHandleWrapper(lv6_playScannersFirstVoice, 0, 0, 0x14, 1);
     addBooleanCountHandleWrapper(lv6_playNearScannersVoice, 0, 0, 0x15, 1);
     addBooleanCountHandleWrapper(lv6_playBombUpgradeVoice, 0, 0, 0xD, 1);

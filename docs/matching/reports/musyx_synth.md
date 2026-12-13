@@ -199,7 +199,7 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, b470215. Final stat
 
 ## Legitimacy fixes
 
-`syncMusyXIfActive` takes the song config and passes it to `tickAudioBufferUpdate` (and so to `buildSongTempoSchedule`). `sndFXStart` takes `u16`. `musyxInitVoiceFromSample` is declared in `main/8F970.h` as `(s32, void *, u8)`. Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
+`setEchoConfigIfSynthActive` takes the song config and passes it to `setEchoConfig` (and so to `configureEchoDelayLine`). `sndFXStart` takes `u16`. `musyxInitVoiceFromSample` is declared in `main/8F970.h` as `(s32, void *, u8)`. Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
 ## Audit fixes, 2026-11-29
 

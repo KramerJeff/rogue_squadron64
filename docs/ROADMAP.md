@@ -93,7 +93,7 @@ named 29 of the 30 most-referenced globals (`gLevelTerrain`, `gNpcCategoryHeads`
 
 All nine waves were done on 2026-12-06/07, and a tenth (wave 9, leftovers after the data wave) on 2026-12-13
 (`HISTORY.md`, "Naming waves"; how to run one: `matching/HANDOFF.md`, "A naming wave"). What is left is mostly what
-names cannot fix (the open items from wave 9 are in `code_audit/ISSUES.md`, "Left from naming wave 9"):
+names cannot fix (what wave 9 left is in `code_audit/ISSUES.md`, "Left from naming wave 9"):
 
 - ~~**Not names but code or types**~~: done 2026-12-12 (`HISTORY.md`, "Housekeeping batch"). `account_data.packedMedals`,
   `CutsceneEntry` (emitter, volume, glow), the `CraftShadow` blocks (`hob.h` structs), `SaveDataBody.unlockBits` (byte 5 is the language).

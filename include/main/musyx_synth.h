@@ -2,6 +2,7 @@
 #define MAIN_MUSYX_SYNTH_H
 
 #include "PR/ultratypes.h"
+#include "echo_config.h"
 
 void *salMalloc(u32);
 u16  sndRand(void);
@@ -17,7 +18,7 @@ void sndPauseVolume(u8, u16, u8);
 void synthSetMusicVolumeType(u8, u8);
 u8   sndIsIdle(void);
 void synthInit(s32);
-void syncMusyXIfActive(void*);
+void setEchoConfigIfSynthActive(struct EchoConfig *config);
 void runMusyXTaskLocked(void);
 s32  vidGetInternalId(s32);
 s32  sndFXStart(u16, u8, u8);

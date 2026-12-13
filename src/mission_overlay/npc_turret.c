@@ -49,8 +49,8 @@ typedef struct {
     s16 id;
     s16 targetSlot;
     f32 steerPeriod;
-    s32 lifetime;
-    s32 maxSpeed;
+    f32 lifetime;
+    f32 maxSpeed;
     f32 turnRate;
     s8 avoidTerrain;
     u8 pad[0x20 - 0x15];
@@ -255,8 +255,8 @@ s32 fireTurretGuidedShots(struct TurretOwner *self) {
     idB = 0xFFFF;
     args.targetSlot = getActorTargetSlot(ctx->obj);
     args.steerPeriod = (f32)(gMissionDifficulty + tmpl->p.i)[13] * 0.033333335f;
-    args.lifetime = 0;
-    args.maxSpeed = 0;
+    args.lifetime = 0.0f;
+    args.maxSpeed = 0.0f;
     args.turnRate = -1.0f;
     args.avoidTerrain = 2;
     computeAttachPointTransform(ctx->mesh, "a_b", 0, emitA[0], matrix, 0);
@@ -353,8 +353,8 @@ s32 fireTurretLasersOrGuidedShots(u8 *self) {
         idB = 0xFFFF;
         args.targetSlot = getActorTargetSlot(*(struct ActorObject **)(npc + 0x38));
         args.steerPeriod = (f32)*(s32 *)&tmpl[gMissionDifficulty * 4 + 0xD0] * 0.033333335f;
-        args.lifetime = 0;
-        args.maxSpeed = 0;
+        args.lifetime = 0.0f;
+        args.maxSpeed = 0.0f;
         args.turnRate = -1.0f;
         args.avoidTerrain = 2;
         computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA[0], matrix, 0);

@@ -31,7 +31,7 @@ s32 lv0_initializeObjectTracking(void) {
     setObjectiveBoolean(5, 1U);
     addBooleanCountHandleWrapper(lv0_setCount73ToSix, 0, 0, 1, 0x15);
     addBooleanCountHandleWrapper(lv0_playUnsubtitledVoiceLines, 0, 0, 0x14, 1);
-    setHomingCueTurnRate(7.5f);
+    setHomingShotMaxSpeed(7.5f);
     setObjectiveBoolean(0x3C, 1U);
     setObjectiveTimer(2, 0.0f);
     setObjectiveHiddenFlag(1, 1);

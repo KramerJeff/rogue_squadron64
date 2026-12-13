@@ -24,7 +24,7 @@ u8 gCueAudioFreeCount;
 u8 gCueAudioFreeStack[4];
 u16 gTieBombSprite;
 u8 gCueCollisionPhase;
-f32 gHomingCueTurnRate;
+f32 gHomingShotMaxSpeed;
 s32 gLightsPalette;
 
 #include "common_types.h"
@@ -1154,7 +1154,7 @@ void loadWeaponsHobObjects(void) {
     initGuidedSoundFreeList();
     gWeaponInfo = load_asset("weapon_info");
     gCueCollisionPhase = 0;
-    gHomingCueTurnRate = 0.5f;
+    gHomingShotMaxSpeed = 0.5f;
 }
 
 u16 findNpcHitAlongVelocity(f32 *frame, f32 scale, u16 exclude, u16 chain, f32 *hit) {

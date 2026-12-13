@@ -9,45 +9,11 @@
 #include "main/song_sequencer.h"
 #include "main/snd_file_parsing.h"
 
-// MusyX SND_CROSSFADE: fade song seqId1 out over time1 and song seqId2 (CONTINUE, flag 2) or a new song
-// gid2/sid2/arr2 in over time2. flags: 1 pause old, 2 continue, 4 sync (at the 0x68 pattern event),
-// 8 pause new, 0x10 trackMute, 0x20 speed, 0x40 mute old, 0x80 mute new.
-struct SongCmd {
-    s32 seqId1;   /* 0x00 */
-    u16 time1;    /* 0x04 */
-    u16 pad06;    /* 0x06 */
-    s32 seqId2;   /* 0x08 */
-    u16 time2;    /* 0x0C */
-    u16 pad0E;    /* 0x0E */
-    struct SNG_file_header *arr2; /* 0x10: song file */
-    u16 gid2;     /* 0x14 */
-    u16 sid2;     /* 0x16 */
-    u8 vol2;      /* 0x18 */
-    u8 pad19[3];  /* 0x19 */
-    s32 trackMute0; /* 0x1C */
-    s32 trackMute1; /* 0x20 */
-    u16 speed2;   /* 0x24 */
-    u8 flags;     /* 0x26 */
-    u8 pad27;     /* 0x27 */
-}; // size 0x28, also kept at song+0xEC8
-
-struct SeqInstanceSyncTail {
-    u8 pad00[0xEC8];
-    struct SongCmd crossInfo;
-    u32 seqIdPtr;
-    u8 active;
-};
-
-union SeqInstanceSlot {
-    struct SeqInstance song;
-    struct SeqInstanceSyncTail sync;
-};
-
 u32 seq_next_id;
 s32 gSeqActivePatternCount;
 u8 curFadeOutState;
 u32 gSeqUsedNoteCount;
-union SeqInstanceSlot seqInstance[8];
+struct SeqInstance seqInstance[8];
 struct SeqNote seqNote[0x100];
 struct SeqInstance *gCurrentSong;
 struct SeqNote *noteFree;
@@ -59,7 +25,7 @@ static inline s32 seqGetPrivateIdByAlias(u32 seqId) {
     u32 i;
 
     for (i = 0; i < 8; i++) {
-        if (seqInstance[i].song.isFree == 0 && seqInstance[i].song.publicId == (seqId & 0x7FFFFFFF)) {
+        if (seqInstance[i].isFree == 0 && seqInstance[i].publicId == (seqId & 0x7FFFFFFF)) {
             return i | (seqId & 0x80000000);
         }
     }
@@ -175,13 +141,13 @@ static inline u32 GetPublicId(u32 slot) {
     do {
         pubId = nextPublicId();
         for (j = 0; j < 8; j++) {
-            if (seqInstance[j].song.isFree == 0 && seqInstance[j].song.publicId == pubId) {
+            if (seqInstance[j].isFree == 0 && seqInstance[j].publicId == pubId) {
                 pubId = -1;
                 break;
             }
         }
     } while (pubId == (u32)-1);
-    seqInstance[slot].song.publicId = pubId;
+    seqInstance[slot].publicId = pubId;
     // needed to match: assigning the parameter makes the inline copy slot (the target's move a1,s5)
     slot = pubId;
     return slot;
@@ -201,16 +167,16 @@ s32 seqStartPlay(u8 *normPage, u8 *drumPage, u8 *midiSetup, struct SNG_file_head
     u8 *trans;
 
     for (slot = 0; slot < 8; slot++) {
-        if (seqInstance[slot].song.isFree != 0) {
+        if (seqInstance[slot].isFree != 0) {
             break;
         }
     }
     if (slot == 8) {
         goto fail;
     }
-    song = &seqInstance[slot].song;
+    song = &seqInstance[slot];
     song->banks[0].tbl = normPage;
-    *(u8 *) &song->syncState[1] = 0;
+    song->crossActive = 0;
     song->banks[1].tbl = drumPage;
     song->SNG_file = arrFile;
     BuildTransTab(song->banks[0].map, song->banks[0].tbl);
@@ -220,16 +186,16 @@ s32 seqStartPlay(u8 *normPage, u8 *drumPage, u8 *midiSetup, struct SNG_file_head
         song->trackVolGroup[i] = song->defVGroup;
     }
     if (para == NULL) {
-        song->unk110[0] = -1;
-        song->unk110[1] = -1;
+        song->trackMute[0] = -1;
+        song->trackMute[1] = -1;
         song->speed = 0x100;
     } else {
         if (para->flags & 1) {
-            song->unk110[0] = para->trackMute0;
-            song->unk110[1] = para->trackMute1;
+            song->trackMute[0] = para->trackMute0;
+            song->trackMute[1] = para->trackMute1;
         } else {
-            song->unk110[0] = -1;
-            song->unk110[1] = -1;
+            song->trackMute[0] = -1;
+            song->trackMute[1] = -1;
         }
         if (para->flags & 2) {
             song->speed = para->speed;
@@ -249,7 +215,7 @@ s32 seqStartPlay(u8 *normPage, u8 *drumPage, u8 *midiSetup, struct SNG_file_head
             }
         }
     }
-    song->unk110[5] = bpm = arrFile->info;
+    song->bpm = bpm = arrFile->info;
     synthSetBpm(bpm, slot);
     mTrack = (struct SNG_unk0C_type *) ((u32) arrFile->mTrack + (u32) arrFile);
     song->timeLow = 0;
@@ -322,8 +288,6 @@ fail:
     return -1;
 }
 
-struct SongCmd;
-
 struct SongTimePair {
     u32 timeLow;
     u32 timeHigh;
@@ -391,7 +355,7 @@ s32 handlePatternNotes(void) {
             while (gCurrentSong->pattern[i].addr != NULL) {
                 song = gCurrentSong;
                 noteEv = song->pattern[i].addr;
-                if ((u32) (song->pattern[i].timeHigh + song->unk110[4]) < noteEv->time) {
+                if ((u32) (song->pattern[i].timeHigh + song->halfTickStep) < noteEv->time) {
                     break;
                 }
                 key = noteEv->key;
@@ -407,16 +371,16 @@ s32 handlePatternNotes(void) {
                     inpSetMidiCtrl(0x82, midi, curSeqIdByte, key & 0x7F);
                 } else if ((key & 0x80) && (velocity & 0x80)) {
                     if ((velocity & 0x7F) == 0x68) {
-                        if (*(u8 *) &song->syncState[1] != 0) {
-                        seqCrossFade((struct SongCmd *) song->syncCrossInfo, (s32 *) song->syncState[0], 1);
-                        *(u8 *) &gCurrentSong->syncState[1] = 0;
+                        if (song->crossActive != 0) {
+                        seqCrossFade(&song->crossInfo, song->crossSeqIdPtr, 1);
+                        gCurrentSong->crossActive = 0;
                         }
                     } else {
                         inpSetMidiCtrl(velocity & 0x7F, midi, curSeqIdByte, key & 0x7F);
                     }
                 } else {
                     trackId = gCurrentSong->pattern[i].trackId;
-                    if (gCurrentSong->unk110[trackId / 32] & (1 << (trackId & 0x1F))) {
+                    if (gCurrentSong->trackMute[trackId / 32] & (1 << (trackId & 0x1F))) {
                         voice = gCurrentSong->channelProgram[midi];
                         if (voice != -1) {
                             key += (s8) gCurrentSong->pattern[i].transpose;
@@ -471,7 +435,7 @@ s32 HandleNotes(void) {
     do {
         gSeqUsedNoteCount += 1;
         next = note->next;
-        if ((note->timeHigh + gCurrentSong->unk110[4]) >= note->endTime) {
+        if ((note->timeHigh + gCurrentSong->halfTickStep) >= note->endTime) {
             synthSendKeyOff(note->id);
             if (note->next != NULL) {
                 note->next->prev = note->prev;
@@ -488,9 +452,9 @@ s32 HandleNotes(void) {
             note->prev = NULL;
             gCurrentSong->noteLists[1] = note;
         } else {
-            timeSum = note->timeLow + gCurrentSong->unk110[2];
+            timeSum = note->timeLow + gCurrentSong->tickFrac;
             note->timeLow = timeSum & 0xFFFF;
-            note->timeHigh += (timeSum >> 0x10) + gCurrentSong->unk110[3];
+            note->timeHigh += (timeSum >> 0x10) + gCurrentSong->tickStep;
         }
         note = next;
     } while (note != NULL);
@@ -529,7 +493,7 @@ void stepSongPitchBendLanes(void) {
                         len = 1;
                     }
                     end = time + gCurrentSong->pattern[i].pitchBendTime;
-                    if ((u32) (gCurrentSong->pattern[i].timeHigh + gCurrentSong->unk110[4]) >= end) {
+                    if ((u32) (gCurrentSong->pattern[i].timeHigh + gCurrentSong->halfTickStep) >= end) {
                         gCurrentSong->pattern[i].pitchBendAddr = (u8 *) gCurrentSong->pattern[i].pitchBendAddr + len;
                         gCurrentSong->pattern[i].pitchBendTime = end;
                         q = gCurrentSong->pattern[i].pitchBendAddr;
@@ -584,7 +548,7 @@ void stepSongModulationLanes(void) {
                         len = 1;
                     }
                     end = gCurrentSong->pattern[i].modulationTime + (s16) delta; // delta doubles as the time delta here (needed to match)
-                    if ((u32) (gCurrentSong->pattern[i].timeHigh + gCurrentSong->unk110[4]) >= end) {
+                    if ((u32) (gCurrentSong->pattern[i].timeHigh + gCurrentSong->halfTickStep) >= end) {
                         gCurrentSong->pattern[i].modulationAddr = (u8 *) gCurrentSong->pattern[i].modulationAddr + len;
                         gCurrentSong->pattern[i].modulationTime = end;
                         q = gCurrentSong->pattern[i].modulationAddr;
@@ -628,7 +592,7 @@ s32 handleTrackEvents(void) {
         song = gCurrentSong;
         if (song->track[i].addr != NULL) {
             active = 1;
-            while ((u32) (song->track[i].timeHigh + song->unk110[4]) >= song->track[i].addr->time) {
+            while ((u32) (song->track[i].timeHigh + song->halfTickStep) >= song->track[i].addr->time) {
                 tentry = song->track[i].addr;
                 pattern = tentry->pattern;
                 switch (pattern) {
@@ -708,10 +672,10 @@ s32 handleTrackEvents(void) {
                 }
                 song = gCurrentSong;
             }
-            trk = gCurrentSong->track[i].timeLow + gCurrentSong->unk110[2];
+            trk = gCurrentSong->track[i].timeLow + gCurrentSong->tickFrac;
             gCurrentSong->track[i].timeLow = trk & 0xFFFF;
             trk >>= 16;
-            gCurrentSong->track[i].timeHigh += trk + gCurrentSong->unk110[3];
+            gCurrentSong->track[i].timeHigh += trk + gCurrentSong->tickStep;
         }
     next:;
     }
@@ -727,11 +691,11 @@ static inline void HandleMasterTrack(void) {
 
     while (gCurrentSong->mTrackAddr->time != -1U) {
         mEvent = gCurrentSong->mTrackAddr;
-        if ((u32) (gCurrentSong->timeHigh + gCurrentSong->unk110[4]) < mEvent->time) {
+        if ((u32) (gCurrentSong->timeHigh + gCurrentSong->halfTickStep) < mEvent->time) {
             break;
         }
         bpm = mEvent->bpm;
-        gCurrentSong->unk110[5] = bpm;
+        gCurrentSong->bpm = bpm;
         synthSetBpm(bpm, curSeqIdByte);
         gCurrentSong->mTrackAddr++;
     }
@@ -741,12 +705,12 @@ static inline void SetTickDelta(void) {
     u32 tickDelta;
     u32 t;
 
-    t = ((u32) (gCurrentSong->unk110[5] * 0x600) / 240) * ((synthInfoNumSamples << 0x10) / synthInfoMixFrq);
+    t = ((u32) (gCurrentSong->bpm * 0x600) / 240) * ((synthInfoNumSamples << 0x10) / synthInfoMixFrq);
     tickDelta = t * gCurrentSong->speed;
     t = tickDelta >> 8; // reusing t is needed to match (keeps tickDelta in v0)
-    gCurrentSong->unk110[2] = (u16) t;
-    gCurrentSong->unk110[3] = tickDelta >> 24;
-    gCurrentSong->unk110[4] = gCurrentSong->unk110[3] >> 1;
+    gCurrentSong->tickFrac = (u16) t;
+    gCurrentSong->tickStep = tickDelta >> 24;
+    gCurrentSong->halfTickStep = gCurrentSong->tickStep >> 1;
 }
 
 void updateSongTempoTickRate(u32 time) {
@@ -761,7 +725,7 @@ static inline s32 seqGetPrivateId(u32 seqId) {
     u32 i;
 
     for (i = 0; i < 8; i++) {
-        if (seqInstance[i].song.isFree == 0 && seqInstance[i].song.publicId == (seqId & 0x7FFFFFFF)) {
+        if (seqInstance[i].isFree == 0 && seqInstance[i].publicId == (seqId & 0x7FFFFFFF)) {
             return i | (seqId & 0x80000000);
         }
     }
@@ -775,7 +739,7 @@ u16 sndSeqGetLoopCnt(u32 seqId) {
         slot = seqGetPrivateId(seqId);
         if (slot != -1) {
             if (slot >= 0) {
-                return seqInstance[slot].song.loopCnt;
+                return seqInstance[slot].loopCnt;
             }
         }
     }
@@ -796,21 +760,21 @@ void seqPause(s32 seqId) {
     seqId = seqGetPrivateIdByAlias(seqId);
     if (seqId != -1) {
         if (seqId >= 0) {
-            if (seqInstance[seqId].song.playing != 0 && seqInstance[seqId].song.isFree == 0) {
-                seq = &seqInstance[seqId].song;
-                seqInstance[seqId].song.playing = 0;
+            if (seqInstance[seqId].playing != 0 && seqInstance[seqId].isFree == 0) {
+                seq = &seqInstance[seqId];
+                seqInstance[seqId].playing = 0;
                 for (note = seq->noteLists[0]; note != NULL; note = note->next) {
                     voiceKillSound(note->id);
                 }
                 for (note = seq->noteLists[1]; note != NULL; note = note->next) {
                     voiceKillSound(note->id);
                 }
-                ResetNotes(&seqInstance[seqId].song);
+                ResetNotes(&seqInstance[seqId]);
             }
         } else {
             seqId &= 0x7FFFFFFF;
-            if (seqInstance[seqId].song.playing != 0 && seqInstance[seqId].song.isFree == 0) {
-                seqInstance[seqId].song.syncFlags |= 8;
+            if (seqInstance[seqId].playing != 0 && seqInstance[seqId].isFree == 0) {
+                seqInstance[seqId].crossInfo.flags |= 8;
             }
         }
     }
@@ -834,22 +798,22 @@ void seqStop(s32 seqId) {
     seqId = seqGetPrivateIdByAlias(seqId);
     if (seqId != -1) {
         if (seqId >= 0) {
-            if (seqInstance[seqId].song.playing != 0 && seqInstance[seqId].song.isFree == 0) {
-                seq = &seqInstance[seqId].song;
-                seqInstance[seqId].song.playing = 0;
+            if (seqInstance[seqId].playing != 0 && seqInstance[seqId].isFree == 0) {
+                seq = &seqInstance[seqId];
+                seqInstance[seqId].playing = 0;
                 for (note = seq->noteLists[0]; note != NULL; note = note->next) {
                     voiceKillSound(note->id);
                 }
                 for (note = seq->noteLists[1]; note != NULL; note = note->next) {
                     voiceKillSound(note->id);
                 }
-                ResetNotes(&seqInstance[seqId].song);
+                ResetNotes(&seqInstance[seqId]);
             }
-            seqInstance[seqId].song.isFree = 1;
+            seqInstance[seqId].isFree = 1;
         } else {
             seqId &= 0x7FFFFFFF;
-            if (seqInstance[seqId].song.playing != 0 && seqInstance[seqId].song.isFree == 0) {
-                seqInstance[seqId].sync.seqIdPtr = 0;
+            if (seqInstance[seqId].playing != 0 && seqInstance[seqId].isFree == 0) {
+                seqInstance[seqId].crossSeqIdPtr = 0;
             }
         }
     }
@@ -867,7 +831,7 @@ void seqKillAllInstances(void) {
     u32 i;
 
     for (i = 0; i < 8; i++) {
-        seqStop(seqInstance[i].song.publicId);
+        seqStop(seqInstance[i].publicId);
     }
 }
 
@@ -878,7 +842,7 @@ s32 sndSeqLoop(u32 seqId, u8 on) {
         slot = seqGetPrivateId(seqId);
         if (slot != -1) {
             if (slot >= 0) {
-                seqInstance[slot].song.loopDisable = on == 0;
+                seqInstance[slot].loopDisable = on == 0;
                 return 1;
             }
         }
@@ -891,11 +855,11 @@ void seqSpeed(s32 seqId, u16 speed) {
 
     if (seqId != -1) {
         if (seqId >= 0) {
-            seqInstance[seqId].song.speed = speed;
+            seqInstance[seqId].speed = speed;
         } else {
             seqId &= 0x7FFFFFFF;
-            seqInstance[seqId].song.syncSpeed = speed;
-            seqInstance[seqId].song.syncFlags |= 0x20;
+            seqInstance[seqId].crossInfo.speed2 = speed;
+            seqInstance[seqId].crossInfo.flags |= 0x20;
         }
     }
 }
@@ -913,9 +877,9 @@ void seqContinue(s32 seqId) {
 
     if (seqId != -1) {
         if (seqId >= 0) {
-            seqInstance[seqId].song.playing = 1;
+            seqInstance[seqId].playing = 1;
         } else {
-            seqInstance[seqId & 0x7FFFFFFF].song.syncFlags &= ~8;
+            seqInstance[seqId & 0x7FFFFFFF].crossInfo.flags &= ~8;
         }
     }
 }
@@ -933,13 +897,13 @@ void seqMute(s32 seqId, s32 mask1, s32 mask2) {
 
     if (seqId != -1) {
         if (seqId >= 0) {
-            seqInstance[seqId].song.unk110[0] = mask1;
-            seqInstance[seqId].song.unk110[1] = mask2;
+            seqInstance[seqId].trackMute[0] = mask1;
+            seqInstance[seqId].trackMute[1] = mask2;
         } else {
             seqId &= 0x7FFFFFFF;
-            seqInstance[seqId].song.syncTrackMute0 = mask1;
-            seqInstance[seqId].song.syncTrackMute1 = mask2;
-            seqInstance[seqId].song.syncFlags |= 0x10;
+            seqInstance[seqId].crossInfo.trackMute0 = mask1;
+            seqInstance[seqId].crossInfo.trackMute1 = mask2;
+            seqInstance[seqId].crossInfo.flags |= 0x10;
         }
     }
 }
@@ -959,28 +923,28 @@ void seqVolume(u8 volume, u16 time, s32 seqId, u8 mode) {
     seqId = seqGetPrivateIdByAlias(seqId);
     if (seqId != -1) {
         if (seqId >= 0) {
-            synthVolume(volume, time, seqInstance[seqId].song.defVGroup, mode, pubId);
+            synthVolume(volume, time, seqInstance[seqId].defVGroup, mode, pubId);
             for (i = 0; i < 0x40; i++) {
-                if (seqInstance[seqId].song.trackVolGroup[i] != seqInstance[seqId].song.defVGroup) {
-                    synthVolume(volume, time, seqInstance[seqId].song.trackVolGroup[i], 0, 0);
+                if (seqInstance[seqId].trackVolGroup[i] != seqInstance[seqId].defVGroup) {
+                    synthVolume(volume, time, seqInstance[seqId].trackVolGroup[i], 0, 0);
                 }
             }
         } else {
             seqId &= 0x7FFFFFFF;
             switch (mode & 0xF) {
                 case 0:
-                    seqInstance[seqId].sync.crossInfo.vol2 = volume;
+                    seqInstance[seqId].crossInfo.vol2 = volume;
                     break;
                 case 1:
-                    seqInstance[seqId].sync.seqIdPtr = 0;
+                    seqInstance[seqId].crossSeqIdPtr = 0;
                     break;
                 case 2:
-                    seqInstance[seqId].sync.crossInfo.vol2 = volume;
-                    seqInstance[seqId].song.syncFlags |= 8;
+                    seqInstance[seqId].crossInfo.vol2 = volume;
+                    seqInstance[seqId].crossInfo.flags |= 8;
                     break;
                 case 3:
-                    seqInstance[seqId].sync.crossInfo.vol2 = volume;
-                    seqInstance[seqId].song.syncFlags |= 0x80;
+                    seqInstance[seqId].crossInfo.vol2 = volume;
+                    seqInstance[seqId].crossInfo.flags |= 0x80;
                     break;
             }
         }
@@ -1002,7 +966,7 @@ u8 sndSeqGetVolGroup(u32 seqId) {
     if (gMusyXActiveFlag != 0) {
         slot = seqGetPrivateId(seqId);
         if (slot != -1) {
-            return seqInstance[slot].song.defVGroup;
+            return seqInstance[slot].defVGroup;
         }
     }
     return 0;
@@ -1014,7 +978,7 @@ void sndSeqAssignVolGroup2Track(u32 seqId, u8 track, u8 vGroup) {
     if (gMusyXActiveFlag != 0) {
         slot = seqGetPrivateId(seqId);
         if (slot != -1) {
-            seqInstance[slot].song.trackVolGroup[track] = vGroup;
+            seqInstance[slot].trackVolGroup[track] = vGroup;
             synthSetMusicVolumeType(vGroup, 2);
         }
     }
@@ -1065,10 +1029,10 @@ void seqCrossFade(struct SongCmd *ci, s32 *newSeqId, s32 irqCall) {
         return;
     }
     if (ci->flags & 4) {
-        seqInstance[slot].sync.crossInfo = *ci;
-        seqInstance[slot].sync.active = 1;
-        seqInstance[slot].sync.seqIdPtr = (u32) newSeqId;
-        seqInstance[slot].song.syncFlags &= ~4;
+        seqInstance[slot].crossInfo = *ci;
+        seqInstance[slot].crossActive = 1;
+        seqInstance[slot].crossSeqIdPtr = newSeqId;
+        seqInstance[slot].crossInfo.flags &= ~4;
         *newSeqId = ci->seqId1 | 0x80000000;
         return;
     }
@@ -1190,24 +1154,24 @@ void seqHandle(void) {
         gSeqUsedNoteCount = 0;
         gSeqKeyOffNoteCount = 0;
         for (i = 0; i < 8; i++) {
-            if (seqInstance[i].song.playing != 0) {
-                gCurrentSong = &seqInstance[i].song;
+            if (seqInstance[i].playing != 0) {
+                gCurrentSong = &seqInstance[i];
                 curSeqId = i;
-                curFadeOutState = synthIsFadeOutActive(seqInstance[i].song.defVGroup);
+                curFadeOutState = synthIsFadeOutActive(seqInstance[i].defVGroup);
                 HandleMasterTrack();
                 SetTickDelta();
-                time = gCurrentSong->timeLow + gCurrentSong->unk110[2];
+                time = gCurrentSong->timeLow + gCurrentSong->tickFrac;
                 gCurrentSong->timeLow = time & 0xFFFF;
                 time >>= 16; // shifting time in place is needed to match
-                gCurrentSong->timeHigh += time + gCurrentSong->unk110[3];
+                gCurrentSong->timeHigh += time + gCurrentSong->tickStep;
                 regionActive = handleTrackEvents();
                 tracksActive = handlePatternNotes();
                 stepSongPitchBendLanes();
                 stepSongModulationLanes();
                 for (j = 0; j < 0x40; j++) {
-                    timeSum = gCurrentSong->pattern[j].timeLow + gCurrentSong->unk110[2];
+                    timeSum = gCurrentSong->pattern[j].timeLow + gCurrentSong->tickFrac;
                     gCurrentSong->pattern[j].timeLow = timeSum & 0xFFFF;
-                    gCurrentSong->pattern[j].timeHigh += (timeSum >> 16) + gCurrentSong->unk110[3];
+                    gCurrentSong->pattern[j].timeHigh += (timeSum >> 16) + gCurrentSong->tickStep;
                 }
                 eventsActive = HandleNotes();
                 note = gCurrentSong->noteLists[1];
@@ -1233,8 +1197,8 @@ void seqHandle(void) {
                     note = next;
                 }
                 if ((!regionActive & !tracksActive) && !eventsActive) {
-                    seqInstance[i].song.playing = 0;
-                    seqInstance[i].song.isFree = 1;
+                    seqInstance[i].playing = 0;
+                    seqInstance[i].isFree = 1;
                 }
             }
         }
@@ -1247,8 +1211,8 @@ void seqInit(void) {
     s32 j;
 
     for (i = 0; i < 8; i++) {
-        seqInstance[i].song.playing = 0;
-        seqInstance[i].song.isFree = 1; 
+        seqInstance[i].playing = 0;
+        seqInstance[i].isFree = 1; 
     }
     prevNote = NULL;
     noteFree = seqNote;

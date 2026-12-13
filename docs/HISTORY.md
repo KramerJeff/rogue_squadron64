@@ -1470,6 +1470,18 @@ fields. The commit message of each wave lists its global renames.
   layouts, `GuidedSetMsg` for cues 0xA/0xB and `CueSetMsg` for cues 4/5; `buildSongTempoSchedule` (8F970) builds an
   echo delay line. Lesson: an `extern` of a bss global in a header its defining file includes moves that global to
   the front of the file's `.bss` (`gControllerBindings` jumped 0x178 bytes), so the alias `D_8010BE18` stays.
+- **Wave 9 follow-up** (same day, 4 workers). The open items it left were closed with type changes, each checked by
+  `OBJECT MATCH` and the full hash: `SeqInstance` gets `trackMute[2]`, `tickFrac`, `tickStep`, `halfTickStep`,
+  `bpm` and its cross-fade tail (`struct SongCmd crossInfo`, `crossSeqIdPtr`, `crossActive`), so `song_sequencer.c`
+  lost its union view; one `struct EchoConfig` (`include/echo_config.h`, tap arrays as arrays) replaces the menu
+  and intro crawl copies, and the 8F970 functions are `configureEchoDelayLine` / `setEchoConfig`, called through
+  `setEchoConfigIfSynthActive`; `CutsceneEmitterTemplate` splits into `cullRadius` and `pos[3]`;
+  `TextureContext` gets `imageWidth` / `imageHeight`; `IdleCameraArgs` starts with the `CameraSetup` pointers;
+  message-0xA floats are `f32`. `gHomingCueTurnRate` / `setHomingCueTurnRate` are `gHomingShotMaxSpeed` /
+  `setHomingShotMaxSpeed` (the only reader sends it as `GuidedSetMsg.maxSpeed`). The last five `main` aliases
+  (`D_8010BDD8`, `BE18`, `BE1E`, `BE38`, `BEA8`) are gone: `effect_objects.c` declares `gStickNormalized`,
+  `gControllerBindings` and `gButtonHoldTime` itself with the defining types, which keeps their bss order. Find:
+  `npcTieVariantTickEffects` sends a homing shot three unset message fields (ISSUES section 4).
 
 ## Last declaration copies, C15, C20 and B11 (2026-12-07)
 

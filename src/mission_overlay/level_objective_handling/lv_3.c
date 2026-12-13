@@ -14,7 +14,7 @@ s32 gLv3FriendliesLost;
 s32 lv3_initializeObjectTracking(void) {
     gLv3MissionFailed = 0;
     gLv3FriendliesLost = 0;
-    setHomingCueTurnRate(7.5f);
+    setHomingShotMaxSpeed(7.5f);
     addBooleanCountHandleWrapper(lv3_queueScoutWalkerAlert, 0, 0, 0x19, 2);
     addBooleanCountHandleWrapper(lv3_playTorpedoUpgradeVoice, 0x1A, 1, 0, 0);
     addBooleanCountHandleWrapper(lv3_playTowCableHintVoice, 0x1C, 1, 0, 0);

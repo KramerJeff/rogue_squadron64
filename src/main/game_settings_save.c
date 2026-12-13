@@ -64,7 +64,10 @@ s32 gSaveServiceWorkerId = -1;
 
 /* Camera setup block passed to setupCameraMatrices while idling. */
 struct IdleCameraArgs {
-    u8 unk00[0x10];
+    struct SceneGraphNode *scene;
+    struct SceneLight *lights;
+    struct SubtitleNode *lateSubtitles;
+    struct SubtitleNode *earlySubtitles;
     s32 width;
     s32 height;
     s32 centerX;

@@ -57,22 +57,7 @@
 #include "main/dat_file_loading.h"
 #include "main/main_game_loop.h"
 #include "main/data_9E9D0.h"
-
-struct MenuEchoConfig {
-    u16 delayBufferMs;
-    u16 tapDelayMs;
-    u8 pad4[0xE];
-    u8 tapGain;
-    u8 pad13[7];
-    u8 tapCount;
-    u8 feedback;
-    u8 useFilter;
-    u8 pad1D;
-    u16 filterCoef0;
-    u16 filterCoef1;
-    u16 filterCoef2;
-    u16 filterCoef3;
-};
+#include "echo_config.h"
 
 struct MenuSourceMesh {
     u8 pad0[0xC];
@@ -280,11 +265,6 @@ struct MciLink {
     s32 prev;
 };
 
-struct TextureContextSizeView {
-    u8 pad00[0x30];
-    u16 imageWidth;
-    u16 imageHeight;
-};
 
 struct MenuViewRowCounts;
 struct ScreenWipeState;
@@ -381,7 +361,7 @@ struct BackdropCraftAsset {
     f32 yoff;
 }; // size 0x10
 
-struct MenuEchoConfig gMenuEchoConfigA;
+struct EchoConfig gMenuEchoConfigA;
 u8 D_menu_overlay_800CE728[8];
 struct MenuView gCurrentMenuData;
 u8 D_menu_overlay_800CE828[8];
@@ -395,9 +375,9 @@ f32 gEraseConfirmFade;
 u8 D_menu_overlay_800CEF38[8];
 struct EliteRoguesState gEliteRoguesState;
 u8 D_menu_overlay_800CEFE8[8];
-struct MenuEchoConfig gMenuEchoConfigC;
+struct EchoConfig gMenuEchoConfigC;
 u8 D_menu_overlay_800CF018[8];
-struct MenuEchoConfig gMenuEchoConfigB;
+struct EchoConfig gMenuEchoConfigB;
 u8 gMenuKeepBackground;
 u8 gBiographyPaging;
 u8 gSpeechMuted;
@@ -1432,8 +1412,8 @@ void runMainMenu(u8 port, u8 flags) {
                 }
                 e->texture_count = bio->imageWidth >> 6;
                 e->tileRows = bio->imageHeight >> 5;
-                ((struct TextureContextSizeView *)gBiographyPortrait)->imageWidth = bio->imageWidth;
-                ((struct TextureContextSizeView *)gBiographyPortrait)->imageHeight = bio->imageHeight;
+                gBiographyPortrait->imageWidth = bio->imageWidth;
+                gBiographyPortrait->imageHeight = bio->imageHeight;
                 copyTextureContextTiles(gBiographyPortrait, gMenuImageLoader, 0);
                 bioStep = 1;
                 requestBackdropDecode(gBiographyPortrait, biographies[gBiographyIndex].imageName);
@@ -6636,17 +6616,17 @@ void cueMenuScreenAudioA(void) {
     loadSongFileById(gMainLoopWorkerId, 1);
     sndVolume(0x7F, 0x32, 0xFE);
     sndVolume(0x78, 0x32, 0xFD);
-    gMenuEchoConfigA.delayBufferMs = 0xA0;
+    gMenuEchoConfigA.ringBufferMs = 0xA0;
     gMenuEchoConfigA.tapCount = 1;
-    gMenuEchoConfigA.tapDelayMs = 0x9B;
-    gMenuEchoConfigA.tapGain = 0x78;
+    gMenuEchoConfigA.tapDelayMs[0] = 0x9B;
+    gMenuEchoConfigA.tapGain[0] = 0x78;
     gMenuEchoConfigA.feedback = 0x41;
-    gMenuEchoConfigA.filterCoef0 = 0x51E;
-    gMenuEchoConfigA.filterCoef1 = 0xF5C;
-    gMenuEchoConfigA.filterCoef2 = 0x1999;
-    gMenuEchoConfigA.useFilter = 1;
-    gMenuEchoConfigA.filterCoef3 = 0x800;
-    syncMusyXIfActive(&gMenuEchoConfigA);
+    gMenuEchoConfigA.filterCoef[0] = 0x51E;
+    gMenuEchoConfigA.filterCoef[1] = 0xF5C;
+    gMenuEchoConfigA.filterCoef[2] = 0x1999;
+    gMenuEchoConfigA.filterEnabled = 1;
+    gMenuEchoConfigA.filterCoef[3] = 0x800;
+    setEchoConfigIfSynthActive(&gMenuEchoConfigA);
 }
 
 void preloadMenuMusicSetA(void) {
@@ -6665,31 +6645,31 @@ void cueMenuScreenAudioB(void) {
     loadSongFileById(gMainLoopWorkerId, 0x3B);
     sndVolume(0x7F, 0x32, 0xFE);
     sndVolume(0x78, 0x32, 0xFD);
-    gMenuEchoConfigB.delayBufferMs = 0xA0;
+    gMenuEchoConfigB.ringBufferMs = 0xA0;
     gMenuEchoConfigB.tapCount = 1;
-    gMenuEchoConfigB.tapDelayMs = 0x9B;
-    gMenuEchoConfigB.tapGain = 0x78;
+    gMenuEchoConfigB.tapDelayMs[0] = 0x9B;
+    gMenuEchoConfigB.tapGain[0] = 0x78;
     gMenuEchoConfigB.feedback = 0x41;
-    gMenuEchoConfigB.filterCoef0 = 0x51E;
-    gMenuEchoConfigB.filterCoef1 = 0xF5C;
-    gMenuEchoConfigB.filterCoef2 = 0x1999;
-    gMenuEchoConfigB.useFilter = 1;
-    gMenuEchoConfigB.filterCoef3 = 0x800;
-    syncMusyXIfActive(&gMenuEchoConfigB);
+    gMenuEchoConfigB.filterCoef[0] = 0x51E;
+    gMenuEchoConfigB.filterCoef[1] = 0xF5C;
+    gMenuEchoConfigB.filterCoef[2] = 0x1999;
+    gMenuEchoConfigB.filterEnabled = 1;
+    gMenuEchoConfigB.filterCoef[3] = 0x800;
+    setEchoConfigIfSynthActive(&gMenuEchoConfigB);
 }
 
 void cueMenuScreenAudioC(void) {
-    gMenuEchoConfigC.delayBufferMs = 0xA0;
+    gMenuEchoConfigC.ringBufferMs = 0xA0;
     gMenuEchoConfigC.tapCount = 1;
-    gMenuEchoConfigC.tapDelayMs = 0xA0;
-    gMenuEchoConfigC.tapGain = 0x78;
+    gMenuEchoConfigC.tapDelayMs[0] = 0xA0;
+    gMenuEchoConfigC.tapGain[0] = 0x78;
     gMenuEchoConfigC.feedback = 0x32;
-    gMenuEchoConfigC.filterCoef0 = 0x51E;
-    gMenuEchoConfigC.filterCoef1 = 0xF5C;
-    gMenuEchoConfigC.filterCoef2 = 0x1999;
-    gMenuEchoConfigC.useFilter = 1;
-    gMenuEchoConfigC.filterCoef3 = 0x800;
-    syncMusyXIfActive(&gMenuEchoConfigC);
+    gMenuEchoConfigC.filterCoef[0] = 0x51E;
+    gMenuEchoConfigC.filterCoef[1] = 0xF5C;
+    gMenuEchoConfigC.filterCoef[2] = 0x1999;
+    gMenuEchoConfigC.filterEnabled = 1;
+    gMenuEchoConfigC.filterCoef[3] = 0x800;
+    setEchoConfigIfSynthActive(&gMenuEchoConfigC);
     pushSndGroup(0x20);
     loadSongFileById(gMainLoopWorkerId, 0x5E);
     sndVolume(0x7F, 0x32, 0xFE);

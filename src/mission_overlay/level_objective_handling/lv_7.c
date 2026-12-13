@@ -136,7 +136,7 @@ s32 lv7_initializeObjectTracking(void) {
     gLv7Cam2Played = 0;
     gLv7ShuttleCamPlayed = 0;
     gLv7WedgeCamPlayed = 0;
-    setHomingCueTurnRate(7.5f);
+    setHomingShotMaxSpeed(7.5f);
     return 0;
 }
 
