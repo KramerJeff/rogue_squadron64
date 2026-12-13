@@ -15,6 +15,7 @@
 #define RDRAM_ADDRESS 0x10000000ULL
 #define LOW_START 0x10000ULL
 #define LOW_END 0x100000000ULL
+#define RS64_ALT_STACK_SIZE (64 * 1024)
 
 static u8 *arena;
 
@@ -57,11 +58,21 @@ void rs64_guard_low_memory(void) {
     unsigned long long cursor = LOW_START;
     char line[512];
     if (maps == NULL) {
+        fprintf(stderr, "rs64: warning: no /proc/self/maps, so pointers cut to 32 bits will not fault\n");
         return;
     }
-    while (cursor < LOW_END && fgets(line, sizeof(line), maps) != NULL) {
+    while (fgets(line, sizeof(line), maps) != NULL) {
         unsigned long long lo, hi;
         if (sscanf(line, "%llx-%llx", &lo, &hi) != 2) {
+            continue;
+        }
+        if (lo >= LOW_END && rs64_range_aliases(lo, hi)) {
+            fprintf(stderr,
+                    "rs64: warning: %llx-%llx cut to 32 bits lands in the game arena; a truncated pointer there "
+                    "corrupts game memory instead of faulting\n",
+                    lo, hi);
+        }
+        if (cursor >= LOW_END) {
             continue;
         }
         if (lo > cursor) {
@@ -78,8 +89,31 @@ void rs64_guard_low_memory(void) {
 #endif
 }
 
+static char *put_text(char *out, const char *s) {
+    while (*s != '\0') {
+        *out++ = *s++;
+    }
+    return out;
+}
+
+static char *put_hex(char *out, uintptr_t v) {
+    char digits[16];
+    int n = 0;
+    *out++ = '0';
+    *out++ = 'x';
+    do {
+        digits[n++] = "0123456789abcdef"[v & 15];
+        v >>= 4;
+    } while (v != 0);
+    while (n > 0) {
+        *out++ = digits[--n];
+    }
+    return out;
+}
+
 static void on_crash(int sig, siginfo_t *info, void *ctx) {
     char msg[160];
+    char *out = msg;
     void *frames[64];
     ucontext_t *uc = ctx;
     void *pc = NULL;
@@ -89,8 +123,17 @@ static void on_crash(int sig, siginfo_t *info, void *ctx) {
 #elif defined(__aarch64__)
     pc = (void *)uc->uc_mcontext.pc;
 #endif
-    n = snprintf(msg, sizeof(msg), "crash: signal %d at address %p pc %p\n", sig, info->si_addr, pc);
-    if (write(2, msg, (size_t)n) < 0) {
+    out = put_text(out, "crash: signal ");
+    if (sig >= 10) {
+        *out++ = (char)('0' + sig / 10);
+    }
+    *out++ = (char)('0' + sig % 10);
+    out = put_text(out, " at address ");
+    out = put_hex(out, (uintptr_t)info->si_addr);
+    out = put_text(out, " pc ");
+    out = put_hex(out, (uintptr_t)pc);
+    *out++ = '\n';
+    if (write(2, msg, (size_t)(out - msg)) < 0) {
     }
     n = backtrace(frames, 64);
     backtrace_symbols_fd(frames, n, 2);
@@ -98,13 +141,38 @@ static void on_crash(int sig, siginfo_t *info, void *ctx) {
 
 void rs64_install_crash_handler(void) {
     struct sigaction sa;
+    stack_t alt;
+    void *frames[1];
+    backtrace(frames, 1);
+    alt.ss_sp = malloc(RS64_ALT_STACK_SIZE);
+    alt.ss_size = RS64_ALT_STACK_SIZE;
+    alt.ss_flags = 0;
+    sigaltstack(&alt, NULL);
     memset(&sa, 0, sizeof(sa));
     sa.sa_sigaction = on_crash;
-    sa.sa_flags = SA_SIGINFO | SA_RESETHAND;
+    sa.sa_flags = SA_SIGINFO | SA_RESETHAND | SA_ONSTACK;
     sigemptyset(&sa.sa_mask);
     sigaction(SIGSEGV, &sa, NULL);
     sigaction(SIGBUS, &sa, NULL);
     sigaction(SIGILL, &sa, NULL);
     sigaction(SIGFPE, &sa, NULL);
     sigaction(SIGABRT, &sa, NULL);
+}
+
+static int overlaps(unsigned long long a, unsigned long long b, unsigned long long c, unsigned long long d) {
+    return a < d && c < b;
+}
+
+int rs64_range_aliases(unsigned long long lo, unsigned long long hi) {
+    unsigned long long cut, end;
+    if (hi <= lo) {
+        return 0;
+    }
+    if (hi - lo >= LOW_END) {
+        return 1;
+    }
+    cut = lo & 0xFFFFFFFFULL;
+    end = cut + (hi - lo);
+    return overlaps(cut, end, RDRAM_ADDRESS, RDRAM_ADDRESS + RDRAM_SIZE) ||
+           overlaps(cut, end, RDRAM_ADDRESS + LOW_END, RDRAM_ADDRESS + RDRAM_SIZE + LOW_END);
 }

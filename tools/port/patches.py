@@ -23,7 +23,7 @@ def stage(repo, patch_dir, staging):
     failed = []
     for path in patch_files(patch_dir):
         r = subprocess.run(
-            ["patch", "--batch", "--forward", "--silent", "--no-backup-if-mismatch", "-p1",
+            ["patch", "--batch", "--forward", "--silent", "--no-backup-if-mismatch", "--fuzz=0", "-p1",
              "-r", "-", "-d", str(staging), "-i", str(path)],
             capture_output=True,
             text=True,

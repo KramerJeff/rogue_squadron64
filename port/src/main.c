@@ -25,14 +25,6 @@ void rs64_milestone(const char *name) {
     }
 }
 
-static void on_timeout(int sig) {
-    static const char msg[] = "rs64: timed out\n";
-    if (write(2, msg, sizeof(msg) - 1) < 0) {
-    }
-    rs64_os_dump();
-    _exit(4);
-}
-
 int main(int argc, char **argv) {
     const char *rom = NULL;
     const char *save_dir = NULL;
@@ -75,8 +67,7 @@ int main(int argc, char **argv) {
         rs64_eeprom_set_path(path);
     }
     if (timeout > 0) {
-        signal(SIGALRM, on_timeout);
-        alarm((unsigned)timeout);
+        rs64_os_set_timeout_ms((long long)timeout * 1000);
     }
     rs64_os_run(rs_main);
     return 0;

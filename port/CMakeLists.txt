@@ -50,8 +50,18 @@ add_custom_target(rs64_patched ALL
     COMMENT "Applying port patches"
     VERBATIM)
 
+set(RS64_GBI_DIR ${CMAKE_BINARY_DIR}/port_include)
+file(READ ${RS64_ROOT}/ultralib/include/PR/gbi.h RS64_GBI)
+string(REPLACE "typedef long\tMtx_t[4][4];" "typedef int\tMtx_t[4][4];" RS64_GBI_NATIVE "${RS64_GBI}")
+if(RS64_GBI_NATIVE STREQUAL RS64_GBI)
+    message(FATAL_ERROR "ultralib PR/gbi.h no longer declares Mtx_t as long[4][4]")
+endif()
+file(CONFIGURE OUTPUT ${RS64_GBI_DIR}/PR/gbi.h CONTENT "${RS64_GBI_NATIVE}" @ONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${RS64_ROOT}/ultralib/include/PR/gbi.h)
+
 set(RS64_NATIVE_INCLUDES
     ${RS64_ROOT}/port/include
+    ${RS64_GBI_DIR}
     ${RS64_PATCHED}/include
     ${RS64_ROOT}/ultralib/include
 )

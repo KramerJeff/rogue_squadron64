@@ -18,6 +18,42 @@ static void check(int ok, const char *what) {
     }
 }
 
+static int recurse(volatile int depth) {
+    volatile char pad[1024];
+    pad[0] = (char)depth;
+    return recurse(depth + 1) + pad[0];
+}
+
+static int child_report(void (*body)(void), char *err, size_t errlen, int *status) {
+    int fds[2];
+    pid_t pid;
+    size_t got = 0;
+    ssize_t n;
+    if (pipe(fds) != 0) {
+        return -1;
+    }
+    pid = fork();
+    if (pid == 0) {
+        close(fds[0]);
+        dup2(fds[1], 2);
+        rs64_install_crash_handler();
+        body();
+        _exit(0);
+    }
+    close(fds[1]);
+    while (got < errlen - 1 && (n = read(fds[0], err + got, errlen - 1 - got)) > 0) {
+        got += (size_t)n;
+    }
+    err[got] = '\0';
+    close(fds[0]);
+    waitpid(pid, status, 0);
+    return 0;
+}
+
+static void overflow_stack(void) {
+    recurse(0);
+}
+
 int main(void) {
     u8 *base;
     u8 *end;
@@ -36,7 +72,13 @@ int main(void) {
     check(((uintptr_t)base & 63) == 0, "arena is 64-byte aligned");
     memset(base, 0xA5, (size_t)(end - base));
     check(base[0] == 0xA5 && end[-1] == 0xA5, "arena writable");
-    block = malloc(64);
+    check(rs64_range_aliases(0x7f0010000000ULL, 0x7f0010001000ULL), "a range whose low word is in the arena aliases");
+    check(rs64_range_aliases(0x7f000ff00000ULL, 0x7f0010000100ULL), "a range reaching into the arena aliases");
+    check(!rs64_range_aliases(0x7f0020000000ULL, 0x7f0020001000ULL), "a range clear of the arena does not alias");
+    check(rs64_range_aliases(0x7f0000000000ULL, 0x7f0100000000ULL), "a range of 4 GiB or more aliases");
+    do {
+        block = malloc(64);
+    } while (rs64_range_aliases((uintptr_t)block, (uintptr_t)block + 64));
     check((uintptr_t)base == 0x10000000ULL, "arena at the fixed low address");
     check((uintptr_t)block >= 0x100000000ULL, "malloc above 4 GiB");
 
@@ -59,5 +101,11 @@ int main(void) {
     waitpid(pid, &status, 0);
     check(WIFSIGNALED(status) && WTERMSIG(status) == SIGSEGV, "truncated pointer faults");
     check(strstr(err, "crash: signal 11") != NULL, "crash report printed");
+    {
+        char big_err[4096];
+        int st;
+        child_report(overflow_stack, big_err, sizeof(big_err), &st);
+        check(strstr(big_err, "crash: signal 11") != NULL, "stack overflow reported");
+    }
     return failures != 0;
 }

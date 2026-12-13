@@ -75,6 +75,7 @@ void osViSetSpecialFeatures(u32 func) {
 }
 
 void osViSwapBuffer(void *frameBufPtr) {
+    rs64_os_mark_progress();
     pthread_mutex_lock(&vi_lock);
     current_fb = frameBufPtr;
     swap_count++;

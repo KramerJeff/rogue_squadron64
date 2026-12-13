@@ -11,6 +11,7 @@ void osCreatePiManager(OSPri pri, OSMesgQueue *cmdQ, OSMesg *cmdBuf, s32 cmdMsgC
 
 s32 osPiStartDma(OSIoMesg *mb, s32 priority, s32 direction, u32 devAddr, void *vAddr, u32 nbytes,
                  OSMesgQueue *mq) {
+    rs64_os_mark_progress();
     size_t len;
     const u8 *rom = rs64_rom_data(&len);
     u32 offset = devAddr & 0x0FFFFFFF;

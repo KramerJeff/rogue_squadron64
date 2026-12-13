@@ -14,6 +14,7 @@ static long long now_ns(void) {
 }
 
 OSTime osGetTime(void) {
+    rs64_os_mark_progress();
     long long now = now_ns();
     if (start_ns == 0) {
         start_ns = now;

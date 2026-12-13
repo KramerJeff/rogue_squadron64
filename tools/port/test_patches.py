@@ -38,6 +38,15 @@ BAD_PATCH_A = """--- a/src/a.c
  }
 """
 
+FUZZY_PATCH_A = """--- a/src/a.c
++++ b/src/a.c
+@@ -1,3 +1,3 @@
+ int x(void) {
+-    return 1;
++    return 2;
+ }
+"""
+
 A_TEXT = "int a(void) {\n    return 1;\n}\n"
 B_TEXT = "int b(void) {\n    return 0;\n}\n"
 
@@ -98,6 +107,11 @@ class ApplyTest(unittest.TestCase):
         self.f.add_patch("src/a.c", BAD_PATCH_A)
         self.assertEqual(patches.apply_patches(self.f.repo, self.f.patch_dir, self.f.out), ["src/a.c.patch"])
         self.assertEqual((self.f.out / "src" / "a.c").read_text(), A_TEXT)
+
+
+    def test_patch_whose_context_differs_fails(self):
+        self.f.add_patch("src/a.c", FUZZY_PATCH_A)
+        self.assertEqual(patches.apply_patches(self.f.repo, self.f.patch_dir, self.f.out), ["src/a.c.patch"])
 
 
 class SaveTest(unittest.TestCase):

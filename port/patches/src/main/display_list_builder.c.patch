@@ -19,7 +19,20 @@
  
  // Closes the current vertex load and opens a new one when the vertex buffer is full.
  static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
-@@ -3993,8 +3992,8 @@
+@@ -3717,10 +3716,8 @@
+                   cam->nearPlane * 256.0f, cam->farPlane * 256.0f, 1.0f);
+     guScale(&flip, 1.0f, 1.0f, -1.0f);
+     guMtxCatL(&flip, (Mtx *)gMtxBufferHead, (Mtx *)gMtxBufferHead);
+-    gProjZScale = (f32)((((struct MtxHalves *)gMtxBufferHead)->i[10] << 16) |
+-                                ((struct MtxHalves *)gMtxBufferHead)->f[10]) / 65536.0f;
+-    gProjZOffset = (f32)((((struct MtxHalves *)gMtxBufferHead)->i[14] << 16) |
+-                                ((struct MtxHalves *)gMtxBufferHead)->f[14]) / 65536.0f;
++    gProjZScale = (f32)(s32)((((u32 *)gMtxBufferHead)[5] & 0xFFFF0000u) | (((u32 *)gMtxBufferHead)[13] >> 16)) / 65536.0f;
++    gProjZOffset = (f32)(s32)((((u32 *)gMtxBufferHead)[7] & 0xFFFF0000u) | (((u32 *)gMtxBufferHead)[15] >> 16)) / 65536.0f;
+     gNearPlane = cam->nearPlane;
+     gFarPlane = cam->farPlane;
+     gViewportX0 = cam->centerX - cam->width / 2;
+@@ -3993,8 +3990,8 @@
      gMaterialBuckets.heads = rs_malloc((gFrameRenderState.nMats + 1) * 8, 0);
      gMaterialBuckets.stamps = rs_malloc(*pc, 0);
      setU8S(&gFrameRenderState.frameIndex, 0);
@@ -30,7 +43,7 @@
      clearDepth = flags >> 9;
      clearDepth ^= 1;
      clearDepth &= 1;
-@@ -4113,7 +4112,7 @@
+@@ -4113,7 +4110,7 @@
      } while (i != gFbArbiter.count);
  }
  
@@ -39,7 +52,7 @@
      s32 textureArenaSize, s32 outBuf, s32 outSize, u32 flags, u8 minRetracesArg, u16 nMatsArg, u16 lutSizeArg) {
      s16 width = widthArg;
      s16 height = heightArg;
-@@ -4142,7 +4141,7 @@
+@@ -4142,7 +4139,7 @@
      return 0;
  }
  

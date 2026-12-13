@@ -14,7 +14,7 @@ static void check(int ok, const char *what) {
 }
 
 static float elem(Mtx *m, int i, int j) {
-    long *w = &m->m[0][0];
+    u32 *w = (u32 *)m;
     u32 hi = (u32)w[i * 2 + j / 2];
     u32 lo = (u32)w[8 + i * 2 + j / 2];
     u32 v = (j & 1) ? ((hi << 16) | (lo & 0xFFFF)) : ((hi & 0xFFFF0000) | (lo >> 16));
@@ -30,9 +30,10 @@ int main(void) {
     u16 norm = 0;
     int i, j;
 
+    check(sizeof(Mtx) == 64, "Mtx is 64 bytes");
     guScale(&a, 2.0f, 3.0f, -0.5f);
-    check((u32)a.m[0][0] == 0x00020000u, "scale packs the integer halves");
-    check((u32)a.m[3][1] == 0x80000000u, "scale packs the fraction halves");
+    check(((u32 *)&a)[0] == 0x00020000u, "scale packs the integer halves");
+    check(((u32 *)&a)[13] == 0x80000000u, "scale packs the fraction halves");
     check(near_eq(elem(&a, 0, 0), 2.0f) && near_eq(elem(&a, 1, 1), 3.0f), "scale x and y");
     check(near_eq(elem(&a, 2, 2), -0.5f) && near_eq(elem(&a, 3, 3), 1.0f), "scale z and w");
     check(near_eq(elem(&a, 0, 1), 0.0f) && near_eq(elem(&a, 3, 0), 0.0f), "scale off-diagonal zero");

@@ -1705,9 +1705,9 @@ controller and a 512-byte EEPROM file. The ROM must be the USA 1.0 `.z64` (sha1 
 copied from it at start through `port/src/data_symbols.tsv`, and nothing from the ROM is committed. `rs64` links
 generated stubs that exit with `unimplemented: <name>` for anything still missing.
 
-There are 62 patches. The boot needed 15 game-code fixes and 7 port additions, listed in `docs/port/boot_fixes.md`.
-88 symbols remain undefined: 4 libultra (libc maths and `strchr`, which glibc provides), 47 hand-written assembly,
-4 rodata in assembly, 22 linker, 9 libc, 2 other.
+There are 63 patches. The boot needed 18 game-code fixes and 8 port additions, listed in `docs/port/boot_fixes.md`.
+86 symbols remain undefined: 4 libultra (libc maths and `strchr`, which glibc provides), 47 hand-written assembly,
+4 rodata in assembly, 20 linker, 9 libc, 2 other.
 
 Lessons:
 - Put the 8 MiB RDRAM arena at a fixed address below 2 GiB (`0x10000000`). The game keeps RDRAM addresses in `s32`
@@ -1720,3 +1720,7 @@ Lessons:
 - WSL has no debugger: `rs64` prints its own backtrace, and the native flags carry `-g -fasynchronous-unwind-tables`
   so it reaches game frames.
 - A test run must rebuild first; `native_object_count` caught boots run against a stale binary.
+- The final review found a thread-slot bug the boot never hit: destroying a worker and creating it again on the
+  same `OSThread` (the save service does this on every save) left the old host thread parked on the slot. Test
+  thread lifecycles with churn and address reuse, not only the boot path.
+- Patches apply with `--fuzz=0`; with fuzz, a hunk whose context changed could land in the wrong place.

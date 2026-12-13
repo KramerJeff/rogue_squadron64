@@ -4,7 +4,7 @@
 #include <math.h>
 
 static void to_fixed(float mf[4][4], Mtx *m) {
-    long *w = &m->m[0][0];
+    s32 *w = (s32 *)m;
     int i, j;
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 2; j++) {
@@ -17,7 +17,7 @@ static void to_fixed(float mf[4][4], Mtx *m) {
 }
 
 static void to_float(Mtx *m, float mf[4][4]) {
-    long *w = &m->m[0][0];
+    s32 *w = (s32 *)m;
     int i, j;
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 2; j++) {

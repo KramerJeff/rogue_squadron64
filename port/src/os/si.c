@@ -36,6 +36,7 @@ void osContGetQuery(OSContStatus *status) {
 }
 
 void osContGetReadData(OSContPad *pad) {
+    rs64_os_mark_progress();
     int i;
     for (i = 0; i < MAXCONTROLLERS; i++) {
         pad[i].button = 0;

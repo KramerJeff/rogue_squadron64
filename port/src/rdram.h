@@ -7,5 +7,6 @@ u8 *rs64_rdram_base(void);
 u8 *rs64_rdram_end(void);
 void rs64_guard_low_memory(void);
 void rs64_install_crash_handler(void);
+int rs64_range_aliases(unsigned long long lo, unsigned long long hi);
 
 #endif

@@ -123,8 +123,12 @@
      u16 width, height, depth, viTop, viBottom;
      s32 ret;
  
-@@ -326,8 +313,8 @@
-         rebuildMainHeap(0, NULL, (struct heapBlockHeader *)((u8 *)gBootHeapFixedRegion + (u32)main_bss_BSS_SIZE),
+@@ -323,11 +310,11 @@
+                                (struct heapBlockHeader *)((u8 *)gBootHeapFixedRegion + (u32)main_bss_BSS_SIZE),
+                                (struct heapBlockHeader *)gVideoBufferAddresses[3]);
+     } else {
+-        rebuildMainHeap(0, NULL, (struct heapBlockHeader *)((u8 *)gBootHeapFixedRegion + (u32)main_bss_BSS_SIZE),
++        rebuildMainHeap(0, NULL, (struct heapBlockHeader *)rs64_rdram_base(),
                                 (struct heapBlockHeader *)heapEnd);
      }
 -    if (advanceVideoFrame(width, height, viTop, viBottom, depth, (s32)&gVideoBufferAddresses[0], gVideoBufferAddresses[3],

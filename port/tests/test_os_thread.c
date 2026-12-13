@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dirent.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -218,10 +219,81 @@ static void case_watchdog_reports_spin(void) {
     }
 }
 
+static OSThread churn[80];
+
+static void returns_at_once(void *arg) {
+}
+
+static void case_finished_threads_free_their_slots(void) {
+    int i;
+    osSetThreadPri(NULL, 10);
+    for (i = 0; i < 80; i++) {
+        osCreateThread(&churn[i], 1, returns_at_once, NULL, NULL, 20);
+        osStartThread(&churn[i]);
+    }
+    exit(0);
+}
+
+static int host_threads(void) {
+    DIR *d = opendir("/proc/self/task");
+    struct dirent *e;
+    int n = 0;
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] != '.') {
+            n++;
+        }
+    }
+    closedir(d);
+    return n;
+}
+
+static void case_destroy_then_recreate_retires_old_host_thread(void) {
+    struct timespec pause = {0, 200 * 1000 * 1000};
+    int before;
+    osSetThreadPri(NULL, 100);
+    osCreateMesgQueue(&queue, queue_buf, 2);
+    before = host_threads();
+    osCreateThread(&threads[0], 1, receiver_marks, NULL, NULL, 120);
+    osStartThread(&threads[0]);
+    osDestroyThread(&threads[0]);
+    osCreateThread(&threads[0], 1, high_marks, (void *)'n', NULL, 120);
+    osStartThread(&threads[0]);
+    osSendMesg(&queue, NULL, OS_MESG_NOBLOCK);
+    nanosleep(&pause, NULL);
+    if (host_threads() != before) {
+        fprintf(stderr, "host threads %d, expected %d\n", host_threads(), before);
+        exit(1);
+    }
+    finish("n");
+}
+
+void lone_waiter(void *arg) {
+    osRecvMesg(&queue, NULL, OS_MESG_BLOCK);
+}
+
+static void case_watchdog_reports_lone_spin(void) {
+    osCreateMesgQueue(&queue, queue_buf, 2);
+    osSetThreadPri(NULL, 30);
+    osCreateThread(&threads[0], 1, spinner, NULL, NULL, 20);
+    osStartThread(&threads[0]);
+    osRecvMesg(&queue, NULL, OS_MESG_BLOCK);
+}
+
+static void case_timeout_dumps_and_exits_4(void) {
+    osCreateMesgQueue(&queue, queue_buf, 2);
+    osCreateThread(&threads[0], 1, lone_waiter, NULL, NULL, 20);
+    osStartThread(&threads[0]);
+    rs64_os_set_timeout_ms(300);
+    osRecvMesg(&queue, NULL, OS_MESG_BLOCK);
+}
+
 struct test_case {
     const char *name;
     void (*entry)(void);
     int expect_abort;
+    int exit_code;
+    const char *text;
+    unsigned alarm_s;
 };
 
 static const struct test_case cases[] = {
@@ -236,6 +308,10 @@ static const struct test_case cases[] = {
     {"raise_priority_switches", case_raise_priority_switches, 0},
     {"idle_wakes_on_post", case_idle_wakes_on_post, 0},
     {"watchdog_reports_spin", case_watchdog_reports_spin, 1},
+    {"watchdog_reports_lone_spin", case_watchdog_reports_lone_spin, 1, 0, "without an OS call", 16},
+    {"timeout_dumps_and_exits_4", case_timeout_dumps_and_exits_4, 0, 4, "lone_waiter", 4},
+    {"finished_threads_free_their_slots", case_finished_threads_free_their_slots, 0},
+    {"destroy_then_recreate_retires_old_host_thread", case_destroy_then_recreate_retires_old_host_thread, 0},
 };
 
 static int run_case(const struct test_case *c) {
@@ -253,7 +329,7 @@ static int run_case(const struct test_case *c) {
     if (pid == 0) {
         close(fds[0]);
         dup2(fds[1], 2);
-        alarm(c->expect_abort ? 9 : 5);
+        alarm(c->alarm_s != 0 ? c->alarm_s : c->expect_abort ? 9 : 5);
         rs64_os_run(c->entry);
         _exit(5);
     }
@@ -265,7 +341,12 @@ static int run_case(const struct test_case *c) {
     close(fds[0]);
     waitpid(pid, &status, 0);
     if (c->expect_abort) {
-        if (WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT && strstr(err, "spinner") && strstr(err, "high_marks")) {
+        if (WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT && strstr(err, "spinner") &&
+            strstr(err, c->text != NULL ? c->text : "high_marks")) {
+            return 0;
+        }
+    } else if (c->exit_code != 0) {
+        if (WIFEXITED(status) && WEXITSTATUS(status) == c->exit_code && strstr(err, "timed out") && strstr(err, c->text)) {
             return 0;
         }
     } else if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {

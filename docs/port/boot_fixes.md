@@ -26,6 +26,9 @@ pointers.
 | `src/main/asset_dma_manifest.c` | 397 | `odd` is bit 0 of `req->size` | it read byte `0xB`, the low byte of `size` only on the N64 layout |
 | `src/main/asset_dma_manifest.c` | 626 | the heap test reads byte 2 of `memoryConfig.dlPoolSize` as a value | it read byte `0x31` of `game_config`, which moves when pointers are 8 bytes and the host is little-endian |
 | `src/main/game_settings_save.c` | 394 | the mono flag is bit 7 of `unlockAndSettingsFlags[1]` | it read byte `0x13`, that word's low byte only on a big-endian host |
+| `src/main/display_list_builder.c` | 3720-3723 | the projection depth scale and offset decode elements 10 and 14 from their matrix words | `struct MtxHalves` reads them as big-endian half-words |
+| `src/main/boot_threads.c` | 322 | `applyVideoConfig` rebuilds the main heap from the arena base | it started the heap at a global plus the low 32 bits of a placeholder's address |
+| `src/main/scene_bss_clear.c` | 24 | `addOverlayGapToHeap` sets no gap heap | the gap between the overlay region and the heap exists only in the N64 memory map; the placeholders gave a host-address difference as its size |
 | `src/main/overlay_loading.c` | 87 | `loadOverlay` skips `processOverlayDmaStruct` | overlay code and data are linked into the executable and their bss starts zeroed |
 | `src/main/main_game_loop.c`, `src/main/game_settings_save.c` | 75; 116, 127 | `rs64_milestone("main_loop")`, `("first_frame")`, `("save_loaded")` | boot progress for `--exit-at` and the `boot_headless` test |
 
@@ -33,18 +36,22 @@ pointers.
 
 | File | What | Why |
 |---|---|---|
-| `port/src/rdram.c` | the arena at `0x10000000`, the low-memory guard, a crash handler (signal, address, pc, backtrace) | see above; WSL has no debugger |
+| `port/src/rdram.c` | the arena at `0x10000000`, the low-memory guard (it warns about any mapping that, cut to 32 bits, lands in the arena), a crash handler on its own signal stack (signal, address, pc, backtrace) | see above; WSL has no debugger |
 | `port/src/byteswap.c` | `rs64_swap32`, `rs64_swap16`, `rs64_swap_manifest_entries` | byte order of ROM data after DMA |
 | `port/src/hand_asm.c` | `swizzleTextureRowsToTmem` in C | hand-written assembly; the debug font textures need it |
+| `build/native/port_include/PR/gbi.h` | generated from ultralib's with `Mtx_t` as `int[4][4]` | a native `Mtx` must be 64 bytes, the 16 words the game steps through its matrix pool by |
 | `port/src/os/gu.c` | `guPerspective`, `guScale`, `guMtxCatL` | the boot frames set up a camera; the plan had them in milestone 2c |
 | `port/src/audio_stub.c` | `initAudioSubsystem` returns success | no audio until milestone 2b |
 | `port/src/os/pi.c` | prints a backtrace before aborting on a DMA past the ROM end | find the caller |
-| `port/src/os/thread.c` | `RS64_OS_TRACE=1` prints every thread switch; `--timeout` dumps the threads | diagnose hangs |
+| `port/src/os/thread.c` | `RS64_OS_TRACE=1` prints every thread switch; `--timeout` dumps the threads from the watchdog thread; the watchdog also stops a thread that runs 10 s without an OS call; destroyed and finished threads free their slots and host threads | diagnose hangs; the save service destroys and recreates its worker |
 
 ## Known gaps
 
 - On the N64, switching back to an overlay reloads its data and clears its bss. Natively an overlay keeps the state
   it had when the game last left it. The boot loads only the menu overlay, so nothing depends on this yet.
-- `Mtx` uses ultralib's `long` elements, so a native `Mtx` is 128 bytes, not 64. The port `PR/gbi.h` of milestone 2c
-  fixes this along with `Gfx`.
+- With no overlay gap heap, allocations the menu and cinematic code would place in the gap come from wherever
+  `rs_malloc` falls back to.
+- If a mapping's addresses, cut to 32 bits, fall in the arena, `rs64` warns at start: a truncated pointer there writes
+  game memory instead of faulting. Odd arena corruption on a run that printed the warning may be such a pointer;
+  a rerun gets a new address layout.
 - `data_symbols.tsv` still lists `D_B0144340`, `D_B0144380` and `dataBlockHeaderSize`, which no patched code uses.
