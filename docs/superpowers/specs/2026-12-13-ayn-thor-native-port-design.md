@@ -17,8 +17,9 @@ Snapdragon 865 (Adreno 650). Both are 64-bit ARM.
 - The full game (menus, hangar, cutscenes, every mission) plays natively on the Thor.
 - **Top screen:** the game, without the radar, in widescreen at 60 fps (widescreen and 60 fps are late milestones;
   4:3 at the game's own frame rate comes first).
-- **Bottom screen:** the radar, the mission objectives, the player's shields and the wingmen still alive. Touch
-  regions there pause the game and cycle targets.
+- **Bottom screen:** the radar, the mission objectives, the player's shields and lives, and the secondary weapon
+  and its ammo. It shows only what the game itself shows; it has no touch controls. The approved mockup is in
+  [Second screen](#second-screen).
 - The Thor's built-in controls work as the N64 controller; its vibration motor stands in for the Rumble Pak.
 - Saves (EEPROM and Controller Pak) persist in app storage.
 - The player supplies their own ROM on first launch. The app ships no game data.
@@ -103,7 +104,7 @@ the start.
   it. The overlay loader's DMA becomes a no-op, since all overlays are linked in.
 - **VI.** `osViSwapBuffer` presents the frame the renderer drew; VI mode calls set the output size.
 - **Controller and Rumble Pak.** SDL game controller input mapped to the N64 controller; rumble through SDL
-  (Android vibrator). Bottom-screen touches arrive as virtual buttons.
+  (Android vibrator).
 - **EEPROM and Controller Pak.** Backed by files in the app's storage.
 - **Time.** `osGetTime` and timers from the host monotonic clock at the N64 count rate.
 
@@ -157,15 +158,34 @@ the start.
 
 ### Second screen
 
-- **What it shows:** the radar (`radar_display.c`, today drawn as a cockpit panel or minimap in the 3D frame), the
-  current mission objectives (`objective_tracking.c`), the shield bar and the wingmen still alive
-  (`hud_and_pause_menu.c`), in a layout made for a 1080×1240 portrait-ish panel.
+![Bottom screen mockup, 1240×1080](mockups/bottom-screen.png)
+
+The mockup above (owner-approved, 2026-12-13) is pixel for pixel at the bottom screen's size, held sideways:
+1240 wide by 1080 tall. [`mockups/bottom-screen.html`](mockups/bottom-screen.html) is its source. Its icons are
+hand-drawn in the game's style; the objective text is a placeholder.
+
+- **What it shows**, and only what the original game shows during a mission:
+  - **Radar**, left, 800 px across: the game's map window (32 terrain tiles centred on the craft) in its 12-step
+    grey palette at alpha 210 (`gRadarPaletteNormal`, `radar_display.c`), blips in the palette's pure red, green
+    and blue, the view cone, the orange (`#FF8F20`) bezel, and the player arrow at the centre. No range readout
+    and no colour key: the game has neither.
+  - **Objectives**, top right: the current mission's objectives (`missionObjectiveTextIds`, `objective_tracking.c`)
+    with done and open boxes, and counts such as "2 of 5" where the level script tracks one.
+  - **Shields and lives**, lower right: the craft outline coloured by health, upper and lower halves blended
+    through the game's table (`advancedShieldColors`: green `#4FD926`, yellow `#FFFF00`, orange `#FF8000`, red
+    `#EA0000`; blue `#505AFE` with advanced shields), with the lives count beside it as the game draws it.
+  - **Secondary weapon**, lower right: the weapon icon inside its ring (one to three rings by weapon level), the
+    ring coloured from `secondaryWeaponRingColors`, and the ammo count.
+- **Not shown:** wingmen (they appear in many missions but almost never affect objectives), pause or target
+  buttons (the Thor has a Start button, and the game picks targets itself).
+- **Type and colour:** text in heavy condensed capitals with italic headings, close to the game's `italic35` and
+  `subtitle` fonts (the mockup uses Archivo; the port may use the game's own fonts instead). Menu gold `#E1AF00`,
+  done items `#A07D00`, numbers in white, on true black for the OLED panel.
 - **How it is drawn:** during a mission, port code builds a second display list for the bottom screen by calling
   the game's own drawing functions (the radar drawn into its own viewport, the objectives and status as text and
   sprites), and the top screen's HUD skips the radar. The renderer draws that list into a second surface. Any hook
   this needs in game files is one of the few small guarded changes.
 - **Outside missions** (menus, hangar, cutscenes) the bottom screen shows a simple static panel. *Builder's call.*
-- **Touch:** tap regions for pause and target cycling, delivered as virtual controller buttons.
 - **Android:** the Thor shows the bottom screen as a second display. A Java `Presentation` on that display holds a
   `SurfaceView`; native code gets its own EGL surface on it, sharing the GL context with the top screen. On the
   desktop the bottom screen is a second SDL window.
@@ -197,7 +217,7 @@ the start.
    format the missions use loads.
 4. **Sound.** The audio microcode reimplemented in C, the MusyX synth in C, GSM speech, SDL audio output.
 5. **Runs on the Thor (one screen).** The Android app, controls, rumble, saves.
-6. **Both screens.** The bottom-screen display list, the second surface, touch regions.
+6. **Both screens.** The bottom-screen display list and the second surface, matching the mockup.
 7. **Widescreen and 60 fps.**
 8. **Play-through.** Every mission, cutscene and menu checked; renderer gaps fixed.
 
@@ -218,5 +238,6 @@ the start.
 - Byte-swap table format and the shape of each native asset loader.
 - Overlay data that the N64 re-initialises by DMA on each overlay load, and code that reads the framebuffer on the
   CPU (`image_downscale.c`).
-- The bottom-screen layout details and what it shows outside missions.
+- What the bottom screen shows outside missions, and small layout adjustments the real data needs (long objective
+  text, missions with no secondary weapon).
 - The order of renderer features, found by playing.
