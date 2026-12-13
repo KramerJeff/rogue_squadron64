@@ -159,6 +159,9 @@ python3 -m venv ~/venvs/rogue_squadron64
    make -j$(nproc)
    sha1sum build/tyler.z64        # ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d
    ```
+   The first `make` also unpacks the data blob into `assets/blob/` (`tools/extract_assets.py`) and every build packs
+   it back (`tools/pack_assets.py`). Edit a file under `assets/blob/files/` and `make` rebuilds the ROM with it; the
+   packer moves everything after it and rewrites the manifest. Delete `assets/blob/` to unpack afresh.
 5. Create the reference objects that the per-function checker compares against. Do this **only straight after the
    hash matched**:
    ```sh
@@ -186,6 +189,7 @@ src/<seg>/<file>.c ──mips-linux-gnu-cpp──▶ .i ──wibo cc1n64.exe (S
 ultralib/src/**/*.{c,s} ──IDO 5.3 cc──▶ .o ──set_o32abi_bit.py, strip, objcopy──▶ build/ultralib/**/*.o ────────────────┤
 asm/**/*.s (hand-written asm, data) ──mips-linux-gnu-as──▶ .o ────────────────────────────────────────────────────────────┤
 assets/**/*.bin ──ld -r -b binary──▶ .o ──────────────────────────────────────────────────────────────────────────────────┤
+assets/blob/** ──pack_assets.py──▶ build/assets/the_data_blob.bin ──ld -r -b binary──▶ .o ──────────────────────────────────┤
                                                                                      provisional.ld ──ld──▶ build/tyler.elf ──objcopy──▶ build/tyler.z64
 ```
 

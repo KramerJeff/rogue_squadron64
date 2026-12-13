@@ -183,42 +183,31 @@ The [text file specification](/docs/text_files/text_files.md) has more informati
 
 ## Extracting Assets
 
-I have written a utility, [extract_assets](/docs/data_blob/extract_assets.c) that extracts and decompresses the assets from the ROM.
-The directory structure is preserved during extraction.
+The build unpacks the blob and packs it back:
 
-You'll need to install and link against the `zlib` development libraries to use this utility.
+- `tools/extract_assets.py <rom> <outdir>` writes every asset decompressed to `<outdir>/files/<segment>/<path>`
+  (e.g. `assets/blob/files/data/pl_crafts/xwing_HOB`), the layout to `<outdir>/layout.json`, and to
+  `<outdir>/zz/` the original streams of the 131 assets that Python's zlib does not reproduce at any level.
+- `tools/pack_assets.py <outdir> <out.bin>` rebuilds the blob. An unchanged asset is stored as before: its saved
+  stream, or recompressed at the level recorded in `layout.json`. A changed asset is recompressed at level 9.
+- `make` runs extract once (when `assets/blob/layout.json` is missing) and pack whenever a file changes.
+  `python3 tools/test_assets.py` tests both, including a byte-for-byte round trip of the real blob.
 
-```bash
-# Add `-DDEBUG` for a bunch of debug output during the extraction
-gcc -o extract_assets docs/data_blob/extract_assets.c -lz
-```
+### Layout rules
 
-Assets are named after the `asset_name` from their `manifest_entry`.
-Assets that are compresses are suffixed with `.zz`, while uncompressed files are suffixed with `.raw`.
+Measured on the USA 1.0 ROM; the packer follows them, so an edited asset can change size.
 
-Note: files that are compressed (`.zz` files) are raw `zlib` streams, they are NOT `gzip` compatible.
-You can also use the `pigz` utility to decompress such assets, like so:
-
-```bash
-# -d -> decompress
-# -k -> keep the compressed file
-pigz -d -k path/to/<filename_here>.zz
-```
-
-To re-compress the file you can do:
-
-```bash
-# --best -> Compression level 9
-# -z -> compress to zlib format, not gzip
-pigz --best -z path/to/<filename_here>
-```
-
-This works a decent percent of the time (66% to 75%), but there are some assets that don't match after decompression.
-Presumably there's some difference in the underlying `zlib` libraries used by Factor 5 and `pigz`.
-
-`splat` allows end user to provide their own bespoke segment types, so its plausible that I could write an extractor for `zz` types.
-A potential would-be-nice for the future would be adding types that look something like `zz:HMT`, `zz:HOB`, and `zz:DEM`.
-Composite types essentially, telling splat first how/if it should decompress the asset, then further specifying the asset's actual type.
+- `compressed_size` is the true zlib stream length plus 10; those 10 bytes overlap whatever follows.
+  `manifest_entry.unk0D` is 1 for compressed assets and 0 otherwise.
+- Assets sit in manifest order. The first is at block offset 8; each next one starts at the previous one's stream
+  (or raw data) end rounded up to 8, with zero padding. The manifest starts at the last asset's end rounded up to 8,
+  and `block_size` is that offset.
+- A directory entry's `asset_offset` is its first asset's, its `compressed_size` runs from there to the last
+  descendant asset's end rounded up to 8, and its `decompressed_size` is the sum of each descendant's decompressed
+  size rounded up to 8 (61 of 62 directories; the layout keeps the ROM's value for the other).
+- `dbg_data` follows the `data` manifest directly; the rest of the ROM after it is `0xFF`.
+- 534 of the 665 compressed assets equal Python zlib output at level 7, 8 or 9 (`windowBits` 15); the rest do not
+  match any level.
 
 ## Game Code stuff
 

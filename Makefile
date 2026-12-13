@@ -35,7 +35,9 @@ C_FILES   := $(foreach dir,$(C_DIRS),$(wildcard $(dir)/*.c))
 # libultra from the ultralib submodule instead (below), so those files are not assembled.
 ASM_DIRS  := $(shell find asm -type d -not -path "asm/nonmatchings*" -not -path "asm/libultra*" -not -path "asm/data/libultra*")
 ASM_FILES := $(foreach dir,$(ASM_DIRS),$(wildcard $(dir)/*.s))
-BIN_FILES := $(shell find assets -type f -name "*.bin" -not -path "assets/main*")
+BIN_FILES := $(shell find assets -type f -name "*.bin" -not -path "assets/main*" -not -path "assets/the_data_blob.bin" -not -path "assets/blob/*")
+BLOB_DIR   := assets/blob
+BLOB_FILES := $(shell find $(BLOB_DIR)/files $(BLOB_DIR)/zz -type f 2>/dev/null)
 
 # libultra 2.0I, the final-ROM build (libultra_rom), compiled with IDO 5.3 from ultralib/src. The objects are the
 # ones the linker script names; their flags follow ultralib's makefiles/ido.mk for version I.
@@ -48,7 +50,7 @@ ULTRA_OPT      := -O1
 ULTRA_ASOPT    := -O1
 ULTRA_MIPS     := -mips2 -o32
 
-O_FILES   := $(ASM_FILES:%.s=build/%.o) $(BIN_FILES:%.bin=build/%.o) $(C_FILES:%.c=build/%.o) $(ULTRA_O_FILES)
+O_FILES   := $(ASM_FILES:%.s=build/%.o) $(BIN_FILES:%.bin=build/%.o) build/assets/the_data_blob.o $(C_FILES:%.c=build/%.o) $(ULTRA_O_FILES)
 
 BUILD_DIRS := $(C_DIRS:%=build/%) $(ASM_DIRS:%=build/%) $(sort $(patsubst %/,build/%,$(dir $(BIN_FILES)))) \
               $(sort $(patsubst %/,%,$(dir $(ULTRA_O_FILES))))
@@ -155,6 +157,15 @@ build/%.o: %.s | $(BUILD_DIRS)
 	$(AS) $(ASFLAGS) -o $@ $<
 
 build/%.o: %.bin | $(BUILD_DIRS)
+	$(LD) -r -b binary -o $@ $<
+
+$(BLOB_DIR)/layout.json: | $(TOOLSDIR)/extract_assets.py
+	$(PYTHON) $(TOOLSDIR)/extract_assets.py rogue_squadron.z64 $(BLOB_DIR)
+
+build/assets/the_data_blob.bin: $(BLOB_DIR)/layout.json $(TOOLSDIR)/pack_assets.py $(BLOB_FILES) | $(BUILD_DIRS)
+	$(PYTHON) $(TOOLSDIR)/pack_assets.py $(BLOB_DIR) $@
+
+build/assets/the_data_blob.o: build/assets/the_data_blob.bin
 	$(LD) -r -b binary -o $@ $<
 
 clean:

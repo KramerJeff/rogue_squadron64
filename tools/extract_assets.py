@@ -84,7 +84,7 @@ def parse_blob(blob):
         unk10, unk14, unk18, data_offset = struct.unpack(">IIII", hdr[16:])
         start = SEGMENT_HEADERS_SIZE + data_offset
         block_size, block_flags, manifest_size = struct.unpack(">IHH", blob[start:start + 8])
-        block = blob[start:start + block_size]
+        block = blob[start:start + block_size + manifest_size]
         manifest = bytes(blob[start + block_size:start + block_size + manifest_size])
         entries = [struct.unpack(">IIIBBH16s", manifest[i:i + 32]) for i in range(0, len(manifest), 32)]
         out = []

@@ -26,6 +26,7 @@ HELLO = b"hello" * 50
 DBG_BYTES = b"debug!!"
 CFG_BYTES = b"cfgdata1"
 BLOB_SIZE = 0x400
+ROM = REPO / "rogue_squadron.z64"
 
 
 def a8(x):
@@ -83,7 +84,7 @@ def block(flags, items):
     return struct.pack(">IHH", manifest_off, flags, len(man)) + bytes(body) + bytes(man)
 
 
-def make_blob(a_stream=None, b_bytes=b"xyz"):
+def make_blob(a_stream=None, b_bytes=b"xyz", dbg_zlib=False):
     a_stream = a_stream if a_stream is not None else level9(HELLO)
     seg0 = block(0x8000, [
         ("dir", "dir1", 3, 0),
@@ -91,7 +92,10 @@ def make_blob(a_stream=None, b_bytes=b"xyz"):
         ("raw", "b_TXT", b_bytes, len(b_bytes)),
         ("raw", "c_CFG", CFG_BYTES, len(CFG_BYTES)),
     ])
-    seg1 = block(0, [("raw", "f", DBG_BYTES, len(DBG_BYTES))])
+    if dbg_zlib:
+        seg1 = block(0, [("zlib", "f", level9(DBG_BYTES), len(DBG_BYTES))])
+    else:
+        seg1 = block(0, [("raw", "f", DBG_BYTES, len(DBG_BYTES))])
     hdr = name16("data") + struct.pack(">IIII", 0, 0, 0, 0)
     hdr += name16("dbg_data") + struct.pack(">IIII", 0, 0, 0, len(seg0))
     blob = hdr + seg0 + seg1
@@ -133,6 +137,10 @@ class ExtractTest(unittest.TestCase):
             self.assertEqual(pathlib.Path(d, "files", "data", "dir1", "a_HOB").read_bytes(), HELLO)
             zzpath = layout["segments"][0]["entries"][1]["zz"]
             self.assertEqual(pathlib.Path(d, "zz", zzpath).read_bytes(), odd_stream())
+
+    def test_stream_last_in_block(self):
+        _, files, _ = ea.parse_blob(make_blob(dbg_zlib=True))
+        self.assertEqual(files["dbg_data/f"], DBG_BYTES)
 
     def test_wrong_rom_refused(self):
         with tempfile.TemporaryDirectory() as d:
@@ -180,6 +188,17 @@ class PackTest(unittest.TestCase):
         files["data/c_CFG"] = bytes(0x1000)
         with self.assertRaisesRegex(pa.PackError, "bytes over"):
             pa.build_blob(layout, files, zz)
+
+    def test_round_trip_stream_last_in_block(self):
+        blob = make_blob(dbg_zlib=True)
+        self.assertEqual(pa.build_blob(*ea.parse_blob(blob)), blob)
+
+    @unittest.skipUnless(ROM.exists(), "rogue_squadron.z64 not present")
+    def test_real_rom_round_trip(self):
+        blob = ROM.read_bytes()[ea.BLOB_START:ea.BLOB_END]
+        layout, files, zz = ea.parse_blob(blob)
+        self.assertEqual(len(files), 804)
+        self.assertEqual(pa.build_blob(layout, files, zz), blob)
 
     def test_tree_round_trip(self):
         blob = make_blob(a_stream=odd_stream())
