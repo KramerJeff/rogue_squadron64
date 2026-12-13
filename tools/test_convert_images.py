@@ -166,6 +166,49 @@ def write(root, rel, data):
     pathlib.Path(p).write_bytes(data)
 
 
+def encrypt_ns(plain, key):
+    out = bytearray()
+    for b in plain:
+        c = b ^ (key & 0xFF)
+        out.append(c)
+        key = (((key << 24) | (key >> 8)) + c) & 0xFFFFFFFF
+    return bytes(out)
+
+
+def make_ns_hmt():
+    head = struct.pack(">HHI", 1, 0, 8) + struct.pack(">HH", 1, 0)
+    head += entry([68], 0, 64, 1, 1, 3)
+    return head + b"ns\0\0" + bytes([40, 50, 60])
+
+
+class NabooTest(unittest.TestCase):
+    def test_rs_crc32_matches_cheat_table(self):
+        self.assertEqual(ci.rs_crc32(b"GAMEFLO!"), 0xAF6FA05C)
+        self.assertEqual(ci.rs_crc32(b"HALIFAX?"), 0x8FB7A6F2)
+
+    def test_naboo_key(self):
+        self.assertEqual(ci.rs_crc32(ci.NABOO_CODE), 0x050FE09C)
+
+    def test_decrypt_round_trip(self):
+        plain = bytes(range(256)) * 3
+        self.assertEqual(ci.decrypt_ns_hmt(encrypt_ns(plain, 0x12345678), 0x12345678), plain)
+
+    def test_naboo_hmt_converted(self):
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
+            write(src, "data/pl_crafts/koelsch_HMT", encrypt_ns(make_ns_hmt(), ci.rs_crc32(ci.NABOO_CODE)))
+            r = ci.convert_tree(src, dst)
+            self.assertEqual((r["hmt_textures"], r["skipped"]), (1, []))
+            png = os.path.join(dst, "data", "pl_crafts", "koelsch_HMT", "00_ns.png")
+            self.assertEqual(ci.read_png(png)[2], bytes([40, 50, 60, 255]))
+
+    def test_naboo_wrong_key_skipped(self):
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
+            write(src, "data/pl_crafts/koelsch_HMT", encrypt_ns(make_ns_hmt(), 0x1234))
+            r = ci.convert_tree(src, dst)
+            self.assertEqual(r["hmt_textures"], 0)
+            self.assertTrue(any("koelsch_HMT" in s for s in r["skipped"]))
+
+
 class ContainerTest(unittest.TestCase):
     def test_parse_hmt(self):
         imgs = ci.parse_hmt(make_hmt())
@@ -224,11 +267,11 @@ class ContainerTest(unittest.TestCase):
     def test_real_tree(self):
         with tempfile.TemporaryDirectory() as dst:
             r = ci.convert_tree(str(REPO / "assets" / "blob" / "files"), dst)
-            self.assertEqual(r["hmt_textures"], 1777)
+            self.assertEqual(r["hmt_textures"], 1789)
             self.assertEqual(r["full_images"], 251)
             self.assertEqual(r["layers"], 54)
             self.assertEqual(r["jfif"], 61)
-            self.assertTrue(any("koelsch_HMT" in s for s in r["skipped"]))
+            self.assertEqual(r["skipped"], [])
 
 
 if __name__ == "__main__":

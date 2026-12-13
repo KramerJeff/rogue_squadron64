@@ -143,5 +143,6 @@ image starts on a 4-byte boundary, and it stops 0x10 bytes before the file end (
 `python3 tools/convert_images.py` (after `make` has unpacked the blob) writes every HMT texture, full-header image
 file and JFIF file to `assets/png/`: `<asset path>/<index>_<name>.png`, `_layer.png` for an extra layer, and
 `<asset path>.jpg` for JFIF. `assets/png/report.txt` lists the counts and anything skipped. Partial-header images
-(fonts, medals), backdrops and the encrypted `koelsch_HMT` are not converted yet.
+(fonts, medals) and backdrops are not converted yet. The encrypted Naboo Starfighter textures (`koelsch_HMT`) are
+decrypted first (see [cheat_codes.md](/docs/cheat_codes/cheat_codes.md), "Naboo Starfighter").
 `python3 tools/test_convert_images.py` tests it.

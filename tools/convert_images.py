@@ -241,6 +241,60 @@ def parse_full_chain(data):
     return imgs
 
 
+NABOO_FILE = "koelsch_HMT"
+NABOO_CODE = b"!YNGWIE!"
+CRC_SEED = 0xFAC5FAC5
+
+
+def crc_table():
+    table = []
+    for i in range(256):
+        v = i
+        for _ in range(8):
+            v = (v >> 1) ^ 0xEDB88320 if v & 1 else v >> 1
+        table.append(v)
+    return table
+
+
+CRC_TABLE = crc_table()
+
+
+def rs_crc32(data):
+    crc = CRC_SEED
+    for b in data:
+        crc = CRC_TABLE[(crc ^ b) & 0xFF] ^ (crc >> 8)
+    return crc
+
+
+def decrypt_ns_hmt(data, key):
+    out = bytearray(len(data))
+    for i, c in enumerate(data):
+        out[i] = c ^ (key & 0xFF)
+        key = (((key << 24) | (key >> 8)) + c) & 0xFFFFFFFF
+    return bytes(out)
+
+
+def naboo_hmt_valid(data):
+    size = len(data)
+    if size < 8:
+        return False
+    off = struct.unpack(">I", data[4:8])[0]
+    if off > size - 2 or off & 3:
+        return False
+    count = struct.unpack(">H", data[off:off + 2])[0]
+    if count > 40:
+        return False
+    for i in range(count):
+        e = off + 4 + i * ENTRY.size
+        if off + i * ENTRY.size >= size or e + 40 > size:
+            return False
+        pixel, name = struct.unpack(">I", data[e:e + 4])[0], struct.unpack(">I", data[e + 36:e + 40])[0]
+        for v in (pixel, name):
+            if v == 0 or v & 3 or v > size:
+                return False
+    return True
+
+
 def write_bytes(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as f:
@@ -274,6 +328,11 @@ def convert_tree(src, dst):
             rel = os.path.relpath(path, src).replace(os.sep, "/")
             with open(path, "rb") as f:
                 data = f.read()
+            if fn == NABOO_FILE:
+                data = decrypt_ns_hmt(data, rs_crc32(NABOO_CODE))
+                if not naboo_hmt_valid(data):
+                    counts["skipped"].append(f"{rel}: does not decrypt with the Naboo Starfighter code")
+                    continue
             if fn.endswith("_HMT"):
                 try:
                     imgs = parse_hmt(data)
