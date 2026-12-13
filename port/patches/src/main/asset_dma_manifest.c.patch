@@ -17,6 +17,24 @@
      u32 offset; /* 0x04 (msg 0x1C) */
      u32 size;   /* 0x08 (msg 0x20) */
      u8 *dest;   /* 0x0C (msg 0x24) */
+@@ -394,7 +395,7 @@
+             req->dest += req->size - 1;
+             ev->slot = submitDmaSlot(tbl[sub->segment].data + sub->manifestEntry->data_offset + req->offset, ev->buf, 8);
+         } else {
+-            ev->odd = ((u8 *)req)[0xB] & 1;
++            ev->odd = req->size & 1;
+             if (req->size == 1) {
+                 ev->buf = rs_malloc(0x10, 9);
+                 ev->flags |= 0x8400;
+@@ -622,7 +623,7 @@
+     for (i = 0xF; i >= 0; i--) {
+         gAssetHandles[i].inUse = 0;
+     }
+-    if (((u8 *)gBootConfigPtr)[0x31] != 0) {
++    if (((gBootConfigPtr->memoryConfig.dlPoolSize >> 16) & 0xFF) != 0) {
+         gRsHeapRequestedSize = heapSize;
+         gRsHeapSize = heapSize;
+         if (heapSize != 0) {
 @@ -634,14 +635,20 @@
          gRsHeapBuffer = NULL;
      }

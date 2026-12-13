@@ -1,5 +1,14 @@
 --- a/src/main/display_list_builder.c
 +++ b/src/main/display_list_builder.c
+@@ -1043,7 +1043,7 @@
+ f32 getViModePeriod(void);
+ 
+ // The low word of the u64 osClockRate (big-endian: word 1).
+-#define OS_CLOCK_RATE_LO (((u32 *)&osClockRate)[1])
++#define OS_CLOCK_RATE_LO ((u32)osClockRate)
+ // The same conversion as a function: gcc 2.7.2 gives the symbol address in an inlined body an rtx of its own, so
+ // CSE does not keep osClockRate+4 in an s-register across the getViModePeriod calls, as in the target.
+ static inline f32 cyclesToSec(u32 c) {
 @@ -2726,8 +2726,7 @@
  };
  f32 sinf(f32);

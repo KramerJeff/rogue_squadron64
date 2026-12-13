@@ -26,3 +26,12 @@
      /* The goto into the first branch reproduces the target's block layout. */
      if (gSaveReformatRequested == 1) {
      reset:
+@@ -386,7 +391,7 @@
+     sndMasterVolume(music, 0, 1, 0);
+     sndMasterVolume(sfx, 0, 0, 1);
+     setSpeechVolume(speech);
+-    setMusyXMonoOutput(((u8 *)gs)[0x13] & 0x80);
++    setMusyXMonoOutput(gs->unlockAndSettingsFlags[1] & 0x80);
+ }
+ 
+ 

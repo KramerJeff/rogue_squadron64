@@ -22,6 +22,10 @@ pointers.
 | `src/main/asset_dma_manifest.c` | 160-240 | swap the data block headers, block header and manifest entries to host order after DMA; read the headers from cart addresses `0xB0144340`/`0xB0144380` directly | the ROM is big-endian; the placeholders for the two linker symbols are not ROM addresses |
 | `include/main/asset_dma_manifest.h` | 70 | `AssetRequest.loadState` is `uintptr_t[11]` | `struct asset_load` overlays it with pointers, which overran the `u32` area |
 | `src/main/asset_dma_manifest.c` | 314, 730-744 | `asset_req.handle` is `intptr_t`; `svc_reply` and `svc_request` follow the native `ServiceMessage` layout | both view a `ServiceMessage` at its 32-bit offsets |
+| `src/main/display_list_builder.c` | 1046 | `OS_CLOCK_RATE_LO` is the low word of `osClockRate` as a value | it read word 1 of the `u64`, the low word only on a big-endian host; natively it divided by 0 |
+| `src/main/asset_dma_manifest.c` | 397 | `odd` is bit 0 of `req->size` | it read byte `0xB`, the low byte of `size` only on the N64 layout |
+| `src/main/asset_dma_manifest.c` | 626 | the heap test reads byte 2 of `memoryConfig.dlPoolSize` as a value | it read byte `0x31` of `game_config`, which moves when pointers are 8 bytes and the host is little-endian |
+| `src/main/game_settings_save.c` | 394 | the mono flag is bit 7 of `unlockAndSettingsFlags[1]` | it read byte `0x13`, that word's low byte only on a big-endian host |
 | `src/main/overlay_loading.c` | 87 | `loadOverlay` skips `processOverlayDmaStruct` | overlay code and data are linked into the executable and their bss starts zeroed |
 | `src/main/main_game_loop.c`, `src/main/game_settings_save.c` | 75; 116, 127 | `rs64_milestone("main_loop")`, `("first_frame")`, `("save_loaded")` | boot progress for `--exit-at` and the `boot_headless` test |
 
