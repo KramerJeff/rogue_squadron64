@@ -192,6 +192,8 @@ The build unpacks the blob and packs it back:
   stream, or recompressed at the level recorded in `layout.json`. A changed asset is recompressed at level 9.
 - `make` runs extract once (when `assets/blob/layout.json` is missing) and pack whenever a file changes.
   `python3 tools/test_assets.py` tests both, including a byte-for-byte round trip of the real blob.
+- `tools/convert_images.py` turns the unpacked textures and images into PNG files under `assets/png/`
+  ([image_files.md](/docs/image_files/image_files.md), "Converting to PNG").
 
 ### Layout rules
 

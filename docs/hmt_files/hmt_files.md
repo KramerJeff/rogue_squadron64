@@ -66,8 +66,8 @@ I don't know what the `float`s or the `uint32_t`s are.
 
 ### Textures
 
-The start of the texture section is a single 32 bit word, `texture_count`.
-As the name suggests, its a count of textures in the file.
+The start of the texture section is a 16-bit `texture_count` followed by 2 bytes of padding (the count is not a
+32-bit word: reading it as one gives `count << 16`).
 
 After this come all the textures in sequence.
 The textures are nearly identical to [full header images](/docs/image_files/image_files.md).
@@ -80,29 +80,21 @@ struct texture_entry {
     uint32_t image_name_offset; // relative to the start of the file
     uint16_t image_pixel_width;
     uint16_t image_pixel_height;
-    uint8_t  always_1; // May not always be 1, but I personally have only seen 1
-    uint8_t  bit_depth;
-    union {
-        struct {
-            uint16_t flags      : 12;
-            uint16_t image_type :  4;
-        };
-        uint16_t flags_type;
-    };
+    uint8_t  levels; // mipmap level count, 1 in every shipped HMT
+    uint8_t  lod;    // size shift of the extra layer (see image_files.md, "Decoding")
+    uint16_t flags_type; // type in the low 4 bits, flags in the top bits
     uint32_t transparency_color;
 }; // size = 0x34
 ```
 
 An interesting technical note: in [image files](/docs/image_files/image_files.md), the `image_name` is usually after all the image data, while in HMT textures the `texture_name` usually before the image data.
 
-## Extracting Images
+## Converting to PNG
 
-I have made a utility that can extract the textures from HMT files called [extract_hmt.c](/docs/hmt_files/extract_hmt.c).
-Really its just [extract_full_header_img.c](/docs/image_files/extract_full_header_img.c) with some extra management of the `material_entry` stuff.
-
-!! IMPORTANT NOTE !! [extract_hmt.c](/docs/hmt_files/extract_hmt.c) is much, much messier than its image file compatriot.
-I spent a lot of time correcting [extract_full_header_img.c](/docs/image_files/extract_full_header_img.c) as I wrote its documentation, while [extract_hmt.c](/docs/hmt_files/extract_hmt.c) was left behind.
-So user beware, it may not work everywhere.
+`python3 tools/convert_images.py` converts the 1,777 textures in the 170 readable HMT files to PNG (see
+[image_files.md](/docs/image_files/image_files.md), "Converting to PNG"). `koelsch_HMT` in `pl_crafts` is the Naboo Starfighter's, and it is encrypted: the loader in `mesh_objects.c` runs
+`decrypt_ns_hmt` on it with `gGameSettings.nabooStarfighterCheatHash`, the hash of the cheat code. The converter skips it
+until the decryption is worked out.
 
 ## Game Code Stuff
 
