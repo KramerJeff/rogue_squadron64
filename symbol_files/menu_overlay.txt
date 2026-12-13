@@ -29,7 +29,6 @@ strMenuDELTA                    = 0x800A7604; // type:asciz segment:menu_overlay
 strMenuINTRO                    = 0x800A762C; // type:asciz segment:menu_overlay
 strMenuEXTRO                    = 0x800A7634; // type:asciz segment:menu_overlay
 strMenuSPECIAL                  = 0x800A763C; // type:asciz segment:menu_overlay
-creditsString                   = 0x800A7C00; // type:asciz size:0x1664 segment:menu_overlay
 
 ////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////// Functions ///////////////////////////////////

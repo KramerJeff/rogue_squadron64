@@ -11,7 +11,6 @@ strDbgFont         = 0x80000A48; // type:asciz
 strDbgFonttex      = 0x80000A54; // type:asciz
 strDbgFontmat      = 0x80000A60; // type:asciz size:0xC
 gDebugFontCharset    = 0x80038CF0; // type:char* size:0x4 was D_main_80038CF0
-strCableCam        = 0x8003A8C0; // type:asciz
 D_main_8003AD70    = 0x8003AD70; // type:asciz
 strPhTorp          = 0x8003AF60; // type:asciz
 strIonLaser        = 0x8003AF68; // type:asciz

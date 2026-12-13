@@ -553,7 +553,6 @@ SECTIONS
         build/src/main/dat_file_loading.o(.rodata);
         build/src/main/grid_cell_cache.o(.rodata);
         build/src/main/grid_cell_mesh.o(.rodata);
-        build/asm/data/main/3B4C0.rodata.o(.rodata);
         build/src/main/effect_objects.o(.rodata);
         build/src/main/resource_tracking.o(.rodata);
         build/src/main/animation_phase_pools.o(.rodata);
@@ -1037,7 +1036,6 @@ SECTIONS
         build/src/menu_overlay/intro_crawl.o(.rodata);
         build/src/menu_overlay/menu_voice_lines.o(.rodata);
         build/src/menu_overlay/medals_and_rank.o(.rodata);
-        build/asm/data/menu_overlay/10EDA0.rodata.o(.rodata);
         . = ALIGN(., 16);
         menu_overlay_RODATA_END = .;
         menu_overlay_RODATA_SIZE = ABSOLUTE(menu_overlay_RODATA_END - menu_overlay_RODATA_START);
