@@ -144,5 +144,62 @@ class ExtractTest(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(d, "out")))
 
 
+class PackTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        global pa
+        pa = load("pack_assets")
+
+    def test_round_trip_synthetic(self):
+        blob = make_blob(a_stream=odd_stream())
+        self.assertEqual(pa.build_blob(*ea.parse_blob(blob)), blob)
+
+    def test_round_trip_reproducible_stream(self):
+        blob = make_blob()
+        self.assertEqual(pa.build_blob(*ea.parse_blob(blob)), blob)
+
+    def test_edit_grows_file_and_shifts_rest(self):
+        layout, files, zz = ea.parse_blob(make_blob())
+        files["data/dir1/b_TXT"] = b"xyz" * 40
+        _, files2, _ = ea.parse_blob(pa.build_blob(layout, files, zz))
+        self.assertEqual(files2, files)
+
+    def test_edit_matches_hand_built_layout(self):
+        layout, files, zz = ea.parse_blob(make_blob())
+        files["data/dir1/b_TXT"] = b"xyz" * 40
+        self.assertEqual(pa.build_blob(layout, files, zz), make_blob(b_bytes=b"xyz" * 40))
+
+    def test_edited_saved_stream_is_recompressed(self):
+        layout, files, zz = ea.parse_blob(make_blob(a_stream=odd_stream()))
+        files["data/dir1/a_HOB"] = b"changed" * 30
+        _, files2, _ = ea.parse_blob(pa.build_blob(layout, files, zz))
+        self.assertEqual(files2["data/dir1/a_HOB"], b"changed" * 30)
+
+    def test_overflow_refused(self):
+        layout, files, zz = ea.parse_blob(make_blob())
+        files["data/c_CFG"] = bytes(0x1000)
+        with self.assertRaisesRegex(pa.PackError, "bytes over"):
+            pa.build_blob(layout, files, zz)
+
+    def test_tree_round_trip(self):
+        blob = make_blob(a_stream=odd_stream())
+        with tempfile.TemporaryDirectory() as d:
+            ea.write_tree(d, *ea.parse_blob(blob))
+            out = os.path.join(d, "blob.bin")
+            r = run_cli(["tools/pack_assets.py", d, out])
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(pathlib.Path(out).read_bytes(), blob)
+
+    def test_missing_file_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            ea.write_tree(d, *ea.parse_blob(make_blob()))
+            os.remove(os.path.join(d, "files", "data", "c_CFG"))
+            out = os.path.join(d, "blob.bin")
+            r = run_cli(["tools/pack_assets.py", d, out])
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("missing file: data/c_CFG", r.stderr)
+            self.assertFalse(os.path.exists(out))
+
+
 if __name__ == "__main__":
     unittest.main()
