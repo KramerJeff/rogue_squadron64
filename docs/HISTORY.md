@@ -1633,3 +1633,26 @@ commons their natural alignment.
   header.
 
 A tidy-up followed: `data_queue.py --check` now fails when `mips-linux-gnu-nm` or the built objects are missing, `gXWingCameraDefs` and `gCutsceneCameraItemName` got one shared declaration each, and the leftovers are listed in `code_audit/ISSUES.md`, "Left from the data and bss wave".
+
+## Asset extraction (2026-12-13)
+
+Branch `claude/asset-extraction`. The data blob (`0x144340` to the ROM's end) is no longer one splat `bin`:
+`tools/extract_assets.py` unpacks it on the first `make` into `assets/blob/` (804 decompressed files, `layout.json`,
+and in `zz/` the 131 original zlib streams Python's zlib does not reproduce), and `tools/pack_assets.py` packs it
+back on every build into `build/assets/the_data_blob.bin`. The hash matches, an edited file repacks with everything
+after it moved, and `tools/test_assets.py` (18 tests) includes a byte-for-byte round trip of the real blob. Design
+and plan: `docs/superpowers/specs/2026-12-13-asset-extraction-design.md`, `docs/superpowers/plans/2026-12-13-asset-extraction.md`.
+
+**Lessons.**
+
+- The layout follows rules, so nothing positional needs recording: assets in manifest order at 8-byte alignment
+  with zero padding, `compressed_size` = stream + 10, directory sizes derived from their descendants
+  (`data_blob.md`, "Layout rules"). The one exception, `data/sound`'s `decompressed_size` 3,240 above the rule, is
+  kept as a recorded difference so an edit does not lose it.
+- The 10 bytes past each stream overlap the next asset, and for the last asset of a block they reach into the
+  manifest: slicing a block at `block_size` breaks the last stream. Only the real-ROM round trip caught it.
+- 534 of 665 streams are Python zlib level 9 (zlib 1.3 in WSL). A different zlib (zlib-ng) would silently change
+  them, so `layout.json` keeps each stream's sha1 and the packer stops with "zlib output differs" instead of
+  building a ROM that does not match. Re-extracting under the new zlib saves those streams in `zz/`.
+- splat's re-split leaves `assets/blob/` alone, so edits survive it; `make` only extracts when `layout.json` is
+  missing.

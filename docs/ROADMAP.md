@@ -60,8 +60,13 @@ In rough order of value.
      sources, all 121 files (`HISTORY.md`, "libultra from source").
    - ~~The hand-written assembly blocks in `main`~~: documented 2026-12-12 in
      [`hand_written_asm`](hand_written_asm/hand_written_asm.md). They stay assembly.
-   - Asset extraction for the data blob, using the format notes in `docs/` (the section 5 investigators' parsers
-     for cutscene, HOB and DAT files, in `~/rs64_work/s5*/` in WSL, are a start).
+   - ~~Unpacking the data blob~~: done 2026-12-13 (`HISTORY.md`, "Asset extraction"). The build unpacks the blob into
+     `assets/blob/` (804 files) and packs it back; edited files repack. Left from its review: a missing `zz/` file
+     gives a traceback, `make` does not notice a deleted asset file, the docs do not give the ~36 KB of free space,
+     and no test has nested directories.
+   - Format converters for the unpacked files (images to PNG, HOB/HMT to glTF, sound to WAV, text), one format at
+     a time, using the format notes in `docs/` (the section 5 investigators' parsers for cutscene, HOB and DAT files,
+     in `~/rs64_work/s5*/` in WSL, are a start).
    - The zlib version question in the README.
 
 ## Naming and documentation plan
