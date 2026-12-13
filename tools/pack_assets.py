@@ -31,7 +31,13 @@ def stored_bytes(entry, data, zz):
     if unchanged and entry.get("zz"):
         return zz[entry["zz"]], unchanged
     if unchanged and entry.get("level") is not None:
-        return compress(data, entry["level"]), unchanged
+        stream = compress(data, entry["level"])
+        if "stream_sha1" not in entry:
+            raise PackError("layout.json predates stream checks; delete assets/blob and run make to extract again")
+        if hashlib.sha1(stream).hexdigest() != entry["stream_sha1"]:
+            raise PackError("zlib output differs from the ROM for " + entry["path"]
+                            + "; delete assets/blob and run make to extract again")
+        return stream, unchanged
     return compress(data, EDIT_LEVEL), unchanged
 
 
@@ -61,7 +67,7 @@ def build_block(seg, files, zz):
                 ds, cs = entry["decompressed_size"], entry["compressed_size"]
             else:
                 last = placed[kids[-1]]
-                ds = sum(a8(placed[j][2]) for j in kids)
+                ds = sum(a8(placed[j][2]) for j in kids) + entry.get("decompressed_extra", 0)
                 cs = a8(last[0] + last[1]) - first
             manifest += struct.pack(">IIIBBH16s", first, ds, cs, 0x80, 0, entry["count"] * 32, raw_name)
         elif entry["storage"] == "raw":

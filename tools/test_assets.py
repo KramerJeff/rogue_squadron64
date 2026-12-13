@@ -51,7 +51,7 @@ def level9(data):
     return c.compress(data) + c.flush()
 
 
-def block(flags, items):
+def block(flags, items, dir_extra=0):
     body = bytearray()
     placed = []
     pos = 8
@@ -73,7 +73,7 @@ def block(flags, items):
             kids = [j for j in range(i + 1, i + count) if items[j][0] != "dir"]
             first = placed[kids[0]][0]
             last_end = placed[kids[-1]][0] + placed[kids[-1]][1]
-            ds = sum(a8(items[j][3]) for j in kids)
+            ds = sum(a8(items[j][3]) for j in kids) + dir_extra
             man += struct.pack(">IIIBBH16s", first, ds, a8(last_end) - first, 0x80, 0, count * 32, name16(name))
         elif kind == "zlib":
             off, n = placed[i]
@@ -84,14 +84,14 @@ def block(flags, items):
     return struct.pack(">IHH", manifest_off, flags, len(man)) + bytes(body) + bytes(man)
 
 
-def make_blob(a_stream=None, b_bytes=b"xyz", dbg_zlib=False):
+def make_blob(a_stream=None, b_bytes=b"xyz", dbg_zlib=False, dir_extra=0):
     a_stream = a_stream if a_stream is not None else level9(HELLO)
     seg0 = block(0x8000, [
         ("dir", "dir1", 3, 0),
         ("zlib", "a_HOB", a_stream, len(HELLO)),
         ("raw", "b_TXT", b_bytes, len(b_bytes)),
         ("raw", "c_CFG", CFG_BYTES, len(CFG_BYTES)),
-    ])
+    ], dir_extra)
     if dbg_zlib:
         seg1 = block(0, [("zlib", "f", level9(DBG_BYTES), len(DBG_BYTES))])
     else:
@@ -182,6 +182,19 @@ class PackTest(unittest.TestCase):
         files["data/dir1/a_HOB"] = b"changed" * 30
         _, files2, _ = ea.parse_blob(pa.build_blob(layout, files, zz))
         self.assertEqual(files2["data/dir1/a_HOB"], b"changed" * 30)
+
+    def test_changed_zlib_output_refused(self):
+        layout, files, zz = ea.parse_blob(make_blob())
+        a = layout["segments"][0]["entries"][1]
+        self.assertNotEqual(pa.compress(HELLO, 1), level9(HELLO))
+        a["level"] = 1
+        with self.assertRaisesRegex(pa.PackError, "zlib output differs"):
+            pa.build_blob(layout, files, zz)
+
+    def test_directory_extra_size_kept_after_edit(self):
+        layout, files, zz = ea.parse_blob(make_blob(dir_extra=16))
+        files["data/dir1/b_TXT"] = b"xyz" * 40
+        self.assertEqual(pa.build_blob(layout, files, zz), make_blob(b_bytes=b"xyz" * 40, dir_extra=16))
 
     def test_overflow_refused(self):
         layout, files, zz = ea.parse_blob(make_blob())

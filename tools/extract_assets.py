@@ -48,6 +48,8 @@ def parse_file(block, base_path, entry):
     stream = bytes(block[off:off + true_len])
     level = find_level(stream, data)
     item.update({"storage": "zlib", "level": level, "zz": None if level is not None else path + ".zz"})
+    if level is not None:
+        item["stream_sha1"] = hashlib.sha1(stream).hexdigest()
     return item, data, (stream if level is None else None)
 
 
@@ -73,6 +75,18 @@ def walk(block, entries, start, count, base_path, out, files, zz):
         i += 1
 
 
+def a8(x):
+    return (x + 7) // 8 * 8
+
+
+def add_directory_extras(out, files):
+    for i, entry in enumerate(out):
+        if entry["kind"] != "dir":
+            continue
+        kids = [k for k in out[i + 1:i + entry["count"]] if k["kind"] == "file"]
+        entry["decompressed_extra"] = entry["decompressed_size"] - sum(a8(len(files[k["path"]])) for k in kids)
+
+
 def parse_blob(blob):
     blob = memoryview(blob)
     layout = {"version": 1, "blob_size": len(blob), "segments": []}
@@ -89,6 +103,7 @@ def parse_blob(blob):
         entries = [struct.unpack(">IIIBBH16s", manifest[i:i + 32]) for i in range(0, len(manifest), 32)]
         out = []
         walk(block, entries, 0, len(entries), safe_name(raw_name), out, files, zz)
+        add_directory_extras(out, files)
         layout["segments"].append({"name_raw": raw_name.hex(), "unk10": unk10, "unk14": unk14, "unk18": unk18,
                                    "block_flags": block_flags, "entries": out})
     return layout, files, zz
