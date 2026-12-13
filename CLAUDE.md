@@ -44,6 +44,10 @@ MSYS_NO_PATHCONV=1 wsl -d Ubuntu-24.04 bash -c "cd /mnt/c/Users/jeffk/projects/r
 4. splat rewrites two tracked files. Restore them straight after every split:
    `git checkout -- roguesquadron.ld undefined_syms_auto.txt`
 5. Build, check the hash, then create the reference objects that `check_func.py` compares against (next section).
+6. The first `make` unpacks the data blob into `assets/blob/` (`tools/extract_assets.py`: decompressed files,
+   `layout.json`, and the original zlib streams modern zlib cannot reproduce in `zz/`); every build packs it back
+   with `tools/pack_assets.py`. After changing either tool, run `python3 tools/test_assets.py` (it includes a
+   round trip of the real blob).
 
 ## Build and verify
 
