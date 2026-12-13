@@ -6,6 +6,7 @@ import sys
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 OUTPUT = REPO / "docs" / "port" / "undefined_symbols.md"
+OBJECT_LIST = "rs64_game_objects.txt"
 
 CLASSES = ["libultra", "hand_written_asm", "asm_rodata", "linker", "libc", "other"]
 LIBC = {"memcpy", "memset", "strlen", "strcpy", "sprintf", "bcopy", "bzero", "bcmp", "fabs", "fabsf"}
@@ -108,10 +109,14 @@ def nm_tool():
 
 
 def game_objects(build_dir):
-    objects = sorted((build_dir / "CMakeFiles" / "rs64_game.dir").rglob("*.o"))
-    if not objects:
-        raise SystemExit(f"no rs64_game objects under {build_dir}")
-    return objects
+    listing = build_dir / OBJECT_LIST
+    if not listing.exists():
+        raise SystemExit(f"no {OBJECT_LIST} in {build_dir}; configure with cmake first")
+    objects = [pathlib.Path(line) for line in read(listing).splitlines() if line.strip()]
+    missing = [str(o) for o in objects if not o.exists()]
+    if missing or not objects:
+        raise SystemExit("rs64_game objects missing; build first: " + ", ".join(missing[:3]))
+    return sorted(objects)
 
 
 def undefined_symbols(build_dir):

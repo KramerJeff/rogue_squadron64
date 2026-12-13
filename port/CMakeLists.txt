@@ -35,8 +35,11 @@ add_library(rs64_game OBJECT ${RS64_GAME_SOURCES})
 target_compile_options(rs64_game PRIVATE ${RS64_NATIVE_FLAGS})
 target_include_directories(rs64_game PRIVATE ${RS64_NATIVE_INCLUDES})
 
+file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
+    CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
+
 add_test(NAME native_object_count
-    COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_ROOT} -DOBJECT_DIR=${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/rs64_game.dir
+    COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_ROOT} -DOBJECT_LIST=${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     -P ${RS64_ROOT}/port/tests/check_object_count.cmake)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

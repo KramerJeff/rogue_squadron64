@@ -66,6 +66,23 @@ class RenderTest(unittest.TestCase):
         self.assertIn("- `brandNewSymbol`: no note yet", text)
 
 
+class GameObjectsTest(unittest.TestCase):
+    def test_reads_only_listed_objects(self):
+        with tempfile.TemporaryDirectory() as d:
+            build = pathlib.Path(d)
+            obj_dir = build / "CMakeFiles" / "rs64_game.dir"
+            obj_dir.mkdir(parents=True)
+            (obj_dir / "kept.c.o").write_bytes(b"")
+            (obj_dir / "stale.c.o").write_bytes(b"")
+            (build / us.OBJECT_LIST).write_text(str(obj_dir / "kept.c.o") + "\n", encoding="utf-8")
+            self.assertEqual(us.game_objects(build), [obj_dir / "kept.c.o"])
+
+    def test_missing_list_stops(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit):
+                us.game_objects(pathlib.Path(d))
+
+
 class TablesTest(unittest.TestCase):
     def test_real_tables(self):
         t = us.build_tables(us.REPO)
