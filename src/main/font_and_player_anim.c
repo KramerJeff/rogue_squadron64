@@ -1,9 +1,9 @@
 // Fonts and text: gFonts holds the 12 font descriptors (struct Font, include/font.h). loadFont loads a
 // font's glyph sheets and registers one texture per glyph ('A' and/or 'S' material sets); loadFontIcons loads the six
 // icon glyphs (char codes 1..6). layoutFontText lays a string out into one of a font's text slots (ui
-// elements), with the wrap / align settings of setTextLayout. On top of that: AnimPhaseState cross-fades
+// elements), with the wrap / align settings of setTextLayout. On top of that: TextCrossFade cross-fades
 // two slots (createTextCrossFade / crossFadeToText / updateTextCrossFade) and
-// AnimChannelFull is a typewriter text (createTypewriterText / ...Flagged / ...Looping).
+// TypewriterText types text out letter by letter (createTypewriterText / ...Flagged / ...Looping).
 #include "common.h"
 
 #include "PR/os.h"
@@ -76,76 +76,76 @@ struct xy_offset fontIconOffsets[6] = {
     { 0, 0 },
     { 0, 0 },
 };
-u8 D_main_8009EDA8[0x38] = {
+u8 gFontItalic35GlyphWidths[0x38] = {
     0x11, 0x11, 0x10, 0x11, 0x10, 0x0F, 0x10, 0x11, 0x0B, 0x0C, 0x11, 0x0E,
     0x15, 0x11, 0x11, 0x11, 0x10, 0x11, 0x10, 0x0D, 0x0F, 0x0E, 0x14, 0x10,
     0x0E, 0x0F, 0x0E, 0x11, 0x10, 0x0F, 0x10, 0x10, 0x0F, 0x10, 0x0F, 0x0C,
     0x0A, 0x10, 0x07, 0x12, 0x10, 0x0E, 0x11, 0x0A, 0x0E, 0x0F, 0x11, 0x16,
     0x16, 0x11, 0x11, 0x13, 0x13, 0x11, 0x00, 0x00,
 };
-struct Font D_main_8009EDE0 = {
+struct Font gFontItalic35 = {
     0x36, 22, 35, 33, -2, 4,
     "ABCDEFGHIJKLMNOPQRSTUVWXY0123456789;:_'/&\"Z,!?-<>{}\304\326\334",
     "italic35",
     0,
-    D_main_8009EDA8,
+    gFontItalic35GlyphWidths,
     0xFA, 1, 1, 1,
 };
-struct Font D_main_8009EEE4 = {
+struct Font gFontItalic35A = {
     0x36, 22, 35, 33, -2, 4,
     "ABCDEFGHIJKLMNOPQRSTUVWXY0123456789;:_'/&\"Z,!?-<>{}\304\326\334",
     "italic35",
     0,
-    D_main_8009EDA8,
+    gFontItalic35GlyphWidths,
     0xFA, 1, 1, 0,
 };
-u8 D_main_8009EFE8[0x38] = {
+u8 gFontNormal10GlyphWidths[0x38] = {
     0x09, 0x07, 0x06, 0x07, 0x06, 0x07, 0x07, 0x07, 0x05, 0x08, 0x08, 0x07,
     0x09, 0x08, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x08, 0x09, 0x09, 0x08,
     0x08, 0x06, 0x06, 0x06, 0x06, 0x07, 0x06, 0x07, 0x06, 0x06, 0x06, 0x06,
     0x03, 0x06, 0x06, 0x05, 0x03, 0x03, 0x09, 0x06, 0x07, 0x06, 0x06, 0x06,
     0x03, 0x03, 0x03, 0x03, 0x03, 0x08, 0x08, 0x08,
 };
-struct Font D_main_8009F020 = {
+struct Font gFontNormal10 = {
     0x38, 10, 14, 14, 1, 4,
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#&*()_-=+\\/,.;:'\304\326\334",
     "normal10",
     0,
-    D_main_8009EFE8,
+    gFontNormal10GlyphWidths,
     0xFA, 1, 1, 1,
 };
-struct Font D_main_8009F124 = {
+struct Font gFontNormal10Tight = {
     0x38, 10, 14, 14, 1, 1,
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#&*()_-=+\\/,.;:'\304\326\334",
     "normal10",
     0,
-    D_main_8009EFE8,
+    gFontNormal10GlyphWidths,
     0xFA, 1, 1, 1,
 };
-u8 D_main_8009F228[0x38] = {
+u8 gFontNormal11GlyphWidths[0x38] = {
     0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x03, 0x03, 0x06, 0x05,
     0x07, 0x05, 0x06, 0x06, 0x06, 0x05, 0x05, 0x05, 0x05, 0x05, 0x07, 0x05,
     0x05, 0x04, 0x05, 0x04, 0x05, 0x05, 0x05, 0x05, 0x05, 0x04, 0x05, 0x05,
     0x03, 0x05, 0x06, 0x04, 0x02, 0x04, 0x04, 0x07, 0x03, 0x05, 0x04, 0x04,
     0x03, 0x05, 0x02, 0x02, 0x06, 0x06, 0x06, 0x00,
 };
-struct Font D_main_8009F260 = {
+struct Font gFontNormal11 = {
     0x37, 8, 15, 15, 1, 2,
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#&\"'()_-?/\\,?.:\304\326\334",
     "normal11",
     0,
-    D_main_8009F228,
+    gFontNormal11GlyphWidths,
     0xFC, 1, 1, 1,
 };
-struct Font D_main_8009F364 = {
+struct Font gFontNormal11Tight = {
     0x37, 8, 15, 15, 1, 1,
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#&\"'()_-?/\\,?.:\304\326\334",
     "normal11",
     0,
-    D_main_8009F228,
+    gFontNormal11GlyphWidths,
     0xFC, 1, 1, 1,
 };
-u8 D_main_8009F468[0x68] = {
+u8 gFontStarwars50GlyphWidths[0x68] = {
     0x1A, 0x1B, 0x1A, 0x1B, 0x18, 0x17, 0x1A, 0x1A, 0x0D, 0x10, 0x1C, 0x17,
     0x21, 0x1A, 0x1B, 0x1B, 0x1B, 0x1B, 0x19, 0x18, 0x19, 0x19, 0x24, 0x19,
     0x18, 0x16, 0x17, 0x18, 0x17, 0x18, 0x17, 0x11, 0x18, 0x17, 0x0C, 0x0C,
@@ -156,75 +156,75 @@ u8 D_main_8009F468[0x68] = {
     0x1A, 0x1A, 0x1A, 0x14, 0x14, 0x14, 0x14, 0x1A, 0x1A, 0x1A, 0x1A, 0x1A,
     0x1A, 0x14, 0x1A, 0x1A, 0x18, 0x00, 0x00, 0x00,
 };
-struct Font D_main_8009F4D0 = {
+struct Font gFontStarwars50 = {
     0x65, 64, 64, 64, 1, 2,
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!?,.:;'/\\-_()\304\326\334\344\366\374\337\342\340\341\350\351\354\355\356\357\353\352\363\364\372\373\241\277\307\347",
     "starwars50",
     0,
-    D_main_8009F468,
+    gFontStarwars50GlyphWidths,
     0xEC, 1, 1, 0,
 };
-u8 D_main_8009F5D4[0x34] = {
+u8 gFontSubtitle8GlyphWidths[0x34] = {
     0x05, 0x05, 0x05, 0x05, 0x04, 0x04, 0x05, 0x05, 0x02, 0x04, 0x05, 0x04,
     0x06, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x04, 0x05, 0x05, 0x06, 0x05,
     0x05, 0x04, 0x05, 0x03, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05,
     0x02, 0x04, 0x05, 0x03, 0x05, 0x03, 0x06, 0x06, 0x05, 0x05, 0x05, 0x05,
     0x04, 0x02, 0x05, 0x00,
 };
-struct Font D_main_8009F608 = {
+struct Font gFontSubtitle8 = {
     0x33, 6, 12, 10, 1, -2,
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,\"'#$\304\326\334\321\277\241-",
     "subtitle8",
     0,
-    D_main_8009F5D4,
+    gFontSubtitle8GlyphWidths,
     0xFE, 1, 0, 1,
 };
-u8 D_main_8009F70C[0x34] = {
+u8 gFontSubtitle12GlyphWidths[0x34] = {
     0x0A, 0x0A, 0x0A, 0x0A, 0x08, 0x08, 0x0A, 0x0A, 0x04, 0x08, 0x0A, 0x08,
     0x0C, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x08, 0x0A, 0x0A, 0x0C, 0x0A,
     0x0A, 0x08, 0x0A, 0x06, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A,
     0x04, 0x08, 0x0A, 0x06, 0x0A, 0x06, 0x0C, 0x0C, 0x0A, 0x0A, 0x0A, 0x0A,
     0x08, 0x04, 0x0A, 0x00,
 };
-struct Font D_main_8009F740 = {
+struct Font gFontSubtitle12 = {
     0x33, 12, 12, 10, 1, -2,
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,\"'#$\304\326\334\321\277\241-",
     "subtitle12",
     0,
-    D_main_8009F70C,
+    gFontSubtitle12GlyphWidths,
     0xFE, 1, 0, 1,
 };
-u8 D_main_8009F844[0x34] = {
+u8 gFontSubtitle20GlyphWidths[0x34] = {
     0x08, 0x07, 0x07, 0x07, 0x06, 0x06, 0x07, 0x07, 0x03, 0x07, 0x07, 0x06,
     0x0A, 0x08, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x08, 0x0A, 0x08,
     0x09, 0x07, 0x05, 0x07, 0x07, 0x07, 0x08, 0x07, 0x07, 0x06, 0x07, 0x07,
     0x03, 0x03, 0x03, 0x03, 0x07, 0x03, 0x04, 0x04, 0x0A, 0x0A, 0x08, 0x07,
     0x07, 0x08, 0x07, 0x03,
 };
-struct Font D_main_8009F878 = {
+struct Font gFontSubtitle20 = {
     0x34, 10, 20, 15, 2, -3,
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:;.,?!-'#$\304\326\334\321\277\241",
     "subtitle20",
     0,
-    D_main_8009F844,
+    gFontSubtitle20GlyphWidths,
     0xFA, 1, 0, 1,
 };
-u8 D_main_8009F97C[0x34] = {
+u8 gFontHatten13GlyphWidths[0x34] = {
     0x07, 0x06, 0x06, 0x06, 0x05, 0x05, 0x06, 0x06, 0x03, 0x06, 0x07, 0x05,
     0x09, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x05, 0x06, 0x06, 0x09, 0x07,
     0x06, 0x06, 0x06, 0x04, 0x06, 0x06, 0x07, 0x06, 0x06, 0x06, 0x06, 0x06,
     0x02, 0x02, 0x02, 0x03, 0x05, 0x03, 0x03, 0x03, 0x07, 0x04, 0x04, 0x05,
     0x05, 0x07, 0x07, 0x07,
 };
-struct Font D_main_8009F9B0 = {
+struct Font gFontHatten13 = {
     0x34, 10, 20, 15, 2, -3,
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:;.,?!-'&()/%\304\326\334",
     "hatten13",
     0,
-    D_main_8009F97C,
+    gFontHatten13GlyphWidths,
     0xFA, 1, 1, 0,
 };
-u8 D_main_8009FAB4[0x58] = {
+u8 gFontCreditsGlyphWidths[0x58] = {
     0x17, 0x16, 0x15, 0x17, 0x13, 0x13, 0x16, 0x15, 0x09, 0x0B, 0x17, 0x12,
     0x1C, 0x15, 0x17, 0x15, 0x17, 0x16, 0x15, 0x14, 0x15, 0x17, 0x1E, 0x17,
     0x17, 0x14, 0x10, 0x12, 0x10, 0x11, 0x12, 0x0B, 0x12, 0x11, 0x08, 0x08,
@@ -234,27 +234,27 @@ u8 D_main_8009FAB4[0x58] = {
     0x08, 0x1A, 0x09, 0x18, 0x18, 0x1C, 0x17, 0x17, 0x17, 0x10, 0x11, 0x11,
     0x12, 0x00, 0x00, 0x00,
 };
-struct Font D_main_8009FB0C = {
+struct Font gFontCredits = {
     0x55, 30, 38, 27, 0, -5,
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789,./*'\":;@()&-$%^\304\326\334\344\366\374\351",
     "credits",
     0,
-    D_main_8009FAB4,
+    gFontCreditsGlyphWidths,
     0xEC, 1, 1, 0,
 };
 struct Font *gFonts[12] = {
-    &D_main_8009EDE0,
-    &D_main_8009F020,
-    &D_main_8009F260,
-    &D_main_8009F4D0,
-    &D_main_8009F608,
-    &D_main_8009EEE4,
-    &D_main_8009F124,
-    &D_main_8009F364,
-    &D_main_8009F9B0,
-    &D_main_8009FB0C,
-    &D_main_8009F740,
-    &D_main_8009F878,
+    &gFontItalic35,
+    &gFontNormal10,
+    &gFontNormal11,
+    &gFontStarwars50,
+    &gFontSubtitle8,
+    &gFontItalic35A,
+    &gFontNormal10Tight,
+    &gFontNormal11Tight,
+    &gFontHatten13,
+    &gFontCredits,
+    &gFontSubtitle12,
+    &gFontSubtitle20,
 };
 
 INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", gFontGlyphMaterialTemplate);
@@ -690,7 +690,7 @@ static inline struct ui_element_mk2 *setPlayerSlotAnimationFlagInline(u16 fontId
 
 /* 0x18-byte cross-fade between two text slots of one font (createTextCrossFade): the new text goes into
    slot + shownOffset, the previous one into the other slot, and fadeLevel moves from one to the other. */
-struct AnimPhaseState {
+struct TextCrossFade {
     u8 shownOffset;                    /* 0x00 0 or 1: which of the two slots holds the current text */
     s8 fadeDir;                        /* 0x01 +1 / -1 while fading, 0 when done */
     u8 pad2[2];
@@ -708,7 +708,7 @@ struct AnimPhaseState {
 /* 0x458-byte typewriter text (createTypewriterText): reveals a text slot glyph by glyph, draws the last
    trailGlyphs glyphs again scaled (elem, at trailOffsets) and a cursor cell after the last one; in scrolling mode
    it removes the first line every 0.05 s. */
-struct AnimChannelFull {
+struct TypewriterText {
     struct ui_element elem;            /* 0x000 the scaled trailing glyphs */
     f32 revealTimer;                   /* 0x030 seconds since the reveal (or the last scroll step) began */
     f32 trailTimer;                    /* 0x034 after the full reveal: drops one trailing glyph every 1/30 s */
@@ -733,14 +733,14 @@ struct AnimChannelFull {
 };
 
 
-struct AnimPhaseState *createTextCrossFade(u16 fontId, char *text, u16 fadeSpeed, u16 slot, s16 x, s16 y) {
+struct TextCrossFade *createTextCrossFade(u16 fontId, char *text, u16 fadeSpeed, u16 slot, s16 x, s16 y) {
     struct Font *font;
-    struct AnimPhaseState *fade;
+    struct TextCrossFade *fade;
 
     font = gFonts[fontId];
     setPlayerSlotAnimationFlagInline(fontId, text, slot, x, y);
     setPlayerSlotAnimationFlagInline(fontId, text, slot + 1, x, y);
-    fade = rs_malloc(sizeof(struct AnimPhaseState), 0);
+    fade = rs_malloc(sizeof(struct TextCrossFade), 0);
     fade->shownOffset = 0;
     fade->fadeDir = 0;
     fade->fadeLevel = 0;
@@ -755,7 +755,7 @@ struct AnimPhaseState *createTextCrossFade(u16 fontId, char *text, u16 fadeSpeed
     return fade;
 }
 
-u8 crossFadeToText(struct AnimPhaseState *fade, char *text) {
+u8 crossFadeToText(struct TextCrossFade *fade, char *text) {
     fade->shownOffset = 1 - fade->shownOffset;
     setPlayerSlotAnimationFlagInline(fade->fontId, text, fade->shownOffset + fade->slot, fade->x, fade->y);
     setPlayerSlotAnimationFlagInline(fade->fontId, fade->text, fade->slot - (fade->shownOffset - 1), fade->x, fade->y);
@@ -768,7 +768,7 @@ u8 crossFadeToText(struct AnimPhaseState *fade, char *text) {
 }
 
 
-void updateTextCrossFade(struct AnimPhaseState *fade, f32 alphaScale, f32 dt) {
+void updateTextCrossFade(struct TextCrossFade *fade, f32 alphaScale, f32 dt) {
     if (fade->fadeDir != 0) {
         fade->fadeLevel += (f32)(fade->fadeDir * fade->fadeSpeed) * dt * 30.0f;
         if (fade->fadeLevel < 0.0f || 255.0f < fade->fadeLevel) {
@@ -789,13 +789,13 @@ extern char strEmptyText[]; /* "" */
 
 INCLUDE_RODATA("asm/nonmatchings/main/font_and_player_anim", strEmptyText);
 
-struct AnimChannelFull *createTypewriterText(u16 fontId, s8 glyphsPerSecond, u16 slot, s16 x, s16 y, u8 alpha, f32 scale) {
+struct TypewriterText *createTypewriterText(u16 fontId, s8 glyphsPerSecond, u16 slot, s16 x, s16 y, u8 alpha, f32 scale) {
     struct Font *font;
-    struct AnimChannelFull *tw;
+    struct TypewriterText *tw;
 
     font = gFonts[fontId];
-    tw = rs_malloc(sizeof(struct AnimChannelFull), 0);
-    rs_memset(tw, 0, sizeof(struct AnimChannelFull));
+    tw = rs_malloc(sizeof(struct TypewriterText), 0);
+    rs_memset(tw, 0, sizeof(struct TypewriterText));
     tw->fontId = fontId;
     tw->slot = slot;
     tw->x = x;
@@ -824,7 +824,7 @@ struct AnimChannelFull *createTypewriterText(u16 fontId, s8 glyphsPerSecond, u16
     return tw;
 }
 
-void startTypewriterText(struct AnimChannelFull *tw, char *text, s8 trailGlyphs) {
+void startTypewriterText(struct TypewriterText *tw, char *text, s8 trailGlyphs) {
     struct ui_element_mk2 *elem;
 
     if (tw->scrolling == 0) {
@@ -851,7 +851,7 @@ static inline u8 clampColor255(u8 c, f32 s) {
     return v;
 }
 
-u8 updateTypewriterText(struct AnimChannelFull *tw, f32 dt) {
+u8 updateTypewriterText(struct TypewriterText *tw, f32 dt) {
     struct ui_element_mk2 *cursor;
     struct ui_element_mk2 *src;
     struct ui_element *e;
@@ -1169,7 +1169,7 @@ u8 isTextCrossFadeActive(s8 *fade) {
     return fade[1] != 0;
 }
 
-/* The AnimPhaseState fields these two read (the cross-fade's current and previous text slots). */
+/* The TextCrossFade fields these two read (the cross-fade's current and previous text slots). */
 struct UnkAnimChannelRef {
     u8 shownOffset;
     u8 pad1[7];
@@ -1192,7 +1192,7 @@ s32 identityReturnArg(s32 value) {
     return value;
 }
 
-/* AnimChannelFull seen as far as its cursor element. */
+/* TypewriterText seen as far as its cursor element. */
 struct UnkAnimChannelCount {
     u8 pad000[0x44C];
     s32 cursor;
@@ -1202,7 +1202,7 @@ s32 getTypewriterCursor(struct UnkAnimChannelCount *tw) {
     return tw->cursor;
 }
 
-/* AnimChannelFull seen as far as its state bytes (revealTimer is the f32 at 0x30, stored as a zero word). */
+/* TypewriterText seen as far as its state bytes (revealTimer is the f32 at 0x30, stored as a zero word). */
 struct UnkInitOnceStruct {
     u8 pad000[0x30];
     s32 revealTimer;

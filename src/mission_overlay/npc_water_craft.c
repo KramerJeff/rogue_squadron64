@@ -44,26 +44,26 @@ struct CraftTmpl {
     f32 pos[3];                         /* 0x10 */
     f32 rot[3];                         /* 0x1C */
     f32 scale[3];                       /* 0x28 */
-    u16 unk34[0x1C];                    /* 0x34 */
+    u16 triggerZones[0x1C];             /* 0x34: to checkDatTriggerZoneCrossings */
     s32 health;                           /* 0x6C */
     struct ObjectiveCallArgs objective;  /* 0x70 */
     s32 despawnWhenFar;                          /* 0x88: destroy when out of range */
     s32 nameOffset;                     /* 0x8C */
-    f32 unk90;                          /* 0x90 */
-    f32 unk94;                          /* 0x94 */
-    f32 unk98;                          /* 0x98 */
-    f32 unk9C;                          /* 0x9C */
-    f32 unkA0;                          /* 0xA0 */
+    f32 pathSpeed;                      /* 0x90: initActorAsType1 speed */
+    f32 pathOffsetDist;                 /* 0x94 */
+    f32 pathOffsetAngle;                /* 0x98 */
+    f32 pathStartTime;                  /* 0x9C */
+    f32 pathHeightOffset;               /* 0xA0: setType1ActorHeightOffset */
     f32 bobAmplitude;                          /* 0xA4 */
     s32 detailLevel;                          /* 0xA8 */
     s32 wantsFourthSlot;                          /* 0xAC: take a slot3 */
-    s32 unkB0;                          /* 0xB0 */
-    s32 unkB4;                          /* 0xB4 */
+    s32 targetMode;                     /* 0xB0: to updateActorTargetSelection */
+    s32 targetAltMode;                  /* 0xB4 */
     u8 padB8[0xCC - 0xB8];              /* 0xB8: per-difficulty arrays */
-    f32 unkCC;
-    f32 unkD0;
-    f32 unkD4;
-    f32 unkD8;
+    f32 gunBurstDuration;               /* 0xCC: to initActorGun */
+    f32 gunBurstPause;
+    f32 gunShotsPerBurst;
+    f32 gunJitter;
 };
 
 struct CraftRow {
@@ -118,12 +118,12 @@ struct CraftActor {
     u8 state;                   /* 0x9A: 0 start, 1 alive, 2 destroyed */
     u8 unk9B;
     f32 turnSpeed; /* 0x9C: turret turn speed */
-    f32 unkA0;
+    f32 pathSpeed;                 /* 0xA0: tmpl->pathSpeed */
     f32 recoilTimer[2];  /* 0xA4: 0 when a gun fires, back up to 1 */
     f32 recoilOffset[2]; /* 0xAC */
     u8 audio[0x44];             /* 0xB4 */
     u8 audioOn;                   /* 0xF8 */
-    u8 unkF9;                   /* 0xF9 */
+    u8 engineVolume;            /* 0xF9: sndUpdateEmitter volume of audio */
     f32 trailTimer;                  /* 0xFC: wake trail spawn timer */
     struct GlowNode dat;         /* 0x100 */
 }; // size = 0x138
@@ -154,15 +154,15 @@ struct CraftAnchorDef {
     f32 recoilDistance[2];
 };
 
-struct CraftPathDef {
-    f32 unk00;
-    f32 unk04;
-    f32 unk08;
-    f32 unk0C;
-    f32 unk10;
-    f32 unk14;
+struct CraftShadowDef {
+    f32 fadeHeight;
+    f32 lightShift;
+    f32 halfLength;
+    f32 halfWidth;
+    f32 forwardOffset;
+    f32 alphaScale;
     u16 unk18;
-    u16 unk1A;
+    u16 shadowType;
 };
 
 typedef struct {
@@ -171,7 +171,7 @@ typedef struct {
 
 f32 gWaterCraftLodDistances[3] = { 8.0f, 8.0f, 16.0f };
 SplVec3 gWaterCraftForwardAxis = { { 0.0f, 0.0f, 1.0f } };
-struct CraftPathDef gWaterCraftShadowParams[2] = { { 0.0f }, { 0.0f } };
+struct CraftShadowDef gWaterCraftShadowParams[2] = { { 0.0f }, { 0.0f } };
 struct CraftCueDef gWaterCraftGunShotParams[2] = {
     { { { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f } }, { 10.0f, 10.0f } },
     { { { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f } }, { 10.0f, 10.0f } },
@@ -221,7 +221,7 @@ void initWaterCraftObject(struct CraftOwner *owner) {
         actor->recoilOffset[j] = 0;
     }
     actor->unk9B = 0;
-    actor->unkA0 = actor->tmpl->unk90;
+    actor->pathSpeed = actor->tmpl->pathSpeed;
     setNpcHealth(actor->obj, &actor->tmpl->health, actor->tmpl);
     setObjectDetailLevel(actor->obj, actor->tmpl->detailLevel);
     difficulty = gMissionDifficulty;
@@ -230,15 +230,15 @@ void initWaterCraftObject(struct CraftOwner *owner) {
                           (difficulty + (f32 *)actor->tmpl)[0xC4 / 4], ((f32 *)(difficulty + (s32 *)actor->tmpl))[0xC8 / 4]);
     switch (actor->kind) {
     case 0:
-        initActorGun(actor->obj, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+        initActorGun(actor->obj, tmpl->gunBurstDuration, tmpl->gunBurstPause, tmpl->gunShotsPerBurst, tmpl->gunJitter,
                                 fireAssaultBoatTwinGun, 0, gWaterCraftGunShotParams[actor->kind].range[0],
                                 15.0f, 0);
-        initActorGun(actor->obj, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+        initActorGun(actor->obj, tmpl->gunBurstDuration, tmpl->gunBurstPause, tmpl->gunShotsPerBurst, tmpl->gunJitter,
                                 fireAssaultBoatSingleGun, 1, gWaterCraftGunShotParams[actor->kind].range[1],
                                 15.0f, 0);
         break;
     case 1:
-        initActorGun(actor->obj, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+        initActorGun(actor->obj, tmpl->gunBurstDuration, tmpl->gunBurstPause, tmpl->gunShotsPerBurst, tmpl->gunJitter,
                                 fireWaveskimmerGuns, 0, gWaterCraftGunShotParams[actor->kind].range[0],
                                 15.0f, 0);
         break;
@@ -714,8 +714,8 @@ struct CraftDrawMsg {
 /* Message 5 (hit). */
 struct CraftHitMsg {
     u16 projectileSlot;           /* 0x00 */
-    u16 unk02;
-    u16 unk04;
+    u16 shooter;                  /* 0x02 */
+    u16 hitKind;                  /* 0x04 */
     u16 damage;                   /* 0x06 */
 };
 
@@ -724,23 +724,23 @@ struct CraftSetMsg {
     union {
         s32 asInt;
         f32 asFloat;
-    } unk00;                      /* 0x00 */
+    } value;                       /* 0x00: waitTime (sub-kind 1) or detail level (8) */
     union {
         s32 asInt;
         f32 asFloat;
-    } unk04;                      /* 0x04 */
+    } arg1;                        /* 0x04: waitCountMin (1) or ramp speed (2) */
     union {
         struct {
-            u8 unk08;
-            u8 unk09;
-            u8 unk0A;
+            u8 waitCountIdx;
+            u8 waitBooleanIdx;
+            u8 waitBooleanValue;
         } b;
         f32 asFloat;
-    } unk08;                      /* 0x08 */
-    f32 unk0C;                    /* 0x0C */
-    u8 unk10;                     /* 0x10 */
+    } arg2;                        /* 0x08: setType1ActorParams bytes (1) or ramp min speed (2) */
+    f32 rampTime;                    /* 0x0C */
+    u8 rampRelative;                     /* 0x10 */
     u8 pad11[7];
-    u8 unk18;                     /* 0x18 */
+    u8 subKind;                   /* 0x18 */
 };
 
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
@@ -862,31 +862,31 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
         /* Integer add: a char * add puts the operands of the addu the other way round. */
         name = (char *)(tmpl->nameOffset + (s32)tmpl);
         if (*name != '-') {
-            initActorAsType1(ctx->obj, getLevelDatItemByName(name), ctx->unkA0, ctx->tmpl->unk9C, ctx->tmpl->unk94,
-                             ctx->tmpl->unk98, 0.0f);
+            initActorAsType1(ctx->obj, getLevelDatItemByName(name), ctx->pathSpeed, ctx->tmpl->pathStartTime, ctx->tmpl->pathOffsetDist,
+                             ctx->tmpl->pathOffsetAngle, 0.0f);
             updateActorFlags(ctx->obj, 0x14, 0);
-            setType1ActorHeightOffset(ctx->obj, ctx->tmpl->unkA0);
+            setType1ActorHeightOffset(ctx->obj, ctx->tmpl->pathHeightOffset);
             switch (ctx->kind) {
             case 0:
                 ctx->audioOn = 1;
-                ctx->unkF9 = 0x78;
+                ctx->engineVolume = 0x78;
                 sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1, 0x78, 0);
                 break;
             case 1:
                 ctx->audioOn = 1;
-                ctx->unkF9 = 0x78;
+                ctx->engineVolume = 0x78;
                 sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 8.0f, 0.6f, 0xF, 0x4C, 1, 0x78, 0);
                 break;
             }
         }
-        if (gWaterCraftShadowParams[ctx->kind].unk00 != 0.0f) {
-            ctx->shadow = allocateCraftShadow(gWaterCraftShadowParams[ctx->kind].unk0C * ctx->scale,
-                                                        gWaterCraftShadowParams[ctx->kind].unk08 * ctx->scale,
-                                                        gWaterCraftShadowParams[ctx->kind].unk1A);
-            ctx->shadow->fadeHeight = gWaterCraftShadowParams[ctx->kind].unk00;
-            ctx->shadow->forwardOffset = gWaterCraftShadowParams[ctx->kind].unk10 * ctx->scale;
-            ctx->shadow->lightShift = gWaterCraftShadowParams[ctx->kind].unk04;
-            ctx->shadow->alphaScale = gWaterCraftShadowParams[ctx->kind].unk14;
+        if (gWaterCraftShadowParams[ctx->kind].fadeHeight != 0.0f) {
+            ctx->shadow = allocateCraftShadow(gWaterCraftShadowParams[ctx->kind].halfWidth * ctx->scale,
+                                                        gWaterCraftShadowParams[ctx->kind].halfLength * ctx->scale,
+                                                        gWaterCraftShadowParams[ctx->kind].shadowType);
+            ctx->shadow->fadeHeight = gWaterCraftShadowParams[ctx->kind].fadeHeight;
+            ctx->shadow->forwardOffset = gWaterCraftShadowParams[ctx->kind].forwardOffset * ctx->scale;
+            ctx->shadow->lightShift = gWaterCraftShadowParams[ctx->kind].lightShift;
+            ctx->shadow->alphaScale = gWaterCraftShadowParams[ctx->kind].alphaScale;
         } else {
             ctx->shadow = NULL;
         }
@@ -926,13 +926,13 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
         case 0:
             ctx->state = 1;
         case 1:
-            checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->unk34);
+            checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->triggerZones);
             dispatchEffectByActorType(ctx->obj, dt);
             waterCraftBob(ctx, dt);
             poseWaterCraftTurrets(ctx, dt);
             switch (ctx->kind) {
             case 0:
-                updateActorTargetSelection(ctx->obj, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
+                updateActorTargetSelection(ctx->obj, ctx->tmpl->targetMode, ctx->tmpl->targetAltMode, dt);
                 aimWaterCraftTurrets(ctx, dt);
                 fireWaterCraftTurretsWhenAimed(ctx, dt);
                 ctx->trailTimer -= dt;
@@ -950,7 +950,7 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
                 }
                 break;
             case 1:
-                updateActorTargetSelection(ctx->obj, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
+                updateActorTargetSelection(ctx->obj, ctx->tmpl->targetMode, ctx->tmpl->targetAltMode, dt);
                 aimWaterCraftTurrets(ctx, dt);
                 fireWaterCraftTurretsWhenAimed(ctx, dt);
                 ctx->trailTimer -= dt;
@@ -1001,7 +1001,7 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
             struct CraftDrawMsg *draw = data;
 
             if (ctx->audioOn != 0) {
-                sndUpdateEmitter((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], ctx->unkF9);
+                sndUpdateEmitter((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], ctx->engineVolume);
             }
             mesh = ctx->mesh; /* see message 1 */
             if (submitMeshInstanceIfVisible(*(struct UnkRenderCtx **)data, mesh, ctx->frame.m[0], ctx->radius) != 0 &&
@@ -1018,7 +1018,7 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
             struct CraftHitMsg *hit = data;
 
             if (getNpcCurrentHealth(ctx->obj) > 0) {
-                extrapolateNpcPositionForCurrentMode(data);
+                spawnNpcHitImpactEffects(data);
                 switch (ctx->kind) {
                 case 0:
                     sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
@@ -1059,13 +1059,13 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
         {
             struct CraftSetMsg *set = data;
 
-            switch (set->unk18) {
+            switch (set->subKind) {
             case 1:
-                setType1ActorParams(ctx->obj, set->unk00.asFloat, set->unk08.b.unk09, set->unk08.b.unk0A,
-                                    set->unk08.b.unk08, set->unk04.asInt);
+                setType1ActorParams(ctx->obj, set->value.asFloat, set->arg2.b.waitBooleanIdx, set->arg2.b.waitBooleanValue,
+                                    set->arg2.b.waitCountIdx, set->arg1.asInt);
                 return 1;
             case 5:
-                updateType1AnimRamp(ctx->obj, set->unk04.asFloat, set->unk08.asFloat, set->unk0C, set->unk10);
+                updateType1AnimRamp(ctx->obj, set->arg1.asFloat, set->arg2.asFloat, set->rampTime, set->rampRelative);
                 return 1;
             case 2: /* no-op cases: five labels make gcc emit the target's jump table */
             case 3:
@@ -1073,16 +1073,16 @@ s32 npcWaterCraftUpdate(struct NpcContext *self, u16 msg, void *data) {
             case 8:
                 if (getNpcCurrentHealth(ctx->obj) > 0) {
                     unregisterAndFreeNpcSlot(ctx->slot1, self);
-                    ctx->slot1 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    ctx->slot1 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0x17 : 0x16], self);
                     unregisterAndFreeNpcSlot(ctx->slot2, self);
-                    ctx->slot2 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
+                    ctx->slot2 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 7 : 9], self);
                     if (ctx->slot3 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot3, self);
                         if (ctx->tmpl->wantsFourthSlot != 0) {
-                            ctx->slot3 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                            ctx->slot3 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
-                    setObjectDetailLevel(ctx->obj, set->unk00.asInt);
+                    setObjectDetailLevel(ctx->obj, set->value.asInt);
                 }
                 return 1;
             }

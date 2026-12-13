@@ -412,7 +412,7 @@ clearPendingChildNpc = 0x800F2A24; // segment:mission_overlay
 // Thin wrapper: reads obj->+0x130 (the obj's primary npc-index halfword) and
 // looks it up via findActiveNpcInSlotChain. Returns the NPC type id or 0xFFFF.
 // 10 callers: (object_ptr) — convenience accessor returning findActiveNpcInSlotChain(obj+0x130, NULL)
-getObjectNpcTypeId = 0x800F2A00; // segment:mission_overlay
+getActorTargetSlot = 0x800F2A00; // segment:mission_overlay was getObjectNpcTypeId
 
 // Computes effective object detail level (range 0-3). Used to gate which LOD
 // mesh / draw-detail path to take. If the npc has a linked object (npc_ctx+0x10
@@ -898,7 +898,7 @@ spawnPlayerAtStCannonFire                    = 0x800D1248; // segment:mission_ov
 advancePlayerAtStLocomotion                  = 0x800D1578; // segment:mission_overlay
 updatePlayerAtStBehavior                     = 0x800D1730; // segment:mission_overlay
 func_mission_overlay_800DFB84                = 0x800DFB84; // segment:mission_overlay
-tickAtPtCannonFireEffect             = 0x800E9D74; // segment:mission_overlay was spawnObjectImpactEffectWithSound
+fireAtPtCannon             = 0x800E9D74; // segment:mission_overlay was spawnObjectImpactEffectWithSound was tickAtPtCannonFireEffect
 aimAtPtGunAtTarget          = 0x800E9EC4; // segment:mission_overlay was computeNpcOrientationFromAimVectors
 resetAtPtHitSpeechCooldown                      = 0x800EB984; // segment:mission_overlay was resetObjectPoolListHead
 allocObjectPoolNode                          = 0x800EC110; // segment:mission_overlay
@@ -1233,17 +1233,17 @@ craftCockpitModelScales = 0x8010A120; // type:f32 size:0x24 segment:mission_over
 craftCockpitLookLimits = 0x8010A144; // type:f32 size:0x6C segment:mission_overlay was D_mission_overlay_8010A144
 cockpitLightPhaseDurations = 0x8010A204; // type:f32 size:0x30 segment:mission_overlay was D_mission_overlay_8010A204
 
-D_mission_overlay_8010A234 = 0x8010A234; // type:u32 size:0x38 segment:mission_overlay
-D_mission_overlay_8010A26C = 0x8010A26C; // type:u32 size:0x38 segment:mission_overlay
-D_mission_overlay_8010A2A4 = 0x8010A2A4; // type:u32 size:0x38 segment:mission_overlay
-D_mission_overlay_8010A2DC = 0x8010A2DC; // type:u32 size:0x38 segment:mission_overlay
+xWingCockpitLights = 0x8010A234; // type:u32 size:0x38 segment:mission_overlay was D_mission_overlay_8010A234
+yWingCockpitLights = 0x8010A26C; // type:u32 size:0x38 segment:mission_overlay was D_mission_overlay_8010A26C
+aWingCockpitLights = 0x8010A2A4; // type:u32 size:0x38 segment:mission_overlay was D_mission_overlay_8010A2A4
+vWingCockpitLights = 0x8010A2DC; // type:u32 size:0x38 segment:mission_overlay was D_mission_overlay_8010A2DC
 
-D_mission_overlay_8010A314 = 0x8010A314; // type:u32 size:0x30 segment:mission_overlay
-D_mission_overlay_8010A344 = 0x8010A344; // type:u32 size:0x30 segment:mission_overlay
-D_mission_overlay_8010A374 = 0x8010A374; // type:u32 size:0x30 segment:mission_overlay
+snowspeederCockpitLights = 0x8010A314; // type:u32 size:0x30 segment:mission_overlay was D_mission_overlay_8010A314
+falconCockpitLights = 0x8010A344; // type:u32 size:0x30 segment:mission_overlay was D_mission_overlay_8010A344
+tieInterceptorCockpitLights = 0x8010A374; // type:u32 size:0x30 segment:mission_overlay was D_mission_overlay_8010A374
 
-D_mission_overlay_8010A3A4 = 0x8010A3A4; // type:u32 size:0x38 segment:mission_overlay
-D_mission_overlay_8010A3DC = 0x8010A3DC; // type:u32 size:0x38 segment:mission_overlay
+t16CockpitLights = 0x8010A3A4; // type:u32 size:0x38 segment:mission_overlay was D_mission_overlay_8010A3A4
+koelschCockpitLights = 0x8010A3DC; // type:u32 size:0x38 segment:mission_overlay was D_mission_overlay_8010A3DC
 
 craftCockpitLightLists = 0x8010A420; // size:0x24 segment:mission_overlay was D_mission_overlay_8010A420
 
@@ -1854,3 +1854,4 @@ lvb_playSeekerTorpedoesFoundLine = 0x80106B78; // segment:mission_overlay was fu
 lv8_playLockSFoilsVoice = 0x80104EC8; // segment:mission_overlay was func_mission_overlay_80104EC8
 lv8_playWatchForFightersVoice = 0x80104EE4; // segment:mission_overlay was func_mission_overlay_80104EE4
 lv8_playTrainWillEscapeVoice = 0x80104F00; // segment:mission_overlay was func_mission_overlay_80104F00
+lv0_playUnsubtitledVoiceLines = 0x801018EC; // segment:mission_overlay was func_mission_overlay_801018EC

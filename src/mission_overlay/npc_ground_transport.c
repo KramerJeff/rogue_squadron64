@@ -47,26 +47,26 @@ struct NpcTmpl {
     f32 pos[3];                         /* 0x10 */
     f32 rot[3];                         /* 0x1C */
     f32 scale[3];                       /* 0x28 */
-    u16 unk34[0x1C];                    /* 0x34 */
+    u16 triggerZones[0x1C];             /* 0x34: to checkDatTriggerZoneCrossings */
     s32 health;                         /* 0x6C */
     struct ObjectiveCallArgs objective;  /* 0x70 */
     s32 destroyWhenOutOfRange;          /* 0x88 */
     s32 nameOffset;                     /* 0x8C */
-    f32 unk90;                          /* 0x90 */
-    f32 unk94;                          /* 0x94 */
-    f32 unk98;                          /* 0x98 */
-    f32 unk9C;                          /* 0x9C */
-    f32 unkA0;                          /* 0xA0 */
+    f32 pathSpeed;                      /* 0x90: initActorAsType1 speed */
+    f32 pathOffsetDist;                 /* 0x94 */
+    f32 pathOffsetAngle;                /* 0x98 */
+    f32 pathStartTime;                  /* 0x9C */
+    f32 pathHeightOffset;               /* 0xA0: setType1ActorHeightOffset */
     f32 bobAmplitude;                   /* 0xA4 */
     s32 detailLevel;                    /* 0xA8 */
     s32 wantsFourthSlot;                /* 0xAC */
-    s32 unkB0;                          /* 0xB0 */
-    s32 unkB4;                          /* 0xB4 */
+    s32 targetMode;                     /* 0xB0: to updateActorTargetSelection */
+    s32 targetAltMode;                  /* 0xB4 */
     u8 padB8[0xCC - 0xB8];              /* 0xB8: per-difficulty arrays (0xC0 turret turn rate, 0xDC aim weight) */
-    f32 unkCC;
-    f32 unkD0;
-    f32 unkD4;
-    f32 unkD8;
+    f32 gunBurstDuration;               /* 0xCC: to initActorGun */
+    f32 gunBurstPause;
+    f32 gunShotsPerBurst;
+    f32 gunJitter;
 };
 
 typedef struct {
@@ -115,14 +115,14 @@ struct NpcActor {
     f32 bobPhase;                           /* 0x80 */
     f32 bobSpeed;                           /* 0x84 */
     u8 audio[0x44];                         /* 0x88: engine audio node */
-    u16 unkCC;                              /* 0xCC */
+    u16 pitchBend;                          /* 0xCC: 0x2000, the centre value */
     u8 engineAudioActive;                   /* 0xCE */
     u8 kind;                                /* 0xCF: 0 rebel transport, 1 cargo, 2 combat */
     s8 outOfRangeTicks;                     /* 0xD0 */
     u8 state;                               /* 0xD1: 0 start, 1 alive, 2 destroyed */
     s16 unkD2;
     f32 turretTurnRate;                     /* 0xD4: degrees per 1/30 s */
-    f32 unkD8;
+    f32 pathSpeed;                          /* 0xD8: tmpl->pathSpeed */
     f32 recoilTime[2];                      /* 0xDC: 0 when the gun fires, back to 1 at 4 per second */
     f32 recoilAmount[2];                    /* 0xE4: 0 -> 1 -> 0 over recoilTime */
 };
@@ -154,20 +154,20 @@ struct NpcTurretDef {
     f32 recoilDistance[2];
 };
 
-struct NpcPathDef {
-    f32 unk00;
-    f32 unk04;
-    f32 unk08;
-    f32 unk0C;
-    f32 unk10;
-    f32 unk14;
+struct NpcShadowDef {
+    f32 fadeHeight;
+    f32 lightShift;
+    f32 halfLength;
+    f32 halfWidth;
+    f32 forwardOffset;
+    f32 alphaScale;
     u16 unk18;
-    u16 unk1A;
+    u16 shadowType;
 };
 
 f32 gGroundTransportLodDistances[] = { 19.0f };
 NpcVec3 gGroundTransportForwardAxis = { { 0.0f, 0.0f, 1.0f } };
-struct NpcPathDef gGroundTransportShadowParams[3] = {
+struct NpcShadowDef gGroundTransportShadowParams[3] = {
     { 1.0f, 1.0f, 42.0f, 8.0f, -1.0f, 0.85f, 0, 10 },
     { 1.0f, 1.0f, 42.0f, 8.0f, -1.0f, 0.85f, 0, 10 },
     { 1.0f, 1.0f, 18.0f, 8.0f, 0.0f, 0.85f, 0, 11 },
@@ -233,7 +233,7 @@ void initGroundTransportObject(struct NpcOwner *owner) {
         actor->recoilAmount[j] = 0;
     }
     actor->unkD2 = 0;
-    actor->unkD8 = actor->tmpl->unk90;
+    actor->pathSpeed = actor->tmpl->pathSpeed;
     setNpcHealth(actor->object, &actor->tmpl->health, actor->tmpl);
     setObjectDetailLevel(actor->object, actor->tmpl->detailLevel);
     i = gMissionDifficulty;
@@ -242,18 +242,18 @@ void initGroundTransportObject(struct NpcOwner *owner) {
                           (i + (f32 *)actor->tmpl)[0xC4 / 4], ((f32 *)(i + (s32 *)actor->tmpl))[0xC8 / 4]);
     switch (actor->kind) {
     case 0:
-        initActorGun(actor->object, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+        initActorGun(actor->object, tmpl->gunBurstDuration, tmpl->gunBurstPause, tmpl->gunShotsPerBurst, tmpl->gunJitter,
                                 fireRebelTransportGun, 0, gGroundTransportGunParams[actor->kind].val, 15.0f, 0);
         break;
     case 1:
-        initActorGun(actor->object, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+        initActorGun(actor->object, tmpl->gunBurstDuration, tmpl->gunBurstPause, tmpl->gunShotsPerBurst, tmpl->gunJitter,
                                 fireCargoTransportGun, 0, gGroundTransportGunParams[actor->kind].val, 15.0f, 0);
         break;
     case 2:
-        initActorGun(actor->object, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+        initActorGun(actor->object, tmpl->gunBurstDuration, tmpl->gunBurstPause, tmpl->gunShotsPerBurst, tmpl->gunJitter,
                                 fireCombatTransportGun, 0, gGroundTransportGunParams[actor->kind].val,
                                 15.0f, 0);
-        initActorGun(actor->object, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
+        initActorGun(actor->object, tmpl->gunBurstDuration, tmpl->gunBurstPause, tmpl->gunShotsPerBurst, tmpl->gunJitter,
                                 fireCombatTransportTwinGuns, 1, gCombatTransportTwinGunParams.val, 15.0f, 0);
         break;
     }
@@ -386,7 +386,7 @@ void fireGroundTransportGunsWhenVisible(struct NpcActor *actor, f32 dt) {
 
 struct NpcObjState {
     u8 node[0x44];       /* 0x00: turret motor audio node */
-    u16 unk44;           /* 0x44 */
+    u16 pitchBend;       /* 0x44 */
     u8 turretAudioActive; /* 0x46 */
     struct GlowNode dat;  /* 0x48 */
 };
@@ -397,7 +397,7 @@ struct NpcObj {
 };
 
 
-/* The yaw/pitch helpers of aimTrainEngineGuns (0E0790) and its 0E5080 variant. The yaw inline's locals are
+/* The yaw/pitch helpers, the same as craftSignedYaw/craftSignedPitch in npc_train_car.c and npc_water_craft.c. The yaw inline's locals are
    one stack chunk, so the second branch's locals reuse the first branch's slots. */
 static inline f32 npcSignedYaw(NpcVec3 *v) {
     NpcVec3 cross;
@@ -505,7 +505,7 @@ void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
                     st = ((struct NpcObj *)actor->object)->objState;
                     if (st->turretAudioActive == 0) {
                         st->turretAudioActive = 1;
-                        st->unk44 = 0x2000;
+                        st->pitchBend = 0x2000;
                         switch (actor->kind) {
                         case 0:
                             sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
@@ -545,7 +545,7 @@ void aimGroundTransportTurrets(struct NpcActor *actor, f32 dt) {
                     st = ((struct NpcObj *)actor->object)->objState;
                     if (st->turretAudioActive == 0) {
                         st->turretAudioActive = 1;
-                        st->unk44 = 0x2000;
+                        st->pitchBend = 0x2000;
                         switch (actor->kind) {
                         case 0:
                             sndAddEmitterEx((struct SndEmitter *)st, (struct SndFVector *)actor,
@@ -669,16 +669,16 @@ struct NpcSetMsg {
     union {
         s32 asInt;
         f32 asFloat;
-    } unk00;                      /* 0x00 */
+    } value;                       /* 0x00: waitTime (sub-kind 1) or detail level (8) */
     union {
         s32 asInt;
         f32 asFloat;
-    } unk04;                      /* 0x04 */
+    } arg1;                        /* 0x04: waitCountMin (1) or ramp speed (2) */
     struct {
-        u8 unk08;
-        u8 unk09;
-        u8 unk0A;
-    } unk08;                      /* 0x08 */
+        u8 waitCountIdx;
+        u8 waitBooleanIdx;
+        u8 waitBooleanValue;
+    } arg2;                        /* 0x08: setType1ActorParams bytes (1) or ramp min speed (2) */
     u8 pad0B[0x18 - 0xB];
     u8 subKind;                    /* 0x18 */
 };
@@ -796,12 +796,12 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
         /* Integer add: a char * add puts the operands of the addu the other way round. */
         name = (char *)(tmpl->nameOffset + (s32)tmpl);
         if (*name != '-') {
-            initActorAsType1(ctx->object, getLevelDatItemByName(name), ctx->unkD8, ctx->tmpl->unk9C, ctx->tmpl->unk94,
-                             ctx->tmpl->unk98, 0.0f);
-            setType1ActorHeightOffset(ctx->object, ctx->tmpl->unkA0);
+            initActorAsType1(ctx->object, getLevelDatItemByName(name), ctx->pathSpeed, ctx->tmpl->pathStartTime, ctx->tmpl->pathOffsetDist,
+                             ctx->tmpl->pathOffsetAngle, 0.0f);
+            setType1ActorHeightOffset(ctx->object, ctx->tmpl->pathHeightOffset);
             updateActorFlags(ctx->object, 0x17, 0);
             ctx->engineAudioActive = 1;
-            ctx->unkCC = 0x2000;
+            ctx->pitchBend = 0x2000;
             switch (ctx->kind) {
             case 0:
                 sndAddEmitterEx((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 5.0f, 0.4f, 0xF, 0x4C, 1,
@@ -817,13 +817,13 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
                 break;
             }
         }
-        ctx->shadow = allocateCraftShadow(gGroundTransportShadowParams[ctx->kind].unk0C * ctx->scale,
-                                                    gGroundTransportShadowParams[ctx->kind].unk08 * ctx->scale,
-                                                    gGroundTransportShadowParams[ctx->kind].unk1A);
-        ctx->shadow->fadeHeight = gGroundTransportShadowParams[ctx->kind].unk00;
-        ctx->shadow->forwardOffset = gGroundTransportShadowParams[ctx->kind].unk10 * ctx->scale;
-        ctx->shadow->lightShift = gGroundTransportShadowParams[ctx->kind].unk04;
-        ctx->shadow->alphaScale = gGroundTransportShadowParams[ctx->kind].unk14;
+        ctx->shadow = allocateCraftShadow(gGroundTransportShadowParams[ctx->kind].halfWidth * ctx->scale,
+                                                    gGroundTransportShadowParams[ctx->kind].halfLength * ctx->scale,
+                                                    gGroundTransportShadowParams[ctx->kind].shadowType);
+        ctx->shadow->fadeHeight = gGroundTransportShadowParams[ctx->kind].fadeHeight;
+        ctx->shadow->forwardOffset = gGroundTransportShadowParams[ctx->kind].forwardOffset * ctx->scale;
+        ctx->shadow->lightShift = gGroundTransportShadowParams[ctx->kind].lightShift;
+        ctx->shadow->alphaScale = gGroundTransportShadowParams[ctx->kind].alphaScale;
         createMeshGlows(&state->dat, (void *)ctx->mesh);
         return 1;
     case 2:
@@ -866,11 +866,11 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
         case 0:
             ctx->state = 1;
         case 1:
-            checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->unk34);
+            checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->triggerZones);
             dispatchEffectByActorType(ctx->object, dt);
             groundTransportBob(ctx, dt);
             updateGroundTransportTurretMatrices(ctx, dt);
-            updateActorTargetSelection(ctx->object, ctx->tmpl->unkB0, ctx->tmpl->unkB4, dt);
+            updateActorTargetSelection(ctx->object, ctx->tmpl->targetMode, ctx->tmpl->targetAltMode, dt);
             aimGroundTransportTurrets(ctx, dt);
             fireGroundTransportGunsWhenVisible(ctx, dt);
             break;
@@ -905,8 +905,8 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
                     mat.m[3][1] = ctx->radius * 0.4f;
                     mat.m[3][2] = ctx->radius * 0.9f;
                     spawnShockwaveAtFrame(2, &mat, 0, ctx->radius, ctx->radius * 1.5f, 0.35f);
-                    spawnStaticShadowNpc(ctx, gGroundTransportShadowParams[ctx->kind].unk0C * ctx->scale * 4.0f,
-                                           gGroundTransportShadowParams[ctx->kind].unk08 * ctx->scale * 1.5f, 0xC);
+                    spawnStaticShadowNpc(ctx, gGroundTransportShadowParams[ctx->kind].halfWidth * ctx->scale * 4.0f,
+                                           gGroundTransportShadowParams[ctx->kind].halfLength * ctx->scale * 1.5f, 0xC);
                     break;
                 default:
                     n = (s16)((s16)rand() % 3) + 3;
@@ -924,8 +924,8 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
                     mat.m[3][1] = ctx->radius * 0.4f;
                     mat.m[3][2] = ctx->radius * 0.8f;
                     spawnShockwaveAtFrame(2, &mat, 0, ctx->radius, ctx->radius * 1.5f, 0.35f);
-                    spawnStaticShadowNpc(ctx, gGroundTransportShadowParams[ctx->kind].unk0C * ctx->scale * 2.5f,
-                                           gGroundTransportShadowParams[ctx->kind].unk08 * ctx->scale * 1.5f, 0xC);
+                    spawnStaticShadowNpc(ctx, gGroundTransportShadowParams[ctx->kind].halfWidth * ctx->scale * 2.5f,
+                                           gGroundTransportShadowParams[ctx->kind].halfLength * ctx->scale * 1.5f, 0xC);
                     break;
                 }
             }
@@ -980,7 +980,7 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
             struct NpcHitMsg *hit = data;
 
             if (getNpcCurrentHealth(ctx->object) > 0) {
-                extrapolateNpcPositionForCurrentMode(data);
+                spawnNpcHitImpactEffects(data);
                 switch (ctx->kind) {
                 case 0:
                     sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
@@ -1044,8 +1044,8 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
 
             switch (set->subKind) {
             case 1:
-                setType1ActorParams(ctx->object, set->unk00.asFloat, set->unk08.unk09, set->unk08.unk0A,
-                                    set->unk08.unk08, set->unk04.asInt);
+                setType1ActorParams(ctx->object, set->value.asFloat, set->arg2.waitBooleanIdx, set->arg2.waitBooleanValue,
+                                    set->arg2.waitCountIdx, set->arg1.asInt);
                 return 1;
             case 2: /* no-op cases: they give the target's case tree */
             case 3:
@@ -1053,17 +1053,17 @@ s32 npcGroundTransportUpdate(struct NpcContext *self, u16 msg, void *data) {
             case 8:
                 if (getNpcCurrentHealth(obj) > 0) {
                     unregisterAndFreeNpcSlot(ctx->slot76, self);
-                    ctx->slot76 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    ctx->slot76 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0x17 : 0x16], self);
                     unregisterAndFreeNpcSlot(ctx->slot78, self);
-                    ctx->slot78 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
+                    ctx->slot78 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 7 : 9], self);
                     if (ctx->slot7A != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot7A, self);
                         if (ctx->tmpl->wantsFourthSlot != 0) {
                             ctx->slot7A =
-                                linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                                linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
-                    setObjectDetailLevel(ctx->object, set->unk00.asInt);
+                    setObjectDetailLevel(ctx->object, set->value.asInt);
                 }
                 return 1;
             }

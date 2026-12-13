@@ -245,3 +245,8 @@ All data and bss defined. Fillers: D_menu_overlay_800D0118, D_menu_overlay_800D0
 ## Aliases
 
 - gIntroCrawlListenerInvMtx = gIntroCrawlCameraSetup.invMtx
+
+## Naming wave 9 (2026-12-13)
+
+Tag `UnkModelViewerSndCfg` is `IntroCrawlEchoConfig` and `gIntroCrawlSongConfig` is `gIntroCrawlEchoConfig`: the same
+echo (delay line) config as `MenuEchoConfig` in `menu_screens.c`, read by `buildSongTempoSchedule` in `main/8F970`.

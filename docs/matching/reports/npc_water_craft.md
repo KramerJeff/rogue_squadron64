@@ -196,3 +196,8 @@ The field notes below were comments on the structs before they moved above the d
 - `gWaterCraftGun2ShotParams` is `gWaterCraftGunShotParams[0].shotScale[1]` (+0xC); its `range` read at float index
   `kind*8+4` is `gWaterCraftGunShotParams[kind].range[1]`.
 - `D_mission_overlay_8010B050` is `gWaterCraftTurretDefs[1]`.
+
+## Naming wave 9
+
+`struct CraftPathDef` is now `struct CraftShadowDef` (the `CraftShadow` fields); CraftTmpl's `unk90`-`unkD8` are
+named as in npc_ground_transport; CraftActor `unkA0` is `pathSpeed`, `unkF9` is `engineVolume`.

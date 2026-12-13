@@ -56,14 +56,14 @@ struct AttachState {
     f32 bobPhase;   /* 0x00 */
     f32 bobSpeed;   /* 0x04 */
     f32 turretTurnRate; /* 0x08: degrees per 1/30 s */
-    f32 unkC;
+    f32 pathSpeed;      /* 0x0C: tmpl->pathSpeed */
     f32 recoilTime[3];   /* 0x10: 0 when the gun fires, back to 1 at 4 per second */
     f32 recoilAmount[3]; /* 0x1C: 0 -> 1 -> 0 over recoilTime */
     struct SndEmitter turretAudio; /* 0x28: turret motor audio node */
     struct SndEmitter engineAudio; /* 0x6C: engine audio node */
     u8 turretAudioActive; /* 0xB0 */
     u8 engineAudioActive; /* 0xB1 */
-    u8 unkB2;       /* 0xB2: last argument of sndUpdateEmitter for engineAudio */
+    u8 engineVolume; /* 0xB2: sndUpdateEmitter volume of engineAudio */
     u8 hatchOpen;       /* 0xB3: the engine hatch gate passed and its animation started */
     u8 guidedGunChannel[4]; /* 0xB4: anim channel of gun 2 (initGunFireCycle) */
 };
@@ -85,18 +85,18 @@ struct DatLink {
 /* 0xC8 onwards of the engine (0x2F) and the defense car (0x30). The f32 arrays are read per difficulty, at
    [gMissionDifficulty + k] (index-first), so the entries of neighbouring parameters overlap. */
 struct CraftGunData {
-    s32 unkC8;                          /* 0xC8: passed to updateActorTargetSelection (with 0xCC) */
-    s32 unkCC;                          /* 0xCC */
+    s32 targetMode;                     /* 0xC8: to updateActorTargetSelection */
+    s32 targetAltMode;                  /* 0xCC */
     f32 motionParams[5];                /* 0xD0: initActorTargeting, per difficulty */
-    f32 unkE4;                          /* 0xE4 */
-    f32 unkE8;
-    f32 unkEC;
-    f32 unkF0;
+    f32 gunBurstDuration;               /* 0xE4: to initActorGun */
+    f32 gunBurstPause;
+    f32 gunShotsPerBurst;
+    f32 gunJitter;
     f32 aimParams[5];                   /* 0xF4: [0] aim weight, [1..4] visibility ranges, per difficulty */
-    f32 unk108;                         /* 0x108 */
-    f32 unk10C;
-    f32 unk110;
-    f32 unk114;
+    f32 guidedBurstDuration;            /* 0x108: to initGunFireCycle */
+    f32 guidedBurstPause;
+    f32 guidedShotsPerBurst;
+    f32 guidedJitter;
     s32 unk118;
     union {
         struct {
@@ -121,15 +121,15 @@ struct CraftTemplate {
     f32 pos[3];                         /* 0x10 */
     f32 rot[3];                         /* 0x1C */
     f32 scale[3];                       /* 0x28 */
-    u16 unk34[0x1C];                    /* 0x34 */
+    u16 triggerZones[0x1C];             /* 0x34: to checkDatTriggerZoneCrossings */
     s32 health;                         /* 0x6C */
     struct ObjectiveCallArgs objective;  /* 0x70: on destruction */
     s32 destroyWhenOutOfRange;          /* 0x88 */
     s32 nameOffset;                     /* 0x8C */
-    f32 unk90;
-    f32 unk94;
-    f32 unk98;
-    f32 unk9C;
+    f32 pathSpeed;                      /* 0x90: initActorAsType1 speed */
+    f32 pathOffsetDist;
+    f32 pathOffsetAngle;
+    f32 pathStartTime;
     f32 bobAmplitude;                   /* 0xA0 */
     s32 detailLevel;                    /* 0xA4 */
     s32 wantsFourthSlot;                /* 0xA8 */
@@ -197,14 +197,15 @@ struct AttachCueDef {
     f32 val[3];
 };
 
+/* Message 0xA to the fired shot: kind 0 homes on targetSlot (GuidedSetMsg in guided_effect_npcs.c). */
 struct AttachCueEvent {
-    s16 unk0;
-    s16 unk2;
-    f32 unk4;
-    f32 unk8;
-    f32 unkC;
-    f32 unk10;
-    u8 unk14;
+    s16 kind;
+    s16 targetSlot;
+    f32 steerPeriod;
+    f32 lifetime;
+    f32 maxSpeed;
+    f32 turnRate;
+    u8 avoidTerrain;
     u8 pad15[0xB];
 };
 
@@ -229,20 +230,20 @@ struct TrainTurretDef {
     f32 recoilDistance[3];
 };
 
-struct CraftPathDef {
-    f32 unk00;
-    f32 unk04;
-    f32 unk08;
-    f32 unk0C;
-    f32 unk10;
-    f32 unk14;
+struct CraftShadowDef {
+    f32 fadeHeight;
+    f32 lightShift;
+    f32 halfLength;
+    f32 halfWidth;
+    f32 forwardOffset;
+    f32 alphaScale;
     u16 unk18;
-    u16 unk1A;
+    u16 shadowType;
 };
 
 f32 gTrainCarLodDistances[] = { 8.0f, 20.0f };
 AttVec3 gTrainCarForwardAxis = { { 0.0f, 0.0f, 1.0f } };
-struct CraftPathDef gTrainCarShadowParams[5] = {
+struct CraftShadowDef gTrainCarShadowParams[5] = {
     { 7.0f, 1.0f, 8.2f, 2.5f, 0.0f, 0.85f, 0, 11 },
     { 7.0f, 1.0f, 8.2f, 2.5f, 0.0f, 0.85f, 0, 11 },
     { 7.0f, 1.0f, 8.2f, 2.5f, 0.0f, 0.85f, 0, 11 },
@@ -306,7 +307,7 @@ void initTrainCarObject(struct NpcContext *self, struct AttachState *state) {
     }
     actor->guidedGunPoint = 0;
     state->hatchOpen = 0;
-    state->unkC = actor->tmpl->unk90;
+    state->pathSpeed = actor->tmpl->pathSpeed;
     actor->readyToFall = 0;
     actor->hatchDestroyed = 0;
     setNpcHealth(actor->object, &actor->tmpl->health, actor->tmpl);
@@ -319,14 +320,14 @@ void initTrainCarObject(struct NpcContext *self, struct AttachState *state) {
         initActorTargeting(actor->object, (i + actor->tmpl->u.gun.motionParams)[0],
                               (i + actor->tmpl->u.gun.motionParams)[1], (i + actor->tmpl->u.gun.motionParams)[3],
                               (i + actor->tmpl->u.gun.motionParams)[4]);
-        initActorGun(actor->object, tmpl->u.gun.unkE4, tmpl->u.gun.unkE8, tmpl->u.gun.unkEC,
-                                tmpl->u.gun.unkF0, fireTrainEngineGunA, 0,
+        initActorGun(actor->object, tmpl->u.gun.gunBurstDuration, tmpl->u.gun.gunBurstPause, tmpl->u.gun.gunShotsPerBurst,
+                                tmpl->u.gun.gunJitter, fireTrainEngineGunA, 0,
                                 gTrainCarGunParams[actor->kind].val[0], 15.0f, 0);
-        initActorGun(actor->object, tmpl->u.gun.unkE4, tmpl->u.gun.unkE8, tmpl->u.gun.unkEC,
-                                tmpl->u.gun.unkF0, fireTrainEngineGunB, 1,
+        initActorGun(actor->object, tmpl->u.gun.gunBurstDuration, tmpl->u.gun.gunBurstPause, tmpl->u.gun.gunShotsPerBurst,
+                                tmpl->u.gun.gunJitter, fireTrainEngineGunB, 1,
                                 gTrainCarGunParams[actor->kind].val[1], 15.0f, 0);
-        initGunFireCycle((struct ActorGun *)state->guidedGunChannel, tmpl->u.gun.unk108, tmpl->u.gun.unk10C,
-                                    tmpl->u.gun.unk110, tmpl->u.gun.unk114, fireTrainEngineGuidedShot,
+        initGunFireCycle((struct ActorGun *)state->guidedGunChannel, tmpl->u.gun.guidedBurstDuration, tmpl->u.gun.guidedBurstPause,
+                                    tmpl->u.gun.guidedShotsPerBurst, tmpl->u.gun.guidedJitter, fireTrainEngineGuidedShot,
                                     gTrainCarGunParams[actor->kind].val[2], 50.0f, 0);
         actor->carListDelay = 3;
         actor->carListBuilt = 0;
@@ -338,14 +339,14 @@ void initTrainCarObject(struct NpcContext *self, struct AttachState *state) {
         initActorTargeting(actor->object, (i + actor->tmpl->u.gun.motionParams)[0],
                               (i + actor->tmpl->u.gun.motionParams)[1], (i + actor->tmpl->u.gun.motionParams)[3],
                               (i + actor->tmpl->u.gun.motionParams)[4]);
-        initActorGun(actor->object, tmpl->u.gun.unkE4, tmpl->u.gun.unkE8, tmpl->u.gun.unkEC,
-                                tmpl->u.gun.unkF0, fireTrainDefenseFrontGuns, 0,
+        initActorGun(actor->object, tmpl->u.gun.gunBurstDuration, tmpl->u.gun.gunBurstPause, tmpl->u.gun.gunShotsPerBurst,
+                                tmpl->u.gun.gunJitter, fireTrainDefenseFrontGuns, 0,
                                 gTrainCarGunParams[actor->kind].val[0], 15.0f, 0);
-        initActorGun(actor->object, tmpl->u.gun.unkE4, tmpl->u.gun.unkE8, tmpl->u.gun.unkEC,
-                                tmpl->u.gun.unkF0, fireTrainDefenseRearGuns, kind,
+        initActorGun(actor->object, tmpl->u.gun.gunBurstDuration, tmpl->u.gun.gunBurstPause, tmpl->u.gun.gunShotsPerBurst,
+                                tmpl->u.gun.gunJitter, fireTrainDefenseRearGuns, kind,
                                 gTrainCarGunParams[actor->kind].val[1], 15.0f, 0);
-        initGunFireCycle((struct ActorGun *)state->guidedGunChannel, tmpl->u.gun.unk108, tmpl->u.gun.unk10C,
-                                    tmpl->u.gun.unk110, tmpl->u.gun.unk114, fireTrainDefenseGuidedShot,
+        initGunFireCycle((struct ActorGun *)state->guidedGunChannel, tmpl->u.gun.guidedBurstDuration, tmpl->u.gun.guidedBurstPause,
+                                    tmpl->u.gun.guidedShotsPerBurst, tmpl->u.gun.guidedJitter, fireTrainDefenseGuidedShot,
                                     gTrainCarGunParams[actor->kind].val[2], 50.0f, 0);
         break;
     case 3:
@@ -425,13 +426,13 @@ s32 fireTrainEngineGuidedShot(struct NpcContext *self) {
     actor->guidedGunPoint = (actor->guidedGunPoint + 1) % 5;
     hit = checkGunLineOfFire(actor->object, buf[0], (s32)state->guidedGunChannel, &progress);
     if (hit == 1) {
-        event.unk0 = 0;
-        event.unk2 = getObjectNpcTypeId(actor->object);
-        event.unk4 = 0.033333335f;
-        event.unk8 = 5.0f;
-        event.unkC = 6.0f;
-        event.unk10 = 10.0f;
-        event.unk14 = hit;
+        event.kind = 0;
+        event.targetSlot = getActorTargetSlot(actor->object);
+        event.steerPeriod = 0.033333335f;
+        event.lifetime = 5.0f;
+        event.maxSpeed = 6.0f;
+        event.turnRate = 10.0f;
+        event.avoidTerrain = hit;
         slot = triggerCueWithSlotEffect(actor->object, 0xB, buf[0], NULL, 0, gTrainCarGunParams[actor->kind].val[2],
                                         progress);
         if (slot != 0xFFFF) {
@@ -1148,33 +1149,34 @@ static inline void trainCarSwapToWreckMesh(struct AttachActor *ctx) {
     buildMat34FromFrame(ctx->mesh->meshdef0[0].mtx, (f32 (*)[3])ctx, ctx->scale);
 }
 
+/* A particle emitter template: the layout of NpcCtxInit in npc_spawn_groups.c (initEmitterTemplate). */
 struct TrainBurstTemplate {
-    f32 unk00;
-    f32 unk04[3];
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
+    f32 cullRadius;
+    f32 pos[3];
+    f32 velX;
+    f32 velY;
+    f32 velZ;
     u8 pad1C[0x38 - 0x1C];
-    f32 unk38;
-    s16 unk3C;
-    s16 unk3E;
-    f32 unk40;
+    f32 posJitter;
+    s16 spreadAngleFwd;
+    s16 spreadAngleSide;
+    f32 spawnRate;
     u8 pad44[0x48 - 0x44];
-    f32 unk48;
+    f32 spawnRateDecay;
     u8 pad4C[0x54 - 0x4C];
-    f32 unk54;
+    f32 drag;
     f32 unk58;
     u8 pad5C[0x64 - 0x5C];
-    s32 unk64;
-    s32 unk68;
-    u8 unk6C;
-    u8 unk6D;
+    s32 spriteFrames;
+    s32 paletteFrames;
+    u8 spriteFrameCount;
+    u8 paletteFrameCount;
     u8 pad6E[2];
-    s16 unk70;
-    s16 unk72;
+    s16 scaleStart;
+    s16 scaleEnd;
     u8 pad74[4];
     s32 unk78;
-    u16 unk7C;
+    u16 flags;
     u8 pad7E[2];
 };
 
@@ -1186,23 +1188,23 @@ void spawnTrainCarBurnEffects(struct AttachActor *car) {
     f32 zero = 0.0f;
 
     initEmitterTemplate((struct NpcCtxInit *)&tmpl, (u8 *)car, 0);
-    tmpl.unk6C = 2;
-    tmpl.unk6D = 0x10;
-    tmpl.unk70 = 0x80;
-    tmpl.unk72 = 0x400;
-    tmpl.unk64 = (s32)gParticleSprites + 0x18;
-    tmpl.unk14 = -3.0f;
-    tmpl.unk3C = 0;
-    tmpl.unk3E = 0;
-    tmpl.unk68 = (s32)gParticlePalette;
+    tmpl.spriteFrameCount = 2;
+    tmpl.paletteFrameCount = 0x10;
+    tmpl.scaleStart = 0x80;
+    tmpl.scaleEnd = 0x400;
+    tmpl.spriteFrames = (s32)gParticleSprites + 0x18;
+    tmpl.velY = -3.0f;
+    tmpl.spreadAngleFwd = 0;
+    tmpl.spreadAngleSide = 0;
+    tmpl.paletteFrames = (s32)gParticlePalette;
     tmpl.unk58 = 1.0f;
-    tmpl.unk7C |= 2;
-    tmpl.unk18 = zero;
-    tmpl.unk10 = zero;
-    tmpl.unk40 = 4.0f;
-    tmpl.unk38 = 0.1f;
-    tmpl.unk54 = 0.8f;
-    tmpl.unk48 = 1.0f;
+    tmpl.flags |= 2;
+    tmpl.velZ = zero;
+    tmpl.velX = zero;
+    tmpl.spawnRate = 4.0f;
+    tmpl.posJitter = 0.1f;
+    tmpl.drag = 0.8f;
+    tmpl.spawnRateDecay = 1.0f;
     tmpl.unk78 |= 0x09000000;
     idx = spawnParticleEmitter(&tmpl);
     offset[0] = zero;
@@ -1242,21 +1244,21 @@ struct CraftSetMsg {
     union {
         s32 asInt;
         f32 asFloat;
-    } unk00;      /* 0x00 */
+    } value;       /* 0x00: waitTime (sub-kind 1) or detail level (8) */
     union {
         s32 asInt;
         f32 asFloat;
-    } unk04;      /* 0x04 */
+    } arg1;        /* 0x04: waitCountMin (1) or ramp speed (2) */
     union {
         struct {
-            u8 unk08;
-            u8 unk09;
-            u8 unk0A;
+            u8 waitCountIdx;
+            u8 waitBooleanIdx;
+            u8 waitBooleanValue;
         } b;
         f32 asFloat;
-    } unk08;      /* 0x08 */
-    f32 unk0C;    /* 0x0C */
-    u8 unk10;     /* 0x10 */
+    } arg2;        /* 0x08: setType1ActorParams bytes (1) or ramp min speed (2) */
+    f32 rampTime;    /* 0x0C */
+    u8 rampRelative;     /* 0x10 */
     u8 pad11[7];
     u8 subKind;   /* 0x18 */
     u8 pad19[3];
@@ -1415,27 +1417,27 @@ s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
         /* Integer add: a char * add puts the operands of the addu the other way round. */
         name = (char *)(tmpl->nameOffset + (s32)tmpl);
         if (*name != '-') {
-            initActorAsType1((struct UnkType1Actor *)ctx->object, getLevelDatItemByName(name), st->unkC,
-                             ctx->tmpl->unk9C, ctx->tmpl->unk94, ctx->tmpl->unk98, 0.0f);
+            initActorAsType1((struct UnkType1Actor *)ctx->object, getLevelDatItemByName(name), st->pathSpeed,
+                             ctx->tmpl->pathStartTime, ctx->tmpl->pathOffsetDist, ctx->tmpl->pathOffsetAngle, 0.0f);
             updateActorFlags((struct UnkType1Actor *)ctx->object, 3, 0);
             {
                 struct AttachState *s = ctx->object->payload;
 
                 if (ctx->kind == 0 || ctx->kind == 3) {
                     s->engineAudioActive = 1;
-                    s->unkB2 = 0x78;
+                    s->engineVolume = 0x78;
                     sndAddEmitterEx(&s->engineAudio, (struct SndFVector *)ctx, (struct SndFVector *)ctx->velocity, 10.0f, 0.6f, 0xF, 0x45, 1,
                                             0x78, 0);
                 }
             }
         }
-        ctx->shadow = allocateCraftShadow(gTrainCarShadowParams[ctx->kind].unk0C * ctx->scale,
-                                                    gTrainCarShadowParams[ctx->kind].unk08 * ctx->scale,
-                                                    gTrainCarShadowParams[ctx->kind].unk1A);
-        ctx->shadow->fadeHeight = gTrainCarShadowParams[ctx->kind].unk00;
-        ctx->shadow->forwardOffset = gTrainCarShadowParams[ctx->kind].unk10 * ctx->scale;
-        ctx->shadow->lightShift = gTrainCarShadowParams[ctx->kind].unk04;
-        ctx->shadow->alphaScale = gTrainCarShadowParams[ctx->kind].unk14;
+        ctx->shadow = allocateCraftShadow(gTrainCarShadowParams[ctx->kind].halfWidth * ctx->scale,
+                                                    gTrainCarShadowParams[ctx->kind].halfLength * ctx->scale,
+                                                    gTrainCarShadowParams[ctx->kind].shadowType);
+        ctx->shadow->fadeHeight = gTrainCarShadowParams[ctx->kind].fadeHeight;
+        ctx->shadow->forwardOffset = gTrainCarShadowParams[ctx->kind].forwardOffset * ctx->scale;
+        ctx->shadow->lightShift = gTrainCarShadowParams[ctx->kind].lightShift;
+        ctx->shadow->alphaScale = gTrainCarShadowParams[ctx->kind].alphaScale;
         break;
     case 2:
         trainCarStopAudio(ctx);
@@ -1469,7 +1471,7 @@ s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
         case 0:
             ctx->state = 1;
         case 1:
-            checkDatTriggerZoneCrossings((struct MovingPoint *)ctx, dt, ctx->tmpl->unk34);
+            checkDatTriggerZoneCrossings((struct MovingPoint *)ctx, dt, ctx->tmpl->triggerZones);
             dispatchEffectByActorType((struct UnkType1Actor *)ctx->object, dt);
             trainCarBob(ctx, dt);
             updateTrainCarTurretMatrices(ctx, dt);
@@ -1481,7 +1483,7 @@ s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
                 trainCarCheckDeadCars(ctx);
             case 1:
                 if (ctx->hatchDestroyed == 0) {
-                    updateActorTargetSelection(ctx->object, ctx->tmpl->u.gun.unkC8, ctx->tmpl->u.gun.unkCC, dt);
+                    updateActorTargetSelection(ctx->object, ctx->tmpl->u.gun.targetMode, ctx->tmpl->u.gun.targetAltMode, dt);
                     aimTrainCarGuns(ctx, dt);
                     fireTrainCarGunsWhenVisible(ctx, dt);
                 }
@@ -1597,7 +1599,7 @@ s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
                 sndUpdateEmitter(&st->turretAudio, (struct SndFVector *)ctx, (struct SndFVector *)ctx->velocity, 0x6E);
             }
             if (st->engineAudioActive != 0) {
-                sndUpdateEmitter(&st->engineAudio, (struct SndFVector *)ctx, (struct SndFVector *)ctx->velocity, st->unkB2);
+                sndUpdateEmitter(&st->engineAudio, (struct SndFVector *)ctx, (struct SndFVector *)ctx->velocity, st->engineVolume);
             }
             submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->pos, ctx->radius);
             if (ctx->shadow != NULL) {
@@ -1679,7 +1681,7 @@ s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
                 }
             default:
                 if (getNpcCurrentHealth(ctx->object) > 0) {
-                    extrapolateNpcPositionForCurrentMode(hit);
+                    spawnNpcHitImpactEffects(hit);
                     sndAddEmitter(NULL, (void *)ctx, (void *)ctx->velocity, 24.0f, 0.4f, 0, 0x2A, 0x6E, 0x50);
                     if (ctx->kind == 0) {
                         struct CraftTemplate *t = ctx->tmpl;
@@ -1740,8 +1742,8 @@ s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
 
             switch (set->subKind) {
             case 1:
-                setType1ActorParams((struct UnkType1Actor *)ctx->object, set->unk00.asFloat, set->unk08.b.unk09,
-                                    set->unk08.b.unk0A, set->unk08.b.unk08, set->unk04.asInt);
+                setType1ActorParams((struct UnkType1Actor *)ctx->object, set->value.asFloat, set->arg2.b.waitBooleanIdx,
+                                    set->arg2.b.waitBooleanValue, set->arg2.b.waitCountIdx, set->arg1.asInt);
                 return 1;
             case 10:
                 ctx->readyToFall = 1;
@@ -1756,24 +1758,24 @@ s32 npcTrainCarUpdate(struct NpcContext *self, u16 msg, void *data) {
                         }
                     }
                 }
-                updateType1AnimRamp((struct UnkType1Actor *)ctx->object, set->unk04.asFloat, set->unk08.asFloat,
-                                    set->unk0C, set->unk10);
+                updateType1AnimRamp((struct UnkType1Actor *)ctx->object, set->arg1.asFloat, set->arg2.asFloat,
+                                    set->rampTime, set->rampRelative);
                 return 1;
             case 2: /* no-op: five labels make gcc emit the target's jump table */
                 break;
             case 8:
                 if (getNpcCurrentHealth(ctx->object) > 0) {
                     unregisterAndFreeNpcSlot(ctx->slotAA, self);
-                    ctx->slotAA = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    ctx->slotAA = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0x17 : 0x16], self);
                     unregisterAndFreeNpcSlot(ctx->slotAC, self);
-                    ctx->slotAC = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
+                    ctx->slotAC = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 7 : 9], self);
                     if (ctx->slotAE != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slotAE, self);
                         if (ctx->tmpl->wantsFourthSlot != 0) {
-                            ctx->slotAE = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                            ctx->slotAE = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
-                    setObjectDetailLevel(ctx->object, set->unk00.asInt);
+                    setObjectDetailLevel(ctx->object, set->value.asInt);
                 }
                 return 1;
             }

@@ -569,7 +569,7 @@ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
     case 5:
         hitMsg = data;
         if (getNpcCurrentHealth(probe->obj) > 0) {
-            extrapolateNpcPositionForCurrentMode(hitMsg);
+            spawnNpcHitImpactEffects(hitMsg);
             sndAddEmitter(0, (struct SndFVector *)probe, (struct SndFVector *)&probe->vel, 24.0f, 0.6f, 0, 0x2A, 0x7D, 0x50);
             if (dealDamageToNpc(probe->obj, *(u16 *)(hitMsg + 6)) <= 0) {
                 if (*(u8 **)(hitMsg + 8) != NULL) {

@@ -34,18 +34,18 @@ u8   isTextCrossFadeActive(s8 *);
 u8   isTypewriterIdle(struct UnkInitOnceStruct *);
 
 /* Definitions in main/font_and_player_anim.c. */
-struct AnimPhaseState;
-struct AnimChannelFull;
+struct TextCrossFade;
+struct TypewriterText;
 struct ui_element_mk2;
 struct UnkAnimChannelRef;
 struct UnkAnimChannelCount;
 struct UnkInitOnceStruct;
-struct AnimPhaseState * createTextCrossFade(u16 fontId, char *text, u16 fadeSpeed, u16 slot, s16 x, s16 y);
-u8 crossFadeToText(struct AnimPhaseState *fade, char *text);
-void updateTextCrossFade(struct AnimPhaseState *fade, f32 alphaScale, f32 dt);
-struct AnimChannelFull * createTypewriterText(u16 fontId, s8 glyphsPerSecond, u16 slot, s16 x, s16 y, u8 alpha, f32 scale);
-void startTypewriterText(struct AnimChannelFull *tw, char *text, s8 trailGlyphs);
-u8 updateTypewriterText(struct AnimChannelFull *tw, f32 dt);
+struct TextCrossFade * createTextCrossFade(u16 fontId, char *text, u16 fadeSpeed, u16 slot, s16 x, s16 y);
+u8 crossFadeToText(struct TextCrossFade *fade, char *text);
+void updateTextCrossFade(struct TextCrossFade *fade, f32 alphaScale, f32 dt);
+struct TypewriterText * createTypewriterText(u16 fontId, s8 glyphsPerSecond, u16 slot, s16 x, s16 y, u8 alpha, f32 scale);
+void startTypewriterText(struct TypewriterText *tw, char *text, s8 trailGlyphs);
+u8 updateTypewriterText(struct TypewriterText *tw, f32 dt);
 void setFontTabStops(u16 fontId, UNIDENTIFIED_TYPE *tabStops, u8 count);
 struct ui_element_mk2 * getCrossFadeCurrentElement(struct UnkAnimChannelRef *fade);
 struct ui_element_mk2 * getCrossFadePreviousElement(struct UnkAnimChannelRef *fade);

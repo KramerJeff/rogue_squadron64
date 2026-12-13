@@ -1,6 +1,6 @@
 // The AT-PT walker NPC ("atpt_imp"), placed from a level DAT item (AtPtTemplate). It walks on the walk/start/stop
 // animations with footstep sounds (playAtPtFootstepSounds, switchAtPtWalkAnim), turns its gun toward a target
-// (aimAtPtGunAtTarget) and fires through tickAtPtCannonFireEffect, then breaks up into debris
+// (aimAtPtGunAtTarget) and fires through fireAtPtCannon, then breaks up into debris
 // and fire when destroyed. AtPt is the NPC context. Entry points: npcAtPtUpdate (the NPC message handler) and
 // resetAtPtHitSpeechCooldown (from object_context_pool.c).
 #include "common.h"
@@ -68,16 +68,16 @@ struct AtPtTemplate {
     s32 despawnOutOfRange;              /* 0x88: destroy when out of range */
     s32 nameOffset;                     /* 0x8C */
     f32 walkSpeed;                      /* 0x90 */
-    f32 unk94;                          /* 0x94 */
-    f32 unk98;                          /* 0x98 */
-    f32 unk9C;                          /* 0x9C */
+    f32 pathOffsetDist;                 /* 0x94 */
+    f32 pathOffsetAngle;                /* 0x98 */
+    f32 pathStartTime;                  /* 0x9C */
     s32 detailLevel;                    /* 0xA0 */
     s32 unkA4;                          /* 0xA4 */
-    s32 unkA8;                          /* 0xA8: wants a fourth NPC slot */
+    s32 linkSlotCat12;                  /* 0xA8: also link into category 12/13 */
     s32 targetMode;                     /* 0xAC: to updateActorTargetSelection */
     s32 targetAlt;                      /* 0xB0: to updateActorTargetSelection */
     f32 motionParams[9];                /* 0xB4: per-difficulty motion parameters, then the cue parameters */
-    f32 unkD8[3];                       /* 0xD8: per-difficulty cue range */
+    f32 shotLockAngle[3];               /* 0xD8: per-difficulty homing cone of the shot (degrees) */
 };
 
 /* Object record handled by this file (self->ctx). */
@@ -103,11 +103,11 @@ typedef struct {
     /* 0x70 */ f32 stepPhase;
     /* 0x74 */ f32 nextStepTime;
     /* 0x78 */ u16 stepIdx;
-    /* 0x7A */ u16 slot7A;
-    /* 0x7C */ u16 slot7C;
+    /* 0x7A */ u16 slotCat14;
+    /* 0x7C */ u16 slotCat22;
     /* 0x7E */ u16 pad7E;
-    /* 0x80 */ u16 slot80;
-    /* 0x82 */ u16 slot82;
+    /* 0x80 */ u16 slotCat7;
+    /* 0x82 */ u16 slotCat12;
     /* 0x84 */ s16 animIdx;
     /* 0x86 */ s16 pad86;
     /* 0x88 */ void *anim[3];
@@ -116,11 +116,11 @@ typedef struct {
     /* 0x9C */ f32 phase;
     /* 0xA0 */ f32 dur;
     /* 0xA4 */ f32 rate;
-    /* 0xA8 */ f32 unkA8;
-    /* 0xAC */ s32 unkAC;
-    /* 0xB0 */ u8 unkB0;
-    /* 0xB1 */ u8 unkB1;
-    /* 0xB2 */ u8 unkB2;
+    /* 0xA8 */ f32 waitTime;
+    /* 0xAC */ s32 waitCountMin;
+    /* 0xB0 */ u8 waitCountIdx;
+    /* 0xB1 */ u8 waitBooleanIdx;
+    /* 0xB2 */ u8 waitBooleanValue;
     /* 0xB3 */ u8 pendingState;
     /* 0xB4 */ s32 outOfRange;
 } AtPt;
@@ -131,7 +131,7 @@ struct AtPtSlot {
 };
 
 void initAtPtObject(struct AtPtSlot *owner);
-s32 tickAtPtCannonFireEffect(struct AtPtSlot *owner, s32 barrel);
+s32 fireAtPtCannon(struct AtPtSlot *owner, s32 barrel);
 
 extern s32 gMissionDifficulty;
 f32 gAtPtLodDistances[3] = { 6.0f, 12.0f, 12.0f };
@@ -161,7 +161,7 @@ void initAtPtObject(struct AtPtSlot *owner) {
                               (gMissionDifficulty + ctx->tmpl->motionParams)[1], (gMissionDifficulty + ctx->tmpl->motionParams)[3],
                               (gMissionDifficulty + ctx->tmpl->motionParams)[4]);
         initActorGun(ctx->obj, tmpl->motionParams[5], tmpl->motionParams[6], tmpl->motionParams[7], tmpl->motionParams[8],
-                                tickAtPtCannonFireEffect, 0, 10.0f, 15.0f, 0.0f);
+                                fireAtPtCannon, 0, 10.0f, 15.0f, 0.0f);
         setObjectDetailLevel(ctx->obj, ctx->tmpl->detailLevel);
     } else {
         ctx->state = 3;
@@ -209,15 +209,15 @@ void playAtPtFootstepSounds(AtPt *ctx, f32 dt, u8 silent) {
 }
 
 
-s32 tickAtPtCannonFireEffect(struct AtPtSlot *owner, s32 barrel) {
+s32 fireAtPtCannon(struct AtPtSlot *owner, s32 barrel) {
     Mat4x3 muzzle;
-    /* slot message; the trailing words are unused here but set the stack frame size */
+    /* message 0xA to the weapon cue (CueSetMsg in npc_cues_emitters.c): target, turn rate, lock cone; the trailing words are unused here but set the stack frame size */
     struct {
-        s16 a;
-        s16 b;
-        s32 unk04[2];
-        f32 c;
-        f32 d;
+        s16 id;
+        s16 target;
+        s32 pad04[2];
+        f32 turnRate;
+        f32 lockAngle;
         s32 pad[2];
     } msg;
     s32 hit;
@@ -231,10 +231,10 @@ s32 tickAtPtCannonFireEffect(struct AtPtSlot *owner, s32 barrel) {
     }
     hit = checkGunLineOfFire(ctx->obj, (f32 *)muzzle, 0, 0);
     if (hit == 1) {
-        msg.a = 0;
-        msg.b = getObjectNpcTypeId(ctx->obj);
-        msg.c = 5.0f;
-        msg.d = *(gMissionDifficulty + ctx->tmpl->unkD8); /* index first: addu (idx, base) */
+        msg.id = 0;
+        msg.target = getActorTargetSlot(ctx->obj);
+        msg.turnRate = 5.0f;
+        msg.lockAngle = *(gMissionDifficulty + ctx->tmpl->shotLockAngle); /* index first: addu (idx, base) */
         slotDispatcherIter(triggerCueWithSlotEffect(ctx->obj, 4, (f32 *)muzzle, gAtPtShotScale, hit, 10.0f, -1.0f), 0xA, (void *)&msg);
         sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
     }
@@ -418,7 +418,7 @@ struct AtPtDrawMsg {
 struct AtPtHitMsg {
     u16 projectileSlot;           /* 0x00 */
     u16 attacker;                 /* 0x02 */
-    u16 unk04;
+    u16 weaponType;               /* 0x04 */
     u16 damage;                   /* 0x06 */
 };
 
@@ -428,11 +428,11 @@ struct AtPtSetMsg {
         s32 asInt;
         f32 asFloat;
     } value;                      /* 0x00 */
-    s32 unk04;                    /* 0x04 */
-    u8 unk08;                     /* 0x08 */
-    u8 unk09;                     /* 0x09 */
-    u8 unk0A;                     /* 0x0A */
-    u8 unk0B[0xD];
+    s32 waitCountMin;              /* 0x04 */
+    u8 waitCountIdx;              /* 0x08 */
+    u8 waitBooleanIdx;            /* 0x09 */
+    u8 waitBooleanValue;          /* 0x0A */
+    u8 pad0B[0xD];
     u8 kind;                      /* 0x18 */
 };
 
@@ -523,15 +523,15 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
         self->frame = ctx;
         self->mesh = (u32)ctx->mesh;
-        ctx->slot7A = linkNpcIntoChain(gNpcCategoryHeads[14], self);
-        ctx->slot7C = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0x17 : 0x16], self);
+        ctx->slotCat14 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
+        ctx->slotCat22 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0x17 : 0x16], self);
         ctx->gunMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "rohr_tra", (s32 *)&ctx->gunPart);
         ctx->barrelMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "barrel_t", (s32 *)&ctx->barrelPart);
-        ctx->slot80 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
-        if (tmpl->unkA8 != 0) {
-            ctx->slot82 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
+        ctx->slotCat7 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
+        if (tmpl->linkSlotCat12 != 0) {
+            ctx->slotCat12 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
         } else {
-            ctx->slot82 = 0xFFFF;
+            ctx->slotCat12 = 0xFFFF;
         }
         ctx->radius = ctx->mesh->object_entry->afloat_list[2] * ctx->scale;
         ctx->aimYaw = 0.0f;
@@ -547,7 +547,7 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         if (*name != '-') {
             void *item = getLevelDatItemByName(name);
 
-            initActorAsType1(ctx->obj, item, ctx->tmpl->walkSpeed, ctx->tmpl->unk9C, ctx->tmpl->unk94, ctx->tmpl->unk98, 0.0f);
+            initActorAsType1(ctx->obj, item, ctx->tmpl->walkSpeed, ctx->tmpl->pathStartTime, ctx->tmpl->pathOffsetDist, ctx->tmpl->pathOffsetAngle, 0.0f);
             updateActorFlags(ctx->obj, 0x17, 0);
         }
         ctx->animIdx = 0;
@@ -627,7 +627,7 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                     ctx->phase += dt / ctx->dur;
                     if (ctx->phase >= 1.0f) {
                         ctx->phase = 1.0f;
-                        setType1ActorParams(ctx->obj, ctx->unkA8, ctx->unkB1, ctx->unkB2, ctx->unkB0, ctx->unkAC);
+                        setType1ActorParams(ctx->obj, ctx->waitTime, ctx->waitBooleanIdx, ctx->waitBooleanValue, ctx->waitCountIdx, ctx->waitCountMin);
                     } else {
                         checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->triggerZones);
                         dispatchEffectByActorType(ctx->obj, dt);
@@ -783,15 +783,15 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
             struct AtPtHitMsg *hit = arg;
 
             if (getNpcCurrentHealth(ctx->obj) > 0) {
-                extrapolateNpcPositionForCurrentMode((void *)hit);
+                spawnNpcHitImpactEffects((void *)hit);
                 sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
                 if (dealDamageToNpc(ctx->obj, hit->damage) <= 0) {
                     ctx->state = 2;
-                    unregisterAndFreeNpcSlot(ctx->slot7A, self);
-                    unregisterAndFreeNpcSlot(ctx->slot7C, self);
-                    unregisterAndFreeNpcSlot(ctx->slot80, self);
-                    if (ctx->slot82 != 0xFFFF) {
-                        unregisterAndFreeNpcSlot(ctx->slot82, self);
+                    unregisterAndFreeNpcSlot(ctx->slotCat14, self);
+                    unregisterAndFreeNpcSlot(ctx->slotCat22, self);
+                    unregisterAndFreeNpcSlot(ctx->slotCat7, self);
+                    if (ctx->slotCat12 != 0xFFFF) {
+                        unregisterAndFreeNpcSlot(ctx->slotCat12, self);
                     }
                     linkNpcIntoChain(gNpcCategoryHeads[10], self);
                     {
@@ -832,11 +832,11 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
 
             switch (kind) {
             case 1:
-                ctx->unkB1 = set->unk09;
-                ctx->unkB2 = set->unk0A;
-                ctx->unkB0 = set->unk08;
-                ctx->unkAC = set->unk04;
-                ctx->unkA8 = set->value.asFloat;
+                ctx->waitBooleanIdx = set->waitBooleanIdx;
+                ctx->waitBooleanValue = set->waitBooleanValue;
+                ctx->waitCountIdx = set->waitCountIdx;
+                ctx->waitCountMin = set->waitCountMin;
+                ctx->waitTime = set->value.asFloat;
                 ctx->pendingState = 1;
                 break;
             case 2:
@@ -848,14 +848,14 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 break;
             case 8:
                 if (getNpcCurrentHealth(ctx->obj) > 0) {
-                    unregisterAndFreeNpcSlot(ctx->slot7C, self);
-                    ctx->slot7C = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0x17 : 0x16], self);
-                    unregisterAndFreeNpcSlot(ctx->slot80, self);
-                    ctx->slot80 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 7 : 9], self);
-                    if (ctx->slot82 != 0xFFFF) {
-                        unregisterAndFreeNpcSlot(ctx->slot82, self);
-                        if (ctx->tmpl->unkA8 != 0) {
-                            ctx->slot82 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0xD : 0xC], self);
+                    unregisterAndFreeNpcSlot(ctx->slotCat22, self);
+                    ctx->slotCat22 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0x17 : 0x16], self);
+                    unregisterAndFreeNpcSlot(ctx->slotCat7, self);
+                    ctx->slotCat7 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 7 : 9], self);
+                    if (ctx->slotCat12 != 0xFFFF) {
+                        unregisterAndFreeNpcSlot(ctx->slotCat12, self);
+                        if (ctx->tmpl->linkSlotCat12 != 0) {
+                            ctx->slotCat12 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
                     setObjectDetailLevel(ctx->obj, set->value.asInt);

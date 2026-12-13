@@ -33,7 +33,7 @@ fake_func padding are still asm.
   permuter passes already.
 
 ### Local types changed/added
-- `struct UnkAtAtActor` gains unk50, unk58, unk5C, unk93, unk94 (a list node, passed by address) and unkF8.
+- `struct AtAtActor` gains unk50, unk58, unk5C, unk93, unk94 (a list node, passed by address) and unkF8.
 - `struct AtAtVec3` and the AT-AT structs moved above tickAtAtBodyTransform.
 - Added `AtAtColor`, `AtAtTmplFlags` (unk34->unk4C) and `AtAtVec3P`, the `AAV` macro, the `fabsfAsm` helper,
   `extern atAtForwardAxis`, and prototypes for the spawn/vector/sound helpers.
@@ -85,11 +85,11 @@ typed structs and the whole handler in one go about 25 minutes (compiled first t
 (mostly working out the stack-slot rule below with small test files under `cc1n64`); 86 -> match about 30 minutes.
 
 ### Structs (all local to the file; the eight matched functions were moved onto them and still match)
-- `struct UnkAtAtActor` now has the whole AT-AT context: `union AtAtFrame frame` (Mat4x3 / `struct AtAtVec3 row[4]`;
-  rows position, forward, up, velocity; the old `unk24` is `frame.m[3]`), mesh 0x30 (`struct UnkAtAtModel`: header
+- `struct AtAtActor` now has the whole AT-AT context: `union AtAtFrame frame` (Mat4x3 / `struct AtAtVec3 row[4]`;
+  rows position, forward, up, velocity; the old `unk24` is `frame.m[3]`), mesh 0x30 (`struct AtAtModel`: header
   with scale 0x34 / radius 0x44, LOD pointer 0x04, flags `u16` 0x08, anim tree 0x18, matrix 0x28), `struct
   AtAtTemplate *` 0x34, `void *` object 0x38 (spawnAtAtCollapseDust reads the object's `unk198` through `struct
-  UnkAtAtObj *`), joint_4/head part nodes 0x3C/0x40 (`struct AtAtHmtNode`, matrix at 0x1C) and their part definitions
+  AtAtObject *`), joint_4/head part nodes 0x3C/0x40 (`struct AtAtHmtNode`, matrix at 0x1C) and their part definitions
   0x44/0x48 (`struct AtAtMaterial`, the AT-ST player material layout), path 0x4C (`struct CraftNpcCtx`),
   radius/scale/head yaw/pitch 0x50-0x5C, slot ids `u16` 0x60-0x6A (0x64 unused), linked flag 0x6C, `s8` death
   footstep index 0x6D, foot index 0x6E, anim index 0x6F (0 walk, 1 die), anims `s32[2]` 0x70, slot/channel 0x78/0x7C,
@@ -181,7 +181,7 @@ declare it returning `s32` with a comment (the u8 definition still matches). `np
 
 **spawnAtAtFootstepDustBurst (115 insns per check_func) MATCH**, first compile, ported from the build-check fork
 (`~/rs64_work/build-check-fork/src/mission_overlay/npc_at_at.c`, same name there) onto this file's `struct
-UnkBurstParams`. File ends at `OBJECT MATCH` (10 matched in C; only `fake_func_800CEF1C` padding is asm). No permuter,
+AtAtDustEmitterTmpl`. File ends at `OBJECT MATCH` (10 matched in C; only `fake_func_800CEF1C` padding is asm). No permuter,
 no RTL dumps needed.
 
 What decided it: **the `unk64` store belongs in field order**, after `unk5C`, not right after the position copy.

@@ -539,10 +539,10 @@ void stopNewestSpeechSlot(void) {
     }
 }
 
-extern s32 D_8010CA20;
+extern u32 gMissionMode;
 
 void playSpeechClipGated(u32 clip, u8 volume, f32 delay, u8 onlyWhenQueueEmpty) {
-    if (D_8010CA20 == 0) {
+    if (gMissionMode == 0) {
         if (onlyWhenQueueEmpty == 0 || gSpeechClipQueueFree == 16) {
             playSpeechClip(clip, volume, delay, (onlyWhenQueueEmpty != 0) << 3);
         }

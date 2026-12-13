@@ -147,12 +147,13 @@ void checkComplexObjectives(f32 dt) {
     levelObjectiveHandlers[gCurrentLevel].checkComplexObjectives(dt);
 }
 
+// Message 5 (hit), as SprayHitMsg in npc_cues_emitters.c.
 struct DatItemDamage {
-    u16 unk0;
-    u16 unk2;
-    u16 unk4;
+    u16 source;
+    u16 owner;
+    u16 kind;
     s16 amount;
-    s32 unk8;
+    s32 hit;
 };
 
 struct DatItemHealthQuery {
@@ -176,15 +177,15 @@ s32 dealDamagetoDatItem(const char *name, s32 damage) {
     item = getLevelDatItemByName((char *)name);
     if (item != NULL) {
         if (*(u16 *)(item + 6) != 0xFFFF) {
-            dmg.unk0 = 0xFFFF;
-            dmg.unk2 = 0xFFFF;
-            dmg.unk4 = 7;
+            dmg.source = 0xFFFF;
+            dmg.owner = 0xFFFF;
+            dmg.kind = 7;
             if (damage <= 0xFFFF) {
                 dmg.amount = damage;
             } else {
                 dmg.amount = -1;
             }
-            dmg.unk8 = 0;
+            dmg.hit = 0;
             slotDispatcherIter(*(u16 *)(item + 6), 5, (UNIDENTIFIED_TYPE *)&dmg);
             npc = getNpcContextByIndex(*(u16 *)(item + 6));
             if (npc->object != 0) {

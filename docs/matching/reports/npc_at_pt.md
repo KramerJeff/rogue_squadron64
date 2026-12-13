@@ -6,7 +6,7 @@ Matched all four tier A functions; each matched on the first translation. Not at
 and the two tier D functions.
 
 - `playAtPtFootstepSounds` (96): switch on `animIdx` picks a time table and a sound-choice table.
-- `tickAtPtCannonFireEffect` (84): `arg0 + 4` points at the object record. The slot message struct needs two
+- `fireAtPtCannon` (84): `arg0 + 4` points at the object record. The slot message struct needs two
   unused trailing words to keep the frame size.
 - `aimAtPtGunAtTarget` (363): unused locals from their version dropped. The two branches each need
   their own block-scope arrays. Their 3-int copy type became a 3-float struct (`AimVec3`).

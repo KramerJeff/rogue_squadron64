@@ -83,7 +83,7 @@ here.
 
 ## Depth pass 2 (2026-11-28)
 
-Assigned: spawnDebrisBurstFromTemplate, extrapolateNpcPositionForCurrentMode, spawnCameraConeSparkBurst,
+Assigned: spawnDebrisBurstFromTemplate, spawnNpcHitImpactEffects, spawnCameraConeSparkBurst,
 spawnDistanceScaledDebrisBurst, buildNpcAnchoredCameraEffectTransform, explosionEffectNpcHandler.
 
 ### spawnDebrisBurstFromTemplate (240): MATCHED
@@ -92,7 +92,7 @@ spawnDistanceScaledDebrisBurst, buildNpcAnchoredCameraEffectTransform, explosion
 expression, `a = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;` etc. The two INCLUDE_RODATA lines
 (D_main_8003D448, D_main_8003D454) are deleted; `up` stays a `struct Struct3f`.
 
-### extrapolateNpcPositionForCurrentMode (71): MATCHED
+### spawnNpcHitImpactEffects (71): MATCHED
 Two fixes:
 - frame 0x40: an extra unused `Vec3f unusedTmp;` local (gcc allocates stack for unused arrays).
 - element 0 scheduled first: the inline's destination must be a struct pointer
@@ -154,7 +154,7 @@ a volatile read and a `u8 *` alias of gParticleSprites, `0x1E + D_...`, `0x100 +
 - `-fno-schedule-insns2` and `-fno-schedule-insns` through `check_func.py --cflags=...` with `--keep` (then reading
   the kept `a.s`) show the sched1 and RA results. This is how the 5.0f/f2 and neg.s/f0 assignments were tracked.
 - The MEM_IN_STRUCT alias rule (a store into a struct at a varying address does not conflict with a scalar load
-  at a fixed address, and the reverse) decided two matches here: extrapolateNpcPositionForCurrentMode (struct
+  at a fixed address, and the reverse) decided two matches here: spawnNpcHitImpactEffects (struct
   destination) and explosionEffectNpcHandler (struct alias of a global).
 
 ### Nothing needed outside the file
@@ -352,7 +352,7 @@ burst; the NPC destroys itself after both bursts (`debrisDone == 2`).
   audio flag 0x1D8, `GlowNode dat` 0x1DC. This is the same object that `UnkDebrisBurstOwner`
   (spawnDebrisBurstFromTemplate) and `UnkSpawnedNpcCtx` (initSpawnedNpcHealthAndDetail) view partially; they were
   not touched (not assigned), the call passes `(struct UnkDebrisBurstOwner *)ctx`.
-- `PgHeavyTmpl` (same layout as WdHeavyTmpl_7CEA0), `PgTickMsg`, `PgDrawMsg`, `PgHitSrc`/`PgHitMsg` (as in world_devastator),
+- `PgHeavyTmpl` (same layout as WdHeavyTmpl), `PgTickMsg`, `PgDrawMsg`, `PgHitSrc`/`PgHitMsg` (as in world_devastator),
   `PgDebrisMsg` (message 15), `PgVec3`.
 - The joint pose uses the typed `struct meshdef0` fields (flags, somevector0/1/2, somequat0) in two static inlines
   `pgJointBegin` / `pgJointEnd` (same code as poseSpeederFlap in mission_overlay/player_snow_speeder), around each joint's own
@@ -422,4 +422,4 @@ Defined `gWhiteWakeColor` (u8[4]) and the pad `D_main_800A0D74` (u32[3], leftove
 
 ## Data and bss
 
-Defined (80139990 0xF20-0xFC0): `gGroundHitMarkerTime`, `gNextSullustBurstTime`, `gNextCraftWakeTime`, `gDebrisBurstForceField`, `D_main_bss_8013A8F0` (both struct UnkSprayParticleSlot, 0x30), `gSparkBurstForceField`, `gWaterSprayLoaded`. `gSparkBurstForceField` is 0x24 in the target and `gWaterSprayLoaded` sits at +0x24 of it, so it has its own struct `UnkSparkForceField` (0x24); `addEmitterForceField` takes `void *`. No aliases. check_func: OBJECT MATCH.
+Defined (80139990 0xF20-0xFC0): `gGroundHitMarkerTime`, `gNextSullustBurstTime`, `gNextCraftWakeTime`, `gDebrisBurstForceField`, `gUnusedBurstForceField` (both struct UnkSprayParticleSlot, 0x30), `gSparkBurstForceField`, `gWaterSprayLoaded`. `gSparkBurstForceField` is 0x24 in the target and `gWaterSprayLoaded` sits at +0x24 of it, so it has its own struct `UnkSparkForceField` (0x24); `addEmitterForceField` takes `void *`. No aliases. check_func: OBJECT MATCH.

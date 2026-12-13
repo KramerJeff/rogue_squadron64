@@ -74,22 +74,26 @@ run beside the ISSUES work, but not at the same time as anything else that edits
 Measured with `python3 tools/naming_progress.py` (it counts the `D_*` names in the linker map, so its numbers
 differ from the first estimate written with this plan):
 
-| What | Before wave 0 | After wave 8 |
-|---|---:|---:|
-| Data symbols still named `D_*` (linker map) | 2,168 | 506 |
-| ... of those referenced from `src/` or `include/` | 1,766 | 106 |
-| Functions still named `func_*` (referenced from C) | 237 | 6 |
-| `unkXX` struct fields (headers) | 616 | 115 |
-| `unkXX` struct fields (`.c` files) | 20,207 | 2,940 |
-| `argN` parameters in `.c` files | 12,034 | 87 |
+| What | Before wave 0 | After wave 8 | After the data wave | After wave 9 |
+|---|---:|---:|---:|---:|
+| Data symbols still named `D_*` (linker map) | 2,168 | 506 | 379 | 331 |
+| ... of those referenced from `src/` or `include/` | 1,766 | 106 | 297 | 249 |
+| Functions still named `func_*` (referenced from C) | 237 | 6 | 6 | 5 |
+| `unkXX` struct fields (headers) | 616 | 115 | 118 | 109 |
+| `unkXX` struct fields (`.c` files) | 20,207 | 2,940 | 2,788 | 648 |
+| `argN` parameters in `.c` files | 12,034 | 87 | 96 | 82 |
+
+The data wave raised the "referenced" count: its `D_*` definitions moved into C. Wave 9 found almost all of them
+are padding, instruction words split as data, write-only bss, or compiler constants that only `8F970.s` reads.
 
 `naming_progress.py --top 40` lists the most-referenced `D_*` globals left, and `--files <c files>` the `D_*` and
 `func_*` names those files own (the file that defines a function, else the file that uses a global most). Wave 0
 named 29 of the 30 most-referenced globals (`gLevelTerrain`, `gNpcCategoryHeads`, `gDisplayListHead`,
 `gFrameRenderState`, `gMissionDifficulty`...); `D_main_bss_80138058`, a dummy argument nothing reads, stays.
 
-All nine waves were done on 2026-12-06/07 (`HISTORY.md`, "Naming waves"; how to run one: `matching/HANDOFF.md`, "A
-naming wave"). What is left is mostly what names cannot fix:
+All nine waves were done on 2026-12-06/07, and a tenth (wave 9, leftovers after the data wave) on 2026-12-13
+(`HISTORY.md`, "Naming waves"; how to run one: `matching/HANDOFF.md`, "A naming wave"). What is left is mostly what
+names cannot fix (the open items from wave 9 are in `code_audit/ISSUES.md`, "Left from naming wave 9"):
 
 - ~~**Not names but code or types**~~: done 2026-12-12 (`HISTORY.md`, "Housekeeping batch"). `account_data.packedMedals`,
   `CutsceneEntry` (emitter, volume, glow), the `CraftShadow` blocks (`hob.h` structs), `SaveDataBody.unlockBits` (byte 5 is the language).

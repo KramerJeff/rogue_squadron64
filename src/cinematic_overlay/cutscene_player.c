@@ -83,7 +83,7 @@ struct cutsceneIdMapEntry {
 struct CutsceneAssetPath {
     char path[0x20]; /* 0x00 */
     char name[0x10]; /* 0x20 */
-    f32 unk30[3];    /* 0x30 */
+    f32 lodDistances[3];    /* 0x30 */
     char anim[0x18]; /* 0x3C */
     f32 scale;       /* 0x54 */
     u32 flags;       /* 0x58 */
@@ -99,10 +99,10 @@ struct CutsceneSlotOffset {
 }; // size = 0x14
 
 struct CinematicVideoMode {
-    u16 unk0;
-    u16 unk2;
-    u16 unk4;
-    u16 unk6;
+    u16 lutSize;
+    u16 textureArenaKb;
+    u16 dlPoolKb;
+    u16 outBufKb;
 };
 
 struct CinematicVec3 {
@@ -135,7 +135,7 @@ struct CinematicDispatchCtx {
     struct meshdef1 *rootMesh;          /* 0x48 */
 };
 
-struct UnkCutsceneActionSlot {
+struct CutsceneWingMove {
     f32 fromAngle;  /* wing angle the move starts at */
     f32 toAngle;
     f32 startTime;  /* cutscene t (0..1) */
@@ -145,13 +145,14 @@ struct UnkCutsceneActionSlot {
     u8 pad13;
 };
 
-struct CutsceneBurstChild {
+// gCutsceneBurstForceField: an emitter force field (addEmitterForceField), as UnkSparkForceField in explosion_effects.c.
+struct CutsceneForceField {
     u8 pad00[0xC];
-    s32 unk0C; /* 0x0C */
-    f32 unk10; /* 0x10 */
-    s32 unk14; /* 0x14 */
+    s32 forceX; /* 0x0C */
+    f32 forceY; /* 0x10 */
+    s32 forceZ; /* 0x14 */
     u8 pad18[0x8];
-    u8 unk20;  /* 0x20 */
+    u8 inactive;  /* 0x20 */
 };
 
 INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/cutscene_player", D_cinematic_overlay_800A5130);
@@ -335,7 +336,7 @@ u16 cutsceneLevelMaxGridCells[] = {
     0x28A, 0x258, 0x258, 0x258, 0x258, 0x258, 0x230, 0x2BC, 0x1F4, 0x1F4,
     0x258, 0x226, 0x21C, 0x23F, 0x258, 0x258, 0x258, 0x258, 0x258, 0x190,
 };
-struct UnkCinematicFade *gCutsceneFadeOverlay = NULL;
+struct CinematicBackdropView *gCutsceneFadeOverlay = NULL;
 u8 gCutsceneFadeHoldFrames = 0;
 u16 D_cinematic_overlay_800B093A = 0x25C8;
 
@@ -356,10 +357,10 @@ struct meshdef1 gCutsceneRootMesh;
 struct CinematicListNode gCutsceneRootNode;
 struct UiLookupTable *gCutsceneOverlayList;
 struct UiLookupTable *gCutsceneBackdropList;
-struct UnkCinematicFade *gCutsceneBackdropNin;
-struct UnkCinematicFade *gCutsceneBackdropF5;
-struct UnkCinematicFade *gCutsceneBackdropFactor;
-struct UnkCinematicFade *gCutsceneBackdropBigCor;
+struct CinematicBackdropView *gCutsceneBackdropNin;
+struct CinematicBackdropView *gCutsceneBackdropF5;
+struct CinematicBackdropView *gCutsceneBackdropFactor;
+struct CinematicBackdropView *gCutsceneBackdropBigCor;
 u8 gCutsceneYwingCockpitVisible;
 u8 *gCutsceneYwingCockpit;
 u8 gCutsceneEndRequested;
@@ -375,7 +376,7 @@ f32 gEndingMedalScale;
 struct rgba gEndingMedalTint;
 u8 D_cinematic_overlay_800B0B38[8];
 void *gCutsceneAssetAnims[32];
-struct UnkCutsceneActionSlot gCutsceneWingMoves[16];
+struct CutsceneWingMove gCutsceneWingMoves[16];
 struct CutsceneEffectSlot gCutsceneEffectSlots[0x40];
 struct CutsceneEntry *gCutsceneEntries;
 struct cuts_file_constant *gCurrentCutsceneFile;
@@ -389,7 +390,7 @@ u8 D_cinematic_overlay_800B1A38[8];
 struct CinematicVec3 gCutsceneListenerPrevPos;
 u8 gCutsceneAudioListener[0x90];
 u8 *gCutsceneSparkPalettes[3];
-struct CutsceneBurstChild gCutsceneBurstForceField;
+struct CutsceneForceField gCutsceneBurstForceField;
 u8 D_cinematic_overlay_800B1B18[8];
 u16 gCutsceneEnvMapNormalCacheIds[64];
 Vec3f gCutsceneEnvMapNormalCache[64];
@@ -767,15 +768,15 @@ void sampleCutsceneTrack(struct CinematicTrackKey *keys, f32 *out, f32 t, f32 du
     *out = w[0] * vals[0] + w[1] * vals[1] + w[2] * vals[2] + w[3] * vals[3];
 }
 
-struct UnkCinematicFade;
+struct CinematicBackdropView;
 
 extern u8 gEndingCutsceneActive;
 extern u16 gTerrainRenderNpcSlot;
 extern f32 D_main_bss_80136FAC;
 extern f32 gFogStartFraction;
 void loadWeaponsHobObjects(void);
-struct UnkCinematicFade *loadBackdropAsset(char *, s32, s32, u8);
-void *getBackdropElement(struct UnkCinematicFade *backdrop);
+struct CinematicBackdropView *loadBackdropAsset(char *, s32, s32, u8);
+void *getBackdropElement(struct CinematicBackdropView *backdrop);
 void buildCutsceneGradientBuffers(void);
 
 void setupCutsceneLevel(u32 level, u8 type UNUSED) {
@@ -894,13 +895,13 @@ void renderCutsceneNpcs(struct CinematicListNode **list, u8 level UNUSED) {
 
 struct YwingMesh {
     u8 pad00[0xC];
-    void *unk0C; /* 0x0C */
-    void *unk10; /* 0x10 */
+    void *nodeNext; /* 0x0C */
+    void *nodePrev; /* 0x10 */
 };
 
 struct CinematicRenderCtx {
     void *drawList;       /* 0x00: the display list setupCameraMatrices draws */
-    void *unk04; /* 0x04 */
+    void *lights; /* 0x04 */
     void *overlayObjects; /* 0x08 */
     void *backdropObjects; /* 0x0C */
     u8 pad10[0x14];
@@ -971,10 +972,10 @@ void drawCutsceneFrame(struct CinematicRenderCtx *view, u8 level) {
         view->drawList = NULL;
         // Probably macros in the original: both do/while (0) wrappers are needed to match.
         do {
-            ((struct YwingMesh *)gCutsceneYwingCockpit)->unk0C = NULL;
-            ((struct YwingMesh *)gCutsceneYwingCockpit)->unk10 = NULL;
+            ((struct YwingMesh *)gCutsceneYwingCockpit)->nodeNext = NULL;
+            ((struct YwingMesh *)gCutsceneYwingCockpit)->nodePrev = NULL;
         } while (0);
-        view->drawList = &((struct YwingMesh *)gCutsceneYwingCockpit)->unk0C;
+        view->drawList = &((struct YwingMesh *)gCutsceneYwingCockpit)->nodeNext;
         do {
             setupCameraMatrices((struct CameraSetup *)view);
             setClearColorEnabled(1);
@@ -1125,20 +1126,20 @@ struct CutsceneMeshTop {
 struct CutsceneMeshInst {
     struct CutsceneMeshTop *top; /* 0x00 */
     u8 pad04[0x60];
-    u32 unk64; /* 0x64 */
+    u32 meshFlags; /* 0x64 */
 };
 
 struct CutsceneHobView {
     u8 pad00[0x4];
-    void *unk04; /* 0x04 */
+    void *lodDistances; /* 0x04 */
     u8 pad08[0x10];
-    s32 unk18;   /* 0x18 */
+    s32 firstChild;   /* 0x18 */
 };
 
-struct CutsceneCraftCtx {
+struct CutsceneShadowView {
     u8 pad00[0x10];
-    f32 unk10; /* 0x10 */
-    f32 unk14; /* 0x14 */
+    f32 lightShift; /* 0x10 */
+    f32 fadeHeight; /* 0x14 */
 };
 
 
@@ -1165,7 +1166,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
     u8 n;
     u8 nLoaded;
     char *path;
-    struct CutsceneCraftCtx *ctx;
+    struct CutsceneShadowView *ctx;
     struct CutsceneMeshInst *inst;
 
     nLoaded = 0;
@@ -1230,7 +1231,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
             gCutsceneEntries[i].meshInstance = inst;
             gCutsceneEntries[i].hob = inst;
             inst->top->mid->leaf->flags &= ~8;
-            ((struct CutsceneMeshInst *)gCutsceneEntries[i].meshInstance)->unk64 &= ~8;
+            ((struct CutsceneMeshInst *)gCutsceneEntries[i].meshInstance)->meshFlags &= ~8;
         } else {
             gCutsceneEntries[i].hob = instantiateHobObjectByName(&lower[j]);
             gCutsceneEntries[i].meshInstance = NULL;
@@ -1241,17 +1242,17 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
             }
             createMeshGlows(&gCutsceneEntries[i].glow, gCutsceneEntries[i].hob);
         }
-        ((struct CutsceneHobView *)gCutsceneEntries[i].hob)->unk04 = gCutsceneAssetPaths[assetIdx].unk30;
+        ((struct CutsceneHobView *)gCutsceneEntries[i].hob)->lodDistances = gCutsceneAssetPaths[assetIdx].lodDistances;
         gCutsceneEntries[i].craftModel = NULL;
         if (gCutsceneEntries[i].assetFlags & 1) {
             gCutsceneEntries[i].craftModel = allocAndSetupModelInstance(gCutsceneEntries[i].hob);
         }
         if (gCutsceneEntries[i].assetFlags & 4) {
-            ctx = (struct CutsceneCraftCtx *)allocateCraftShadow(cutsceneAssetShadowParams[assetIdx].halfWidth, cutsceneAssetShadowParams[assetIdx].halfLength,
+            ctx = (struct CutsceneShadowView *)allocateCraftShadow(cutsceneAssetShadowParams[assetIdx].halfWidth, cutsceneAssetShadowParams[assetIdx].halfLength,
                                                  cutsceneAssetShadowParams[assetIdx].shadowType);
             gCutsceneEntries[i].shadow = ctx;
-            ctx->unk14 = 7.0f;
-            ((struct CutsceneCraftCtx *)gCutsceneEntries[i].shadow)->unk10 = 0.2f;
+            ctx->fadeHeight = 7.0f;
+            ((struct CutsceneShadowView *)gCutsceneEntries[i].shadow)->lightShift = 0.2f;
         }
         ENTRY_U32(i, 0x58) = 0xFFFF;
         if (gCutsceneAssetPaths[assetIdx].anim[0] != 0) {
@@ -1259,7 +1260,7 @@ void spawnCutsceneObjectsFromList(struct cuts_file_constant *cutscene, u8 levelI
                 gCutsceneAssetAnims[assetIdx] = load_asset_with_malloc_flags(gCutsceneAssetPaths[assetIdx].anim, 0x10);
                 model_animation_offset_convert(gCutsceneAssetAnims[assetIdx]);
             }
-            ENTRY_U32(i, 0x58) = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)((struct CutsceneHobView *)gCutsceneEntries[i].hob)->unk18,
+            ENTRY_U32(i, 0x58) = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)((struct CutsceneHobView *)gCutsceneEntries[i].hob)->firstChild,
                                                                 gCutsceneAssetAnims[assetIdx]);
             gCutsceneEntries[i].animChannel = markModelAnimChannelEntryActive(ENTRY_U32(i, 0x58), 0);
             setModelAnimSlotCycleDuration(ENTRY_U32(i, 0x58), 1.0f);
@@ -1828,10 +1829,10 @@ void initCutsceneScene(struct cuts_file_constant *cutscene) {
 }
 
 struct CinematicViewSetup {
-    s32 unk00; /* 0x00 */
-    s32 unk04; /* 0x04 */
-    s32 unk08; /* 0x08 */
-    s32 unk0C; /* 0x0C */
+    s32 scene; /* 0x00 */
+    s32 lights; /* 0x04 */
+    s32 lateSubtitles; /* 0x08 */
+    s32 earlySubtitles; /* 0x0C */
     s32 width;   /* 0x10 */
     s32 height;  /* 0x14 */
     s32 centerX; /* 0x18 */
@@ -1884,10 +1885,10 @@ void initCutsceneVideo(struct CinematicViewSetup *view, u8 level, u8 type) {
     // needed to match: table base in its own variable, offset summed as level * 8 + type * 160
     mode = (struct CinematicVideoMode *)(table + (level * 8 + type * 160));
     gBootConfig.memoryConfig.flags = (gCutsceneScreenHeight > 240) << 6;
-    gBootConfig.memoryConfig.outBufSize = mode->unk6 << 10;
-    gBootConfig.memoryConfig.textureArenaSize = mode->unk2 << 10;
-    gBootConfig.memoryConfig.dlPoolSize = mode->unk4 << 10;
-    gBootConfig.memoryConfig.lutSize = mode->unk0;
+    gBootConfig.memoryConfig.outBufSize = mode->outBufKb << 10;
+    gBootConfig.memoryConfig.textureArenaSize = mode->textureArenaKb << 10;
+    gBootConfig.memoryConfig.dlPoolSize = mode->dlPoolKb << 10;
+    gBootConfig.memoryConfig.lutSize = mode->lutSize;
     if (gGameSettings.expansionPakPresent != 0) {
         gBootConfig.memoryConfig.outBufSize += 0x20000;
         gBootConfig.memoryConfig.textureArenaSize += 0x80000;
@@ -1908,9 +1909,9 @@ void initCutsceneVideo(struct CinematicViewSetup *view, u8 level, u8 type) {
     loadGameOrFrontTxtFile("game_TXT");
     initVoiceSubtitleSystem();
     setSubtitleOverlayScreenPos(0, -4);
-    view->unk04 = 0;
-    view->unk08 = 0;
-    view->unk0C = 0;
+    view->lights = 0;
+    view->lateSubtitles = 0;
+    view->earlySubtitles = 0;
     view->width = gCutsceneViewWidth;
     view->height = gCutsceneViewHeight;
     view->centerX = gCutsceneViewWidth >> 1;
@@ -2119,7 +2120,7 @@ void tickCutsceneWingMoves(f32 time) {
     f32 t;
     f32 angle;
     u8 *nodeA;
-    struct UnkCutsceneActionSlot *slot;
+    struct CutsceneWingMove *slot;
     u16 type;
     u16 i;
 
@@ -2245,23 +2246,23 @@ INCLUDE_RODATA("asm/nonmatchings/cinematic_overlay/cutscene_player", strCutYwng)
 
 // Message sent through slotDispatcherIter(idx, 5, &msg) to the building NPC that is being blown up.
 struct CutsceneDebrisMsg {
-    u16 unk00;                   /* 0x00 */
-    u16 unk02;                   /* 0x02 */
-    u16 unk04;                   /* 0x04 */
-    u16 unk06;                   /* 0x06 */
+    u16 source;                   /* 0x00 */
+    u16 owner;                   /* 0x02 */
+    u16 kind;                   /* 0x04 */
+    u16 damage;                   /* 0x06 */
     struct CinematicVec3 *posp;  /* 0x08 */
     s32 unk0C;                   /* 0x0C */
     struct CinematicVec3 pos;    /* 0x10 */
     struct CinematicVec3 dir;    /* 0x1C */
-    s32 unk28;                   /* 0x28 */
-    f32 unk2C;                   /* 0x2C */
-    f32 unk30;                   /* 0x30 */
+    s32 hitT;                   /* 0x28 */
+    f32 hitDistance;                   /* 0x2C */
+    f32 hitVolume;                   /* 0x30 */
     char *name;                  /* 0x34 */
 }; // size 0x38
 
 struct CutsceneDebrisRadius {
     u8 pad00[0x48];
-    f32 unk48; /* 0x48 */
+    f32 radiusSq; /* 0x48 */
 };
 
 struct CutsceneDebrisScale {
@@ -2316,14 +2317,14 @@ static inline struct NpcContext *findCutsceneNpcByName(char *name, struct findAc
 
 void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
     struct rgba col;
-    Vec3f v30;
-    Vec3f v40;
+    Vec3f point;
+    Vec3f dir;
     struct CutsceneDebrisMsg p;
     struct CinematicVec3 pos;
     struct CutsceneEffectSlot s;
     struct findActiveNpcInSlotChain_arg1 iter;
     struct CutsceneEffectSlot s2;
-    Vec3f v100;
+    Vec3f conePoint;
     u16 idx;
     struct NpcContext *ctx;
     struct CutsceneDebrisObj *o;
@@ -2334,17 +2335,17 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
     u16 i;
 
     col = cutsceneEffectColor;
-    p.unk00 = 0xFFFF;
-    p.unk02 = 0xFFFF;
-    p.unk04 = 7;
-    p.unk06 = 10000;
+    p.source = 0xFFFF;
+    p.owner = 0xFFFF;
+    p.kind = 7;
+    p.damage = 10000;
     p.posp = &p.pos;
-    p.unk28 = 0;
+    p.hitT = 0;
     p.name = NULL;
     p.dir.x = 0.0f;
     p.dir.z = 0;
-    p.unk2C = 2.0f;
-    p.unk30 = 10.0f;
+    p.hitDistance = 2.0f;
+    p.hitVolume = 10.0f;
     p.dir.y = 1.0f;
     switch (e->param0) {
         case 0:
@@ -2352,7 +2353,7 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             if (ctx != NULL) {
                 o = (struct CutsceneDebrisObj *)ctx->ctx;
                 s2.type = 1;
-                r = sqrtfAsm((*o->unk30)->unk48) * 0.25f;
+                r = sqrtfAsm((*o->unk30)->radiusSq) * 0.25f;
                 s2.sizeSpread = 6.0f;
                 s2.size = r;
                 s2.pos[0] = o->x;
@@ -2388,15 +2389,15 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
                 spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 14.0f, 1.5f, 1.4f);
                 spawnOrientedNpc(0, &p.pos, &p.dir, &col, 0.5f, 13.0f, 1.5f, 2.1f);
                 for (i = 0; i < 12; i++) {
-                    randomDirectionInCone(v30, v40, 1.5f, 120, 0, 0);
-                    v30[0] = p.pos.x + v30[0];
-                    v30[1] = p.pos.y + v30[1];
-                    v30[2] = p.pos.z + v30[2];
-                    scaleVec3ByRandomRange(v40, 2.0f, 4.0f);
+                    randomDirectionInCone(point, dir, 1.5f, 120, 0, 0);
+                    point[0] = p.pos.x + point[0];
+                    point[1] = p.pos.y + point[1];
+                    point[2] = p.pos.z + point[2];
+                    scaleVec3ByRandomRange(dir, 2.0f, 4.0f);
                     a = fabsfAsm(((rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
                     b = (fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.0078125f) + 1.0f) * 3.0f + 6.0f;
                     c = (fabsfAsm(((rand() & 0x7F) - 64.0f) / 320.0f) + 0.6f) * 1.5f;
-                    spawnDebris1Npc(v30, v40, a, b, c);
+                    spawnDebris1Npc(point, dir, a, b, c);
                 }
                 slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&p);
             }
@@ -2411,37 +2412,37 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
                 spawnOrientedNpc(2, &p.pos, &p.dir, &col, 0.5f, 8.0f, 0.75f,
                                  0.35f);
                 slotDispatcherIter(idx, 5, (UNIDENTIFIED_TYPE *)&p);
-                v40[0] = 0.0f;
-                v40[1] = 1.0f;
-                v40[2] = 0.0f;
-                v30[0] = -3.2f;
-                v30[1] = 4.0f;
-                v30[2] = -1.2f;
-                v30[0] = p.pos.x + v30[0];
-                v30[1] = p.pos.y + v30[1];
-                v30[2] = p.pos.z + v30[2];
-                spawnCutsceneParticleEmitter(0, 4, v30, v40);
-                v30[0] = 2.5f;
-                v30[1] = 4.0f;
-                v30[2] = -0.8f;
-                v30[0] = p.pos.x + v30[0];
-                v30[1] = p.pos.y + v30[1];
-                v30[2] = p.pos.z + v30[2];
-                spawnCutsceneParticleEmitter(0, 4, v30, v40);
-                v30[0] = -1.0f;
-                v30[1] = 4.0f;
-                v30[2] = 1.2f;
-                v30[0] = p.pos.x + v30[0];
-                v30[1] = p.pos.y + v30[1];
-                v30[2] = p.pos.z + v30[2];
-                spawnCutsceneParticleEmitter(0, 4, v30, v40);
-                v30[0] = 2.8f;
-                v30[1] = 4.0f;
-                v30[2] = 1.7f;
-                v30[0] = p.pos.x + v30[0];
-                v30[1] = p.pos.y + v30[1];
-                v30[2] = p.pos.z + v30[2];
-                spawnCutsceneParticleEmitter(0, 4, v30, v40);
+                dir[0] = 0.0f;
+                dir[1] = 1.0f;
+                dir[2] = 0.0f;
+                point[0] = -3.2f;
+                point[1] = 4.0f;
+                point[2] = -1.2f;
+                point[0] = p.pos.x + point[0];
+                point[1] = p.pos.y + point[1];
+                point[2] = p.pos.z + point[2];
+                spawnCutsceneParticleEmitter(0, 4, point, dir);
+                point[0] = 2.5f;
+                point[1] = 4.0f;
+                point[2] = -0.8f;
+                point[0] = p.pos.x + point[0];
+                point[1] = p.pos.y + point[1];
+                point[2] = p.pos.z + point[2];
+                spawnCutsceneParticleEmitter(0, 4, point, dir);
+                point[0] = -1.0f;
+                point[1] = 4.0f;
+                point[2] = 1.2f;
+                point[0] = p.pos.x + point[0];
+                point[1] = p.pos.y + point[1];
+                point[2] = p.pos.z + point[2];
+                spawnCutsceneParticleEmitter(0, 4, point, dir);
+                point[0] = 2.8f;
+                point[1] = 4.0f;
+                point[2] = 1.7f;
+                point[0] = p.pos.x + point[0];
+                point[1] = p.pos.y + point[1];
+                point[2] = p.pos.z + point[2];
+                spawnCutsceneParticleEmitter(0, 4, point, dir);
             }
             break;
         case 5:
@@ -2452,20 +2453,20 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             pos.y = 1.01f;
             pos.z = 38.24f;
             for (i = 0; i < 12; i++) {
-                randomDirectionInCone(v100, v40, 2.0f, 25, 96, -2);
-                scaleVec3ByRandomRange(v40, 2.0f, 8.0f);
+                randomDirectionInCone(conePoint, dir, 2.0f, 25, 96, -2);
+                scaleVec3ByRandomRange(dir, 2.0f, 8.0f);
                 {
                     f32 a5;
                     f32 b5;
 
                     a5 = ((rand() & 0x7F) - 64.0f) * 0.125f + 11.0f;
                     b5 = ((rand() & 0x7F) - 64.0f) * 0.00390625f + 1.25f;
-                    spawnDebris1Npc(&pos, v40, a5, b5, ((rand() & 0x7F) - 64.0f) / 320.0f + 0.6f);
+                    spawnDebris1Npc(&pos, dir, a5, b5, ((rand() & 0x7F) - 64.0f) / 320.0f + 0.6f);
                 }
             }
-            spawnOrientedNpc(2, &pos, v40, &col, 0.7f, 0.7f * 1.2f, 1.0f, 0.55f);
-            spawnOrientedNpc(2, &pos, v40, &col, 0.5f, 1.05f * 1.2f, 1.0f, 0.5f);
-            spawnOrientedNpc(2, &pos, v40, &col, 0.3f, 1.4f * 1.2f, 1.0f, 0.45f);
+            spawnOrientedNpc(2, &pos, dir, &col, 0.7f, 0.7f * 1.2f, 1.0f, 0.55f);
+            spawnOrientedNpc(2, &pos, dir, &col, 0.5f, 1.05f * 1.2f, 1.0f, 0.5f);
+            spawnOrientedNpc(2, &pos, dir, &col, 0.3f, 1.4f * 1.2f, 1.0f, 0.45f);
             s.type = 2;
             *(struct CinematicVec3 *)s.pos = pos;
             s.timeLeft = 3.0f;
@@ -2504,14 +2505,14 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             s.spread[1] *= 0.7077f;
             s.spread[2] *= 0.7077f;
             insertCutsceneEffectSlot(&s);
-            v40[0] = 1.0f;
-            v40[1] = 0.1f;
-            v40[2] = 0.1f;
-            normalize_vector(v40);
-            spawnOrientedNpc(0, &pos, v40, &col, 0.5f, 22.0f, 1.5f, 1.2f);
-            spawnOrientedNpc(0, &pos, v40, &col, 0.5f, 21.0f, 1.5f, 2.4f);
-            spawnOrientedNpc(0, &pos, v40, &col, 0.5f, 20.0f, 1.5f, 3.6f);
-            spawnOrientedNpc(0, &pos, v40, &col, 0.5f, 19.0f, 1.5f, 4.8f);
+            dir[0] = 1.0f;
+            dir[1] = 0.1f;
+            dir[2] = 0.1f;
+            normalize_vector(dir);
+            spawnOrientedNpc(0, &pos, dir, &col, 0.5f, 22.0f, 1.5f, 1.2f);
+            spawnOrientedNpc(0, &pos, dir, &col, 0.5f, 21.0f, 1.5f, 2.4f);
+            spawnOrientedNpc(0, &pos, dir, &col, 0.5f, 20.0f, 1.5f, 3.6f);
+            spawnOrientedNpc(0, &pos, dir, &col, 0.5f, 19.0f, 1.5f, 4.8f);
             break;
         case 7:
             pos.x = DEBRIS_SPOS().x - 1.25f;
@@ -2524,11 +2525,11 @@ void spawnCutsceneDebrisField(struct CutsceneEvent *e) {
             col.g = 0x1E;
             col.b = 0x1E;
             col.a = 0x40;
-            v40[0] = 1.0f;
-            v40[1] = 0.1f;
-            v40[2] = 0.1f;
-            spawnOrientedNpc(1, &pos, v40, &col, 0.5f, 6.0f, 6.5f, 1.5f);
-            spawnOrientedNpc(1, &pos, v40, &col, 0.5f, 5.0f, 5.0f, 1.0f);
+            dir[0] = 1.0f;
+            dir[1] = 0.1f;
+            dir[2] = 0.1f;
+            spawnOrientedNpc(1, &pos, dir, &col, 0.5f, 6.0f, 6.5f, 1.5f);
+            spawnOrientedNpc(1, &pos, dir, &col, 0.5f, 5.0f, 5.0f, 1.0f);
             break;
         case 8:
             s.timer = 0;
@@ -2757,47 +2758,48 @@ void buildCutsceneGradientBuffers(void) {
     }
 }
 
-struct CutsceneBurstTemplate {
+// The particle emitter template (initEmitterTemplate, spawnParticleEmitter); unk00 is cullRadius then pos.
+struct CutsceneEmitterTemplate {
     f32 unk00[4];
-    f32 unk10;  /* 0x10 */
-    f32 unk14;  /* 0x14 */
-    f32 unk18;  /* 0x18 */
-    f32 unk1C;  /* 0x1C */
-    f32 unk20;  /* 0x20 */
-    f32 unk24;  /* 0x24 */
-    f32 unk28;  /* 0x28 */
-    f32 unk2C;  /* 0x2C */
-    f32 unk30;  /* 0x30 */
-    f32 unk34;  /* 0x34 */
-    f32 unk38;  /* 0x38 */
-    s16 unk3C;  /* 0x3C */
-    s16 unk3E;  /* 0x3E */
-    f32 unk40;  /* 0x40 */
-    f32 unk44;  /* 0x44 */
-    f32 unk48;  /* 0x48 */
-    f32 unk4C;  /* 0x4C */
-    f32 unk50;  /* 0x50 */
-    f32 unk54;  /* 0x54 */
+    f32 velX;  /* 0x10 */
+    f32 velY;  /* 0x14 */
+    f32 velZ;  /* 0x18 */
+    f32 speedJitter;  /* 0x1C */
+    f32 spreadAxisAX;  /* 0x20 */
+    f32 spreadAxisAY;  /* 0x24 */
+    f32 spreadAxisAZ;  /* 0x28 */
+    f32 spreadAxisBX;  /* 0x2C */
+    f32 spreadAxisBY;  /* 0x30 */
+    f32 spreadAxisBZ;  /* 0x34 */
+    f32 posSpread;  /* 0x38 */
+    s16 spreadAngleA;  /* 0x3C */
+    s16 spreadAngleB;  /* 0x3E */
+    f32 spawnRate;  /* 0x40 */
+    f32 spawnRateJitter;  /* 0x44 */
+    f32 spawnRateDecay;  /* 0x48 */
+    f32 lifetime;  /* 0x4C */
+    f32 lifetimeJitter;  /* 0x50 */
+    f32 drag;  /* 0x54 */
     f32 unk58;  /* 0x58 */
     f32 unk5C;  /* 0x5C */
-    s32 unk60;  /* 0x60 */
-    void *unk64; /* 0x64 */
-    u8 *unk68;  /* 0x68: effect table entry */
-    u8 unk6C;   /* 0x6C */
-    u8 unk6D;   /* 0x6D */
+    s32 childHandler;  /* 0x60 */
+    void *sprites; /* 0x64 */
+    u8 *palette;  /* 0x68 */
+    u8 spriteCount;   /* 0x6C */
+    u8 paletteCount;   /* 0x6D */
     s16 unk6E;  /* 0x6E */
-    s16 unk70;  /* 0x70 */
-    s16 unk72;  /* 0x72 */
-    s16 unk74;  /* 0x74 */
-    s32 unk78;  /* 0x78 */
-    u16 unk7C;  /* 0x7C */
+    s16 startSize;  /* 0x70 */
+    s16 endSize;  /* 0x72 */
+    s16 particleCount;  /* 0x74 */
+    s32 meshFlags;  /* 0x78 */
+    u16 flags;  /* 0x7C */
 }; // size = 0x80
 
 void destroyCutsceneEntryEmitter(u8);
 
 void spawnCutsceneParticleEmitter(u8 slot, u8 type, f32 *pos, f32 *dir) {
     Mat4x3 m;
-    struct CutsceneBurstTemplate t;
+    struct CutsceneEmitterTemplate t;
 
     if (pos != NULL && dir != NULL) {
         m[0][0] = pos[0];
@@ -2818,192 +2820,192 @@ void spawnCutsceneParticleEmitter(u8 slot, u8 type, f32 *pos, f32 *dir) {
     initEmitterTemplate((struct NpcCtxInit *)&t, (u8 *)m, 0);
     switch (type) {
         case 0:
-            t.unk64 = gParticleSprites + 0x18;
+            t.sprites = gParticleSprites + 0x18;
             t.unk58 = 1.0f;
-            t.unk68 = gParticlePalette;
-            t.unk6C = 2;
-            t.unk54 = 0.95f;
-            t.unk6D = 0x10;
-            t.unk40 = 20.0f;
-            t.unk70 = 0xC;
-            t.unk48 = 2.5f;
-            t.unk7C |= 8;
-            t.unk38 = 0.01f;
-            t.unk10 = -m[1][0];
-            t.unk72 = 0x55;
-            t.unk3C = 0xF;
-            t.unk3E = 0xF;
-            t.unk14 = -m[1][1];
-            t.unk18 = -m[1][2];
-            t.unk14 -= 0.1f;
+            t.palette = gParticlePalette;
+            t.spriteCount = 2;
+            t.drag = 0.95f;
+            t.paletteCount = 0x10;
+            t.spawnRate = 20.0f;
+            t.startSize = 0xC;
+            t.spawnRateDecay = 2.5f;
+            t.flags |= 8;
+            t.posSpread = 0.01f;
+            t.velX = -m[1][0];
+            t.endSize = 0x55;
+            t.spreadAngleA = 0xF;
+            t.spreadAngleB = 0xF;
+            t.velY = -m[1][1];
+            t.velZ = -m[1][2];
+            t.velY -= 0.1f;
             break;
         case 1:
-            t.unk6C = 2;
-            t.unk64 = gParticleSprites + 0x18;
-            t.unk68 = gParticlePalette;
-            t.unk6D = 0x10;
-            t.unk70 = 0xC;
+            t.spriteCount = 2;
+            t.sprites = gParticleSprites + 0x18;
+            t.palette = gParticlePalette;
+            t.paletteCount = 0x10;
+            t.startSize = 0xC;
             t.unk58 = 1.0f;
-            t.unk7C |= 8;
-            t.unk38 = 0.01f;
-            t.unk54 = 0.95f;
-            t.unk40 = 20.0f;
-            t.unk48 = 2.5f;
-            t.unk10 = -m[1][0];
-            t.unk14 = -m[1][1];
-            t.unk18 = -m[1][2];
-            t.unk72 = 0x55;
-            t.unk14 -= 0.2;
-            t.unk10 *= 3.5f;
-            t.unk3C = 0xF;
-            t.unk3E = 0xF;
-            t.unk18 *= 3.5f;
-            t.unk14 *= 3.5f;
+            t.flags |= 8;
+            t.posSpread = 0.01f;
+            t.drag = 0.95f;
+            t.spawnRate = 20.0f;
+            t.spawnRateDecay = 2.5f;
+            t.velX = -m[1][0];
+            t.velY = -m[1][1];
+            t.velZ = -m[1][2];
+            t.endSize = 0x55;
+            t.velY -= 0.2;
+            t.velX *= 3.5f;
+            t.spreadAngleA = 0xF;
+            t.spreadAngleB = 0xF;
+            t.velZ *= 3.5f;
+            t.velY *= 3.5f;
             break;
         case 2:
-            t.unk64 = gExplosionTextures;
-            t.unk10 = 0.0f;
-            t.unk14 = 0.0f;
-            t.unk6C = 11;
+            t.sprites = gExplosionTextures;
+            t.velX = 0.0f;
+            t.velY = 0.0f;
+            t.spriteCount = 11;
             t.unk6E = 0x1E00;
-            t.unk6D = 0x10;
-            t.unk70 = 0x40;
-            t.unk18 = 0.0f;
-            t.unk68 = gParticlePalette + 0x40;
-            t.unk3C = 0;
-            t.unk7C |= 0x18;
+            t.paletteCount = 0x10;
+            t.startSize = 0x40;
+            t.velZ = 0.0f;
+            t.palette = gParticlePalette + 0x40;
+            t.spreadAngleA = 0;
+            t.flags |= 0x18;
             t.unk58 = 1.0f;
-            t.unk3E = 0;
-            t.unk54 = 0.8f;
-            t.unk72 = 0x55;
-            t.unk78 |= 0x09000000;
-            t.unk40 = 8.0f;
-            t.unk4C = 1.0f;
-            t.unk10 = -m[1][0];
-            t.unk18 = -m[1][2];
-            t.unk10 *= 1.75f;
-            t.unk14 = -m[1][1];
-            t.unk38 = 0.0f;
-            t.unk74 = 100;
-            t.unk14 *= 1.75f;
-            t.unk18 *= 1.75f;
+            t.spreadAngleB = 0;
+            t.drag = 0.8f;
+            t.endSize = 0x55;
+            t.meshFlags |= 0x09000000;
+            t.spawnRate = 8.0f;
+            t.lifetime = 1.0f;
+            t.velX = -m[1][0];
+            t.velZ = -m[1][2];
+            t.velX *= 1.75f;
+            t.velY = -m[1][1];
+            t.posSpread = 0.0f;
+            t.particleCount = 100;
+            t.velY *= 1.75f;
+            t.velZ *= 1.75f;
             break;
         case 4:
-            t.unk64 = gExplosionTextures;
-            t.unk10 = 0.0f;
-            t.unk14 = 0.0f;
-            t.unk6C = 11;
+            t.sprites = gExplosionTextures;
+            t.velX = 0.0f;
+            t.velY = 0.0f;
+            t.spriteCount = 11;
             t.unk6E = 0x1E00;
-            t.unk6D = 0x10;
-            t.unk70 = 0x2C0;
-            t.unk18 = 0.0f;
-            t.unk68 = gParticlePalette + 0x40;
-            t.unk3C = 0;
-            t.unk7C |= 0x18;
+            t.paletteCount = 0x10;
+            t.startSize = 0x2C0;
+            t.velZ = 0.0f;
+            t.palette = gParticlePalette + 0x40;
+            t.spreadAngleA = 0;
+            t.flags |= 0x18;
             t.unk58 = 1.0f;
-            t.unk3E = 0;
-            t.unk54 = 0.8f;
-            t.unk72 = 0xB00;
-            t.unk78 |= 0x09000000;
-            t.unk40 = 8.0f;
-            t.unk4C = 1.0f;
-            t.unk10 = -m[1][0];
-            t.unk18 = -m[1][2];
-            t.unk10 *= 1.75f;
-            t.unk14 = -m[1][1];
-            t.unk38 = 0.0f;
-            t.unk74 = 100;
-            t.unk14 *= 1.75f;
-            t.unk18 *= 1.75f;
+            t.spreadAngleB = 0;
+            t.drag = 0.8f;
+            t.endSize = 0xB00;
+            t.meshFlags |= 0x09000000;
+            t.spawnRate = 8.0f;
+            t.lifetime = 1.0f;
+            t.velX = -m[1][0];
+            t.velZ = -m[1][2];
+            t.velX *= 1.75f;
+            t.velY = -m[1][1];
+            t.posSpread = 0.0f;
+            t.particleCount = 100;
+            t.velY *= 1.75f;
+            t.velZ *= 1.75f;
             break;
         case 5:
-            t.unk64 = gExplosionTextures;
-            t.unk10 = 0.0f;
-            t.unk14 = 0.0f;
-            t.unk6C = 11;
+            t.sprites = gExplosionTextures;
+            t.velX = 0.0f;
+            t.velY = 0.0f;
+            t.spriteCount = 11;
             t.unk6E = 0x1E00;
-            t.unk6D = 0x10;
-            t.unk70 = 0x230;
-            t.unk18 = 0.0f;
-            t.unk68 = gParticlePalette + 0x40;
-            t.unk3C = 0;
-            t.unk7C |= 0x18;
+            t.paletteCount = 0x10;
+            t.startSize = 0x230;
+            t.velZ = 0.0f;
+            t.palette = gParticlePalette + 0x40;
+            t.spreadAngleA = 0;
+            t.flags |= 0x18;
             t.unk58 = 1.0f;
-            t.unk3E = 0;
-            t.unk54 = 0.8f;
-            t.unk72 = 0x8C0;
-            t.unk78 |= 0x09000000;
-            t.unk40 = 5.0f;
-            t.unk4C = 1.0f;
-            t.unk10 = -m[1][0];
-            t.unk18 = -m[1][2];
-            t.unk10 *= 2.25f;
-            t.unk14 = -m[1][1];
-            t.unk38 = 0.0f;
-            t.unk74 = 150;
-            t.unk14 *= 2.25f;
-            t.unk18 *= 2.25f;
+            t.spreadAngleB = 0;
+            t.drag = 0.8f;
+            t.endSize = 0x8C0;
+            t.meshFlags |= 0x09000000;
+            t.spawnRate = 5.0f;
+            t.lifetime = 1.0f;
+            t.velX = -m[1][0];
+            t.velZ = -m[1][2];
+            t.velX *= 2.25f;
+            t.velY = -m[1][1];
+            t.posSpread = 0.0f;
+            t.particleCount = 150;
+            t.velY *= 2.25f;
+            t.velZ *= 2.25f;
             break;
         case 3:
-            t.unk64 = gExplosionTextures;
-            t.unk6C = 20;
-            t.unk70 = 0x40;
+            t.sprites = gExplosionTextures;
+            t.spriteCount = 20;
+            t.startSize = 0x40;
             t.unk6E = 0;
-            t.unk68 = 0;
-            t.unk6D = 0;
-            t.unk7C |= 8;
-            t.unk10 = 0.0f;
+            t.palette = 0;
+            t.paletteCount = 0;
+            t.flags |= 8;
+            t.velX = 0.0f;
             t.unk58 = 1.0f;
-            t.unk14 = 0.0f;
-            t.unk18 = 0.0f;
-            t.unk54 = 0.8f;
-            t.unk78 |= 0x09000000;
-            t.unk40 = 8.0f;
-            t.unk72 = 0x55;
-            t.unk3C = 0;
-            t.unk4C = 1.0f;
-            t.unk10 = -m[1][0];
-            t.unk14 = -m[1][1];
-            t.unk10 *= 1.5f;
-            t.unk14 -= 0.2;
-            t.unk3E = 0;
-            t.unk18 = -m[1][2];
-            t.unk74 = 100;
-            t.unk38 = 0.0f;
-            t.unk18 *= 1.5f;
-            t.unk14 *= 1.5f;
+            t.velY = 0.0f;
+            t.velZ = 0.0f;
+            t.drag = 0.8f;
+            t.meshFlags |= 0x09000000;
+            t.spawnRate = 8.0f;
+            t.endSize = 0x55;
+            t.spreadAngleA = 0;
+            t.lifetime = 1.0f;
+            t.velX = -m[1][0];
+            t.velY = -m[1][1];
+            t.velX *= 1.5f;
+            t.velY -= 0.2;
+            t.spreadAngleB = 0;
+            t.velZ = -m[1][2];
+            t.particleCount = 100;
+            t.posSpread = 0.0f;
+            t.velZ *= 1.5f;
+            t.velY *= 1.5f;
             break;
         case 6:
-            t.unk6C = 1;
-            t.unk64 = gParticleSprites + 0x20;
+            t.spriteCount = 1;
+            t.sprites = gParticleSprites + 0x20;
             t.unk6E = 0;
-            t.unk68 = gCutsceneSparkPalettes[(s16)((s16)rand() % 3)];
-            t.unk6D = 0x20;
-            t.unk7C |= 8;
-            t.unk72 = 1;
-            t.unk70 = 0x1E;
-            t.unk54 = 0.0f;
+            t.palette = gCutsceneSparkPalettes[(s16)((s16)rand() % 3)];
+            t.paletteCount = 0x20;
+            t.flags |= 8;
+            t.endSize = 1;
+            t.startSize = 0x1E;
+            t.drag = 0.0f;
             t.unk58 = 1.0f;
-            t.unk78 |= 0x09000000;
-            t.unk40 = 80.0f;
-            t.unk4C = 3.0f;
-            t.unk74 = 0x1E;
-            t.unk10 = 0.0f;
-            t.unk14 = -0.25f;
-            t.unk18 = 0.0f;
-            t.unk20 = 1.2f;
-            t.unk24 = 0.0f;
-            t.unk28 = 0.0f;
-            t.unk2C = 0.0f;
-            t.unk30 = 0.0f;
-            t.unk34 = 1.2f;
-            t.unk3C = 0x1C;
-            t.unk3E = 0x1C;
-            t.unk38 = 0.02f;
-            gCutsceneBurstForceField.unk0C = 0;
-            gCutsceneBurstForceField.unk14 = 0;
-            gCutsceneBurstForceField.unk20 = 0;
-            gCutsceneBurstForceField.unk10 = 0.25f;
+            t.meshFlags |= 0x09000000;
+            t.spawnRate = 80.0f;
+            t.lifetime = 3.0f;
+            t.particleCount = 0x1E;
+            t.velX = 0.0f;
+            t.velY = -0.25f;
+            t.velZ = 0.0f;
+            t.spreadAxisAX = 1.2f;
+            t.spreadAxisAY = 0.0f;
+            t.spreadAxisAZ = 0.0f;
+            t.spreadAxisBX = 0.0f;
+            t.spreadAxisBY = 0.0f;
+            t.spreadAxisBZ = 1.2f;
+            t.spreadAngleA = 0x1C;
+            t.spreadAngleB = 0x1C;
+            t.posSpread = 0.02f;
+            gCutsceneBurstForceField.forceX = 0;
+            gCutsceneBurstForceField.forceZ = 0;
+            gCutsceneBurstForceField.inactive = 0;
+            gCutsceneBurstForceField.forceY = 0.25f;
             addEmitterForceField(spawnParticleEmitter(&t), &gCutsceneBurstForceField);
             return;
     }
@@ -3301,7 +3303,7 @@ struct CinematicBackdrop {
 
 int sprintf(char *, const char *, ...);
 
-struct UnkCinematicFade *loadBackdropAsset(char *name, s32 tileW, s32 tileH, u8 additive) {
+struct CinematicBackdropView *loadBackdropAsset(char *name, s32 tileW, s32 tileH, u8 additive) {
     char matName[6];
     char texName[7];
     char path[64];
@@ -3399,10 +3401,10 @@ struct UnkCinematicFade *loadBackdropAsset(char *name, s32 tileW, s32 tileH, u8 
     elem->rgba.a = 0xFF;
     rs_free(obj->asset);
     obj->asset = NULL;
-    return (struct UnkCinematicFade *)obj;
+    return (struct CinematicBackdropView *)obj;
 }
 
-struct UnkCinematicFade *createSolidBackdrop(s16 width, s16 height) {
+struct CinematicBackdropView *createSolidBackdrop(s16 width, s16 height) {
     struct material_entry mat = { 1, 0, 1.0f, 1.0f, 0, 0, { 0 }, "P____" };
     struct texture_entry tex = { { 0 }, NULL, "P____", 0, 0, 1, 0, 2, { 0 } };
     struct CinematicBackdrop *obj;
@@ -3442,7 +3444,7 @@ struct UnkCinematicFade *createSolidBackdrop(s16 width, s16 height) {
         obj->ids[i] = 0xFFFF;
     }
     obj->slot = gBackdropTextureSlot++;
-    return (struct UnkCinematicFade *)obj;
+    return (struct CinematicBackdropView *)obj;
 }
 
 void playEndingCutscene(u8 *medals, u8 controller) {
@@ -3818,14 +3820,14 @@ f32 cinematicComputeDt(void) {
     return dt;
 }
 
-struct UnkCinematicFadeInner {
+struct CinematicBackdropElem {
     u8 pad00[0x2F];
     u8 alpha; /* 0x2F: the ui element's rgba.a */
 };
 
-struct UnkCinematicFade {
+struct CinematicBackdropView {
     u8 pad00[0xC];
-    struct UnkCinematicFadeInner *elem; /* 0x0C: as CinematicBackdrop.elem */
+    struct CinematicBackdropElem *elem; /* 0x0C: as CinematicBackdrop.elem */
 };
 
 struct CinematicViewport {
@@ -3834,10 +3836,10 @@ struct CinematicViewport {
     s32 height; /* 0x14 */
 };
 
-struct UnkCinematicFade *createSolidBackdrop(s16, s16);
+struct CinematicBackdropView *createSolidBackdrop(s16, s16);
 
 void startCutsceneFadeOut(struct UiLookupTable *overlayList, struct CinematicViewport *viewport, f32 fadeTime) {
-    struct UnkCinematicFade *fade;
+    struct CinematicBackdropView *fade;
     struct ui_element_mk2 *elem;
 
     if (gCutsceneFadeOverlay == NULL) {
@@ -3891,7 +3893,7 @@ void removeCutsceneFadeOut(struct UiLookupTable *overlayList, void *ctx UNUSED) 
     }
 }
 
-void *getBackdropElement(struct UnkCinematicFade *backdrop) {
+void *getBackdropElement(struct CinematicBackdropView *backdrop) {
     return backdrop->elem;
 }
 

@@ -1340,10 +1340,10 @@ static inline void orthogonalizeCraftAxesInline(f32 *right, f32 *up, f32 *fwd) {
 
 /* sndAddEmitter at the craft's position and velocity. As inline parameters the float constants reach the call
  * directly (lui a3), so the two 24.0f arguments in case 2 are not CSE'd into one call-saved FPR. */
-static inline void playCraftSound3DInline(struct inner_player_struct *craft, f32 vol, f32 range, s32 arg5, u16 id, u8 arg7,
-                                          u8 arg8) {
-    sndAddEmitter(NULL, (struct SndFVector *)craft->frame.v.pos, (struct SndFVector *)craft->frame.v.vel, vol, range, arg5, id,
-                     arg7, arg8);
+static inline void playCraftSound3DInline(struct inner_player_struct *craft, f32 maxDis, f32 comp, s32 flags, u16 id, u8 maxVol,
+                                          u8 minVol) {
+    sndAddEmitter(NULL, (struct SndFVector *)craft->frame.v.pos, (struct SndFVector *)craft->frame.v.vel, maxDis, comp, flags, id,
+                     maxVol, minVol);
 }
 
 void updatePlayerCraftPhysics(struct inner_player_struct *craft, f32 dt) {

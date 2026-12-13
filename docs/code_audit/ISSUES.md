@@ -173,6 +173,29 @@ Small open items from `claude/data-bss`. None changes the hash.
 - `381C0` stays assembly: unreferenced, and the owner is undecidable between `boot_threads`, `main_heap` and `fatal_error_halt`.
 - Stale untracked `asm/nonmatchings` `str*.s` files from converted strings are harmless; a re-split clears them.
 
+### Left from naming wave 9
+
+Open items from `claude/naming-leftovers` (2026-12-13). None changes the hash.
+
+- `undefined_syms_auto.txt` aliases still used from `main` C files: `D_8010BDD8` (`gStickNormalized`, read as a
+  struct `{x, y}` array), `D_8010BE18` (`gControllerBindings`: declaring it in `controller_settings.h` moves it in
+  `input_and_demo_playback`'s bss), `D_8010BE1E` / `D_8010BE38` (fields of `gControllerBindings[0]`) and
+  `D_8010BEA8` (`gButtonHoldTime`, read as `s32`). Each needs the reader's type changed and a hash check.
+- Type changes the names wait on: `sng.h` `SeqInstance.unk110[6]` is two track mute masks, the tick fraction, the
+  tick step, half the step and the bpm (`song_sequencer.c`); `CutsceneEmitterTemplate.unk00[4]` holds a cull radius
+  and a position; the echo configs name only the first element of their tap arrays; `TextureContext.pad20` holds
+  the image width and height at +0x30/+0x32 (`menu_screens.c`); `IdleCameraArgs.unk00`; `npc_turret.c`'s
+  message-0xA `lifetime` and `maxSpeed` are `s32` zeros that the receiver reads as `f32`.
+- `IntroCrawlEchoConfig` (intro_crawl) and `MenuEchoConfig` (menu_screens) are one struct declared twice; the
+  hand-written `buildSongTempoSchedule` and `tickAudioBufferUpdate` (`main/8F970`) build and run that echo delay
+  line, not a song schedule.
+- `D_main_bss_80138926` is read in three subsystems (debug free camera, a HUD mission flag, skipping hit damage) but
+  never written in C: likely a debug flag. `func_mission_overlay_800EFD64` / `800EFD6C` are empty stubs called from
+  hit handlers; their purpose is not shown.
+- `npc_wingman.c` sets the message-0xA `maxSpeed` from `gHomingCueTurnRate`: one of the two names is wrong.
+- Many `u32` data tables defined in C (about 40 across the overlays) hold MIPS instruction words between functions'
+  rodata; they are kept as padding.
+
 ## 6. Declarations that disagree with definitions
 
 Calling a function through a declaration that does not match its definition is undefined, even when it happens to
@@ -305,7 +328,7 @@ Suggested order:
 1. C3 above (`f32` against `s32`).
 2. A caller declares a **narrower or different result** than the definition returns, for example `u8` for `s32`
    (`validateActorTargetLOS`, `isPendingChildNpcActive`, `computeActorAnchorDeltaAfterLOS`) or `s16` for `u16`
-   (`rand`, `getObjectNpcTypeId`). Check that the values fit.
+   (`rand`, `getActorTargetSlot`). Check that the values fit.
 3. A caller declares a result where the definition is `void` (`buildRotationMatrixZ`, `npc_wingman.c:450`; its calls
    there ignore the result).
 4. Declared `void` but the definition returns a value, and extra or missing parameters.
@@ -419,7 +442,7 @@ These do not affect the SN compiler that builds the ROM.
   - **Header fixes** (2026-12-12): `zmemcpy` (and its eight local prototypes) takes `void *`;
     `releaseMeshInstanceId` and `createMeshGlows` take `struct MeshInstance *`; `requestVoiceLineFadeOut` takes
     `struct VoiceLineSequence *`; `startScreenFade`, `accumulateVectorInObjectFrame`,
-    `allocateCraftAnimationStateForSlot`, `setNpcHealth` (template), `extrapolateNpcPositionForCurrentMode` and the
+    `allocateCraftAnimationStateForSlot`, `setNpcHealth` (template), `spawnNpcHitImpactEffects` and the
     `spawnOrientedNpc`/`spawnOrientedEffectIfBudgetOkAlt` positions take `void *` with a typed local, because callers
     pass several layouts of the same thing. 177 casts at callers went. Pointer-type warnings 108 -> 89; 545 in all.
     Removing a cast in front of pointer arithmetic (`(u8 *)p + n`) changes the scaling: the cast stays there.

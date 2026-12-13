@@ -154,7 +154,7 @@ that f32.
 | npcPowerGeneratorUpdate (explosion_effects.c 2333-2681) | hit->part name[0..2]=="cb_"; idx = name[7]-'1' into coilHealth |
 | debris (DebrisHitMsg) | proj->power at +0x20 |
 | handlePlayerCraftHit (player_craft_physics.c 1976) | type +4, strength +6, src +8 (NULL-guarded) |
-| extrapolateNpcPositionForCurrentMode (explosion_effects.c 1557) | msg +4 and +8 |
+| spawnNpcHitImpactEffects (explosion_effects.c 1557) | msg +4 and +8 |
 | handleHUD case 5 | f32 at +0 |
 
 Finding P8-D1-2 below. Senders whose src field comes from script data (the shuttle and tie case-6 events) make

@@ -23,7 +23,7 @@ void spawnScaledOrientedEffectTriple(f32 *, f32);
 s32  heavyRandomBurstNpcHandler(struct NpcContext *, u16, void *);
 void buildNpcAnchoredCameraEffectTransform(u16, void *, s32, f32);
 void computeWalkerLimbStrideTargets(u16, Vec3f, Vec3f, Vec3f, f32);
-void extrapolateNpcPositionForCurrentMode(void *);
+void spawnNpcHitImpactEffects(void *);
 u16  spawnDirectionalDebrisBurstAnchored(u16, f32 *, s32, f32, f32, s32);
 void spawnRandomParticleWithParent(void *pos, u16, f32, u8);
 f32  distanceFromCameraToPoint(Vec3f);

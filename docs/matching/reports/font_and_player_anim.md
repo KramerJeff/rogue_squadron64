@@ -33,7 +33,7 @@ All 7 drafts compile together when enabled (checked by enabling all at once).
 ## Not attempted
 - updateTypewriterText (533): uses floats heavily (about 23 float literals), so it is blocked by
   rodata anyway, and its control flow is gnarly (gotos into the middle of the loop). Its m2c output is a usable
-  starting point. Field layout is struct AnimChannelFull below (0x30/0x34/0x38 f32, 0x3E u16, 0x44 u16,
+  starting point. Field layout is struct TypewriterText below (0x30/0x34/0x38 f32, 0x3E u16, 0x44 u16,
   0x46/0x47/0x48, 0x4A+ an xy_offset array).
 
 ## Orchestrator / yaml
@@ -56,7 +56,7 @@ All 7 drafts compile together when enabled (checked by enabling all at once).
   later in the file, so a static inline copy placed earlier was needed.
 - `static inline buildCharLookupTable(u8)`: the char->glyph table build, inlined in loadFont. It takes
   `(u8)arg1`, which explains the `lbu 0xE1(sp)` read of the spilled u16 argument.
-- `struct AnimPhaseState` (0x18, from Ext) and `struct AnimChannelFull` (0x458, from initFull; starts with a
+- `struct TextCrossFade` (0x18, from Ext) and `struct TypewriterText` (0x458, from initFull; starts with a
   struct ui_element). They overlap the existing UnkInitOnceStruct / UnkAnimChannelCount / UnkAnimChannelRef
   structs in the file, which describe the same objects.
 
@@ -91,12 +91,12 @@ All 7 drafts compile together when enabled (checked by enabling all at once).
   the very end of the file.
 
 ### updateTypewriterText (533): MATCHED (new)
-- `u8 updateTypewriterText(struct AnimChannelFull *, f32 dt)`: the typewriter/scroll update
+- `u8 updateTypewriterText(struct TypewriterText *, f32 dt)`: the typewriter/scroll update
   of a text channel. With `unk454` set it scrolls the first line away every 0.05 s (returns 3/4, 5 when done);
   otherwise it reveals `unk30 * unk46` glyphs (returns 1, then 2 once all are shown), copies the visible glyph
   positions into `unk4A[]` scaled by `unk38`, tints the channel (x1.2) and the cursor `unk44C` (x1.8), and
   blinks the cursor `unk47` times every 1/30 s.
-- `struct AnimChannelFull` fields are now typed: unk30/unk34 f32 timers, unk3E u16 (revealed count), unk44 s16
+- `struct TypewriterText` fields are now typed: unk30/unk34 f32 timers, unk3E u16 (revealed count), unk44 s16
   (it is read with `lh`), unk46/47/48 u8, `struct xy_offset unk4A[256]` at 0x4A. Flagged and initFull still match.
 - What it took: `static inline u8 clampColor255(u8 c, f32 scale)` (multiply inside the inline; passing the
   product in gave an extra `mov.s` and a float ternary), `if (!(255.0f < f))` with a `u8 v = 255` default;
@@ -257,6 +257,6 @@ Copying a parameter into a working local after the first call is the natural C s
 
 ## Data and bss
 
-Defined `fontIconTextureNames`, `fontIconAdvances`, `fontIconOffsets`, 12 font descriptors as `struct Font D_main_8009EDE0/EEE4/F020/F124/F260/F364/F4D0/F608/F740/F878/F9B0/FB0C` (positional initialisers), the glyph-width tables `D_main_8009EDA8/EFE8/F228/F468/F5D4/F70C/F844/F97C/FAB4` as `u8[]`, and `gFonts` (`&D_main_...`). Deleted the `INCLUDE_RODATA` lines for strR..strCreditsChars (the font strings are now literals in the tables); the three glyph-template lines stay (used by functions). The extern lines for the three `fontIcon*` symbols were removed.
+Defined `fontIconTextureNames`, `fontIconAdvances`, `fontIconOffsets`, 12 font descriptors as `struct Font gFontItalic35/EEE4/F020/F124/F260/F364/F4D0/F608/F740/F878/F9B0/FB0C` (positional initialisers), the glyph-width tables `gFontItalic35GlyphWidths/EFE8/F228/F468/F5D4/F70C/F844/F97C/FAB4` as `u8[]`, and `gFonts` (`&D_main_...`). Deleted the `INCLUDE_RODATA` lines for strR..strCreditsChars (the font strings are now literals in the tables); the three glyph-template lines stay (used by functions). The extern lines for the three `fontIcon*` symbols were removed.
 
 Difference left in check_func: three table words (`+0x500`, `+0x604`, `+0x9E0`) point at `"normal11"` (0x8003B4D0, twice) and at a font name inside `strSubtitleChars` (0x8003B5C8). splat has no symbol there (they sit inside `strNormal10Chars`/`strSubtitleChars`), so the target word is an absolute number with no relocation, while ours is a relocation to `.rodata+0xC0` / `.rodata+0x1B8`. A scratch copy of check_func that accepts `0x8003B410 + rodata offset` for such words reported no other difference and no PROBLEM line (rodata size matches). Fix for the orchestrator: add `strNormal11 = 0x8003B4D0;` and a symbol at `0x8003B5C8` to symbol_files and re-split (or accept at the flip, the link places both strings at the same addresses).

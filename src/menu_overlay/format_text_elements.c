@@ -42,7 +42,7 @@ u32 data_junk_1197D0[] = {
     0x27C30080,
 };
 
-struct UnkFormatMessage {
+struct BackdropTextureView {
     u8 pad0[0x8];
     u16 tileCountHi;
     u16 tileCount;
@@ -59,7 +59,7 @@ struct FormatGlyphImage {
     u16 height;
 };
 
-struct UnkFormatGlyphs {
+struct BackdropDecoder {
     char materialName[8];
     char textureName[8];
     s32 nextTile;
@@ -100,7 +100,7 @@ struct JfifLoadParams {
 }; // size 0x30
 
 
-void openBackdropDecode(struct TextureContext *ctx, struct UnkFormatGlyphs *dec, char *name, OSId dmaWorker) {
+void openBackdropDecode(struct TextureContext *ctx, struct BackdropDecoder *dec, char *name, OSId dmaWorker) {
     char path[0x30];
     struct JfifLoadParams params;
     u8 err[8];
@@ -441,7 +441,7 @@ struct TextureContext *allocBlankTextureContext(s16 width, s16 height) {
 
 void runBackdropDecodeWorker(OSId *workerId) {
     struct FormatMsgReply reply;
-    struct UnkFormatGlyphs dec;
+    struct BackdropDecoder dec;
     struct FormatMsgReq *msg;
     struct TextureContext *ctx;
     u16 *entry;
@@ -553,7 +553,7 @@ void buildGradientTextures(f32 maxAlpha) {
 }
 
 struct TextureContext *loadBackdropTextureContext(char *name, s32 format, s16 tileWidth, s16 tileHeight, u32 flags, s32 dmaWorker) {
-    struct UnkFormatGlyphs dec;
+    struct BackdropDecoder dec;
     struct TextureContext *ctx;
     struct ui_element *elem;
     u16 tileRows;
@@ -561,7 +561,7 @@ struct TextureContext *loadBackdropTextureContext(char *name, s32 format, s16 ti
 
     ctx = ((struct TextureContext *(*)(s32, s32, s32, u32))allocTextureContext)(format, tileWidth, tileHeight, flags);
     openBackdropDecode(ctx, &dec, name, dmaWorker);
-    decodeBackdropTiles((struct UnkFormatMessage *)ctx, &dec, ((struct UnkFormatMessage *)ctx)->tileCount);
+    decodeBackdropTiles((struct BackdropTextureView *)ctx, &dec, ((struct BackdropTextureView *)ctx)->tileCount);
     elem = ctx->uiElement;
     elem->texture_count = dec.image->width / tileWidth;
     tileRows = dec.image->height / tileHeight;
@@ -575,12 +575,12 @@ struct TextureContext *loadBackdropTextureContext(char *name, s32 format, s16 ti
     for (i = 0; i < ctx->tileCount; i++) {
         elem->texture_id_pointer[i] = ctx->tileTextureIds[i];
     }
-    closeBackdropDecode((struct UnkFormatMessage *)ctx, &dec);
+    closeBackdropDecode((struct BackdropTextureView *)ctx, &dec);
     return ctx;
 }
 
-void decodeBackdrop(struct UnkFormatMessage *ctx, s32 name, s32 dmaWorker) {
-    struct UnkFormatGlyphs dec;
+void decodeBackdrop(struct BackdropTextureView *ctx, s32 name, s32 dmaWorker) {
+    struct BackdropDecoder dec;
 
     openBackdropDecode((struct TextureContext *)ctx, &dec, (char *)name, dmaWorker);
     decodeBackdropTiles(ctx, &dec, ctx->tileCount);
@@ -601,7 +601,7 @@ struct ui_element *getTextureContextUiElement(struct TextureContext *ctx) {
 }
 
 
-void decodeBackdropTiles(struct UnkFormatMessage *ctx, struct UnkFormatGlyphs *dec, u16 count) {
+void decodeBackdropTiles(struct BackdropTextureView *ctx, struct BackdropDecoder *dec, u16 count) {
     u16 *entry;
     u32 i;
 
@@ -621,7 +621,7 @@ void decodeBackdropTiles(struct UnkFormatMessage *ctx, struct UnkFormatGlyphs *d
 }
 
 
-void closeBackdropDecode(struct UnkFormatMessage *ctx, struct UnkFormatGlyphs *dec) {
+void closeBackdropDecode(struct BackdropTextureView *ctx, struct BackdropDecoder *dec) {
     if (ctx->flags & 6) {
         rs_free(dec->tex.pixel_offsets[1]);
         freeJfifDecodeState((struct JfifState *)dec->alphaImage);
@@ -655,13 +655,13 @@ u8 requestBackdropDecode(struct TextureContext *ctx, char *name) {
     return msg->token;
 }
 
-struct UnkServiceByteMsg {
+struct BackdropDecodeReplyBytes {
     u8 pad00[0x17];
     u8 tokenLow;
 };
 
 s32 pollBackdropDecodeReply(u8 *token) {
-    struct UnkServiceByteMsg *msg = tryRecvServiceMessage(gMainLoopWorkerId);
+    struct BackdropDecodeReplyBytes *msg = tryRecvServiceMessage(gMainLoopWorkerId);
 
     if (msg != NULL) {
         *token = msg->tokenLow;
@@ -794,24 +794,24 @@ char *buildAlphaAssetName(char *name) {
     return gAlphaAssetNameBuf;
 }
 
-struct UnkReticleBounds {
+struct DropShadowImageSize {
     u8 pad0[4];
     u16 width;
     u16 height;
 };
 
-struct UnkReticleMesh {
+struct DropShadowTextureView {
     u8 pad00[0xC];
     struct ui_element *uiElement;
-    struct UnkReticleBounds *image;
+    struct DropShadowImageSize *image;
     u8 pad14[0xC];
     u8 shadow[1];
 };
 
 struct DropShadow;
 
-void attachDropShadow(void *uiTable, struct UnkReticleMesh *ctx, f32 size, u8 layer) {
-    struct UnkReticleBounds *bounds = ctx->image;
+void attachDropShadow(void *uiTable, struct DropShadowTextureView *ctx, f32 size, u8 layer) {
+    struct DropShadowImageSize *bounds = ctx->image;
     struct ui_element *elem = ctx->uiElement;
 
     createDropShadowSprites(uiTable, (struct DropShadow *)ctx->shadow, elem, bounds->width, bounds->height, size, layer);

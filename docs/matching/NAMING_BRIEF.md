@@ -86,3 +86,8 @@ header field names you propose (`StructTag.unkXX = newName | evidence`, with the
 - **What to leave.** Rodata constants of functions still in assembly (they disappear when the function matches),
   padding words, globals that are only ever written, and fields whose real fix is a type change (list those).
 - **Shell.** Write doc text with the file tools: backticks inside `bash -c "..."` run as commands.
+- **Wave 9.** A data table whose words decode as MIPS instructions (`0x27BD....`, `0x03E00008`) is padding split as
+  data: leave it. Name an empty stub only if something other than its callers shows its purpose. File-local layouts
+  are best named from a struct elsewhere with the same offsets (`NpcCtxInit` for particle emitter templates,
+  `CameraSetup` for view setups, `CraftShadow` for shadow params, `GuidedSetMsg` / `CueSetMsg` for message 0xA),
+  and from the parameter names of the function a template's fields are passed to (`initActorAsType1`).

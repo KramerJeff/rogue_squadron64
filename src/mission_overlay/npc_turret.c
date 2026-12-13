@@ -46,15 +46,15 @@ typedef struct {
 } NiActor;
 
 typedef struct {
-    s16 a;
-    s16 npcTypeId;
-    f32 cueTime;
-    s32 d;
-    s32 e;
-    f32 f;
-    s8 g;
+    s16 id;
+    s16 targetSlot;
+    f32 steerPeriod;
+    s32 lifetime;
+    s32 maxSpeed;
+    f32 turnRate;
+    s8 avoidTerrain;
     u8 pad[0x20 - 0x15];
-} ImpactSlotArgs; /* message 0xA to the fired cue: npcTypeId of the shooter, cueTime in seconds */
+} ImpactSlotArgs; /* message 0xA (set homing parameters) to the fired cue; same layout as GuidedSetMsg */
 
 #include "npc_common.h"
 
@@ -65,7 +65,7 @@ struct TurretTmpl {
     f32 pos[3];                            /* 0x10 */
     f32 rot[3];                            /* 0x1C */
     f32 scale[3];                          /* 0x28 */
-    u16 unk34[0x1C];                       /* 0x34 */
+    u16 triggerZones[0x1C];                       /* 0x34 */
     union {
         s32 health[4];                     /* 0x6C: per difficulty */
         struct {
@@ -76,7 +76,7 @@ struct TurretTmpl {
     s32 unk88;                             /* 0x88 */
     s32 detail;                            /* 0x8C: detail level */
     s32 wantsFourthSlot;                   /* 0x90: take slot[3] */
-    s32 unk94;                             /* 0x94: to updateActorTargetSelection */
+    s32 targetMode;                            /* 0x94: to updateActorTargetSelection */
     /* 0x98: per-kind parameters. Per-difficulty values are read at [gMissionDifficulty + k] and overlap
        the following words. Kind 1 (fireTurretGuidedShots): shots left at [10 + d], twin-barrel flag [11],
        slot cue flag [12], cue time in frames at [13 + d], height limit (f) [14]. */
@@ -120,7 +120,7 @@ struct TurretCtx {
     f32 timer;                             /* 0x84 */
     s32 bursts;                            /* 0x88 */
     u8 audio[0x44];                        /* 0x8C */
-    u16 soundId;                           /* 0xD0 */
+    u16 pitchBend;                           /* 0xD0 */
     u8 audioActive;                        /* 0xD2 */
 };
 
@@ -251,14 +251,14 @@ s32 fireTurretGuidedShots(struct TurretOwner *self) {
     if (left <= 0) {
         result = 1;
     }
-    args.a = 0;
+    args.id = 0;
     idB = 0xFFFF;
-    args.npcTypeId = getObjectNpcTypeId(ctx->obj);
-    args.cueTime = (f32)(gMissionDifficulty + tmpl->p.i)[13] * 0.033333335f;
-    args.d = 0;
-    args.e = 0;
-    args.f = -1.0f;
-    args.g = 2;
+    args.targetSlot = getActorTargetSlot(ctx->obj);
+    args.steerPeriod = (f32)(gMissionDifficulty + tmpl->p.i)[13] * 0.033333335f;
+    args.lifetime = 0;
+    args.maxSpeed = 0;
+    args.turnRate = -1.0f;
+    args.avoidTerrain = 2;
     computeAttachPointTransform(ctx->mesh, "a_b", 0, emitA[0], matrix, 0);
     computeAttachPointTransform(ctx->mesh, "a_b", 1, emitB[0], matrix, 1);
     generatePerpEmitDirectionWithJitter(ctx->obj, emitA[0], 0);
@@ -349,14 +349,14 @@ s32 fireTurretLasersOrGuidedShots(u8 *self) {
         } else {
             *shots = v - 1;
         }
-        args.a = 0;
+        args.id = 0;
         idB = 0xFFFF;
-        args.npcTypeId = getObjectNpcTypeId(*(struct ActorObject **)(npc + 0x38));
-        args.cueTime = (f32)*(s32 *)&tmpl[gMissionDifficulty * 4 + 0xD0] * 0.033333335f;
-        args.d = 0;
-        args.e = 0;
-        args.f = -1.0f;
-        args.g = 2;
+        args.targetSlot = getActorTargetSlot(*(struct ActorObject **)(npc + 0x38));
+        args.steerPeriod = (f32)*(s32 *)&tmpl[gMissionDifficulty * 4 + 0xD0] * 0.033333335f;
+        args.lifetime = 0;
+        args.maxSpeed = 0;
+        args.turnRate = -1.0f;
+        args.avoidTerrain = 2;
         computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 0, emitA[0], matrix, 0);
         computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, emitB[0], matrix, 1);
         generatePerpEmitDirectionWithJitter(*(void **)(npc + 0x38), emitA[0], 0);
@@ -518,7 +518,7 @@ void aimTurretAtTarget(struct TurretCtx *ctx, f32 dt) {
             if (turningFast) {
                 if (ctx->audioActive == 0) {
                     ctx->audioActive = 1;
-                    ctx->soundId = 0x2000;
+                    ctx->pitchBend = 0x2000;
                     sndAddEmitterEx((struct SndEmitter *)ctx->audio, (struct SndFVector *)ctx,
                                             (struct SndFVector *)ctx->frame.m[3], 8.0f, 0.1f, 7, 0x27, 1, 100, 0x28);
                 }
@@ -773,7 +773,7 @@ s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
         ctx->timer -= dt;
         switch (ctx->state) {
         case 0:
-            updateActorTargetSelection(ctx->obj, ctx->tmpl->unk94, 6, 10.0f);
+            updateActorTargetSelection(ctx->obj, ctx->tmpl->targetMode, 6, 10.0f);
             ctx->state = 1;
             break;
         case 1:
@@ -796,7 +796,7 @@ s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
                 break;
             }
             if (gTurretFireEnabled[k] == 1) {
-                updateActorTargetSelection(ctx->obj, ctx->tmpl->unk94, 6, dt);
+                updateActorTargetSelection(ctx->obj, ctx->tmpl->targetMode, 6, dt);
                 ctx->state = 1;
                 aimTurretAtTarget(ctx, dt);
                 if (TURRET_AIM_HAS_LOS(ctx) != 0) {
@@ -913,7 +913,7 @@ s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
         if (ctx->audioActive != 0) {
             sndUpdateEmitter((struct SndEmitter *)ctx->audio, (struct SndFVector *)ctx,
                                       (struct SndFVector *)ctx->frame.m[3], 100);
-            sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)ctx->audio), ctx->soundId);
+            sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)ctx->audio), ctx->pitchBend);
         }
         submitMeshInstanceIfVisible(draw->render, ctx->mesh, ctx->frame.m[0], ctx->radius);
         return 1;
@@ -922,7 +922,7 @@ s32 npcTurretUpdate(struct NpcContext *self, u16 msg, void *payload) {
             struct TurretHitMsg *hit = payload;
 
             if (getNpcCurrentHealth(ctx->obj) > 0) {
-                extrapolateNpcPositionForCurrentMode(payload);
+                spawnNpcHitImpactEffects(payload);
                 sndAddEmitter(0, (struct SndFVector *)ctx, (struct SndFVector *)ctx->frame.m[3], 24.0f, 0.5f, 0,
                                  0x2A, 0x7F, 0x50);
                 if (dealDamageToNpc(ctx->obj, hit->damage) <= 0) {

@@ -20,7 +20,7 @@ struct ActorTargeting {
     u16 targetLink;
     u8 hasTarget;
     u8 enabled;
-    u8 unk22;
+    u8 pickedTarget;
     u8 unk23;
 };
 
@@ -36,7 +36,7 @@ struct ActorGun {
     s16 shotCount;
     f32 blockDist;
     s16 rangeX100;
-    s16 unk26;
+    s16 shotSpeedX100;
     s8 barrelIdx;
     u8 blocked;
     s8 aimJitter;
@@ -55,8 +55,8 @@ struct ActorObject {
     u8 poolSlotCount;
     u8 poolSlotIndex;
     u8 unk006[0x10A];
-    s16 unk110;
-    u8 unk112;
+    s16 actorFlags;
+    u8 moveType;
     u8 unk113;
     struct ActorTargeting targeting;
     struct ActorGun guns[2];
@@ -64,8 +64,8 @@ struct ActorObject {
     s32 maxHealth;
     u16 npcSlot;
     s16 detailLevel;
-    s32 *unk19C;
-    s32 *unk1A0;
+    s32 *liveCountPtr;
+    s32 *destroyedCountPtr;
     union {
         struct ActorStatusBytes b;
         u32 word;

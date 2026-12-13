@@ -931,7 +931,7 @@ asm/data/main/80153420.bss.o 0x0 0x1270 src/main/voice_pool.c
 | 0x4 | 0x8013A8B4 | 0x4 | `gNextSullustBurstTime` | - |
 | 0x8 | 0x8013A8B8 | 0x8 | `gNextCraftWakeTime` | - |
 | 0x10 | 0x8013A8C0 | 0x30 | `gDebrisBurstForceField` | - |
-| 0x40 | 0x8013A8F0 | 0x30 | `D_main_bss_8013A8F0` | - |
+| 0x40 | 0x8013A8F0 | 0x30 | `gUnusedBurstForceField` | - |
 | 0x70 | 0x8013A920 | 0x24 | `gSparkBurstForceField` | - |
 | 0x94 | 0x8013A944 | 0xC | `gWaterSprayLoaded` | - |
 

@@ -275,14 +275,14 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *npc, u16 msg, void *arg) {
     return 1;
 }
 
-struct UnkChainNode {
+struct MeshParentNode {
     u8 pad00[8];
-    struct UnkChainNode *next;
+    struct MeshParentNode *parent;
     u8 pad0C[0x10];
     f32 mtx[12];
 };
 
-void concatChildTransformAlongChain(struct UnkChainNode *node, f32 *out) {
+void concatChildTransformAlongChain(struct MeshParentNode *node, f32 *out) {
     f32 tmp[2][12];
     f32 *base;
     s32 n = 0;
@@ -290,16 +290,16 @@ void concatChildTransformAlongChain(struct UnkChainNode *node, f32 *out) {
     f32 *dst;
     f32 *prev;
 
-    if (node->next == NULL) {
+    if (node->parent == NULL) {
         zmemcpy(out, node->mtx, 0x30);
         return;
     }
     src = node->mtx;
-    for (node = node->next; node != NULL; node = node->next) {
+    for (node = node->parent; node != NULL; node = node->parent) {
         base = tmp[0];
         dst = out;
         prev = src;
-        if (node->next != NULL) {
+        if (node->parent != NULL) {
             n++;
             src = base + ((n & 1) * 12);
             dst = src;
@@ -351,7 +351,7 @@ struct UnkHeavyMechSource {
     u8 pad00[0x16];
     u16 slot;
     u8 pad18;
-    u8 unk19;
+    u8 priority;
 };
 
 s32 heavyMechSubEffectNpcHandler(struct NpcContext *, u16, void *);
@@ -359,7 +359,7 @@ s32 heavyMechSubEffectNpcHandler(struct NpcContext *, u16, void *);
 u16 spawnHeavyMechSubEffect(struct UnkHeavyMechTemplate *tmpl, struct UnkHeavyMechSource *owner, char *nodeName) {
     tmpl->ownerSlot = owner->slot;
     tmpl->name = nodeName;
-    return spawnNpcOfType(heavyMechSubEffectNpcHandler, tmpl, 2, owner->unk19 + 1);
+    return spawnNpcOfType(heavyMechSubEffectNpcHandler, tmpl, 2, owner->priority + 1);
 }
 
 

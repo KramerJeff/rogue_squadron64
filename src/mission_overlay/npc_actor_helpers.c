@@ -42,7 +42,7 @@ struct UnkNpcGroupEnt gRaycastNpcCategoryList[8] = {
     { 0, 1 }, { 1, 1 }, { 5, 1 }, { 6, 0 }, { 7, 1 }, { 8, 0 }, { 9, 1 }, { 0xFF, 1 },
 };
 
-u16 getPlayerNpcSlot(s32 arg0);
+u16 getPlayerNpcSlot(s32 playerIdx);
 
 /* updateActorTargetSelection keeps these two results unmasked in a register (no andi after the call), so its
    original saw them returning s32 rather than the u16 that npc_slots.h declares. */
@@ -270,7 +270,7 @@ retry:
         p->unk23 = (p->unk23 == 0);
         p->retargetTimer = 5.0f;
     }
-    p->unk22 = picked;
+    p->pickedTarget = picked;
     releasePendingChildInline(p);
     if (best != 0xFFFF) {
         return attachPendingChildInline(p, best);
@@ -827,7 +827,7 @@ u8 checkGunLineOfFire(struct ActorObject *owner, f32 *ray, s32 gun, f32 *outDist
         return 1;
     }
     if (owner->detailLevel == 1) {
-        if (owner->targeting.unk22 == 0) {
+        if (owner->targeting.pickedTarget == 0) {
             for (i = 0; i < hitCount; i++) {
                 if (set.ids[i] == owner->npcSlot) {
                     if (i + 1 == hitCount) {
@@ -978,15 +978,15 @@ s32 initActorRenderDescriptorIfUninit(struct ActorObject *owner, u8 destroyed, s
             desc->npcSlot = 0xFFFF;
         }
         if (destroyed == 0 && !(owner->status.word & 0xFF00FF00)) {
-            if (owner->unk19C != NULL) {
-                (*owner->unk19C)--;
+            if (owner->liveCountPtr != NULL) {
+                (*owner->liveCountPtr)--;
             }
         } else {
-            if (owner->unk19C != NULL) {
-                (*owner->unk19C)--;
+            if (owner->liveCountPtr != NULL) {
+                (*owner->liveCountPtr)--;
             }
-            if (owner->unk1A0 != NULL) {
-                (*owner->unk1A0)++;
+            if (owner->destroyedCountPtr != NULL) {
+                (*owner->destroyedCountPtr)++;
             }
         }
     }
@@ -1220,7 +1220,7 @@ void initActorTargeting(struct ActorObject *obj, f32 coneDeg, f32 range, f32 alt
     obj->targeting.altConeCos = cosf(altConeDeg * 0.017453292f);
     obj->targeting.altRange = altRange * 0.25f;
     retargetDelay = (s16)((s16)rand() % 30) * 0.033333335f;
-    obj->targeting.unk22 = 0;
+    obj->targeting.pickedTarget = 0;
     obj->targeting.unk23 = 0;
     obj->targeting.enabled = 1;
     obj->targeting.retargetTimer = retargetDelay;
@@ -1240,7 +1240,7 @@ void *getObjectMeshTransformOrLocal(struct ActorObject *obj, void *local) {
     return buf;
 }
 
-u16 getObjectNpcTypeId(struct ActorObject *obj) {
+u16 getActorTargetSlot(struct ActorObject *obj) {
     return findActiveNpcInSlotChain(obj->targeting.targetChain, NULL);
 }
 
@@ -1284,7 +1284,7 @@ void predictTargetLeadPosition(Vec3f from, Mat4x3 target, f32 speed, Vec3f out) 
     out[2] = (f32) (target[0][2] + (target[3][2] * leadTime));
 }
 
-static inline void animSubInit(struct ActorGun *sub, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, f32 arg7, f32 range, f32 aimJitterDeg) {
+static inline void animSubInit(struct ActorGun *sub, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, f32 shotSpeed, f32 range, f32 aimJitterDeg) {
     s16 shots;
 
     sub->burstDuration = burstDuration;
@@ -1303,7 +1303,7 @@ static inline void animSubInit(struct ActorGun *sub, f32 burstDuration, f32 burs
     sub->barrelIdx = 0;
     sub->intensity = 1.0f;
     sub->rangeX100 = range * 100.0f;
-    sub->unk26 = arg7 * 100.0f;
+    sub->shotSpeedX100 = shotSpeed * 100.0f;
     if (aimJitterDeg > 45.0f) {
         aimJitterDeg = 45.0f;
     }
@@ -1312,7 +1312,7 @@ static inline void animSubInit(struct ActorGun *sub, f32 burstDuration, f32 burs
     sub->aimJitter = aimJitterDeg * 2.8222222f;
 }
 
-void initActorGun(struct ActorObject *obj, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, s32 gunIdx, f32 arg7, f32 range, f32 aimJitterDeg) {
+void initActorGun(struct ActorObject *obj, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, s32 gunIdx, f32 shotSpeed, f32 range, f32 aimJitterDeg) {
     struct ActorGun *sub;
 
     if (gunIdx == 0) {
@@ -1320,11 +1320,11 @@ void initActorGun(struct ActorObject *obj, f32 burstDuration, f32 burstPause, f3
     } else {
         sub = &obj->guns[1];
     }
-    animSubInit(sub, burstDuration, burstPause, shotsPerBurst, jitter, fireCallback, arg7, range, aimJitterDeg);
+    animSubInit(sub, burstDuration, burstPause, shotsPerBurst, jitter, fireCallback, shotSpeed, range, aimJitterDeg);
 }
 
 
-void initGunFireCycle(struct ActorGun *sub, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, f32 arg7, f32 range, f32 aimJitterDeg) {
+void initGunFireCycle(struct ActorGun *sub, f32 burstDuration, f32 burstPause, f32 shotsPerBurst, f32 jitter, void *fireCallback, f32 shotSpeed, f32 range, f32 aimJitterDeg) {
     s16 shots;
 
     sub->burstDuration = burstDuration;
@@ -1343,7 +1343,7 @@ void initGunFireCycle(struct ActorGun *sub, f32 burstDuration, f32 burstPause, f
     sub->barrelIdx = 0;
     sub->intensity = 1.0f;
     sub->rangeX100 = range * 100.0f;
-    sub->unk26 = arg7 * 100.0f;
+    sub->shotSpeedX100 = shotSpeed * 100.0f;
     if (aimJitterDeg > 45.0f) {
         aimJitterDeg = 45.0f;
     }
@@ -1432,27 +1432,27 @@ s32 setEffectIntensity(struct ActorObject *obj, f32 intensity) {
 }
 
 struct UnkCueMsg {
-    s16 unk00;
+    s16 id;
     u8 pad02[0x16];
-    f32 unk18;
+    f32 value;
     s8 unk1C;
     u8 pad1D[3];
 };
 
 
-s32 triggerCueWithSlotEffect(struct ActorObject *src, s32 cueType, f32 *frame, f32 *scale, u8 arg4, f32 speed, f32 arg6) {
+s32 triggerCueWithSlotEffect(struct ActorObject *src, s32 cueType, f32 *frame, f32 *scale, u8 withLight, f32 speed, f32 effectValue) {
     struct UnkCueMsg msg;
     u16 cue;
 
-    cue = dispatchCueByCategory(cueType, src->npcSlot, frame, scale, arg4, speed, getEffectIntensity(src));
-    if (arg6 >= 0.0f) {
-        msg.unk18 = arg6;
-        if (arg6 == 0.0f) {
+    cue = dispatchCueByCategory(cueType, src->npcSlot, frame, scale, withLight, speed, getEffectIntensity(src));
+    if (effectValue >= 0.0f) {
+        msg.value = effectValue;
+        if (effectValue == 0.0f) {
             msg.unk1C = 2;
         } else {
             msg.unk1C = 1;
         }
-        msg.unk00 = 2;
+        msg.id = 2;
         slotDispatcherIter(cue, 10, (UNIDENTIFIED_TYPE *)&msg);
     }
     return cue;

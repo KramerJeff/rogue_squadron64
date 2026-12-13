@@ -211,8 +211,8 @@ void freeAllObjectContextPoolNodes(void) {
 
 struct UnkObjectSpawnData {
     u8 pad00[0x10];
-    s32 *unk10;
-    s32 *unk14;
+    s32 *destroyedCountPtr;
+    s32 *liveCountPtr;
 };
 
 
@@ -232,11 +232,11 @@ s32 createAndInitObject(struct ActorObject **out, s32 extra, struct NpcContext *
             obj->status.b.hasSpawnData = 0;
         } else {
             obj->status.b.hasSpawnData = 1;
-            obj->unk19C = spawn->unk14;
-            obj->unk1A0 = spawn->unk10;
+            obj->liveCountPtr = spawn->liveCountPtr;
+            obj->destroyedCountPtr = spawn->destroyedCountPtr;
         }
-        obj->unk112 = 0;
-        obj->unk110 = 0;
+        obj->moveType = 0;
+        obj->actorFlags = 0;
         obj->targeting.hasTarget = 0;
         obj->targeting.enabled = 0;
         obj->targeting.forcedTargetName = NULL;

@@ -1793,7 +1793,7 @@ loadAssetAndIterateSubchunks            = 0x80054EF0;
 // 4 callers in Actor type-1 family (executeActorType1Effect, initActorAsType1, initActorAsType1WithAnchor) + hangarInitialize. (a0, a1, a2, a3=actor_ptr, sp+0x38=fZ). Builds vec3 = (0, 0, fZ) on the stack (zero X/Y, caller-supplied forward), calls func_80065A60(...) which is the underlying 4-ptr+3-float transform helper to write into the actor's transform block, then clears actor+0x8 (the "base position ref" field per project_actor_effect_struct.md) so the actor uses local-frame instead of anchored ref. Per memory note, this is the specific anchor-transform setup that `initActorAsType1WithAnchor` uses to attach a type-1 actor's transform to its NPC anchor.
 setupActorAnchorTransformType1          = 0x800662A0;
 // 15 callers in NPC update funcs (AT-AT, AT-PT, AT-ST, GroundTransport, PowerGenerator, ProbeDroid, RadarDish, ShieldGenerator, etc.). (a0=npc, ...). Reads PathState ptr at MEM[npc+0x8]; if NULL, exits with original position. Then gates on mission-mode at MEM_W[0x8010CA20]: when mode != 0 (paused/cinematic) raw-copies the PathState base position (v1+0x0/+0x4/+0x8) into the output stack vec3 (sp+0x10..+0x18). When mode == 0 (active gameplay) applies first-order Taylor back-extrapolation `out[i] = base[i] - vel[i] * f4` using scale constant at MEM_W[0x8003D1FC] — same Taylor pattern as named primitive vec3ExtrapolateFirstOrder (0x80077784, per project_spline_based_architecture.md), but reads the PathState from npc+0x8 rather than a caller-supplied struct. After the position fill, reads halfword type at npc+0x4 and continues with type-specific work for types in [8..14]. Predictive position used downstream for spatial effects (e.g. sound/shadow placement) that need "where will this NPC be in 1 frame".
-extrapolateNpcPositionForCurrentMode    = 0x80076250;
+spawnNpcHitImpactEffects    = 0x80076250; // was extrapolateNpcPositionForCurrentMode
 // 13 callers — mix of npc*Update (AT-PT, GroundTransport, ProbeDroid, RadarDish, ShuttleUpdate) + npc*HandleDestruction (AT-AT, AT-ST, Shuttle). Args: (a0=position vec3 ptr, a2=f10 scaleA, a3=f14 scaleB, sp+0xB0=f6 scaleC). Matches the destruction-effect-burst signature from project_spline_based_architecture.md: spawnDebris1Npc + spawnOrientedNpc + spawnNpcOfType (×N) + composeRandomRotationMatrix + scaleVec3ByRandomRange + rand_recomp — produces the debris + oriented-debris + explosion-NPC bursts at the supplied world position with caller-tuned scale parameters. Shared spawn-cascade primitive called whenever an NPC takes critical damage or explodes, including from inside update funcs (likely "secondary explosion" mid-life cases) — not only from per-NPC destruction handlers.
 spawnDestructionEffectBurst             = 0x80073750;
 // Recursive binary-tree walker. (a0=anim_handle). Reads global ring head at MEM_W[0x8013AC10], advances head by 4 (consume one slot), writes (a0+0x1C) at the consumed slot — appends the handle's +0x1C value (anim-channel ref) to the flat output buffer. Then recurses on two children at a0+0xC and a0+0x0 when non-null. Effectively flattens an anim-handle tree into the global ring buffer at 0x8013AC10. Companion to flattenAnimTreeAndAllocateSlot which sets up the buffer + initial head before calling this.
@@ -2864,7 +2864,7 @@ D_main_8003CAE4       = 0x8003CAE4; // type:f32 size:0x4
 D_main_8003CEE0       = 0x8003CEE0; // type:f32 size:0x4
 D_main_8003D4F4       = 0x8003D4F4; // type:f32 size:0x4
 D_main_8003DE60       = 0x8003DE60; // type:f32 size:0x4
-D_main_8003DEE0       = 0x8003DEE0; // type:f32 size:0x4
+gS3dEmitterFadeLimit       = 0x8003DEE0; // type:f32 size:0x4 was D_main_8003DEE0
 D_main_8003DEF0       = 0x8003DEF0; // type:f32 size:0x4
 rspbootTextStart      = 0x800825D0; // size:0x0D0 name_end:rspbootTextEnd
 aspMainTextStart      = 0x80099FE0; // size:0xF80 name_end:aspMainTextEnd
@@ -2899,35 +2899,35 @@ gGuidedEffectLodDistances = 0x8009ED60; // type:f32 size:0x10 was D_main_8009ED6
 // I believe these are related to the various fonts found in the game
 fontIconOffsets = 0x8009ED90; // type:s16 size:0x18 was D_main_8009ED90
 
-D_main_8009EDA8 = 0x8009EDA8; // type:u32 size:0x38
-D_main_8009EDE0 = 0x8009EDE0; // type:u32 size:0x104
-D_main_8009EEE4 = 0x8009EEE4; // type:u32 size:0x104
+gFontItalic35GlyphWidths = 0x8009EDA8; // type:u32 size:0x38 was D_main_8009EDA8
+gFontItalic35 = 0x8009EDE0; // type:u32 size:0x104 was D_main_8009EDE0
+gFontItalic35A = 0x8009EEE4; // type:u32 size:0x104 was D_main_8009EEE4
 
-D_main_8009EFE8 = 0x8009EFE8; // type:u32 size:0x38
-D_main_8009F020 = 0x8009F020; // type:u32 size:0x104
-D_main_8009F124 = 0x8009F124; // type:u32 size:0x104
+gFontNormal10GlyphWidths = 0x8009EFE8; // type:u32 size:0x38 was D_main_8009EFE8
+gFontNormal10 = 0x8009F020; // type:u32 size:0x104 was D_main_8009F020
+gFontNormal10Tight = 0x8009F124; // type:u32 size:0x104 was D_main_8009F124
 
-D_main_8009F228 = 0x8009F228; // type:u32 size:0x38
-D_main_8009F260 = 0x8009F260; // type:u32 size:0x104
-D_main_8009F364 = 0x8009F364; // type:u32 size:0x104
+gFontNormal11GlyphWidths = 0x8009F228; // type:u32 size:0x38 was D_main_8009F228
+gFontNormal11 = 0x8009F260; // type:u32 size:0x104 was D_main_8009F260
+gFontNormal11Tight = 0x8009F364; // type:u32 size:0x104 was D_main_8009F364
 
-D_main_8009F468 = 0x8009F468; // type:u32 size:0x68
-D_main_8009F4D0 = 0x8009F4D0; // type:u32 size:0x104
+gFontStarwars50GlyphWidths = 0x8009F468; // type:u32 size:0x68 was D_main_8009F468
+gFontStarwars50 = 0x8009F4D0; // type:u32 size:0x104 was D_main_8009F4D0
 
-D_main_8009F5D4 = 0x8009F5D4; // type:u32 size:0x34
-D_main_8009F608 = 0x8009F608; // type:u32 size:0x104
+gFontSubtitle8GlyphWidths = 0x8009F5D4; // type:u32 size:0x34 was D_main_8009F5D4
+gFontSubtitle8 = 0x8009F608; // type:u32 size:0x104 was D_main_8009F608
 
-D_main_8009F70C = 0x8009F70C; // type:u32 size:0x34
-D_main_8009F740 = 0x8009F740; // type:u32 size:0x104
+gFontSubtitle12GlyphWidths = 0x8009F70C; // type:u32 size:0x34 was D_main_8009F70C
+gFontSubtitle12 = 0x8009F740; // type:u32 size:0x104 was D_main_8009F740
 
-D_main_8009F844 = 0x8009F844; // type:u32 size:0x34
-D_main_8009F878 = 0x8009F878; // type:u32 size:0x104
+gFontSubtitle20GlyphWidths = 0x8009F844; // type:u32 size:0x34 was D_main_8009F844
+gFontSubtitle20 = 0x8009F878; // type:u32 size:0x104 was D_main_8009F878
 
-D_main_8009F97C = 0x8009F97C; // type:u32 size:0x34
-D_main_8009F9B0 = 0x8009F9B0; // type:u32 size:0x104
+gFontHatten13GlyphWidths = 0x8009F97C; // type:u32 size:0x34 was D_main_8009F97C
+gFontHatten13 = 0x8009F9B0; // type:u32 size:0x104 was D_main_8009F9B0
 
-D_main_8009FAB4 = 0x8009FAB4; // type:u32 size:0x58
-D_main_8009FB0C = 0x8009FB0C; // type:u32 size:0x104
+gFontCreditsGlyphWidths = 0x8009FAB4; // type:u32 size:0x58 was D_main_8009FAB4
+gFontCredits = 0x8009FB0C; // type:u32 size:0x104 was D_main_8009FB0C
 
 gConstYardWalkerLightColor = 0x8009FC40; // type:f32 size:0xC was D_main_8009FC40
 gUnitCubeEdges = 0x8009FCB0; // size:0x18 was D_main_8009FCB0
@@ -3714,3 +3714,12 @@ gMaterialCycleTypes = 0x80038860; // was D_main_80038860
 gDebrisBurstForceField = 0x8013A8C0; // was D_main_bss_8013A8C0
 gSparkBurstForceField = 0x8013A920; // was D_main_bss_8013A920
 zlibVersion = 0x80029CC0; // was func_main_80029CC0
+gYWingCameraDefs = 0x8009E760; // was D_main_8009E760
+gAWingCameraDefs = 0x8009DEF0; // was D_main_8009DEF0
+gVWingCameraDefs = 0x8009E8C8; // was D_main_8009E8C8
+gSnowspeederCameraDefs = 0x8009E328; // was D_main_8009E328
+gFalconCameraDefs = 0x8009E058; // was D_main_8009E058
+gTieInterceptorCameraDefs = 0x8009E1C0; // was D_main_8009E1C0
+gT16CameraDefs = 0x8009E490; // was D_main_8009E490
+gKoelschCameraDefs = 0x8009EA30; // was D_main_8009EA30
+gUnusedBurstForceField = 0x8013A8F0; // was D_main_bss_8013A8F0

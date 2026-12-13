@@ -130,11 +130,11 @@ void initWingmanFireCallback(u8 *npc) {
 
 
 typedef struct {
-    u16 a;
-    u16 type;
-    s32 w4;
-    f32 f8, fC, f10;
-    u8 b14;
+    u16 id;
+    u16 targetSlot;
+    s32 steerPeriod;
+    f32 lifetime, maxSpeed, turnRate;
+    u8 avoidTerrain;
     u8 pad15[0xB];
 } WsMsg;
 
@@ -159,13 +159,13 @@ u8 npcWingmanStateEffectShared(u8 *npc, Mat4x3 buf, f32 unused UNUSED, s32 effec
             triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), 0xA, buf[0], NULL, 0, 6.0f, progress);
             break;
         case 3:
-            msg.a = 0;
-            msg.type = getObjectNpcTypeId(*(struct ActorObject **)(npc + 0x38));
-            msg.w4 = 0;
-            msg.b14 = 0;
-            msg.f8 = 10.0f;
-            msg.fC = 6.0f;
-            msg.f10 = -1.0f;
+            msg.id = 0;
+            msg.targetSlot = getActorTargetSlot(*(struct ActorObject **)(npc + 0x38));
+            msg.steerPeriod = 0;
+            msg.avoidTerrain = 0;
+            msg.lifetime = 10.0f;
+            msg.maxSpeed = 6.0f;
+            msg.turnRate = -1.0f;
             {
                 u16 h = triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), 0xA, buf[0], NULL, 1, 6.0f, 0.0f);
                 if (h != 0xFFFF) {
@@ -976,7 +976,7 @@ s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
         {
         u8 *hitMsg = ((u8 *)payload);
         if (getNpcCurrentHealth(wm->obj) > 0) {
-            extrapolateNpcPositionForCurrentMode(payload);
+            spawnNpcHitImpactEffects(payload);
             if (wm->skipHitSound == 0) {
                 sndAddEmitter(0, (struct SndFVector *)wm->frame.v.pos, (struct SndFVector *)wm->frame.v.vel, 14.0f, 0.4f, 0, 0x1B, 0x7E, 0x5A);
             }
@@ -1219,9 +1219,9 @@ s32 npcTieVariantTickEffects(void *self, s32 barrel) {
     u8 hit;
     u16 cue;
 
-    msg.a = 0;
-    msg.type = getObjectNpcTypeId(*(struct ActorObject **)(npc + 0x38));
-    msg.fC = gHomingCueTurnRate;
+    msg.id = 0;
+    msg.targetSlot = getActorTargetSlot(*(struct ActorObject **)(npc + 0x38));
+    msg.maxSpeed = gHomingCueTurnRate;
     switch (*(s16 *)(npc + 0x8A)) {
     case 0:
     case 2:
@@ -1232,7 +1232,7 @@ s32 npcTieVariantTickEffects(void *self, s32 barrel) {
         } else {
             computeAttachPointTransform(*(void **)(npc + 0x30), "a_b", 1, (f32 *)texA, NULL, 0);
         }
-        msg.f10 = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[gMissionDifficulty];
+        msg.turnRate = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[gMissionDifficulty];
         if (checkGunLineOfFire(*(struct ActorObject **)(npc + 0x38), (f32 *)texA, 0, NULL) == 1) {
             cue = triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), 4, (f32 *)texA, gTieVariantShotScale, 1, 10.0f, -1.0f);
             slotDispatcherIter(cue, 0xA, (void *)&msg);
@@ -1250,7 +1250,7 @@ s32 npcTieVariantTickEffects(void *self, s32 barrel) {
             computeAttachPointTransform(*(void **)(npc + 0x30), "c_d", 0, (f32 *)texA, mtx, 0);
             computeAttachPointTransform(*(void **)(npc + 0x30), "c_d", 1, (f32 *)texB, mtx, 1);
         }
-        msg.f10 = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[gMissionDifficulty];
+        msg.turnRate = ((f32 *)(*(u8 **)(npc + 0x34) + 0xE0))[gMissionDifficulty];
         hit = checkGunLineOfFire(*(struct ActorObject **)(npc + 0x38), (f32 *)texA, 0, NULL);
         if (hit == 1) {
             cue = triggerCueWithSlotEffect(*(struct ActorObject **)(npc + 0x38), 4, (f32 *)texA, gTieVariantShotScale, hit, 10.0f, -1.0f);
@@ -1476,7 +1476,7 @@ typedef struct {
     void *obj;
     struct CraftShadow *ctx;
     struct SndEmitter audio;
-    u16 soundId;
+    u16 pitchBend;
     u8 audioOn;
     u8 state;
     u16 pad88;
@@ -1509,10 +1509,10 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
     union {
         TvVec v;
         TvMsg m;
-    } sp28;
-    f32 sp38[4];
-    f32 sp48[4];
-    f32 sp58[4];
+    } scratch;
+    f32 debrisVel[4];
+    f32 sparkPos[4];
+    f32 sparkVel[4];
     f32 dt;
     s32 i;
     s32 n;
@@ -1621,7 +1621,7 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
                 goto snd4;
             }
             tie->audioOn = 1;
-            tie->soundId = 0x2000;
+            tie->pitchBend = 0x2000;
             sndAddEmitterEx(&tie->audio, (struct SndFVector *)tie->frame.v.pos, (struct SndFVector *)tie->frame.v.vel, 21.0f, 0.6f, 0xF, 7, 1, 0x7F, 0x28);
         } else if (*name != '-') {
             struct UnkType1Src *item = getLevelDatItemByName(name);
@@ -1630,12 +1630,12 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
             setType1ActorWobble((struct UnkType1Actor *)tie->obj, *(f32 *)(tie->def + 0x94), 2.0f, 10.0f);
             if (kind != 4) {
                 tie->audioOn = 1;
-                tie->soundId = 0x2000;
+                tie->pitchBend = 0x2000;
                 sndAddEmitterEx(&tie->audio, (struct SndFVector *)tie->frame.v.pos, (struct SndFVector *)tie->frame.v.vel, 21.0f, 0.6f, 0xF, 7, 1, 0x7F, 0x28);
             } else {
             snd4:
                 tie->audioOn = 1;
-                tie->soundId = 0x2000;
+                tie->pitchBend = 0x2000;
                 sndAddEmitterEx(&tie->audio, (struct SndFVector *)tie->frame.v.pos, (struct SndFVector *)tie->frame.v.vel, 12.0f, 0.6f, 0xF, 0x51, 1, 0x7F, 0x3C);
             }
         }
@@ -1695,14 +1695,14 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
                 s32 debrisCount = (s16)((s16)rand() % 2) + 3;
                 for (i = 0; i < debrisCount; i++) {
                     f32 speed, size;
-                    randomDirectionInCone(sp28.v.v, sp38, tie->radius * 0.5f, 0x5A, 0, 0);
-                    sp28.v.v[0] += tie->frame.v.pos[0];
-                    sp28.v.v[1] += tie->frame.v.pos[1];
-                    sp28.v.v[2] += tie->frame.v.pos[2];
-                    scaleVec3ByRandomRange(sp38, 3.0f, 4.0f);
+                    randomDirectionInCone(scratch.v.v, debrisVel, tie->radius * 0.5f, 0x5A, 0, 0);
+                    scratch.v.v[0] += tie->frame.v.pos[0];
+                    scratch.v.v[1] += tie->frame.v.pos[1];
+                    scratch.v.v[2] += tie->frame.v.pos[2];
+                    scaleVec3ByRandomRange(debrisVel, 3.0f, 4.0f);
                     speed = fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 12.8f) + 27.0f;
                     size = fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 160.0f) + 0.5f;
-                    spawnDebris1Npc(&sp28, sp38, speed, size, fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 213.33333f) + 0.2f);
+                    spawnDebris1Npc(&scratch, debrisVel, speed, size, fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 213.33333f) + 0.2f);
                 }
             }
             spawnOrientedEffectIfBudgetOk((struct UnkVec3 *)tie->frame.v.pos, 0, 0, 1.0f, 1.0f);
@@ -1717,15 +1717,15 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
             n = (s16)((s16)rand() % 3) + 5;
             for (i = 0; i < n; i++) {
                 f32 speed, size;
-                randomDirectionInCone(sp48, sp58, tie->radius * 0.5f, 0x50, 0, 0);
-                sp48[0] += tie->frame.v.pos[0];
-                sp48[1] += tie->frame.v.pos[1];
-                sp48[2] += tie->frame.v.pos[2];
-                scaleVec3ByRandomRange(sp58, 1.5f, 3.5f);
+                randomDirectionInCone(sparkPos, sparkVel, tie->radius * 0.5f, 0x50, 0, 0);
+                sparkPos[0] += tie->frame.v.pos[0];
+                sparkPos[1] += tie->frame.v.pos[1];
+                sparkPos[2] += tie->frame.v.pos[2];
+                scaleVec3ByRandomRange(sparkVel, 1.5f, 3.5f);
                 speed = fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 12.8f) + 12.0f;
                 size = fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) * 0.015625f) + 1.0f;
-                spawnDebris1Npc(sp48, sp58, speed, size, fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
-                spawnCameraConeSparkBurst(sp48, 0.1f, 0.4f);
+                spawnDebris1Npc(sparkPos, sparkVel, speed, size, fabsfAsm(((f32)((s16)rand() & 0x7F) - 64.0f) / 213.33333f) + 0.3f);
+                spawnCameraConeSparkBurst(sparkPos, 0.1f, 0.4f);
             }
             spawnWaterSprayDebrisAndBurst(tie->frame.v.pos, 0.2f, 2.0f, 2.0f, 4.0f, 1.0f);
             spawnTerrainPointLight(tie->frame.v.pos);
@@ -1750,7 +1750,7 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
                 struct SndEmitter *au = &tie->audio;
 
                 sndUpdateEmitter(au, (struct SndFVector *)tie->frame.v.pos, (struct SndFVector *)tie->frame.v.vel, 0x7F);
-                sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)au), tie->soundId);
+                sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)au), tie->pitchBend);
             }
         } else if (tie->state != 3) {
             buildMat34FromFrame((f32 (*)[3])((u8 *)tie->mesh + 0x28), tie->frame.m, *(f32 *)(tie->def + 0x28));
@@ -1767,15 +1767,15 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
         if (*(u16 *)((u8 *)payload) != 0xFFFF) {
             u8 *p = getNpcFrame(*(u16 *)((u8 *)payload));
             f32 len;
-            sp28.v.v[0] = tie->frame.v.pos[0] - *(f32 *)(p + 0);
-            sp28.v.v[1] = tie->frame.v.pos[1] - *(f32 *)(p + 4);
-            sp28.v.v[2] = tie->frame.v.pos[2] - *(f32 *)(p + 8);
-            len = vec3Length(sp28.v.v);
+            scratch.v.v[0] = tie->frame.v.pos[0] - *(f32 *)(p + 0);
+            scratch.v.v[1] = tie->frame.v.pos[1] - *(f32 *)(p + 4);
+            scratch.v.v[2] = tie->frame.v.pos[2] - *(f32 *)(p + 8);
+            len = vec3Length(scratch.v.v);
             if (len > 0.0f) {
-                sp28.v.v[0] = sp28.v.v[0] / len * 0.5f;
-                sp28.v.v[1] = sp28.v.v[1] / len * 0.5f;
-                sp28.v.v[2] = sp28.v.v[2] / len * 0.5f;
-                syncType1ActorFrameToAnchorIfZeroGate(tie->obj, sp28.v.v);
+                scratch.v.v[0] = scratch.v.v[0] / len * 0.5f;
+                scratch.v.v[1] = scratch.v.v[1] / len * 0.5f;
+                scratch.v.v[2] = scratch.v.v[2] / len * 0.5f;
+                syncType1ActorFrameToAnchorIfZeroGate(tie->obj, scratch.v.v);
             }
         }
         return 1;
@@ -1783,7 +1783,7 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
         {
         u8 *hitMsg = ((u8 *)payload);
         if (getNpcCurrentHealth(tie->obj) > 0) {
-            extrapolateNpcPositionForCurrentMode(payload);
+            spawnNpcHitImpactEffects(payload);
             if (tie->kind != 4) {
                 sndAddEmitter(0, (struct SndFVector *)tie->frame.v.pos, (struct SndFVector *)tie->frame.v.vel, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x5A);
             } else {
@@ -1834,12 +1834,12 @@ s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {
             }
             break;
         case 6:
-            sp28.m.projectileSlot = *(u16 *)setMsg;
-            sp28.m.shooterSlot = 0xFFFF;
-            sp28.m.damageType = 7;
-            sp28.m.damage = *(u16 *)(setMsg + 2);
-            sp28.m.unk08 = 0.0f;
-            slotDispatcherIter(*(u16 *)(((u8 *)self) + 0x16), 5, &sp28);
+            scratch.m.projectileSlot = *(u16 *)setMsg;
+            scratch.m.shooterSlot = 0xFFFF;
+            scratch.m.damageType = 7;
+            scratch.m.damage = *(u16 *)(setMsg + 2);
+            scratch.m.unk08 = 0.0f;
+            slotDispatcherIter(*(u16 *)(((u8 *)self) + 0x16), 5, &scratch);
             return 1;
         case 7:
             setMsg = *(u8 **)setMsg;

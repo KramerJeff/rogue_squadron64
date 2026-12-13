@@ -1,6 +1,6 @@
 // The AT-AT walker NPC. npcAtAtUpdate is its slot handler (spawn, tick, draw, hit, set messages): the walk and death
 // animations, footstep sounds, head aiming (tickAtAtBodyTransform), the two guns (fireAtAtCannon), crushing ground
-// troops under its feet, and the destruction effects. Structs: UnkAtAtActor (the context), AtAtTemplate (its DAT item).
+// troops under its feet, and the destruction effects. Structs: AtAtActor (the context), AtAtTemplate (its DAT item).
 // Also findNearestNpcWithinRange, the snowspeeder tow-cable search for the nearest AT-AT leg point
 // (player_snow_speeder.c).
 #include "common.h"
@@ -130,7 +130,8 @@ u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *outP
     return best;
 }
 
-struct UnkSpawnTemplate {
+/* AtAtTemplate as the object init reads it: per-difficulty targeting values (read by offset) and the gun timing. */
+struct AtAtActorTemplate {
     u8 pad00[0x4C];
     s32 flags;
     u8 pad50[0x6C - 0x50];
@@ -138,24 +139,25 @@ struct UnkSpawnTemplate {
     u8 pad70[0xA0 - 0x70];
     s32 detailLevel;
     u8 padA4[0xB0 - 0xA4];
-    s32 unkB0[1];
-    s32 unkB4[1];
+    s32 targetConeDeg[1];
+    s32 targetRange[1];
     f32 headTurnSpeed[1];
-    s32 unkBC[1];
-    f32 unkC0[1];
-    f32 unkC4;
-    f32 unkC8;
-    f32 unkCC;
-    f32 unkD0;
+    s32 targetAltConeDeg[1];
+    f32 targetAltRange[1];
+    f32 gunBurstDuration;
+    f32 gunBurstPause;
+    f32 gunShotsPerBurst;
+    f32 gunJitter;
     u8 padD4[4];
     f32 effectIntensity;
 };
 
-struct UnkSpawnActor {
+/* The start of AtAtActor, as the object callbacks see it. */
+struct AtAtActorView {
     u8 pad00[0x24];
     f32 velocity[3];
     void *mesh;
-    struct UnkSpawnTemplate *tmpl;
+    struct AtAtActorTemplate *tmpl;
     void *obj;
     u8 pad3C[0xE6 - 0x3C];
     u8 state;
@@ -163,18 +165,18 @@ struct UnkSpawnActor {
     f32 headTurnSpeed;
 };
 
-struct UnkSpawnOwner {
+struct AtAtActorOwner {
     u8 pad0[4];
-    struct UnkSpawnActor *actor;
+    struct AtAtActorView *actor;
 };
 
 extern s32 gMissionDifficulty;
-s32 fireAtAtCannon(struct UnkSpawnOwner *owner, s32 gun);
+s32 fireAtAtCannon(struct AtAtActorOwner *owner, s32 gun);
 
-void initActorFromSpawnTemplate(struct UnkSpawnOwner *owner) {
-    struct UnkSpawnActor *actor = owner->actor;
+void initActorFromSpawnTemplate(struct AtAtActorOwner *owner) {
+    struct AtAtActorView *actor = owner->actor;
     s32 health;
-    struct UnkSpawnTemplate *tmpl;
+    struct AtAtActorTemplate *tmpl;
     s32 difficulty;
 
     health = setNpcHealth(actor->obj, &actor->tmpl->health, actor->tmpl);
@@ -184,10 +186,10 @@ void initActorFromSpawnTemplate(struct UnkSpawnOwner *owner) {
         if (tmpl->flags >= 0) {
             actor->state = 0;
             difficulty = gMissionDifficulty;
-            actor->headTurnSpeed = ((struct UnkSpawnTemplate *)(difficulty + (s32 *)actor->tmpl))->headTurnSpeed[0] * 3.0f;
+            actor->headTurnSpeed = ((struct AtAtActorTemplate *)(difficulty + (s32 *)actor->tmpl))->headTurnSpeed[0] * 3.0f;
             initActorTargeting(actor->obj, (difficulty + (f32 *)tmpl)[0x2C], (difficulty + (f32 *)tmpl)[0x2D],
                                   (difficulty + (f32 *)tmpl)[0x2F], (difficulty + (f32 *)tmpl)[0x30]);
-            initActorGun(actor->obj, tmpl->unkC4, tmpl->unkC8, tmpl->unkCC, tmpl->unkD0,
+            initActorGun(actor->obj, tmpl->gunBurstDuration, tmpl->gunBurstPause, tmpl->gunShotsPerBurst, tmpl->gunJitter,
                                     fireAtAtCannon, 0, 10.0f, 15.0f, 0);
             setEffectIntensity(actor->obj, tmpl->effectIntensity);
         } else {
@@ -202,22 +204,23 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_at_at", strAtAtGunAttachA);
 
 extern char strAtAtGunAttachA[];
 
-struct UnkCueEvent {
-    s16 unk0;
-    s16 npcType;
+/* Message 0xA to the shot (weaponCueNpcHandler, CueSetMsg in npc_cues_emitters.c): home on target. */
+struct AtAtCueSetMsg {
+    s16 id;
+    s16 target;
     u8 pad4[8];
-    f32 unkC;
-    f32 unk10;
+    f32 turnRate;
+    f32 lockAngle;
     u8 pad14[0xC];
 };
 
 struct SndEmitter;
 struct SndFVector;
 
-s32 fireAtAtCannon(struct UnkSpawnOwner *owner, s32 gun) {
-    struct UnkSpawnActor *actor = owner->actor;
+s32 fireAtAtCannon(struct AtAtActorOwner *owner, s32 gun) {
+    struct AtAtActorView *actor = owner->actor;
     f32 gunFrame[12];
-    struct UnkCueEvent event;
+    struct AtAtCueSetMsg event;
     u8 fired;
 
     if (gun == 0) {
@@ -228,10 +231,10 @@ s32 fireAtAtCannon(struct UnkSpawnOwner *owner, s32 gun) {
     }
     fired = checkGunLineOfFire(actor->obj, gunFrame, 0, 0);
     if (fired == 1) {
-        event.unk0 = 0;
-        event.npcType = getObjectNpcTypeId(actor->obj);
-        event.unkC = 5.0f;
-        event.unk10 = 10.0f;
+        event.id = 0;
+        event.target = getActorTargetSlot(actor->obj);
+        event.turnRate = 5.0f;
+        event.lockAngle = 10.0f;
         slotDispatcherIter(triggerCueWithSlotEffect(actor->obj, 5, gunFrame, atAtShotScale, fired, 10.0f, -1.0f),
                            0xA, (UNIDENTIFIED_TYPE *)&event);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->velocity, 20.0f, 0.4f, 0, 0xD, 0x78, 0x28);
@@ -245,7 +248,7 @@ union AtAtFrame {
     struct AtAtVec3 row[4];
 };
 
-struct UnkAtAtModelHdr {
+struct AtAtModelHdr {
     u8 pad00[0x34];
     f32 scale;                   /* 0x34: model scale */
     u8 pad38[0x44 - 0x38];
@@ -253,8 +256,8 @@ struct UnkAtAtModelHdr {
 };
 
 /* The AT-AT mesh (instantiateHobObjectByName). */
-struct UnkAtAtModel {
-    struct UnkAtAtModelHdr *hdr;
+struct AtAtModel {
+    struct AtAtModelHdr *hdr;
     f32 *lodDistances;                  /* 0x04: LOD distances */
     u16 flags;                   /* 0x08: flags */
     u8 pad0A[0x18 - 0x0A];
@@ -263,9 +266,9 @@ struct UnkAtAtModel {
     Mat4x3 mtx;                /* 0x28: mesh matrix */
 };
 
-struct UnkAtAtObj {
+struct AtAtObject {
     u8 pad000[0x198];
-    u16 unk198;
+    u16 npcSlot;
 };
 
 /* What findMeshInstanceNodeByName returns (the joint_4 and head parts). */
@@ -307,20 +310,20 @@ struct AtAtTemplate {
     s32 destroyOutOfRange;                         /* 0x88: destroy when out of range */
     s32 nameOffset;                    /* 0x8C */
     f32 walkRate;                         /* 0x90: walk cycle rate */
-    f32 unk94;
-    f32 unk98;
-    f32 unk9C;
+    f32 pathOffsetDist;
+    f32 pathOffsetAngle;
+    f32 pathStartTime;
     s32 detailLevel;                         /* 0xA0: detail level */
-    s32 unkA4;                         /* 0xA4: fourth slot wanted */
+    s32 linkSlotCat12;                         /* 0xA4: fourth slot wanted */
     s32 targetMode;                         /* 0xA8: to updateActorTargetSelection */
     s32 targetAltMode;
     u8 padB0[0xDC - 0xB0];             /* 0xB0: per-difficulty arrays */
     f32 healthKeptOnFall;                         /* 0xDC: health fraction kept when the legs give way */
 };
 
-struct UnkAtAtActor {
+struct AtAtActor {
     union AtAtFrame frame;       /* 0x00 */
-    struct UnkAtAtModel *mesh;  /* 0x30: mesh */
+    struct AtAtModel *mesh;  /* 0x30: mesh */
     struct AtAtTemplate *tmpl;  /* 0x34 */
     void *obj;                 /* 0x38: object */
     struct AtAtHmtNode *jointNode;   /* 0x3C: joint_4 */
@@ -378,7 +381,7 @@ typedef struct {
 
 #define AAV(v) ((f32 *)&(v))
 
-void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
+void tickAtAtBodyTransform(struct AtAtActor *actor, f32 dt) {
     Mat4x3 mtx;
     Mat4x3 inv;
     struct AtAtVec3 targetDir;
@@ -527,7 +530,7 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
     }
 }
 
-void startAtAtDeathAnimation(struct UnkAtAtActor *actor) {
+void startAtAtDeathAnimation(struct AtAtActor *actor) {
     f32 u UNUSED;
     f32 ten;
     f32 t;
@@ -560,23 +563,23 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_at_at", strAtAtBodyAttach);
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_at_at", strAtAtHeadAttach);
 
-struct UnkHmtTexInfo {
+struct AtAtAttachFrame {
     f32 pos[3];
     u8 padC[0x24];
 };
 
-struct UnkSlotEvent9 {
+struct AtAtCrushMsg {
     u8 pad0[0x18];
     u8 subKind;
 };
 
 
-void crushGroundTroopsUnderAtAtFoot(struct UnkAtAtActor *actor) {
-    struct UnkHmtTexInfo tex;
+void crushGroundTroopsUnderAtAtFoot(struct AtAtActor *actor) {
+    struct AtAtAttachFrame tex;
     struct findActiveNpcInSlotChain_arg1 iter;
     f32 delta[3];
     char footName[4];
-    struct UnkSlotEvent9 event;
+    struct AtAtCrushMsg event;
     f32 *pos;
     f32 crushRadius;
     u16 idx;
@@ -615,12 +618,12 @@ static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"
 extern AtAtColor atAtExplosionColor;
 extern char strAtAtHeadAttach[];
 extern char strAtAtBodyAttach[];
-void npcAtAtHandleDestruction(struct UnkAtAtActor *actor, s32 mode) {
+void npcAtAtHandleDestruction(struct AtAtActor *actor, s32 mode) {
     struct AtAtVec3 debrisPos;
     struct AtAtVec3 debrisVel;
     struct AtAtVec3 center;
     AtAtColor color = atAtExplosionColor;
-    struct UnkHmtTexInfo tex;
+    struct AtAtAttachFrame tex;
     f32 size;
     f32 a;
     f32 b;
@@ -704,99 +707,99 @@ struct UnkVec3 {
     f32 x, y, z;
 };
 
-struct UnkBurstParams {
-    f32 unk00;
+struct AtAtDustEmitterTmpl {
+    f32 cullRadius;
     struct UnkVec3 pos;
-    s32 unk10;
-    f32 unk14;
-    s32 unk18;
-    s32 unk1C;
-    s32 unk20;
-    s32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    s32 unk30;
-    s32 unk34;
-    f32 unk38;
-    s16 unk3C;
-    s16 unk3E;
-    f32 unk40;
-    s32 unk44;
-    s32 unk48;
-    f32 unk4C;
-    s32 unk50;
-    f32 unk54;
+    s32 velX;
+    f32 velY;
+    s32 velZ;
+    s32 speedJitter;
+    s32 fwdX;
+    s32 fwdY;
+    f32 fwdZ;
+    f32 sideX;
+    s32 sideY;
+    s32 sideZ;
+    f32 posJitter;
+    s16 spreadAngleFwd;
+    s16 spreadAngleSide;
+    f32 spawnRate;
+    s32 spawnRateJitter;
+    s32 spawnRateDecay;
+    f32 lifetime;
+    s32 lifetimeJitter;
+    f32 drag;
     f32 unk58;
     s32 unk5C;
     u8 pad60[4];
-    void *unk64;
-    void *unk68;
-    u8 unk6C;
-    u8 unk6D;
+    void *spriteFrames;
+    void *paletteFrames;
+    u8 spriteFrameCount;
+    u8 paletteFrameCount;
     u8 pad6E[2];
-    u16 unk70;
-    u16 unk72;
-    s16 unk74;
+    u16 scaleStart;
+    u16 scaleEnd;
+    s16 particleLimit;
     s32 unk78;
-    s16 unk7C;
+    s16 flags;
 };
 
 extern u8 D_main_bss_80138058[];
 
 void spawnAtAtFootstepDustBurst(f32 *pos) {
-    struct UnkBurstParams params;
+    struct AtAtDustEmitterTmpl params;
     f32 sx = 1.5f;
     f32 sy = 2.25f;
 
-    params.unk00 = 5.0f;
+    params.cullRadius = 5.0f;
     params.pos = *(struct UnkVec3 *)pos;
-    params.unk10 = 0;
-    params.unk14 = -2.0f;
-    params.unk18 = 0;
-    params.unk1C = 0;
-    params.unk20 = 0;
-    params.unk24 = 0;
-    params.unk28 = 1.0f;
-    params.unk2C = 1.0f;
-    params.unk30 = 0;
-    params.unk34 = 0;
-    params.unk38 = 0.1f;
-    params.unk3C = 0;
-    params.unk3E = 0;
-    params.unk40 = 16.0f;
-    params.unk44 = 0;
-    params.unk48 = 0;
-    params.unk4C = sx;
-    params.unk50 = 0;
-    params.unk54 = 0.8f;
+    params.velX = 0;
+    params.velY = -2.0f;
+    params.velZ = 0;
+    params.speedJitter = 0;
+    params.fwdX = 0;
+    params.fwdY = 0;
+    params.fwdZ = 1.0f;
+    params.sideX = 1.0f;
+    params.sideY = 0;
+    params.sideZ = 0;
+    params.posJitter = 0.1f;
+    params.spreadAngleFwd = 0;
+    params.spreadAngleSide = 0;
+    params.spawnRate = 16.0f;
+    params.spawnRateJitter = 0;
+    params.spawnRateDecay = 0;
+    params.lifetime = sx;
+    params.lifetimeJitter = 0;
+    params.drag = 0.8f;
     params.unk58 = 1.0f;
     params.unk5C = 0;
-    params.unk64 = gParticleSprites + 0x1C;
-    params.unk6C = 1;
-    params.unk68 = !isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) ? (u8 *)gSmokeColorRamp : (u8 *)gSmokeColorRampAlt;
-    params.unk6D = 0x10;
-    params.unk70 = (u32)(sx * 256.0f);
-    params.unk72 = (u32)(sy * 256.0f);
-    params.unk74 = 8;
+    params.spriteFrames = gParticleSprites + 0x1C;
+    params.spriteFrameCount = 1;
+    params.paletteFrames = !isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) ? (u8 *)gSmokeColorRamp : (u8 *)gSmokeColorRampAlt;
+    params.paletteFrameCount = 0x10;
+    params.scaleStart = (u32)(sx * 256.0f);
+    params.scaleEnd = (u32)(sy * 256.0f);
+    params.particleLimit = 8;
     params.unk78 = 0x09000000;
-    params.unk7C = 1;
+    params.flags = 1;
     spawnParticleEmitter(&params);
 }
 
 extern char strAtAtBodyAttach[];
 void spawnAtAtFootstepDustBurst(f32 *);
 
-void spawnAtAtCollapseDust(struct UnkAtAtActor *actor) {
+void spawnAtAtCollapseDust(struct AtAtActor *actor) {
     f32 start[3];
     f32 a[3];
     f32 b[3];
     f32 dustPos[3];
-    struct UnkHmtTexInfo tex;
+    struct AtAtAttachFrame tex;
     s32 i;
     f32 fi;
 
     computeAttachPointTransform((struct MeshInstance *)actor->mesh, strAtAtBodyAttach, 0, (f32 *)&tex, 0, 0);
-    computeWalkerLimbStrideTargets(((struct UnkAtAtObj *)actor->obj)->unk198, start, a, b, 0.7f);
+    computeWalkerLimbStrideTargets(((struct AtAtObject *)actor->obj)->npcSlot, start, a, b, 0.7f);
     start[0] = tex.pos[0] - a[0] * 0.5f - b[0] * 0.5f;
     start[1] = tex.pos[1] - a[1] * 0.5f - b[1] * 0.5f;
     start[2] = tex.pos[2] - a[2] * 0.5f - b[2] * 0.5f;
@@ -816,7 +819,7 @@ void spawnAtAtCollapseDust(struct UnkAtAtActor *actor) {
 /* Spawn record when the AT-AT is a child of another NPC (slot flag 0x20). */
 struct AtAtParentKind {
     u8 unk00[2];
-    u8 unk02;
+    u8 kind;
 };
 
 struct AtAtParent {
@@ -842,8 +845,8 @@ struct AtAtHitPart {
 /* Message 5 (hit). */
 struct AtAtHitMsg {
     u16 projectileSlot;                   /* 0x00: projectile slot */
-    u16 unk02;
-    u16 unk04;
+    u16 attacker;
+    u16 weaponType;
     u16 damage;                   /* 0x06: damage */
     struct AtAtHitPart *part;   /* 0x08 */
 };
@@ -863,14 +866,14 @@ struct AtAtHeavyMechTmpl {
     u16 parent;
     u8 pad02[2];
     char *name;
-    f32 unk08[3];
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
+    f32 velocity[3];
+    f32 accelY;
+    f32 timer;
+    f32 bounce;
+    f32 pivotX;
+    f32 pivotY;
+    f32 pivotZ;
+    f32 spinRate;
 };
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_at_at", strAtAtNoItemName);
@@ -883,7 +886,7 @@ void zmemcpy(void *, void *, u32);
 void setRandomPartLaunch(f32 *);
 
 /* Footstep sounds of the walk cycle (the same code as playAtStFootstepSounds in npc_at_st.c). */
-static inline void atAtStepSound(struct UnkAtAtActor *ctx, f32 dt, f32 *times, u8 *kinds) {
+static inline void atAtStepSound(struct AtAtActor *ctx, f32 dt, f32 *times, u8 *kinds) {
     ctx->stepPhase += dt / ctx->cycleDuration;
     if (ctx->stepPhase > 1.0f) {
         ctx->stepSoundIdx = 0;
@@ -901,7 +904,7 @@ static inline void atAtStepSound(struct UnkAtAtActor *ctx, f32 dt, f32 *times, u
 }
 
 s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
-    struct UnkAtAtActor *ctx;
+    struct AtAtActor *ctx;
     struct AtAtTemplate *tmpl;
     struct AtAtParent *parent;
     char *name;
@@ -925,7 +928,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         } else {
             tmpl = parent->tmpl;
             ctx->tmpl = tmpl;
-            if (parent->kind->unk02 == 3) {
+            if (parent->kind->kind == 3) {
                 ctx->frame.row[0] = *parent->pos;
                 name = parent->name;
             } else {
@@ -936,7 +939,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
             }
         }
         health = *(gMissionDifficulty + &ctx->tmpl->health);
-        ctx->mesh = (struct UnkAtAtModel *)instantiateHobObjectByName("atat");
+        ctx->mesh = (struct AtAtModel *)instantiateHobObjectByName("atat");
         ctx->mesh->lodDistances = &atAtLodDistances;
         setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
         ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
@@ -954,7 +957,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
             ctx->jointNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "joint_4", (s32 *)&ctx->jointPart);
             ctx->headNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "head", (s32 *)&ctx->headPart);
             ctx->slotCat7 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
-            if (tmpl->unkA4 != 0) {
+            if (tmpl->linkSlotCat12 != 0) {
                 ctx->slotCat12 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
             } else {
                 ctx->slotCat12 = 0xFFFF;
@@ -1005,8 +1008,8 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         if (health > 0) {
             ctx->unkD8 = 0;
             if (ctx->tmpl->flags >= 0 && *name != '-') {
-                initActorAsType1(ctx->obj, getLevelDatItemByName(name), ctx->tmpl->walkRate, ctx->tmpl->unk9C,
-                                 ctx->tmpl->unk94, ctx->tmpl->unk98, 0.0f);
+                initActorAsType1(ctx->obj, getLevelDatItemByName(name), ctx->tmpl->walkRate, ctx->tmpl->pathStartTime,
+                                 ctx->tmpl->pathOffsetDist, ctx->tmpl->pathOffsetAngle, 0.0f);
                 updateActorFlags(ctx->obj, 0x24, 0);
             }
         }
@@ -1046,7 +1049,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
             setModelAnimSlotCycleDuration(ctx->animSlot, 1.0f);
             seekAllModelAnimChannelsInSlotToTime(ctx->animSlot, 1.0f);
             setRandomPartLaunch((void *)&ht);
-            ht.unk18 = 0.0f;
+            ht.timer = 0.0f;
             spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, "joint_4");
         }
         return 1;
@@ -1254,7 +1257,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 pos[0] = ctx->frame.m[0][0];
                 pos[1] = ctx->frame.m[0][1] - ctx->scale * 80.0f;
                 pos[2] = ctx->frame.m[0][2];
-                m = ((struct UnkAtAtModel *)gSceneViewSlots[0].camera)->mtx; /* same variable as the part matrices below */
+                m = ((struct AtAtModel *)gSceneViewSlots[0].camera)->mtx; /* same variable as the part matrices below */
                 cam[0] = m[3][0];
                 cam[1] = m[3][1];
                 cam[2] = m[3][2];
@@ -1305,7 +1308,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         if (ctx->audioActive != 0)
             sndUpdateEmitter(&ctx->audioNode, (void *)ctx, (void *)ctx->frame.m[3], 100);
         if (ctx->shadow != NULL) {
-            struct UnkHmtTexInfo tex;
+            struct AtAtAttachFrame tex;
 
             computeAttachPointTransform((void *)ctx->mesh, (char *)strAtAtBodyAttach, 0, tex.pos, NULL, 0);
             updateCraftShadow(draw->nodes, draw->render, (void *)&tex, ctx->shadow);
@@ -1319,7 +1322,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
         u8 weakSpot;
         s32 standing;
 
-        extrapolateNpcPositionForCurrentMode(arg);
+        spawnNpcHitImpactEffects(arg);
         sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
         if (getNpcCurrentHealth(ctx->obj) > 0) {
             weakSpot = 0;
@@ -1370,7 +1373,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                     }
                     npcAtAtHandleDestruction(ctx, 1);
                     setRandomPartLaunch((void *)&ht);
-                    ht.unk18 = 0.0f;
+                    ht.timer = 0.0f;
                     spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&ht, (struct UnkHeavyMechSource *)self, "joint_4");
                     ctx->state = 4;
                     ctx->mesh->flags &= ~0x40;
@@ -1425,7 +1428,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 ctx->slotCat7 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 7 : 9], self);
                 if (ctx->slotCat12 != 0xFFFF) {
                     unregisterAndFreeNpcSlot(ctx->slotCat12, self);
-                    if (ctx->tmpl->unkA4 != 0) {
+                    if (ctx->tmpl->linkSlotCat12 != 0) {
                         ctx->slotCat12 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0xD : 0xC], self);
                     }
                 }

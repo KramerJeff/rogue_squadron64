@@ -54,7 +54,7 @@ File: 25 functions in C, only `fake_func_80099C4C` left as asm. OBJECT MATCH.
   volatile, `node->unk34 = call(); if (node->unk34 == -1)` let gcc thread the "known != -1" edge past the later
   re-test (two branch targets off, score 2). Storing the call result in a local first
   (`s32 handle = ...; node->unk34 = handle; if (handle == -1)`, in both arms) keeps the target's re-test and matches.
-- `D_main_8003DEE0` (1.0f plus padding) stays an `INCLUDE_RODATA` read through an extern; it was not in this pass.
+- `gS3dEmitterFadeLimit` (1.0f plus padding) stays an `INCLUDE_RODATA` read through an extern; it was not in this pass.
 
 ## Data and bss
 

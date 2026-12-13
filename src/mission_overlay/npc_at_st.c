@@ -64,19 +64,19 @@ struct AtStTemplate {
     s32 despawnOutOfRange;                     /* 0x88: destroy when out of range */
     s32 nameOffset;                    /* 0x8C */
     f32 walkSpeed;                      /* 0x90: walk cycle rate */
-    f32 unk94;                         /* 0x94 */
-    f32 unk98;                         /* 0x98 */
-    f32 unk9C;                         /* 0x9C */
+    f32 pathOffsetDist;                /* 0x94: initActorAsType1 */
+    f32 pathOffsetAngle;               /* 0x98 */
+    f32 pathStartTime;                 /* 0x9C */
     s32 detailLevel;                    /* 0xA0 */
-    s32 unkA4;                         /* 0xA4: fourth slot wanted */
+    s32 wantsFourthSlot;               /* 0xA4 */
     s32 deathMode;                      /* 0xA8: on death 0 swaps to "atstdest", 1 spawnStaticShadowNpc, else remove */
     s32 targetMode;                      /* 0xAC: to updateActorTargetSelection */
     s32 targetAlt;                       /* 0xB0: to updateActorTargetSelection */
     u8 padB4[0xC8 - 0xB4];             /* 0xB4: per-difficulty arrays */
-    f32 unkC8;
-    f32 unkCC;
-    f32 unkD0;
-    f32 unkD4;
+    f32 gunBurstDuration;              /* 0xC8: to initActorGun */
+    f32 gunBurstPause;
+    f32 gunShotsPerBurst;
+    f32 gunJitter;
 };
 
 /* Spawn record when the AT-ST is a child of another NPC (slot flag 0x20). */
@@ -155,11 +155,11 @@ struct AtStActor {
     f32 phase;                           /* 0x94: animation time 0-1 */
     f32 dur;                             /* 0x98: cycle duration */
     f32 rate;                            /* 0x9C: cycle rate */
-    f32 unkA0;                          /* 0xA0: setType1ActorParams arguments */
-    s32 unkA4;
-    u8 unkA8;
-    u8 unkA9;
-    u8 unkAA;
+    f32 waitTime;                        /* 0xA0: setType1ActorParams arguments, saved from message 9 */
+    s32 waitCountMin;
+    u8 waitCountIdx;
+    u8 waitBooleanIdx;
+    u8 waitBooleanValue;
     u8 pendingState;                     /* 0xAB: 1 stop, 2 start, 3 walk */
     f32 stepPhase;                       /* 0xAC */
     f32 nextStepTime;                    /* 0xB0 */
@@ -627,7 +627,7 @@ struct AtStDrawMsg {
 /* Message 5 (hit). */
 struct AtStHitMsg {
     u16 projectileSlot;          /* 0x00 */
-    u16 unk02;
+    u16 shooter;                 /* 0x02 */
     u16 projectileKind;          /* 0x04 */
     u16 damage;                  /* 0x06 */
     f32 *hitPos;                 /* 0x08 */
@@ -639,10 +639,10 @@ struct AtStSetMsg {
         s32 asInt;
         f32 asFloat;
     } value;                     /* 0x00 */
-    s32 unk04;                   /* 0x04 */
-    u8 unk08;
-    u8 unk09;
-    u8 unk0A;
+    s32 waitCountMin;            /* 0x04 */
+    u8 waitCountIdx;
+    u8 waitBooleanIdx;
+    u8 waitBooleanValue;
     u8 pad0B[0x18 - 0x0B];
     u8 kind;                     /* 0x18 */
 };
@@ -740,7 +740,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
             ctx->head = (struct AtStHmtNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "atst_hed", (s32 *)&ctx->headPart);
             ctx->chin = (struct AtStHmtNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "atst_chn", (s32 *)&ctx->chinPart);
             ctx->slot76 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
-            if (tmpl->unkA4 != 0) {
+            if (tmpl->wantsFourthSlot != 0) {
                 ctx->slot78 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
             } else {
                 ctx->slot78 = 0xFFFF;
@@ -768,8 +768,8 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                             msg == 1 ? NULL : (void *)parent);
         if (health > 0) {
             if (*name != '-') {
-                initActorAsType1(ctx->obj, getLevelDatItemByName(name), ctx->tmpl->walkSpeed, ctx->tmpl->unk9C,
-                                 ctx->tmpl->unk94, ctx->tmpl->unk98, 0.0f);
+                initActorAsType1(ctx->obj, getLevelDatItemByName(name), ctx->tmpl->walkSpeed, ctx->tmpl->pathStartTime,
+                                 ctx->tmpl->pathOffsetDist, ctx->tmpl->pathOffsetAngle, 0.0f);
                 updateActorFlags(ctx->obj, 7, 0);
             }
             ctx->animIdx = 0;
@@ -868,7 +868,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                     ctx->phase += dt / ctx->dur;
                     if (ctx->phase >= 1.0f) {
                         ctx->phase = 1.0f;
-                        setType1ActorParams(ctx->obj, ctx->unkA0, ctx->unkA9, ctx->unkAA, ctx->unkA8, ctx->unkA4);
+                        setType1ActorParams(ctx->obj, ctx->waitTime, ctx->waitBooleanIdx, ctx->waitBooleanValue, ctx->waitCountIdx, ctx->waitCountMin);
                     } else if (ctx->phase < 0.25f) {
                         checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->triggerZones);
                         dispatchEffectByActorType(ctx->obj, dt);
@@ -992,7 +992,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 }
             }
         } else {
-            extrapolateNpcPositionForCurrentMode(arg);
+            spawnNpcHitImpactEffects(arg);
         }
         if (getNpcCurrentHealth(ctx->obj) > 0) {
             sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 24.0f, 0.5f, 0, 0x21, 0x7D, 0x50);
@@ -1040,11 +1040,11 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
 
         switch (set->kind) {
         case 1:
-            ctx->unkA9 = set->unk09;
-            ctx->unkAA = set->unk0A;
-            ctx->unkA8 = set->unk08;
-            ctx->unkA4 = set->unk04;
-            ctx->unkA0 = set->value.asFloat;
+            ctx->waitBooleanIdx = set->waitBooleanIdx;
+            ctx->waitBooleanValue = set->waitBooleanValue;
+            ctx->waitCountIdx = set->waitCountIdx;
+            ctx->waitCountMin = set->waitCountMin;
+            ctx->waitTime = set->value.asFloat;
             ctx->pendingState = 1;
             break;
         case 2:
@@ -1062,7 +1062,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 ctx->slot76 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 7 : 9], self);
                 if (ctx->slot78 != 0xFFFF) {
                     unregisterAndFreeNpcSlot(ctx->slot78, self);
-                    if (ctx->tmpl->unkA4 != 0) {
+                    if (ctx->tmpl->wantsFourthSlot != 0) {
                         ctx->slot78 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0xD : 0xC], self);
                     }
                 }
@@ -1452,22 +1452,23 @@ struct AtStCraftCtx {
     f32 unk18;
 };
 
+/* The template of the detached head (spawnHeavyMechSubEffect; see heavyMechSubEffectNpcHandler). */
 struct AtStHeavyMechTmpl {
     u8 pad00[0x08];
-    f32 unk08[3];
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
+    f32 velocity[3];
+    f32 verticalAccel;
+    f32 timer;
+    f32 bounceFactor;
+    f32 pivotOffsetX;
+    f32 pivotOffsetY;
+    f32 pivotOffsetZ;
+    f32 spinRate;
 };
 
 struct AtStUpdateArgs {
-    u16 unk00;
+    u16 projectileSlot;          /* 0x00: message 5 */
     u8 pad02[0x06 - 0x02];
-    u16 unk06;
+    u16 damage;                  /* 0x06: message 5 */
     f32 *unk08;
 };
 
@@ -1604,7 +1605,7 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
             spawnExplosionSprite((AtStVec3 *)at, 0.2f);
         }
         if (pl->health > 0) {
-            pl->health -= args->unk06;
+            pl->health -= args->damage;
             if (pl->health <= 0) {
                 struct AtStHeavyMechTmpl tmpl;
                 AtStVec3U pos;
@@ -1615,23 +1616,23 @@ s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 spawnDestructionEffectBurst(pos.v, 0xFFFF, 1.2f, 0.5f, 0.6f, 10.0f);
                 spawnExplosionSprite(pos.v, 3.0f);
                 sndAddEmitter(0, (struct SndFVector *)pl, (struct SndFVector *)pl->moveVel, 24.0f, 0.7f, 0, 0x21, 0x7D, 0x50);
-                buildRandomCameraFacingOrientation(NULL, tmpl.unk08, 0.0f, 5, -15, 1);
-                tmpl.unk08[0] *= -2.0f;
-                tmpl.unk08[1] *= -2.0f;
-                tmpl.unk08[2] *= -2.0f;
-                tmpl.unk2C = 180.0f;
-                tmpl.unk24 = -0.05f;
-                tmpl.unk14 = 4.0f;
-                tmpl.unk18 = -3.0f;
-                tmpl.unk1C = 0.5f;
-                tmpl.unk20 = 0.0f;
-                tmpl.unk28 = 0.0f;
+                buildRandomCameraFacingOrientation(NULL, tmpl.velocity, 0.0f, 5, -15, 1);
+                tmpl.velocity[0] *= -2.0f;
+                tmpl.velocity[1] *= -2.0f;
+                tmpl.velocity[2] *= -2.0f;
+                tmpl.spinRate = 180.0f;
+                tmpl.pivotOffsetY = -0.05f;
+                tmpl.verticalAccel = 4.0f;
+                tmpl.timer = -3.0f;
+                tmpl.bounceFactor = 0.5f;
+                tmpl.pivotOffsetX = 0.0f;
+                tmpl.pivotOffsetZ = 0.0f;
                 pl->headDebrisSlot = spawnHeavyMechSubEffect((struct UnkHeavyMechTemplate *)&tmpl, (struct UnkHeavyMechSource *)self, "atst_hed");
                 gMissionEventRequests |= 2;
             }
         }
-        if (args->unk00 != 0xFFFF) {
-            destroyNpcSlotByIndex(args->unk00);
+        if (args->projectileSlot != 0xFFFF) {
+            destroyNpcSlotByIndex(args->projectileSlot);
         }
         break;
     }
@@ -1711,7 +1712,7 @@ void initAtStObject(struct AtStOwner *owner) {
         actor->aimTurnRate = ((f32 *)(i + (s32 *)tmpl))[0x2F];
         initActorTargeting(actor->obj, (i + (f32 *)tmpl)[0x2D], (i + (f32 *)tmpl)[0x2E],
                               (i + (f32 *)tmpl)[0x30], (i + (f32 *)tmpl)[0x31]);
-        initActorGun(actor->obj, tmpl->unkC8, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4,
+        initActorGun(actor->obj, tmpl->gunBurstDuration, tmpl->gunBurstPause, tmpl->gunShotsPerBurst, tmpl->gunJitter,
                                 tickAtStCannonFireEffect, 0, 10.0f, 15.0f, 0);
         setObjectDetailLevel(actor->obj, tmpl->detailLevel);
     } else {

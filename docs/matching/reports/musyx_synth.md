@@ -144,7 +144,7 @@ Final state: `OBJECT MATCH`, 152 functions in C, 12 still in assembly.
 - **StartLayer** (319). New. It inlines dataGetLayer (with its
   sndBSearch), check_portamento and vidMakeNewInline. The first two are now
   non-static `inline`, and their out-of-line copies still match. Local struct
-  `UnkKeymapEntry {u16 id; u8 lo; u8 hi; s8 transpose; u8 volume; s16 prio; u8 pan; pad to 12}`. What mattered:
+  `LayerEntry {u16 id; u8 lo; u8 hi; s8 transpose; u8 volume; s16 prio; u8 pan; pad to 12}`. What mattered:
   - The loop indexes the table (`entry = &base[i];`). With a `base++` pointer the strength reducer biases the
     pointer by 6.
   - The note clamp is a ternary written back to the same variable:
@@ -241,7 +241,7 @@ synthHandleVoices and `fake_func_8008ED6C`).
   - `dataGetKeymap` is now non-static `inline` (its out-of-line copy still matches). The target
     inlines it, with sndBSearch, into the 0x4000 case. That loop takes s0-s4, which is why seven
     of the parameters live in stack slots in the target: they are spilled, not addressable.
-  - Local struct `UnkKeymapNote {u16 id; s8 transpose; u8 pan; s16 prio; u8 pad[2]}` (8 bytes).
+  - Local struct `KeymapEntry {u16 id; s8 transpose; u8 pan; s16 prio; u8 pad[2]}` (8 bytes).
   - The first prio clamp goes through a temporary (`if (prio >= 0) { p = 0xFF; if (prio < 0x100) p = prio; }
     else p = 0;`). The second is the usual nested ternary. The key is rebuilt in three statements.
   - `idx = note & 0x7F` is computed once, then `table[idx]` is used everywhere except
@@ -250,7 +250,7 @@ synthHandleVoices and `fake_func_8008ED6C`).
   - The pan is computed as `p = table[note].pan - 0x40; p += pan;` (the original indexes with the unmasked note
     here, as the target does), then clamped with `if (p < 0) pan = 0; else if (p >= 0x80) pan = 0x7F; else
     pan = p;`, all inside `if (!(table[idx].pan & 0x80)) {...} else pan = 0x80;`.
-  - Use `table[idx].id` directly. A `struct UnkKeymapNote *e = &table[idx]` local swaps the operands of one addu.
+  - Use `table[idx].id` directly. A `struct KeymapEntry *e = &table[idx]` local swaps the operands of one addu.
 - **inpResetMidiCtrl** (373, new). It starts with two loops of the form
   `for (i = 0; i < 0x86; i++) D_801440C8[set][chan][i] = 0;`, which index the 3-D array directly. Through a
   pointer, the loop runs backwards or the base is added in the wrong place. After that come ten inlined
@@ -496,7 +496,7 @@ build-check fork has no lead (it is `INCLUDE_ASM` there too, in `model_animation
   D901, D90C, D910, D924, D928, D930, D934, D93A, D9E4; faders B34/B38/B3C; `synthTrackVolume[]`.
   `D9E8`/`D9EC` are retyped to `UnkPoolLfoWord`/`UnkPoolLfoHalf` (two 12-byte LFO entries), and
   synthInit now writes `.e[0].unk0` (still matches). Through a pointer cast the LFO loop got pointer givs.
-- `UnkVoicePoolEntry` gained `sweepOff[2]` (0x44), `sweepNum[2]` (0x4C), `sweepAdd[2]` (0x84), `sweepCnt[2]` (0xAC);
+- `SynthVoice` gained `sweepOff[2]` (0x44), `sweepNum[2]` (0x4C), `sweepAdd[2]` (0x84), `sweepCnt[2]` (0xAC);
   `UnkChannelVoice` gained `unk70` and `unk9C`. The fader struct definitions moved above the giant (unchanged).
 - What mattered, in order of score (316 -> 2):
   - nested ifs for `!(flags & 0x1000)` / `!(flags & 0x10)` and for `(flags & 0x80)` / `!(flags & 0x4000000)`; with
@@ -762,7 +762,7 @@ functions that differ only in relocation names, because they now use one symbol 
 | `D_main_bss_8013D939_b` alias | Replaced. One `extern struct UnkPoolByte synthVoiceBlock[]`; `struct UnkVoiceSlotRecord` (the same layout) is deleted. Strict match. |
 | Volatile `D8D4_v`/`D8D5_v`/`D890_v`/`D894_v` aliases (do_voice_portamento, StartLayer) | Replaced with the one pool symbol: `synthVoice[i].unk54` (new `u16` field at +0x54), `[..].unk10`, `[..].unk14`. The +0x55 byte load is the `u16` key passed to the `u8` parameter of musyxComputeNotePlaybackRate (gcc narrows the MEM to the low byte). Same base symbol means gcc sees the real overlap, so no volatile is needed. |
 | 6-deep nest in do_voice_portamento | Removed. Not needed with the struct form: the plain read matches. |
-| `D_main_bss_8013ACA0_u` scalar alias (mcmdStartSample) | Replaced. The seven `UnkWordBox`/`UnkByteBox` externs at 0x8013ACA0..B8 are now one `struct UnkSampleInfo mcmdStartSampleNewSmp` (MusyX `SAMPLE_INFO newsmp`, the layout of the stack record in streamed_voices_3d_audio.c). The call takes `&mcmdStartSampleNewSmp` in place of `(u8 *)&ACA8 - 8`. The rate computation is a small inline, `setVoicePlaybackRateInline` (MusyX DoSetPitch). |
+| `D_main_bss_8013ACA0_u` scalar alias (mcmdStartSample) | Replaced. The seven `UnkWordBox`/`UnkByteBox` externs at 0x8013ACA0..B8 are now one `struct SynthSampleInfo mcmdStartSampleNewSmp` (MusyX `SAMPLE_INFO newsmp`, the layout of the stack record in streamed_voices_3d_audio.c). The call takes `&mcmdStartSampleNewSmp` in place of `(u8 *)&ACA8 - 8`. The rate computation is a small inline, `setVoicePlaybackRateInline` (MusyX DoSetPitch). |
 | 4-deep nest in `pushEffectEventInline` | Removed with the copy. `inpAddCtrl` is written in MusyX's inpAddCtrl shape (`n = dest->count++; dest->events[n].type = ...` three times, no `ev` pointer). It matches out of line and inlined, so mcmdVolumeSelect-46 call it directly. |
 | Permuter fakes (sndFXPedal, sndFXReverb) | Kept, with `// Matching trick, no legitimate form found yet` comments. |
 | `justify`: `void *volatile D_main_bss_8013AF14` | Comment added. A removal test shows the target loads it twice (score 7 without volatile). No writer was found. Marked `TODO(revisit)`. |
@@ -841,7 +841,7 @@ target's hoisted prologue absorbs) can tip a late movable to "not desirable" wit
 
 Names and comments only; the file stays `OBJECT MATCH`.
 
-- **Voice views.** Every `Unk*Voice` struct (and `UnkVoicePoolEntry`) is a partial view of the 0x17C-byte MusyX
+- **Voice views.** Every `Unk*Voice` struct (and `SynthVoice`) is a partial view of the 0x17C-byte MusyX
   `SYNTH_VOICE`, so each field now has the SDK name of its offset: `addr` 0x00, `curAddr` 0x04, `retAddr` /
   `retCurAddr` 0x08/0x0C (the one-deep gosub return), `child` / `parent` 0x10/0x14, `vidList` 0x18,
   `trapEventAddr` / `trapEventCurAddr` 0x1C/0x20, `cFlags` 0x24, `age` 0x28, `ageSpeed` 0x2C, `prio` 0x2E,
@@ -856,10 +856,10 @@ Names and comments only; the file stays `OBJECT MATCH`.
   `allocId` 0xB6, `block` 0xB9, `vGroup` 0xBA, `setupVGroup` 0xBB, `curDetune` 0xBC, `lastNote` 0xBD,
   `curOutputVolume` 0xBE. The CTRL_DEST records at 0xC0 (`rec[9]`) are `{ctrl, combine, scale}` of their first
   source plus `numSource` at +0x10; the two LFOs at 0x164 are `{time, period, value}`.
-- **Data tables.** FX entries (`UnkSortedVoiceEntry`, MusyX FX_TAB) are `{key (fx id), macro, maxVoices,
+- **Data tables.** FX entries (`FxTab`, MusyX FX_TAB) are `{key (fx id), macro, maxVoices,
   priority, volume, panning, note, vGroup}`; SDir entries are `{data, base, key}`; the macro main table is
-  `{num, subTabIndex}`; `UnkWidePairSource` is the SAMPLE_HEADER `{info, length, loopOffset, loopLength}` and
-  `UnkWidePairRecord` / `UnkSampleInfo` the SAMPLE_INFO `{info, addr, offset, length, loop, loopLength, compType}`.
+  `{num, subTabIndex}`; `SampleHeader` is the SAMPLE_HEADER `{info, length, loopOffset, loopLength}` and
+  `DataSampleInfo` / `SynthSampleInfo` the SAMPLE_INFO `{info, addr, offset, length, loop, loopLength, compType}`.
 - **Single-field pool and fader views** name their one field `value` (`prev` for `vidListPrev`).
 - **Static inlines** took MusyX names: `get_newvid`, `get_vidlist`, `vidGetInternalIdInline`, `vidMakeNewInline`,
   `SendSingleKeyOff`, `inpSetMidiCtrl14`, `setMidiCtrlInline`, `resetMidiCtrlInline`, `setMidiLastNoteInline`,
@@ -907,11 +907,11 @@ Tried in the same session (scratch only):
 ## Data and bss (2026-12-12, Task 8 batch B2)
 
 The file now defines its whole range of `asm/data/main/80139990.bss.s`, 0x1290-0xFAE0 (0x8013AC20-0x80149470),
-as tentative definitions in target order, in one block after `sndSin`. The table structs (`UnkSortedValueEntry`,
-`UnkSortedTaggedEntry`, `UnkSortedWideEntry`, `UnkSortedVoiceEntry`, `UnkSequencerPair`, `UnkVoiceListNode`,
-`UnkSampleInfo`, `MacroStep`) moved up above it. `OBJECT MATCH`.
+as tentative definitions in target order, in one block after `sndSin`. The table structs (`DataTab`,
+`LayerTab`, `SdirTab`, `FxTab`, `MacMainTab`, `VidList`,
+`SynthSampleInfo`, `MacroStep`) moved up above it. `OBJECT MATCH`.
 
-- **Voice pool.** `UnkVoicePoolEntry` is now the full 0x17C-byte voice, `synthVoice[32]`. Every single-field view
+- **Voice pool.** `SynthVoice` is now the full 0x17C-byte voice, `synthVoice[32]`. Every single-field view
   (`synthVoiceCFlags[i].value` and the other 59 `synthVoice*` symbols, plus the `UnkPool*` view structs) is gone;
   the 317 accesses are `synthVoice[i].field`. Two code changes were needed, both because the fields now share one
   base symbol, which lets cse share addresses the separate symbols kept apart:
@@ -920,8 +920,8 @@ as tentative definitions in target order, in one block after `sndSin`. The table
   - dataGetMacro: `dataGetMacroBase = ...subTabIndex;` before `dataGetMacroKey.key = id;` (MusyX's order).
 - **Faders.** New `struct SynthFader` (0x28 bytes), `synthMasterFader[32]`. `synthMasterFaderMusicVolume` is
   `[21].volume`, `synthMasterFaderSfxVolume` `[22].volume`, `D_main_bss_80142004` `[31].type`.
-- **Search keys.** Each `dataGet*Key` is one entry of the table it searches (`UnkSortedValueEntry`, `...Wide`,
-  `...Tagged`, `UnkSortedVoiceEntry` for the FX key); the `*KeyId` symbols are its `.key`.
+- **Search keys.** Each `dataGet*Key` is one entry of the table it searches (`DataTab`, `...Wide`,
+  `...Tagged`, `FxTab` for the FX key); the `*KeyId` symbols are its `.key`.
 - **synthInfoPbInfo.** `struct SndPlaybackInfo` (MusyX's SND_PLAYBACKINFO: `frq`, `stereo`, `bits`,
   `deviceName[0x100]`, `versionText[0x100]`, 0x208 bytes with padding). 8F970.s writes `stereo`, `bits` and
   `versionText` as `synthInfoPbInfo+5`, `+4` and `+0x106`, set by six `reloc_addrs.txt` overrides (rom 0x926A0-0x926C8)

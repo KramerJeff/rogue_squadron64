@@ -82,14 +82,14 @@ struct MusicBankFull {
 
 
 
-struct UnkSongTableEntry {
+struct MusicSongTableEntry {
     u16 groupId;
     u16 songId;
     u8 volume;
     u8 loadOrder;
 };
 
-struct UnkSoundDescriptorEntry {
+struct MusicZoneStackEntry {
     s32 seqId;
     u16 groupId;
     u16 songId;
@@ -110,7 +110,7 @@ struct SongParams {
     u8 resetSwitches;
 };
 
-struct UnkSongTableEntry musicSongTable[50] = {
+struct MusicSongTableEntry musicSongTable[50] = {
     { 0x0004, 0x0006, 0x78, 0x00 },
     { 0x0004, 0x0007, 0x78, 0x00 },
     { 0x0004, 0x0008, 0x78, 0x00 },
@@ -210,7 +210,7 @@ s32 gMusicCounterSwitchBase;
 u8 gMusicZoneStackDepth;
 u32 D_mission_overlay_8010C314;
 u32 D_mission_overlay_8010C318;
-struct UnkSoundDescriptorEntry gMusicZoneStack[8];
+struct MusicZoneStackEntry gMusicZoneStack[8];
 struct SongDesc gMusicBaseSong;
 u8 gMusicLevelSongStarted;
 u32 D_mission_overlay_8010C428;
@@ -528,7 +528,7 @@ u8 selectAndStageNextSong(void) {
 void applyQueuedLevelSong(s32 requestChange) {
     s32 i;
     struct SongSlot *slot;
-    struct UnkSoundDescriptorEntry *entry;
+    struct MusicZoneStackEntry *entry;
 
     slot = findSongSlot(&gMusicLevelSong);
     if (slot != NULL) {
@@ -771,8 +771,8 @@ struct UnkActiveSoundDescriptor {
 
 
 void pushMusicZoneStack(void) {
-    struct UnkSoundDescriptorEntry *base = gMusicZoneStack;
-    struct UnkSoundDescriptorEntry *entry = &base[gMusicZoneStackDepth];
+    struct MusicZoneStackEntry *base = gMusicZoneStack;
+    struct MusicZoneStackEntry *entry = &base[gMusicZoneStackDepth];
 
     entry->seqId = gMusicBaseSong.seqId;
     entry->groupId = gMusicBaseSong.groupId;
@@ -784,8 +784,8 @@ void pushMusicZoneStack(void) {
 
 
 void popMusicZoneStack(void) {
-    struct UnkSoundDescriptorEntry *base = gMusicZoneStack;
-    struct UnkSoundDescriptorEntry *entry;
+    struct MusicZoneStackEntry *base = gMusicZoneStack;
+    struct MusicZoneStackEntry *entry;
 
     gMusicZoneStackDepth--;
     entry = &base[gMusicZoneStackDepth];

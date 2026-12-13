@@ -118,27 +118,27 @@ s16 sndSin(s32 angle) {
     }
 }
 
-struct UnkSortedValueEntry {
-    s32 value;
-    u16 key;
+struct DataTab {
+    s32 data;
+    u16 id;
     u16 pad;
 };
 
-struct UnkSortedTaggedEntry {
-    s32 value;
-    u16 key;
-    u16 tag;
+struct LayerTab {
+    s32 data;
+    u16 id;
+    u16 num;
 };
 
-struct UnkSortedWideEntry {
+struct SdirTab {
     s32 data;
     s32 base;
-    u16 key;
+    u16 id;
     u16 pad;
 };
 
-struct UnkSortedVoiceEntry {
-    u16 key;
+struct FxTab {
+    u16 id;
     u16 macro;
     u8 maxVoices;
     u8 priority;
@@ -149,19 +149,19 @@ struct UnkSortedVoiceEntry {
     u8 padA[2];
 };
 
-struct UnkSequencerPair {
+struct MacMainTab {
     u16 num;
     u16 subTabIndex;
 };
 
-struct UnkVoiceListNode {
-    struct UnkVoiceListNode *next;
-    struct UnkVoiceListNode *prev;
-    u32 handle;
-    s32 slot;
+struct VidList {
+    struct VidList *next;
+    struct VidList *prev;
+    u32 vid;
+    s32 root;
 };
 
-struct UnkSampleInfo {
+struct SynthSampleInfo {
     u32 info;
     u32 addr;
     u32 offset;
@@ -177,14 +177,14 @@ typedef struct MacroStep {
     u32 para[2];
 } MacroStep;
 
-struct UnkVoicePoolEntry {
+struct SynthVoice {
     s32 addr;
     s32 curAddr;
     s32 callStackAddr;
     u8 pad0C[4];
     s32 child;
     s32 parent;
-    struct UnkVoiceListNode *vidList;
+    struct VidList *vidList;
     u8 pad1C[8];
     u32 cFlags;
     s32 age;
@@ -280,21 +280,21 @@ struct SynthFader {
 
 s32 dataGetMacroBase;
 u32 dataGetMacroMain;
-struct UnkSortedValueEntry dataGetMacroKey;
+struct DataTab dataGetMacroKey;
 u8 **dataGetMacroResult;
 u8 D_main_bss_8013AC38[8];
-struct UnkSortedWideEntry dataGetSampleKey;
-struct UnkWidePairEntry *dataGetSampleResult;
-struct UnkWidePairSource *dataGetSampleHeader;
-struct UnkSortedValueEntry dataGetCurveKey;
+struct SdirTab dataGetSampleKey;
+struct SdirTabRef *dataGetSampleResult;
+struct SampleHeader *dataGetSampleHeader;
+struct DataTab dataGetCurveKey;
 s32 *dataGetCurveResult;
-struct UnkSortedValueEntry dataGetKeymapKey;
+struct DataTab dataGetKeymapKey;
 s32 *dataGetKeymapResult;
-struct UnkSortedTaggedEntry dataGetLayerKey;
+struct LayerTab dataGetLayerKey;
 s32 *dataGetLayerResult;
 u8 D_main_bss_8013AC88[8];
-struct UnkSortedVoiceEntry dataGetFXKey;
-struct UnkSampleInfo mcmdStartSampleNewSmp;
+struct FxTab dataGetFXKey;
+struct SynthSampleInfo mcmdStartSampleNewSmp;
 MacroStep cstep;
 s32 gSynthDeltaTime;
 u32 synthTicksPerSecond[9];
@@ -303,9 +303,9 @@ u32 synthTicksPerSecond[9];
    keeps the stores in initMusyXEngine out of delay slots, as a volatile access must be). */
 volatile u8 synthIdleWaitActive;
 u32 vidCurrentId;
-struct UnkVoiceListNode vidList[32];
-struct UnkVoiceListNode *vidRoot;
-struct UnkVoiceListNode *vidFree;
+struct VidList vidList[32];
+struct VidList *vidRoot;
+struct VidList *vidFree;
 s32 dataLayerNum;
 s32 dataCurveNum;
 u32 D_main_bss_8013AF10;
@@ -317,17 +317,17 @@ u8 D_main_bss_8013AF18[0x120];
 u8 synthInfoMaxSFX;
 s32 gSynthVoiceStartsThisFrame;
 s32 D_main_bss_8013B040;
-struct UnkSortedWideEntry dataSmpSDirs[256];
-struct UnkSortedValueEntry dataKeymapTab[256];
+struct SdirTab dataSmpSDirs[256];
+struct DataTab dataKeymapTab[256];
 s32 gSynthMacroStepsThisFrame;
 s32 dataSmpSDirNum;
 s32 dataKeymapNum;
 s32 gSynthVoiceStopsThisFrame;
 s32 gSynthMacroVoicesThisFrame;
 u8 fx_lastNote[32];
-struct UnkSequencerPair dataMacMainTab[512];
-struct UnkSortedVoiceEntry dataFXTab[256];
-struct UnkVoicePoolEntry synthVoice[32];
+struct MacMainTab dataMacMainTab[512];
+struct FxTab dataFXTab[256];
+struct SynthVoice synthVoice[32];
 s32 dataFXNum;
 struct SndPlaybackInfo synthInfoPbInfo;
 u8 fx_ctrl[32][134];
@@ -338,15 +338,15 @@ struct SynthFader synthMasterFader[32];
 u8 fx_portstate[32];
 s32 synthInfoNumSamples;
 u8 midi_lastNote[8][16];
-struct UnkSortedValueEntry dataMacSubTabmem[1024];
+struct DataTab dataMacSubTabmem[1024];
 s32 synthInfoMixFrq;
 u8 midi_ctrl[8][16][134];
 u8 synthIsMono;
 u8 midi_portstate[8][16];
-struct UnkSortedTaggedEntry dataLayerTab[256];
+struct LayerTab dataLayerTab[256];
 s32 dataMacTotal;
 u8 synthGlobalVariable[16];
-struct UnkSortedValueEntry dataCurveTab[256];
+struct DataTab dataCurveTab[256];
 
 void synthSetBpm(u32 bpm, u8 set) {
     if (set == 0xFF) {
@@ -721,12 +721,12 @@ s32 dataInsertKeymap(u16 id, s32 keymap) {
 
     hwDisableIrq();
     for (i = 0; i < dataKeymapNum; i++) {
-        if (dataKeymapTab[i].key >= id) {
+        if (dataKeymapTab[i].id >= id) {
             break;
         }
     }
     if (i < dataKeymapNum) {
-        if (dataKeymapTab[i].key == id || dataKeymapNum >= 0x100) {
+        if (dataKeymapTab[i].id == id || dataKeymapNum >= 0x100) {
             goto fail;
         }
         for (j = dataKeymapNum - 1; j >= i; j--) {
@@ -741,8 +741,8 @@ s32 dataInsertKeymap(u16 id, s32 keymap) {
         }
         dataKeymapNum++;
     }
-    dataKeymapTab[i].key = id;
-    dataKeymapTab[i].value = keymap;
+    dataKeymapTab[i].id = id;
+    dataKeymapTab[i].data = keymap;
     hwEnableIrq();
     return 1;
 }
@@ -753,7 +753,7 @@ s32 dataRemoveKeymap(u16 id) {
 
     hwDisableIrq();
     for (i = 0; i < dataKeymapNum; i++) {
-        if (dataKeymapTab[i].key == id) {
+        if (dataKeymapTab[i].id == id) {
             break;
         }
     }
@@ -775,12 +775,12 @@ s32 dataInsertLayer(u16 id, s32 layer, u16 num) {
 
     hwDisableIrq();
     for (i = 0; i < dataLayerNum; i++) {
-        if (dataLayerTab[i].key >= id) {
+        if (dataLayerTab[i].id >= id) {
             break;
         }
     }
     if (i < dataLayerNum) {
-        if (dataLayerTab[i].key == id || dataLayerNum >= 0x100) {
+        if (dataLayerTab[i].id == id || dataLayerNum >= 0x100) {
             goto fail;
         }
         for (j = dataLayerNum - 1; j >= i; j--) {
@@ -795,9 +795,9 @@ s32 dataInsertLayer(u16 id, s32 layer, u16 num) {
         }
         dataLayerNum++;
     }
-    dataLayerTab[i].key = id;
-    dataLayerTab[i].value = layer;
-    dataLayerTab[i].tag = num;
+    dataLayerTab[i].id = id;
+    dataLayerTab[i].data = layer;
+    dataLayerTab[i].num = num;
     hwEnableIrq();
     return 1;
 }
@@ -808,7 +808,7 @@ s32 dataRemoveLayer(u16 id) {
 
     hwDisableIrq();
     for (i = 0; i < dataLayerNum; i++) {
-        if (dataLayerTab[i].key == id) {
+        if (dataLayerTab[i].id == id) {
             break;
         }
     }
@@ -830,12 +830,12 @@ s32 dataInsertCurve(u16 id, s32 curve) {
 
     hwDisableIrq();
     for (i = 0; i < dataCurveNum; i++) {
-        if (dataCurveTab[i].key >= id) {
+        if (dataCurveTab[i].id >= id) {
             break;
         }
     }
     if (i < dataCurveNum) {
-        if (dataCurveTab[i].key == id || dataCurveNum >= 0x100) {
+        if (dataCurveTab[i].id == id || dataCurveNum >= 0x100) {
             goto fail;
         }
         for (j = dataCurveNum - 1; j >= i; j--) {
@@ -850,8 +850,8 @@ s32 dataInsertCurve(u16 id, s32 curve) {
         }
         dataCurveNum++;
     }
-    dataCurveTab[i].key = id;
-    dataCurveTab[i].value = curve;
+    dataCurveTab[i].id = id;
+    dataCurveTab[i].data = curve;
     hwEnableIrq();
     return 1;
 }
@@ -862,7 +862,7 @@ s32 dataRemoveCurve(u16 id) {
 
     hwDisableIrq();
     for (i = 0; i < dataCurveNum; i++) {
-        if (dataCurveTab[i].key == id) {
+        if (dataCurveTab[i].id == id) {
             break;
         }
     }
@@ -884,12 +884,12 @@ s32 dataInsertSDir(u16 id, s32 data, s32 base) {
 
     hwDisableIrq();
     for (i = 0; i < dataSmpSDirNum; i++) {
-        if (dataSmpSDirs[i].key >= id) {
+        if (dataSmpSDirs[i].id >= id) {
             break;
         }
     }
     if (i < dataSmpSDirNum) {
-        if (dataSmpSDirs[i].key == id || dataSmpSDirNum >= 0x100) {
+        if (dataSmpSDirs[i].id == id || dataSmpSDirNum >= 0x100) {
             goto fail;
         }
         for (j = dataSmpSDirNum - 1; j >= i; j--) {
@@ -904,7 +904,7 @@ s32 dataInsertSDir(u16 id, s32 data, s32 base) {
         }
         dataSmpSDirNum++;
     }
-    dataSmpSDirs[i].key = id;
+    dataSmpSDirs[i].id = id;
     dataSmpSDirs[i].data = data;
     dataSmpSDirs[i].base = base;
     hwEnableIrq();
@@ -917,7 +917,7 @@ s32 dataRemoveSDir(u16 id) {
 
     hwDisableIrq();
     for (i = 0; i < dataSmpSDirNum; i++) {
-        if (dataSmpSDirs[i].key == id) {
+        if (dataSmpSDirs[i].id == id) {
             break;
         }
     }
@@ -939,12 +939,12 @@ s32 dataInsertFX(u16 id, u16 macro, u8 panning, u8 volume, u8 priority, u8 maxVo
 
     hwDisableIrq();
     for (i = 0; i < dataFXNum; i++) {
-        if (dataFXTab[i].key >= id) {
+        if (dataFXTab[i].id >= id) {
             break;
         }
     }
     if (i < dataFXNum) {
-        if (dataFXTab[i].key != id) {
+        if (dataFXTab[i].id != id) {
             if (dataFXNum >= 0x100) {
                 goto fail;
             }
@@ -961,7 +961,7 @@ s32 dataInsertFX(u16 id, u16 macro, u8 panning, u8 volume, u8 priority, u8 maxVo
         }
         dataFXNum++;
     }
-    dataFXTab[i].key = id;
+    dataFXTab[i].id = id;
     dataFXTab[i].macro = macro;
     dataFXTab[i].panning = panning;
     dataFXTab[i].volume = volume;
@@ -979,7 +979,7 @@ s32 dataRemoveFX(u16 id) {
 
     hwDisableIrq();
     for (i = 0; i < dataFXNum; i++) {
-        if (dataFXTab[i].key == id) {
+        if (dataFXTab[i].id == id) {
             break;
         }
     }
@@ -1009,13 +1009,13 @@ s32 dataInsertMacro(u16 id, s32 macro) {
     } else {
         start = dataMacMainTab[bucket].subTabIndex;
         for (i = 0; i < dataMacMainTab[bucket].num; i++) {
-            if (dataMacSubTabmem[start + i].key >= id) {
+            if (dataMacSubTabmem[start + i].id >= id) {
                 break;
             }
         }
         if (i < dataMacMainTab[bucket].num) {
             pos = start + i;
-            if (dataMacSubTabmem[pos].key == id) {
+            if (dataMacSubTabmem[pos].id == id) {
                 goto fail;
             }
         } else {
@@ -1033,8 +1033,8 @@ s32 dataInsertMacro(u16 id, s32 macro) {
     for (i = dataMacTotal - 1; i >= pos; i--) {
         dataMacSubTabmem[i + 1] = dataMacSubTabmem[i];
     }
-    dataMacSubTabmem[pos].key = id;
-    dataMacSubTabmem[pos].value = macro;
+    dataMacSubTabmem[pos].id = id;
+    dataMacSubTabmem[pos].data = macro;
     dataMacMainTab[bucket].num++;
     dataMacTotal++;
     hwEnableIrq();
@@ -1055,7 +1055,7 @@ s32 dataRemoveMacro(u16 id) {
     if (dataMacMainTab[bucket].num != 0) {
         start = dataMacMainTab[bucket].subTabIndex;
         for (i = 0; i < dataMacMainTab[bucket].num; i++) {
-            if (dataMacSubTabmem[start + i].key == id) {
+            if (dataMacSubTabmem[start + i].id == id) {
                 break;
             }
         }
@@ -1114,7 +1114,7 @@ u8 *dataGetMacro(u16 id) {
     dataGetMacroMain = bucket;
     if (dataMacMainTab[bucket].num != 0) {
         dataGetMacroBase = dataMacMainTab[bucket].subTabIndex;
-        dataGetMacroKey.key = id;
+        dataGetMacroKey.id = id;
         entry = sndBSearch(&dataGetMacroKey, (u8 *)&dataMacSubTabmem[dataGetMacroBase], dataMacMainTab[bucket].num, 8, (s32 (*)(void *, void *))maccmp);
         dataGetMacroResult = entry;
         if (entry != NULL) {
@@ -1128,19 +1128,19 @@ s32 smpcmp(u8 *a, u8 *b) {
     return *(u16 *)(a + 8) - *(u16 *)(b + 8);
 }
 
-struct UnkWidePairSource {
+struct SampleHeader {
     s32 info;
     s32 length;
     s32 loopOffset;
     s32 loopLength;
 };
 
-struct UnkWidePairEntry {
-    struct UnkWidePairSource *data;
+struct SdirTabRef {
+    struct SampleHeader *data;
     s32 base;
 };
 
-struct UnkWidePairRecord {
+struct DataSampleInfo {
     s32 info;
     s32 addr;
     s32 offset;
@@ -1150,11 +1150,11 @@ struct UnkWidePairRecord {
     u8 compType;
 };
 
-s32 dataGetSample(u16 id, struct UnkWidePairRecord *newsmp) {
-    struct UnkWidePairEntry *entry;
-    struct UnkWidePairSource *src;
+s32 dataGetSample(u16 id, struct DataSampleInfo *newsmp) {
+    struct SdirTabRef *entry;
+    struct SampleHeader *src;
 
-    dataGetSampleKey.key = id;
+    dataGetSampleKey.id = id;
     entry = sndBSearch(&dataGetSampleKey, (u8 *)dataSmpSDirs, dataSmpSDirNum, 12, (s32 (*)(void *, void *))smpcmp);
     dataGetSampleResult = entry;
     if (entry == NULL) {
@@ -1182,7 +1182,7 @@ s32 curvecmp(u8 *a, u8 *b) {
 inline s32 dataGetCurve(u16 id) {
     s32 *entry;
 
-    dataGetCurveKey.key = id;
+    dataGetCurveKey.id = id;
     entry = sndBSearch(&dataGetCurveKey, (u8 *)dataCurveTab, dataCurveNum, 8, (s32 (*)(void *, void *))curvecmp);
     dataGetCurveResult = entry;
     if (entry != NULL) {
@@ -1194,7 +1194,7 @@ inline s32 dataGetCurve(u16 id) {
 inline s32 dataGetKeymap(u16 id) {
     s32 *entry;
 
-    dataGetKeymapKey.key = id;
+    dataGetKeymapKey.id = id;
     entry = sndBSearch(&dataGetKeymapKey, (u8 *)dataKeymapTab, dataKeymapNum, 8, (s32 (*)(void *, void *))curvecmp);
     dataGetKeymapResult = entry;
     if (entry != NULL) {
@@ -1210,7 +1210,7 @@ s32 layercmp(u8 *a, u8 *b) {
 inline s32 dataGetLayer(u16 id, u16 *n) {
     s32 *entry;
 
-    dataGetLayerKey.key = id;
+    dataGetLayerKey.id = id;
     entry = sndBSearch(&dataGetLayerKey, (u8 *)dataLayerTab, dataLayerNum, 8, (s32 (*)(void *, void *))layercmp);
     dataGetLayerResult = entry;
     if (entry != NULL) {
@@ -1224,17 +1224,17 @@ s32 fxcmp(u16 *a, u16 *b) {
     return *a - *b;
 }
 
-inline struct UnkSortedVoiceEntry *dataGetFX(u16 id) {
-    dataGetFXKey.key = id;
+inline struct FxTab *dataGetFX(u16 id) {
+    dataGetFXKey.id = id;
     return sndBSearch(&dataGetFXKey, (u8 *)dataFXTab, dataFXNum, 12, (s32 (*)(void *, void *))fxcmp);
 }
 
 struct UnkSynthVoice;
 
 void vidRemoveVoiceReferences(struct UnkSynthVoice *svoice) {
-    struct UnkVoicePoolEntry *voice = (struct UnkVoicePoolEntry *)svoice;
-    struct UnkVoiceListNode *node;
-    struct UnkVoiceListNode *free;
+    struct SynthVoice *voice = (struct SynthVoice *)svoice;
+    struct VidList *node;
+    struct VidList *free;
     s32 prev;
 
     if (voice->id != -1) {
@@ -1245,7 +1245,7 @@ void vidRemoveVoiceReferences(struct UnkSynthVoice *svoice) {
                 synthVoice[voice->child & 0xFF].parent = voice->parent;
             }
         } else if (voice->child != prev) {
-            voice->vidList->slot = voice->child;
+            voice->vidList->root = voice->child;
             synthVoice[voice->child & 0xFF].parent = prev;
             synthVoice[voice->child & 0xFF].vidList = voice->vidList;
         } else {
@@ -1279,19 +1279,19 @@ static inline u32 get_newvid(void) {
     return handle;
 }
 
-u32 vidMakeNew(struct UnkVoicePoolEntry *svoice) {
+u32 vidMakeNew(struct SynthVoice *svoice) {
     u32 handle;
-    struct UnkVoiceListNode *node;
-    struct UnkVoiceListNode *prev;
-    struct UnkVoiceListNode *new;
+    struct VidList *node;
+    struct VidList *prev;
+    struct VidList *new;
 
     handle = get_newvid();
     prev = NULL;
     for (node = vidRoot; node != NULL; node = node->next) {
-        if (handle < node->handle) {
+        if (handle < node->vid) {
             break;
         }
-        if (node->handle == handle) {
+        if (node->vid == handle) {
             handle = get_newvid();
         }
         prev = node;
@@ -1314,20 +1314,20 @@ u32 vidMakeNew(struct UnkVoicePoolEntry *svoice) {
     if (node != NULL) {
         node->prev = new;
     }
-    new->handle = handle;
-    new->slot = svoice->id;
+    new->vid = handle;
+    new->root = svoice->id;
     svoice->vidList = new;
     return handle;
 }
 
-static inline struct UnkVoiceListNode *get_vidlist(u32 vid) {
-    struct UnkVoiceListNode *node;
+static inline struct VidList *get_vidlist(u32 vid) {
+    struct VidList *node;
 
     for (node = vidRoot; node != NULL; node = node->next) {
-        if (node->handle == vid) {
+        if (node->vid == vid) {
             return node;
         }
-        if (node->handle > vid) {
+        if (node->vid > vid) {
             return NULL;
         }
     }
@@ -1335,24 +1335,24 @@ static inline struct UnkVoiceListNode *get_vidlist(u32 vid) {
 }
 
 static inline s32 vidGetInternalIdInline(s32 vid) {
-    struct UnkVoiceListNode *node;
+    struct VidList *node;
 
     if (vid != -1) {
         node = get_vidlist(vid);
         if (node != NULL) {
-            return node->slot;
+            return node->root;
         }
     }
     return -1;
 }
 
 s32 vidGetInternalId(s32 vid) {
-    struct UnkVoiceListNode *node;
+    struct VidList *node;
 
     if (vid != -1) {
         node = get_vidlist(vid);
         if (node != NULL) {
-            return node->slot;
+            return node->root;
         }
     }
     return -1;
@@ -1540,19 +1540,19 @@ u16 synthGetVolume(s32 vid) {
 s32 musyxComputeNotePlaybackRate(u8, s32);
 
 /* Inline copy of vidMakeNew, which the original inlines here. */
-static inline u32 vidMakeNewInline(struct UnkVoicePoolEntry *svoice) {
+static inline u32 vidMakeNewInline(struct SynthVoice *svoice) {
     u32 handle;
-    struct UnkVoiceListNode *node;
-    struct UnkVoiceListNode *prev;
-    struct UnkVoiceListNode *new;
+    struct VidList *node;
+    struct VidList *prev;
+    struct VidList *new;
 
     handle = get_newvid();
     prev = NULL;
     for (node = vidRoot; node != NULL; node = node->next) {
-        if (handle < node->handle) {
+        if (handle < node->vid) {
             break;
         }
-        if (node->handle == handle) {
+        if (node->vid == handle) {
             handle = get_newvid();
         }
         prev = node;
@@ -1575,8 +1575,8 @@ static inline u32 vidMakeNewInline(struct UnkVoicePoolEntry *svoice) {
     if (node != NULL) {
         node->prev = new;
     }
-    new->handle = handle;
-    new->slot = svoice->id;
+    new->vid = handle;
+    new->root = svoice->id;
     svoice->vidList = new;
     return handle;
 }
@@ -1588,7 +1588,7 @@ static inline u32 vidMakeNewInline(struct UnkVoicePoolEntry *svoice) {
 s32 do_voice_portamento(u8 key, u8 midi, u8 midiSet) {
     s32 handle = -1;
     u32 i;
-    struct UnkVoicePoolEntry *voice;
+    struct SynthVoice *voice;
     s32 prev UB_INIT(0);
     u32 pitch;
     s32 oldKey;
@@ -1715,7 +1715,7 @@ s32 macStart(u32 macKey, u16 allocId, u8 key, u8 vol, u8 pan, u8 midi, u8 midiSe
     return -1;
 }
 
-struct UnkKeymapEntry {
+struct LayerEntry {
     u16 id;
     u8 lo;
     u8 hi;
@@ -1728,8 +1728,8 @@ struct UnkKeymapEntry {
 
 s32 StartLayer(u32 layerKey, u16 allocId, u8 inKey, u8 inVol, u8 inPan, u8 midi, u8 midiSet, u16 step, u16 trackId, u8 vGroup) {
     u16 count;
-    struct UnkKeymapEntry *base;
-    struct UnkKeymapEntry *entry;
+    struct LayerEntry *base;
+    struct LayerEntry *entry;
     s32 i;
     u32 handle = -1;
     s32 prev UB_INIT(0);
@@ -1742,7 +1742,7 @@ s32 StartLayer(u32 layerKey, u16 allocId, u8 inKey, u8 inVol, u8 inPan, u8 midi,
     u8 vol;
     u32 key;
 
-    base = (struct UnkKeymapEntry *)dataGetLayer(layerKey >> 16, &count);
+    base = (struct LayerEntry *)dataGetLayer(layerKey >> 16, &count);
     if (base != NULL) {
         for (i = 0; i < count; i++) {
             entry = &base[i];
@@ -1798,7 +1798,7 @@ s32 StartLayer(u32 layerKey, u16 allocId, u8 inKey, u8 inVol, u8 inPan, u8 midi,
     return handle;
 }
 
-struct UnkKeymapNote {
+struct KeymapEntry {
     u16 id;
     s8 transpose;
     u8 pan;
@@ -1810,7 +1810,7 @@ s32 synthStartSound(u32 key, u8 note, u8 vol, u8 pan, u8 midi, u8 midiSet, u16 s
     u16 id = key >> 16;
     s32 prio;
     s32 voice;
-    struct UnkKeymapNote *table;
+    struct KeymapEntry *table;
     s32 n;
     s32 p;
     s32 idx;
@@ -1834,7 +1834,7 @@ s32 synthStartSound(u32 key, u8 note, u8 vol, u8 pan, u8 midi, u8 midiSet, u16 s
             }
             return macStart(key, key >> 16, note, vol, pan, midi, midiSet, step, trackId, 1, vGroup);
         case 0x4000:
-            table = (struct UnkKeymapNote *)dataGetKeymap(id);
+            table = (struct KeymapEntry *)dataGetKeymap(id);
             if (table == NULL) {
                 return -1;
             }
@@ -1878,10 +1878,10 @@ s32 synthStartSound(u32 key, u8 note, u8 vol, u8 pan, u8 midi, u8 midiSet, u16 s
 }
 
 inline s32 synthFXStart(u16 fid, u8 vol, u8 pan) {
-    struct UnkSortedVoiceEntry *entry;
+    struct FxTab *entry;
     s32 ret = -1;
 
-    dataGetFXKey.key = fid;
+    dataGetFXKey.id = fid;
     entry = sndBSearch(&dataGetFXKey, (u8 *)dataFXTab, dataFXNum, 12, (s32 (*)(void *, void *))fxcmp);
     if (entry != NULL) {
         if (vol == 0xFF) {
@@ -1914,7 +1914,7 @@ s32 sndFXCheck(s32 vid) {
 }
 
 void sndFXAssignVolGroup2FXId(u16 fid, u8 vGroup) {
-    struct UnkSortedVoiceEntry *entry;
+    struct FxTab *entry;
 
     if (gMusyXActiveFlag != 0) {
         hwDisableIrq();
@@ -2687,10 +2687,10 @@ struct UnkSampleVoice {
 };
 
 static inline s32 lookupSampleRecordInline(u16 sampleId) {
-    struct UnkWidePairEntry *entry;
-    struct UnkWidePairSource *src;
+    struct SdirTabRef *entry;
+    struct SampleHeader *src;
 
-    dataGetSampleKey.key = sampleId;
+    dataGetSampleKey.id = sampleId;
     entry = sndBSearch(&dataGetSampleKey, (u8 *)dataSmpSDirs, dataSmpSDirNum, 12, (s32 (*)(void *, void *))smpcmp);
     dataGetSampleResult = entry;
     if (entry == NULL) {
@@ -3988,7 +3988,7 @@ void releaseSynthVoice(struct UnkSynthVoice *svoice) {
 
 void beginVoiceFadeRelease(s32);
 
-static inline void releasePoolVoice(struct UnkVoicePoolEntry *voice) {
+static inline void releasePoolVoice(struct SynthVoice *voice) {
     vidRemoveVoiceReferences((struct UnkSynthVoice *)voice);
     voice->id = -1;
     voice->addr = 0;
@@ -4224,7 +4224,7 @@ u8 sndIsIdle(void) {
 
 void synthInit(s32 mixFrq) {
     s32 i;
-    struct UnkVoiceListNode *prev;
+    struct VidList *prev;
 
     D_main_bss_8013B040 = 0x2800;
     synthInfoMixFrq = mixFrq;

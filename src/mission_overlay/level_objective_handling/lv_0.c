@@ -30,7 +30,7 @@ s32 lv0_initializeObjectTracking(void) {
     setObjectiveBoolean(0x62, 1U);
     setObjectiveBoolean(5, 1U);
     addBooleanCountHandleWrapper(lv0_setCount73ToSix, 0, 0, 1, 0x15);
-    addBooleanCountHandleWrapper(func_mission_overlay_801018EC, 0, 0, 0x14, 1);
+    addBooleanCountHandleWrapper(lv0_playUnsubtitledVoiceLines, 0, 0, 0x14, 1);
     setHomingCueTurnRate(7.5f);
     setObjectiveBoolean(0x3C, 1U);
     setObjectiveTimer(2, 0.0f);
@@ -152,7 +152,7 @@ s32 lv0_checkComplexObjectives(f32 dt UNUSED) {
     return 0;
 }
 
-void func_mission_overlay_801018EC(void) {
+void lv0_playUnsubtitledVoiceLines(void) {
     playObjectiveVoiceLine2(0x26E, 0.3f);
     playObjectiveVoiceLine2(0x148, 0.3f);
     playObjectiveVoiceLine2(0x270, 0.3f);

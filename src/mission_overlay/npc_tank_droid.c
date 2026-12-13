@@ -504,7 +504,7 @@ s32 npcTankDroidUpdate(u8 *self, u16 action, u8 *data) {
         {
         u8 *hitMsg = data;
         if (getNpcCurrentHealth(*(void **)(droid + 0x38)) > 0) {
-            extrapolateNpcPositionForCurrentMode(data);
+            spawnNpcHitImpactEffects(data);
             sndAddEmitter(0, (struct SndFVector *)droid, (struct SndFVector *)(droid + 0x24), 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
             if (getObjectDetailLevel(*(void **)(droid + 0x38)) == 1 && gCinematicActive == 0) {
                 func_mission_overlay_800EFD6C(0x1F4);

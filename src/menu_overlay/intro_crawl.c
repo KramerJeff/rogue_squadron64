@@ -74,20 +74,20 @@ struct UnkModelViewerView {
     Mat4x3 invMtx;
 };
 
-struct UnkModelViewerSndCfg {
-    u16 unk00;
-    u16 unk02;
+struct IntroCrawlEchoConfig {
+    u16 ringBufferMs;
+    u16 tapDelay0;
     u8 pad04[0xE];
-    u8 unk12;
+    u8 tapGain0;
     u8 pad13[7];
-    u8 unk1A;
-    u8 unk1B;
-    u8 unk1C;
+    u8 tapCount;
+    u8 feedback;
+    u8 filterEnabled;
     u8 pad1D;
-    u16 unk1E;
-    u16 unk20;
-    u16 unk22;
-    u16 unk24;
+    u16 filterCoef0;
+    u16 filterCoef1;
+    u16 filterCoef2;
+    u16 filterCoef3;
     u8 pad26[0xA];
 };
 
@@ -128,7 +128,7 @@ struct UnkModelViewerModel {
 }; // size 0x30
 
 Mat4x3 gIntroCrawlListenerMtx;
-struct UnkModelViewerSndCfg gIntroCrawlSongConfig;
+struct IntroCrawlEchoConfig gIntroCrawlEchoConfig;
 struct Struct3f gIntroCrawlListenerPrevPos;
 struct SndListener {
     u8 bytes[0x88];
@@ -682,17 +682,17 @@ void startIntroCrawlAudio(u8 crawlId) {
     loadSongFileById(gMainLoopWorkerId, 2);
     sndVolume(0x7F, 0x32, 0xFE);
     sndVolume(0x78, 0x32, 0xFD);
-    gIntroCrawlSongConfig.unk00 = 0xA0;
-    gIntroCrawlSongConfig.unk1A = 1;
-    gIntroCrawlSongConfig.unk12 = 0x78;
-    gIntroCrawlSongConfig.unk1B = 0x32;
-    gIntroCrawlSongConfig.unk1E = 0x51E;
-    gIntroCrawlSongConfig.unk20 = 0xF5C;
-    gIntroCrawlSongConfig.unk02 = 0xA0;
-    gIntroCrawlSongConfig.unk22 = 0x1999;
-    gIntroCrawlSongConfig.unk1C = 1;
-    gIntroCrawlSongConfig.unk24 = 0x800;
-    syncMusyXIfActive(&gIntroCrawlSongConfig);
+    gIntroCrawlEchoConfig.ringBufferMs = 0xA0;
+    gIntroCrawlEchoConfig.tapCount = 1;
+    gIntroCrawlEchoConfig.tapGain0 = 0x78;
+    gIntroCrawlEchoConfig.feedback = 0x32;
+    gIntroCrawlEchoConfig.filterCoef0 = 0x51E;
+    gIntroCrawlEchoConfig.filterCoef1 = 0xF5C;
+    gIntroCrawlEchoConfig.tapDelay0 = 0xA0;
+    gIntroCrawlEchoConfig.filterCoef2 = 0x1999;
+    gIntroCrawlEchoConfig.filterEnabled = 1;
+    gIntroCrawlEchoConfig.filterCoef3 = 0x800;
+    syncMusyXIfActive(&gIntroCrawlEchoConfig);
     gIntroCrawlSongHandle = sndSeqPlay(2, 2, findLoadedSongFile(2), 0);
     m = NULL;
     for (i = 0; i < gPostIntroCrawlNumCraft[crawlId]; i++) {

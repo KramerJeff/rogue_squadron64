@@ -1,7 +1,8 @@
 // Shuttle NPCs: the imperial shuttle (imp_shuttle), v_hls_hi, mshuttle and raptor, placed from level DAT items
 // 0x24, 0x2C, 0x48 and 0x4D. ShuttleCtx is the per-NPC context and ShuttleTmpl the DAT record. npcShuttleUpdate is
 // the NPC handler (spawn, tick, draw, hit, script messages); it folds and opens the wings, fires the guns through
-// the npcTickEffectChannel* callbacks (only with the wings open) and crashes or explodes the craft through
+// the fireShuttleGunsA / fireShuttleGunsB / fireShuttleSecondary callbacks (only with the wings open; the secondary
+// shot sends message 0xA, a ShuttleSlotEvent, to home on the target) and crashes or explodes the craft through
 // npcShuttleHandleDestruction.
 #include "common.h"
 #include "main/streamed_voices_3d_audio.h"
@@ -42,18 +43,18 @@ struct ShuttleVec3 {
    "per difficulty" are read at index gMissionDifficulty (and the motion pair at that index and the next). */
 struct ShuttleTmplGun {
     f32 motion[2];                      /* 0xC8: per difficulty, to initActorTargeting */
-    f32 anim[4];                        /* 0xD0: to initActorGun */
+    f32 gunBurst[4];                    /* 0xD0: to initActorGun */
     f32 maxAimAngle[3];                 /* 0xE0: per difficulty, the turn limit of resolveNpcAttachmentPos */
 };
 
 /* The words from 0xC8 on for the mshuttle (main guns, then the "scnd" channel). */
 struct ShuttleTmplTwoGun {
-    s32 unkC8;                          /* 0xC8: to updateActorTargetSelection */
+    s32 targetAltMode;                  /* 0xC8: to updateActorTargetSelection */
     f32 motion[2];                      /* 0xCC: per difficulty, to initActorTargeting */
-    f32 anim[4];                        /* 0xD4: main guns, to initActorGun */
+    f32 gunBurst[4];                    /* 0xD4: main guns, to initActorGun */
     u8 padE4[4];
-    f32 unkE8[2];                       /* 0xE8: per difficulty, to evaluateTargetTrackingVisibility */
-    f32 scndAnim[4];                    /* 0xF0: "scnd" channel, to initActorGun */
+    f32 trackingParams[2];              /* 0xE8: per difficulty, to evaluateTargetTrackingVisibility */
+    f32 scndGunBurst[4];                /* 0xF0: "scnd" channel, to initActorGun */
     f32 maxAimAngle[3];                 /* 0x100: per difficulty, both channels */
 };
 
@@ -65,25 +66,25 @@ struct ShuttleTmpl {
     f32 pos[3];                         /* 0x10 */
     f32 rot[3];                         /* 0x1C */
     f32 scale[3];                       /* 0x28 */
-    u16 unk34[0x1C];                    /* 0x34 */
+    u16 triggerZones[0x1C];             /* 0x34: to checkDatTriggerZoneCrossings */
     s32 health;                         /* 0x6C */
     struct ObjectiveCallArgs objective;  /* 0x70 */
     s32 despawnOutOfRange;              /* 0x88: destroy after 21 frames out of range */
     s32 nameOffset;                     /* 0x8C */
-    f32 unk90;                          /* 0x90 */
-    f32 unk94;                          /* 0x94 */
-    f32 unk98;                          /* 0x98 */
-    f32 unk9C;                          /* 0x9C */
-    s32 unkA0;                          /* 0xA0 */
-    s32 unkA4;                          /* 0xA4 */
-    s32 unkA8;                          /* 0xA8 */
-    f32 unkAC;                          /* 0xAC */
+    f32 pathSpeed;                      /* 0x90: initActorAsType1/4 speed */
+    f32 pathOffsetDist;                 /* 0x94 */
+    f32 pathOffsetAngle;                /* 0x98 */
+    f32 pathStartTime;                  /* 0x9C */
+    s32 noObstacleRays;                 /* 0xA0: actor flag 0x40, skips the type-4 obstacle raycasts */
+    s32 noForwardProbe;                 /* 0xA4: actor flag 0x80, skips the type-4 forward probe */
+    s32 pathSkill;                      /* 0xA8: initActorAsType4 */
+    f32 pathTurnRate;                   /* 0xAC: initActorAsType4 */
     s32 wingsStartOpen;                 /* 0xB0 */
-    s32 unkB4;                          /* 0xB4 */
-    s32 unkB8;                          /* 0xB8 */
+    s32 resetTilt;                      /* 0xB4: resetType1ActorTilt */
+    s32 levelPitch;                     /* 0xB8: actor flag 8, takes the pitch out of the path frame */
     s32 detailLevel;                    /* 0xBC */
     s32 wantsFourthSlot;                /* 0xC0: take slot3 */
-    s32 unkC4;                          /* 0xC4 */
+    s32 targetMode;                     /* 0xC4: to updateActorTargetSelection */
     union {
         struct ShuttleTmplGun gun;          /* types 0 and 1 */
         struct ShuttleTmplTwoGun twoGun;    /* type 2 (mshuttle) */
@@ -158,14 +159,16 @@ typedef struct ShuttleCtx {
     struct GlowNode dat;                     /* 0xC8 */
 } ShuttleCtx; // size = 0x100
 
+/* Message 0xA to the fired shot: kind 0 homes on targetSlot (GuidedSetMsg in guided_effect_npcs.c; 0 keeps the
+   default lifetime and max speed, a negative turnRate keeps the turn rate). */
 typedef struct {
-    /* 0x00 */ s16 unk00;
-    /* 0x02 */ s16 npcTypeId;
-    /* 0x04 */ f32 x;
-    /* 0x08 */ f32 y;
-    /* 0x0C */ f32 z;
-    /* 0x10 */ f32 unk10;
-    /* 0x14 */ u8 flag;
+    /* 0x00 */ s16 kind;
+    /* 0x02 */ s16 targetSlot;
+    /* 0x04 */ f32 steerPeriod;
+    /* 0x08 */ f32 lifetime;
+    /* 0x0C */ f32 maxSpeed;
+    /* 0x10 */ f32 turnRate;
+    /* 0x14 */ u8 avoidTerrain;
     /* 0x15 */ u8 pad15[0xB];
 } ShuttleSlotEvent; // size 0x20
 
@@ -203,8 +206,8 @@ void npcShuttleResetState(struct NpcContext *self, void *data UNUSED, struct Unk
                               (gMissionDifficulty + tmpl->byType.gun.motion)[1],
                               (gMissionDifficulty + tmpl->byType.gun.motion)[0],
                               (gMissionDifficulty + tmpl->byType.gun.motion)[1]);
-        initActorGun(ctx->object, tmpl->byType.gun.anim[0], tmpl->byType.gun.anim[1],
-                                tmpl->byType.gun.anim[2], tmpl->byType.gun.anim[3], fireShuttleGunsA, 0, 10.0f,
+        initActorGun(ctx->object, tmpl->byType.gun.gunBurst[0], tmpl->byType.gun.gunBurst[1],
+                                tmpl->byType.gun.gunBurst[2], tmpl->byType.gun.gunBurst[3], fireShuttleGunsA, 0, 10.0f,
                                 15.0f, 0);
         break;
     case 1:
@@ -212,8 +215,8 @@ void npcShuttleResetState(struct NpcContext *self, void *data UNUSED, struct Unk
                               (gMissionDifficulty + tmpl->byType.gun.motion)[1],
                               (gMissionDifficulty + tmpl->byType.gun.motion)[0],
                               (gMissionDifficulty + tmpl->byType.gun.motion)[1]);
-        initActorGun(ctx->object, tmpl->byType.gun.anim[0], tmpl->byType.gun.anim[1],
-                                tmpl->byType.gun.anim[2], tmpl->byType.gun.anim[3], fireShuttleGunsB, 0, 10.0f,
+        initActorGun(ctx->object, tmpl->byType.gun.gunBurst[0], tmpl->byType.gun.gunBurst[1],
+                                tmpl->byType.gun.gunBurst[2], tmpl->byType.gun.gunBurst[3], fireShuttleGunsB, 0, 10.0f,
                                 15.0f, 0);
         break;
     case 2:
@@ -221,11 +224,11 @@ void npcShuttleResetState(struct NpcContext *self, void *data UNUSED, struct Unk
                               (gMissionDifficulty + tmpl->byType.twoGun.motion)[1],
                               (gMissionDifficulty + tmpl->byType.twoGun.motion)[0],
                               (gMissionDifficulty + tmpl->byType.twoGun.motion)[1]);
-        initActorGun(ctx->object, tmpl->byType.twoGun.anim[0], tmpl->byType.twoGun.anim[1],
-                                tmpl->byType.twoGun.anim[2], tmpl->byType.twoGun.anim[3], fireShuttleGunsB, 0,
+        initActorGun(ctx->object, tmpl->byType.twoGun.gunBurst[0], tmpl->byType.twoGun.gunBurst[1],
+                                tmpl->byType.twoGun.gunBurst[2], tmpl->byType.twoGun.gunBurst[3], fireShuttleGunsB, 0,
                                 10.0f, 15.0f, 0);
-        initActorGun(ctx->object, tmpl->byType.twoGun.scndAnim[0], tmpl->byType.twoGun.scndAnim[1],
-                                tmpl->byType.twoGun.scndAnim[2], tmpl->byType.twoGun.scndAnim[3],
+        initActorGun(ctx->object, tmpl->byType.twoGun.scndGunBurst[0], tmpl->byType.twoGun.scndGunBurst[1],
+                                tmpl->byType.twoGun.scndGunBurst[2], tmpl->byType.twoGun.scndGunBurst[3],
                                 fireShuttleSecondary, 1, 5.0f, 50.0f, 0);
         break;
     }
@@ -339,13 +342,13 @@ s32 fireShuttleSecondary(struct NpcContext *self) {
         return 0;
     }
     cue = triggerCueWithSlotEffect(ctx->object, 0xB, buf[0], gShuttleSecondaryShotScale, 0, 5.0f, progress);
-    event.unk00 = 0;
-    event.x = 0.0f;
-    event.y = 0.0f;
-    event.z = 0.0f;
-    event.flag = result;
-    event.unk10 = -1.0f;
-    event.npcTypeId = getObjectNpcTypeId(ctx->object);
+    event.kind = 0;
+    event.steerPeriod = 0.0f;
+    event.lifetime = 0.0f;
+    event.maxSpeed = 0.0f;
+    event.avoidTerrain = result;
+    event.turnRate = -1.0f;
+    event.targetSlot = getActorTargetSlot(ctx->object);
     slotDispatcherIter(cue, 0xA, &event);
     sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.3f, 0, 0x30, 0x78, 0x50);
     return 0;
@@ -450,21 +453,22 @@ struct ShuttleSetMsg {
             u16 hi;
             u16 lo;
         } h;
-    } unk00;                            /* 0x00 */
+    } value;                             /* 0x00: 1 to move the wings (0), waitTime (1), projectile and damage (6),
+                                            path name (7), detail level (8) */
     union {
         s32 asInt;
         f32 asFloat;
-    } unk04;                            /* 0x04 */
+    } arg1;                              /* 0x04: open the wings when not 0 (0), waitCountMin (1) */
     union {
         struct {
-            u8 unk08;
-            u8 unk09;
-            u8 unk0A;
+            u8 waitCountIdx;
+            u8 waitBooleanIdx;
+            u8 waitBooleanValue;
         } b;
         f32 asFloat;
-    } unk08;                            /* 0x08 */
-    f32 unk0C;                          /* 0x0C */
-    u8 unk10;                           /* 0x10 */
+    } arg2;                              /* 0x08: wing move time in seconds (0), setType1ActorParams bytes (1) */
+    f32 rampTime;                       /* 0x0C */
+    u8 rampRelative;                    /* 0x10 */
     u8 pad11[7];
     u8 subKind;                         /* 0x18 */
 };
@@ -619,18 +623,18 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
         createAndInitObject((struct ActorObject **)&ctx->object, 0, self, npcShuttleResetState,
                             msg == 1 ? NULL : (void *)parent);
         if (*name == '+') {
-            initActorAsType4(ctx->object, name + 1, ctx->tmpl->unk90, ctx->tmpl->unkAC, ctx->tmpl->unkA8);
-            flags = (ctx->tmpl->unkA0 != 0) << 6;
-            if (ctx->tmpl->unkA4 != 0) {
+            initActorAsType4(ctx->object, name + 1, ctx->tmpl->pathSpeed, ctx->tmpl->pathTurnRate, ctx->tmpl->pathSkill);
+            flags = (ctx->tmpl->noObstacleRays != 0) << 6;
+            if (ctx->tmpl->noForwardProbe != 0) {
                 flags |= 0x80;
             }
             updateActorFlags(ctx->object, flags, flags ^ 0xFFFF);
         } else if (*name != '-') {
-            initActorAsType1(ctx->object, getLevelDatItemByName(name), ctx->tmpl->unk90, ctx->tmpl->unk9C,
-                             ctx->tmpl->unk94, ctx->tmpl->unk98, 0.5f);
+            initActorAsType1(ctx->object, getLevelDatItemByName(name), ctx->tmpl->pathSpeed, ctx->tmpl->pathStartTime,
+                             ctx->tmpl->pathOffsetDist, ctx->tmpl->pathOffsetAngle, 0.5f);
             ctx->state = 1;
-            updateActorFlags(ctx->object, ctx->tmpl->unkB8 != 0 ? 0xA : 2, 0);
-            if (tmpl->unkB4 != 0) {
+            updateActorFlags(ctx->object, ctx->tmpl->levelPitch != 0 ? 0xA : 2, 0);
+            if (tmpl->resetTilt != 0) {
                 resetType1ActorTilt(ctx->object);
             }
         }
@@ -671,7 +675,7 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
         return 1;
     case 3:
         dt = *(f32 *)payload;
-        checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->unk34);
+        checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->triggerZones);
         switch (ctx->state) {
         case 0:
             shuttleWingFlap(ctx, dt);
@@ -682,7 +686,7 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
             switch (ctx->type) {
             case 0:
             case 1:
-                updateActorTargetSelection(ctx->object, ctx->tmpl->unkC4, 6, dt);
+                updateActorTargetSelection(ctx->object, ctx->tmpl->targetMode, 6, dt);
                 if (validateActorTargetLOS(ctx->object) == 1) {
                     tickActorGun(ctx->object, dt, 0.0f, 0);
                 }
@@ -691,12 +695,12 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
                 {
                     struct ShuttleTmpl *t = ctx->tmpl;
 
-                    updateActorTargetSelection(ctx->object, t->unkC4, t->byType.twoGun.unkC8, dt);
+                    updateActorTargetSelection(ctx->object, t->targetMode, t->byType.twoGun.targetAltMode, dt);
                     if (validateActorTargetLOS(ctx->object) == 1) {
                         tickActorGun(ctx->object, dt, 0.0f, 0);
                     }
-                    if (evaluateTargetTrackingVisibility(ctx->object, (gMissionDifficulty + t->byType.twoGun.unkE8)[1],
-                                                         (gMissionDifficulty + t->byType.twoGun.unkE8)[0]) == 1) {
+                    if (evaluateTargetTrackingVisibility(ctx->object, (gMissionDifficulty + t->byType.twoGun.trackingParams)[1],
+                                                         (gMissionDifficulty + t->byType.twoGun.trackingParams)[0]) == 1) {
                         tickActorGun(ctx->object, dt, 0.0f, 1);
                     }
                 }
@@ -891,17 +895,17 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
 
             switch (set->subKind) {
             case 0:
-                if (set->unk00.asInt == 1) {
-                    /* open (unk04 != 0) or fold the wings over unk08 seconds. The sound is written in both
+                if (set->value.asInt == 1) {
+                    /* open (arg1 != 0) or fold the wings over arg2 seconds. The sound is written in both
                        arms: cross-jumping merges the tails, so the division ends up after the join. */
-                    if ((s32)set->unk04.asFloat == 0) {
-                        ctx->wingRate = -1.0f / set->unk08.asFloat;
+                    if ((s32)set->arg1.asFloat == 0) {
+                        ctx->wingRate = -1.0f / set->arg2.asFloat;
                         if (ctx->type != 3) {
                             sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 10.0f, 0.1f, 0, 0x50, 0x78,
                                              0x28);
                         }
                     } else {
-                        ctx->wingRate = 1.0f / set->unk08.asFloat;
+                        ctx->wingRate = 1.0f / set->arg2.asFloat;
                         if (ctx->type != 3) {
                             sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 10.0f, 0.1f, 0, 0x50, 0x78,
                                              0x28);
@@ -910,28 +914,28 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
                 }
                 break;
             case 1:
-                setType1ActorParams(ctx->object, set->unk00.asFloat, set->unk08.b.unk09, set->unk08.b.unk0A,
-                                    set->unk08.b.unk08, set->unk04.asInt);
+                setType1ActorParams(ctx->object, set->value.asFloat, set->arg2.b.waitBooleanIdx, set->arg2.b.waitBooleanValue,
+                                    set->arg2.b.waitCountIdx, set->arg1.asInt);
                 return 1;
             case 6:
                 if (ctx->type != 2) {
-                    u.ev.projectileSlot = set->unk00.h.hi;
+                    u.ev.projectileSlot = set->value.h.hi;
                     u.ev.shooterSlot = 0xFFFF;
                     u.ev.damageType = 7;
-                    u.ev.damage = set->unk00.h.lo;
+                    u.ev.damage = set->value.h.lo;
                     u.ev.hitPosVel = 0;
                     slotDispatcherIter(self->slot, 5, (void *)&u.ev);
                 }
                 break;
             case 7:
                 {
-                    char *n = set->unk00.asName;
+                    char *n = set->value.asName;
 
                     if (*n == '+') {
                         initActorAsType4(ctx->object, n + 1, getActorSpeed(ctx->object),
-                                         ctx->tmpl->unkAC, ctx->tmpl->unkA8);
-                        flags = (ctx->tmpl->unkA0 != 0) << 6;
-                        if (ctx->tmpl->unkA4 != 0) {
+                                         ctx->tmpl->pathTurnRate, ctx->tmpl->pathSkill);
+                        flags = (ctx->tmpl->noObstacleRays != 0) << 6;
+                        if (ctx->tmpl->noForwardProbe != 0) {
                             flags |= 0x80;
                         }
                         updateActorFlags(ctx->object, flags, flags ^ 0xFFFF);
@@ -941,16 +945,16 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
             case 8:
                 if (getNpcCurrentHealth(ctx->object) > 0) {
                     unregisterAndFreeNpcSlot(ctx->slot1, self);
-                    ctx->slot1 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    ctx->slot1 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0x17 : 0x16], self);
                     unregisterAndFreeNpcSlot(ctx->slot2, self);
-                    ctx->slot2 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
+                    ctx->slot2 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 7 : 9], self);
                     if (ctx->slot3 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot3, self);
                         if (ctx->tmpl->wantsFourthSlot != 0) {
-                            ctx->slot3 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                            ctx->slot3 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
-                    setObjectDetailLevel(ctx->object, set->unk00.asInt);
+                    setObjectDetailLevel(ctx->object, set->value.asInt);
                 }
                 return 1;
             }
