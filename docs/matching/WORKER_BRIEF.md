@@ -420,6 +420,7 @@ Rules that decide the layout:
   every field form differs, keep `extern T name;` (in the file, or the owner header if other files use it), leave
   the name in the symbol file, and ask the orchestrator for a `provisional.ld` assignment (`curSeqIdByte = curSeqId
   + 3;`). `check_func.py` matches a candidate's undefined name to the splat label of that name inside your piece.
+  It cannot check the assignment's offset; only the hash does.
 - **`extern` only in headers.** A header declares a global with `extern`. A definition without `extern` in a header
   becomes a `.comm` in every file that includes it. Delete your file's own `extern` lines for symbols it now defines.
 - **Strings reached through data.** A table that points at strings makes those strings this file's `.rodata`:

@@ -48,7 +48,6 @@ u8 gIdleThreadStackTop[8];
 #include "main/display_list_builder.h"
 #include "main/video_scheduler.h"
 #include "game_config.h"
-#include "main/display_list_builder.h"
 #include "main/main_heap.h"
 #include "main/service_workers.h"
 #include "main/controller_si_polling.h"

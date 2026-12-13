@@ -24,7 +24,7 @@ Removed the `#define` rename around `getMaterialTlutSlot`; `attr` in `registerTe
 
 ## Data and bss in C (2026-12-12)
 
-Owns `9F810.data.s` (0x40): `gCutsceneCameraItemName` (`char *`, NULL; header `main/effect_objects.h`), `gIdentityMat4x3` (`f32[12]`; effect_objects.c declares it `extern u8[]`), `gZeroVector` (`u32[3]` zeros; mission_flow.c declares it `extern u8[]`). OBJECT MATCH.
+Owns `9F810.data.s` (0x40): `gCutsceneCameraItemName` (`char *`, NULL; header `main/effect_objects.h`), `gIdentityMat4x3` (`f32[12]`; header `main/animation_phase_pools.h`), `gZeroVector` (`u32[3]` zeros; same header). OBJECT MATCH.
 
 ## Data and bss (80136FD0 0xCB0-0xD10)
 

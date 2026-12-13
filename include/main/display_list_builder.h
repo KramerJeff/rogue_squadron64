@@ -41,6 +41,7 @@ extern s32 gDisplayFullHeight;
 
 extern void *gMaterialNames;
 extern void *gMaterialParamsTable;
+extern u8 viRetraceThreadStack[0x2000];
 extern struct RenderPassBuckets gRenderPassBuckets[4]; /* top of it is the SP task scheduler thread stack */
 
 s32  registerSiCallback(void (*)(void));

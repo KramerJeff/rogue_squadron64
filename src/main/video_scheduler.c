@@ -40,8 +40,6 @@ u32 gRspGfxTime;
 #include "PR/ultratypes.h"
 #include "main/display_list_builder.h"
 #include "main/video_scheduler.h"
-#include "main/video_scheduler.h"
-#include "main/display_list_builder.h"
 
 extern u8 gspF3DEXTextStart[];
 extern u8 gspF3DEXDataStart[];
@@ -297,7 +295,6 @@ extern OSViMode osViModeTable[];
 extern OSThread gViRetraceThread; /* VI retrace thread */
 extern OSThread gDpInterruptThread; /* DP interrupt thread */
 extern OSThread gSpTaskSchedThread; /* SP task scheduler thread */
-extern u8 viRetraceThreadStack[0x2000]; /* VI retrace thread stack (symbol in provisional.ld) */
 #define VI_RETRACE_STACK_TOP (viRetraceThreadStack + sizeof(viRetraceThreadStack))
 extern u8 dpInterruptThreadStack[0x400];  /* DP interrupt thread stack */
 u8 getViModeType(void);
