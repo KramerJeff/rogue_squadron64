@@ -3,6 +3,7 @@
 s32 osTvType = 1;
 s32 osResetType = 0;
 s32 osAppNMIBuffer[16];
+u32 osMemSize = 0x800000;
 
 void osInitialize(void) {
 }

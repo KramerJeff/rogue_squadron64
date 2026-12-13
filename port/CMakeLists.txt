@@ -56,7 +56,7 @@ set(RS64_NATIVE_INCLUDES
 
 find_package(Threads REQUIRED)
 file(GLOB RS64_OS_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/os/*.c)
-add_library(rs64_os STATIC ${RS64_OS_SOURCES})
+add_library(rs64_os OBJECT ${RS64_OS_SOURCES})
 target_compile_options(rs64_os PRIVATE ${RS64_NATIVE_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_os PRIVATE ${RS64_NATIVE_INCLUDES})
 target_link_libraries(rs64_os PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
@@ -72,6 +72,26 @@ target_include_directories(rs64_game PRIVATE ${RS64_NATIVE_INCLUDES})
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
+add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/rom_symbols.c)
+target_compile_options(rs64_port PRIVATE ${RS64_NATIVE_FLAGS})
+target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
+
+file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_port_objects.txt
+    CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_port>;$<TARGET_OBJECTS:rs64_os>,\n>\n")
+
+set(RS64_STUBS ${CMAKE_CURRENT_BINARY_DIR}/generated/stubs.c)
+add_custom_command(OUTPUT ${RS64_STUBS}
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/gen_stubs.py ${CMAKE_CURRENT_BINARY_DIR} ${RS64_STUBS}
+    DEPENDS $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_os>
+        ${RS64_ROOT}/tools/port/gen_stubs.py ${RS64_ROOT}/port/src/data_symbols.tsv
+    COMMENT "Generating stubs for missing functions"
+    VERBATIM)
+
+add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> ${RS64_STUBS})
+target_include_directories(rs64 PRIVATE ${RS64_ROOT}/port/src)
+target_link_libraries(rs64 PRIVATE rs64_os m)
+set_target_properties(rs64 PROPERTIES ENABLE_EXPORTS ON)
+
 add_test(NAME native_object_count
     COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_PATCHED} -DOBJECT_LIST=${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     -P ${RS64_ROOT}/port/tests/check_object_count.cmake)
@@ -80,6 +100,13 @@ add_test(NAME undefined_symbols_current
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/undefined_symbols.py --check ${CMAKE_CURRENT_BINARY_DIR})
 add_test(NAME undefined_symbols_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_undefined_symbols.py)
+add_test(NAME gen_data_symbols_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_data_symbols.py)
+add_test(NAME gen_stubs_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_stubs.py)
+add_test(NAME rs64_help COMMAND rs64 --help)
+add_test(NAME rs64_rejects_bad_rom
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/run_bad_rom.py $<TARGET_FILE:rs64>)
 add_test(NAME port_patches_apply
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} check)
 add_test(NAME port_patches_tool

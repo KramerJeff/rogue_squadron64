@@ -83,6 +83,18 @@ class GameObjectsTest(unittest.TestCase):
                 us.game_objects(pathlib.Path(d))
 
 
+class PortSubtractTest(unittest.TestCase):
+    def test_port_and_rom_backed_symbols_are_done(self):
+        tsv = "strA\trom\t1\t0x10\t4\ngZ\tzero\t1\t0x0\t256\n"
+        self.assertEqual(us.rom_backed_names(tsv), {"strA"})
+        self.assertEqual(us.remaining({"osGetTime", "strA", "gZ", "guScale"}, {"osGetTime"}, {"strA"}),
+                         {"gZ", "guScale"})
+
+    def test_port_objects_optional(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(us.port_objects(pathlib.Path(d)), [])
+
+
 class TablesTest(unittest.TestCase):
     def test_real_tables(self):
         t = us.build_tables(us.REPO)

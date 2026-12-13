@@ -7,6 +7,7 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parents[2]
 OUTPUT = REPO / "docs" / "port" / "undefined_symbols.md"
 OBJECT_LIST = "rs64_game_objects.txt"
+PORT_OBJECT_LIST = "rs64_port_objects.txt"
 
 CLASSES = ["libultra", "hand_written_asm", "asm_rodata", "linker", "libc", "other"]
 LIBC = {"memcpy", "memset", "strlen", "strcpy", "sprintf", "bcopy", "bzero", "bcmp", "fabs", "fabsf"}
@@ -119,25 +120,55 @@ def game_objects(build_dir):
     return sorted(objects)
 
 
-def undefined_symbols(build_dir):
+def port_objects(build_dir):
+    listing = build_dir / PORT_OBJECT_LIST
+    if not listing.exists():
+        return []
+    return sorted(pathlib.Path(line) for line in read(listing).splitlines() if line.strip())
+
+
+def rom_backed_names(tsv):
+    names = set()
+    for line in tsv.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 5 and parts[1] == "rom":
+            names.add(parts[0])
+    return names
+
+
+def remaining(undefined, port_defined, rom_backed):
+    return undefined - port_defined - rom_backed
+
+
+def nm_split(objects):
+    defined = set()
+    undefined = set()
+    if not objects:
+        return defined, undefined
     out = subprocess.run(
-        [nm_tool(), "-P", *map(str, game_objects(build_dir))],
+        [nm_tool(), "-P", *map(str, objects)],
         check=True,
         capture_output=True,
         text=True,
     ).stdout
-    defined = set()
-    undefined = set()
     for line in out.splitlines():
         parts = line.split()
         if len(parts) < 2 or parts[0].endswith(":"):
             continue
         name, kind = parts[0], parts[1]
-        if kind == "U":
+        if kind in ("U", "w", "v"):
             undefined.add(name)
         else:
             defined.add(name)
-    return undefined - defined
+    return defined, undefined
+
+
+def undefined_symbols(build_dir):
+    defined, undefined = nm_split(game_objects(build_dir))
+    port_defined, _ = nm_split(port_objects(build_dir))
+    table = REPO / "port" / "src" / "data_symbols.tsv"
+    rom_backed = rom_backed_names(read(table)) if table.exists() else set()
+    return remaining(undefined - defined, port_defined, rom_backed)
 
 
 def group(symbols, tables):
