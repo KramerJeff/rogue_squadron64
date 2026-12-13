@@ -1860,9 +1860,7 @@ s32 probeNumberedAssetFilename(char *path, char *basePath, s32 variant) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/hud_and_pause_menu", fake_func_800C41AC);
 
 // Garbage words in the .rodata alignment padding after drawPauseMenu's last literal (1.3f).
-#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0xA3C20000\n"
         ".word 0x93C20000\n"
         ".section .text\n");
-#endif

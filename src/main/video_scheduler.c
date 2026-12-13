@@ -44,13 +44,8 @@ u32 gRspGfxTime;
 extern u8 gspF3DEXTextStart[];
 extern u8 gspF3DEXDataStart[];
 
-#ifdef TARGET_NATIVE
-s32 gGfxUcodeText;
-s32 gGfxUcodeData;
-#else
 s32 gGfxUcodeText = (s32)gspF3DEXTextStart;
 s32 gGfxUcodeData = (s32)gspF3DEXDataStart;
-#endif
 OSTask gspTask = { { 1, 0, 0, 0, 0, 0x1000, 0, 0x800, 0, 0x400 } };
 volatile s8 gRetraceWaitActive = 0;
 u8 viModeIndexLan1[4] = { 0x02, 0x10, 0x1E, 0x00 };
@@ -871,6 +866,4 @@ void dpInterruptHandlerThread(void) {
 INCLUDE_ASM("asm/nonmatchings/main/video_scheduler", fake_func_8001C3FC);
 
 /* Garbage word in the rodata alignment padding after the last literal. */
-#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n.word 0x22257322\n.section .text\n");
-#endif

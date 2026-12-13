@@ -334,7 +334,7 @@ void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *self, f32 *eye, f32 
 
 
 
-#include "fp_asm_helpers.h"
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *payload) {
     f32 eye[3];

@@ -1,0 +1,11 @@
+--- a/src/menu_overlay/menu_screens.c
++++ b/src/menu_overlay/menu_screens.c
+@@ -2727,7 +2727,7 @@ void drawRogueLogoModel(struct MenuRenderList *list, f32 fade, f32 animTime) {
+     }
+ }
+ 
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ static inline void linkSaveSlotLogo(struct MenuModelObject *obj, struct MenuRenderLink *link) {
+     obj->link.next = gSaveSlotLogoRenderList;

@@ -65,7 +65,7 @@ struct UnkRegisteredObject *gRadarObjectiveMarkers[32];
 s16 gRadarObjectiveMarkerCount;
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
-#include "fp_asm_helpers.h"
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct RadarFaceView {
     u32 flags;         /* 0x00 */

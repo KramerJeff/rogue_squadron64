@@ -188,7 +188,7 @@ void initWaterSprayParticles(void) {
     gNextCraftWakeTime = 0.0f;
 }
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct UnkSprayMat {
     Mat4x3 m;
@@ -1010,6 +1010,7 @@ struct UnkLimbObject {
 };
 
 
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline f32 len3Inline(f32 x, f32 y, f32 z) {
     return sqrtfAsm(x * x + y * y + z * z);

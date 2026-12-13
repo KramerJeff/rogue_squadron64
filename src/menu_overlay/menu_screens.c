@@ -2727,7 +2727,7 @@ void drawRogueLogoModel(struct MenuRenderList *list, f32 fade, f32 animTime) {
     }
 }
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline void linkSaveSlotLogo(struct MenuModelObject *obj, struct MenuRenderLink *link) {
     obj->link.next = gSaveSlotLogoRenderList;

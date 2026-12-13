@@ -314,7 +314,7 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_wingman", strWingmanAttachA
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_wingman", strWingmanAttachC_D);
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 extern f32 gMissionElapsedTime;
 

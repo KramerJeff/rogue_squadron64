@@ -1344,7 +1344,7 @@ struct WdVacuumCtx {
 };
 
 f32 fabsf(f32);
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void spawnWorldDevastatorVacuumDebris(struct WdVacuumCtx *wd) {
     struct WdVecFrame tex;

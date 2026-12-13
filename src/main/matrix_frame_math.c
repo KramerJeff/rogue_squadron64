@@ -96,7 +96,7 @@ void orthonormalizeFrame(Mat4x3 frame) {
     vec3Cross(frame[2], frame[1], side);
 }
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void orthonormalizeFrameAndSnapToZero(Mat4x3 frame) {
     Vec3f side;

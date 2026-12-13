@@ -33,7 +33,7 @@ u8 gSmokeColorRamp[16][4];
 #include "main/mesh_objects.h"
 #include "main/npc_cues_emitters.h"
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 typedef struct {
     f32 x, y, z;

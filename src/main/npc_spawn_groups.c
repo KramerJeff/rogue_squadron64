@@ -412,7 +412,7 @@ u16 spawnEmitterParticle(u8 *emitter, f32 *velOffset, void *listHead, f32 *baseP
     }
 }
 
-#include "fp_asm_helpers.h"
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 #define F(p, o) (*(f32 *)((u8 *)(p) + (o)))
 #define H(p, o) (*(u16 *)((u8 *)(p) + (o)))
 void updateEmitterParticles(u8 *emitter, f32 dt, f32 *drift, void *drawList, void *renderMsg) {

@@ -585,7 +585,8 @@ struct TurretTypeMsg {
 
 extern u8 gTurretFireEnabled[];
 
-#include "fp_asm_helpers.h"
+/* The worker brief's abs.s helper: the target's abs.s results are not rescheduled. */
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 /* Rotates the forward row by the aim angles for the line-of-sight test, then restores it. A statement
    expression: its locals are freed afterwards (the dying burst reuses their stack slots) while their

@@ -60,6 +60,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Declaration wave: low class](#declaration-wave-low-class-2026-12-06) (2026-12-06)
 - [File renames](#file-renames-2026-12-06) (2026-12-06)
 - [Thor port milestone 1: native compile](#thor-port-milestone-1-native-compile-2026-12-13) (2026-12-13)
+- [Thor port: patches instead of shared edits](#thor-port-patches-instead-of-shared-edits-2026-12-13) (2026-12-13)
 
 ## Port pass from the build-check fork (2026-11-28)
 
@@ -1683,3 +1684,12 @@ Milestone 0, the display probe, has not run: this machine has no Android SDK. It
   with `--clean-first` after adding one.
 - clang flags two places in `npc_actor_helpers.c` (lines 504 and 1229) that compare a `u32` with a pointer, a
   real hazard on a 64-bit host for milestone 2.
+
+## Thor port: patches instead of shared edits (2026-12-13)
+
+Owner decision: port work never edits the decomp's `src/` or `include/`, so the native port cannot disturb the
+matching code. The native build copies both trees into `build/native/patched/` and applies `port/patches/`, one
+patch per changed file, with `tools/port/patches.py` (`apply`, `check`, `save`, `import`). The milestone 1 shared
+changes moved into 53 patches; `include/fp_asm_helpers.h` became the native-only `port/include/fp_asm_helpers.h`.
+`src/` and `include/` match `master` again; the ROM hash and `check_all.sh` are unchanged. CTest
+`port_patches_apply` fails when a decomp change stops a patch from applying.

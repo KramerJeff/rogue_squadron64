@@ -1092,7 +1092,7 @@ void updateTrainCarTurretMatrices(struct AttachActor *actor, f32 dt UNUSED) {
 
 extern u8 D_main_bss_80138058[];
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 s32 tickTrainCarFall(struct AttachActor *frame, f32 dt) {
     AttVec3 target = { { 0.0f, 1.0f, 0.0f } };

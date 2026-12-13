@@ -27,7 +27,7 @@
 #include "level_objectives.h"
 #include "npc_common.h"
 
-#include "fp_asm_helpers.h"
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void allocateNpcMeshVertexBuffer(u8 *state, u8 *meshInst)
 {
@@ -334,6 +334,7 @@ u32 D_main_800A0D8C = 0x00001021;
 void *gShieldPalette;
 
 struct MeshInstance *instantiateHobObjectByName(char *);
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline HaSlot *findFreeRipple(HaMeshState *ms) {
     s32 i;

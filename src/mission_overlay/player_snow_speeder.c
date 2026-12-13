@@ -432,7 +432,7 @@ void startPlayerRumblePattern(struct inner_player_struct *, s32);
 s32 countTowCableLaps(f32 *, u8 *, f32 *, f32, u8 *);
 s32 getTowCableAttachId(void);
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void playerSnowSpeederUpdateWeapons(void *argv, f32 dt) {
     struct SnowSpeederState *st = argv;

@@ -1,0 +1,24 @@
+--- a/src/main/craft_npc_spawning.c
++++ b/src/main/craft_npc_spawning.c
+@@ -714,8 +714,7 @@ u8 attachDebrisModelVariant(struct NpcContext *self, struct DebrisState *state)
+     linkNpcIntoChain(gNpcCategoryHeads[10], self);
+     return 1;
+ }
+-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ extern s32 gMissionDifficulty;
+ extern u32 gMissionMode;
+@@ -1017,9 +1016,11 @@ s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, void *payload)
+ }
+ 
+ /* Garbage words in the alignment padding after the last literal. */
++#ifndef TARGET_NATIVE
+ __asm__(".section .rodata\n"
+         ".word 0x3C01003F\n"
+         ".word 0x01415824\n"
+         ".section .text\n");
++#endif
+ 
+ INCLUDE_ASM("asm/nonmatchings/main/craft_npc_spawning", fake_func_8006D8FC);

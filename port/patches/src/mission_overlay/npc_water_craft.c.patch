@@ -1,0 +1,11 @@
+--- a/src/mission_overlay/npc_water_craft.c
++++ b/src/mission_overlay/npc_water_craft.c
+@@ -617,7 +617,7 @@ typedef struct {
+ 
+ extern CraftColor gWaterCraftExplosionColor;
+ 
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
+     CraftVec3 debrisPos;

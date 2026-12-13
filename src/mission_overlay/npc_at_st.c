@@ -344,7 +344,11 @@ s32 tickAtStCannonFireEffect(struct AtStOwner *owner, s32 barrel) {
 }
 
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) {
+    f32 r;
+    __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x));
+    return r;
+}
 
 #define AV(v) ((f32 *)&(v))
 
@@ -1733,8 +1737,6 @@ void updatePlayerAtStCameraFollow(s32 unused UNUSED, f32 dt) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/npc_at_st", fake_func_800D2C98);
 
 // Garbage word in the .rodata alignment padding after updatePlayerAtStCameraFollow's 1.0f.
-#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0x8FBE0008\n"
         ".section .text\n");
-#endif

@@ -827,7 +827,7 @@ s32 runHangarSelectionFrame(u8 level) {
 
 void setByteAcrossEntryList(struct UnkByteList *, u8);
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void updateHangarShadows(void) {
     struct HangarVec3 pos;

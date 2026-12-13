@@ -132,7 +132,8 @@ void updateCloudLayers(void *, void *, struct SkyState *, f32 *, f32 *);
 struct SkyDrawCtx;
 void addSkyHorizonScreenRects(struct SkyDrawCtx *, struct SkyState *, f32 *);
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct CloudFace {
     u32 flags;                /* 0x00 */

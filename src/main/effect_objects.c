@@ -132,7 +132,7 @@ f32 sinf(f32);
 f32 cosf(f32);
 extern u8 D_main_bss_80138058[];
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct {
     u8 pad00[0x24];

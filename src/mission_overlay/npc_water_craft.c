@@ -617,7 +617,7 @@ typedef struct {
 
 extern CraftColor gWaterCraftExplosionColor;
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
     CraftVec3 debrisPos;

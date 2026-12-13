@@ -254,7 +254,7 @@ typedef struct {
 extern u8 gCinematicActive;
 void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 /* Matching artifact: these pass-through inlines make each call rebuild the matrix address instead of
    keeping it in a saved register. */

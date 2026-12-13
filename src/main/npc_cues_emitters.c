@@ -207,7 +207,7 @@ void steerHomingCueToTarget(struct CueTracker *cue, f32 dt) {
     }
 }
 
-#include "fp_asm_helpers.h"
+static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct SprayHit {
     u8 pad00[0x18];

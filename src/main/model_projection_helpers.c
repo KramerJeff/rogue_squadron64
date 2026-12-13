@@ -7,7 +7,7 @@
 #include "main/model_projection_helpers.h"
 #include "main/192E0.h"
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 typedef struct SplineVec3 {
     f32 x;

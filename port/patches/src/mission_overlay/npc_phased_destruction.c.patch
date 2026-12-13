@@ -1,0 +1,11 @@
+--- a/src/mission_overlay/npc_phased_destruction.c
++++ b/src/mission_overlay/npc_phased_destruction.c
+@@ -68,7 +68,7 @@ struct PhasedCraft {
+ };
+ 
+ 
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ void spawnPhasedCraftDeathEffects(struct PhasedCraft *obj) {
+     struct PhasedVec points[4];

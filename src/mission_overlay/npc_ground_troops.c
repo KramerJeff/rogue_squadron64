@@ -182,7 +182,7 @@ struct GtAnimPair {
 extern u8 D_main_bss_80138058[];
 
 
-#include "fp_asm_helpers.h"
+static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 s32 tickGroundTroopFireEffect(void *owner);
 void initGroundTroopObject(void *owner);

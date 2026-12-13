@@ -1,0 +1,11 @@
+--- a/src/main/resource_tracking.c
++++ b/src/main/resource_tracking.c
+@@ -334,7 +334,7 @@ void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *self, f32 *eye, f32
+ 
+ 
+ 
+-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *payload) {
+     f32 eye[3];
