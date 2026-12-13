@@ -132,5 +132,90 @@ class DecodeTest(unittest.TestCase):
             self.assertEqual(ci.read_png(path), (3, 2, rgba))
 
 
+def entry(offs, pal, name, w, h, ft, trans=b"\0\0\0\0", levels=1, lod=0):
+    offs = list(offs) + [0] * (8 - len(offs))
+    return struct.pack(">8IIIHHBBH4s", *offs, pal, name, w, h, levels, lod, ft, trans)
+
+
+def make_hmt():
+    base = 12 + 2 * 0x34
+    name_a, name_b = base, base + 8
+    pix_a = base + 16
+    pal_a = pix_a + 1
+    pix_b = pal_a + 256 * 3
+    pal = bytearray(256 * 3)
+    pal[5 * 3:5 * 3 + 3] = bytes([9, 8, 7])
+    body = b"tex_a\0\0\0" + b"tex_b\0\0\0" + b"\x05" + bytes(pal) + b"\xf0"
+    head = struct.pack(">HHI", 2, 0, 8) + struct.pack(">HH", 2, 0)
+    head += entry([pix_a], pal_a, name_a, 1, 1, 1) + entry([pix_b], 0, name_b, 2, 1, 4)
+    return head + body
+
+
+def chain_image(name, pixel_off=None):
+    pix = 0x34
+    nm = pix + 3
+    e = entry([pix if pixel_off is None else pixel_off], 0, nm, 1, 1, 3)
+    body = e + b"\x01\x02\x03" + name + b"\0"
+    return struct.pack(">I", len(body)) + body
+
+
+def write(root, rel, data):
+    p = os.path.join(root, *rel.split("/"))
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    pathlib.Path(p).write_bytes(data)
+
+
+class ContainerTest(unittest.TestCase):
+    def test_parse_hmt(self):
+        imgs = ci.parse_hmt(make_hmt())
+        self.assertEqual([(i["name"], i["width"], i["ft"]) for i in imgs], [("tex_a", 1, 1), ("tex_b", 2, 4)])
+        self.assertEqual(ci.decode_image(make_hmt(), imgs[0]), bytes([9, 8, 7, 255]))
+
+    def test_parse_hmt_truncated_raises(self):
+        with self.assertRaises(ci.ImageError):
+            ci.parse_hmt(make_hmt()[:40])
+
+    def test_parse_full_chain_offsets_are_after_size_word(self):
+        data = chain_image(b"x") + chain_image(b"x")
+        imgs = ci.parse_full_chain(data)
+        self.assertEqual([i["name"] for i in imgs], ["x", "x"])
+        self.assertEqual(ci.decode_image(data, imgs[1]), bytes([1, 2, 3, 255]))
+
+    def test_parse_full_chain_rejects_other_data(self):
+        self.assertIsNone(ci.parse_full_chain(bytes(range(200))))
+        self.assertIsNone(ci.parse_full_chain(chain_image(b"x") + b"\0"))
+
+    def test_safe_name(self):
+        self.assertEqual(ci.safe_name(b"a/b\xff\0junk"), "a_b_")
+        self.assertEqual(ci.safe_name(b"\0"), "unnamed")
+
+    def test_convert_tree(self):
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
+            write(src, "data/a_HMT", make_hmt())
+            write(src, "data/chain", chain_image(b"x") + chain_image(b"x"))
+            write(src, "data/bad", chain_image(b"ok") + chain_image(b"no", pixel_off=0x400))
+            write(src, "data/pic", b"\xff\xd8\xff\xe0\x00\x10JFIF\0rest")
+            write(src, "data/other", b"not an image")
+            r = ci.convert_tree(src, dst)
+            self.assertEqual((r["hmt_textures"], r["full_images"], r["jfif"]), (2, 3, 1))
+            for rel in ["data/a_HMT/00_tex_a.png", "data/a_HMT/01_tex_b.png", "data/chain/00_x.png",
+                        "data/chain/01_x.png", "data/bad/00_ok.png", "data/pic.jpg", "report.txt"]:
+                self.assertTrue(os.path.isfile(os.path.join(dst, *rel.split("/"))), rel)
+            self.assertFalse(os.path.exists(os.path.join(dst, "data", "bad", "01_no.png")))
+            self.assertTrue(any(s.startswith("data/bad") for s in r["skipped"]))
+            self.assertEqual(ci.read_png(os.path.join(dst, "data", "a_HMT", "01_tex_b.png"))[2],
+                             bytes([255, 255, 255, 255, 0, 0, 0, 255]))
+
+    @unittest.skipUnless((REPO / "assets" / "blob" / "files").is_dir(), "assets/blob not extracted")
+    def test_real_tree(self):
+        with tempfile.TemporaryDirectory() as dst:
+            r = ci.convert_tree(str(REPO / "assets" / "blob" / "files"), dst)
+            self.assertEqual(r["hmt_textures"], 1777)
+            self.assertEqual(r["full_images"], 127)
+            self.assertEqual(r["layers"], 7)
+            self.assertEqual(r["jfif"], 61)
+            self.assertTrue(any("koelsch_HMT" in s for s in r["skipped"]))
+
+
 if __name__ == "__main__":
     unittest.main()

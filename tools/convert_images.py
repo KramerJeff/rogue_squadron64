@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import struct
 import sys
 import zlib
@@ -175,7 +176,120 @@ def read_png(path):
     return width, height, rgba
 
 
+ENTRY = struct.Struct(">8IIIHHBBH4s")
+SAFE = set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-")
+JFIF_MAGIC = b"\xff\xd8\xff\xe0"
+MAX_SIDE = 1024
+
+
+def safe_name(raw):
+    raw = raw.split(b"\0", 1)[0]
+    name = "".join(chr(c) if c in SAFE else "_" for c in raw)
+    return name or "unnamed"
+
+
+def read_name(data, off):
+    if off <= 0 or off >= len(data):
+        return "unnamed"
+    return safe_name(data[off:off + 32])
+
+
+def parse_entry(data, pos, base):
+    fields = ENTRY.unpack(take(data, pos, ENTRY.size, "texture entry"))
+    offs, pal, name, w, h, levels, lod, ft, trans = list(fields[:8]), *fields[8:]
+    return {"name": read_name(data, base + name if base or name else 0), "width": w, "height": h, "ft": ft,
+            "levels": levels, "lod": lod, "trans": trans, "pixels": [base + o for o in offs],
+            "palette": base + pal if pal else 0}
+
+
+def parse_hmt(data):
+    _materials, _pad, toff = struct.unpack(">HHI", take(data, 0, 8, "HMT header"))
+    count = struct.unpack(">H", take(data, toff, 2, "texture count"))[0]
+    take(data, toff + 4, count * ENTRY.size, "texture table")
+    return [parse_entry(data, toff + 4 + i * ENTRY.size, 0) for i in range(count)]
+
+
+def parse_full_chain(data):
+    pos = 0
+    imgs = []
+    while pos < len(data):
+        if pos + 4 + ENTRY.size > len(data):
+            return None
+        size = struct.unpack(">I", data[pos:pos + 4])[0]
+        img = parse_entry(data, pos + 4, pos + 4)
+        if size < ENTRY.size or not (0 < img["width"] <= MAX_SIDE and 0 < img["height"] <= MAX_SIDE):
+            return None
+        if img["ft"] & 0xF > 5:
+            return None
+        imgs.append(img)
+        pos += 4 + size
+    return imgs if pos == len(data) and imgs else None
+
+
+def write_bytes(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+def convert_images(data, imgs, rel, dst, counts, key):
+    outdir = os.path.join(dst, *rel.split("/"))
+    for i, img in enumerate(imgs):
+        stem = os.path.join(outdir, f"{i:02d}_{img['name']}")
+        try:
+            rgba = decode_image(data, img)
+            layer = decode_image(data, img, layer=True) if img["ft"] & (LAYER_I4 | LAYER_I8) else None
+        except ImageError as e:
+            counts["skipped"].append(f"{rel} #{i}: {e}")
+            continue
+        os.makedirs(outdir, exist_ok=True)
+        write_png(stem + ".png", img["width"], img["height"], rgba)
+        counts[key] += 1
+        if layer is not None:
+            write_png(stem + "_layer.png", img["width"] >> img["lod"], img["height"] >> img["lod"], layer)
+            counts["layers"] += 1
+
+
+def convert_tree(src, dst):
+    counts = {"hmt_textures": 0, "full_images": 0, "layers": 0, "jfif": 0, "skipped": []}
+    for dirpath, dirnames, filenames in os.walk(src):
+        dirnames.sort()
+        for fn in sorted(filenames):
+            path = os.path.join(dirpath, fn)
+            rel = os.path.relpath(path, src).replace(os.sep, "/")
+            with open(path, "rb") as f:
+                data = f.read()
+            if fn.endswith("_HMT"):
+                try:
+                    imgs = parse_hmt(data)
+                except ImageError as e:
+                    counts["skipped"].append(f"{rel}: not a readable HMT ({e})")
+                    continue
+                convert_images(data, imgs, rel, dst, counts, "hmt_textures")
+            elif data.startswith(JFIF_MAGIC):
+                write_bytes(os.path.join(dst, *rel.split("/")) + ".jpg", data)
+                counts["jfif"] += 1
+            else:
+                imgs = parse_full_chain(data)
+                if imgs:
+                    convert_images(data, imgs, rel, dst, counts, "full_images")
+    os.makedirs(dst, exist_ok=True)
+    lines = [f"{k}: {counts[k]}" for k in ("hmt_textures", "full_images", "layers", "jfif")]
+    lines += ["skipped:"] + ["  " + s for s in counts["skipped"]]
+    with open(os.path.join(dst, "report.txt"), "w", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    return counts
+
+
 def main(argv):
+    src = argv[1] if len(argv) > 1 else "assets/blob/files"
+    dst = argv[2] if len(argv) > 2 else "assets/png"
+    if not os.path.isdir(src):
+        print(f"convert_images: {src} not found; run make first to unpack the blob", file=sys.stderr)
+        return 1
+    counts = convert_tree(src, dst)
+    print(f"{counts['hmt_textures']} HMT textures, {counts['full_images']} images, {counts['layers']} layers, "
+          f"{counts['jfif']} JPEGs, {len(counts['skipped'])} skipped; see {dst}/report.txt")
     return 0
 
 
