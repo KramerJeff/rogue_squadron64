@@ -1,0 +1,8 @@
+file(GLOB_RECURSE RS64_SOURCES ${RS64_ROOT}/src/*.c)
+file(GLOB_RECURSE RS64_OBJECTS ${OBJECT_DIR}/*.o)
+list(LENGTH RS64_SOURCES source_count)
+list(LENGTH RS64_OBJECTS object_count)
+if(NOT source_count EQUAL object_count)
+    message(FATAL_ERROR "native objects ${object_count} of ${source_count} game C files")
+endif()
+message(STATUS "native objects ${object_count} of ${source_count}")

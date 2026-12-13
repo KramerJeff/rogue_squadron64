@@ -44,8 +44,13 @@ u32 gRspGfxTime;
 extern u8 gspF3DEXTextStart[];
 extern u8 gspF3DEXDataStart[];
 
+#ifdef TARGET_NATIVE
+s32 gGfxUcodeText;
+s32 gGfxUcodeData;
+#else
 s32 gGfxUcodeText = (s32)gspF3DEXTextStart;
 s32 gGfxUcodeData = (s32)gspF3DEXDataStart;
+#endif
 OSTask gspTask = { { 1, 0, 0, 0, 0, 0x1000, 0, 0x800, 0, 0x400 } };
 volatile s8 gRetraceWaitActive = 0;
 u8 viModeIndexLan1[4] = { 0x02, 0x10, 0x1E, 0x00 };

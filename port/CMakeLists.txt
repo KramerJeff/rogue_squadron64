@@ -29,3 +29,12 @@ set(RS64_NATIVE_INCLUDES
 
 enable_testing()
 add_subdirectory(tests)
+
+file(GLOB_RECURSE RS64_GAME_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/src/*.c)
+add_library(rs64_game OBJECT ${RS64_GAME_SOURCES})
+target_compile_options(rs64_game PRIVATE ${RS64_NATIVE_FLAGS})
+target_include_directories(rs64_game PRIVATE ${RS64_NATIVE_INCLUDES})
+
+add_test(NAME native_object_count
+    COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_ROOT} -DOBJECT_DIR=${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/rs64_game.dir
+    -P ${RS64_ROOT}/port/tests/check_object_count.cmake)
