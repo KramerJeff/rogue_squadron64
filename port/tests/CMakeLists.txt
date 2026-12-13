@@ -3,6 +3,7 @@ function(rs64_add_test name)
     target_compile_options(${name} PRIVATE ${RS64_NATIVE_FLAGS})
     target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES})
     target_link_libraries(${name} PRIVATE m)
+    add_dependencies(${name} rs64_patched)
     add_test(NAME ${name} COMMAND ${name})
 endfunction()
 

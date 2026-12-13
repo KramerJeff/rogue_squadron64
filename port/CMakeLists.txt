@@ -21,17 +21,44 @@ set(RS64_NATIVE_FLAGS
     -Wno-int-to-pointer-cast
 )
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+set(RS64_PATCHED ${CMAKE_BINARY_DIR}/patched)
+set(RS64_PATCH_TOOL ${RS64_ROOT}/tools/port/patches.py)
+
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} apply ${RS64_PATCHED}
+    RESULT_VARIABLE rs64_patch_result)
+if(NOT rs64_patch_result EQUAL 0)
+    message(FATAL_ERROR "port patches do not apply")
+endif()
+
+file(GLOB_RECURSE RS64_REPO_GAME_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/src/*.c)
+file(GLOB_RECURSE RS64_PATCH_FILES CONFIGURE_DEPENDS ${RS64_ROOT}/port/patches/*.patch)
+set(RS64_GAME_SOURCES "")
+foreach(source IN LISTS RS64_REPO_GAME_SOURCES)
+    file(RELATIVE_PATH rel ${RS64_ROOT} ${source})
+    list(APPEND RS64_GAME_SOURCES ${RS64_PATCHED}/${rel})
+endforeach()
+set_source_files_properties(${RS64_GAME_SOURCES} PROPERTIES GENERATED TRUE)
+
+add_custom_target(rs64_patched ALL
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} apply ${RS64_PATCHED}
+    BYPRODUCTS ${RS64_GAME_SOURCES}
+    COMMENT "Applying port patches"
+    VERBATIM)
+
 set(RS64_NATIVE_INCLUDES
     ${RS64_ROOT}/port/include
-    ${RS64_ROOT}/include
+    ${RS64_PATCHED}/include
     ${RS64_ROOT}/ultralib/include
 )
 
 enable_testing()
 add_subdirectory(tests)
 
-file(GLOB_RECURSE RS64_GAME_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/src/*.c)
 add_library(rs64_game OBJECT ${RS64_GAME_SOURCES})
+add_dependencies(rs64_game rs64_patched)
 target_compile_options(rs64_game PRIVATE ${RS64_NATIVE_FLAGS})
 target_include_directories(rs64_game PRIVATE ${RS64_NATIVE_INCLUDES})
 
@@ -39,11 +66,14 @@ file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
 add_test(NAME native_object_count
-    COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_ROOT} -DOBJECT_LIST=${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
+    COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_PATCHED} -DOBJECT_LIST=${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     -P ${RS64_ROOT}/port/tests/check_object_count.cmake)
 
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME undefined_symbols_current
-    COMMAND ${Python3_EXECUTABLE} ${RS64_ROOT}/tools/port/undefined_symbols.py --check ${CMAKE_CURRENT_BINARY_DIR})
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/undefined_symbols.py --check ${CMAKE_CURRENT_BINARY_DIR})
 add_test(NAME undefined_symbols_tool
-    COMMAND ${Python3_EXECUTABLE} ${RS64_ROOT}/tools/port/test_undefined_symbols.py)
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_undefined_symbols.py)
+add_test(NAME port_patches_apply
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} check)
+add_test(NAME port_patches_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_patches.py)
