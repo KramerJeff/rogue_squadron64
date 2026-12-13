@@ -54,6 +54,13 @@ set(RS64_NATIVE_INCLUDES
     ${RS64_ROOT}/ultralib/include
 )
 
+find_package(Threads REQUIRED)
+file(GLOB RS64_OS_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/os/*.c)
+add_library(rs64_os STATIC ${RS64_OS_SOURCES})
+target_compile_options(rs64_os PRIVATE ${RS64_NATIVE_FLAGS} -Wall -Wno-unused-parameter)
+target_include_directories(rs64_os PRIVATE ${RS64_NATIVE_INCLUDES})
+target_link_libraries(rs64_os PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+
 enable_testing()
 add_subdirectory(tests)
 
