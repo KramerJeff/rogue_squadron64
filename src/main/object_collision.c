@@ -15,7 +15,7 @@
 #include "main/random_effect_npcs.h"
 #include "main/object_collision.h"
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 /* One collision shape of a HOB object (the list at object_entry->header_end_offset, ended by node 0xFF). */
 struct ObjCollShape {

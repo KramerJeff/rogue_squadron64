@@ -50,7 +50,7 @@ extern u16 gGridNormalBlockStackCount;
 
 float sqrtf(float);
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 s32 reclaimGridNormalBlocks(void) {
     GridCell *cell;
@@ -1152,7 +1152,9 @@ void updateEdgeCellColors(GridCell *cell) {
 INCLUDE_ASM("asm/nonmatchings/main/grid_cell_mesh", fake_func_8004CCF8);
 
 // The two words after this file's last float literal: garbage the original linker left in the alignment padding.
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0x2E020010\n"
         ".word 0x1440FFFA\n"
         ".section .text\n");
+#endif

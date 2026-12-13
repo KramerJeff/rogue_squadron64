@@ -243,7 +243,7 @@ extern union ControllerSettings gControllerBindings[4];
 extern f32 gStickNormalized[4][2];
 
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 s32 cockpitModelNpcHandler(struct NpcContext *self, u16 action, void *data) {
     struct CockpitNpc *npc = (struct CockpitNpc *)self->ctx;

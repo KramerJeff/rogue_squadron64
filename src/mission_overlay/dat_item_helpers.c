@@ -12,7 +12,7 @@
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/speech_playback.h"
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 f32 calculateDatItemDistanceToPlayer(const char *name) {
     f32 d[3];

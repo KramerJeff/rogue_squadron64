@@ -41,7 +41,7 @@
 #include "main/mesh_objects.h"
 #include "main/model_animation.h"
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 struct AtPtVec3 {
     f32 x, y, z;
@@ -876,7 +876,9 @@ void resetAtPtHitSpeechCooldown(void) {
 }
 
 /* Garbage words in the alignment padding after the last literal. */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0xE4400000\n"
         ".word 0x8FC20020\n"
         ".section .text\n");
+#endif

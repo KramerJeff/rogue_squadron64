@@ -622,7 +622,7 @@ struct MeDrawMsg {
 #define ME_CAMERA ((struct MeCamera *)gSceneViewSlots[0].camera)
 
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 /* The npc the trail follows. A macro, not an inline: `ME_TARGET(d) != player` must fold into a compare in each arm. */
 #define ME_TARGET(d) ((d)->key != 0xFFFF ? getNextNpcIndexInChain((d)->key) : (d)->npc)
@@ -1612,8 +1612,10 @@ void advanceMeshGlowBlink(struct GlowNode *node, void *mesh, f32 dt) {
 INCLUDE_ASM("asm/nonmatchings/main/debris_npcs", fake_func_80072CE8);
 
 /* Trailing .rodata words that followed D_main_8003CEE0 (1.0f, now a C literal in spawnOrientedNpc). */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         "    .word 0x152A00C3\n"
         "    .word 0x00000000\n"
         "    .word 0x03688024\n"
         ".section .text");
+#endif

@@ -364,8 +364,10 @@ void resetMusicZones(void) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/music_zones", fake_func_800ECE04);
 
 /* garbage words in the rodata alignment padding after the last literal */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0x1043000B\n"
         ".word 0x00000000\n"
         ".word 0x0802A3CF\n"
         ".section .text\n");
+#endif

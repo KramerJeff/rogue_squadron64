@@ -164,7 +164,7 @@ void initControllerBindings(void) {
 // or that string interning order is sensitive to things like function names
 const char demo_format[] = "demo/%s_DEM";
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 // https://decomp.me/scratch/6pt2m
 void updateControllerInputs(f32 dt) {

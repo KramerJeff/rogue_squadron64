@@ -2726,8 +2726,7 @@ struct OrientedFace {
 };
 f32 sinf(f32);
 
-// sqrt.s without the NaN check, not volatile, so the compiler may schedule other instructions across it (approved 2026-12-04).
-static inline f32 sqrtfAsmMovable(f32 x) { f32 r; __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 // Closes the current vertex load and opens a new one when the vertex buffer is full.
 static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {

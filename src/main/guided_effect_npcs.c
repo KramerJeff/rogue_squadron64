@@ -33,8 +33,7 @@
 #include "main/npc_spawn_groups.h"
 
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 typedef AimConeVec3 GuidedVec3;
 
@@ -797,6 +796,8 @@ void initGuidedSoundFreeList(void) {
 }
 
 /* garbage words in the alignment padding after the last literal */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0x8E420030, 0x8E630010\n"
         ".section .text\n");
+#endif

@@ -24,9 +24,7 @@ f32 gCachedFovCotangent = 0.0f;
 Vec3f gUnitDiagonalVec3 = { 0.57735026f, 0.57735026f, 0.57735026f };
 u32 D_main_80037858[2] = { 0xCB460483, 0x4A062814 };
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-// The same sqrt.s, not volatile, so the compiler may schedule other instructions across it (approved 2026-12-04).
-static inline f32 sqrtfAsmMovable(f32 x) { f32 r; __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 f32 asinfApprox(f32 y) {
     f32 s2;
@@ -751,4 +749,6 @@ f32 floatModulo(f32 value, f32 divisor) {
 }
 
 /* garbage words in the rodata alignment padding after the last literal */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n.word 0x3A20496C\n.word 0x6C656761\n.section .text");
+#endif

@@ -32,7 +32,7 @@
 #include "mission_overlay/scripted_actor_effects.h"
 
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 struct NpcDebrisVec3 {
     f32 v[3];
@@ -479,9 +479,11 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *payload) {
 }
 
 /* Garbage words in the alignment padding after the last literal. */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         ".word 0x00000000\n"
         ".word 0x2404004B\n"
         ".word 0x0C01E9C9\n"
         ".section .text\n");
+#endif
 

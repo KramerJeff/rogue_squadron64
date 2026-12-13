@@ -234,7 +234,7 @@ struct UnkPlayerMtx {
 extern Vec3f gLevelCenter;
 void normalizeVec3IfNonZero(Vec3f);
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 void steerCraftBackInsideFlightBounds(struct inner_player_struct *craft, f32 dt) {
     Vec3f a;

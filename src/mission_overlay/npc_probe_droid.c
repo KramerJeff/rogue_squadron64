@@ -79,7 +79,7 @@ typedef struct {
     ProbeVec3 unused;
 } ProbeFrame;
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 s32 fireProbeDroidShot(void *self);
 

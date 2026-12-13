@@ -866,4 +866,6 @@ void dpInterruptHandlerThread(void) {
 INCLUDE_ASM("asm/nonmatchings/main/video_scheduler", fake_func_8001C3FC);
 
 /* Garbage word in the rodata alignment padding after the last literal. */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n.word 0x22257322\n.section .text\n");
+#endif

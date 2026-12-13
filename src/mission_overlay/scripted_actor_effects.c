@@ -42,7 +42,7 @@ struct UnkModelAnimation gModelAnimationCache[16];
 #include "main/craft_npc_spawning.h"
 #include "main/matrix_frame_math.h"
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 struct UnkType1Vec3 {
     s32 v[3];
@@ -2974,7 +2974,9 @@ s32 addTimerHandle(void (*handle)(), f32 timerValue) {
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/scripted_actor_effects", fake_func_800FA248);
 
 /* Trailing .rodata padding words that followed D_mission_overlay_800A8F64 (0.5f, now a C literal). */
+#ifndef TARGET_NATIVE
 __asm__(".section .rodata\n"
         "    .word 0xAFBF002C\n"
         "    .word 0xAFBE0028\n"
         ".section .text");
+#endif

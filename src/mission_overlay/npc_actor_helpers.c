@@ -450,7 +450,7 @@ u8 evaluateTargetTrackingVisibility(struct ActorObject *actor, f32 range, f32 co
 
 f32 fabsf(f32);
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "fp_asm_helpers.h"
 
 void tickGunFireCycle(struct ActorObject *owner, struct ActorGun *sub, f32 dt, f32 unused UNUSED) {
     if (sub->fireCallback == NULL) {
@@ -685,12 +685,6 @@ s32 gatherAndSortNearbyNpcViewPoints(f32 *ray, u16 chain, struct UnkViewPointSet
     return set->count;
 }
 
-static inline f32 sqrtfAsm(f32 x) {
-    f32 r;
-
-    __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 s32 acquireNpcTargetsInAimCone(struct UnkAimCone *c) {
     struct findActiveNpcInSlotChain_arg1 iter;
