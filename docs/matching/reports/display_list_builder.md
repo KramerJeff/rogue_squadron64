@@ -1037,7 +1037,8 @@ both headers include it. `OBJECT MATCH` (all 77 C functions still match).
 - `struct FaceVtxLoad` is now `{ cmd; buf; count; }` defined as `gVtxLoadCmd`: an 8-byte `{buf, count}` cannot sit
   at 0x8011A44C (objects over 4 bytes are 8-aligned). `cmd` becomes a struct field, so the store through it may
   alias it (in_struct). `closeFaceVtxLoad` and `flushOrientedFaceVerts` therefore read `cmd` into a local first,
-  which gives the target's single load.
+  which gives the target's single load. The `{cmd, buf, count}` layout is inferred from the access pattern and
+  the alignment limit, not known from the original source.
 - Field views became field accesses: `gMeshReleaseQueue[i].b/.c/.d/.e`, `gVtxCacheSlots[i].stamp`,
   `gOrderedDrawDl[i].dl/.mtx/.node`, `gDepthDrawEntries[n].dl/.mtx/.node/.depthOnly`,
   `gPassOrderedDrawStart[k].orderedStart .. earlyEnd`, `gTextDlRefs[k].dl`, `gVideoFlags[1..8]`,

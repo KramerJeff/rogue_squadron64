@@ -342,9 +342,9 @@ of `provisional.ld`; the first occurrence places the section and the later line 
 **Unreferenced strings converted by link order** (Task 9). Check the alignment of the next file's first constant:
 `strCableCam` (12 bytes, then 4 zero bytes) sits before effect_objects's first rodata, a `double`, so it is
 effect_objects's own literal (`gCableCamItemName = "__cable_cam"`), and the double's 8-alignment makes the gap.
-The credits text follows medals_and_rank's junk pad word `0x8FC200C0`, so it was emitted after that file's other
-rodata: `gCreditsTextPtr` and its pad are defined at the end of the file, below `datajunk`, with the 3 junk words
-after the string as `rodata_padding_medals_and_rank`. Before the flip, `check_func.py` reports a rodata size and a
+The credits text follows medals_and_rank's junk pad word `0x8FC200C0`. The compiler emits a string after the file's
+other rodata, so the text has to come last in the C file: `gCreditsTextPtr` and its pad are defined at the end,
+below `datajunk`, with the 3 junk words after the string as `rodata_padding_medals_and_rank`. Before the flip, `check_func.py` reports a rodata size and a
 `.data` relocation difference; compare the candidate's `.rodata` with the reference plus the orphan's bytes by hand.
 
 ## Orchestrator fixes after a wave

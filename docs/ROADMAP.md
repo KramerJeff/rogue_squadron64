@@ -53,7 +53,9 @@ In rough order of value.
      game data, rodata and bss in `main`, the three overlays and `zlib` is defined in C and linked from the C
      objects. Left in splat's assembly on purpose: libultra's (built from `ultralib`), the data of the hand-written
      blocks (`8F970`'s bss, `main/A2360`, `A2380`, `A2390`) and `main/381C0`, an unreferenced 0x60-byte table whose
-     owner the link order cannot decide (`matching/HANDOFF.md`, "Orphans left in assembly").
+     owner the link order cannot decide (`matching/HANDOFF.md`, "Orphans left in assembly"). A small tidy-up followed
+     (a stricter `data_queue.py --check`, shared declarations, duplicate includes); its leftovers are in
+     `code_audit/ISSUES.md`, "Left from the data and bss wave".
    - ~~libultra~~: done 2026-12-07. The build compiles libultra 2.0I (`libultra_rom`, IDO 5.3) from `ultralib`
      sources, all 121 files (`HISTORY.md`, "libultra from source").
    - ~~The hand-written assembly blocks in `main`~~: documented 2026-12-12 in

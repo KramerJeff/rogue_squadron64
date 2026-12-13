@@ -58,7 +58,7 @@ File: 25 functions in C, only `fake_func_80099C4C` left as asm. OBJECT MATCH.
 
 ## Data and bss
 
-Defined (801499F0 0x9030-0x9A30), in target order: `streamInfo[32]`, `tmp_em`, `startGroup[32]`, `startGroupNum`, `startListNum[32]`, `startListNumnum`, `runList[32]`, `runListNum`, `s3dEmitterRoot`, `s3dListenerRoot`, `gS3dEmitterCount`. The target objects are 16-aligned where the tool aligns to 8, so fillers: `D_main_bss_80152D64/68/6C` (u32, after `tmp_em`), `D_main_bss_80152EF1` (u8), `EF2` (u16), `EF4/EF8/EFC` (u32), `D_main_bss_80153281` (u8), `3282` (u16), `3284/3288/328C` (u32). A one-field wrapper struct for the counters did not match (the counter is then reached by address, not `lui`/`lbu`). The RunList/StartList/StartGroup structs moved up.
+Defined (801499F0 0x9030-0x9A30), in target order: `streamInfo[32]`, `tmp_em`, `startGroup[32]`, `startGroupNum`, `startListNum[32]`, `startListNumnum`, `runList[32]`, `runListNum`, `s3dEmitterRoot`, `s3dListenerRoot`, `gS3dEmitterCount`. The target objects are 16-aligned where the tool aligns to 8, so fillers: `D_main_bss_80152D64`, `D_main_bss_80152D68`, `D_main_bss_80152D6C` (u32, after `tmp_em`), `D_main_bss_80152EF1` (u8), `D_main_bss_80152EF2` (u16), `D_main_bss_80152EF4`, `D_main_bss_80152EF8`, `D_main_bss_80152EFC` (u32), `D_main_bss_80153281` (u8), `D_main_bss_80153282` (u16), `D_main_bss_80153284`, `D_main_bss_80153288`, `D_main_bss_8015328C` (u32). A one-field wrapper struct for the counters did not match (the counter is then reached by address, not `lui`/`lbu`). The RunList/StartList/StartGroup structs moved up.
 
 ## Aliases
 

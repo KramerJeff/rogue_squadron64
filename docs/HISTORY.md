@@ -1604,3 +1604,5 @@ commons their natural alignment.
   cannot break the declarations.
 - Data used across segments (`9EAE0`, `9F850`, `80130B10`, `80130BD0`) stays global with an `extern` in a shared
   header.
+
+A tidy-up followed: `data_queue.py --check` now fails when `mips-linux-gnu-nm` or the built objects are missing, `gXWingCameraDefs` and `gCutsceneCameraItemName` got one shared declaration each, and the leftovers are listed in `code_audit/ISSUES.md`, "Left from the data and bss wave".

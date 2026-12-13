@@ -158,6 +158,21 @@ P8-D2-5 were settled in the section 5 run (sections 4 and 8); P10 above is the o
 past a DAT record at difficulty above 0 (P8-S1-1) are unreachable: the difficulty index is always 0 in the shipped
 game.
 
+### Left from the data and bss wave
+
+Small open items from `claude/data-bss`. None changes the hash.
+
+- `hangar_scene`: `gHangarLaunchSongCmd` fade times sit in its pad bytes; the `SndListener` byte struct is duplicated in `hangar_scene` and `intro_crawl`.
+- `npc_at_st`: `gAtStCameraDefs` is `u32[90]` holding float bits.
+- `npc_train_car`, `npc_ground_transport`, `npc_water_craft`: the struct field notes lost in the data move belong in their reports.
+- `hud_and_pause_menu`: a detached comment; its report says `missionObjectiveSpeechIds[88]` while the code has `[84]`.
+- `check_func`: the field-alias span for unsized candidate globals runs to the next symbol (the hash backstops it); there is no test for the old `undefined_names.txt` format.
+- Raw word tables worth typing later: `craftShadowQuadTemplate` (`u32[40]`), `gMaterialCombineModes` (raw `Gfx` words).
+- `sng.h` `SeqInstance` lacks fields at +0xEC8, +0xEF0 and +0xEF4 (`song_sequencer` uses a union tail view).
+- `player_struct_init`'s bss range 0xD10-0x1E90 is the softest owner call (same bytes either way).
+- `381C0` stays assembly: unreferenced, and the owner is undecidable between `boot_threads`, `main_heap` and `fatal_error_halt`.
+- Stale untracked `asm/nonmatchings` `str*.s` files from converted strings are harmless; a re-split clears them.
+
 ## 6. Declarations that disagree with definitions
 
 Calling a function through a declaration that does not match its definition is undefined, even when it happens to

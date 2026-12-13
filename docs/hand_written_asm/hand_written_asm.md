@@ -48,7 +48,7 @@ The data only these blocks read stays splat assembly too (`tools/data_queue.py` 
 | `main/A2360.data` | 0x20 | `8F970`, by `%hi`/`%lo` symbol (`D_main_800A1760` ... `D_main_800A1778`) |
 | `main/A2380.data` | 0x10 | `8F970` (`D_main_800A1780`; the rest is junk padding) |
 | `main/A2390.data` | 0x3670 | `8F970` (`0x800A1790`, `0x800A1990`) and `94A80` (`0x800A2FD0` ... `0x800A4DE8`), each address built with `lui`/`ori` |
-| `main/8F970.bss` | 0x580 | `8F970` |
+| `main/8F970.bss` | 0x580 | `8F970` (excluded from `data_queue.py` in the bss wave, not in the orphan task) |
 
 ## What could still change
 
