@@ -92,8 +92,9 @@ An interesting technical note: in [image files](/docs/image_files/image_files.md
 ## Converting to PNG
 
 `python3 tools/convert_images.py` converts the 1,777 textures in the 170 readable HMT files to PNG (see
-[image_files.md](/docs/image_files/image_files.md), "Converting to PNG"). `koelsch_HMT` in `pl_crafts` does not
-parse: its bytes do not look like an HMT at all (no valid header or table).
+[image_files.md](/docs/image_files/image_files.md), "Converting to PNG"). `koelsch_HMT` in `pl_crafts` is the Naboo Starfighter's, and it is encrypted: the loader in `mesh_objects.c` runs
+`decrypt_ns_hmt` on it with `gGameSettings.nabooStarfighterCheatHash`, the hash of the cheat code. The converter skips it
+until the decryption is worked out.
 
 ## Game Code Stuff
 

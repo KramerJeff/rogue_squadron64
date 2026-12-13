@@ -156,7 +156,8 @@ def chain_image(name, pixel_off=None):
     nm = pix + 3
     e = entry([pix if pixel_off is None else pixel_off], 0, nm, 1, 1, 3)
     body = e + b"\x01\x02\x03" + name + b"\0"
-    return struct.pack(">I", len(body)) + body
+    out = struct.pack(">I", len(body)) + body
+    return out + bytes((len(body) + 7) // 4 * 4 - len(out))
 
 
 def write(root, rel, data):
@@ -183,7 +184,17 @@ class ContainerTest(unittest.TestCase):
 
     def test_parse_full_chain_rejects_other_data(self):
         self.assertIsNone(ci.parse_full_chain(bytes(range(200))))
-        self.assertIsNone(ci.parse_full_chain(chain_image(b"x") + b"\0"))
+        self.assertIsNone(ci.parse_full_chain(chain_image(b"x") + b"\x01"))
+
+    def test_chain_steps_to_four_byte_boundary(self):
+        first = chain_image(b"x")
+        self.assertNotEqual(struct.unpack(">I", first[:4])[0] % 4, 0)
+        imgs = ci.parse_full_chain(first + chain_image(b"yy"))
+        self.assertEqual([i["name"] for i in imgs], ["x", "yy"])
+
+    def test_chain_allows_zero_tail(self):
+        self.assertEqual(len(ci.parse_full_chain(chain_image(b"x") + bytes(12))), 1)
+        self.assertIsNone(ci.parse_full_chain(chain_image(b"x") + b"\x05" * 12))
 
     def test_safe_name(self):
         self.assertEqual(ci.safe_name(b"a/b\xff\0junk"), "a_b_")
@@ -196,6 +207,7 @@ class ContainerTest(unittest.TestCase):
             write(src, "data/bad", chain_image(b"ok") + chain_image(b"no", pixel_off=0x400))
             write(src, "data/pic", b"\xff\xd8\xff\xe0\x00\x10JFIF\0rest")
             write(src, "data/other", b"not an image")
+            write(src, "data/broken", chain_image(b"x") + b"\x05" * 40)
             r = ci.convert_tree(src, dst)
             self.assertEqual((r["hmt_textures"], r["full_images"], r["jfif"]), (2, 3, 1))
             for rel in ["data/a_HMT/00_tex_a.png", "data/a_HMT/01_tex_b.png", "data/chain/00_x.png",
@@ -203,6 +215,8 @@ class ContainerTest(unittest.TestCase):
                 self.assertTrue(os.path.isfile(os.path.join(dst, *rel.split("/"))), rel)
             self.assertFalse(os.path.exists(os.path.join(dst, "data", "bad", "01_no.png")))
             self.assertTrue(any(s.startswith("data/bad") for s in r["skipped"]))
+            self.assertTrue(any(s.startswith("data/broken") for s in r["skipped"]))
+            self.assertFalse(any(s.startswith("data/other") for s in r["skipped"]))
             self.assertEqual(ci.read_png(os.path.join(dst, "data", "a_HMT", "01_tex_b.png"))[2],
                              bytes([255, 255, 255, 255, 0, 0, 0, 255]))
 
@@ -211,8 +225,8 @@ class ContainerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as dst:
             r = ci.convert_tree(str(REPO / "assets" / "blob" / "files"), dst)
             self.assertEqual(r["hmt_textures"], 1777)
-            self.assertEqual(r["full_images"], 127)
-            self.assertEqual(r["layers"], 7)
+            self.assertEqual(r["full_images"], 251)
+            self.assertEqual(r["layers"], 54)
             self.assertEqual(r["jfif"], 61)
             self.assertTrue(any("koelsch_HMT" in s for s in r["skipped"]))
 

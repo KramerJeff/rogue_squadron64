@@ -209,21 +209,36 @@ def parse_hmt(data):
     return [parse_entry(data, toff + 4 + i * ENTRY.size, 0) for i in range(count)]
 
 
+CHAIN_TAIL = 0x10
+
+
+def chain_entry(data, pos):
+    if pos + 4 + ENTRY.size > len(data):
+        return None
+    size = struct.unpack(">I", data[pos:pos + 4])[0]
+    img = parse_entry(data, pos + 4, pos + 4)
+    if size < ENTRY.size or not (0 < img["width"] <= MAX_SIDE and 0 < img["height"] <= MAX_SIDE):
+        return None
+    if img["ft"] & 0xF > 5 or not 1 <= img["levels"] <= 8:
+        return None
+    if img["pixels"][0] < pos + 4 + ENTRY.size:
+        return None
+    return size, img
+
+
 def parse_full_chain(data):
     pos = 0
     imgs = []
-    while pos < len(data):
-        if pos + 4 + ENTRY.size > len(data):
+    while pos < len(data) - CHAIN_TAIL:
+        found = chain_entry(data, pos)
+        if found is None:
             return None
-        size = struct.unpack(">I", data[pos:pos + 4])[0]
-        img = parse_entry(data, pos + 4, pos + 4)
-        if size < ENTRY.size or not (0 < img["width"] <= MAX_SIDE and 0 < img["height"] <= MAX_SIDE):
-            return None
-        if img["ft"] & 0xF > 5:
-            return None
+        size, img = found
         imgs.append(img)
-        pos += 4 + size
-    return imgs if pos == len(data) and imgs else None
+        pos += (size + 7) & ~3
+    if not imgs or pos > len(data) + 3 or any(data[pos:]):
+        return None
+    return imgs
 
 
 def write_bytes(path, data):
@@ -273,6 +288,8 @@ def convert_tree(src, dst):
                 imgs = parse_full_chain(data)
                 if imgs:
                     convert_images(data, imgs, rel, dst, counts, "full_images")
+                elif chain_entry(data, 0) is not None:
+                    counts["skipped"].append(f"{rel}: starts like an image chain but does not parse")
     os.makedirs(dst, exist_ok=True)
     lines = [f"{k}: {counts[k]}" for k in ("hmt_textures", "full_images", "layers", "jfif")]
     lines += ["skipped:"] + ["  " + s for s in counts["skipped"]]

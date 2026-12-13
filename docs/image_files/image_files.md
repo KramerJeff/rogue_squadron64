@@ -137,8 +137,11 @@ its top bits, so the "12-bit" flags `0x800`, `0x400`, `0x080` and `0x040` are `0
 
 ## Converting to PNG
 
+A full-header file is a chain: the game steps from one image to the next by `(image_size + 7) & ~3` bytes, so each
+image starts on a 4-byte boundary, and it stops 0x10 bytes before the file end (`loadAssetAndIterateSubchunks`).
+
 `python3 tools/convert_images.py` (after `make` has unpacked the blob) writes every HMT texture, full-header image
 file and JFIF file to `assets/png/`: `<asset path>/<index>_<name>.png`, `_layer.png` for an extra layer, and
 `<asset path>.jpg` for JFIF. `assets/png/report.txt` lists the counts and anything skipped. Partial-header images
-(fonts, medals) and the other image files (`explo2*`, `ionex2`, backdrops, ANM files) are not converted yet.
+(fonts, medals), backdrops and the encrypted `koelsch_HMT` are not converted yet.
 `python3 tools/test_convert_images.py` tests it.

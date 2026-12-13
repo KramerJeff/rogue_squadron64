@@ -21,8 +21,10 @@ PNG lets a person see the game's textures, menus and sprites, and is the first s
 
 - Not part of the build; it cannot change the ROM.
 - PNG back to game formats (a later step).
-- The 142 other files (partial-header fonts and medals, raw backdrops, ANM animations, `explo2*` / `ionex2` sheets,
-  terrain `tex`): later, one format at a time.
+- Correction after review: `explo2*`, `ionex2`, `part_spr`, the ANM and `_anm_run` files and two more `_TM` files
+  are full-header chains too, missed by a parser that ignored the game's 4-byte image alignment. The final count is
+  251 images in 105 files. Still left: partial-header fonts and medals, raw backdrops, the encrypted `koelsch_HMT` and terrain
+  `tex`: later, one format at a time.
 
 ## Approach
 
