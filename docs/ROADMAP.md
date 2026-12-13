@@ -49,7 +49,9 @@ In rough order of value.
 2. ~~The last drafts~~: done 2026-12-12. No `INCLUDE_ASM` of a real function is left.
 3. **Phase 6, beyond functions.** Not needed for "every function in C", but needed for a finished project:
    - Names and documentation: see [the plan below](#naming-and-documentation-plan).
-   - Data and bss in C instead of splat's assembly.
+   - Data and bss in C instead of splat's assembly. Left on purpose: the data of the hand-written MusyX blocks
+     (`main/A2360`, `A2380`, `A2390` and `8F970`'s bss) and `main/381C0`, an unreferenced 0x60-byte table whose
+     owner the link order cannot decide (`matching/HANDOFF.md`, "A data wave", "Orphans left in assembly").
    - ~~libultra~~: done 2026-12-07. The build compiles libultra 2.0I (`libultra_rom`, IDO 5.3) from `ultralib`
      sources, all 121 files (`HISTORY.md`, "libultra from source").
    - ~~The hand-written assembly blocks in `main`~~: documented 2026-12-12 in

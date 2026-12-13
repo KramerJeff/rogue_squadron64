@@ -329,6 +329,24 @@ of `provisional.ld`; the first occurrence places the section and the later line 
   `roguesquadron.ld` and `undefined_syms_auto.txt`, clean build, hash, then snapshot (it drops the old blob refs).
   The ad-hoc `include/main/bss_*.h` headers were replaced by the headers they included and deleted.
 
+**Orphans left in assembly** (Task 9, 2026-12-13). `data_queue.py` lists them in `EXCLUDED`, so it shows nothing left.
+
+- `main/A2360.data`, `main/A2380.data`: read only by `asm/main/8F970.s` by `%hi`/`%lo` name.
+- `main/A2390.data` (0x3670, MusyX pitch, ADPCM and volume/pan tables): read only by the hand-written `8F970` and
+  `94A80` blocks, which build each address with `lui`/`ori` (`0x800A1790`, `0x800A2FD0`, `0x800A4DE8`...).
+- `main/381C0.data` (0x60): a memory-map table (`{end address, attribute}` pairs: RDRAM, SP memory, cartridge
+  domains) and two junk padding words. Nothing reads it. Data links in text order, so its owner is one of
+  `boot_threads`, `main_heap` or `fatal_error_halt` (text between `overlay_loading` and `vi_mode_timing`). None of
+  them has other data, so all three link the same and the evidence cannot pick one.
+
+**Unreferenced strings converted by link order** (Task 9). Check the alignment of the next file's first constant:
+`strCableCam` (12 bytes, then 4 zero bytes) sits before effect_objects's first rodata, a `double`, so it is
+effect_objects's own literal (`gCableCamItemName = "__cable_cam"`), and the double's 8-alignment makes the gap.
+The credits text follows medals_and_rank's junk pad word `0x8FC200C0`, so it was emitted after that file's other
+rodata: `gCreditsTextPtr` and its pad are defined at the end of the file, below `datajunk`, with the 3 junk words
+after the string as `rodata_padding_medals_and_rank`. Before the flip, `check_func.py` reports a rodata size and a
+`.data` relocation difference; compare the candidate's `.rodata` with the reference plus the orphan's bytes by hand.
+
 ## Orchestrator fixes after a wave
 
 Only with no worker running. Batch every reloc and symbol fix of the wave into one re-split.
@@ -381,8 +399,8 @@ Only with no worker running. Batch every reloc and symbol fix of the wave into o
   `INCLUDE_RODATA` line, never for a symbol whose single user is a function that is already C. When rodata was still
   standalone assembly (until commit `f7f84f2`, fourteen ranges in main), a function using a float literal, a string
   or a `switch` could not match from C, because the compiler's own copy of the constant landed in a different place
-  from the named `D_main_...` symbol. The fix is to give the range to its C file in the yaml. One range is left:
-  `main/3B4C0` (`strCableCam`, probably the start of effect_objects's rodata).
+  from the named `D_main_...` symbol. The fix is to give the range to its C file in the yaml. The last one, `main/3B4C0`
+  (`strCableCam`), became effect_objects's literal in Task 9 (2026-12-13).
 - **A header retype.** Change the type, compile every file with `check_func.py`, and fix the lines it names (brief,
   "Types, addressing and expressions", "Retyping members is cheap").
 

@@ -333,9 +333,8 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
   symbol: if no `.s` file still uses it, the blocker is gone.
 - A C `switch` emits its jump table into this file's `.rodata`. If the original table lives in a different
   segment's rodata, leave the function as a draft and note it.
-- `main/3B4C0` (`strCableCam`, just before effect_objects's rodata) is still a standalone assembly rodata segment;
-  there, identical instructions with only literal relocations differing means stop and leave a draft marked
-  `rodata-blocked`.
+- No rodata is standalone assembly any more: the last piece, `main/3B4C0` (`strCableCam`), is effect_objects's
+  literal `"__cable_cam"` since 2026-12-13.
 - **Float literals land in `.rodata` in final instruction order**, so constants hoisted out of a loop come first,
   and the literal order in rodata tells you the evaluation order. The score does not compare the values behind a
   relocation, and the `.rodata` PROBLEM line shows only the first difference: a draft with two literals in swapped
