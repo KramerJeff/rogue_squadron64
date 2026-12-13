@@ -85,6 +85,12 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   overwrites unsaved edits. A matching change that breaks a patch fails `port_patches_apply`; refresh the patch
   the same way. A new header in `port/include/` that shadows one further down the include path needs
   `cmake --build build/native --clean-first`: ninja does not notice the shadowing.
+  The build links `build/native/rs64`, which boots the game headless from the ROM:
+  `build/native/rs64 --rom rogue_squadron.z64 --exit-at save_loaded` (milestones `main_loop`, `first_frame`,
+  `save_loaded`; `--timeout N` dumps the threads and exits 4). `RS64_OS_TRACE=1` prints every thread switch. A crash
+  prints the signal, address, pc and a backtrace; resolve frames with `addr2line -f -i -e build/native/rs64`. CTest
+  `boot_headless` needs `rogue_squadron.z64` at the root and skips without it. Each fix the boot needed is listed in
+  `docs/port/boot_fixes.md`; add new ones there.
 - `build/ref/` is the yardstick for every per-file check. Snapshotting from a build that does not match, or while
   someone is mid-edit, makes every later check meaningless.
 

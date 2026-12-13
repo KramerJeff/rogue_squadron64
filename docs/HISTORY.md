@@ -61,6 +61,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [File renames](#file-renames-2026-12-06) (2026-12-06)
 - [Thor port milestone 1: native compile](#thor-port-milestone-1-native-compile-2026-12-13) (2026-12-13)
 - [Thor port: patches instead of shared edits](#thor-port-patches-instead-of-shared-edits-2026-12-13) (2026-12-13)
+- [Thor port milestone 2a: headless boot](#thor-port-milestone-2a-headless-boot-2026-12-13) (2026-12-13)
 
 ## Port pass from the build-check fork (2026-11-28)
 
@@ -1693,3 +1694,29 @@ patch per changed file, with `tools/port/patches.py` (`apply`, `check`, `save`, 
 changes moved into 53 patches; `include/fp_asm_helpers.h` became the native-only `port/include/fp_asm_helpers.h`.
 `src/` and `include/` match `master` again; the ROM hash and `check_all.sh` are unchanged. CTest
 `port_patches_apply` fails when a decomp change stops a patch from applying.
+
+## Thor port milestone 2a: headless boot (2026-12-13)
+
+`build/native/rs64` boots the game on the desktop from the user's ROM through the main loop, its first 32 frames
+and the save-data load; `boot_headless` passed ten runs in a row. Port code in `port/src/os/` replaces libultra:
+one host thread per game thread under a cooperative priority scheduler with a 5 s watchdog, message queues and
+events, a 60 Hz VI thread, PI DMA from the ROM in memory, graphics and audio tasks that complete at once, one
+controller and a 512-byte EEPROM file. The ROM must be the USA 1.0 `.z64` (sha1 checked); ROM-backed rodata is
+copied from it at start through `port/src/data_symbols.tsv`, and nothing from the ROM is committed. `rs64` links
+generated stubs that exit with `unimplemented: <name>` for anything still missing.
+
+There are 62 patches. The boot needed 15 game-code fixes and 7 port additions, listed in `docs/port/boot_fixes.md`.
+88 symbols remain undefined: 4 libultra (libc maths and `strchr`, which glibc provides), 47 hand-written assembly,
+4 rodata in assembly, 22 linker, 9 libc, 2 other.
+
+Lessons:
+- Put the 8 MiB RDRAM arena at a fixed address below 2 GiB (`0x10000000`). The game keeps RDRAM addresses in `s32`
+  and `u32` through dozens of calls; with the arena low they survive unpatched, and the low-memory guard still makes
+  any other pointer cut to 32 bits fault. Most remaining boot crashes were addresses of globals passed as `s32`.
+- Structs that view another struct at fixed 32-bit offsets (`asset_load` over `AssetRequest`, `svc_request` over
+  `ServiceMessage`) break silently on 64-bit; check every overlay view of a struct that holds a pointer.
+- Byte reads at N64 offsets (`((u8 *)p)[0x13]`) give wrong values without crashing. The boot test cannot see them;
+  grep for byte casts on each new path.
+- WSL has no debugger: `rs64` prints its own backtrace, and the native flags carry `-g -fasynchronous-unwind-tables`
+  so it reaches game frames.
+- A test run must rebuild first; `native_object_count` caught boots run against a stale binary.
