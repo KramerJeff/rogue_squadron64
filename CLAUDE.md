@@ -85,6 +85,10 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
 - `roguesquadron.yaml`: the splat config. `symbol_files/*.txt` holds names and addresses (one file per segment,
   plus `ignored_symbols.txt`), and `reloc_addrs.txt` holds relocation overrides. Fix a wrong symbol or an unpaired
   `%lo` here, then re-split; never edit `asm/` by hand.
+- Data and bss live in the owner C file, declared `extern` in its header. `asm/data` now holds only libultra's
+  (unused by the build), the hand-written segments' data (`8F970` bss, `A2360`, `A2380`, `A2390`) and `main/381C0`.
+  `tools/data_owners.txt` maps each former splat bss blob to the files that own its ranges. Types that several
+  headers need sit in types-only headers (`video_types.h`, `scene_slot_types.h`).
 - `docs/`: notes on file formats (`hob_files`, `hmp_files`, `dat_files`, `snd_files`...) and game systems
   (`npc_stuff`, `hud_stuff`, `dma_slots`...). Check here before guessing a struct layout.
 - `docs/ROADMAP.md`: what is left to do. `docs/HISTORY.md`: what was done, wave by wave, with its lessons.
@@ -100,6 +104,7 @@ Tools (run in WSL; each takes the C file path first):
 | `python3 tools/match_queue.py [file.c]` | files with functions left, or one file's functions smallest first |
 | `python3 tools/m2c_func.py <file.c> <func>` | m2c first draft, using the file's own types as context |
 | `python3 tools/check_func.py <file.c> [func ...]` | compiles in a temp dir (never touches `build/`), prints `MATCH` / `asm` / `DIFF score=N` per function, a diff for each function named, `PROBLEM:` lines, then `OBJECT MATCH` or `OBJECT DIFFERS`. `-d` diffs every mismatch; `--cc 272\|281`, `--opt O2\|O3`, `--cflags=...` and `<func> --try-compilers` are for experiments |
+| `python3 tools/data_queue.py [--check\|--propose <object>]` | data, rodata and bss still in splat's assembly with owner and users; `--check` (exit 1) rejects a bad owner range in `tools/data_owners.txt` or a C-defined symbol still assigned in the linker symbol files |
 | `python3 tools/depth_queue.py [--drafts\|--by-file]` | near-miss drafts by score, and undrafted functions of 201-800 instructions |
 | `python3 tools/try_enable_drafts.py <file.c>\|--all` | switches on every draft that now matches; keeps it only if the file stays `OBJECT MATCH` |
 | `python3 tools/permute_func.py <file.c> <func> --run 900 -j 2 --stop-on-zero` | decomp-permuter on one function (needs `~/decomp-permuter`); works in `~/permuter_runs/<func>/` |
