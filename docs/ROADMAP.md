@@ -68,6 +68,12 @@ In rough order of value.
      a time, using the format notes in `docs/` (the section 5 investigators' parsers for cutscene, HOB and DAT files,
      in `~/rs64_work/s5*/` in WSL, are a start).
    - The zlib version question in the README.
+4. **A native port for the AYN Thor** (design: `superpowers/specs/2026-12-13-ayn-thor-native-port-design.md`,
+   milestones 0 to 8). Milestone 1 is done (2026-12-13, `HISTORY.md`, "Thor port milestone 1"): all 157 game C
+   files compile with clang into `rs64_game`, and [`port/undefined_symbols.md`](port/undefined_symbols.md) lists
+   the 222 symbols still needed (62 libultra, 49 hand-written assembly, 69 rodata still in assembly, 29 linker, 9
+   libc, 4 other). Milestone 0, the display probe on the device, waits for an Android SDK on this machine. Next:
+   milestone 2, boot to the title screen on the desktop.
 
 ## Naming and documentation plan
 

@@ -235,6 +235,14 @@ replacing its `INCLUDE_ASM` line with C in the same place.
 splat's output: it is regenerated on every split and lacks the hand-added `*_BASEROM_START` / `*_ROM_SIZE` symbols
 that the overlay loader needs.
 
+**Native build.** `port/CMakeLists.txt` compiles every game C file with clang and `-DTARGET_NATIVE` into an
+object library, the start of a native port for the AYN Thor (design:
+`docs/superpowers/specs/2026-12-13-ayn-thor-native-port-design.md`). Natively `INCLUDE_ASM` expands to nothing,
+`port/include/PR/ultratypes.h` gives fixed-width types on 64-bit hosts, and `include/fp_asm_helpers.h` swaps the
+inline-assembly float helpers for compiler builtins. `tools/port/undefined_symbols.py` lists what the objects still
+need in `docs/port/undefined_symbols.md`. Build it with
+`CC=clang cmake -S port -B build/native -G Ninja && cmake --build build/native && ctest --test-dir build/native`.
+
 ---
 
 ## Repository layout

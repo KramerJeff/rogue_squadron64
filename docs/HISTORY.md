@@ -59,6 +59,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Declaration wave: medium class](#declaration-wave-medium-class-2026-12-06) (2026-12-06)
 - [Declaration wave: low class](#declaration-wave-low-class-2026-12-06) (2026-12-06)
 - [File renames](#file-renames-2026-12-06) (2026-12-06)
+- [Thor port milestone 1: native compile](#thor-port-milestone-1-native-compile-2026-12-13) (2026-12-13)
 
 ## Port pass from the build-check fork (2026-11-28)
 
@@ -1656,3 +1657,29 @@ and plan: `docs/superpowers/specs/2026-12-13-asset-extraction-design.md`, `docs/
   building a ROM that does not match. Re-extracting under the new zlib saves those streams in `zz/`.
 - splat's re-split leaves `assets/blob/` alone, so edits survive it; `make` only extracts when `layout.json` is
   missing.
+
+## Thor port milestone 1: native compile (2026-12-13)
+
+Branch `claude/ayn-thor-native-port-d5f197`. Design: `docs/superpowers/specs/2026-12-13-ayn-thor-native-port-design.md`;
+plan: `docs/superpowers/plans/2026-12-13-thor-port-m0-m1-native-compile.md`. Every game C file now compiles with
+clang 18 (`port/CMakeLists.txt`, object library `rs64_game`, 157 of 157), with the ROM hash and `check_all.sh`
+unchanged. The shared changes: `INCLUDE_ASM` / `INCLUDE_RODATA` expand to nothing under `TARGET_NATIVE`; the 49
+local copies of `fabsfAsm` / `sqrtfAsm` / `sqrtfAsmMovable` became one header, `include/fp_asm_helpers.h`; the
+15 rodata padding blocks and `video_scheduler.c`'s two microcode address initialisers sit in `#ifndef` /
+`#ifdef TARGET_NATIVE`. Port-only shims: `port/include/PR/ultratypes.h` (fixed-width types, static asserts) and
+`compiler/gcc/string.h` / `memory.h` (libultra's defined `size_t` as 32 bits).
+
+`tools/port/undefined_symbols.py` writes `docs/port/undefined_symbols.md`, the work list for milestone 2: 222
+symbols, of which 62 libultra, 49 hand-written assembly, 69 rodata still in assembly, 29 linker, 9 libc and 4
+other. CTest `undefined_symbols_current` fails when the list is stale.
+
+Milestone 0, the display probe, has not run: this machine has no Android SDK. Its verdict is still open.
+
+**Lessons.**
+
+- A fresh worktree's submodules check out with CRLF unless `core.autocrlf=false` is set in each submodule; IDO then
+  fails on `kdebugserver.c` with "Unknown control character \015".
+- ninja does not rebuild when a new `port/include` header starts shadowing one further down the include path; build
+  with `--clean-first` after adding one.
+- clang flags two places in `npc_actor_helpers.c` (lines 504 and 1229) that compare a `u32` with a pointer, a
+  real hazard on a 64-bit host for milestone 2.

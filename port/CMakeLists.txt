@@ -38,3 +38,9 @@ target_include_directories(rs64_game PRIVATE ${RS64_NATIVE_INCLUDES})
 add_test(NAME native_object_count
     COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_ROOT} -DOBJECT_DIR=${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/rs64_game.dir
     -P ${RS64_ROOT}/port/tests/check_object_count.cmake)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME undefined_symbols_current
+    COMMAND ${Python3_EXECUTABLE} ${RS64_ROOT}/tools/port/undefined_symbols.py --check ${CMAKE_CURRENT_BINARY_DIR})
+add_test(NAME undefined_symbols_tool
+    COMMAND ${Python3_EXECUTABLE} ${RS64_ROOT}/tools/port/test_undefined_symbols.py)

@@ -71,6 +71,17 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   some also to `-O3`, `-fno-delayed-branch` or `-fno-builtin` (`asset_dma_manifest.c` and
   `save_eeprom_pak.c`, whose `memcpy` is a real call). One file uses one setting for all of its functions; never
   change a file's compiler to fix a single function.
+- **Native build (the AYN Thor port, `port/`).** clang compiles every `src/**/*.c` with `-DTARGET_NATIVE` into
+  the `rs64_game` object library; it does not replace the matching build:
+  ```
+  CC=clang cmake -S port -B build/native -G Ninja && cmake --build build/native
+  ctest --test-dir build/native               # object count, undefined-symbol list, header tests
+  python3 tools/port/undefined_symbols.py build/native   # regenerate docs/port/undefined_symbols.md
+  ```
+  Port-only code goes in `port/`. A shared `src/` or `include/` change for the native build is a small
+  `#ifdef TARGET_NATIVE` that leaves the SN tokens unchanged, and still needs the full build, hash and
+  `check_all.sh`. A new header in `port/include/` that shadows one in `include/` or `ultralib/include/` needs
+  `cmake --build build/native --clean-first`: ninja does not notice the shadowing.
 - `build/ref/` is the yardstick for every per-file check. Snapshotting from a build that does not match, or while
   someone is mid-edit, makes every later check meaningless.
 
