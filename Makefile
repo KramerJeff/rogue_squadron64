@@ -148,7 +148,7 @@ build/src/%.i: src/%.c | $(BUILD_DIRS)
 build/src/%.s: build/src/%.i | $(BUILD_DIRS) $(GCC281SN) $(GCC272SN0001) $(WIBO)
 	$(WIBO) $(N64CC) $(CFLAGS) $< -o $@
 
-build/src/%.o: build/src/%.s | $(BUILD_DIRS)
+build/src/%.o: build/src/%.s $(TOOLSDIR)/modern-asn64.py | $(BUILD_DIRS)
 	$(MODERNASN) $(ASFLAGS) $< -o $@
 
 build/%.o: %.s | $(BUILD_DIRS)

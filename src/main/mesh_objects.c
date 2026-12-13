@@ -5,6 +5,7 @@
 // Per frame, submitMeshInstanceIfVisible / selectMeshLodAndSubmitForRender cull an instance, pick its LOD
 // (rebuildMeshInstanceNodesInline) and link it into the render list. Also: named node and attach-point lookups.
 #include "common.h"
+#include "game_settings.h"
 
 #include "main/main_heap.h"
 #include "main/string_utils.h"
@@ -16,22 +17,35 @@
 #include "main/image_downscale.h"
 #include "textures.h"
 #include "main/texture_loader.h"
-#include "main/bss_80136FD0.h"
+#include "PR/ultratypes.h"
+#include "hmp.h"
+#include "common_types.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
 #include "main/asset_dma_manifest.h"
 
 // Interim BSS externs
-extern struct hobObjectListItem hobObjectListItems[0x60];
+struct hobObjectListItem hobObjectListItems[0x60];
 
 // You could alternatively consider this the next open hobObjectList index
 // In practice this always ends up tracking the number of loaded objects
-extern u16 numHobObjectsLoaded;
+u16 numHobObjectsLoaded;
 
 /*
 A hashmap, of sorts
 object names have their characters sum'd and then %25'd.
 The entires in this array are indices of entries in hobObjectListItems, representing the 
 */
-extern u16 hobObjectHashMap[25];
+u8 D_main_bss_80139488[8];
+u16 hobObjectHashMap[25];
+u16 gVisibilityBucketEvenCount;
+u16 gVisibilityBucketOddCount;
+struct MeshInstance *gMeshInstancePool;
+u8 gMeshInstancePoolFreeList[0x60];
+u8 gMeshInstancePoolFreeCount;
+s32 gMeshInstancePoolUsedCount;
 
 struct UnkMeshExcludeEntry {
     struct meshdef1 *mesh;
@@ -46,12 +60,6 @@ f32 gDefaultMeshLodDistances[] = {
     200.0f,
 };
 
-extern u16 hobObjectListTailNextIndex; // hobObjectListItems[0x5F].nextIndex
-extern u16 gVisibilityBucketEvenCount;
-extern u16 gVisibilityBucketOddCount;
-extern u8 gMeshInstancePoolFreeList[0x60];
-extern u8 gMeshInstancePoolFreeCount;
-extern s32 gMeshInstancePoolUsedCount;
 extern u16 gMeshInstanceIdFreeTop;
 extern u8 gMeshInstanceIdFreeList[];
 
@@ -61,7 +69,7 @@ void initMeshObjectTables(void) {
     for (i = 0; i < 0x60; i++) {
         hobObjectListItems[i].nextIndex = i + 1;
     }
-    hobObjectListTailNextIndex = 0xFFFF;
+    hobObjectListItems[0x5F].nextIndex = 0xFFFF;
     for (i = 0; i < 25; i++) {
         hobObjectHashMap[i] = 0xFFFF;
     }
@@ -108,7 +116,6 @@ void processMeshTreeExcludingList(struct meshdef0 *node, struct UnkMeshExcludeEn
 extern s32 gDataManifestSlot;
 extern OSId gMainLoopWorkerId;
 extern s16 gHighResTextureVariant;
-extern u32 gGameSettingsNabooStarfighterCheatHash;
 
 void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     char path[0x50];
@@ -160,7 +167,7 @@ void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, hmt);
     teardownAssetDma(gMainLoopWorkerId, handle);
     if (rs_strcmp((char *)name, "pl_crafts/koelsch") == 0) {
-        decrypt_ns_hmt((u8 *)hmt, size, gGameSettingsNabooStarfighterCheatHash);
+        decrypt_ns_hmt((u8 *)hmt, size, gGameSettings.nabooStarfighterCheatHash);
         animColors = NULL;
     }
     if (hmt->textures != NULL) {

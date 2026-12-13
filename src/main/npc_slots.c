@@ -464,7 +464,6 @@ static inline u16 nextNpcIndexInChainInline(u16 slot) {
     }
 }
 
-extern u16 gNpcCategoryHeadChildNpcs[]; /* accessed as an array: in_struct, so the load stays after the stores */
 
 s32 spawnChildNpcWithTransform(struct NpcContext *self, u16 msgId, void *msgData) {
     struct ChildNpcData *buf;
@@ -506,7 +505,7 @@ s32 spawnChildNpcWithTransform(struct NpcContext *self, u16 msgId, void *msgData
         buf->mtx[3][0] = zero;
         self->frame = (void *)buf;
         self->mesh = 0;
-        linkNpcIntoChain(gNpcCategoryHeadChildNpcs[0], self);
+        linkNpcIntoChain(gNpcCategoryHeads[0x1F], self);
         buf->flags = view->flags;
         buf->type = view->type;
         buf->attachModel = view->model;

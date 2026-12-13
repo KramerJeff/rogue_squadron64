@@ -903,3 +903,60 @@ Tried in the same session (scratch only):
   829 instructions.
 - A whole-file sweep of 96 compiler and flag settings: the file matches only under gcc 2.7.2 `-O2` (and flags that
   change nothing here); no setting moved the draft below 47, and that one broke every other function.
+
+## Data and bss (2026-12-12, Task 8 batch B2)
+
+The file now defines its whole range of `asm/data/main/80139990.bss.s`, 0x1290-0xFAE0 (0x8013AC20-0x80149470),
+as tentative definitions in target order, in one block after `sndSin`. The table structs (`UnkSortedValueEntry`,
+`UnkSortedTaggedEntry`, `UnkSortedWideEntry`, `UnkSortedVoiceEntry`, `UnkSequencerPair`, `UnkVoiceListNode`,
+`UnkSampleInfo`, `MacroStep`) moved up above it. `OBJECT MATCH`.
+
+- **Voice pool.** `UnkVoicePoolEntry` is now the full 0x17C-byte voice, `synthVoice[32]`. Every single-field view
+  (`synthVoiceCFlags[i].value` and the other 59 `synthVoice*` symbols, plus the `UnkPool*` view structs) is gone;
+  the 317 accesses are `synthVoice[i].field`. Two code changes were needed, both because the fields now share one
+  base symbol, which lets cse share addresses the separate symbols kept apart:
+  - synthHandleVoices: `synthVoice[i].pbLast = inpGetPitchBend(...); bend = synthVoice[i].pbLast;` in two
+    statements. As one chained assignment, cse reused the inline's `&synthVoice[i]` for the store (one insn short).
+  - dataGetMacro: `dataGetMacroBase = ...subTabIndex;` before `dataGetMacroKey.key = id;` (MusyX's order).
+- **Faders.** New `struct SynthFader` (0x28 bytes), `synthMasterFader[32]`. `synthMasterFaderMusicVolume` is
+  `[21].volume`, `synthMasterFaderSfxVolume` `[22].volume`, `D_main_bss_80142004` `[31].type`.
+- **Search keys.** Each `dataGet*Key` is one entry of the table it searches (`UnkSortedValueEntry`, `...Wide`,
+  `...Tagged`, `UnkSortedVoiceEntry` for the FX key); the `*KeyId` symbols are its `.key`.
+- **synthInfoPbInfo.** `struct SndPlaybackInfo` (MusyX's SND_PLAYBACKINFO: `frq`, `stereo`, `bits`,
+  `deviceName[0x100]`, `versionText[0x100]`, 0x208 bytes with padding). 8F970.s writes `stereo`, `bits` and
+  `versionText` as `synthInfoPbInfo+5`, `+4` and `+0x106`, set by six `reloc_addrs.txt` overrides (rom 0x926A0-0x926C8)
+  at the Task 8 flip; before that splat named them `D_main_bss_8014080C`, `..0D`, `..90E`, and this file needed six
+  fillers around small globals of those names.
+- Sizes: `synthTicksPerSecond[9]`, `vidList[32]`, `dataSmpSDirs[256]`, `dataKeymapTab[256]`, `dataMacMainTab[512]`,
+  `dataFXTab[256]`, `fx_ctrl[32][134]`, `midi_ctrl[8][16][134]`, `dataMacSubTabmem[1024]`, `dataLayerTab[256]`,
+  `dataCurveTab[256]`.
+
+Fillers (no label in the target; alignment does not explain the gap): `D_main_bss_8013AC38[8]`,
+`D_main_bss_8013AC88[8]`, `D_main_bss_8013AF10` (u32), `D_main_bss_8013AF18[0x120]`.
+
+No INCLUDE_RODATA lines removed. No header changes needed (no header declares these symbols).
+
+## Aliases
+
+| Alias | Field |
+|---|---|
+| `dataGetMacroKeyId`, `dataGetSampleKeyId`, `dataGetCurveKeyId`, `dataGetKeymapKeyId`, `dataGetLayerKeyId` | `dataGet*Key.key` |
+| `D_main_bss_8013ACA4` .. `ACB8` | `mcmdStartSampleNewSmp.addr`, `.offset`, `.length`, `.loop`, `.loopLength`, `.compType` |
+| `D_main_bss_8013ACC1`, `ACC2`, `ACC4`-`ACC7` | bytes of `cstep` (+1, +2, +4..+7) |
+| `D_main_bss_8013ACF0` | `synthTicksPerSecond[8]` |
+| `vidListPrev` | `vidList[0].prev` |
+| `D_main_bss_8013B04C`, `B050`, `B054`, `BC40` | `dataSmpSDirs[0].base`, `[0].key`, `[1].data`, `[255].base` |
+| `D_main_bss_8013BC4C`, `BC50` | `dataKeymapTab[0].key`, `[1].value` |
+| `D_main_bss_8013C482`, `CC74` | `dataMacMainTab[0].subTabIndex`, `[509].num` |
+| `D_main_bss_8013CC82`, `CC84`-`CC89`, `CC8C` | `dataFXTab[0].macro`, `.maxVoices` .. `.vGroup`, `[1].key` |
+| `synthVoiceCurAddr` .. `synthVoiceLfo1Value` (60 names), `D_main_bss_8013D898`, `D_main_bss_8013D8D5` | `synthVoice[0].<field>`; D898 is `.vidList`, D8D5 the low byte of `.curNote` |
+| `D_main_bss_80140A17`, `A1A`, `A50`, `A51`, `A6B`, `A90`, `A91`, `A93`, `A94`, `A95` | `fx_ctrl[0][7]`, `[10]`, `[64]`, `[65]`, `[91]`, `[128]`, `[129]`, `[131]`, `[132]`, `[133]` |
+| `synthMasterFaderTarget` .. `synthMasterFaderPauseTime` (10 names) | `synthMasterFader[0].<field>` |
+| `synthMasterFaderMusicVolume`, `synthMasterFaderSfxVolume`, `D_main_bss_80142004` | `synthMasterFader[21].volume`, `[22].volume`, `[31].type` |
+| `D_main_bss_801420B8` | `midi_lastNote[7][8]` |
+| `D_main_bss_801420C4`, `420C8` | `dataMacSubTabmem[0].key`, `[1].value` |
+| `D_main_bss_80148448` | `midi_portstate[7][8]` |
+| `D_main_bss_80148454`, `456`, `458` | `dataLayerTab[0].key`, `[0].tag`, `[1].value` |
+| `D_main_bss_80148C52` | `dataMacTotal` + 2 (the code uses it as s32) |
+| `D_main_bss_80148C60`, `C67` | `synthGlobalVariable[8]`, `[15]` |
+| `D_main_bss_80148C6C`, `C70` | `dataCurveTab[0].key`, `[1].value` |

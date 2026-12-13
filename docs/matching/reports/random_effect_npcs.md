@@ -22,3 +22,7 @@ Matched `loadExplosionTextures` (119) and `ionExplosionNpcHandler` (291).
 `D_main_bss_80130B63` is `gGameSettings + 0x23`: every reloc site names it that way now, and this file reads
 `gGameSettings.unk23`. That is a struct member access, so `randomlyScaledEffectNpcHandler` keeps the load order
 without the `ExpansionFlagView` cast, which is removed.
+
+## Data and bss in C (2026-12-12)
+
+bss 0xF0 defined right after `common.h` (the header declares them in another order): `gExplosionTextures` (u8[0x28], as the header), `gExplosionHiTextures`, `gSmokeColorRampAlt`, `gIonExplosionTextures`, `gSmokeExplosionTextures`, `gIonExplosion2Textures`, `gSmokeColorRamp`. No aliases, no INCLUDE_RODATA removed.

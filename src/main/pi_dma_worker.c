@@ -23,14 +23,15 @@ struct PiDmaBatchRequest {
     void *vAddr;
 }; // size = 0xC
 
-extern struct PiDmaRingEntry gPiDmaRing[];
-extern OSIoMesg gPiDmaWorkerIoMesg;
-extern OSMesg gPiDmaWorkerMesgBuf[];
-extern OSMesgQueue gPiDmaWorkerMesgQueue;
-extern s32 gPiDmaRingReadIndex;
-extern s32 gPiDmaRingWriteIndex;
-extern volatile s32 gPiDmaWorkerBusy;
-extern OSId gPiDmaWorkerId;
+OSIoMesg gPiDmaWorkerIoMesg;
+OSMesg gPiDmaWorkerMesgBuf[2];
+OSMesgQueue gPiDmaWorkerMesgQueue;
+u8 D_main_bss_801112A8[8];
+struct PiDmaRingEntry gPiDmaRing[256];
+s32 gPiDmaRingReadIndex;
+s32 gPiDmaRingWriteIndex;
+volatile s32 gPiDmaWorkerBusy;
+OSId gPiDmaWorkerId;
 
 void piDmaWorker(OSId *workerId UNUSED) {
     struct PiDmaRingEntry *req;

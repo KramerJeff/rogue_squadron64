@@ -15,8 +15,16 @@
 #include "player.h"
 #include "secondary_weapons.h"
 
-#include "main/bss_80139020.h"
-#include "main/bss_80130B10.h"
+#include "PR/ultratypes.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "main/math_vec_trig.h"
 #include "main/texture_loader.h"
 #include "main/npc_slots.h"
@@ -34,28 +42,34 @@
 
 static struct hud_struct gTargetingHuds[2];
 
-// Interim Data externs
-extern char *targetingHudTextureNames[];
+struct HudByte2 {
+    u8 x, y;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvMTrackTexName);
+struct HudFloat2 {
+    f32 x, y;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvMTargetTexName);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvLockBTexName);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvLockTTexName);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvLockRTexName);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvLockLTexName);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvLockCTexName);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvBombTexName);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvTrackTexName);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/hud_targeting", strOvTargetTexName);
+struct HudByte2 lockMarkerPixelAnchors[6] = { { 10, 10 }, { 5, 7 }, { 11, 7 }, { 8, 5 }, { 8, 5 }, { 0, 0 } };
+struct HudFloat2 lockMarkerOffsets[5] = { { 0.0f, 0.0f }, { -5.5f, 0.0f }, { 5.5f, 0.0f }, { 0.0f, -5.5f }, { 0.0f, 5.5f } };
+char *targetingHudTextureNames[10] = { "ov/ov_target", "ov/ov_track", "ov/ov_bomb", "ov/ov_lockc", "ov/ov_lockl", "ov/ov_lockr", "ov/ov_lockt", "ov/ov_lockb", "ov/ov_mtarget", "ov/ov_mtrack" };
+f32 missileSpeeds[2] = { 9.0f, 11.0f };
+f32 missileStrengthScales[2] = { 1.0f, 1.7f };
+f32 torpedoSpeeds[2] = { 9.0f, 11.0f };
+f32 torpedoStrengthScales[2] = { 1.0f, 1.7f };
+f32 seekerMissileMaxSpeeds[2] = { 9.0f, 11.0f };
+f32 seekerMissileTurnRates[2] = { 10.0f, 11.0f };
+f32 seekerMissileStrengthScales[2] = { 1.0f, 1.7f };
+f32 seekerTorpedoMaxSpeeds[2] = { 7.5f, 9.5f };
+f32 seekerTorpedoTurnRates[2] = { 9.0f, 10.0f };
+f32 seekerTorpedoStrengthScales[2] = { 1.5f, 2.2f };
+f32 clusterMissileSpeeds[2] = { 9.0f, 11.0f };
+f32 clusterMissileStrengthScales[2] = { 1.0f, 1.7f };
+f32 bombStrengthScales[2] = { 1.0f, 1.7f };
+u16 seekerTargetCategories[6] = { 0x001F, 0x0005, 0x0006, 0x0007, 0xFFFF, 0x0000 };
+f32 secondaryProjectileScale[3] = { 1.0f, 1.0f, 1.0f };
+f32 ionCannonCockpitOffset[3] = { 0.0f, -0.1f, -1.2f };
+u32 D_mission_overlay_8010B4D8[2] = { 0x03C0E821, 0x8FBF0014 };
 
 /* All ten crosshair ui_elements of a hud_struct (0x028..0x207), viewed as one array. */
 struct HudUiElementView {
@@ -72,7 +86,7 @@ u8 configurePlayerSecondaryWeaponHud(u8 hudIdx, u8 weapon, u8 ammoCount, u8 isAd
     hud->secondaryWeaponCount = ammoCount;
     hud->secondaryWeaponReset = ammoCount;
     hud->secondaryWeaponIsAdvanced = isAdvanced;
-    hud->crosshairOnOff = (gGameSettingsFlags0 >> 7) & 1;
+    hud->crosshairOnOff = (gGameSettings.unlockAndSettingsFlags[0] >> 7) & 1;
     hud->fireOnRelease = (gMissionFlags >> 0xA) & 1;
 
     for (i = 0; i < 10; i++) {
@@ -229,8 +243,6 @@ struct HudInstance {
 struct SndEmitterVoiceView;
 s32 sndEmitterVoiceID(struct SndEmitterVoiceView *);
 
-extern u16 seekerTargetCategories[];
-
 u16 findNearestTargetableNpcInRange(f32 *pos, u16 current, struct HudVec3 *out, struct HudInstance *hud, u8 *outGroup,
                                     f32 dt) {
     struct HudVec3 dir;
@@ -369,7 +381,7 @@ u8 updateSecondaryWeaponFireState(u8 idx, f32 dt, f32 *aim, struct MeshInstance 
 
     fired = 0;
     h = (struct HudInstance *)&gTargetingHuds[idx];
-    h->crosshairOnOff = (gGameSettingsFlags0 >> 7) & 1;
+    h->crosshairOnOff = (gGameSettings.unlockAndSettingsFlags[0] >> 7) & 1;
     if (getPlayerVehicleId(0) == CRAFT_XWING && !areXwingSFoilsOpen(0)) {
         disabled = 1;
         if (0.0f < h->alpha_scaling) {
@@ -772,16 +784,6 @@ struct HudCam {
     /* 0x2C */ Mat4x3 mtx;
 };
 
-struct HudByte2 {
-    u8 x, y;
-};
-
-struct HudFloat2 {
-    f32 x, y;
-};
-
-extern struct HudByte2 lockMarkerPixelAnchors[];
-extern struct HudFloat2 lockMarkerOffsets[];
 u8 isTowCableDetached(void);
 f32 cosf(f32);
 f32 sinf(f32);
@@ -1077,21 +1079,6 @@ struct HudCueArgs {
     /* 0x15 */ u8 pad15[0xB];
 };
 
-extern f32 missileSpeeds[];
-extern f32 missileStrengthScales[];
-extern f32 torpedoSpeeds[];
-extern f32 torpedoStrengthScales[];
-extern f32 seekerMissileMaxSpeeds[];
-extern f32 seekerMissileTurnRates[];
-extern f32 seekerMissileStrengthScales[];
-extern f32 seekerTorpedoMaxSpeeds[];
-extern f32 seekerTorpedoTurnRates[];
-extern f32 seekerTorpedoStrengthScales[];
-extern f32 clusterMissileSpeeds[];
-extern f32 clusterMissileStrengthScales[];
-extern f32 bombStrengthScales[];
-extern f32 secondaryProjectileScale[];
-extern f32 ionCannonCockpitOffset[];
 void accumulateVectorInObjectFrame(f32 *out, f32 *local, f32 *frame);
 
 void fireSecondaryWeapon(u8 idx, u16 owner, f32 *aim, struct MeshInstance *model, s32 weapon,

@@ -79,3 +79,13 @@ Timings (wall clock): briefs, asm and the fork's C about 25 minutes; loadDatFile
 40 minutes; the other two about 15 minutes together.
 
 **Orchestrator (2026-11-30):** the symbol size alone did not fold `D_main_bss_801375EC/F0` into `gLevelDat`; six `addend:+0x14/+0x18` lines in `reloc_addrs.txt` did (the symbol and its size are in `symbol_files/main_overlay.txt` too). After the re-split the draft matched unchanged; `updateActiveGridCellState` (270) MATCHES and the file is all C.
+
+## Data and bss (80136FD0 0x600-0x640)
+
+- Defined `gConditionalSpawnItems`, `gConditionalSpawnCount`, `gLevelDat`, `gCameraItemReferencePos` after the includes. `dat_file_loading.h` declares `gLevelDat` and `gCameraItemReferencePos` extern first, in the wrong order, so incomplete-type `extern` lines for all four sit right after `common.h` (before any include), in target order.
+- No fillers. `gLevelDat` is the 0x20-byte `struct LevelDat`.
+
+## Aliases
+
+- `D_main_bss_801375EC` = `gLevelDat.width` (+0x14)
+- `D_main_bss_801375F0` = `gLevelDat.depth` (+0x18, with `cellHeads` after it)

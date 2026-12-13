@@ -14,7 +14,20 @@ void setCraftAnimationSlotParams(u8 slot, u8 mode, f32 duration);
 u8 getCraftAnimationSlotFlag(u8 slot);
 f32 getCraftAnimationSlotValue(u8 slot);
 
-struct CraftAnimList;
+typedef struct CraftAnimEntry {
+    char *attachName;
+    u8 attachIndex;
+    u8 flags;
+    u8 pad06[2];
+    f32 unk08;
+    f32 unk0C;
+} CraftAnimEntry;
+
+typedef struct CraftAnimList {
+    u8 count;
+    u8 pad01[3];
+    CraftAnimEntry *entries;
+} CraftAnimList;
 void allocateCraftAnimationStateForSlot(void *, u8, void *);
 
 #endif

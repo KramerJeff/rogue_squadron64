@@ -4,6 +4,7 @@
 // "route_%d" splines of frontend/starwars.dat, with the crawl song and 3D engine sounds. Skippable once seen
 // (unlock bit crawlId + 1). Per-craft state is gPostIntroCrawlCraft (struct UnkModelViewerCraft).
 #include "common.h"
+#include "game_settings.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "common_variables.h"
 
@@ -15,14 +16,22 @@
 #include "main/lookup_tables_asset_load.h"
 #include "main/audio_listener_snd_load.h"
 #include "main/musyx_synth.h"
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 #include "hob.h"
 #include "main/mesh_objects.h"
 #include "main/resource_tracking.h"
 #include "main/snd_file_parsing.h"
 #include "main/dat_file_loading.h"
 #include "main/model_projection_helpers.h"
-#include "main/bss_80139020.h"
+#include "PR/ultratypes.h"
+#include "main/scene_slots.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "menu_overlay/hangar_scene.h"
 #include "main/main_heap.h"
 #include "main/192E0.h"
@@ -30,41 +39,25 @@
 #include "menu_overlay/intro_crawl.h"
 #include "menu_overlay/format_text_elements.h"
 
-
-// Interim BSS externs
-extern Mat4x3 gIntroCrawlListenerMtx;
-extern Mat4x3 gIntroCrawlListenerInvMtx;
-
-/* RO/Data, uncomment when ro/data matching is possible
-s8 *gPostIntroCrawlCraftObjectNames[4][4] = {
+u8 gIntroCrawlTextId[4] = { 0x3E, 0x3F, 0x40, 0x41 };
+u8 gPostIntroCrawlNumCraft[4] = { 3, 4, 4, 4 };
+char *gPostIntroCrawlCraftObjectNames[4][4] = {
     { "xwing", "xwing", "xwing", NULL },
     { "xwing", "xwing", "xwing", "xwing" },
     { "awing", "awing", "awing", "awing" },
     { "vwing", "vwing", "vwing", "vwing" },
 };
-s8 *gPostIntroCrawlHobFiles[4][4] = {
-    { (s8 *) "pl_crafts/xwing", NULL, NULL, NULL },
-    { (s8 *) "pl_crafts/xwing", NULL, NULL, NULL },
-    { (s8 *) "pl_crafts/awing", NULL, NULL, NULL },
-    { (s8 *) "pl_crafts/vwing", NULL, NULL, NULL },
+char *gPostIntroCrawlHobFiles[4][4] = {
+    { "pl_crafts/xwing", NULL, NULL, NULL },
+    { "pl_crafts/xwing", NULL, NULL, NULL },
+    { "pl_crafts/awing", NULL, NULL, NULL },
+    { "pl_crafts/vwing", NULL, NULL, NULL },
 };
-*/
+u8 introCrawlYellowColor[4] = { 0xEB, 0xCD, 0x69, 0xFF };
+f32 gIntroCrawlCraftLodDistances[3] = { 32000.0f, 32000.0f, 32000.0f };
+f32 gIntroCrawlCraftVolumeRamp = 0.0f;
+u32 D_menu_overlay_800CD50C = 0x3C048010;
 
-// Interim ro/data externs
-extern char *gPostIntroCrawlCraftObjectNames[4][4];
-extern char *gPostIntroCrawlHobFiles[4][4];
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl", strVwing);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl", strAwing);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl", strXwing);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl", strPlCraftsVwing);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl", strPlCraftsAwing);
-
-INCLUDE_RODATA("asm/nonmatchings/menu_overlay/intro_crawl", strPlCraftsXwing);
 
 struct UnkModelViewerView {
     struct meshdef0_inner *scene; /* the mesh list drawn */
@@ -78,12 +71,8 @@ struct UnkModelViewerView {
     f32 fov;
     f32 nearPlane;
     f32 farPlane;
+    Mat4x3 invMtx;
 };
-
-extern struct UnkModelViewerView gIntroCrawlCameraSetup;
-extern void *gIntroCrawlUiTable;
-extern void *gIntroCrawlOverlayUiTable;
-extern void *gIntroCrawlDat;
 
 struct UnkModelViewerSndCfg {
     u16 unk00;
@@ -99,6 +88,7 @@ struct UnkModelViewerSndCfg {
     u16 unk20;
     u16 unk22;
     u16 unk24;
+    u8 pad26[0xA];
 };
 
 /* A position as the f32[3] the sound calls take, or as x, y, z. */
@@ -121,12 +111,6 @@ struct UnkModelViewerCraft {
     void *modelInstance;
 }; // size 0x90
 
-extern struct UnkModelViewerCraft gPostIntroCrawlCraft[];
-extern u8 gPostIntroCrawlNumCraft[];
-extern struct UnkModelViewerSndCfg gIntroCrawlSongConfig;
-extern s32 gIntroCrawlSongHandle;
-extern struct SndListener gIntroCrawlListener;
-
 struct UnkModelViewerDatXform {
     u8 pad00[0x10];
     struct Struct3f pos;   /* 0x10 */
@@ -143,8 +127,26 @@ struct UnkModelViewerModel {
     struct Struct3f scale; /* 0x24 */
 }; // size 0x30
 
+Mat4x3 gIntroCrawlListenerMtx;
+struct UnkModelViewerSndCfg gIntroCrawlSongConfig;
+struct Struct3f gIntroCrawlListenerPrevPos;
+struct SndListener {
+    u8 bytes[0x88];
+};
+
+struct SndListener gIntroCrawlListener;
+s32 gIntroCrawlSongHandle;
+struct UnkModelViewerModel gIntroCrawlModels[2];
+struct UnkGlyphFace *gIntroCrawlGlyphFaces;
+u8 D_menu_overlay_800D0118[8];
+struct UnkModelViewerCraft gPostIntroCrawlCraft[4];
+void *gIntroCrawlUiTable;
+void *gIntroCrawlOverlayUiTable;
+u8 D_menu_overlay_800D0368[8];
+struct UnkModelViewerView gIntroCrawlCameraSetup;
+void *gIntroCrawlDat;
+
 extern struct UnkModelViewerModel gIntroCrawlModels[];
-extern u8 gIntroCrawlCraftLodDistances[];
 
 int sprintf(char *, const char *, ...);
 
@@ -449,9 +451,6 @@ struct UnkTextMesh {
 struct UnkCrawlNode;
 struct UnkCrawlLists;
 
-extern struct UnkGlyphFace *gIntroCrawlGlyphFaces;
-extern u8 gIntroCrawlTextId[];
-extern u8 introCrawlYellowColor[4];
 
 void appendFaceGroupToList(struct UnkCrawlLists *owner, struct UnkCrawlNode *newNode);
 void appendMeshdef1ToList(struct UnkCrawlLists *owner, struct UnkCrawlNode *newNode);
@@ -664,7 +663,7 @@ f32 buildIntroCrawlTextMesh(u8 crawlId, struct meshdef0_inner *page) {
 static inline f32 *setIntroCrawlListenerMtxInline(f32 y) {
     buildScaleMat34(gIntroCrawlListenerMtx, 0.625f, 0.625f, 1.0f);
     translateMat34(gIntroCrawlListenerMtx, 0.0f, y, 0.0f);
-    mat3x3InverseInto(gIntroCrawlListenerInvMtx, gIntroCrawlListenerMtx);
+    mat3x3InverseInto(gIntroCrawlCameraSetup.invMtx, gIntroCrawlListenerMtx);
     return &gIntroCrawlListenerMtx[0][0];
 }
 
@@ -752,9 +751,6 @@ void startIntroCrawlAudio(u8 crawlId) {
     v3[2] = -m[7];
     sndAddListener(&gIntroCrawlListener, v1, v2, v2, v3, 2.0f, 2.0f, 50.0f, 0, 0x7F);
 }
-
-extern f32 gIntroCrawlCraftVolumeRamp;
-extern struct Struct3f gIntroCrawlListenerPrevPos;
 
 void updateIntroCrawlAudio(f32 dt, f32 spin, u8 crawlId) {
     MvVec3 pos;
@@ -861,38 +857,29 @@ void loadIntroCrawlModels(u8 crawlId) {
     }
 }
 
-/* These six are also referenced by the two tables in .data, so they keep their symbols. */
-extern char strVwing[];
-extern char strAwing[];
-extern char strXwing[];
-extern char strPlCraftsVwing[];
-extern char strPlCraftsAwing[];
-extern char strPlCraftsXwing[];
-
 /* gGameSettings.vehicleId; the assembly uses a separate symbol for this byte. */
-extern u8 gGameSettingsVehicleId;
 
 void selectPostCrawlCraft(u8 crawlId) {
     u8 i;
     char *objectName;
     char *hobFile;
 
-    switch (gGameSettingsVehicleId) {
+    switch (gGameSettings.vehicleId) {
     case CRAFT_XWING:
-        hobFile = strPlCraftsXwing;
-        objectName = strXwing;
+        hobFile = "pl_crafts/xwing";
+        objectName = "xwing";
         break;
     case CRAFT_YWING:
         hobFile = "pl_crafts/ywing";
         objectName = "ywing";
         break;
     case CRAFT_AWING:
-        hobFile = strPlCraftsAwing;
-        objectName = strAwing;
+        hobFile = "pl_crafts/awing";
+        objectName = "awing";
         break;
     case CRAFT_VWING:
-        hobFile = strPlCraftsVwing;
-        objectName = strVwing;
+        hobFile = "pl_crafts/vwing";
+        objectName = "vwing";
         break;
     case CRAFT_SNOWSPEEDER:
         hobFile = "pl_crafts/snowspeeder";
@@ -995,7 +982,7 @@ void releaseIntroCrawlModels(u8 crawlId) {
 Mat4x3 *setIntroCrawlListenerMtx(f32 y) {
     buildScaleMat34(gIntroCrawlListenerMtx, 0.625f, 0.625f, 1.0f);
     translateMat34(gIntroCrawlListenerMtx, 0.0f, y, 0.0f);
-    mat3x3InverseInto(gIntroCrawlListenerInvMtx, gIntroCrawlListenerMtx);
+    mat3x3InverseInto(gIntroCrawlCameraSetup.invMtx, gIntroCrawlListenerMtx);
     return &gIntroCrawlListenerMtx;
 }
 

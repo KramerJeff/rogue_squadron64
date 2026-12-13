@@ -1,7 +1,27 @@
 #ifndef MAIN_VIDEO_SCHEDULER_H
 #define MAIN_VIDEO_SCHEDULER_H
 
+#include "PR/os.h"
+#include "PR/sptask.h"
+#include "PR/ultratypes.h"
 #include "common_types.h"
+
+#include "main/video_types.h"
+
+extern s32         gPendingViSetFlags;
+extern s32         gPendingViClearFlags;
+extern OSViMode    gViModes[4];   // the four VI modes swapBufferWithViMode chooses from
+extern OSMesgQueue gFbArbiterLockMesgQueue;
+extern ViModeCopy  gCurrentViMode;      // the current VI mode
+extern OSMesgQueue gRetraceWaitMesgQueue;
+extern volatile u8 gViCurrentField;      // VI field being shown (osViGetCurrentField)
+extern u32         gGfxTaskDpTime;
+extern FbArbiter   gFbArbiter;      // 0x80128E98..0x80128ED7
+extern s32         gLastRetraceTime;
+extern u32         gDpDoneTime;
+extern u32         gRspGfxTime;
+
+extern OSTask gspTask; /* the graphics task handed to the scheduler */
 
 void lockFbArbiter(void);
 void unlockFbArbiter(void);

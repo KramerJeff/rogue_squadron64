@@ -9,9 +9,20 @@
 #include "rs_math.h"
 #include "main/192E0.h"
 #include "main/math_vec_trig.h"
-#include "main/bss_801128E0.h"
+#include "PR/os.h"
+#include "PR/mbi.h"
+#include "PR/sptask.h"
+#include "PR/ultratypes.h"
+#include "main/display_list_builder.h"
+#include "main/video_scheduler.h"
 
 double fabs(double); /* gcc builtin, expanded inline (no fabs is linked) */
+
+u8 quatNextAxis[4] = { 1, 2, 0, 0 };
+f32 gCachedFovDegrees = 0.0f;
+f32 gCachedFovCotangent = 0.0f;
+Vec3f gUnitDiagonalVec3 = { 0.57735026f, 0.57735026f, 0.57735026f };
+u32 D_main_80037858[2] = { 0xCB460483, 0x4A062814 };
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 // The same sqrt.s, not volatile, so the compiler may schedule other instructions across it (approved 2026-12-04).
@@ -468,7 +479,6 @@ void quatToRotationMatrix(Vec4f q, Mat4x3 m) {
 }
 
 void convertMat3x4ToQuat(Mat4x3 m, Vec4f out) {
-    extern u8 quatNextAxis[];
     f32 trace;
     f32 a;
     f32 b;
@@ -626,9 +636,6 @@ typedef struct {
     Mat4x3 viewMtx; /* used when the caller passes no matrix */
 } ViewCullCamera;
 
-extern f32 gCachedFovDegrees;
-extern f32 gCachedFovCotangent;
-extern Vec3f gUnitDiagonalVec3;
 extern u32 gScreenWidth;
 extern f32 gViewAspectScale;
 

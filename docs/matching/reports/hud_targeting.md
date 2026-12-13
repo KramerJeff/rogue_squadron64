@@ -118,3 +118,20 @@ Not tried / not needed: inlines for the projection and the list append (written 
 ## Vec3f cleanup, 2026-12-06
 
 HudVec3 became struct { f32 v[3]; }; d, p, pos, next, dir, delta, base.pos and targetPos now pass .v; 3 region warnings fixed. All functions still match.
+
+## Data and bss in C (2026-12-12)
+
+The file defines its data. Function table: all 14 `MATCH`; `check_func.py` reports string-symbol PROBLEMs (below).
+
+- `.data` (0xF0): `lockMarkerPixelAnchors[6]`, `lockMarkerOffsets[5]`, `targetingHudTextureNames[10]`, the
+  missile/torpedo/seeker/cluster/bomb speed, turn and strength tables, `seekerTargetCategories[6]`,
+  `secondaryProjectileScale[3]`, `ionCannonCockpitOffset[3]`, pad `D_mission_overlay_8010B4D8[2]`.
+  `HudByte2`/`HudFloat2` moved to the top of the file for this. The ten `INCLUDE_RODATA` texture-name lines are
+  gone (literals in the table, in table order; the compiler emits them in reverse, as the target has them).
+- Tool limit: the table's string pointers are `ext strOv...TexName` on the target side and `.rodata+off` on ours, so
+  `check_func.py` prints a `.data` PROBLEM and "other objects reference it" for the ten `strOv*` names. Checked by
+  hand: every pointer resolves to the same rodata offset, all 240 `.data` bytes match, `.rodata` size matches.
+
+## Aliases
+
+None.

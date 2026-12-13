@@ -180,3 +180,11 @@ in parallel with the sched1 dump analysis).
 ## Vec3f cleanup, 2026-12-06
 
 Retyped `struct DebrisVec3` and `struct MeVec3` as `{ f32 v[3]; }` (struct copies kept) and rewrote every `.x/.y/.z` use as `.v[0..2]`; vector arguments now pass `.v`. Fixes the 7 region warnings (npcDebris1Update, trailNpcHandler). OBJECT MATCH.
+
+## Data and bss
+
+Defined `shockwaveMeshNames`, `glowBlinkPhaseRates` (u16[19][4]), `glowColors` (struct Color4b[19]), `glowScales`, `glowCameraOffsets`, `hobGlowFlags` (40 name/flag pairs plus a NULL terminator, at the old extern's place after `struct UnkSfxMeshFlag`), and the pad `D_main_800A0D64` (u32[3]). The first five sit where the shock-string `INCLUDE_RODATA` lines were; their externs above stay as forward declarations. Deleted all 43 string `INCLUDE_RODATA` lines (strings are literals now). OBJECT MATCH.
+
+## Data and bss
+
+Defined (range 80139990 0xCE0-0xF20): `gTrailRenderNodeTemplate` (struct UnkSfxRoot, 0x224), `gActiveTrailCount`, `gGlowMatrixFreeCount` (u8), `gGlowMatrixFreeList`, `gGlowMatrixCache`. The extern lines at the top fix the common order (the struct is defined later in the file); the definitions sit where the old externs were. No aliases, no INCLUDE_RODATA removed. check_func: OBJECT MATCH.

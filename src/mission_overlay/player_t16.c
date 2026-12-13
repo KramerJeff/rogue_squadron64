@@ -3,6 +3,7 @@
 // and playerT16UpdateWeapons (blasters from the "a_b" attach points, secondary weapon, fire mode).
 // T16State is the 8-byte per-player state; playerT16FireBlaster has no caller (its body is inlined in the update).
 #include "common.h"
+#include "game_settings.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
 #include "main/scene_slots.h"
@@ -16,8 +17,13 @@
 #include "main/main_heap.h"
 #include "main/npc_slots.h"
 #include "main/mesh_objects.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80139020.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/hud_targeting.h"
 #include "mission_overlay/craft_animation_slots.h"
@@ -26,10 +32,17 @@
 #include "main/npc_cues_emitters.h"
 #include "main/craft_npc_spawning.h"
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_t16", strT16Glwa);
+struct CraftAnimEntry gT16CraftAnimEntries[4] = {
+    { "trl", 0, 3, { 0, 0 }, 0.8f, 0.5f },
+    { "trl", 1, 3, { 0, 0 }, 0.8f, 0.5f },
+    { "trl", 2, 3, { 0, 0 }, 0.8f, 0.5f },
+    { "glwa", 0, 0x11, { 0, 0 }, 4.0f, 0.4f },
+};
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_t16", strT16Trl);
+struct CraftAnimList gT16CraftAnimList = { 4, { 0, 0, 0 }, gT16CraftAnimEntries };
 
+f32 gT16ShotScale[3] = { 1.0f, 1.0f, 1.5f };
+u32 D_mission_overlay_80109A54[3] = { 0x46020032, 0x00000000, 0x4501002A };
 
 s32 countTrailingZeros16(u16);
 
@@ -43,7 +56,7 @@ void playerT16Init(void *stateBuf, s32 player, s32 flags) {
     p->craftType = 7;
     initPlayerCraftMovementMode(p);
     hp = 80.0f;
-    if (gGameSettingsCheatCodeFlags & 0x40) {
+    if (gGameSettings.cheatCodeFlags[0] & 0x40) {
         hp = 40.0f;
     }
     p->currentHealth = hp;
@@ -176,7 +189,6 @@ typedef struct {
 } T16SlotArgs;
 
 extern char strT16BlasterAttach[];
-extern f32 gT16ShotScale[3];
 
 void playerT16UpdateWeapons(s32 *state, f32 dt) {
     f32 muzzleMtx[12];
@@ -212,7 +224,6 @@ void playerT16UpdateWeapons(s32 *state, f32 dt) {
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u8 gT16CraftAnimList[];
 
 
 void playerT16UpdateFlight(T16State *, f32);
@@ -247,7 +258,7 @@ s32 playerT16Update(struct NpcContext *self, u16 msg, f32 *msgData) {
         loadPlayerStartPosition(p, NULL);
         playerT16Init(state, (s32)spawnArgs[0], hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot(p, 0, gT16CraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, &gT16CraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.25f, 0.25f, 6);

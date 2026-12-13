@@ -1004,3 +1004,66 @@ ISSUES.md B13 / code_audit/phase4/triage.md P7. gcc `-Warray-bounds` / "region o
 - Local externs in other files: `video_scheduler.c:15` (`u32 gFrameRenderStateFrameCounter`), `render_mode_profiler.c:169`
   (`u8 D_main_bss_8011A898`), `texture_loader.c:1229` (`u8 D_main_bss_8011A899`). The labels still exist in the
   bss asm, so they link; they are the same object's fields.
+
+## Data and bss
+
+Defined in `.data` (from `38240.data.s` and `38250.data.s`, no gap between them): `gDefaultMaterialParams` (struct `MaterialParams`, moved to the top of the file),
+`gScreenOverlayFillPending`, `gFrameInitDisplayList` (`u32[65]`), `gMaterialRenderPresetModeTable`, `gRenderPresetModeTable`,
+`gMaterialSecondaryPresetModeTable`, `gSecondaryPresetModeTable`, `gIdentityFixedMtx` (`u32[16]`).
+Fillers: `D_main_80037651` (u8), `D_main_80037652` (u16), `D_main_80037654` (u32), the 7 zero bytes after `gScreenOverlayFillPending`.
+A `u8[7]` filler is 4-aligned by gcc and shifts everything after it; the three natural-size fillers do not.
+No aliases. No INCLUDE_RODATA removed. `gspTask` is defined in video_scheduler.c; `gGfxUcodeText` / `gGfxUcodeData` stay extern here.
+
+## Data and bss (2026-12-12, Task 8)
+
+Range 0x200-0x16390 of the old `asm/data/main/801128E0.bss.o` (188 labels), now linked from this file. gcc orders
+`.comm` symbols by first declaration, and `include/main/display_list_builder.h` declared this range out of address
+order while also holding the types the definitions need (`gPostSwapFlags`, typedef `PostSwapFlags`, cannot be declared
+ahead of its slot). The types moved to the types-only header `include/main/video_types.h` (with video_scheduler's);
+both headers include it. `OBJECT MATCH` (all 77 C functions still match).
+
+- All 140 definitions sit above the declaring includes, in address order, after `PR/sptask.h` and
+  `main/video_types.h`. The local types they need (`MeshReleaseEntry`, `VtxCacheSlotVtx`, `FaceVtxLoad`,
+  `PassDlRange`, `OrderedDrawRef`, `TextDlRef`, `FrameTimeAccum`) moved up with them.
+- Fillers (no label and no alignment explains the gap): `D_main_bss_80112AE8[8]`, `D_main_bss_80112B28[8]`,
+  `D_main_bss_80113234` (u32) + `D_main_bss_80113238[8]`, `D_main_bss_801142C8[8]`, `D_main_bss_801163D0`,
+  `D_main_bss_8011A834`, `D_main_bss_8011A91C`, `D_main_bss_8011D08C`, `D_main_bss_8011D098[0x400]`,
+  `D_main_bss_8011DC48`, `D_main_bss_8011DC60`, `D_main_bss_8011DC68[0xB000]` (the unlabelled 0xB000 after
+  `gDpDoneMesgBuf`).
+- Array sizes taken from the code: `gVtxCacheSlotOfVertex[0x1000]` (cleared with 0x1000), `gFrame*Chunks[2]`,
+  `gTextDLs[0x40]`, `gTextDlRefs[0x40]`, `gOrderedDrawDl[0x200]`, `gPassOrderedDrawStart[4]`, `gVideoFlags[12]`
+  (video_scheduler indexes it up to [8]; 9 bytes would put `gClearColorR` at 0x7D89), `gFrameMtxBuffers[2]`.
+  `gDLPatchCount` stays `u8[1]` (only [0] is used, and an 8-aligned array cannot start at 0x8011D094).
+- `struct FaceVtxLoad` is now `{ cmd; buf; count; }` defined as `gVtxLoadCmd`: an 8-byte `{buf, count}` cannot sit
+  at 0x8011A44C (objects over 4 bytes are 8-aligned). `cmd` becomes a struct field, so the store through it may
+  alias it (in_struct). `closeFaceVtxLoad` and `flushOrientedFaceVerts` therefore read `cmd` into a local first,
+  which gives the target's single load. The `{cmd, buf, count}` layout is inferred from the access pattern and
+  the alignment limit, not known from the original source.
+- Field views became field accesses: `gMeshReleaseQueue[i].b/.c/.d/.e`, `gVtxCacheSlots[i].stamp`,
+  `gOrderedDrawDl[i].dl/.mtx/.node`, `gDepthDrawEntries[n].dl/.mtx/.node/.depthOnly`,
+  `gPassOrderedDrawStart[k].orderedStart .. earlyEnd`, `gTextDlRefs[k].dl`, `gVideoFlags[1..8]`,
+  `gFrameMtxBuffers[1]`, `gFrameGfxTaskMsg.type/.task`. The text buckets go through
+  `gRenderPassBuckets[k].textBuckets` with casts, because that header field is typed `struct DepthDrawEntry *`.
+  It is read that way in `beginFrameDLChunk`, so its type was left alone.
+
+## Aliases
+
+- `gFrameGfxTaskMsgTask` = `gFrameGfxTaskMsg.task`
+- `gMeshReleaseQueueVtxCol` = `gMeshReleaseQueue[].b` (+4), `gMeshReleaseQueueFaces` = `[].d` (+0x14),
+  `gMeshReleaseQueuePatches` = `[].e` (+0x18)
+- `gVtxCacheSlotStamps` = `gVtxCacheSlots[].stamp`
+- `D_main_bss_8011406C` = `gVtxCacheSlotOfVertex[0xDAC]`; `D_main_bss_8011437C` = `gLightCacheValidMask[0x1F]`
+- `D_main_bss_801163DC` .. `D_main_bss_801163F8` = `gVideoBufferAddresses[1..8]`
+- `gOrderedDrawMtx` = `gOrderedDrawDl[].mtx`, `gOrderedDrawNode` = `[].node`, `D_main_bss_80116C40` = `gOrderedDrawDl[0xB0].dl`
+- `gDepthDrawEntryDl/Mtx/Node/DepthOnly` = `gDepthDrawEntries[].dl/.mtx/.node/.depthOnly`
+- `gPassOrderedDrawEnd`, `gPassLateTextStart`, `gPassLateTextEnd`, `gPassEarlyTextStart`, `gPassEarlyTextEnd` =
+  `gPassOrderedDrawStart[].orderedEnd/.lateStart/.lateEnd/.earlyStart/.earlyEnd`
+- `gVtxLoad` = `gVtxLoadCmd.buf`; `D_main_bss_8011A450` = `gVtxLoadCmd.count` (the `reloc_addrs.txt` entries that
+  named `gVtxLoad+4` now name `gVtxLoadCmd+8`; those naming `D_main_bss_8011A89A+n` now name `gFrameRenderState+0x2A+n`)
+- `gTextDlRefDls` = `gTextDlRefs[].dl`
+- `gAntialiasMode`, `gViAntialiasFlag`, `gViInterlaceFlag`, `gFieldRenderFlag`, `gViFieldModesFlag`,
+  `gViDitherFilterFlag`, `gViDivotFlag`, `gViGammaFlag` = `gVideoFlags[1..8]` (render_mode_profiler.c now reads
+  `gVideoFlags[1]`)
+- `D_main_bss_8011A871` .. `D_main_bss_8011A8B8` and `gFrameRenderStateFrameCounter` = `gFrameRenderState` fields
+- `gFrameMtxBuffer1` = `gFrameMtxBuffers[1]`; `D_main_bss_8011A8C9` = `gPostSwapFlags.ackPending`
+- `gRenderPassTextBuckets` = `gRenderPassBuckets[].textBuckets`

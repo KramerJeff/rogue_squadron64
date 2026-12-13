@@ -1,32 +1,11 @@
-#ifndef BSS_801128E0_H
-#define BSS_801128E0_H
+#ifndef MAIN_VIDEO_TYPES_H
+#define MAIN_VIDEO_TYPES_H
 
 #include "PR/os.h"
+#include "PR/ultratypes.h"
 #include "PR/mbi.h"
 #include "PR/sptask.h"
-#include "PR/ultratypes.h"
-#include "main/display_list_builder.h" /* struct RenderPassBuckets */
-
-// Commented out variables are fake
-
-/* The frame buffer arbiter, 0x80128E98..0x80128ED7.  One struct in the original: the asm reaches its
-   fields as offsets from one register.  In gcc 2.7.2 a constant-offset field access goes through
-   memory_address, so its address gets a pseudo of its own that loop.c can hoist and cse can derive the
-   other field addresses from (use_related_value); a variable-index field access stays sym+reg. */
-typedef struct {
-    /* 0x00 */ u32 fb[3];          /* framebuffer address of each slot */
-    /* 0x0C */ u16 age[3];         /* retraces a queued slot has waited */
-    /* 0x12 */ u8 state[3];        /* 0 free, 1 drawing, 2 drawn, 3 queued, 4 swap requested, 5 on screen */
-    /* 0x15 */ u8 count;           /* number of slots in use */
-    /* 0x16 */ u8 shownRetraces;   /* retraces the frame on screen has been shown for */
-    /* 0x17 */ u8 minRetraces;     /* retraces a frame stays on screen before the next one may replace it */
-    /* 0x18 */ u32 shownStart;     /* osGetTime when the frame on screen was first shown */
-    /* 0x1C */ s32 lastShownTime;  /* time the previous frame was on screen, -1 before the first one */
-    /* 0x20 */ s32 lastDpTime;     /* its RDP time */
-    /* 0x24 */ s32 lastFrameId;    /* its frame counter */
-    /* 0x28 */ u32 frameId[3];     /* gFrameRenderStateFrameCounter when the slot was allocated */
-    /* 0x34 */ u32 dpTime[3];      /* RDP time (gGfxTaskDpTime) of the frame drawn into the slot */
-} FbArbiter;
+#include "common_types.h"
 
 /* RSP/RDP scheduler flags, 0x8011A89B..0x8011A8A0.  One struct in the original (the asm derives the
    field addresses from one register); they are shared between threads and volatile: the target never
@@ -85,7 +64,6 @@ struct FrameRenderState {
     /* 0x46 */ u8 pad46[2];
     /* 0x48 */ u32 bucketCount;        /* 8011A8B8: face depth buckets, (nMats + 1) * 2 */
 }; // size 0x4C
-extern struct FrameRenderState gFrameRenderState;
 
 /* Post-swap flags, 0x8011A8C8, set together by setPostSwapPendingFlags.  The VI thread clears
    rdpResetPending, so the two functions that wait on it read it with a volatile access; the plain
@@ -94,6 +72,63 @@ typedef struct {
     /* 0x0 */ u8 rdpResetPending; /* postSwapRdpReset still has to send the gfx task */
     /* 0x1 */ u8 ackPending;      /* waitForPostSwapAck still has to wait for it */
 } PostSwapFlags;
+
+struct DisplayListBuffer {
+    struct DisplayListBuffer *next; /* 0x000 */
+    struct DisplayListBuffer *prev; /* 0x004 */
+    Gfx displayList[0x20];          /* 0x008 */
+}; // size 0x108
+
+struct gMaterialSlots {
+    /* 0x0 */ u16 material_type;
+    /* 0x2 */ u16 textureSlot;
+}; // size 0x4
+
+struct timeSnapshotFiller_arg0 {
+    u32 frameCounter;     /* 0x00 */
+    u32 prevFrameCounter; /* 0x04 */
+    u32 swapState;        /* 0x08 */
+    f32 swapTimeA;        /* 0x0C */
+    f32 swapTimeB;        /* 0x10 */
+    f32 swapTimeAvgA;     /* 0x14 */
+    f32 swapTimeAvgB;     /* 0x18 */
+    f32 viPeriodSec;      /* 0x1C */
+    f32 frameDeltaSec;    /* 0x20 */
+    f32 snapshotDeltaSec; /* 0x24 */
+}; // size 0x28
+
+struct DepthDrawEntry {
+    struct DepthDrawEntry *next; /* 0x00 */
+    Gfx  *dl;                                     /* 0x04 */
+    Mtx  *mtx;                                    /* 0x08 */
+    UNIDENTIFIED_TYPE *node;                      /* 0x0C scene node that produced dl */
+    u8    depthOnly;                              /* 0x10 1 when the mesh has no ordered-draw part */
+    u8    pad11[3];                               /* 0x11 I do not trust the compiler to put this padding here */
+}; // size 0x14
+
+struct RenderPassBuckets {
+    struct DepthDrawEntry *meshBuckets[0x40]; /* 0x000 depth buckets of gDepthDrawEntries */
+    struct DepthDrawEntry *textBuckets[0x20]; /* 0x100 depth buckets of text DL refs (TextDlRef) */
+}; // size 0x180
+
+/* The frame buffer arbiter, 0x80128E98..0x80128ED7.  One struct in the original: the asm reaches its
+   fields as offsets from one register.  In gcc 2.7.2 a constant-offset field access goes through
+   memory_address, so its address gets a pseudo of its own that loop.c can hoist and cse can derive the
+   other field addresses from (use_related_value); a variable-index field access stays sym+reg. */
+typedef struct {
+    /* 0x00 */ u32 fb[3];          /* framebuffer address of each slot */
+    /* 0x0C */ u16 age[3];         /* retraces a queued slot has waited */
+    /* 0x12 */ u8 state[3];        /* 0 free, 1 drawing, 2 drawn, 3 queued, 4 swap requested, 5 on screen */
+    /* 0x15 */ u8 count;           /* number of slots in use */
+    /* 0x16 */ u8 shownRetraces;   /* retraces the frame on screen has been shown for */
+    /* 0x17 */ u8 minRetraces;     /* retraces a frame stays on screen before the next one may replace it */
+    /* 0x18 */ u32 shownStart;     /* osGetTime when the frame on screen was first shown */
+    /* 0x1C */ s32 lastShownTime;  /* time the previous frame was on screen, -1 before the first one */
+    /* 0x20 */ s32 lastDpTime;     /* its RDP time */
+    /* 0x24 */ s32 lastFrameId;    /* its frame counter */
+    /* 0x28 */ u32 frameId[3];     /* gFrameRenderState.frameCounter when the slot was allocated */
+    /* 0x34 */ u32 dpTime[3];      /* RDP time (gGfxTaskDpTime) of the frame drawn into the slot */
+} FbArbiter;
 
 /* The current VI mode, 0x80128C90.  The game also writes the two vStart words by halves (high half
    = first active line, low half = last), so it is a union with a halfword view. */
@@ -107,48 +142,9 @@ typedef union {
 #define VI_VSTART1_LO 0x23
 #define VI_FLDREGS_HALVES (sizeof(OSViFieldRegs) / 2)
 
-extern u8          gVideoThreadStack[0x2000]; // video thread stack
-extern s32         gVideoBufferAddresses[9];      // framebuffer partition addresses (partitionFramebufferMemory)
-extern OSMesgQueue gSpSchedMesgQueue;
-extern u8         *gTlutArenaLow;
-extern u8         *gTextureArenaNext;
-extern OSMesgQueue gAudioTaskDoneMesgQueue;
-extern OSMesgQueue gGfxTaskDoneMesgQueue;
-extern u32         gScreenWidth;
-extern u32         gScreenHeight;
-extern s16         gFramebufferBpp;
-extern u8         *gTextureArenaStart;
-extern u8         *gTextureArenaEnd;
-extern u8          gVideoFlags[];
-extern PostSwapFlags gPostSwapFlags;
-extern s32         gPrevFrameRetraceTime;
-extern s32         gFrameRetraceDelta;
-extern u16         gViewportY1;
-extern u32         gCpuFrameTime;
-extern u32         D_main_bss_8011A918;
-extern u32         gDpBufBusyTime;
-extern u32         gDpTmemBusyTime;
-extern Gfx        *gFrameDLChunkLink;
-extern u32         gDpPipeBusyTime;
-extern Gfx        *gDisplayListHead;
-extern s32         gPendingViSetFlags;
-extern s32         gPendingViClearFlags;
-extern OSViMode    gViModes[4];   // the four VI modes swapBufferWithViMode chooses from
-extern OSMesgQueue gFbArbiterLockMesgQueue;
-extern ViModeCopy  gCurrentViMode;      // the current VI mode
-extern OSMesgQueue gRetraceWaitMesgQueue;
-extern volatile u8 gViCurrentField;      // VI field being shown (osViGetCurrentField)
-extern u32         gGfxTaskDpTime;
-extern FbArbiter   gFbArbiter;      // 0x80128E98..0x80128ED7
-extern s32         gLastRetraceTime;
-extern u32         gDpDoneTime;
-extern u32         gRspGfxTime;
-
-extern s32 gDisplayFullHeight;
-extern OSTask gspTask; /* the graphics task handed to the scheduler */
-
-extern void *gMaterialNames;
-extern void *gMaterialParamsTable;
-extern struct RenderPassBuckets gRenderPassBuckets[4]; /* top of it is the SP task scheduler thread stack */
+typedef struct {
+    u8 type;
+    OSTask *task;
+} RsSpMsg;
 
 #endif

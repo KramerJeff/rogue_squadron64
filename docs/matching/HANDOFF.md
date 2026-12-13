@@ -187,7 +187,7 @@ How the high-class mismatches of ISSUES section 6 were fixed (2026-12-06), for t
 For a wave with many symbols (the low class: 112), step 1 goes to workers too: **phase A**, three workers on
 disjoint sets of defining files and their headers, writing each declaration from the definition (local structs
 forward-declared, or moved when users need the fields) and listing the user files that now break; **phase B**,
-the step 2 workers. Give all `include/main/bss_*.h` and shared headers to one phase A worker. Review phase A's
+the step 2 workers. Give all shared headers to one phase A worker. Review phase A's
 global types against the table's "Reference" column before phase B ends: a worker that picks a weaker type (`u8 *`
 for a struct pointer, `u8[]` for a 2-D array) makes every user cast. After the gate, regenerate the list: files no
 worker owned (users the old list did not name) show up there.
@@ -248,6 +248,105 @@ overlay vram and keeps the auto name; `rename_symbols.py` now adds the attribute
 `entry` segment (splat never applies them, so `func_entry_80000400`/`8000040C` stay). A worker typing doc text with
 backticks inside `bash -c "..."` runs those words as commands; tell workers to write text with the file tools.
 
+## A data wave
+
+Moving `.data` / `.bss` from splat's assembly into C (`docs/ROADMAP.md`, "What is left", item 3). Workers follow
+"Data and bss" in [WORKER_BRIEF.md](WORKER_BRIEF.md) and end with `check_func.py` at `OBJECT MATCH`. The pilot was
+`mission_overlay/tow_cable` (2026-12-12). Once per wave, with no worker running:
+
+1. **Header changes** the workers asked for (struct sizes, declarations), then re-check those files. Main data
+   that overlay files use (`9EAE0`, `9F850`, `80130B10`, `80130BD0`) stays global, with an `extern` in a shared
+   header. Those overlay files must still pass `check_all.sh` in the same wave.
+2. **Flip** each converted file: in `roguesquadron.yaml` the segment type `data` becomes `.data` and `bss` becomes
+   `.bss`; in `provisional.ld` the line `build/asm/data/<seg>/<file>.data.o(.data);` becomes
+   `build/src/<seg>/<file>.o(.data);` (same for `.bss`), or is deleted if the `src` line is already there. For a
+   range of a shared blob, the blob is split first (`data_queue.py --propose`, `tools/data_owners.txt`); main's
+   bss blobs are already mapped, with a worked `--propose` example, the evidence per boundary and each owner's
+   symbols, in [reports/main_bss_split.md](reports/main_bss_split.md). Delete
+   from `symbol_files/` every field alias listed under `## Aliases` in the workers' reports (a splat label inside a
+   struct or array the C now defines, such as `gTowCableAttachId` = `gTowCableState.attachId`), so the symbol
+   files name only what the C defines. Grep `reloc_addrs.txt` and the yaml for the name as well. Delete the
+   `strX` labels whose `INCLUDE_RODATA` lines the workers removed too (now anonymous literals): list them with
+   `git diff -U0 src | grep '^-INCLUDE_RODATA'` and confirm nothing else references them. Keep the label of a
+   string that directly follows an `INCLUDE_RODATA` label the file still has: without it splat grows the kept
+   label over the string, the C emits the string a second time, and the file's `.rodata` grows (2026-12-12:
+   `strMenuEDread` after `D_menu_overlay_800A5130` in hangar_scene, `strCutsceneTypeSpecial` after
+   `D_cinematic_overlay_800A5130` in cutscene_player; a `size:` attribute on the kept label did not stop splat).
+3. **Delete the stale assembly**: `asm/data/<seg>/<file>.data.s` / `.bss.s` and `build/asm/data/<seg>/<file>.*.o`.
+   splat does not remove them and the `Makefile` still assembles every `.s` under `asm/data` (`--snapshot` copies
+   only objects named in `provisional.ld`, so they do no harm there). `data_queue.py --check` reports each one as
+   `stale asm source`. One that comes back after every split means its yaml line was not flipped: the
+   `level_config` data has been linked from C for a while, but its yaml line is still `data`.
+4. **Re-split**: `~/venvs/rogue_squadron64/bin/splat split roguesquadron.yaml`, then on Windows
+   `git checkout -- roguesquadron.ld undefined_syms_auto.txt`.
+5. **Delete stale assignments.** After the restore, delete the line of every converted symbol from
+   `undefined_syms_auto.txt` (and `undefined_funcs_auto.txt`). A symbol assigned there is a linker-script
+   assignment that silently overrides the C definition, so a misplaced object still links to the right address and
+   the hash cannot catch it. (tow_cable had none: splat-defined objects are not in these files, but sized symbols
+   inside a blob can be.) A name assigned there that the C still uses under that name (`gAccountErased` =
+   0x800CCC55, defined by menu_screens as splat's `D_menu_overlay_800CCC55`) means the C should define the object
+   under the assigned name: rename the definition, drop the file's `extern` lines, delete the assignment.
+6. **Build and check**: `rm -rf build/src build/asm && make -j10 && sha1sum build/tyler.z64 && python3
+   tools/data_queue.py --check`. The `Makefile` does not track the `asm/nonmatchings` files an object includes, so
+   after a re-split a plain `make` can link stale objects (a change to `tools/modern-asn64.py` does rebuild every C
+   object). The hash must
+   match and `--check` must exit 0 (16-aligned ranges, no gaps or overlaps, owners exist, no stale assignment, no
+   stale asm source). Also look up each converted symbol in `build/tyler.elf.map`.
+7. **Only after the hash matched**: `python3 tools/check_func.py --snapshot && bash tools/check_all.sh`, expecting
+   `0 failing`.
+8. **Commit** each C file with its report (`Move <what> data and bss into C in <segment>/<file>`), then the yaml,
+   `provisional.ld`, `undefined_syms_auto.txt` and header changes of the wave in one commit.
+
+If the hash does not match: do not snapshot. Compare the converted symbols' addresses in the map with the symbol
+files, and the section sizes with the old objects (`mips-linux-gnu-objdump -h`). The usual causes are bss order
+(statics are emitted before globals), an object over 4 bytes realigned to 8, or a missing non-zero padding word.
+
+**A data word pointing into the middle of a string** (2026-12-12, `font_and_player_anim`: `"normal11"` at 0x8003B4D0
+sat inside the `strNormal10Chars` label) is a plain number in splat's object, so `check_func.py` reports `target
+00000000 {abs} vs yours {.rodata+off}` and cannot reach `OBJECT MATCH` before the flip. Adding a label there and
+re-splitting only changes the message to `{strNormal11} vs {.rodata+0xC0}`, because the old ref C object does not
+define it. Check by hand that the file's rodata start plus the offset equals the target address, then flip: the hash
+decides, and after the snapshot the file checks against itself. Do not keep such a label once the string is a literal.
+Main's first-half data owners (`display_list_builder` ... `texture_loader`) also appear in the second `(.data)` list
+of `provisional.ld`; the first occurrence places the section and the later line is a no-op.
+
+**Flipping a shared bss blob** (Task 8, main's 12 blobs into 36 owners, 2026-12-12). What decided it:
+
+- Rewrite every alias user before the flip, not after. Users in non-owner files cannot be checked against
+  `build/ref` (the reference names the alias, the candidate the struct). Compare them resolved instead: map each
+  relocation in both objects to an address through the old `tyler.elf` and diff the text; equal means the rewrite is
+  exact. A rewrite that needs the field as its own symbol shows up as an extra `addiu` (gPlayerCraftMatrices: +4
+  bytes in 14 files); revert those and keep the name under Ruling 18.
+- Ruling 18 names (`curSeqIdByte`, `gTerrainTexCacheSizeLow`, `gGridNormalBlockCountLow`, `gPlayerCraftMatrices`)
+  are `provisional.ld` assignments after `osMemSize`, and stay in the symbol files so splat keeps writing them.
+- Asm that reaches into the middle of a struct by an offset that splat labels on its own (`synthInfoPbInfo+5`,
+  `+0x106`): a `size:` attribute in the symbol file does not stop spimdisasm's bss auto-labels. Add `reloc_addrs.txt`
+  entries (rom, HI16/LO16, `sym`, `addend`) instead. Re-point every existing override whose symbol leaves the files
+  (`gVtxLoad+4` became `gVtxLoadCmd+8`).
+- When a header declares a range out of order and also holds the typedefs the definitions need, split the types into
+  a types-only header; moving externs around inside the header does not fix the order.
+- After the flip: delete the blobs' `asm/data/main/*.bss.s` and `build/asm` objects, re-split, restore
+  `roguesquadron.ld` and `undefined_syms_auto.txt`, clean build, hash, then snapshot (it drops the old blob refs).
+  The ad-hoc `include/main/bss_*.h` headers were replaced by the headers they included and deleted.
+
+**Orphans left in assembly** (Task 9, 2026-12-13). `data_queue.py` lists them in `EXCLUDED`, so it shows nothing left.
+
+- `main/A2360.data`, `main/A2380.data`: read only by `asm/main/8F970.s` by `%hi`/`%lo` name.
+- `main/A2390.data` (0x3670, MusyX pitch, ADPCM and volume/pan tables): read only by the hand-written `8F970` and
+  `94A80` blocks, which build each address with `lui`/`ori` (`0x800A1790`, `0x800A2FD0`, `0x800A4DE8`...).
+- `main/381C0.data` (0x60): a memory-map table (`{end address, attribute}` pairs: RDRAM, SP memory, cartridge
+  domains) and two junk padding words. Nothing reads it. Data links in text order, so its owner is one of
+  `boot_threads`, `main_heap` or `fatal_error_halt` (text between `overlay_loading` and `vi_mode_timing`). None of
+  them has other data, so all three link the same and the evidence cannot pick one.
+
+**Unreferenced strings converted by link order** (Task 9). Check the alignment of the next file's first constant:
+`strCableCam` (12 bytes, then 4 zero bytes) sits before effect_objects's first rodata, a `double`, so it is
+effect_objects's own literal (`gCableCamItemName = "__cable_cam"`), and the double's 8-alignment makes the gap.
+The credits text follows medals_and_rank's junk pad word `0x8FC200C0`. The compiler emits a string after the file's
+other rodata, so the text has to come last in the C file: `gCreditsTextPtr` and its pad are defined at the end,
+below `datajunk`, with the 3 junk words after the string as `rodata_padding_medals_and_rank`. Before the flip, `check_func.py` reports a rodata size and a
+`.data` relocation difference; compare the candidate's `.rodata` with the reference plus the orphan's bytes by hand.
+
 ## Orchestrator fixes after a wave
 
 Only with no worker running. Batch every reloc and symbol fix of the wave into one re-split.
@@ -300,8 +399,8 @@ Only with no worker running. Batch every reloc and symbol fix of the wave into o
   `INCLUDE_RODATA` line, never for a symbol whose single user is a function that is already C. When rodata was still
   standalone assembly (until commit `f7f84f2`, fourteen ranges in main), a function using a float literal, a string
   or a `switch` could not match from C, because the compiler's own copy of the constant landed in a different place
-  from the named `D_main_...` symbol. The fix is to give the range to its C file in the yaml. One range is left:
-  `main/3B4C0` (`strCableCam`, probably the start of effect_objects's rodata).
+  from the named `D_main_...` symbol. The fix is to give the range to its C file in the yaml. The last one, `main/3B4C0`
+  (`strCableCam`), became effect_objects's literal in Task 9 (2026-12-13).
 - **A header retype.** Change the type, compile every file with `check_func.py`, and fix the lines it names (brief,
   "Types, addressing and expressions", "Retyping members is cheap").
 

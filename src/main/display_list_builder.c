@@ -7,10 +7,187 @@
 #include "common.h"
 
 #include "PR/sptask.h"
-#include "main/bss_801128E0.h"
-#define enqueueMeshForDeferredRelease enqueueMeshForDeferredRelease_hdr
+#include "main/video_types.h"
+
+struct MeshReleaseEntry {
+    struct DisplayListBuffer *a;    /* 0x00 */
+    struct DisplayListBuffer *b[2]; /* 0x04 */
+    struct DisplayListBuffer *c[2]; /* 0x0C */
+    struct DisplayListBuffer *d;    /* 0x14 */
+    struct DisplayListBuffer *e;    /* 0x18 */
+}; // size 0x1C
+
+struct VtxCacheSlotVtx {
+    u16 vtx;
+    u16 stamp;
+};
+
+struct FaceVtxLoad {
+    Gfx *cmd;
+    Gfx *buf;
+    u8 count;
+};
+
+struct PassDlRange {
+    u16 orderedStart;
+    u16 orderedEnd;
+    u16 lateStart;
+    u16 lateEnd;
+    u16 earlyStart;
+    u16 earlyEnd;
+};
+
+struct OrderedDrawRef {
+    u32 dl;
+    u32 mtx;
+    u32 node;
+};
+
+struct TextDlRef {
+    struct TextDlRef *next; /* 0x0 */
+    Gfx *dl;                /* 0x4 */
+};
+
+struct FrameTimeAccum {
+    f32 a;
+    f32 b;
+};
+
+RsSpMsg gFrameGfxTaskMsg;
+u8 D_main_bss_80112AE8[8];
+f32 gSceneNodeInvScratch[4][3];
+struct SceneMeshNode *gCurSceneMesh;
+struct SceneLight *gCurSceneLight;
+u8 D_main_bss_80112B28[8];
+struct MeshReleaseEntry gMeshReleaseQueue[0x40];
+u16 gMeshReleaseQueueCount;
+u32 D_main_bss_80113234;
+u8 D_main_bss_80113238[8];
+struct VtxCacheSlotVtx gVtxCacheSlots[0x20];
+u8 gVtxCacheSlotOfVertex[0x1000];
+u16 gVtxCacheStamp;
+u8 gVtxCacheClearIndex;
+void *gClearRectList;
+u8 D_main_bss_801142C8[8];
+f32 gCameraInvMtx[4][3];
+u32 gLightCacheValidMask[0x20];
+s32 gMaterialBucketClearIndex;
+OSMesg gGfxTaskDoneMesgBuf;
+OSMesgQueue gViRetraceMesgQueue;
+s32 gDepthDrawEntryCount;
+s32 gDepthBucketClearIndex;
+u8 gAlphaCompareOn;
+void *gMaterialNames;
+u8 gVideoThreadStack[0x2000];
+struct DisplayListBuffer *gDLChunkFreeList;
+void *gMaterialParamsTable;
+Gfx **gFaceRefBlock;
+u8 gFaceRefCount;
+f32 gProjZOffset;
+struct DisplayListBuffer *gFrameDLChunkHeads[2];
+u32 D_main_bss_801163D0;
+Gfx *gDLChunkEnd;
+s32 gVideoBufferAddresses[9];
+struct DisplayListBuffer **gCurDLChunkHead;
+struct OrderedDrawRef gOrderedDrawDl[0x200];
+s32 gRenderPassCount;
+struct DepthDrawEntry gDepthDrawEntries[0x200];
+OSMesgQueue gDpEventMesgQueue;
+OSMesgQueue gSpSchedMesgQueue;
+Gfx *gColLoadCmd;
+Gfx *gColLoadBuf;
+u8 gColLoadCount;
+struct gMaterialSlots *gMaterialSlots;
+struct FaceVtxLoad gVtxLoadCmd;
+u8 gBucketStamp;
+struct DisplayListBuffer *gFrameColChunks[2];
+s32 gTextDLCount;
+struct DisplayListBuffer *gFrameFaceRefChunks[2];
+struct PassDlRange gPassOrderedDrawStart[4];
+struct DisplayListBuffer *gFramePatchChunks[2];
+s32 gTextDlRefCount;
+struct DisplayListBuffer **gCurColChunkList;
+struct DisplayListBuffer *gFrameVtxChunks[2];
+struct DisplayListBuffer **gCurFaceRefChunkList;
+struct DisplayListBuffer **gCurPatchChunkList;
+u64 *gFrameDLStart;
+struct DisplayListBuffer **gCurVtxChunkList;
+f32 gFarPlane;
+OSMesg gViRetraceMesgBuf;
+Gfx *gTextDLs[0x40];
+struct TextDlRef gTextDlRefs[0x40];
+u8 *gTlutArenaLow;
+f32 gProjZScale;
+u8 *gTextureArenaNext;
+struct DisplayListBuffer **gCurDLChunkTail;
+struct DisplayListBuffer *gFrameDLChunkTails[2];
+OSMesgQueue gDpDoneMesgQueue;
+OSMesgQueue gAudioTaskDoneMesgQueue;
+OSMesgQueue gGfxTaskDoneMesgQueue;
+OSMesg gDpEventMesgBuf;
+u32 D_main_bss_8011A834;
+u32 gScreenWidth;
+u32 gScreenHeight;
+f32 gViewAspectScale;
+s32 gDisplayFullHeight;
+s16 gFramebufferBpp;
+s32 gDepthBuffer;
+u8 *gTextureArenaStart;
+u8 *gTextureArenaEnd;
+s32 gRenderPresetModeBits;
+s32 gSecondaryPresetModeBits;
+u8 gVideoFlags[12];
+u8 gClearColorR;
+u8 gClearColorG;
+u8 gClearColorB;
+struct FrameRenderState gFrameRenderState;
+u32 gBucketClearsPerFrame;
+Gfx *gFrameMtxBuffers[2];
+PostSwapFlags gPostSwapFlags;
+f32 gNearPlane;
+OSMesg gSpSchedMesgBuf[8];
+struct { u32 v; } gTimeSnapshotPrevTime;
+f32 gTimeSnapshotCount;
+struct FrameTimeAccum gTimeSnapshotSums;
+s32 gPrevFrameRetraceTime;
+s32 gFrameRetraceDelta;
+u8 gCurMaterialRenderMode;
+u16 gViewportX0;
+u16 gViewportY0;
+u16 gViewportX1;
+u16 gViewportY1;
+u32 gCpuFrameTime;
+u32 D_main_bss_8011A918;
+u32 D_main_bss_8011A91C;
+u32 gDpBufBusyTime;
+u8 viRetraceThreadStack[0x2000];
+u8 dpInterruptThreadStack[0x400];
+OSThread gViRetraceThread;
+OSThread gDpInterruptThread;
+f32 gPrimDepth;
+u32 D_main_bss_8011D08C;
+u32 *gDLPatchBlock;
+u8 gDLPatchCount[1];
+u8 D_main_bss_8011D098[0x400];
+struct RenderPassBuckets gRenderPassBuckets[4];
+OSThread gSpTaskSchedThread;
+u32 D_main_bss_8011DC48;
+u32 gDpTmemBusyTime;
+Gfx *gFrameDLChunkLink;
+u32 gDpPipeBusyTime;
+Gfx *gDisplayListHead;
+Gfx *gMtxBufferHead;
+u32 D_main_bss_8011DC60;
+OSMesg gDpDoneMesgBuf;
+u8 D_main_bss_8011DC68[0xB000];
+OSMesg gAudioTaskDoneMesgBuf;
+s32 gOrderedDrawCount;
+
+#include "PR/os.h"
+#include "PR/mbi.h"
+#include "PR/ultratypes.h"
 #include "main/display_list_builder.h"
-#undef enqueueMeshForDeferredRelease
+#include "main/video_scheduler.h"
 #include "main/video_scheduler.h"
 #include "main/texture_loader.h"
 #include "main/render_mode_profiler.h"
@@ -20,38 +197,60 @@
 #include "main/string_utils.h"
 #include "compiler/gcc/string.h"
 
-extern u32 gBucketClearsPerFrame; // buckets cleared per frame
 
-// Interim BSS externs
-extern s32 gDepthDrawEntryCount;
-extern struct DisplayListBuffer  *gDLChunkFreeList;
-extern Gfx **gFaceRefBlock;
-extern u8 gFaceRefCount;
-extern Gfx *gDLChunkEnd;
-extern struct DisplayListBuffer **gCurDLChunkHead;
-extern s32 gRenderPassCount;
-extern struct DepthDrawEntry gDepthDrawEntries[0x200];
-extern Gfx *gColLoadCmd;
-extern Gfx *gColLoadBuf;
-extern u8 gColLoadCount;
-extern Gfx *gVtxLoadCmd;
-// The vertex buffer being filled and its fill count. One struct in the original: the asm reaches the
-// buffer at -4 from a register holding &count.
-struct FaceVtxLoad {
-    Gfx *buf;
-    u8 count;
+struct MaterialParams {
+    f32 misc_float;
+    f32 one;
+    u32 zero;
+    u8 alwaysa;
+    u8 pad[3];
+}; // size 0x10
+
+struct MaterialParams gDefaultMaterialParams = { 1.0f, 1.0f, 0, 0, { 0, 0, 0 } };
+u8 gScreenOverlayFillPending = 0;
+u8 D_main_80037651 = 0;
+u16 D_main_80037652 = 0;
+u32 D_main_80037654 = 0;
+u32 gFrameInitDisplayList[65] = {
+    0x00000000, 0x00000000,
+    0xB6000000, 0x001F3204,
+    0xB7000000, 0x00800005,
+    0xBC000404, 0x00000002,
+    0xBC000C04, 0x00000002,
+    0xBC001404, 0x0000FFFE,
+    0xBC001C04, 0x0000FFFE,
+    0xBA001701, 0x00000000,
+    0xBA000801, 0x00000000,
+    0xB9000002, 0x00000000,
+    0xBA000402, 0x00000030,
+    0xBA001102, 0x00000000,
+    0xBA000903, 0x00000C00,
+    0xF9000000, 0x00000080,
+    0xB8000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000, 0x00000000,
+    0x00000000,
 };
-extern struct FaceVtxLoad gVtxLoad;
-extern s32 gTextDLCount;
-extern s32 gTextDlRefCount;
-extern struct DisplayListBuffer **gCurColChunkList;
-extern struct DisplayListBuffer **gCurFaceRefChunkList;
-extern struct DisplayListBuffer **gCurPatchChunkList;
-extern struct DisplayListBuffer **gCurVtxChunkList;
-extern struct DisplayListBuffer **gCurDLChunkTail;
-extern u32 *gDLPatchBlock; /* a block of words: segment offset | tag << 24 */
-extern u8 gDLPatchCount[]; // I really do not like this being an array, but code usage and BSS variable suggest that that is the case
-extern s32 gOrderedDrawCount;
+s32 gMaterialRenderPresetModeTable[1] = { 0 };
+s32 gRenderPresetModeTable[3] = { 0xC0, 0, 0x40 };
+s32 gMaterialSecondaryPresetModeTable[1] = { 0x80 };
+s32 gSecondaryPresetModeTable[4] = { 0x30, 0, 0x10, 0x20 };
+u32 gIdentityFixedMtx[16] = { 0x00010000, 0, 1, 0, 0, 0x00010000, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 s32 registerSiCallback(void (*callback)()) {
     s32 i;
@@ -102,12 +301,6 @@ void heapFreeListInsert(struct DisplayListBuffer *chunks) {
     }
 }
 
-extern struct DisplayListBuffer *gFrameDLChunkHeads[];
-extern struct DisplayListBuffer *gFrameDLChunkTails[];
-extern struct DisplayListBuffer *gFrameVtxChunks[];
-extern struct DisplayListBuffer *gFrameColChunks[];
-extern struct DisplayListBuffer *gFramePatchChunks[];
-extern struct DisplayListBuffer *gFrameFaceRefChunks[];
 
 // Points the current-frame list pointers at this frame's slots. releaseFrameDLChunks and three emitters end with it.
 // The frame index is a struct field, so releaseFrameDLChunks's reads of it after the list stores are in_struct (gcc 2.7.2
@@ -231,14 +424,6 @@ Gfx *allocPatchChunk(void) {
     return chunk->displayList;
 }
 
-struct MeshReleaseEntry {
-    struct DisplayListBuffer *a;    /* 0x00 */
-    struct DisplayListBuffer *b[2]; /* 0x04 */
-    struct DisplayListBuffer *c[2]; /* 0x0C */
-    struct DisplayListBuffer *d;    /* 0x14 */
-    struct DisplayListBuffer *e;    /* 0x18 */
-}; // size 0x1C
-
 struct MeshdefDL {
     u8 pad00[0xC];
     u32 flags;                      /* 0x0C */
@@ -253,23 +438,7 @@ struct MeshdefDL {
     struct DisplayListBuffer *e;    /* 0x58 */
 };
 
-extern struct MeshReleaseEntry gMeshReleaseQueue[0x40];
-extern u16 gMeshReleaseQueueCount;
 
-// The asm addresses fields of gMeshReleaseQueue through their own auto symbols,
-// so view the same array through per-field overlays with the same 0x1C stride.
-struct MeshReleaseEntryBC {
-    struct DisplayListBuffer *b[2];
-    struct DisplayListBuffer *c[2];
-    u8 pad10[0xC];
-};
-struct MeshReleaseEntryOne {
-    struct DisplayListBuffer *p;
-    u8 pad04[0x18];
-};
-extern struct MeshReleaseEntryBC gMeshReleaseQueueVtxCol[];
-extern struct MeshReleaseEntryOne gMeshReleaseQueueFaces[];
-extern struct MeshReleaseEntryOne gMeshReleaseQueuePatches[];
 
 void drainMeshReleaseQueue(void) {
     s32 i;
@@ -278,11 +447,11 @@ void drainMeshReleaseQueue(void) {
     for (i = 0; i < gMeshReleaseQueueCount; i++) {
         heapFreeListInsert(gMeshReleaseQueue[i].a);
         for (j = 0; j < 2; j++) {
-            heapFreeListInsert(gMeshReleaseQueueVtxCol[i].b[j]);
-            heapFreeListInsert(gMeshReleaseQueueVtxCol[i].c[j]);
+            heapFreeListInsert(gMeshReleaseQueue[i].b[j]);
+            heapFreeListInsert(gMeshReleaseQueue[i].c[j]);
         }
-        heapFreeListInsert(gMeshReleaseQueuePatches[i].p);
-        heapFreeListInsert(gMeshReleaseQueueFaces[i].p);
+        heapFreeListInsert(gMeshReleaseQueue[i].e);
+        heapFreeListInsert(gMeshReleaseQueue[i].d);
     }
     gMeshReleaseQueueCount = 0;
 }
@@ -382,26 +551,12 @@ Gfx *openVtxLoad(Gfx *gfx, u32 meshFlags) {
         gfx = allocateDisplayListBuffer();
     }
     recordDLPatch(gfx, meshFlags, 0);
-    gVtxLoadCmd = gfx++;
-    gVtxLoad.count = 0;
-    gVtxLoad.buf = allocVtxChunk();
+    gVtxLoadCmd.cmd = gfx++;
+    gVtxLoadCmd.count = 0;
+    gVtxLoadCmd.buf = allocVtxChunk();
     return gfx;
 }
 
-// Vertex cache slots, 0x4 each: {u16 vertex; u16 stamp;}. bindFaceVerticesToCache addresses the
-// stamp half through its own symbol gVtxCacheSlotStamps, so it also has an overlay.
-struct VtxCacheSlotVtx {
-    u16 vtx;
-    u16 stamp;
-};
-struct VtxCacheSlotStamp {
-    u16 stamp;
-    u16 pad;
-};
-extern u8 gVtxCacheSlotOfVertex[];
-extern struct VtxCacheSlotVtx gVtxCacheSlots[];
-extern struct VtxCacheSlotStamp gVtxCacheSlotStamps[];
-extern u16 gVtxCacheStamp;
 
 
 // Same lookup as lookupCachedFaceVerts below, but this caller reaches the stamp as gVtxCacheSlots+2.
@@ -425,10 +580,12 @@ static inline u8 lookupCachedFaceVertsA(u16 *idx, u8 n, u8 *sl) {
 
 // Writes the G_VTX command for the vertices loaded so far. Inlined, so the count is read at its own address.
 static inline void closeFaceVtxLoad(void) {
-    gVtxLoadCmd->words.w0 =
+    Gfx *cmd = gVtxLoadCmd.cmd;
+
+    cmd->words.w0 =
         0x04000000 |
-        (((gVtxLoad.count << 10) | (((gVtxLoad.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
-    gVtxLoadCmd->words.w1 = (u32)gVtxLoad.buf;
+        (((gVtxLoadCmd.count << 10) | (((gVtxLoadCmd.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
+    cmd->words.w1 = (u32)gVtxLoadCmd.buf;
 }
 
 Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 meshFlags) {
@@ -438,7 +595,7 @@ Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 mes
 
     missing = lookupCachedFaceVertsA(idx, n, slots);
     if (missing != 0) {
-        if (0x20 - gVtxLoad.count < missing) {
+        if (0x20 - gVtxLoadCmd.count < missing) {
             closeFaceVtxLoad();
             gVtxCacheStamp++;
             if (gVtxCacheStamp == 0) {
@@ -446,33 +603,33 @@ Gfx *emitFaceDLCommands(Gfx *gfx, u32 *out, u8 *slotOut, u8 n, u16 *idx, u32 mes
             }
             gfx = openVtxLoad(gfx, meshFlags);
             for (i = 0; i < n; i++) {
-                gVtxCacheSlotOfVertex[idx[i]] = gVtxLoad.count;
-                gVtxCacheSlots[gVtxLoad.count].vtx = idx[i];
-                gVtxCacheSlots[gVtxLoad.count].stamp = gVtxCacheStamp;
-                out[i] = (u32)(gVtxLoad.buf + gVtxLoad.count);
-                slotOut[i] = gVtxLoad.count;
-                gVtxLoad.count++;
+                gVtxCacheSlotOfVertex[idx[i]] = gVtxLoadCmd.count;
+                gVtxCacheSlots[gVtxLoadCmd.count].vtx = idx[i];
+                gVtxCacheSlots[gVtxLoadCmd.count].stamp = gVtxCacheStamp;
+                out[i] = (u32)(gVtxLoadCmd.buf + gVtxLoadCmd.count);
+                slotOut[i] = gVtxLoadCmd.count;
+                gVtxLoadCmd.count++;
             }
             return gfx;
         }
         for (i = 0; i < n; i++) {
             if (slots[i] == 0xFF) {
-                gVtxCacheSlotOfVertex[idx[i]] = gVtxLoad.count;
-                gVtxCacheSlots[gVtxLoad.count].vtx = idx[i];
-                gVtxCacheSlots[gVtxLoad.count].stamp = gVtxCacheStamp;
-                out[i] = (u32)(gVtxLoad.buf + gVtxLoad.count);
-                slotOut[i] = gVtxLoad.count;
-                gVtxLoad.count++;
+                gVtxCacheSlotOfVertex[idx[i]] = gVtxLoadCmd.count;
+                gVtxCacheSlots[gVtxLoadCmd.count].vtx = idx[i];
+                gVtxCacheSlots[gVtxLoadCmd.count].stamp = gVtxCacheStamp;
+                out[i] = (u32)(gVtxLoadCmd.buf + gVtxLoadCmd.count);
+                slotOut[i] = gVtxLoadCmd.count;
+                gVtxLoadCmd.count++;
             } else {
                 slotOut[i] = slots[i];
-                out[i] = (u32)(gVtxLoad.buf + slots[i]);
+                out[i] = (u32)(gVtxLoadCmd.buf + slots[i]);
             }
         }
         return gfx;
     }
     for (i = 0; i < n; i++) {
         slotOut[i] = slots[i];
-        out[i] = (u32)(gVtxLoad.buf + slots[i]);
+        out[i] = (u32)(gVtxLoadCmd.buf + slots[i]);
     }
     return gfx;
 }
@@ -496,14 +653,6 @@ struct ClearRectList {
     struct ClearRect *rects;
 };
 
-extern void *gClearRectList;
-extern u8 gClearColorR; // clear colour r, g, b
-extern u8 gClearColorG;
-extern u8 gClearColorB;
-extern s32 gDepthBuffer; // depth buffer
-extern u16 gViewportX0;
-extern u16 gViewportY0;
-extern u16 gViewportX1;
 extern u16 gColorImageCmdCount;
 extern Gfx *gColorImageCmds[];
 
@@ -687,13 +836,7 @@ s32 disableScreenColorOverlay(void) {
     return 1;
 }
 
-extern u8 gScreenOverlayFillPending;
 extern u16 gMeshCommitCount;
-extern Gfx *gFrameMtxBuffers[];
-extern u16 gViewportX0;
-extern u16 gViewportY0;
-extern u16 gViewportX1;
-extern Gfx *gMtxBufferHead;
 extern u16 gColorImageCmdCount;
 extern u16 gFieldScissorCmdCount;
 
@@ -762,28 +905,6 @@ s32 waitForPrevFrameDone(void) {
     return 1;
 }
 
-// Per-frame DL ranges, one 0xC-byte entry per render pass (gRenderPassCount of them). The asm reaches each
-// field through its own symbol, so each field is a separate stride-0xC view.
-struct DlRangeWord {
-    u16 v;
-    u8 pad[10];
-}; // size 0xC
-extern struct DlRangeWord gPassOrderedDrawStart[]; // first draw-ref index
-extern struct DlRangeWord gPassOrderedDrawEnd[]; // end draw-ref index
-extern struct DlRangeWord gPassLateTextStart[]; // late extra DL range start
-extern struct DlRangeWord gPassLateTextEnd[]; // late extra DL range end
-extern struct DlRangeWord gPassEarlyTextStart[]; // early extra DL range start
-extern struct DlRangeWord gPassEarlyTextEnd[]; // early extra DL range end
-extern Gfx *gTextDLs[];
-extern u64 *gFrameDLStart;
-extern u8 gFrameInitDisplayList[];
-// Per-field view of the draw-ref table (the asm reaches each field through its own symbol).
-struct DrawRefWord12 {
-    u32 v;
-    u8 pad[8];
-}; // size 0xC
-extern struct DrawRefWord12 gOrderedDrawDl[];
-extern struct DrawRefWord12 gOrderedDrawMtx[];
 
 s32 beginFrameDLChunk(void) {
     struct DepthDrawEntry *n;
@@ -801,21 +922,21 @@ s32 beginFrameDLChunk(void) {
         gSPDisplayList(gDisplayListHead++, gFrameInitDisplayList);
     }
     for (k = 0; k < gRenderPassCount; k++) {
-        st = gPassOrderedDrawStart[k].v;
+        st = gPassOrderedDrawStart[k].orderedStart;
         DL_ENSURE_ROOM();
-        gSPDisplayList(gDisplayListHead++, gOrderedDrawDl[st].v - 8);
+        gSPDisplayList(gDisplayListHead++, gOrderedDrawDl[st].dl - 8);
         st++;
-        for (j = gPassEarlyTextStart[k].v; j < gPassEarlyTextEnd[k].v; j++) {
+        for (j = gPassOrderedDrawStart[k].earlyStart; j < gPassOrderedDrawStart[k].earlyEnd; j++) {
             DL_ENSURE_ROOM();
             gSPDisplayList(gDisplayListHead++, (u32)gTextDLs[j] - 8);
         }
-        for (; st < gPassOrderedDrawEnd[k].v; st++) {
-            if (gOrderedDrawMtx[st].v != 0) {
+        for (; st < gPassOrderedDrawStart[k].orderedEnd; st++) {
+            if (gOrderedDrawDl[st].mtx != 0) {
                 DL_ENSURE_ROOM();
-                gSPMatrix(gDisplayListHead++, gOrderedDrawMtx[st].v, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+                gSPMatrix(gDisplayListHead++, gOrderedDrawDl[st].mtx, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
             }
             DL_ENSURE_ROOM();
-            gSPDisplayList(gDisplayListHead++, gOrderedDrawDl[st].v - 8);
+            gSPDisplayList(gDisplayListHead++, gOrderedDrawDl[st].dl - 8);
         }
         for (i = 0x3F; i >= 0; i--) {
             for (n = gRenderPassBuckets[k].meshBuckets[i]; n != NULL; n = n->next) {
@@ -827,7 +948,7 @@ s32 beginFrameDLChunk(void) {
                 gSPDisplayList(gDisplayListHead++, (u32)n->dl - 8);
             }
         }
-        for (j = gPassLateTextStart[k].v; j < gPassLateTextEnd[k].v; j++) {
+        for (j = gPassOrderedDrawStart[k].lateStart; j < gPassOrderedDrawStart[k].lateEnd; j++) {
             DL_ENSURE_ROOM();
             gSPDisplayList(gDisplayListHead++, (u32)gTextDLs[j] - 8);
         }
@@ -916,13 +1037,6 @@ void computeFrameDeltaTime(void) {
     gPrevFrameRetraceTime = gLastRetraceTime;
 }
 
-struct FrameTimeAccum {
-    f32 a;
-    f32 b;
-};
-extern struct { u32 v; } gTimeSnapshotPrevTime;
-extern f32 gTimeSnapshotCount;
-extern struct FrameTimeAccum gTimeSnapshotSums;
 void lockFbArbiter(void);
 void unlockFbArbiter(void);
 void getLastFrameTimes(s32 *, s32 *, s32 *);
@@ -997,7 +1111,6 @@ void unlockFbArbiter(void);
 void bufferArbiterProducerMark(void);
 void waitOnVideoQueue(void);
 void bufferArbiterMarkSlotReady(void);
-extern OSMesgQueue gDpDoneMesgQueue;
 
 void bufferArbiterProducerScanWait(void) {
     volatile u8 *flag = &gFrameRenderState.sched.sched.gfxSent;
@@ -1034,14 +1147,10 @@ void bufferArbiterProducerScanWait(void) {
     } while (i != gFbArbiter.count);
 }
 
-extern u64 *gFrameDLStart;
 extern s32 gGfxUcodeText;
 extern s32 gGfxUcodeData;
 extern u8 rspbootTextStart[];
 extern u8 rspbootTextEnd[]; // end of rspboot .text (splat labels it from name_end in symbol_files/main_overlay.txt)
-extern u8 gFrameGfxTaskMsg;                    // scheduler message: type byte
-extern OSTask *gFrameGfxTaskMsgTask; // scheduler message: task
-extern u8 gVtxCacheClearIndex; // the vertex-cache slot byte
 s32 bufferArbiterAllocSlot(u8);
 s32 getInactiveBufferIndex(void);
 void yieldFromSpThread(void);
@@ -1100,11 +1209,11 @@ s32 submitGfxFrame(void) {
             gspTask.t.ucode_boot_size = rspbootTextEnd - rspbootTextStart;
             gspTask.t.ucode = (u64 *)gGfxUcodeText;
             gspTask.t.ucode_data = (u64 *)gGfxUcodeData;
-            msg = &gFrameGfxTaskMsg;
+            msg = &gFrameGfxTaskMsg.type;
             gFrameRenderState.sched.sched.gfxSent = 1;
             gFrameRenderState.sched.sched.dpNotify = 1;
             *msg = 1;
-            gFrameGfxTaskMsgTask = &gspTask;
+            gFrameGfxTaskMsg.task = &gspTask;
             osSendMesg(&gSpSchedMesgQueue, (OSMesg)msg, 0);
             readDpCounters(pending);
             osDpSetStatus(0x1C0);
@@ -1126,7 +1235,7 @@ s32 submitGfxFrame(void) {
     gFrameRenderState.frameIndex ^= 1;
     s = gVtxCacheClearIndex;
     gVtxCacheClearIndex = s + 1;
-    gVtxCacheSlotStamps[s].stamp = 0;
+    gVtxCacheSlots[s].stamp = 0;
     if ((u8)(s + 1) == 0x20) {
         gVtxCacheClearIndex = 0;
     }
@@ -1243,14 +1352,6 @@ struct FaceMeshCtx {
     u8 pad28[4];
     u32 flags2;  /* 0x2C */
 };
-struct MaterialParams {
-    f32 misc_float;
-    f32 one;
-    u32 zero;
-    u8 alwaysa;
-    u8 pad[3];
-}; // size 0x10
-extern struct MaterialParams gDefaultMaterialParams;
 void transformAndEmitFaceVertices(u32 *, u16 *, u32 *, void *, u32, struct MaterialParams *, s32,
                                   struct FaceMeshCtx *);
 
@@ -1540,13 +1641,6 @@ void transformLightByType(struct SceneLight *light, f32 (*mtx)[3]) {
     }
 }
 
-extern f32 gPrimDepth;
-extern s32 gMaterialRenderPresetModeTable[];
-extern s32 gMaterialSecondaryPresetModeTable[];
-extern s32 gRenderPresetModeBits;
-extern s32 gSecondaryPresetModeBits;
-extern u8 gAntialiasMode;
-extern u8 gCurMaterialRenderMode;
 
 // The real gbi macros matter here: their plain { } block (not do { } while (0)) gives the target's scheduling.
 Gfx *appendRdpStateDl(Gfx *p, u32 flags, u8 *alphaCache, u8 *modeCache) {
@@ -1609,27 +1703,23 @@ Gfx *appendRdpStateDl(Gfx *p, u32 flags, u8 *alphaCache, u8 *modeCache) {
     if (sel != 0) {
         switch (sel) {
             case 0x30000000:
-                gAntialiasMode = 1;
+                gVideoFlags[1] = 1;
                 break;
             case 0x20000000:
-                gAntialiasMode = 2;
+                gVideoFlags[1] = 2;
                 break;
             case 0x10000000:
-                gAntialiasMode = 0;
+                gVideoFlags[1] = 0;
                 break;
         }
     } else {
-        gAntialiasMode = gVideoFlags[0];
+        gVideoFlags[1] = gVideoFlags[0];
     }
     *modeCache = 0x7F;
     *alphaCache = 0xFF;
     return p;
 }
 
-extern s32 gRenderPresetModeTable[];
-extern s32 gSecondaryPresetModeTable[];
-extern s32 gRenderPresetModeBits;
-extern s32 gSecondaryPresetModeBits;
 
 s32 selectRenderPresetByIndex(u8 index) {
     gRenderPresetModeBits = gRenderPresetModeTable[index];
@@ -1641,7 +1731,6 @@ s32 selectSecondaryPresetByIndex(u8 index) {
     return 1;
 }
 
-extern u8 gAlphaCompareOn;
 // In render_mode_profiler.c, still in assembly there.
 Gfx *emitMaterialRenderModeDL(Gfx *, s32, s32);
 Gfx *emitMaterialRenderModeDLAlt(Gfx *, s32, s32);
@@ -1710,7 +1799,6 @@ void emitMaterialTexturedDLAlt(u16 id, s32 meshFlags, s32 flags, u8 *modeCache) 
     }
 }
 
-extern u8 gBucketStamp;
 // The face depth buckets: one list head per depth and a frame stamp per depth (a head is stale when its stamp is
 // not gBucketStamp). Both arrays are allocated by initRenderSubsystem.
 struct FaceBucketNode;
@@ -1719,9 +1807,7 @@ struct FaceBuckets {
     u8 *stamps;                    /* 0x4 */
 };
 extern struct FaceBuckets gMaterialBuckets;
-extern s32 gMaterialBucketClearIndex;
 extern u8 gDepthBucketStamps[0x400];
-extern s32 gDepthBucketClearIndex;
 
 // The bucket wrap test of the per-frame bucket clearing loops. The count is read at its own constant address
 // (through the inline's constant argument) and after the bucket index, as in the target; a field read written in
@@ -1762,7 +1848,7 @@ struct FaceBucketNode {
     struct FaceBucketNode *next; /* 0x00 */
     struct SortFace *face;       /* 0x04 */
 }; // size 0x8
-extern struct FaceBucketNode *gDepthBucketHeads[0x200];
+extern struct FaceBucketNode *gDepthBucketHeads[0x400];
 
 struct FaceGroup {
     struct FaceGroup *next; /* 0x00 */
@@ -1785,7 +1871,6 @@ struct LitMesh {
     struct FaceGroup *groups;  /* 0x20 */
     void *verts;               /* 0x24 */
 };
-extern u32 gLightCacheValidMask[0x20];
 
 void sortLitMeshFaces(struct LitMesh *mesh, f32 *m, f32 (*lm)[3], u8 *opaque, u8 *depth) {
     f32 v[3];
@@ -1903,7 +1988,7 @@ static inline u8 lookupCachedFaceVerts(u16 *idx, u8 n, u8 *sl) {
     for (i = 0; i < n; i++) {
         u16 v = idx[i];
         u8 s = gVtxCacheSlotOfVertex[v];
-        if (gVtxCacheSlotStamps[s].stamp == gVtxCacheStamp && gVtxCacheSlots[s].vtx == v) {
+        if (gVtxCacheSlots[s].stamp == gVtxCacheStamp && gVtxCacheSlots[s].vtx == v) {
             sl[i] = s;
         } else {
             sl[i] = 0xFF;
@@ -1935,7 +2020,7 @@ u8 bindFaceVerticesToCache(struct MeshFace *face, u8 *mask, u8 base) {
         for (i = 0; i < n; i++) {
             gVtxCacheSlotOfVertex[idx[i]] = i;
             gVtxCacheSlots[i].vtx = idx[i];
-            gVtxCacheSlotStamps[i].stamp = gVtxCacheStamp;
+            gVtxCacheSlots[i].stamp = gVtxCacheStamp;
         }
         *mask = 0xF;
         return n;
@@ -1945,7 +2030,7 @@ u8 bindFaceVerticesToCache(struct MeshFace *face, u8 *mask, u8 base) {
         if (slots[i] == 0xFF) {
             gVtxCacheSlotOfVertex[idx[i]] = base;
             gVtxCacheSlots[base].vtx = idx[i];
-            gVtxCacheSlotStamps[base++].stamp = gVtxCacheStamp;
+            gVtxCacheSlots[base++].stamp = gVtxCacheStamp;
             *mask |= bit;
         }
         bit <<= 1;
@@ -2141,20 +2226,6 @@ s32 renderLitTexturedMeshFaces(f32 (*world)[3] UNUSED, f32 (*inv)[3], struct Sce
 }
 
 struct SceneRenderCtx;
-extern struct DrawRefWord12 gOrderedDrawNode[];
-// Per-field views of the two draw-list tables (the asm reaches each field through its own symbol).
-struct DrawRefWord20 {
-    u32 v;
-    u8 pad[0x10];
-}; // size 0x14
-struct DrawRefByte20 {
-    u8 v;
-    u8 pad[0x13];
-}; // size 0x14
-extern struct DrawRefWord20 gDepthDrawEntryDl[];
-extern struct DrawRefWord20 gDepthDrawEntryMtx[];
-extern struct DrawRefWord20 gDepthDrawEntryNode[];
-extern struct DrawRefByte20 gDepthDrawEntryDepthOnly[];
 
 // A depth/material bucket entry as the draw loops read it (sortLitMeshFaces fills it).
 struct TexFaceNode {
@@ -2216,9 +2287,9 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
         gDisplayListHead = allocateDisplayListBuffer();
         mesh->dlA = gDisplayListHead;
         if (record) {
-            gOrderedDrawDl[gOrderedDrawCount].v = (u32)gDisplayListHead;
-            gOrderedDrawMtx[gOrderedDrawCount].v = (u32)gMtxBufferHead;
-            gOrderedDrawNode[gOrderedDrawCount++].v = (u32)mesh;
+            gOrderedDrawDl[gOrderedDrawCount].dl = (u32)gDisplayListHead;
+            gOrderedDrawDl[gOrderedDrawCount].mtx = (u32)gMtxBufferHead;
+            gOrderedDrawDl[gOrderedDrawCount++].node = (u32)mesh;
         }
         gDisplayListHead = appendRdpStateDl(gDisplayListHead, flags, &alphaCache, &modeCache);
         gDisplayListHead = openVtxLoad(gDisplayListHead, mesh->flags2);
@@ -2294,10 +2365,10 @@ s32 submitSceneNodeRender(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *
             ((struct { s32 v; } *)&gDepthDrawEntryCount)->v = n + 1;
             gDepthDrawEntries[n].next = gRenderPassBuckets[gRenderPassCount].meshBuckets[c];
             gRenderPassBuckets[gRenderPassCount].meshBuckets[c] = &gDepthDrawEntries[n];
-            gDepthDrawEntryDl[n].v = (u32)gDisplayListHead;
-            gDepthDrawEntryMtx[n].v = (u32)gMtxBufferHead;
-            gDepthDrawEntryNode[n].v = (u32)mesh;
-            gDepthDrawEntryDepthOnly[n].v = opaque == 0;
+            gDepthDrawEntries[n].dl = gDisplayListHead;
+            gDepthDrawEntries[n].mtx = (Mtx *)gMtxBufferHead;
+            gDepthDrawEntries[n].node = mesh;
+            gDepthDrawEntries[n].depthOnly = opaque == 0;
         }
         gDisplayListHead = appendRdpStateDl(gDisplayListHead, flags, &alphaCache, &modeCache);
         gDisplayListHead = openVtxLoad(gDisplayListHead, mesh->flags2);
@@ -2399,9 +2470,9 @@ s32 renderFlatMeshFaceGroup(f32 (*world)[3] UNUSED, f32 (*inv)[3] UNUSED, struct
     gDisplayListHead = p;
     node->dlA = p;
     node->dlB = NULL;
-    gOrderedDrawDl[gOrderedDrawCount].v = (u32)p;
-    gOrderedDrawMtx[gOrderedDrawCount].v = (u32)gMtxBufferHead;
-    gOrderedDrawNode[gOrderedDrawCount++].v = (u32)node;
+    gOrderedDrawDl[gOrderedDrawCount].dl = (u32)p;
+    gOrderedDrawDl[gOrderedDrawCount].mtx = (u32)gMtxBufferHead;
+    gOrderedDrawDl[gOrderedDrawCount++].node = (u32)node;
     gDisplayListHead = appendRdpStateDl(p, flags, &rs[0], &rs[1]);
     DL_ENSURE();
     gSPSetGeometryMode(gDisplayListHead++, 0x2200);
@@ -2653,9 +2724,6 @@ struct OrientedFace {
     u16 v;       /* 0x2A */
     u8 rgba[4];  /* 0x2C */
 };
-extern f32 gProjZOffset;
-extern f32 gProjZScale;
-extern f32 gNearPlane;
 f32 sinf(f32);
 
 // sqrt.s without the NaN check, not volatile, so the compiler may schedule other instructions across it (approved 2026-12-04).
@@ -2663,11 +2731,13 @@ static inline f32 sqrtfAsmMovable(f32 x) { f32 r; __asm__("sqrt.s %0,%1" : "=f"(
 
 // Closes the current vertex load and opens a new one when the vertex buffer is full.
 static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
-    if (0x20 - gVtxLoad.count < 1) {
-        gVtxLoadCmd->words.w0 =
+    if (0x20 - gVtxLoadCmd.count < 1) {
+        Gfx *cmd = gVtxLoadCmd.cmd;
+
+        cmd->words.w0 =
             0x04000000 |
-            (((gVtxLoad.count << 10) | (((gVtxLoad.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
-        gVtxLoadCmd->words.w1 = (u32)gVtxLoad.buf;
+            (((gVtxLoadCmd.count << 10) | (((gVtxLoadCmd.count * 8 + 0xF) & 0xFFF0) - 1)) & 0xFFFF);
+        cmd->words.w1 = (u32)gVtxLoadCmd.buf;
         gVtxCacheStamp++;
         if (gVtxCacheStamp == 0) {
             gVtxCacheStamp = 1;
@@ -2679,8 +2749,8 @@ static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
 
 // Appends one vertex to the vertex load and returns its slot.
 static inline u8 appendOrientedFaceVert(struct FaceVtx *v) {
-    ((struct FaceVtx *)gVtxLoad.buf)[gVtxLoad.count] = *v;
-    return gVtxLoad.count++;
+    ((struct FaceVtx *)gVtxLoadCmd.buf)[gVtxLoadCmd.count] = *v;
+    return gVtxLoadCmd.count++;
 }
 
 #define PUSH_ORIENTED_VERT(k) \
@@ -2814,13 +2884,12 @@ struct SpriteFaceNode {
     struct SpriteFaceNode *next; /* 0x00 */
     struct SpriteFace *face;     /* 0x04 */
 };
-extern u8 gIdentityFixedMtx[];
 Gfx *buildOrientedFaceGeometry(Gfx *, struct OrientedFace *, f32 (*)[3]);
 
 // Appends one vertex to the vertex load (closing the load and opening a new one when it is full) and returns its
 // slot through *slot.
 static inline Gfx *pushSpriteFaceVert(Gfx *gfx, struct FaceVtx *v, u16 *slot) {
-    if (0x20 - gVtxLoad.count < 1) {
+    if (0x20 - gVtxLoadCmd.count < 1) {
         closeFaceVtxLoad();
         gVtxCacheStamp++;
         if (gVtxCacheStamp == 0) {
@@ -2828,12 +2897,12 @@ static inline Gfx *pushSpriteFaceVert(Gfx *gfx, struct FaceVtx *v, u16 *slot) {
         }
         gfx = openVtxLoad(gfx, 0);
     }
-    ((struct FaceVtx *)gVtxLoad.buf)[gVtxLoad.count] = *v;
-    *slot = gVtxLoad.count++;
+    ((struct FaceVtx *)gVtxLoadCmd.buf)[gVtxLoadCmd.count] = *v;
+    *slot = gVtxLoadCmd.count++;
     return gfx;
 }
 static inline Gfx *pushSpriteFaceVert2(Gfx *gfx, struct FaceVtx *v) {
-    if (0x20 - gVtxLoad.count < 1) {
+    if (0x20 - gVtxLoadCmd.count < 1) {
         closeFaceVtxLoad();
         gVtxCacheStamp++;
         if (gVtxCacheStamp == 0) {
@@ -2841,7 +2910,7 @@ static inline Gfx *pushSpriteFaceVert2(Gfx *gfx, struct FaceVtx *v) {
         }
         gfx = openVtxLoad(gfx, 0);
     }
-    ((struct FaceVtx *)gVtxLoad.buf)[gVtxLoad.count] = *v;
+    ((struct FaceVtx *)gVtxLoadCmd.buf)[gVtxLoadCmd.count] = *v;
     return gfx;
 }
 
@@ -2919,9 +2988,9 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3] UNUSED, struct SceneMe
     if (opaqueB || opaqueA) {
         gDisplayListHead = allocateDisplayListBuffer();
         node->dlA = gDisplayListHead;
-        gOrderedDrawDl[gOrderedDrawCount].v = (u32)gDisplayListHead;
-        gOrderedDrawMtx[gOrderedDrawCount].v = (u32)gMtxBufferHead;
-        gOrderedDrawNode[gOrderedDrawCount++].v = (u32)node;
+        gOrderedDrawDl[gOrderedDrawCount].dl = (u32)gDisplayListHead;
+        gOrderedDrawDl[gOrderedDrawCount].mtx = (u32)gMtxBufferHead;
+        gOrderedDrawDl[gOrderedDrawCount++].node = (u32)node;
         gDisplayListHead = appendRdpStateDl(gDisplayListHead, flags, &alphaCache, &modeCache);
         DL_ENSURE_ROOM();
         gSPClearGeometryMode(gDisplayListHead++, 0x2200);
@@ -3016,10 +3085,10 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3] UNUSED, struct SceneMe
         gDepthDrawEntryCount = n + 1;
         gDepthDrawEntries[n].next = gRenderPassBuckets[gRenderPassCount].meshBuckets[bucket];
         gRenderPassBuckets[gRenderPassCount].meshBuckets[bucket] = &gDepthDrawEntries[n];
-        gDepthDrawEntryDl[n].v = (u32)gDisplayListHead;
-        gDepthDrawEntryMtx[n].v = (u32)gMtxBufferHead;
-        gDepthDrawEntryNode[n].v = (u32)node;
-        gDepthDrawEntryDepthOnly[n].v = !(opaqueB || opaqueA);
+        gDepthDrawEntries[n].dl = gDisplayListHead;
+        gDepthDrawEntries[n].mtx = (Mtx *)gMtxBufferHead;
+        gDepthDrawEntries[n].node = node;
+        gDepthDrawEntries[n].depthOnly = !(opaqueB || opaqueA);
         flags |= 0x280000;
         gDisplayListHead = appendRdpStateDl(gDisplayListHead, flags, &alphaCache, &modeCache);
         DL_ENSURE_ROOM();
@@ -3042,8 +3111,8 @@ s32 renderLitMeshFaceGroup(f32 (*world)[3], f32 (*inv)[3] UNUSED, struct SceneMe
                                 last = i;
                             }
                             gDisplayListHead = pushSpriteFaceVert2(gDisplayListHead, &f->vtx);
-                            slot = gVtxLoad.count;
-                            gVtxLoad.count = slot + 1;
+                            slot = gVtxLoadCmd.count;
+                            gVtxLoadCmd.count = slot + 1;
                             lut = gMaterialSlots[last].textureSlot;
                             SPRITE_MODE();
                             if (gDLChunkEnd < gDisplayListHead + 3) {
@@ -3133,18 +3202,11 @@ struct SceneRenderCtx {
     f32 mtx[4][3];             /* 0x2C */
 };
 
-extern f32 gSceneNodeInvScratch[4][3];
-extern struct SceneMeshNode *gCurSceneMesh;
-extern struct SceneLight *gCurSceneLight;
 
 void mat3x4Multiply(f32 (*)[3], f32 (*)[3], f32 (*)[3]);
 void convertMat3x4ToN64Mtx(Gfx *, f32 (*)[3]);
 s32 processSceneNode(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *, struct SceneRenderCtx *);
 
-extern f32 gProjZOffset;
-extern f32 gProjZScale;
-extern f32 gNearPlane;
-extern f32 gPrimDepth;
 s32 submitSceneNodeRender(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *, struct SceneRenderCtx *, u8);
 s32 renderLitTexturedMeshFaces(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *, s32);
 s32 renderFlatMeshFaceGroup(f32 (*)[3], f32 (*)[3], struct SceneMeshNode *);
@@ -3201,9 +3263,9 @@ s32 processSceneNode(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node,
         if (gFrameRenderState.renderFrame == lod->frame) {
         draw:
             if (lod->dlA != NULL) {
-                gOrderedDrawDl[gOrderedDrawCount].v = (u32)lod->dlA;
-                gOrderedDrawMtx[gOrderedDrawCount].v = (u32)gMtxBufferHead;
-                gOrderedDrawNode[gOrderedDrawCount++].v = (u32)node;
+                gOrderedDrawDl[gOrderedDrawCount].dl = (u32)lod->dlA;
+                gOrderedDrawDl[gOrderedDrawCount].mtx = (u32)gMtxBufferHead;
+                gOrderedDrawDl[gOrderedDrawCount++].node = (u32)node;
             }
             if (lod->dlB != NULL) {
                 b = (s32)(world[3][2] * 256.0f) / 512;
@@ -3219,11 +3281,11 @@ s32 processSceneNode(f32 (*world)[3], f32 (*inv)[3], struct SceneMeshNode *node,
                 gDepthDrawEntries[i].next = gRenderPassBuckets[gRenderPassCount].meshBuckets[c];
                 gRenderPassBuckets[gRenderPassCount].meshBuckets[c] = &gDepthDrawEntries[i];
                 // Written in reverse field order: that order is what gives the target's load/store schedule.
-                gDepthDrawEntryDl[i].v = (u32)lod->dlB;
-                gDepthDrawEntryMtx[i].v = (u32)gMtxBufferHead;
-                gDepthDrawEntryNode[i].v = (u32)node;
+                gDepthDrawEntries[i].dl = lod->dlB;
+                gDepthDrawEntries[i].mtx = (Mtx *)gMtxBufferHead;
+                gDepthDrawEntries[i].node = node;
                 gDepthDrawEntryCount = i + 1;
-                gDepthDrawEntryDepthOnly[i].v = lod->dlA == NULL;
+                gDepthDrawEntries[i].depthOnly = lod->dlA == NULL;
             }
             return ok;
         }
@@ -3431,22 +3493,6 @@ struct GlyphBucketNode {
     u16 col;                      /* 0x4 */
     u16 row;                      /* 0x6 */
 };
-// Depth-sorted DL list nodes of the 32-bucket half of gRenderPassBuckets[k] (gRenderPassTextBuckets is its +0x100).
-struct TextDlRef {
-    struct TextDlRef *next; /* 0x0 */
-    Gfx *dl;                /* 0x4 */
-};
-struct TextDlRefDl {
-    Gfx *dl;
-    u8 pad[4];
-};
-struct TextDepthBuckets {
-    struct TextDlRef *heads[0x20];
-    u8 pad[0x100];
-}; // size 0x180
-extern struct TextDepthBuckets gRenderPassTextBuckets[];
-extern struct TextDlRef gTextDlRefs[];
-extern struct TextDlRefDl gTextDlRefDls[];
 
 // Through an inline so the conversion result is a separate pseudo, copied into w/h as in the target.
 static inline u32 glyphPixels(u16 size, f32 scale) {
@@ -3455,7 +3501,7 @@ static inline u32 glyphPixels(u16 size, f32 scale) {
 
 // Draws a glyph grid as texture rectangles in its own DL chunk: glyphs are bucketed by texture (the face-sort
 // pool and buckets), then each bucket emits its material and rectangles. flags & 1 queues the chunk in the
-// depth-sorted list (gRenderPassTextBuckets) instead of the extra DL ranges (gTextDLs).
+// depth-sorted text buckets of gRenderPassBuckets instead of the extra DL ranges (gTextDLs).
 void drawGlyphGrid(struct SubtitleNode *node, struct CameraSetup *cam) {
     u8 alphaCache;
     u8 modeCache;
@@ -3607,9 +3653,9 @@ void drawGlyphGrid(struct SubtitleNode *node, struct CameraSetup *cam) {
             n = (n > 0x1F) ? 0x1F : n;
         }
         k = gTextDlRefCount++;
-        gTextDlRefs[k].next = gRenderPassTextBuckets[gRenderPassCount].heads[n];
-        gRenderPassTextBuckets[gRenderPassCount].heads[n] = &gTextDlRefs[k];
-        gTextDlRefDls[k].dl = start;
+        gTextDlRefs[k].next = (struct TextDlRef *)gRenderPassBuckets[gRenderPassCount].textBuckets[n];
+        gRenderPassBuckets[gRenderPassCount].textBuckets[n] = (struct DepthDrawEntry *)&gTextDlRefs[k];
+        gTextDlRefs[k].dl = start;
         for (d = lo; d <= hi; d++) {
             if (gMaterialBuckets.stamps[d] == gBucketStamp) {
                 b = (struct GlyphBucketNode *)gMaterialBuckets.heads[d];
@@ -3644,10 +3690,6 @@ struct MtxHalves {
     u16 f[16];
 };
 
-extern f32 gViewAspectScale;
-extern f32 gFarPlane;
-extern u8 gFieldRenderFlag;
-extern f32 gCameraInvMtx[4][3];
 void guPerspective(Mtx *, u16 *, f32, f32, f32, f32, f32);
 void guScale(Mtx *, f32, f32, f32);
 void guMtxCatL(Mtx *, Mtx *, Mtx *);
@@ -3685,7 +3727,7 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     gViewportY0 = cam->centerY - cam->height / 2;
     gViewportX1 = cam->centerX + cam->width / 2 - 1;
     gViewportY1 = cam->centerY + cam->height / 2 - 1;
-    gPassOrderedDrawStart[gRenderPassCount].v = gOrderedDrawCount;
+    gPassOrderedDrawStart[gRenderPassCount].orderedStart = gOrderedDrawCount;
     // Viewport (vscale, vtrans) written straight into the display list after a 0x03800000 movemem header.
     vp[0] = (cam->width * 4) >> 1;
     vp[1] = (cam->height * 4) >> 1;
@@ -3696,9 +3738,9 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     vp[6] = 0x1FF;
     vp[7] = 0;
     gDisplayListHead = allocateDisplayListBuffer();
-    gOrderedDrawDl[gOrderedDrawCount].v = (u32)gDisplayListHead;
-    gOrderedDrawMtx[gOrderedDrawCount].v = 0;
-    gOrderedDrawNode[gOrderedDrawCount++].v = 0;
+    gOrderedDrawDl[gOrderedDrawCount].dl = (u32)gDisplayListHead;
+    gOrderedDrawDl[gOrderedDrawCount].mtx = 0;
+    gOrderedDrawDl[gOrderedDrawCount++].node = 0;
     gDPPipeSync(gDisplayListHead++);
     gDPLoadSync(gDisplayListHead++);
     gDPTileSync(gDisplayListHead++);
@@ -3744,7 +3786,7 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     gMoveWd(gDisplayListHead++, 0xA, 0, (s32)(((0.5f - fogNear) / range) * 65536.0f));
     gDPSetFogColor(gDisplayListHead++, frameStateU8(&gFrameRenderState.fog.r),
                    frameStateU8(&gFrameRenderState.fog.g), frameStateU8(&gFrameRenderState.fog.b), 0xFF);
-    if (frameStateU8(&gFieldRenderFlag)) {
+    if (frameStateU8(&gVideoFlags[4])) {
         gFieldScissorCmds[gFieldScissorCmdCount++] = gDisplayListHead;
     }
     gDPSetScissor(gDisplayListHead++, G_SC_NON_INTERLACE, 0, 0, frameStateU32(&gScreenWidth), gScreenHeight);
@@ -3767,7 +3809,7 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     DL_ENSURE_ROOM();
     gDPPipeSync(gDisplayListHead++);
     DL_ENSURE_ROOM();
-    if (gFieldRenderFlag) {
+    if (gVideoFlags[4]) {
         gFieldScissorCmds[gFieldScissorCmdCount++] = gDisplayListHead;
     }
     gDPSetScissor(gDisplayListHead++, G_SC_NON_INTERLACE,
@@ -3783,30 +3825,30 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
             return 0;
         }
     }
-    gPassOrderedDrawEnd[gRenderPassCount].v = gOrderedDrawCount;
+    gPassOrderedDrawStart[gRenderPassCount].orderedEnd = gOrderedDrawCount;
     n = cam->early;
     if (n != NULL) {
-        gPassEarlyTextStart[gRenderPassCount].v = gTextDLCount;
+        gPassOrderedDrawStart[gRenderPassCount].earlyStart = gTextDLCount;
         do {
             drawGlyphGrid(n, cam);
             n = n->next;
         } while (n != NULL);
-        gPassEarlyTextEnd[gRenderPassCount].v = gTextDLCount;
+        gPassOrderedDrawStart[gRenderPassCount].earlyEnd = gTextDLCount;
     } else {
-        gPassEarlyTextStart[gRenderPassCount].v = 0;
-        gPassEarlyTextEnd[gRenderPassCount].v = 0;
+        gPassOrderedDrawStart[gRenderPassCount].earlyStart = 0;
+        gPassOrderedDrawStart[gRenderPassCount].earlyEnd = 0;
     }
     n = cam->late;
     if (n != NULL) {
-        gPassLateTextStart[gRenderPassCount].v = gTextDLCount;
+        gPassOrderedDrawStart[gRenderPassCount].lateStart = gTextDLCount;
         do {
             drawGlyphGrid(n, cam);
             n = n->next;
         } while (n != NULL);
-        gPassLateTextEnd[gRenderPassCount].v = gTextDLCount;
+        gPassOrderedDrawStart[gRenderPassCount].lateEnd = gTextDLCount;
     } else {
-        gPassLateTextStart[gRenderPassCount].v = 0;
-        gPassLateTextEnd[gRenderPassCount].v = 0;
+        gPassOrderedDrawStart[gRenderPassCount].lateStart = 0;
+        gPassOrderedDrawStart[gRenderPassCount].lateEnd = 0;
     }
     gRenderPassCount++;
     if (++gFrameRenderState.renderFrame == 0) {
@@ -3815,9 +3857,6 @@ s32 setupCameraMatrices(struct CameraSetup *cam) {
     return 1;
 }
 
-extern u8 gClearColorR;
-extern u8 gClearColorG;
-extern u8 gClearColorB;
 
 s32 setClearColor(s32 r, s32 g, s32 b) {
     gClearColorR = r;
@@ -3868,23 +3907,12 @@ s32 resetMaterialPoolWrapper(void) {
     return 1;
 }
 
-extern f32 gViewAspectScale;
 
 void setViewAspectScale(f32 scale) {
     gViewAspectScale = scale;
 }
 
 void *rs_malloc(u32, u16);
-extern s32 gDepthBuffer;
-extern u8 gViAntialiasFlag;
-extern u8 gViInterlaceFlag;
-extern u8 gFieldRenderFlag;
-extern u8 gViFieldModesFlag;
-extern u8 gViDitherFilterFlag;
-extern u8 gViDivotFlag;
-extern u8 gViGammaFlag;
-extern Gfx *gFrameMtxBuffer1;
-extern u8 gVtxCacheClearIndex;
 
 // In_struct stores (gcc 2.7.2 MEM_IN_STRUCT), each at its own constant address.
 static inline void setU8S(u8 *p, u8 v) {
@@ -3928,13 +3956,13 @@ u8 initRenderSubsystem(s16 width, s16 height, s16 top, s16 bottom, s16 bpp, s32 
     rm = gVideoFlags; // the target keeps &[0] and &[1] in two registers
     cur = rm + 1;
     rm[1] = (flags & 1) ? 1 : (flags & 2);
-    gViAntialiasFlag = (flags >> 2) & 1;
-    gViGammaFlag = (flags >> 5) & 1;
-    gViDitherFilterFlag = (flags >> 3) & 1;
-    gViDivotFlag = (flags >> 4) & 1;
-    gViInterlaceFlag = (flags >> 6) & 1;
-    gFieldRenderFlag = (flags >> 7) & 1;
-    gViFieldModesFlag = (flags >> 8) & 1;
+    gVideoFlags[2] = (flags >> 2) & 1;
+    gVideoFlags[8] = (flags >> 5) & 1;
+    gVideoFlags[6] = (flags >> 3) & 1;
+    gVideoFlags[7] = (flags >> 4) & 1;
+    gVideoFlags[3] = (flags >> 6) & 1;
+    gVideoFlags[4] = (flags >> 7) & 1;
+    gVideoFlags[5] = (flags >> 8) & 1;
     gTextureArenaStart = textureArena;
     gTextureArenaEnd = textureArena + textureArenaSize;
     gFrameRenderState.nMats = nMats;
@@ -3993,7 +4021,7 @@ u8 initRenderSubsystem(s16 width, s16 height, s16 top, s16 bottom, s16 bpp, s32 
     setS32S(&gSecondaryPresetModeBits, 0);
     gspTask.t.output_buff = (void *)outBuf;
     gspTask.t.output_buff_size = (u64 *)(outBuf + (outSize - 0x10));
-    setS32S((s32 *)&gFrameMtxBuffer1, (s32)mtxBuf1);
+    setS32S((s32 *)&gFrameMtxBuffers[1], (s32)mtxBuf1);
     gFrameRenderState.sched.sched.rspBusy = gFrameRenderState.sched.sched.gfxSent;
     gFrameRenderState.sched.sched.yieldState = 0;
     u = 0;
@@ -4030,7 +4058,7 @@ u8 initRenderSubsystem(s16 width, s16 height, s16 top, s16 bottom, s16 bpp, s32 
     gFrameRenderState.renderFrame = 1;
     rs_memset(gVtxCacheSlotOfVertex, 0, 0x1000);
     for (i = 0x1F; i >= 0; i--) {
-        gVtxCacheSlotStamps[i].stamp = 0;
+        gVtxCacheSlots[i].stamp = 0;
     }
     gVtxCacheStamp = 1;
     gVtxCacheClearIndex = 0;

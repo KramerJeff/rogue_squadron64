@@ -108,7 +108,7 @@ union ControllerSettings {
     u16 asArray[NUM_INPUTS];
 }; // size = 0x24
 
-union ControllerSettings *D_800CC9D8[NUM_CONTROLLER_SETTINGS];
+union ControllerSettings *controllerSettingTables[NUM_CONTROLLER_SETTINGS];
 union ControllerSettings *D_80109AD0[NUM_CONTROLLER_SETTINGS];
 union ControllerSettings  D_8010BE18[];
 ```

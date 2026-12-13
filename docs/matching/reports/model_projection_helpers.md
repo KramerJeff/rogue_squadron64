@@ -19,3 +19,7 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, commit b470215.
   it and the old `s32` evalCubicSplineAtTime declaration were removed. Parameters stay `void *` (with `#define`
   casts in the body) so the matched callers here, in scripted_actor_effects and hangar_scene keep compiling. `arg5` is unused.
 - The file is now fully in C (only `fake_func_800663AC` padding left).
+
+## Data and bss
+
+Defined `gUnitCubeCorners` (Vec3f[8]), `gUnitCubeEdges` (u8[12][2]) and the pad `D_main_8009FCC8` (u32[2], leftover code words). OBJECT MATCH.

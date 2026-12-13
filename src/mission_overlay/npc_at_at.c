@@ -9,7 +9,10 @@
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
 #include "mission_overlay/mission_flow.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "PR/ultratypes.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "game_settings.h"
 #include "PR/ultratypes.h"
 #include "main/npc_slots.h"
@@ -27,7 +30,8 @@
 #include "main/random_effect_npcs.h"
 #include "main/terrain_sampling.h"
 #include "main/scene_slots.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
 #include "mission_overlay/object_context_pool.h"
 #include "main/dat_file_loading.h"
 #include "mission_overlay/dat_event_triggers.h"
@@ -37,13 +41,35 @@
 #include "main/string_utils.h"
 #include "mission_overlay/npc_at_at.h"
 
+struct AtAtVec3 {
+    f32 x, y, z;
+};
+
+extern char strAtAtLegLlft[];
+extern char strAtAtLegLlrt[];
+extern char strAtAtLegRlrt[];
+extern char strAtAtLegRlft[];
+extern char strAtAtLegLlfb[];
+extern char strAtAtLegLlrb[];
+extern char strAtAtLegRlrb[];
+extern char strAtAtLegRlfb[];
+
+f32 atAtLodDistances = 22.0f;
+f32 atAtLodDistancesAlt = 22.0f;
+struct AtAtVec3 atAtForwardAxis = { 0.0f, 0.0f, 1.0f };
+f32 atAtShotScale[3] = { 3.0f, 3.0f, 3.0f };
+f32 atAtStepSoundTimes[9] = { 0.139f, 0.202f, 0.378f, 0.447f, 0.632f, 0.712f, 0.881f, 0.954f, 2.0f };
+u8 atAtStepSoundKinds[8] = { 0, 1, 0, 1, 0, 1, 0, 1 };
+char *atAtLegAttachPointNames[9] = {
+    strAtAtLegLlft, strAtAtLegLlrt, strAtAtLegRlrt, strAtAtLegRlft, strAtAtLegLlfb,
+    strAtAtLegLlrb, strAtAtLegRlrb, strAtAtLegRlfb, NULL,
+};
+
 struct UnkHmtTex30 {
     f32 pos[3];
     u8 padC[0x24];
 };
 
-extern u16 gNpcCategoryHeadTowableAtAts[]; /* slot table entry gNpcCategoryHeads[16], named on its own */
-extern char *atAtLegAttachPointNames[];
 
 u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *outPoints, s32 *outPointIdx) {
     f32 *playerPos;
@@ -65,7 +91,7 @@ u16 findNearestNpcWithinRange(f32 range, f32 *bestDist, struct UnkHmtTex30 *outP
     playerPos = getNpcFrame(getPlayerNpcSlot(0));
     best = 0xFFFF;
     *bestDist = 1000000.0f;
-    idx = findActiveNpcInSlotChain(gNpcCategoryHeadTowableAtAts[0], &iter);
+    idx = findActiveNpcInSlotChain(gNpcCategoryHeads[0x10], &iter);
     while (idx != 0xFFFF) {
         pos = getNpcFrame(idx);
         delta[0] = playerPos[0] - pos[0];
@@ -185,7 +211,6 @@ struct UnkCueEvent {
     u8 pad14[0xC];
 };
 
-extern f32 atAtShotScale[3];
 struct SndEmitter;
 struct SndFVector;
 
@@ -213,10 +238,6 @@ s32 fireAtAtCannon(struct UnkSpawnOwner *owner, s32 gun) {
     }
     return 0;
 }
-
-struct AtAtVec3 {
-    f32 x, y, z;
-};
 
 /* Rows: position, forward, up, velocity. */
 union AtAtFrame {
@@ -357,7 +378,6 @@ typedef struct {
 
 #define AAV(v) ((f32 *)&(v))
 
-extern struct AtAtVec3 atAtForwardAxis;
 void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
     Mat4x3 mtx;
     Mat4x3 inv;
@@ -507,8 +527,6 @@ void tickAtAtBodyTransform(struct UnkAtAtActor *actor, f32 dt) {
     }
 }
 
-extern f32 atAtStepSoundTimes[];
-
 void startAtAtDeathAnimation(struct UnkAtAtActor *actor) {
     f32 u UNUSED;
     f32 ten;
@@ -552,7 +570,6 @@ struct UnkSlotEvent9 {
     u8 subKind;
 };
 
-extern u16 gNpcCategoryHeadGroundTroops;
 
 void crushGroundTroopsUnderAtAtFoot(struct UnkAtAtActor *actor) {
     struct UnkHmtTexInfo tex;
@@ -569,7 +586,7 @@ void crushGroundTroopsUnderAtAtFoot(struct UnkAtAtActor *actor) {
     footName[2] = actor->nextFoot + '1';
     footName[3] = 0;
     computeAttachPointTransform((struct MeshInstance *)actor->mesh, footName, 0, (f32 *)&tex, 0, 0);
-    idx = findActiveNpcInSlotChain(gNpcCategoryHeadGroundTroops, &iter);
+    idx = findActiveNpcInSlotChain(gNpcCategoryHeads[0x11], &iter);
     while (idx != 0xFFFF) {
         pos = getNpcFrame(idx);
         delta[1] = pos[1] - tex.pos[1];
@@ -859,9 +876,6 @@ struct AtAtHeavyMechTmpl {
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_at_at", strAtAtNoItemName);
 
 extern char strAtAtNoItemName[];
-extern f32 atAtLodDistances;
-extern f32 atAtLodDistancesAlt;
-extern u8 atAtStepSoundKinds[];
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
 void rs_free(void *);
@@ -1006,7 +1020,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
             ctx->nextStepTime = atAtStepSoundTimes[0];
             ctx->stepSoundIdx = 0;
             ctx->animTime = fabsfAsm(((rand() & 0x7F) - 64.0f) * 0.015625f);
-            ctx->towableSlot = linkNpcIntoChain(gNpcCategoryHeadTowableAtAts[0], self);
+            ctx->towableSlot = linkNpcIntoChain(gNpcCategoryHeads[0x10], self);
         } else {
             ctx->animIdx = 1;
             ctx->cycleRate = 0.1012200043f / ctx->scale;
@@ -1240,7 +1254,7 @@ s32 npcAtAtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 pos[0] = ctx->frame.m[0][0];
                 pos[1] = ctx->frame.m[0][1] - ctx->scale * 80.0f;
                 pos[2] = ctx->frame.m[0][2];
-                m = ((struct UnkAtAtModel *)gPrimaryViewCamera)->mtx; /* same variable as the part matrices below */
+                m = ((struct UnkAtAtModel *)gSceneViewSlots[0].camera)->mtx; /* same variable as the part matrices below */
                 cam[0] = m[3][0];
                 cam[1] = m[3][1];
                 cam[2] = m[3][2];

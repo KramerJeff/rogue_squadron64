@@ -25,7 +25,9 @@
 #include "main/dat_file_loading.h"
 #include "main/dat_npc_setup.h"
 #include "main/craft_npc_spawning.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
 #include "mission_overlay/dat_event_triggers.h"
 #include "mission_overlay/object_context_pool.h"
 #include "mission_overlay/song_slots_cues.h"
@@ -131,35 +133,79 @@ struct CraftOwner {
     struct CraftActor *actor;
 };
 
+extern s32 gMissionDifficulty;
+extern char strAttachPointA[];
+
 struct CraftCueDef {
     f32 shotScale[2][3];
     f32 range[2];
 };
 
-struct CraftCueDefB {
-    f32 shotScale[4];
-    f32 range;
-    f32 pad[3];
+struct CraftAnchorDef {
+    char *topNodeNames[2];
+    char *barrelNodeNames[2];
+    char *recoilNodeNames[2];
+    f32 aimOffset[2][3];
+    f32 baseAngle[2];
+    f32 yawMax[2];
+    f32 yawMin[2];
+    f32 pitchMax[2];
+    f32 pitchMin[2];
+    f32 recoilDistance[2];
 };
 
-extern s32 gMissionDifficulty;
-extern char strAttachPointA[];
-extern struct CraftCueDef gWaterCraftGunShotParams[];
-extern struct CraftCueDefB gWaterCraftGun2ShotParams[];
+struct CraftPathDef {
+    f32 unk00;
+    f32 unk04;
+    f32 unk08;
+    f32 unk0C;
+    f32 unk10;
+    f32 unk14;
+    u16 unk18;
+    u16 unk1A;
+};
+
+typedef struct {
+    Vec3f v;
+} SplVec3;
+
+f32 gWaterCraftLodDistances[3] = { 8.0f, 8.0f, 16.0f };
+SplVec3 gWaterCraftForwardAxis = { { 0.0f, 0.0f, 1.0f } };
+struct CraftPathDef gWaterCraftShadowParams[2] = { { 0.0f }, { 0.0f } };
+struct CraftCueDef gWaterCraftGunShotParams[2] = {
+    { { { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f } }, { 10.0f, 10.0f } },
+    { { { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f } }, { 10.0f, 10.0f } },
+};
+struct CraftAnchorDef gWaterCraftTurretDefs[2] = {
+    {
+        { NULL, "top_trn" },
+        { "brrl_trn", "rohr_trn" },
+        { NULL, NULL },
+        { { 0.0f, 5.30429f, -8.10552f }, { 0.0f, 5.02924f, 8.63213f } },
+        { 0.0f, 180.0f },
+        { 0.0f, 135.0f },
+        { 0.0f, -135.0f },
+        { 45.0f, 60.0f },
+        { 0.0f, 0.0f },
+        { 0.5f, -1.0f },
+    },
+    {
+        { NULL, NULL },
+        { "gun_2", "gun_1" },
+        { NULL, NULL },
+        { { 6.77026f, 27.5899f, 14.8706f }, { -6.77026f, 27.5899f, 14.8706f } },
+        { 0.0f, 0.0f },
+        { 0.0f, 0.0f },
+        { 0.0f, 0.0f },
+        { 20.0f, 20.0f },
+        { -70.0f, -70.0f },
+        { 2.0f, 2.0f },
+    },
+};
 
 s32 fireAssaultBoatTwinGun(struct CraftOwner *owner);
 s32 fireAssaultBoatSingleGun(struct CraftOwner *owner);
 s32 fireWaveskimmerGuns(struct CraftOwner *owner);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strGun1Node);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strGun2Node);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strRohrTrnNode);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strBrrlTrnNode);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_water_craft", strTopTrnNode);
 
 void initWaterCraftObject(struct CraftOwner *owner) {
     struct CraftActor *actor = owner->actor;
@@ -243,8 +289,8 @@ s32 fireAssaultBoatSingleGun(struct CraftOwner *owner) {
     }
     if (checkGunLineOfFire(actor->obj, muzzle[0], 1, &progress) == 1) {
         actor->recoilTimer[1] = 0.0f;
-        triggerCueWithSlotEffect(actor->obj, 2, muzzle[0], gWaterCraftGun2ShotParams[actor->kind].shotScale, 1,
-                                 ((f32 *)gWaterCraftGun2ShotParams)[actor->kind * 8 + 4], progress);
+        triggerCueWithSlotEffect(actor->obj, 2, muzzle[0], gWaterCraftGunShotParams[actor->kind].shotScale[1], 1,
+                                 gWaterCraftGunShotParams[actor->kind].range[1], progress);
         sndAddEmitter(0, (struct SndFVector *)actor, (struct SndFVector *)actor->frame.m[3], 14.0f, 0.1f, 0, 0x1D, 0x78, 0x28);
     }
     return 0;
@@ -278,22 +324,6 @@ s32 fireWaveskimmerGuns(struct CraftOwner *owner) {
     }
     return 0;
 }
-
-/* One craft kind's two turrets (gWaterCraftTurretDefs). */
-struct CraftAnchorDef {
-    char *topNodeNames[2];    /* 0x00: yaw nodes, found into topNodes/topBones */
-    char *barrelNodeNames[2]; /* 0x08: pitch nodes, barrelNodes/barrelBones */
-    char *recoilNodeNames[2]; /* 0x10: recoilNodes/recoilBones */
-    f32 aimOffset[2][3];      /* 0x18: added to the target direction, times the craft scale */
-    f32 baseAngle[2];         /* 0x30 */
-    f32 yawMax[2];            /* 0x38 */
-    f32 yawMin[2];            /* 0x40 */
-    f32 pitchMax[2];          /* 0x48 */
-    f32 pitchMin[2];          /* 0x50 */
-    f32 recoilDistance[2];    /* 0x58 */
-};
-
-extern struct CraftAnchorDef gWaterCraftTurretDefs[];
 
 
 void fireWaterCraftTurretsWhenAimed(struct CraftActor *actor, f32 dt) {
@@ -334,11 +364,6 @@ void fireWaterCraftTurretsWhenAimed(struct CraftActor *actor, f32 dt) {
     }
 }
 
-typedef struct {
-    Vec3f v;
-} SplVec3;
-
-extern SplVec3 gWaterCraftForwardAxis;
 
 #define SPL_POS(a) (*(SplVec3 *)((u8 *)(a) + 0xC))
 #define SPL_DEF (gWaterCraftTurretDefs[actor->kind])
@@ -679,18 +704,6 @@ void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
     }
 }
 
-/* Shadow parameters per craft kind, for allocateCraftShadow (gWaterCraftShadowParams, stride 0x1C). */
-struct CraftPathDef {
-    f32 unk00; /* 0x00: shadow fadeHeight (0x14); 0 = no shadow */
-    f32 unk04; /* 0x04: shadow lightShift (0x10) */
-    f32 unk08; /* 0x08: shadow halfLength, scaled */
-    f32 unk0C; /* 0x0C: shadow halfWidth, scaled */
-    f32 unk10; /* 0x10: shadow forwardOffset (0x04), scaled */
-    f32 unk14; /* 0x14: shadow alphaScale (0x18) */
-    u16 unk18;
-    u16 unk1A; /* 0x1A: shadow type */
-};
-
 /* Message 4 (draw). */
 struct CraftDrawMsg {
     struct UnkRenderCtx *render;  /* 0x00 */
@@ -730,8 +743,6 @@ struct CraftSetMsg {
     u8 unk18;                     /* 0x18 */
 };
 
-extern f32 gWaterCraftLodDistances[3];
-extern struct CraftPathDef gWaterCraftShadowParams[];
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 f32 sinf(f32);
 

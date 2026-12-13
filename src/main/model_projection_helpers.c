@@ -91,8 +91,31 @@ typedef struct BoundsView {
     f32 nearZ;
 } BoundsView;
 
-extern Vec3f gUnitCubeCorners[8];
-extern u8 gUnitCubeEdges[12][2];
+Vec3f gUnitCubeCorners[8] = {
+    { -1.0f, -1.0f, -1.0f },
+    { 1.0f, 1.0f, -1.0f },
+    { 1.0f, -1.0f, -1.0f },
+    { -1.0f, 1.0f, -1.0f },
+    { -1.0f, -1.0f, 1.0f },
+    { 1.0f, 1.0f, 1.0f },
+    { 1.0f, -1.0f, 1.0f },
+    { -1.0f, 1.0f, 1.0f },
+};
+u8 gUnitCubeEdges[12][2] = {
+    { 0, 2 },
+    { 1, 2 },
+    { 1, 3 },
+    { 0, 3 },
+    { 4, 6 },
+    { 5, 6 },
+    { 5, 7 },
+    { 4, 7 },
+    { 0, 4 },
+    { 2, 6 },
+    { 3, 7 },
+    { 1, 5 },
+};
+u32 D_main_8009FCC8[2] = { 0xE4400004, 0x8FC20044 };
 
 u8 projectModelBoundsToScreen(BoundsView *view, void *modelMtx, f32 *min, f32 *max, u8 mode, s32 unused UNUSED) {
     Vec3f cube[8];

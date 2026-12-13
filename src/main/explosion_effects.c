@@ -12,9 +12,18 @@
 #include "main/npc_slots.h"
 #include "textures.h"
 #include "main/random_effect_npcs.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80136FD0.h"
-#include "main/bss_80139020.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "hmp.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
 #include "main/random_numbers.h"
 #include "main/explosion_effects.h"
 #include "main/craft_npc_spawning.h"
@@ -75,7 +84,7 @@ struct UnkCameraObject {
     struct UnkCameraView view;
 };
 
-#define CAM_OBJ ((struct UnkCameraObject *)gPrimaryViewCamera)
+#define CAM_OBJ ((struct UnkCameraObject *)gSceneViewSlots[0].camera)
 extern u8 D_main_bss_80138058[];
 
 
@@ -89,6 +98,24 @@ struct UnkSprayParticleSlot {
     u8 pad21[0xF];
 }; // size = 0x30
 
+struct UnkSparkForceField {
+    u8 pad00[0xC];
+    s32 forceX;
+    f32 forceY;
+    s32 forceZ;
+    u8 pad18[8];
+    u8 inactive;
+    u8 pad21[3];
+};
+
+f32 gGroundHitMarkerTime;
+f32 gNextSullustBurstTime;
+f32 gNextCraftWakeTime;
+struct UnkSprayParticleSlot gDebrisBurstForceField;
+struct UnkSprayParticleSlot D_main_bss_8013A8F0;
+struct UnkSparkForceField gSparkBurstForceField;
+u8 gWaterSprayLoaded;
+
 struct UnkMeshRootInner {
     u8 pad00[8];
     void *unk08;
@@ -99,13 +126,6 @@ struct UnkMeshRoot {
     struct UnkMeshRootInner *unk1C;
 };
 
-extern f32 gGroundHitMarkerTime;
-extern f32 gNextSullustBurstTime;
-extern f32 gNextCraftWakeTime;
-extern struct UnkSprayParticleSlot gDebrisBurstForceField;
-extern struct UnkSprayParticleSlot D_main_bss_8013A8F0;
-extern struct UnkSprayParticleSlot gSparkBurstForceField;
-extern u8 gWaterSprayLoaded;
 
 char *strcpy(char *, const char *);
 void *load_asset(char *);
@@ -750,7 +770,6 @@ struct UnkWaterSprayTemplate3 {
     Vec3f scaleBuf;
 };
 
-extern u8 gWaterSprayLoaded;
 s32 npcWaterSprayUpdate(struct NpcContext *, u16, void *);
 
 static inline void spawnColoredWaterSprayInline(f32 *anchor, s16 type, f32 width, f32 endWidth, f32 height, f32 arcHeight, f32 duration,
@@ -1927,7 +1946,8 @@ s32 npcWakeUpdate(struct NpcContext *self, u16 msg, void *arg) {
 
 INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", gSullustWakeBurstColor);
 
-extern u8 gWhiteWakeColor[];
+u8 gWhiteWakeColor[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
+u32 D_main_800A0D74[3] = { 0x3C01800F, 0x00220821, 0x8C2344C0 };
 s32 npcWakeUpdate(struct NpcContext *, u16, void *);
 extern struct UnkColor4 gSullustSplashColor;
 extern struct UnkColor4 gSullustWakeBurstColor;
@@ -2097,7 +2117,6 @@ struct UnkWaterSprayTemplate {
     u16 kind;
 };
 
-extern u8 gWaterSprayLoaded;
 s32 npcWaterSprayUpdate(struct NpcContext *, u16, void *);
 
 u16 spawnWaterSprayNpc(u16 parent, f32 *scale) {

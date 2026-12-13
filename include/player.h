@@ -91,7 +91,4 @@ struct player_struct {
 
 extern struct player_struct gPlayers[]; // 0x80137DB8
 
-/* gPlayers[0].inner.stateFlags, which the symbol files also name separately. */
-extern union PlayerFlagWord gPlayer0FlagWord;
-
 #endif

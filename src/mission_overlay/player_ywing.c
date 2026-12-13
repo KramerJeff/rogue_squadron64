@@ -4,6 +4,7 @@
 // inlined), two secondary weapon HUD instances (fire_secondary and special), the fire-mode toggle, then
 // playerYwingAimTurret, which locks on from the "scnd" mount and turns the "tpgn_trn" top turret.
 #include "common.h"
+#include "game_settings.h"
 #include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
@@ -22,8 +23,11 @@
 #include "main/npc_cues_emitters.h"
 #include "main/craft_npc_spawning.h"
 #include "main/streamed_voices_3d_audio.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80139020.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "common_types.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/player_xwing.h"
 #include "mission_overlay/player_awing.h"
@@ -31,7 +35,27 @@
 #include "mission_overlay/hud_targeting.h"
 #include "mission_overlay/craft_animation_slots.h"
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_ywing", strYwingGlwa);
+typedef struct {
+    f32 x, y, z;
+} EffectCueVec;
+
+f32 gYwingShotScale[3] = { 1.2f, 1.2f, 1.8f };
+
+struct CraftAnimEntry gYwingCraftAnimEntries[2] = {
+    { "glwa", 0, 0x11, { 0, 0 }, 6.0f, 0.6f },
+    { "glwa", 1, 0x11, { 0, 0 }, 6.0f, 0.6f },
+};
+
+struct CraftAnimList gYwingCraftAnimList = { 2, { 0, 0, 0 }, gYwingCraftAnimEntries };
+
+EffectCueVec gYwingCockpitBlasterOffsets[2] = {
+    { -0.1f, 0.0f, -0.3f },
+    { 0.1f, 0.0f, -0.3f },
+};
+
+f32 gYwingUnitX[3] = { 1.0f, 0.0f, 0.0f };
+f32 gYwingCockpitSecondaryMountOffset[3] = { 0.0f, -0.1f, -1.2f };
+u32 D_mission_overlay_80109914[3] = { 0xC420CC6C, 0xC7C2007C, 0x4602003C };
 
 typedef struct {
     s32 playerIndex;        /* 0x00 */
@@ -54,7 +78,7 @@ void playerYwingInit(YwingState *state, s32 playerIndex, s32 flags) {
     p->craftType = 1;
     initPlayerCraftMovementMode(p);
     hp = 350.0f;
-    if (gGameSettingsCheatCodeFlags & 0x40) {
+    if (gGameSettings.cheatCodeFlags[0] & 0x40) {
         hp = 40.0f;
     }
     p->currentHealth = hp;
@@ -153,8 +177,6 @@ void playerYwingUpdateFlight(YwingState *state, f32 dt) {
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_ywing", strYwingBlasterAttach);
 
-extern f32 gYwingCockpitSecondaryMountOffset[3];
-extern f32 gYwingUnitX[3];
 
 static inline void poseYwingNode(u8 *obj, struct meshdef0 *node, f32 pitch, f32 yaw) {
     f32 (*mtx)[3] = (f32 (*)[3])(obj + 0x1C);
@@ -238,13 +260,8 @@ void playerYwingAimTurret(struct inner_player_struct *p, YwingState *state, f32 
     poseYwingNode(state->turret, state->turretNode, turretPitch, state->turretYaw);
 }
 
-typedef struct {
-    f32 x, y, z;
-} EffectCueVec;
 
 extern char strYwingBlasterAttach[];
-extern f32 gYwingShotScale[3];
-extern EffectCueVec gYwingCockpitBlasterOffsets[];
 
 /* Texture-space scratch for computeAttachPointTransform; only the first vector is used here. */
 typedef struct {
@@ -316,7 +333,6 @@ void playerYwingUpdateWeapons(YwingState *state, f32 dt) {
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u8 gYwingCraftAnimList[];
 
 void playerYwingUpdateWeapons(YwingState *, f32);
 
@@ -351,7 +367,7 @@ s32 playerYwingUpdate(struct NpcContext *self, u16 msg, u32 *arg) {
         playerYwingInit(state, (s32)*spawnArgs, hasSlot);
         configurePlayerSecondaryWeaponHud(1, 1, 0xFF, 0);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot(p, 0, gYwingCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, &gYwingCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.15f, 0.3f, 3);

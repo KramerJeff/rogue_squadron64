@@ -114,3 +114,7 @@ fixes the order but local-alloc puts `w` in `$f0`; a dead `if (one < 1.0f) k = 1
 order by moving the 1.0 into an earlier block, but the f14 add then cannot tie to `one` (4; `one += 1.0f` 6; after
 the store 13); `k = -k + 1.0f` adds a `neg.s`; `k = 1.0f - e->f4` loads into `$f0`; a set-once `ang = k * 10.0f`
 swaps speed/k.
+
+## Data and bss
+
+Defined: gXwingShotScale, gXwingCraftAnimEntries[8], gXwingCraftAnimList, gXwingCockpitBlasterOffsets[12], D_mission_overlay_801097F4[3] (non-zero pad words). Local CraftAnimEntry/CraftAnimList structs. Call site now passes &gXwingCraftAnimList. No aliases. INCLUDE_RODATA removed: strXwingGlwb, Glwa, Trl4, Trl3, Trl2, Trl1. Strings in the craft anim table are literals now; their INCLUDE_RODATA lines are gone. check_func.py prints a .data first-difference PROBLEM and 'symbol str...: other objects reference it' because the target relocation names the string symbol while ours names .rodata+offset (tool gap, not a code difference). Checked by hand: rodata size and bytes match, and every string reloc offset equals the original symbol's offset in build/ref.

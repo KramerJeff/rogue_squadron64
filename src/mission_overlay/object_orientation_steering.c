@@ -18,18 +18,16 @@
 #include "main/matrix_frame_math.h"
 #include "main/object_collision.h"
 #include "main/craft_npc_spawning.h"
-#include "main/bss_80139020.h"
+#include "hob.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/player_craft_physics.h"
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/object_orientation_steering", strAttachPointZf);
+f32 D_mission_overlay_8010B4E0[3] = { 0.0f, 1.0f, 0.0f };
+u16 craftCollisionNpcCategories[2] = { 0x000E, 0xFFFF };
+char *craftCollisionProbePointNames[5] = { "zt", "zb", "zl", "zr", "zf" };
+u32 D_mission_overlay_8010B504[3] = { 0x00000000, 0x8FC30050, 0x8C6200B8 };
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/object_orientation_steering", strAttachPointZr);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/object_orientation_steering", strAttachPointZl);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/object_orientation_steering", strAttachPointZb);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/object_orientation_steering", strAttachPointZt);
 
 // One probe point: a position followed by three more vectors, the same 0x30-byte layout as
 // inner_player_struct.frame (pos, fwd, up, vel; computeAttachPointTransform fills the same shape).
@@ -67,8 +65,6 @@ struct ProbeDamageMsg {
 };
 
 extern u8 D_main_bss_80138058[];
-extern u16 craftCollisionNpcCategories[];
-extern char *craftCollisionProbePointNames[];
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -138,7 +134,7 @@ u8 deflectCraftFromCollisions(struct inner_player_struct *self, f32 dt, f32 *pit
             for (i = 1; i < 6; i++) {
                 computeAttachPointTransform(self->object, craftCollisionProbePointNames[i - 1], 0, probes[i].pos, NULL, 0);
             }
-            if (gPrimaryViewCamera->viewMode == 3) {
+            if (gSceneViewSlots[0].camera->viewMode == 3) {
                 switch (self->craftType) {
                     case 0:
                         probeOffset[0] = probeOffset[2] = 0.0f;

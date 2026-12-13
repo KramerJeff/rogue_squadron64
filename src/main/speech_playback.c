@@ -4,14 +4,22 @@
 // initSpeechSubsystem, playSpeechClip / queueSpeechClipWithPriority (queue a clip), tickSpeechSubsystem (per frame),
 // enqueueSpeechClip (play a clip now, used by menus), the volume setters and finalizeCurrentSpeechBuffer.
 #include "common.h"
+#include "game_settings.h"
 
 #include "main/speech_playback.h"
 #include "main/main_heap.h"
 #include "main/asset_dma_manifest.h"
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 #include "main/musyx_synth.h"
 #include "main/voice_pool.h"
-#include "main/bss_80130B10.h"
+#include "PR/ultratypes.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 
 u16 voiceIdtoTextIdMap[] = {
     0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 
@@ -118,15 +126,39 @@ char *speechAssetNames[] = {
 // DO NOT DELETE ME I AM REQUIRED FOR MATCHING
 u32 data_pad_67690 = 0x10400019;
 
-extern s32 gSpeechVoiceHandles[];
-extern u8 gSpeechClipQueueHead;
-extern u8 gSpeechClipQueueTail;
-extern u8 gSpeechClipQueueFree;
-extern u8 gCurrentSpeechSlot;
-extern f32 gSpeechQueueTimer;
-extern f32 gSpeechFadeOutLevel;
-extern u8 gSpeechQueueLocked;
-extern u8 gSpeechDisabled;
+
+typedef struct SpeechQueueEntry {
+    /* 0x0 */ f32 delay; /* seconds to wait before this clip starts */
+    /* 0x4 */ u16 clip;
+    /* 0x6 */ u16 flags;
+    /* 0x8 */ u8 volume;
+    /* 0x9 */ u8 pad9[3];
+} SpeechQueueEntry; // size 0xC
+
+void *gSpeechAssetDma;
+void *gSpeechAssetBuffer;
+u8 D_main_bss_80139B78[8];
+s32 gSpeechVoiceHandles[8];
+u8 gSpeechSlotVolumes[8];
+s16 gSpeechRingIndex;
+SpeechQueueEntry gSpeechClipQueue[16];
+u8 gSpeechClipQueueHead;
+u8 gSpeechClipQueueTail;
+u8 gSpeechClipQueueFree;
+u8 gCurrentSpeechSlot;
+u16 gCurrentSpeechClip;
+f32 gSpeechQueueTimer;
+f32 gSpeechFadeOutLevel;
+f32 gSpeechBaseVolume;
+f32 gSpeechEffectiveVolume;
+f32 gSpeechVolumeScale;
+u8 gSpeechQueueLocked;
+u8 gSpeechQueueHeld;
+u8 gSpeechDisabled;
+u8 gSpeechMusicDucked;
+u8 D_main_bss_80139C90[0x800];
+u16 gMeshInstanceIdFreeTop;
+u8 gMeshInstanceIdFreeList[0x80];
 
 static inline void stopSpeechHandleInline(u8 idx) {
     s32 *base = gSpeechVoiceHandles;
@@ -155,14 +187,6 @@ static inline void resetSpeechStateInline(void) {
     gSpeechFadeOutLevel = 0.0f;
 }
 
-extern f32 gSpeechBaseVolume;
-extern f32 gSpeechEffectiveVolume;
-extern f32 gSpeechVolumeScale;
-extern void *gSpeechAssetBuffer;
-extern void *gSpeechAssetDma;
-extern s16 gSpeechRingIndex;
-extern u8 gSpeechQueueHeld;
-extern u8 gSpeechMusicDucked;
 void *load_asset(char *);
 
 static inline void clearSpeechHandlesInline(void) {
@@ -200,7 +224,6 @@ u8 initSpeechSubsystem(u8 mode, u8 volume) {
     return ret;
 }
 
-extern u8 gSpeechSlotVolumes[];
 
 u8 enqueueSpeechClip(u32 clip, u8 vol) {
     s32 handle;
@@ -223,10 +246,6 @@ u8 enqueueSpeechClip(u32 clip, u8 vol) {
     return 0;
 }
 
-extern u8 gSpeechSlotVolumes[];
-extern f32 gSpeechBaseVolume;
-extern f32 gSpeechEffectiveVolume;
-extern f32 gSpeechVolumeScale;
 
 static inline u8 isSpeechSlotActiveInline2(u8 slot) {
     s32 handle;
@@ -263,22 +282,13 @@ void applySpeechVolumeScalar(f32 scalar) {
     }
 }
 
-typedef struct SpeechQueueEntry {
-    /* 0x0 */ f32 delay; /* seconds to wait before this clip starts */
-    /* 0x4 */ u16 clip;
-    /* 0x6 */ u16 flags;
-    /* 0x8 */ u8 volume;
-    /* 0x9 */ u8 pad9[3];
-} SpeechQueueEntry; // size 0xC
-
-extern SpeechQueueEntry gSpeechClipQueue[16];
 
 void playSpeechClip(s32 clip, u8 volume, f32 delay, u16 flags) {
     SpeechQueueEntry *entry;
     SpeechQueueEntry *base;
 
     if (clip < 0x2F4 && gSpeechDisabled == 0 && (gSpeechQueueLocked == 0 || (flags & 0x40)) &&
-        (gSpeechClipQueueFree == 16 || !(flags & 8)) && !(gGameSettingsFlags1 & 8) && clip != 0x28C) {
+        (gSpeechClipQueueFree == 16 || !(flags & 8)) && !(gGameSettings.unlockAndSettingsFlags[1] & 8) && clip != 0x28C) {
         if (flags & 0x10) {
             stopSpeechSlotInline(gCurrentSpeechSlot);
             resetSpeechStateInline();
@@ -309,7 +319,7 @@ void queueSpeechClipWithPriority(u32 clip, u8 volume, f32 delay, u16 flags) {
     s32 head;
 
     if (gSpeechDisabled == 0 && (gSpeechQueueLocked == 0 || (flags & 0x40)) &&
-        (gSpeechClipQueueFree == 16 || !(flags & 8)) && !(gGameSettingsFlags1 & 8)) {
+        (gSpeechClipQueueFree == 16 || !(flags & 8)) && !(gGameSettings.unlockAndSettingsFlags[1] & 8)) {
         if (flags & 0x10) {
             stopSpeechSlotInline(gCurrentSpeechSlot);
             resetSpeechStateInline();
@@ -333,7 +343,6 @@ void queueSpeechClipWithPriority(u32 clip, u8 volume, f32 delay, u16 flags) {
     }
 }
 
-extern u16 gCurrentSpeechClip;
 void setActiveVoiceLine(u16, u32);
 void clearActiveVoiceLine(void);
 
@@ -352,7 +361,7 @@ void tickSpeechSubsystem(f32 dt) {
                                                         gSpeechClipQueue[gSpeechClipQueueHead].volume);
                     entry = &gSpeechClipQueue[gSpeechClipQueueHead];
                     gCurrentSpeechClip = entry->clip;
-                    if ((entry->flags & 1) && !(gGameSettingsFlags1 & 0x10)) {
+                    if ((entry->flags & 1) && !(gGameSettings.unlockAndSettingsFlags[1] & 0x10)) {
                         setActiveVoiceLine(voiceIdtoTextIdMap[entry->clip], gSpeechVoiceHandles[gCurrentSpeechSlot - 1]);
                     }
                     gSpeechClipQueueHead = (gSpeechClipQueueHead + 1) % 16;
@@ -404,8 +413,6 @@ void resetSpeechSubsystem(void) {
     gSpeechDisabled = 1;
 }
 
-extern void *gSpeechAssetBuffer;
-extern void *gSpeechAssetDma;
 
 s32 finalizeCurrentSpeechBuffer(void) {
     shutdownSpeechStreams();
@@ -426,16 +433,12 @@ void fadeOutSpeechAndLockQueue(void) {
     gSpeechFadeOutLevel = 1.0f;
 }
 
-extern u8 gSpeechQueueLocked;
-extern u8 gSpeechDisabled;
 
 void clearSpeechActiveFlags(void) {
     gSpeechQueueLocked = 0;
     gSpeechDisabled = 0;
 }
 
-extern u8 gSpeechQueueHeld;
-extern f32 gSpeechFadeOutLevel;
 
 void holdSpeechQueue(void) {
     gSpeechQueueHeld = 1;
@@ -446,9 +449,6 @@ void releaseSpeechQueue(void) {
     gSpeechQueueHeld = 0;
 }
 
-extern u8 gCurrentSpeechSlot;
-extern u16 gCurrentSpeechClip;
-extern s32 gSpeechVoiceHandles[];
 
 static inline u8 isSpeechSlotActiveInline(u8 slot) {
     s32 handle;
@@ -483,8 +483,6 @@ s32 getSpeechPlaybackElapsedTime(f32 *out) {
     return gCurrentSpeechClip;
 }
 
-extern u8 gSpeechClipQueueTail;
-extern u8 gSpeechClipQueueHead;
 
 s32 isSpeechIdle(void) {
     if (gSpeechClipQueueTail == gSpeechClipQueueHead && !isSpeechSlotActiveInline(gCurrentSpeechSlot)) {
@@ -493,15 +491,12 @@ s32 isSpeechIdle(void) {
     return 0;
 }
 
-extern f32 gSpeechBaseVolume;
-extern f32 gSpeechVolumeScale;
 
 void setSpeechVolume(u8 volume) {
     gSpeechBaseVolume = volume / 127.0f;
     applySpeechVolumeScalar(gSpeechVolumeScale);
 }
 
-extern s32 gSpeechVoiceHandles[];
 
 u8 isSpeechSlotActive(u8 slot) {
     s32 handle;
@@ -520,7 +515,6 @@ void stopSpeechSlotIfActive(u8 slot) {
     stopSpeechSlotInline(slot);
 }
 
-extern s16 gSpeechRingIndex;
 
 void stopAllSpeechSlots(void) {
     s32 *handle;
@@ -538,17 +532,14 @@ void stopAllSpeechSlots(void) {
     gSpeechRingIndex = 0;
 }
 
-extern u8 gSpeechRingIndexLowByte;
-
 void stopNewestSpeechSlot(void) {
-    stopSpeechHandleInline(gSpeechRingIndexLowByte);
+    stopSpeechHandleInline(((u8 *)&gSpeechRingIndex)[1]);
     if (--gSpeechRingIndex < 0) {
         gSpeechRingIndex += 8;
     }
 }
 
 extern s32 D_8010CA20;
-extern u8 gSpeechClipQueueFree;
 
 void playSpeechClipGated(u32 clip, u8 volume, f32 delay, u8 onlyWhenQueueEmpty) {
     if (D_8010CA20 == 0) {

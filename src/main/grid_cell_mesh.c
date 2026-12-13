@@ -5,14 +5,19 @@
 // through gDoublyLinkedNodePool12 (linkLightToGridCells, linkPointLightToGridCells); terrainPointLightNpcHandler
 // is the NPC that owns a moving, colour-animated point light.
 #include "common.h"
+#include "main/npc_cues_emitters.h"
 
 #include "main/grid_cell_mesh.h"
 #include "hmp.h"
 #include "main/npc_slots.h"
 #include "main/terrain_grid_raster.h"
 #include "main/grid_layer.h"
-#include "main/bss_80136FD0.h"
-#include "main/bss_80130BD0.h"
+#include "PR/ultratypes.h"
+#include "common_types.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
+#include "PR/os.h"
 
 /* Same record as struct GridCellNode in main/grid_cell_cache.c. */
 typedef struct GridCell {
@@ -102,7 +107,6 @@ typedef struct DebrisMsg {
 
 extern u16 gDoublyLinkedNodePool12FreeHead;
 extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
-extern u16 gNpcCategoryHeadPointLights;
 void linkPointLightToGridCells(DebrisData *, u16 *);
 
 void computeGridCellCornerNormals(GridCell *cell, struct hmp_context *ctx) {
@@ -485,7 +489,6 @@ accum:
     }
 }
 
-extern f32 gLevelTerrainHeightScale;
 
 void lightGridCellVertices(GridCell *cell) {
     struct light_object *lights[10];
@@ -512,7 +515,7 @@ void lightGridCellVertices(GridCell *cell) {
     lights[count] = NULL;
     do { // needed to match: keeps the lights[count] store ahead of the code below
     } while (0);
-    heightScale = gLevelTerrainHeightScale * 0.00390625f * 0.5f;
+    heightScale = gLevelTerrain.heightScale * 0.00390625f * 0.5f;
     normals = &GRID_NORMALS[cell->normalBlocks[0]];
     heights = cell->heights;
     fx = cell->x;
@@ -816,7 +819,7 @@ void updateGridCellColors(GridCell *cell) {
     } while (n != 0xFFFF && gDoublyLinkedNodePool12[n].kind == 1 && count < 8);
     lights[count] = NULL;
     fx = cell->x;
-    heightScale = gLevelTerrainHeightScale * 0.00390625f * 0.5f;
+    heightScale = gLevelTerrain.heightScale * 0.00390625f * 0.5f;
     heights = cell->heights;
     fz = cell->z;
     normals = &GRID_NORMALS[cell->normalBlocks[0]];
@@ -1001,7 +1004,7 @@ s32 terrainPointLightNpcHandler(struct NpcContext *npc, u16 msgId, void *msgArgs
     light = (DebrisData *)npc->ctx;
     switch (msg) {
         case 1:
-            linkNpcIntoChain(gNpcCategoryHeadPointLights, npc);
+            linkNpcIntoChain(gNpcCategoryHeads[0x1B], npc);
             light->flags = 0;
             light->linkNodes[0] = 0xFFFF;
             light->active = msg;

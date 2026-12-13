@@ -1572,3 +1572,37 @@ include guards, `INCLUDE_ASM` paths, per-file reports and docs changed with them
 **Documentation.** The seven hand-written assembly blocks in `main` are described in
 [`hand_written_asm`](hand_written_asm/hand_written_asm.md): what each holds, and the signs that rule out the
 compiler (`$at` used as a register, 64-bit `ld`/`sd`, `bal` to read the program counter).
+
+## Data and bss in C (2026-12-12 to 12-13)
+
+Branch `claude/data-bss`. All game data, rodata and bss in `main`, the three overlays and `zlib` is now defined in
+the C file that owns it and linked from the C objects. Every wave ended with the hash matching. Left in splat's
+assembly on purpose: libultra's (built from `ultralib`), the data of the hand-written segments (`8F970`'s bss,
+`A2360`, `A2380`, `A2390`) and `main/381C0`, an unreferenced table whose owner the link order cannot decide.
+
+**New tools.** `tools/data_queue.py` (with `tools/data_owners.txt`) lists what is still in assembly, proposes owner
+ranges for a bss blob, and `--check` rejects a range that is not 16-aligned or does not tile its object, and any
+C-defined symbol still assigned in `undefined_syms_auto.txt` or `undefined_funcs_auto.txt`. `check_func.py` absorbs
+the split asm pieces a file replaces, so one file can be checked without a full build. `modern-asn64.py` gives small
+commons their natural alignment.
+
+**Lessons.**
+
+- Main's bss was one splat blob per range with several owners. Alias symbols (`D_main_bss_<addr>` used as a part of a
+  bigger object) became struct fields; the other files now read the field instead of the address.
+- Bss order is the order of first declaration in the file, so the first `extern` or definition a file sees fixes the
+  object's place. Statics come before globals in the object, so a file that mixes them cannot use `static`.
+- Filler bytes between objects are genuine: do not delete them or shrink an array to hide them. They are part of
+  the original layout.
+- When the original code loads a sub-object name as its own symbol (`curSeqIdByte` inside `curSeqId`), the C keeps
+  an `extern` and a `provisional.ld` assignment resolves it (`curSeqIdByte = curSeqId + 3;`). The `addend:` line in
+  `reloc_addrs.txt` is for references from hand-written asm (`synthInfoPbInfo` in `8F970.s`).
+- A converted symbol left in a linker symbol file silently overrides the C definition, so a misplaced object still
+  links to the right address. That is why `--check` looks for it.
+- The shared `include/main/bss_*.h` headers are gone. Declarations are `extern` in the owner's header; types that
+  several headers need (`video_types.h`, `scene_slot_types.h`) sit in types-only headers so the include order
+  cannot break the declarations.
+- Data used across segments (`9EAE0`, `9F850`, `80130B10`, `80130BD0`) stays global with an `extern` in a shared
+  header.
+
+A tidy-up followed: `data_queue.py --check` now fails when `mips-linux-gnu-nm` or the built objects are missing, `gXWingCameraDefs` and `gCutsceneCameraItemName` got one shared declaration each, and the leftovers are listed in `code_audit/ISSUES.md`, "Left from the data and bss wave".

@@ -21,3 +21,12 @@ What it took:
 ## Legitimacy fixes
 
 Removed the `#define` rename around `getMaterialTlutSlot`; `attr` in `registerTextureAnimSlot` is `u16`. Object match. Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
+
+## Data and bss in C (2026-12-12)
+
+Owns `9F810.data.s` (0x40): `gCutsceneCameraItemName` (`char *`, NULL; header `main/effect_objects.h`), `gIdentityMat4x3` (`f32[12]`; header `main/animation_phase_pools.h`), `gZeroVector` (`u32[3]` zeros; same header). OBJECT MATCH.
+
+## Data and bss (80136FD0 0xCB0-0xD10)
+
+- Defined `gAnimationPhasePoolCount`, `gAnimationPhasePool`, `gTextureAnimSlots` where the externs were.
+- Filler: `D_main_bss_80137C88` (u8[8]) between the pool pointer and `gTextureAnimSlots`: the slots sit at +0x10 in the target, the tool would put them at +0x8.

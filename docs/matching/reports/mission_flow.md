@@ -63,3 +63,25 @@ rom:0xFC1A8 reloc:MIPS_LO16 symbol:gPlayers addend:+0x4
 
 `gZeroVector` moved from `ignored_symbols.txt` to `main_overlay.txt` (12 zero bytes in main data). The
 `initMission` draft then matched as written: **MATCH**. The file is all C.
+
+## Data and bss in C (2026-12-12)
+
+The file defines its data and bss. `check_func.py` prints one `.data` PROBLEM, which is a tool limit (below); the rest matches.
+
+- `.data` (0xA0): `missionEventHandlers[10]` (id + handler, ending `{ 0xFF, 0 }`; handlers cast to
+  `s32 (*)(u8, f32)`), `playerCraftHobObjectNames[9]`, `playerCraftUpdateFunctions[9]`, pad `D_mission_overlay_8010B3E8`.
+  The three tables sit just before `choosePlayerCraftAssets` (that is where the strings land in `.rodata`), with
+  forward prototypes for the handlers and the nine `player*Update` functions; `missionEventHandlers` keeps an
+  `extern` above its first use. The nine `INCLUDE_RODATA` craft-name lines are gone (literals in the table).
+- `.bss` (0x50): the ten symbols, global, in address order. gcc orders `.comm` by first declaration, and
+  `mission_flow.h` declares five of them in a different order, so the file declares all of them with `extern` before
+  its includes, in target order, and defines them after the includes. `gDyingPlayerIndex` is one byte; modern-asn64 aligns
+  the next 4-byte object to 4, so no filler follows it (the earlier `D_mission_overlay_8010CA19[3]` is gone).
+- `gMissionMode` is `u32` in the header; the target reserves 0x10 bytes (the rest unused).
+- Tool limit: a `.data` word that points at a function defined in the same file is `ext pauseMission` on the
+  target side and `func:pauseMission` on ours, so `check_func.py` calls it a difference. Checked by hand: every
+  handler and string pointer resolves to the same target and all 160 bytes match.
+
+## Aliases
+
+None.

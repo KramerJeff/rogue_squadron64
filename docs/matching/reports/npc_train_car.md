@@ -246,3 +246,53 @@ Left as-is:
 ## Vec3f cleanup, 2026-12-06
 
 Retyped the file-local `AttVec3` from `{ f32 x, y, z; }` to `{ f32 v[3]; }` (struct kept so whole-struct copies still work) and rewrote every `.x/.y/.z` use as `.v[0..2]`, passing `X.v` instead of `&X.x`. This clears all 28 "region of size 4" warnings. No sites kept; `check_func.py` ends in OBJECT MATCH.
+
+## Data and bss
+
+Converted 2026-12-12 by the wave orchestrator. Defined in address order: `gTrainCarLodDistances[2]`,
+`gTrainCarForwardAxis`, `gTrainCarShadowParams[5]`, `gTrainCarGunParams[5]` (`struct AttachCueDef`, 0x30 each),
+`gTrainCarTurretDefs[5]` (stride 0x90; entries 2-4 are zero); bss `gRebelTrainLastHitSpeechTime`,
+`gImperialTrainLastHitSpeechTime`. `struct TrainTurretDef` and `struct CraftPathDef` moved above the data. The six
+node strings are literals and their `INCLUDE_RODATA` lines are gone. `fireTrainEngineGunB` now reads
+`gTrainCarGunParams[kind].scale[1]` and `.val[1]` instead of the row-of-12 view through `gTrainCarGunParamsGun1`;
+it still matches. check_func: OBJECT MATCH.
+
+## Struct fields
+
+The field notes below were comments on the structs before they moved above the data (base 44824f8).
+
+`struct TrainTurretDef` (`gTrainCarTurretDefs`, stride 0x90): one car kind's three guns.
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 0x00 | `yawNodeNames[3]` | mesh node names of the parts that yaw |
+| 0x0C | `pitchNodeNames[3]` | mesh node names of the parts that pitch |
+| 0x18 | `barrelNodeNames[3]` | mesh node names of the barrels (recoil) |
+| 0x24 | `aimOffset[3]` | added to the target position, times the scale |
+| 0x48 | `angleOffset[3]` | rest angle added to yaw and pitch (non-zero: the 360 wrap limits) |
+| 0x54 | `yawMax[3]` | degrees |
+| 0x60 | `yawMin[3]` | |
+| 0x6C | `pitchMax[3]` | |
+| 0x78 | `pitchMin[3]` | |
+| 0x84 | `recoilDistance[3]` | |
+
+`struct CraftPathDef` (`gTrainCarShadowParams`, stride 0x1C): shadow parameters per kind, for `allocateCraftShadow`.
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 0x00 | `unk00` | shadow fadeHeight (0x14) |
+| 0x04 | `unk04` | shadow lightShift (0x10) |
+| 0x08 | `unk08` | shadow halfLength, scaled |
+| 0x0C | `unk0C` | shadow halfWidth, scaled |
+| 0x10 | `unk10` | shadow forwardOffset (0x04), scaled |
+| 0x14 | `unk14` | shadow alphaScale (0x18) |
+| 0x18 | `unk18` | |
+| 0x1A | `unk1A` | shadow type |
+
+`gRebelTrainLastHitSpeechTime` and `gImperialTrainLastHitSpeechTime` hold the time of the last hit speech line.
+
+## Aliases
+
+- `gTrainCarGunParamsGun1` is `gTrainCarGunParams[0].scale[1]` (+0xC).
+- `D_mission_overlay_8010AD20`, `D_mission_overlay_8010ADB0`, `D_mission_overlay_8010AE40`,
+  `D_mission_overlay_8010AED0` are `gTrainCarTurretDefs[1]` to `[4]`.

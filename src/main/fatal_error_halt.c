@@ -2,7 +2,8 @@
 // survives a reset), then hangs. Nothing in the game calls it. Also getUsableRdramSize (4 MB when the boot config forces it, else osMemSize).
 #include "common.h"
 #include "game_config.h"
-#include "main/bss_8010D200.h"
+#include "PR/ultratypes.h"
+#include "main/boot_threads.h"
 
 #include "main/fatal_error_halt.h"
 #include "main/string_utils.h"

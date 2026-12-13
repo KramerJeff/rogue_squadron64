@@ -61,3 +61,7 @@ No permuter. Both fixes came from the `.cse` / `.lreg` / `.loop` dumps and the b
   - The loop increment is `face++, n++` (`n++, face++` scores 2). The fork had the arm order and the increment order.
 
 Nothing is needed outside the file.
+
+## Data and bss
+
+Data: `gRadarNearbyNpcRadius`, `radarBlipCategoryColors[20]`, the three palettes (`u8[0x30]`), pad `D_mission_overlay_8010A088`. Bss: `gRadar`, `gRadarNearbyNpcCounts[8]`, `gRadarObjectiveMarkers[32]`, `gRadarObjectiveMarkerCount`. To put the counts at +0x10 two unlabelled pads are needed after `gRadar` (a 4-byte `D_mission_overlay_8010BFE4` then `u32 D_mission_overlay_8010BFE8[2]`); one 12-byte pad lands at +8 under the 8-byte rule. No aliases. `check_func`: OBJECT MATCH.

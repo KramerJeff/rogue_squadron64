@@ -18,7 +18,7 @@ struct PeriodicCallbackState {
     /* 0x050 */ OSThread thread;
 }; // size 0x200
 
-extern struct PeriodicCallbackState gPeriodicCallbackState;
+struct PeriodicCallbackState gPeriodicCallbackState;
 void *rs_malloc(u32, u16);
 void periodicCallbackWorker(void *unused);
 

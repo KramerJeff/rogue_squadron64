@@ -131,3 +131,11 @@ the distance-block register tie: 15 min (RTL dump, then the test file). About 1 
   help (gcc folds `*(T *)&x` back to `x`).
 - `dispatchCueByCategory`: the repeated `if (gCinematicActive == 0) func_mission_overlay_800EFD6C(0xFA)` in cases
   9, 6, 11 and 2-5 is real (four separate calls in the target); comment added.
+
+## Data and bss in C (2026-12-12)
+
+bss 0x1F0 defined before the includes, in target order: `gNpcCategoryHeads[0x20]`, `gRayProbeStep` (f32[4]), `gRayProbeHit` (f32[12]), `gWeaponHobObjects`, `gWeaponInfo`, `gCueAudioNodes[4]` (struct `CueAudioNode` moved above the includes), `gCueAudioFreeCount`, `gCueAudioFreeStack`, `gTieBombSprite`, `gCueCollisionPhase`, `gHomingCueTurnRate`, `gLightsPalette`. The two local `gRayProbe*` externs were deleted.
+
+## Aliases
+
+All are elements of `gNpcCategoryHeads` (u16, index = offset/2): `D_main_bss_80139566` [3], `D_main_bss_80139568` [4], `gNpcCategoryHeadCollidables` [0xE], plus `gNpcCategoryHeadPlayers` [1], `D_main_bss_80139574` [0xA], `gNpcCategoryHeadHud` [0xB], `D_main_bss_8013957E` [0xF], `gNpcCategoryHeadTowableAtAts` [0x10], `gNpcCategoryHeadGroundTroops` [0x11], `gNpcCategoryHeadWingmen` [0x12], `D_main_bss_80139594` [0x1A], `gNpcCategoryHeadPointLights` [0x1B], `gNpcCategoryHeadSoundEmitters` [0x1C], `gNpcCategoryHeadMusicZones` [0x1E], `gNpcCategoryHeadChildNpcs` [0x1F]. At the Task 8 flip every use in other files and the overlays became `gNpcCategoryHeads[i]`, and the names left the symbol files.

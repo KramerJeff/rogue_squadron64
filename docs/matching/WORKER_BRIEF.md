@@ -333,9 +333,8 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
   symbol: if no `.s` file still uses it, the blocker is gone.
 - A C `switch` emits its jump table into this file's `.rodata`. If the original table lives in a different
   segment's rodata, leave the function as a draft and note it.
-- `main/3B4C0` (`strCableCam`, just before effect_objects's rodata) is still a standalone assembly rodata segment;
-  there, identical instructions with only literal relocations differing means stop and leave a draft marked
-  `rodata-blocked`.
+- No rodata is standalone assembly any more: the last piece, `main/3B4C0` (`strCableCam`), is effect_objects's
+  literal `"__cable_cam"` since 2026-12-13.
 - **Float literals land in `.rodata` in final instruction order**, so constants hoisted out of a loop come first,
   and the literal order in rodata tells you the evaluation order. The score does not compare the values behind a
   relocation, and the `.rodata` PROBLEM line shows only the first difference: a draft with two literals in swapped
@@ -348,6 +347,95 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
   out-of-order string means a `static inline` defined just before the function (`npc_ground_troops`: score 83 -> 18).
 - **Unreferenced strings in `.rodata`** are dead stores of string literals (`name = "gnrc_stuff/r_logo";`), which
   gcc deletes but whose strings stay (`hud_and_pause_menu` `handleHUD`).
+
+## Data and bss
+
+A data wave moves a file's `.data` and `.bss` from splat's assembly (`asm/data/<seg>/<file>.data.s`, `.bss.s`, or a
+range of a shared blob named in `tools/data_owners.txt`) into its C file. Every function is already C; you only add
+definitions. The pilot was `mission_overlay/tow_cable` (2026-12-12, see its report). You edit only your `.c` file and
+its report. The yaml, `provisional.ld`, `undefined_syms_auto.txt`, headers, symbol files and tools belong to the
+orchestrator: if a header has to change (a struct size, a declaration), say so in your report and stop there.
+
+1. **See it fail.** Put a first definition of each symbol in, even one of the wrong size, and delete the `extern`
+   lines for those symbols from the `.c` file. Run `check_func.py <file>`: expect `PROBLEM: .data: size ...` or a
+   `symbol X: at .bss+0x.., target ...` line, and `OBJECT DIFFERS`. `check_func.py` compares the section against
+   the splat object only once your section is non-empty.
+2. **Write the real definitions** in address order, at the top of the file after the includes:
+   - initialisers as real values: floats as `f` literals (check the hex), pointers as `&symbol` or a function name,
+     strings as literals;
+   - bss as plain tentative definitions (`struct TowCableState gTowCableState;`), no initialiser, no `static`
+     unless the order rule below allows it;
+   - keep splat's names (`D_mission_overlay_8010967C`) unless a header already names the symbol. Every global in the
+     splat object must still exist at the same offset (`check_func.py` checks symbol offsets), except field aliases
+     (below).
+   - **Padding.** gas pads the object's `.data` and `.bss` to 16 bytes with zeros, so trailing zero padding needs
+     nothing. A non-zero "unreferenced pad" word that splat labels (`0x0C00A467` after `gTowCableUpAxis`) is a
+     global `u32 D_<seg>_<addr> = 0x...;` under splat's name.
+3. **See it pass:** no `PROBLEM:` lines and `OBJECT MATCH`. Once a global is defined in the file, gas reaches it
+   by section offset (`.bss+0x8`) where the target reached it by name. `check_func.py` maps a `.data`/`.bss` offset
+   back to the global that holds it (`gTowCableState+0x4C`) on both sides, so this does not show as a difference;
+   a `DIFF` that remains is real. The hash after the orchestrator's flip is the final test.
+
+Rules that decide the layout:
+
+- **Bss order.** `tools/modern-asn64.py` emits file-local (`static`, `.lcomm`) bss symbols first, then globals
+  (`.comm`), each group in definition order, and aligns each object by its size alone: over 4 bytes on 8, 3 or 4
+  bytes on 4, 2 bytes on 2, 1 byte not at all. ROM evidence confirms sizes 1, 2 and 4 (2026-12-12); sizes 3
+  and 5 to 7 are assumed, since no object of those sizes has tested them. So a file whose original has a static after a global cannot use `static` there; make it a global
+  with splat's name. A pointer at +0 and a 0x54-byte struct give the struct +8. Alignment is by size, not type: a
+  `u8[4]` is 4-aligned and a `u8[3]` too. Never add a filler only to align a following object of 4 bytes or less;
+  the tool already does it (an earlier tool did not, and the fillers it needed were removed).
+- **Common order follows the first declaration.** gcc orders the `.comm` (global bss) symbols of a file by the
+  first time each name is declared in the translation unit, and an `extern` in an included header counts. If a
+  header declares your bss globals in another order than the target, put the definitions (or `extern` lines in
+  target order) above that `#include`. scripted_actor_effects defines two of its three bss objects before
+  `#include "level_objectives.h"`; mission_flow declares its ten with `extern` before its includes.
+- **Gaps are filler globals.** A gap the target leaves with no splat label (a struct of 0x24 spaced 0x30, a pad before
+  the next object) is a global `D_<seg>_<addr>` of the gap's size under the address it starts at, zero-filled or with
+  its bytes. List every filler you invent in your report (song_slots_cues, player_craft_physics, radar_display).
+- **Field aliases (owner ruling, 2026-12-12).** splat labels every address the code reaches with its own
+  `%hi`/`%lo`, so a field of a struct or an element of an array can show up as its own symbol. In tow_cable,
+  `gTowCableAttachId` was `gTowCableState.attachId` at +0x50. A splat label that falls inside a struct or array
+  that your C defines is a field alias, not a global. Define the full struct or array, write every access as the
+  field (`st.attachId`, `table[i]`), and do not define the alias. List each alias in your report under
+  `## Aliases` (name and `struct.field`). The orchestrator deletes those names from `symbol_files/` at the flip.
+  `check_func.py` resolves a reference relocation to an alias as `struct+offset`, and it does not ask for the
+  alias symbol. Never shrink the struct to make room for an alias, and never use a byte-offset cast for that.
+- **Header order you cannot fix by reordering.** Reordering the externs inside a header does not help when other
+  symbols of your range sit between them: every symbol in between would have to be declared before the later one.
+  And definitions cannot go above a header whose typedefs they need. The Task 8 fixes (orchestrator side): move the
+  types into a types-only header (`main/video_types.h` from display_list_builder.h and video_scheduler.h,
+  `main/scene_slot_types.h` from scene_slots.h) and include only that before the definitions; or move a lone
+  out-of-order `extern` to another header (`gBootConfigPtr` to `game_config.h`) and include the rest after the
+  definitions. Never rename a symbol with `#define` around an include to hide its declaration.
+- **Fillers are genuine.** An object over 4 bytes on a 16-byte line with an unlabelled 8-byte gap before it needs a
+  filler: a 2026-12-12 survey of every file found 59 such gaps and 46 same-sized objects at 8 mod 16 with no gap,
+  in the same files and under both compilers, so no alignment rule produces both. Name the filler `D_<seg>_<addr>`
+  and list it in the report.
+- **A sub-object the code reads as its own symbol** (Ruling 18). Sometimes the original reaches part of an object
+  through a separate symbol: the low byte of a word (`curSeqIdByte` = `curSeqId+3`), the low halfword
+  (`gTerrainTexCacheSizeLow` = `gTerrainTexCacheSize+2`), or an interior array (`gPlayerCraftMatrices` =
+  `gPlayers+0x254`, stride 0x2A0). The field form then changes the code: `curSeqId.bytes[3]` hoists an `addiu`,
+  a union reloads the word after stores, `&gPlayers[i].inner.craftMatrix` adds an `addiu`. Try the field first; if
+  every field form differs, keep `extern T name;` (in the file, or the owner header if other files use it), leave
+  the name in the symbol file, and ask the orchestrator for a `provisional.ld` assignment (`curSeqIdByte = curSeqId
+  + 3;`). `check_func.py` matches a candidate's undefined name to the splat label of that name inside your piece.
+  It cannot check the assignment's offset; only the hash does.
+- **`extern` only in headers.** A header declares a global with `extern`. A definition without `extern` in a header
+  becomes a `.comm` in every file that includes it. Delete your file's own `extern` lines for symbols it now defines.
+- **Strings reached through data.** A table that points at strings makes those strings this file's `.rodata`:
+  write them as literals in the initialiser and delete their `INCLUDE_RODATA` lines, or they are emitted twice
+  (`PROBLEM: .rodata: size` too big). Keep an `INCLUDE_RODATA` line with an `extern` only if a function still in
+  assembly uses the string; there are none left in this project. `check_func.py` compares each `.data` relocation's
+  target by section and offset, and reads your `.rodata+off` as the `strX` the reference object defines at that
+  offset (a pointer to a function of your own file likewise matches the target's named reference). gcc emits the
+  literals of a table in reverse order of their first use, which is how splat's `INCLUDE_RODATA` lines are usually
+  ordered; put the data block where those lines were, so the strings keep their place among the file's rodata.
+- **Data alignment.** In `.data`, an object whose type needs 8-byte alignment (a `double`, an `s64`, or a struct
+  that contains one) is put on an 8-byte boundary. That moves every later offset. `.bss` objects over 4 bytes are
+  8-aligned anyway (above). `check_func.py` reports the shift as a size or symbol-offset `PROBLEM`; then look for a
+  type with the original's alignment.
+- Never change the file's compiler or flags for its data, and never put data in an `__asm__` block.
 
 ## First things to try
 

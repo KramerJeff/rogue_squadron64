@@ -42,3 +42,7 @@ Wrong or implicit shared declarations replaced by the owning header or a matchin
 ## Vec3f cleanup, 2026-12-06
 
 ProbeVec3 became struct { f32 v[3]; } (all pos/vel/home/fwd/up/sp28 uses rewritten as .v[i]); 3 region warnings fixed. All functions still match.
+
+## Data and bss
+
+Defined `gProbeDroidLodDistances` as a single `f32 = 5.4f` (the call site now passes `&gProbeDroidLodDistances`; the old extern was `u8[]`) and the pad `D_mission_overlay_8010A604` as `u32[3]`. No aliases. `check_func`: OBJECT MATCH.

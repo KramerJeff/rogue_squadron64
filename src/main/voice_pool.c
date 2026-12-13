@@ -13,46 +13,62 @@
 #include "main/voice_decode.h"
 #include "main/asset_dma_manifest.h"
 
-/*
- * The per-voice control block at offset 0x1200 of the voice stream (see struct SpeechStream). state is the
- * slot state (0 free, 1 starting, 2 playing, 3 stopping). serviceVoicePoolFrame runs from the SI callback and
- * changes it while game-thread code polls it (waitForSpeechSlotsIdle waits for it to clear), so it is volatile.
- */
-struct SpeechSlot {
-    volatile u8 state;
-    u8 pad01[0x17];
+struct SpeechStream {
+    u8 pad0000[0x11A0];
+    u16 framesLeft;
+    u8 pad11A2[0x3B];
+    u8 decodeState;
+    u8 pad11DE[2];
+    OSMesgQueue mesgQueue;
+    OSMesg mesgBuf[2];
+    volatile u8 slotState;
+    u8 vol;
+    u8 pan;
+    u8 span;
+    u8 prio;
+    u8 pad1205[3];
+    u32 sampleRate;
+    s32 streamId;
+    void *pcmBuffer;
+    s32 pcmBufferSamples;
     u8 stopCountdown;
-    u8 pad19[3];
-    s32 samplesPlayed;
-    u8 pad20[4];
+    u8 fxVol;
+    u8 pad121A[2];
+    u32 samplesPlayed;
+    f32 duration;
     s32 handle;
-    u8 pad28[0x1200];
 };
 
-extern struct SpeechSlot gSpeechSlots[];
-extern u8 gSpeechActive;
-extern s32 gSpeechNextHandle;
+struct SpeechStream gSpeechStreams[1];
+s32 gSpeechNextHandle;
+OSMesgQueue gSpeechMutexQueue;
+OSMesg gSpeechMutexMsg[1];
+u32 gSpeechServiceStartTime;
+s32 numSpeechSamples;
+void *gSpeechPcmBuffer;
+u32 gSpeechServiceTime;
+void *speechSampleOffsets;
+u32 gSpeechServiceEndTime;
+void *speechFile;
 
-struct UnkSpeechVoiceSlotView {
-    s32 v;
-    u8 pad[0x1224];
-};
-struct UnkSpeechVoiceSlotByteView {
-    u8 v;
-    u8 pad[0x1227];
-};
-extern struct UnkSpeechVoiceSlotView gSpeechSlotHandle[];
-/* +0x1218 of the stream: the stop countdown that serviceVoicePoolFrame (SI callback) decrements; shared, so volatile */
-extern volatile struct UnkSpeechVoiceSlotByteView gSpeechSlotStopCountdown[];
+u8 speechSampleOffsetsAllocated = 0;
+u8 gSpeechActive = 0;
+u16 junk_800A5122 = 0x1021;
+u16 D_main_800A5124 = 0xA3C2;
+u16 D_main_800A5126 = 0x0010;
+u16 D_main_800A5128 = 0x0C02;
+u16 D_main_800A512A = 0x942B;
+u16 D_main_800A512C = 0;
+u16 D_main_800A512E = 0;
 
 s32 assignSpeechSlotHandle(u32 slot) {
     u32 i;
 
     for (;;) {
         for (i = 0; i < 1; i++) {
-            if (gSpeechSlots[i].state != 0) {
+            if (gSpeechStreams[i].slotState != 0) {
                 if (i != slot) {
-                    if (gSpeechSlots[i].handle == gSpeechNextHandle) {
+                    if (gSpeechStreams[i].handle == gSpeechNextHandle) {
                         break;
                     }
                 }
@@ -66,48 +82,15 @@ s32 assignSpeechSlotHandle(u32 slot) {
             gSpeechNextHandle = 0;
         }
     }
-    gSpeechSlots[slot].handle = gSpeechNextHandle;
+    gSpeechStreams[slot].handle = gSpeechNextHandle;
     gSpeechNextHandle++;
     if (gSpeechNextHandle == -1) {
         gSpeechNextHandle = 0;
     }
-    return gSpeechSlots[slot].handle;
+    return gSpeechStreams[slot].handle;
 }
 
-/*
- * One speech voice stream (gSpeechStreams, one entry). The first 0x11E0 bytes are the decoder state
- * (struct SpeechStreamDecoder / SpeechStreamDecoderSvc below). The fields from 0x1200 on are the same bytes as the
- * slot table above: splat named them separately (gSpeechSlots = +0x1200, gSpeechSlotVol.. =
- * +0x1201.., gSpeechStreamFramesLeft = +0x11A0), and the code uses whichever name the target's relocations use.
- */
-struct SpeechStream {
-    u8 pad0000[0x11DD];
-    u8 decodeState;
-    u8 pad11DE[2];
-    OSMesgQueue mesgQueue;
-    OSMesg mesgBuf[2];
-    volatile u8 slotState; /* slot state, polled by serviceVoicePoolFrame from the SI callback: really shared */
-    u8 vol;
-    u8 pan;
-    u8 span;
-    u8 prio;
-    u8 pad1205[3];
-    u32 sampleRate;
-    s32 streamId;
-    void *pcmBuffer;
-    s32 pcmBufferSamples;
-    u8 stopCountdown;
-    u8 fxVol;
-    u8 pad121A[0xE];
-};
-
-extern struct SpeechStream gSpeechStreams[];
-extern void *speechSampleOffsets;
-extern s32 numSpeechSamples;
-extern void *speechFile;
 struct SpeechStreamDecoder;
-extern void *gSpeechPcmBuffer;
-extern OSMesgQueue gSpeechMutexQueue;
 
 static inline void lockSpeechQueue(void) {
     osRecvMesg(&gSpeechMutexQueue, NULL, 1);
@@ -124,7 +107,7 @@ s32 allocAndConfigureNewVoice(u32 sample, u32 rate, u8 prio, u8 vol, u8 pan, u8 
 
     if (gSpeechActive && sample < (u32)numSpeechSamples) {
         for (i = 0; i < 1; i++) {
-            if (gSpeechSlots[i].state == 0) {
+            if (gSpeechStreams[i].slotState == 0) {
                 break;
             }
         }
@@ -158,29 +141,25 @@ s32 allocAndConfigureNewVoice(u32 sample, u32 rate, u8 prio, u8 vol, u8 pan, u8 
     return -1;
 }
 
-extern OSMesgQueue gSpeechMutexQueue;
-extern OSMesg gSpeechMutexMsg[];
-extern void *gSpeechPcmBuffer;
-extern u8 speechSampleOffsetsAllocated;
 struct SpeechStreamDecoder;
 s32 sndStreamAllocLength(s32);
 void *rs_malloc(u32, u16);
 void rs_free(void *);
 
 static inline u8 getSpeechSlotState(s32 slot) {
-    return gSpeechSlots[slot].state;
+    return gSpeechStreams[slot].slotState;
 }
 
 void stopVoiceSlotSynced(s32 slot) {
     switch (getSpeechSlotState(slot)) {
         case 1:
-            gSpeechSlots[slot].state = 0;
+            gSpeechStreams[slot].slotState = 0;
             break;
         case 2:
             lockSpeechQueue();
             stopSpeechStreamDecode((u8 *)&gSpeechStreams[slot]);
-            gSpeechSlots[slot].state = 3;
-            gSpeechSlotStopCountdown[slot].v = 4;
+            gSpeechStreams[slot].slotState = 3;
+            gSpeechStreams[slot].stopCountdown = 4;
             unlockSpeechQueue();
             break;
     }
@@ -191,7 +170,7 @@ static inline s32 findSpeechVoiceSlotByHandle(s32 handle) {
     u32 i;
 
     for (i = 0; i < 1; i++) {
-        if (gSpeechSlots[i].state != 0 && gSpeechSlots[i].handle == handle) {
+        if (gSpeechStreams[i].slotState != 0 && gSpeechStreams[i].handle == handle) {
             return i;
         }
     }
@@ -216,7 +195,7 @@ static inline s32 findSpeechVoiceSlotByHandleView(s32 handle) {
     u32 i;
 
     for (i = 0; i < 1; i++) {
-        if (gSpeechSlots[i].state != 0 && gSpeechSlotHandle[i].v == handle) {
+        if (gSpeechStreams[i].slotState != 0 && gSpeechStreams[i].handle == handle) {
             return i;
         }
     }
@@ -233,16 +212,12 @@ u8 isVoiceHandleActive(s32 handle) {
             handle = findSpeechVoiceSlotByHandleView(handle);
         }
         if (handle != -1) {
-            return gSpeechSlots[handle].state != 0;
+            return gSpeechStreams[handle].slotState != 0;
         }
     }
     return 0;
 }
 
-extern struct UnkSpeechVoiceSlotByteView gSpeechSlotVol[];
-extern struct UnkSpeechVoiceSlotByteView gSpeechSlotPan[];
-extern struct UnkSpeechVoiceSlotByteView gSpeechSlotSpan[];
-extern struct UnkSpeechVoiceSlotView gSpeechSlotStreamId[];
 void sndStreamMixParameter(s32, u8, u8, u8, u8);
 
 s32 setVoiceMixByKey(s32 key, u8 vol, u8 pan, u8 span, u8 fxVol) {
@@ -253,13 +228,13 @@ s32 setVoiceMixByKey(s32 key, u8 vol, u8 pan, u8 span, u8 fxVol) {
         slot = findSpeechVoiceSlotByHandleView(key);
         if (slot != -1) {
             lockSpeechQueue();
-            streamId = gSpeechSlotStreamId[slot].v;
+            streamId = gSpeechStreams[slot].streamId;
             if (streamId != -1) {
                 sndStreamMixParameter(streamId, vol, pan, span, fxVol);
             }
-            gSpeechSlotPan[slot].v = pan;
-            gSpeechSlotSpan[slot].v = span;
-            gSpeechSlotVol[slot].v = vol;
+            gSpeechStreams[slot].pan = pan;
+            gSpeechStreams[slot].span = span;
+            gSpeechStreams[slot].vol = vol;
             unlockSpeechQueue();
             return 1;
         }
@@ -267,30 +242,6 @@ s32 setVoiceMixByKey(s32 key, u8 vol, u8 pan, u8 span, u8 fxVol) {
     return 0;
 }
 
-struct UnkSpeechVoiceSlotU32View {
-    u32 v;
-    u8 pad[0x1224];
-};
-struct UnkSpeechVoiceSlotF32View {
-    f32 v;
-    u8 pad[0x1224];
-};
-extern struct UnkSpeechVoiceSlotU32View gSpeechSlotSampleRate[];
-extern struct UnkSpeechVoiceSlotU32View gSpeechSlotSamplesPlayed[];
-extern struct UnkSpeechVoiceSlotF32View gSpeechSlotDuration[];
-
-struct UnkSpeechVoiceSlotU16View {
-    u16 v;
-    u8 pad[0x1226];
-};
-extern struct UnkSpeechVoiceSlotU16View gSpeechStreamFramesLeft[];
-extern struct UnkSpeechVoiceSlotByteView gSpeechSlotPrio[];
-extern struct UnkSpeechVoiceSlotView gSpeechSlotPcmBuffer[];
-extern struct UnkSpeechVoiceSlotView gSpeechSlotPcmBufferSamples[];
-extern struct UnkSpeechVoiceSlotByteView gSpeechSlotFxVol[];
-extern u32 gSpeechServiceStartTime;
-extern u32 gSpeechServiceTime;
-extern u32 gSpeechServiceEndTime;
 void sndStreamFree(s32);
 
 void serviceVoicePoolFrame(void) {
@@ -305,39 +256,39 @@ void serviceVoicePoolFrame(void) {
     lockSpeechQueue();
     gSpeechServiceStartTime = osGetTime();
     for (i = 0; i < 1; i++) {
-        if (gSpeechSlots[i].state == 0) {
+        if (gSpeechStreams[i].slotState == 0) {
             continue;
         }
         v = &gSpeechStreams[i];
         serviceStreamingVoice((u8 *)v);
-        switch (gSpeechSlots[i].state) {
+        switch (gSpeechStreams[i].slotState) {
             case 1:
                 if (gSpeechStreams[i].decodeState == 2) {
-                    duration = ((f32)gSpeechStreamFramesLeft[i].v * 160.0f) / (f32)gSpeechStreams[i].sampleRate;
-                    gSpeechSlotSamplesPlayed[i].v = 0;
-                    gSpeechSlots[i].state = 2;
-                    gSpeechSlotDuration[i].v = duration;
+                    duration = ((f32)gSpeechStreams[i].framesLeft * 160.0f) / (f32)gSpeechStreams[i].sampleRate;
+                    gSpeechStreams[i].samplesPlayed = 0;
+                    gSpeechStreams[i].slotState = 2;
+                    gSpeechStreams[i].duration = duration;
                     advanceVoiceStateToPlaying((u8 *)v);
-                    v->streamId = sndStreamAlloc(gSpeechSlotPrio[i].v, (u16 *)gSpeechSlotPcmBuffer[i].v,
-                                                          gSpeechSlotPcmBufferSamples[i].v, gSpeechStreams[i].sampleRate,
-                                                          gSpeechSlotVol[i].v, gSpeechSlotPan[i].v,
-                                                          gSpeechSlotSpan[i].v, gSpeechSlotFxVol[i].v,
+                    v->streamId = sndStreamAlloc(gSpeechStreams[i].prio, (u16 *)gSpeechStreams[i].pcmBuffer,
+                                                          gSpeechStreams[i].pcmBufferSamples, gSpeechStreams[i].sampleRate,
+                                                          gSpeechStreams[i].vol, gSpeechStreams[i].pan,
+                                                          gSpeechStreams[i].span, gSpeechStreams[i].fxVol,
                                                           (u8 (*)(u16 *, u32, u16 *, u32, s32))updateSpeechStreamCallback, i);
                     if (v->streamId == -1) {
                         stopSpeechStreamDecode((u8 *)v);
-                        gSpeechSlots[i].state = 0;
+                        gSpeechStreams[i].slotState = 0;
                     }
                 }
                 break;
             case 2:
                 if (gSpeechStreams[i].decodeState == 4) {
-                    gSpeechSlots[i].state = 3;
+                    gSpeechStreams[i].slotState = 3;
                     gSpeechStreams[i].stopCountdown = 4;
                 }
                 break;
             case 3:
                 if (gSpeechStreams[i].stopCountdown == 0) {
-                    gSpeechSlots[i].state = 0;
+                    gSpeechStreams[i].slotState = 0;
                 } else {
                     if (gSpeechStreams[i].stopCountdown == 2) {
                         sndStreamFree(gSpeechStreams[i].streamId);
@@ -361,12 +312,12 @@ f32 getVoicePlaybackProgressByKey(s32 key, f32 *outDuration) {
         key = findSpeechVoiceSlotByHandleView(key);
         if (key != -1) {
             lockSpeechQueue();
-            if (gSpeechSlots[key].state == 2) {
-                progress = (f32)gSpeechSlotSamplesPlayed[key].v / (f32)gSpeechSlotSampleRate[key].v;
+            if (gSpeechStreams[key].slotState == 2) {
+                progress = (f32)gSpeechStreams[key].samplesPlayed / (f32)gSpeechStreams[key].sampleRate;
             } else {
                 progress = 0.0f;
             }
-            *outDuration = gSpeechSlotDuration[key].v;
+            *outDuration = gSpeechStreams[key].duration;
             unlockSpeechQueue();
             return progress;
         }
@@ -420,7 +371,7 @@ void initSpeechStreams(void) {
     speechSampleOffsets = NULL;
     for (i = 0; i < 1; i++) {
         initSpeechStream((struct SpeechStreamDecoder *)&gSpeechStreams[i], 0, 0, 0, 0);
-        gSpeechSlots[i].state = 0;
+        gSpeechStreams[i].slotState = 0;
     }
     createSpeechQueue();
     unlockSpeechQueue();
@@ -435,7 +386,7 @@ void waitForSpeechSlotsIdle(void) {
 
     do {
         for (i = 0; i < 1; i++) {
-            if (gSpeechSlots[i].state != 0) {
+            if (gSpeechStreams[i].slotState != 0) {
                 break;
             }
         }
@@ -451,7 +402,7 @@ void shutdownSpeechStreams(void) {
     }
     do {
         for (j = 0; j < 1; j++) {
-            if (gSpeechSlots[j].state != 0) {
+            if (gSpeechStreams[j].slotState != 0) {
                 break;
             }
         }
@@ -473,7 +424,7 @@ s32 updateSpeechStreamCallback(s32 buffer1 UNUSED, s32 samples1, s32 buffer2 UNU
         stream = &gSpeechStreams[slot];
         total = samples1 + samples2;
         consumeVoiceSamples(stream, total);
-        gSpeechSlots[slot].samplesPlayed += total;
+        gSpeechStreams[slot].samplesPlayed += total;
     }
     return 0;
 }

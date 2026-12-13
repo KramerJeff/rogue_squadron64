@@ -23,8 +23,13 @@
 #include "main/craft_npc_spawning.h"
 #include "main/debris_npcs.h"
 #include "main/explosion_effects.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80139020.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/npc_cues_emitters.h"
 #include "common_variables.h"
 #include "levels.h"
 #include "mission_overlay/dat_event_triggers.h"
@@ -134,23 +139,81 @@ struct NpcCueDef {
 
 extern s32 gMissionDifficulty;
 extern char strTransportAttachPointA[];
-extern struct NpcCueDef gGroundTransportGunParams[];
-extern struct NpcCueDef gCombatTransportTwinGunParams;
 
 struct SndEmitter;
 struct SndFVector;
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strRohrTr2Node);
+struct NpcTurretDef {
+    char *yawNodeNames[2];
+    char *barrelNodeNames[2];
+    NpcVec3 aimOffset[2];
+    f32 yawMax[2];
+    f32 yawMin[2];
+    f32 pitchMax[2];
+    f32 pitchMin[2];
+    f32 recoilDistance[2];
+};
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strBarrelTNode);
+struct NpcPathDef {
+    f32 unk00;
+    f32 unk04;
+    f32 unk08;
+    f32 unk0C;
+    f32 unk10;
+    f32 unk14;
+    u16 unk18;
+    u16 unk1A;
+};
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strTopTr2Node);
+f32 gGroundTransportLodDistances[] = { 19.0f };
+NpcVec3 gGroundTransportForwardAxis = { { 0.0f, 0.0f, 1.0f } };
+struct NpcPathDef gGroundTransportShadowParams[3] = {
+    { 1.0f, 1.0f, 42.0f, 8.0f, -1.0f, 0.85f, 0, 10 },
+    { 1.0f, 1.0f, 42.0f, 8.0f, -1.0f, 0.85f, 0, 10 },
+    { 1.0f, 1.0f, 18.0f, 8.0f, 0.0f, 0.85f, 0, 11 },
+};
+struct NpcCueDef gGroundTransportGunParams[3] = {
+    { { 0.5f, 0.5f, 1.0f }, 10.0f },
+    { { 0.5f, 0.5f, 1.0f }, 10.0f },
+    { { 1.0f, 1.0f, 1.5f }, 10.0f },
+};
+struct NpcCueDef gCombatTransportTwinGunParams = { { 0.5f, 0.5f, 0.5f }, 10.0f };
+struct NpcTurretDef gGroundTransportTurretDefs[3] = {
+    {
+        { "top_tran", NULL },
+        { "rohr_tra", NULL },
+        { { { 0.0f, 8.13333f, 0.0f } }, { { 0.0f, 0.0f, 0.0f } } },
+        { 181.0f, 0.0f },
+        { -181.0f, 0.0f },
+        { 45.0f, 0.0f },
+        { 0.0f, 0.0f },
+        { 1.2f, 0.0f },
+    },
+    {
+        { "top_tran", NULL },
+        { "rohr_tra", NULL },
+        { { { 0.0f, 8.13333f, 0.0f } }, { { 0.0f, 0.0f, 0.0f } } },
+        { 181.0f, 0.0f },
+        { -181.0f, 0.0f },
+        { 45.0f, 0.0f },
+        { 0.0f, 0.0f },
+        { 1.2f, 0.0f },
+    },
+    {
+        { "top_tran", "top_tr2" },
+        { "barrel_t", "rohr_tr2" },
+        { { { 0.0f, 7.69f, 0.0f } }, { { 0.0f, 12.16f, 0.0f } } },
+        { 100.0f, 181.0f },
+        { -100.0f, -181.0f },
+        { 45.0f, 45.0f },
+        { 0.0f, 0.0f },
+        { 1.2f, 1.2f },
+    },
+};
+u32 D_mission_overlay_8010AAF4[3] = { 0, 0xC7C00058, 0x3C018010 };
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strRohrTraNode);
+f32 gGroundTransportNextHitSpeechTime;
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_ground_transport", strTopTranNode);
-
-extern f32 gCombatTransportTwinGunParamsVal;
 s32 fireRebelTransportGun(struct NpcOwner *owner, s32 channel);
 s32 fireCargoTransportGun(struct NpcOwner *owner, s32 channel);
 s32 fireCombatTransportTwinGuns(struct NpcOwner *owner, s32 channel);
@@ -191,7 +254,7 @@ void initGroundTransportObject(struct NpcOwner *owner) {
                                 fireCombatTransportGun, 0, gGroundTransportGunParams[actor->kind].val,
                                 15.0f, 0);
         initActorGun(actor->object, tmpl->unkCC, tmpl->unkD0, tmpl->unkD4, tmpl->unkD8,
-                                fireCombatTransportTwinGuns, 1, gCombatTransportTwinGunParamsVal, 15.0f, 0);
+                                fireCombatTransportTwinGuns, 1, gCombatTransportTwinGunParams.val, 15.0f, 0);
         break;
     }
 }
@@ -321,18 +384,6 @@ void fireGroundTransportGunsWhenVisible(struct NpcActor *actor, f32 dt) {
     }
 }
 
-/* Per-kind turret table (gGroundTransportTurretDefs, stride 0x50). */
-struct NpcTurretDef {
-    char *yawNodeNames[2];    /* 0x00: mesh node names of the parts that yaw */
-    char *barrelNodeNames[2]; /* 0x08: of the barrels (pitch, recoil) */
-    NpcVec3 aimOffset[2];     /* 0x10: added to the target position, times the scale */
-    f32 yawMax[2];            /* 0x28: degrees */
-    f32 yawMin[2];
-    f32 pitchMax[2];
-    f32 pitchMin[2];
-    f32 recoilDistance[2];    /* 0x48 */
-};
-
 struct NpcObjState {
     u8 node[0x44];       /* 0x00: turret motor audio node */
     u16 unk44;           /* 0x44 */
@@ -345,8 +396,6 @@ struct NpcObj {
     struct NpcObjState *objState;
 };
 
-extern struct NpcTurretDef gGroundTransportTurretDefs[];
-extern NpcVec3 gGroundTransportForwardAxis;
 
 /* The yaw/pitch helpers of aimTrainEngineGuns (0E0790) and its 0E5080 variant. The yaw inline's locals are
    one stack chunk, so the second branch's locals reuse the first branch's slots. */
@@ -600,18 +649,6 @@ void updateGroundTransportTurretMatrices(struct NpcActor *actor, f32 dt UNUSED) 
     buildMat34FromFrame(actor->mesh->meshdef0[0].mtx, actor->frame.m, actor->scale);
 }
 
-/* Shadow parameters per ground transport kind, for allocateCraftShadow (gGroundTransportShadowParams, stride 0x1C). */
-struct NpcPathDef {
-    f32 unk00; /* 0x00: shadow fadeHeight (0x14) */
-    f32 unk04; /* 0x04: shadow lightShift (0x10) */
-    f32 unk08; /* 0x08: shadow halfLength, scaled */
-    f32 unk0C; /* 0x0C: shadow halfWidth, scaled */
-    f32 unk10; /* 0x10: shadow forwardOffset (0x04), scaled */
-    f32 unk14; /* 0x14: shadow alphaScale (0x18) */
-    u16 unk18;
-    u16 unk1A; /* 0x1A: shadow type */
-};
-
 /* Message 4 (draw). */
 struct NpcDrawMsg {
     struct UnkRenderCtx *render;  /* 0x00 */
@@ -646,9 +683,6 @@ struct NpcSetMsg {
     u8 subKind;                    /* 0x18 */
 };
 
-extern f32 gGroundTransportLodDistances[];
-extern struct NpcPathDef gGroundTransportShadowParams[];
-extern f32 gGroundTransportNextHitSpeechTime;
 void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 f32 sinf(f32);
 void zmemcpy(void *, void *, u32);

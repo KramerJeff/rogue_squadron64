@@ -4,8 +4,20 @@
 // smoke frames and builds the per-level smoke colour ramps), spawnExplosionSprite,
 // spawnRandomScaleColoredEffectFromCaller and spawnSmokePuff.
 #include "common.h"
+#include "PR/ultratypes.h"
+
+u8 gExplosionTextures[0x28];
+u16 gExplosionHiTextures[20];
+u8 gSmokeColorRampAlt[16][4];
+u16 gIonExplosionTextures[6];
+u16 gSmokeExplosionTextures[2];
+u16 gIonExplosion2Textures[8];
+u8 gSmokeColorRamp[16][4];
+
 #include "game_settings.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 
 #include "main/random_effect_npcs.h"
 #include "main/npc_slots.h"
@@ -15,7 +27,11 @@
 #include "main/math_vec_trig.h"
 #include "main/asset_subchunk_loading.h"
 #include "main/random_numbers.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -85,11 +101,9 @@ typedef struct {
     u8 *color;
 } MinimalEffectParams;
 
-extern u16 gExplosionHiTextures[];
 
 // Matching trick: reading the byte through a struct member makes gcc 2.8 treat the load as in-struct (MEM_IN_STRUCT),
 // so it is not scheduled above the preceding u16 store through the NPC context.
-extern u16 gSmokeExplosionTextures[];
 
 s32 randomlyScaledEffectNpcHandler(struct NpcContext *npc, u16 cmd, void *arg) {
     ColorFxCtx *fx = (ColorFxCtx *)npc->ctx;

@@ -5,6 +5,18 @@
 // Entry points: runIdleFramesAndLoadSaveData, applySaveSlotToMissionState, createAccountProfile,
 // serializeSettingsToSaveAndPersist, persistSaveDataBody, highScoreBubbleSort, registerSaveService.
 #include "common.h"
+#include "PR/ultratypes.h"
+
+struct account_data;
+struct SaveDataBody;
+
+extern struct account_data gAccountDataScratch;
+u8 D_main_bss_8013A568[8];
+char gUnlockString[0x40];
+u8 gSaveReformatRequested;
+u8 D_main_bss_8013A5B1;
+u8 D_main_bss_8013A5B8[8];
+extern struct SaveDataBody gSaveDataBody;
 #include "main/main_heap.h"
 
 #include "secondary_weapons.h"
@@ -23,7 +35,12 @@
 #include "main/fatal_error_halt.h"
 #include "main/save_eeprom_pak.h"
 #include "main/service_workers.h"
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 #include "main/cheat_codes_crc.h"
 #include "main/controller_input.h"
 #include "main/lookup_tables_asset_load.h"
@@ -35,15 +52,9 @@
 #include "main/musyx_synth.h"
 #include "main/speech_playback.h"
 
-/*BSS definitions, for when BSS mathcing is possible
-u8 gSaveReformatRequested;
-*/
+struct account_data gAccountDataScratch;
+struct SaveDataBody gSaveDataBody;
 
-
-// Interim BSS externs
-extern u8 gSaveReformatRequested;
-
-extern char gUnlockString[];
 int sprintf(char *, const char *, ...);
 struct account_data *loadAccountDataIntoStruct(u8);
 void triggerSaveMessage(void);
@@ -70,7 +81,6 @@ void resetGameSettingsAndMissionStats(void);
 void resetSettingsClearSaveAndReload(void);
 s32 loadSaveDataIfNotLoaded(void);
 
-extern u8 D_main_bss_8013A5B1;
 extern u8 gEndingCutsceneActive;
 extern u8 gCinematicActive;
 extern u8 gMenuOverlayActive;
@@ -498,8 +508,6 @@ void initializeNumLives(void) {
         gMissionState.numLives[i] = 3;
     }
 }
-
-extern struct account_data gAccountDataScratch;
 
 struct account_data *loadAccountDataIntoStruct(u8 accountIndex) {
     struct account_data *acc = &gAccountDataScratch;

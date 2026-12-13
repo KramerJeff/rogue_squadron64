@@ -11,3 +11,7 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, commit b470215.
 ## Legitimacy fixes
 
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
+
+## Data and bss
+
+Defined `attachedSoundEmitterDescs` as `Emitter3DDesc[18]` (floats as `f` literals). No aliases, no rodata lines removed. `check_func`: OBJECT MATCH.

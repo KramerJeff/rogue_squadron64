@@ -216,3 +216,16 @@ Final state: `OBJECT MATCH`, 30 functions in C, only `fake_func_8009711C` still 
 
 ### Needs the orchestrator
 - Nothing.
+
+## Data and bss
+
+Range 0x0-0x8FE0 of `asm/data/main/801499F0.bss.o` (Task 8). All bss defined in target order: `seq_next_id`,
+`gSeqActivePatternCount`, `curFadeOutState`, `gSeqUsedNoteCount`, `seqInstance[8]`, `seqNote[0x100]`, `gCurrentSong`,
+`noteFree`, `curSeqId` (u32), `gSeqKeyOffNoteCount`. `seqInstance` is a union of `struct SeqInstance` and a tail view
+(`SongCmd crossInfo` at +0xEC8, `seqIdPtr` +0xEF0, `active` +0xEF4), because `sng.h`'s `SeqInstance` has no fields
+for them; the `seqInstance*` view names are fields. `SongCmd` moved to the top.
+
+`curSeqIdByte` (0x801529CB, the low byte of `curSeqId`) stays `extern u8 curSeqIdByte;`: the target loads it with its
+own `lui`/`lbu` and no hoisting, and `curSeqId.bytes[3]` hoists an `addiu s3,3` (+2 instructions in loops). It is
+resolved by the `provisional.ld` assignment `curSeqIdByte = curSeqId + 3;` and keeps its symbol-file name (Ruling
+18); `check_func.py` matches a candidate's undefined name to the piece label of that name. `OBJECT MATCH`.

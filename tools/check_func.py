@@ -13,6 +13,7 @@ by name (or by section + offset for local data, function + offset for code).
     python3 tools/check_func.py src/main/string_utils.c f --try-compilers   # compiler/flag matrix for f
     python3 tools/check_func.py src/main/string_utils.c --cc 272 --opt O3   # override the Makefile's settings
     python3 tools/check_func.py --snapshot                  # (re)create build/ref from build/
+    (tools/data_owners.txt lines "<asm object> <start> <end> <C file>" make a C file absorb that data/bss range)
 
 Exit status is 0 only when the whole object matches the reference ("OBJECT MATCH"),
 which is what the final ROM comparison needs from this file.
@@ -31,6 +32,8 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REF_DIR = os.path.join(ROOT, "build", "ref")
 ROM_SHA1 = "ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d"
+OWNERS_PATH = None
+LD_PATH = None
 
 CPP = ["mips-linux-gnu-cpp", "-I", "./include/", "-I", "./ultralib/include/",
        "-DINCLUDE_ASM_USE_MACRO_INC", "-D_LANGUAGE_C", "-E", "-lang-c"]
@@ -55,7 +58,8 @@ class Elf:
 
     def __init__(self, path):
         self.path = path
-        d = open(path, "rb").read()
+        with open(path, "rb") as fh:
+            d = fh.read()
         self.d = d
         if d[:4] != b"\x7fELF" or d[4] != 1 or d[5] != 2:
             raise SystemExit(f"{path}: not a big-endian ELF32 object")
@@ -182,8 +186,29 @@ class Elf:
                         if a <= where < b:
                             sec, where = "func:" + name, where - a
                             break
+                elif sec in (".data", ".bss"):
+                    owner = self.global_at(sym["shndx"], where)
+                    if owner:
+                        targets.append((rname, "ext", owner[0], where - owner[1]))
+                        continue
                 targets.append((rname, sec, "", where))
         return masked, targets
+
+    def globals_in(self, shndx):
+        syms = sorted((s["value"], s["name"], s["size"]) for s in self.symbols
+                      if s["bind"] == 1 and s["shndx"] == shndx and s["name"])
+        end = self.sections[shndx]["size"]
+        out = []
+        for i, (value, name, size) in enumerate(syms):
+            limit = syms[i + 1][0] if i + 1 < len(syms) else end
+            out.append((name, value, value + size if size else limit))
+        return out
+
+    def global_at(self, shndx, where):
+        for name, value, end in self.globals_in(shndx):
+            if value <= where < end:
+                return name, value
+        return None
 
 
 def fmt_target(t):
@@ -303,27 +328,163 @@ def load(path, with_dis=True):
             "dis": disasm(path) if with_dis else {}}
 
 
-def compare_data_section(ref, cand, sec):
-    re_, ce = ref["elf"], cand["elf"]
-    if re_.size(sec) != ce.size(sec):
-        return f"{sec}: size 0x{ce.size(sec):X}, target 0x{re_.size(sec):X}"
-    if sec == ".bss" or re_.size(sec) == 0:
+def section_view(e, sec):
+    """(bytes with relocated words masked, {offset: target}, {global name: offset}) for one section."""
+    size = e.size(sec)
+    raw = e.data(sec)
+    if not raw:
+        data, relocs = bytes(size), {}
+    else:
+        masked, targets = e.normalized(sec)
+        data = struct.pack(f">{len(masked)}I", *masked) + raw[len(masked) * 4:]
+        relocs = {i * 4: t for i, t in enumerate(targets) if t is not None}
+    idx = e.by_name.get(sec)
+    syms = {s["name"]: s["value"] for s in e.symbols
+            if idx is not None and s["bind"] == 1 and s["shndx"] == idx and s["name"]}
+    return data, relocs, syms
+
+
+def link_order():
+    path = LD_PATH if LD_PATH else os.path.join(ROOT, "provisional.ld")
+    order = {}
+    if os.path.exists(path):
+        with open(path) as fh:
+            lines = fh.readlines()
+        for n, line in enumerate(lines):
+            m = re.search(r"build/(asm/data/\S+\.o)\(", line)
+            if m and m.group(1) not in order:
+                order[m.group(1)] = n
+    return order
+
+
+def read_owner_lines():
+    path = OWNERS_PATH if OWNERS_PATH else os.path.join(ROOT, "tools", "data_owners.txt")
+    out = []
+    if os.path.exists(path):
+        with open(path) as fh:
+            lines = fh.readlines()
+        for line in lines:
+            f = line.split()
+            if len(f) == 4 and not line.lstrip().startswith("#"):
+                out.append((f[0], int(f[1], 0), int(f[2], 0), f[3]))
+    return out
+
+
+def absorbed_pieces(src):
+    """[(section, ref object path, start, end)] of splat data/bss this C file now owns, in link order."""
+    found = []
+    m = re.match(r"src/([^/]+)/([^/]+)\.c$", src)
+    if m:
+        for kind in ("data", "bss"):
+            rel = f"asm/data/{m.group(1)}/{m.group(2)}.{kind}.o"
+            path = os.path.join(REF_DIR, rel)
+            if os.path.exists(path) and not any(o == rel and c == src for o, _s, _e, c in read_owner_lines()):
+                found.append((rel, "." + kind, path, 0, Elf(path).size("." + kind)))
+    for rel, start, end, c in read_owner_lines():
+        if c != src:
+            continue
+        path = os.path.join(REF_DIR, rel)
+        if not os.path.exists(path):
+            continue
+        sec = ".data" if rel.endswith(".data.o") else ".bss"
+        found.append((rel, sec, path, start, end))
+    order = link_order()
+    found = sorted(enumerate(found), key=lambda p: (order.get(p[1][0], 1 << 30), p[1][3], p[0]))
+    return [(sec, path, start, end) for _i, (_rel, sec, path, start, end) in found]
+
+
+def expected_section(ref, src, sec):
+    """The target section for a file: its ref object's own bytes, then each absorbed piece aligned to 16."""
+    data, relocs, syms = section_view(ref["elf"], sec)
+    data, relocs, syms = bytearray(data), dict(relocs), dict(syms)
+    for psec, path, start, end in absorbed_pieces(src):
+        if psec != sec:
+            continue
+        pd, pr, ps = section_view(Elf(path), sec)
+        base = (len(data) + 15) & ~15
+        data.extend(bytes(base - len(data)))
+        data.extend(pd[start:end])
+        for off, t in pr.items():
+            if start <= off < end:
+                if t[1] == sec and start <= t[3] < end:
+                    t = (t[0], t[1], t[2], t[3] - start + base)
+                relocs[off - start + base] = t
+        for name, off in ps.items():
+            if start <= off < end:
+                syms[name] = off - start + base
+    return bytes(data), relocs, syms
+
+
+def own_definitions(ref):
+    """{name: target} for globals the ref C object defines in .rodata or .text, as a candidate would reach them."""
+    e = ref["elf"]
+    out = {}
+    ri = e.by_name.get(".rodata")
+    for s in e.symbols:
+        if s["bind"] == 1 and s["name"] and ri is not None and s["shndx"] == ri:
+            out[s["name"]] = (".rodata", s["value"])
+    for name, _a, _b in ref["funcs"]:
+        out.setdefault(name, ("func:" + name, 0))
+    return out
+
+
+def resolve_own_externs(t, own):
+    if t and t[1] == "ext" and t[2] in own:
+        sec, value = own[t[2]]
+        return (t[0], sec, "", value + t[3])
+    return t
+
+
+def compare_data_section(ref, cand, sec, src=None):
+    if src and not cand["elf"].size(sec):
+        src = None
+    if src:
+        rb, rr, _ = expected_section(ref, src, sec)
+    else:
+        rb, rr, _ = section_view(ref["elf"], sec)
+    cb, cr, _ = section_view(cand["elf"], sec)
+    if ref.get("pieces"):
+        rr = {k: apply_aliases(v, ref["pieces"]) for k, v in rr.items()}
+    if src:
+        own = own_definitions(ref)
+        rr = {k: resolve_own_externs(v, own) for k, v in rr.items()}
+    if len(rb) != len(cb):
+        return f"{sec}: size 0x{len(cb):X}, target 0x{len(rb):X}"
+    if sec == ".bss" or not rb:
         return None
-    rm, rt = re_.normalized(sec)
-    cm, ct = ce.normalized(sec)
-    for i in range(len(rm)):
-        if rm[i] != cm[i] or rt[i] != ct[i]:
-            return (f"{sec}: first difference at +0x{i * 4:X}: target {rm[i]:08X}{fmt_target(rt[i])}"
-                    f" vs yours {cm[i]:08X}{fmt_target(ct[i])}")
-    tail_r, tail_c = re_.data(sec)[len(rm) * 4:], ce.data(sec)[len(cm) * 4:]
-    return None if tail_r == tail_c else f"{sec}: trailing bytes differ"
+    words = len(rb) // 4
+    rm = struct.unpack_from(f">{words}I", rb)
+    cm = struct.unpack_from(f">{words}I", cb)
+    for i in range(words):
+        rt, ct = rr.get(i * 4), cr.get(i * 4)
+        if rm[i] != cm[i] or rt != ct:
+            return (f"{sec}: first difference at +0x{i * 4:X}: target {rm[i]:08X}{fmt_target(rt)}"
+                    f" vs yours {cm[i]:08X}{fmt_target(ct)}")
+    return None if rb[words * 4:] == cb[words * 4:] else f"{sec}: trailing bytes differ"
 
 
-def compare_symbols(ref, cand):
+def read_undefined():
+    """{name: set of objects that reference it, or None when the snapshot did not record them}."""
+    path = os.path.join(REF_DIR, "undefined_names.txt")
+    out = {}
+    if os.path.exists(path):
+        with open(path) as fh:
+            for line in fh:
+                f = line.split()
+                if f:
+                    out[f[0]] = set(f[1:]) or None
+    return out
+
+
+def compare_symbols(ref, cand, src=None):
     """Global symbols other objects may link against must stay where they were."""
     problems = []
-    needed_path = os.path.join(REF_DIR, "undefined_names.txt")
-    needed = set(open(needed_path).read().split()) if os.path.exists(needed_path) else set()
+    needed = read_undefined()
+    if src:
+        absorbed = {os.path.relpath(path, REF_DIR).replace(os.sep, "/")
+                    for psec, path, _s, _e in absorbed_pieces(src) if cand["elf"].size(psec)}
+        absorbed.add(src[:-2] + ".o")
+        needed = {n: users for n, users in needed.items() if users is None or users - absorbed}
 
     def table(side):
         e = side["elf"]
@@ -343,7 +504,13 @@ def compare_symbols(ref, cand):
         return out
 
     rs, cs = table(ref), table(cand)
+    if src:
+        for sec in [s for s in (".data", ".bss") if cand["elf"].size(s)]:
+            for name, off in expected_section(ref, src, sec)[2].items():
+                rs[name] = (sec, off)
     for name, where in rs.items():
+        if name in ref.get("aliases", {}):
+            continue
         if name in cs:
             if cs[name] != where:
                 problems.append(f"symbol {name}: at {cs[name][0]}+0x{cs[name][1]:X}, target {where[0]}+0x{where[1]:X}")
@@ -352,11 +519,72 @@ def compare_symbols(ref, cand):
     return problems
 
 
+def reference_aliases(ref, cand, src):
+    out = {}
+    if not src:
+        return out
+    e = cand["elf"]
+    for sec in (".data", ".bss"):
+        idx = e.by_name.get(sec)
+        if idx is None or not e.size(sec):
+            continue
+        own = e.globals_in(idx)
+        names = {n for n, _v, _e in own}
+        for name, off in expected_section(ref, src, sec)[2].items():
+            if name in names:
+                continue
+            for g, value, end in own:
+                if value <= off < end:
+                    out[name] = (g, off - value)
+                    break
+    return out
+
+
+def piece_targets(ref, cand, src):
+    """{name: (candidate globals of its section, offset)} for every global an absorbed piece defines."""
+    out = {}
+    if not src:
+        return out
+    e = cand["elf"]
+    for sec in (".data", ".bss"):
+        idx = e.by_name.get(sec)
+        if idx is None or not e.size(sec):
+            continue
+        own = e.globals_in(idx)
+        for name, off in expected_section(ref, src, sec)[2].items():
+            out[name] = (own, off)
+    return out
+
+
+def apply_aliases(t, pieces):
+    if t and t[1] == "ext" and t[2] in pieces:
+        own, off = pieces[t[2]]
+        where = off + t[3]
+        for g, value, end in own:
+            if value <= where < end:
+                return (t[0], "ext", g, where - value)
+    return t
+
+
+def resolve_reference_aliases(ref, cand, src):
+    ref["aliases"] = reference_aliases(ref, cand, src)
+    pieces = piece_targets(ref, cand, src)
+    ref["pieces"] = pieces
+    if pieces:
+        masked, targets = ref["text"]
+        ref["text"] = (masked, [apply_aliases(t, pieces) for t in targets])
+        defined = {s["name"] for s in cand["elf"].symbols if s["shndx"] != 0 and s["name"]}
+        undefined_labels = {n: p for n, p in pieces.items() if n not in defined}
+        masked, targets = cand["text"]
+        cand["text"] = (masked, [apply_aliases(t, undefined_labels) for t in targets])
+
+
 def check(src, obj, names, show_all_diffs, quiet=False):
     ref_path = os.path.join(REF_DIR, src[:-2] + ".o")
     if not os.path.exists(ref_path):
         raise SystemExit(f"no reference object {ref_path}; run with --snapshot on a matching build")
     ref, cand = load(ref_path), load(obj)
+    resolve_reference_aliases(ref, cand, src)
     rf = {n: (a, b) for n, a, b in ref["funcs"]}
     cf = {n: (a, b) for n, a, b in cand["funcs"]}
     stubs = cand["elf"].asm_stubs()
@@ -389,10 +617,10 @@ def check(src, obj, names, show_all_diffs, quiet=False):
             if ref["elf"].size(sec) != cand["elf"].size(sec):
                 problems.append(f".text: size 0x{cand['elf'].size(sec):X}, target 0x{ref['elf'].size(sec):X}")
             continue
-        p = compare_data_section(ref, cand, sec)
+        p = compare_data_section(ref, cand, sec, src)
         if p:
             problems.append(p)
-    problems += compare_symbols(ref, cand)
+    problems += compare_symbols(ref, cand, src)
     if problems:
         ok = False
     if not quiet:
@@ -426,7 +654,7 @@ def snapshot():
     stale = []
     newest_obj = 0
     count = 0
-    undefined = set()
+    undefined = {}
     for top in ("src", "asm"):
         for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "build", top)):
             for f in files:
@@ -435,7 +663,10 @@ def snapshot():
                 p = os.path.join(dirpath, f)
                 newest_obj = max(newest_obj, os.path.getmtime(p))
                 e = Elf(p)
-                undefined.update(s["name"] for s in e.symbols if s["shndx"] == 0 and s["name"])
+                rel_obj = os.path.relpath(p, os.path.join(ROOT, "build")).replace(os.sep, "/")
+                for s in e.symbols:
+                    if s["shndx"] == 0 and s["name"]:
+                        undefined.setdefault(s["name"], set()).add(rel_obj)
                 if top == "src":
                     rel = os.path.relpath(p, os.path.join(ROOT, "build"))
                     c = os.path.join(ROOT, rel[:-2] + ".c")
@@ -449,8 +680,18 @@ def snapshot():
         print("warning: some objects are newer than build/tyler.z64; rebuild before trusting this snapshot")
     if stale:
         print("warning: sources newer than their objects: " + ", ".join(sorted(stale)[:10]))
+    shutil.rmtree(os.path.join(REF_DIR, "asm"), ignore_errors=True)
+    asm_count = 0
+    for rel in link_order():
+        p = os.path.join(ROOT, "build", rel)
+        if os.path.exists(p):
+            dest = os.path.join(REF_DIR, rel)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            shutil.copyfile(p, dest)
+            asm_count += 1
+    print(f"snapshotted {asm_count} asm data objects into build/ref/asm/data")
     with open(os.path.join(REF_DIR, "undefined_names.txt"), "w") as f:
-        f.write("\n".join(sorted(undefined)))
+        f.write("\n".join(" ".join([n] + sorted(undefined[n])) for n in sorted(undefined)))
     print(f"snapshotted {count} reference objects into build/ref")
 
 

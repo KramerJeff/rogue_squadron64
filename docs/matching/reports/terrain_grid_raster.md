@@ -170,3 +170,31 @@ Wrong or implicit shared declarations replaced by the owning header or a matchin
   often leaving a `nop` before the branch): declare the parameter `const`. Its stack home becomes
   `RTX_UNCHANGING_P` and sched2 drops the store->load dependences. Check the `.sched2` dump for
   `insn_list` dependences from the reload insn on the stores first (`load_level_hmp`, main/terrain_grid_raster: 5 -> 0).
+
+## Data and bss in C (2026-12-12)
+
+Owns `9E9D0.data.s` 0xC0-0xF0 (0x30 bytes): filler `D_main_8009DE90` (u32 zero word at 0x9EA90), `gTerrainLodDistSq[6]`, `gTerrainViewDistance` 14.5f, `gTerrainFrustumEdgeLength` 16.0f, `gTerrainNearListDistSq` 0.0f, and the pad `D_main_8009DEB8` (u32[2] = 0, 0x00001021). The file-local `extern` lines for these were deleted. OBJECT MATCH.
+
+Filler invented: `D_main_8009DE90`.
+
+## Data and bss (80130C10 0x0-0x63C0)
+
+- Defined 27 globals in target order, before the includes (`gLevelTerrain` and `gLevelClearColor` are declared extern in `terrain_grid_raster.h`, which otherwise puts them first). `struct LevelLight` moved above them; `PR/ultratypes.h`, `common_types.h` and `hmp.h` are included first for the types. Forward `struct GridNode` and `struct hmp_related_linked_list` for the pointer types.
+- Fillers: `D_main_bss_80130C64` (u32) and `D_main_bss_80130C68` (u8[8]) after `gTerrainViewDistLowerY`: the next object (`gTerrainSpanMinX`, 0xA0 bytes) sits at +0x60 in the target, the tool would put it at +0x58.
+- Removed the file's own `extern` lines for everything it now defines.
+- The file's `gWaterWaveAmplitudeWorld`, `D_main_bss_80136FAC`, `gWorldLightColor`, `gFogStartFraction`, `hmpFile`, `D_main_bss_80136FC8`, `gDoublyLinkedNodePool12(FreeHead)` are defined here and stay extern in their other users.
+
+## Aliases
+
+- `gLevelTerrainTiles` = `gLevelTerrain.tiles` (+0x4)
+- `gLevelTerrainTexMap` = `gLevelTerrain.tex_pointer` (+0xC)
+- `gLevelTerrainHeightScale` = `gLevelTerrain.heightScale` (+0x10)
+- `gLevelTerrainBaseHeight` = `gLevelTerrain.origin[1]` (+0x18)
+- `gLevelTerrainWidth` = `gLevelTerrain.width` (+0x38)
+- `gLevelTerrainHeight` = `gLevelTerrain.height` (+0x3A)
+- `gLevelTerrainLight0` = `gLevelTerrain.lights[0]` (+0x48)
+- The file's uses of `gLevelTerrainHeightScale` and `gLevelTerrainTiles` now read the fields.
+
+At the Task 8 flip the users in other files (craft_npc_spawning, grid_cell_cache, grid_cell_mesh, sky, terrain_sampling,
+radar_display) were rewritten to these fields, the `terrain_grid_raster.h` extern of `gLevelTerrainLight0` was deleted
+and the names left the symbol files.

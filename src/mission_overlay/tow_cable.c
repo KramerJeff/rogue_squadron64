@@ -5,6 +5,7 @@
 // freeTowCableSegments, resetTowCable, fireTowCable, updateTowCable, renderTowCable, countTowCableLaps,
 // releaseTowCable, tightenTowCable, dropTowCableOnAtAtFall, isTowCableDetached (also used by the HUD).
 #include "common.h"
+#include "game_settings.h"
 
 #include "main/main_heap.h"
 #include "main/192E0.h"
@@ -12,12 +13,17 @@
 #include "main/mesh_objects.h"
 #include "main/terrain_sampling.h"
 #include "mission_overlay/tow_cable.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "PR/ultratypes.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "main/scene_slots.h"
 
-// Interim BSS externs: the 60-segment ring (allocated by loadTowCableSegments) and the state machine.
-extern struct TowCableSegment *gTowCableSegments;
-extern struct TowCableState  gTowCableState;
+f32 gTowCableUpAxis[3] = { 0.0f, 1.0f, 0.0f };
+u32 D_mission_overlay_8010967C = 0x0C00A467;
+
+struct TowCableSegment *gTowCableSegments;
+struct TowCableState gTowCableState;
 
 void computeTowCableEnd(struct TowCableState *state) {
     if (gTowCableSegments[state->head].active != 0) {
@@ -33,7 +39,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/tow_cable", strTowCablePath);
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/tow_cable", strTowCableObject);
 
-extern f32 gTowCableUpAxis[3];
 extern u8 D_main_bss_80138058[];
 
 typedef struct { f32 x, y, z; } CableV3;
@@ -352,7 +357,6 @@ s32 countTowCableLaps(f32 *speederPos, u8 *wrapState, f32 *legPoints, f32 maxDis
 
 extern char strTowCablePath[];
 extern char strTowCableObject[];
-extern s32 gTowCableAttachId;
 
 void loadTowCableSegments(void) {
     struct object_entry *obj;
@@ -364,10 +368,10 @@ void loadTowCableSegments(void) {
     for (i = 0; i < 0x3C; i++) {
         createMeshInstanceFromSource(obj, &gTowCableSegments[i].mesh);
     }
-    if (!(gGameSettingsFlags1 & 1)) {
+    if (!(gGameSettings.unlockAndSettingsFlags[1] & 1)) {
         setMeshInstanceFlags(&gTowCableSegments->mesh, NULL, 0x30000000, 0);
     }
-    gTowCableAttachId = 0;
+    gTowCableState.attachId = 0;
 }
 
 void resetTowCable(void) {
@@ -383,10 +387,8 @@ void freeTowCableSegments(void) {
     rs_free(gTowCableSegments);
 }
 
-extern s32 gTowCableAttachId;
-
 s32 getTowCableAttachId(void) {
-    return gTowCableAttachId;
+    return gTowCableState.attachId;
 }
 
 typedef struct TowCableXform12 { s32 m[12]; } TowCableXform12;

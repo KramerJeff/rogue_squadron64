@@ -26,3 +26,14 @@ Source: MikeSemicolonD/rogue_squadron64, branch build-check, b470215. Final stat
   rom:0x8088 reloc:MIPS_HI16 symbol:gPeriodicCallbackState addend:+0x30
   rom:0x808C reloc:MIPS_LO16 symbol:gPeriodicCallbackState addend:+0x30
   ```
+
+## Data and bss (2026-12-12)
+
+The file defines its bss range of `asm/data/main/801128E0.bss.o` (0x0-0x200): `struct PeriodicCallbackState
+gPeriodicCallbackState` (0x200 bytes), a global in place of the old `extern`. No data, no rodata changes, no fillers.
+
+## Aliases
+
+- `D_main_bss_801128E4` = `gPeriodicCallbackState.stack`
+- `D_main_bss_801128E8` = `gPeriodicCallbackState.period`
+- `D_main_bss_80112910` = `gPeriodicCallbackState.queue`

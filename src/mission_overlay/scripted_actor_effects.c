@@ -5,8 +5,28 @@
 // frame), runActorEffectCommand (runs one effect command). Also the model animation cache (load_model_animation)
 // and the objective check handles (addBooleanCountHandle, addTimerHandle, checkObjectiveHandles).
 #include "common.h"
-#include "main/bss_80136FD0.h"
+#include "PR/ultratypes.h"
+#include "hmp.h"
+#include "common_types.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
 #include "main/npc_slots.h"
+
+struct UnkScriptCursor {
+    u8 *name;
+    u8 pad04[0x14];
+    u8 kind;
+};
+
+struct UnkModelAnimation {
+    void *anim;
+    char name[0x20];
+};
+
+struct UnkScriptCursor gActorType4NameMsg;
+struct UnkModelAnimation gModelAnimationCache[16];
 
 #include "level_objectives.h"
 #include "mission_overlay/scripted_actor_effects.h"
@@ -484,13 +504,7 @@ struct UnkEffectActor {
     u8 unk1A6;
 };
 
-struct UnkScriptCursor {
-    u8 *name;
-    u8 pad04[0x14];
-    u8 kind;
-};
 
-extern struct UnkScriptCursor gActorType4NameMsg;
 
 
 static inline void applyRampCmd(struct UnkEffectActor *actor, struct UnkEffectCmd *cmd) {
@@ -2270,7 +2284,7 @@ void executeActorType4Effect(struct UnkType1Actor *actor, f32 dt) {
             turn = 1.0f;
             k = grid->scale + 0.1f;
             near = 0;
-            if (gPrimaryViewCamera->slotIndex >= 4 || (gPrimaryViewCamera->flags & 0x10)) {
+            if (gSceneViewSlots[0].camera->slotIndex >= 4 || (gSceneViewSlots[0].camera->flags & 0x10)) {
                 near = 1;
             }
             if (near) {
@@ -2790,7 +2804,6 @@ void syncType1ActorFrameToAnchorIfZeroGate(struct UnkType1Actor *actor, Vec3f pu
     }
 }
 
-extern u16 gNpcCategoryHeadCollidables;
 
 u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *actor, f32 range, s32 damage) {
     struct UnkSlotEvent5 ev5;
@@ -2800,7 +2813,7 @@ u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *actor, f32 range, s32 damage
 
     ret = 0;
     idx = findNpcHitAlongVelocityExcluding(getNpcFrame(actor->npcSlot), actor->npcSlot, range, 0xFFFF,
-                                                gNpcCategoryHeadCollidables, 0);
+                                                gNpcCategoryHeads[0xE], 0);
     if (idx != 0xFFFF) {
         ev6 = actor->npcSlot;
         slotDispatcherIter(idx, 6, (UNIDENTIFIED_TYPE *)&ev6);
@@ -2817,21 +2830,12 @@ u8 spawnNpcAnchoredEffectSlot(struct UnkType1Actor *actor, f32 range, s32 damage
     return ret;
 }
 
-struct UnkModelAnimation {
-    void *anim;
-    char name[0x20];
-};
-
-extern struct UnkModelAnimation gModelAnimationCache[];
 
 void *load_asset(char *);
-
-extern char gModelAnimationCacheNames[];
 
 void *load_model_animation(char *name) {
     s32 i;
     s32 freeSlot;
-    s32 off;
     void **slot;
     void *p;
 
@@ -2849,10 +2853,10 @@ void *load_model_animation(char *name) {
     if (freeSlot == -1) {
         return NULL;
     }
-    off = freeSlot * 0x24;
-    rs_strcpy(gModelAnimationCacheNames + off, (char *)name);
+
+    rs_strcpy(gModelAnimationCache[freeSlot].name, (char *)name);
     p = load_asset(name);
-    slot = (void **)(gModelAnimationCacheNames - 4 + off);
+    slot = &gModelAnimationCache[freeSlot].anim;
     *slot = p;
     model_animation_offset_convert(*slot);
     return *slot;
@@ -2883,6 +2887,8 @@ s32 reset_and_free_model_animations(void) {
     resetModelAnimSlotTable();
     return 1;
 }
+
+struct simpleCheckHandle simpleCheckHandles[0x30];
 
 s32 checkObjectiveHandles(f32 dt) {
     s32 i;

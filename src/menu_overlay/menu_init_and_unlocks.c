@@ -14,7 +14,13 @@
 #include "game_settings.h"
 #include "mission_state.h"
 
-#include "main/bss_80136FD0.h"
+#include "PR/ultratypes.h"
+#include "hmp.h"
+#include "common_types.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
 
 #include "main/display_list_builder.h"
 #include "main/math_vec_trig.h"
@@ -37,12 +43,6 @@
 #include "main/boot_threads.h"
 #include "menu_overlay/menu_screens.h"
 
-// Interim externs (symbols without a declaring header)
-extern Mat4x3 debugChooserCameraMatrix;
-extern f32 debugChooserCameraSetup[];
-extern u8 dLevelByDemoId[];
-extern u16 gMenuOverlayScreen;
-extern u8 gSavedBootConfig[];
 extern u8 gMenuOverlayActive;
 extern s32 gDataManifestSlot;
 int sprintf(char *, const char *, ...);
@@ -63,6 +63,9 @@ struct BootConfigBytes {
     u8  maxSfxVoices;
 };
 
+
+
+
 struct MenuModeEntry {
     u16 width;
     u16 height;
@@ -82,8 +85,44 @@ struct MenuModeEntry {
     u8  pad19;
 };
 
-extern struct MenuModeEntry menuScreenBootConfigs[];
+struct MenuModeEntry menuScreenBootConfigs[13] = {
+    { 0x200, 0x154, 0x46, 0x46, 0x12, 0xe, 8, 0, 0x5622, 0, 0x1a4, 0x186, 0x40, 0x140, 2, 0 },
+    { 0x200, 0x154, 0x46, 0x46, 0x12, 0xe, 5, 0, 0x5622, 0, 0x14a, 0xf0, 0x80, 0x140, 2, 0 },
+    { 0x200, 0x1c0, 0x10, 0x10, 0xf, 0xf, 2, 0, 0x5622, 0xa0, 0x41a, 0x12c, 0x50, 0x2c0, 1, 0 },
+    { 0x200, 0x1c0, 0x10, 0x10, 0x11, 0x10, 1, 0, 0x5622, 0, 0x2d0, 0xa0, 0x80, 0x340, 2, 0 },
+    { 0x140, 0xf0, 0, 0, 0x11, 0x10, 1, 0, 0x5622, 0, 0x64, 0x64, 0x20, 0, 1, 0 },
+    { 0x140, 0xf0, 0, 0, 0x11, 0x10, 1, 0, 0x5622, 0, 0x64, 0x64, 0x20, 0, 1, 0 },
+    { 0x280, 0x12c, 0x5a, 0x5a, 0x20, 0x20, 6, 0, 0x7d00, 0xa0, 0x23a, 0x118, 0x20, 0x140, 2, 0 },
+    { 0x140, 0xf0, 0, 0, 0x11, 0x10, 1, 0, 0x5622, 0, 0x64, 0x64, 0x20, 0, 1, 0 },
+    { 0x280, 0x12c, 0x5a, 0x5a, 0x20, 0x20, 1, 0, 0x7d00, 0xa0, 0x1f4, 0x64, 0x40, 0x340, 2, 0 },
+    { 0x280, 0x1e0, 0, 0, 0x11, 0x10, 1, 0, 0x5622, 0, 0x64, 0x64, 0x10, 0x140, 1, 0 },
+    { 0x200, 0x12c, 0x5a, 0x5a, 0x20, 0x20, 1, 0, 0xac44, 0xa0, 0x2ee, 0x78, 0x40, 0xc0, 1, 0 },
+    { 0 },
+    { 0 },
+};
 
+u8 dLevelByDemoId[8] = { 0x00, 0x05, 0x07, 0x0A, 0x0B, 0x11, 0x00, 0x00 };
+
+struct DebugChooserCameraSetup {
+    s32 pad00[4];
+    s32 width;
+    s32 height;
+    s32 centerX;
+    s32 centerY;
+    f32 fov;
+    f32 nearPlane;
+    f32 farPlane;
+};
+
+struct DebugChooserCameraSetup debugChooserCameraSetup = { { 0, 0, 0, 0 }, 0x140, 0xF0, 0xA0, 0x78, 45.0f, 0.039062500f, 93.75f };
+
+Mat4x3 debugChooserCameraMatrix = { { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } };
+
+u32 D_menu_overlay_800CD468[2] = { 0xAFC60098, 0xA7C20020 };
+
+u16 gMenuOverlayScreen;
+u8 D_menu_overlay_800CFF58[8];
+u8 gSavedBootConfig[0x50];
 
 void menuOverlayInit(struct GameSettings *settings, u8 startScreen, s32 screenArg) {
     u16 mixerParam;
@@ -354,7 +393,7 @@ s32 runDebugOptionChooser(u8 mode, char *title UNUSED) {
         if (getControllerNewButtonsPressed(0) & 0x5000) {
             break;
         }
-        setupCameraMatrices((struct CameraSetup *)debugChooserCameraSetup);
+        setupCameraMatrices((struct CameraSetup *)&debugChooserCameraSetup);
         drawFrameProfilerBars();
         submitGfxFrame();
     }

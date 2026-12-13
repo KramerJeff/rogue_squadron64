@@ -7,7 +7,11 @@
 #include "main/080E0.h"
 #include "main/display_list_builder.h"
 #include "main/render_mode_profiler.h"
-#include "main/bss_801128E0.h"
+#include "PR/os.h"
+#include "PR/mbi.h"
+#include "PR/sptask.h"
+#include "PR/ultratypes.h"
+#include "main/video_scheduler.h"
 
 u32 gFrameTimestamp;
 
@@ -170,7 +174,6 @@ u8 data_pad_80038CEE = 0x00;
 u8 data_pad_80038CEF = 0x18;
 
 extern u8 gAlphaCompareOn;
-extern u8 gAntialiasMode;
 extern u8 gCurMaterialRenderMode;
 extern Gfx *gDLChunkEnd;
 
@@ -196,7 +199,7 @@ Gfx *emitMaterialRenderModeDL(Gfx *dl, s32 flags, s32 materialFlags) {
     if ((materialFlags & 0x14) == 4) {
         mode |= 4;
     }
-    switch (gAntialiasMode) {
+    switch (gVideoFlags[1]) {
     case 1:
         mode |= 0x20;
         break;
@@ -248,7 +251,7 @@ Gfx *emitMaterialRenderModeDLAlt(Gfx *dl, s32 flags, s32 materialFlags) {
     if ((materialFlags & 0x14) == 4) {
         mode |= 4;
     }
-    level = gAntialiasMode;
+    level = gVideoFlags[1];
     if (level < 3) {
         if (level != 0) {
             mode |= 0x20;

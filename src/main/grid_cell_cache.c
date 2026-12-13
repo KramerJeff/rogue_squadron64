@@ -5,14 +5,73 @@
 // (gTerrainTexCache, "ltex_cache_%d" textures) is filled from "level/tex" by terrainTextureLoaderWorker, a service
 // worker fed with gTerrainTexLoadRequests. Set up by allocAndInitGridCellArray and loadLevelTextureCache.
 #include "common.h"
+#include "PR/ultratypes.h"
+#include "PR/os_thread.h"
+#include "common_types.h"
+
+struct TerrainTexCacheEntry {
+    u16 prev;       /* 0x00 */
+    u16 next;       /* 0x02 */
+    u16 materialId; /* 0x04 */
+    u16 tlutId;     /* 0x06 */
+    u16 texMapSlot; /* 0x08: the texture map word (index * 2) it holds, 0xFFFF for none */
+    u8 isLoaded;    /* 0x0A */
+    u8 pad0B;
+}; // size = 0xC
+
+/* TerrainTexCacheEntry as the loader worker sees it */
+struct TerrainTexCacheRef {
+    u8 unk00[4];
+    u16 materialId;     /* 0x04 */
+    u16 tlutId;         /* 0x06 */
+    u8 unk08[2];
+    u8 isLoaded;        /* 0x0A */
+};
+
+struct TerrainTexLoadRequest {
+    u8 unk00[0x14];
+    struct TerrainTexCacheRef *texture; /* 0x14 */
+    s32 index;                     /* 0x18: texture index in level/tex (0x820 bytes each) */
+    u8 busySlot;                   /* 0x1C */
+}; // size = 0x20
+
+struct GridCellNode;
+
+s32 gGridCellCount;
+struct TerrainTexCacheEntry *gTerrainTexCache;
+u8 D_main_bss_80137618[8];
+struct TerrainTexLoadRequest gTerrainTexLoadRequests[0x20];
+u8 gTerrainTexLoadBusy[0x20];
+OSId gTerrainTexLoaderWorker;
+s32 gTerrainTexCacheSize;
+void *gLevelTexAsset;
+u16 *gGridNormalBlockStack;
+u8 (*gGridLitColorBufsFrame)[100];
+void *gGridCellNormals;
+u16 gGridNormalBlockStackCount;
+struct GridCellNode *gGridCells;
+s32 gGridLitColorBufCount;
+void *gGridLitColorBufs[2];
+s32 gGridNormalBlockCount;
+s32 gGridLitColorBufsLeft;
+
+extern u16 gTerrainTexCacheSizeLow;
+extern u16 gGridNormalBlockCountLow;
+
 
 #include "main/main_heap.h"
 #include "main/grid_cell_cache.h"
 #include "main/service_workers.h"
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
 #include "main/texture_loader.h"
 #include "main/terrain_grid_raster.h"
 #include "hmp.h"
+
+s32 gTerrainTexLoadCount = 0;
+u32 D_main_8009DED4[3] = { 0x03E00008, 0x00000000, 0x27BDFFF8 };
 
 /* Doubly linked cell lists: entry 2 heads the list that is moved onto entry 4 (the free list). */
 struct GridCellNode {
@@ -52,32 +111,6 @@ struct GridCellNode {
     } litColors[25]; /* 0x54 */
 }; // size = 0xB8
 
-struct TerrainTexCacheEntry {
-    u16 prev;       /* 0x00 */
-    u16 next;       /* 0x02 */
-    u16 materialId; /* 0x04 */
-    u16 tlutId;     /* 0x06 */
-    u16 texMapSlot; /* 0x08: the texture map word (index * 2) it holds, 0xFFFF for none */
-    u8 isLoaded;    /* 0x0A */
-    u8 pad0B;
-}; // size = 0xC
-
-/* TerrainTexCacheEntry as the loader worker sees it */
-struct TerrainTexCacheRef {
-    u8 unk00[4];
-    u16 materialId;     /* 0x04 */
-    u16 tlutId;         /* 0x06 */
-    u8 unk08[2];
-    u8 isLoaded;        /* 0x0A */
-};
-
-struct TerrainTexLoadRequest {
-    u8 unk00[0x14];
-    struct TerrainTexCacheRef *texture; /* 0x14 */
-    s32 index;                     /* 0x18: texture index in level/tex (0x820 bytes each) */
-    u8 busySlot;                   /* 0x1C */
-}; // size = 0x20
-
 /* Scratch block loadLevelTextureCache builds its placeholder textures in. */
 struct LevelTexCache {
     struct texture_entry tex;  /* 0x0000 */
@@ -86,15 +119,6 @@ struct LevelTexCache {
     u8 palette[0x314];         /* 0x1058 */
 }; // size = 0x136C
 
-extern struct TerrainTexCacheEntry *gTerrainTexCache;
-extern s32 gTerrainTexCacheSize;
-extern u16 gTerrainTexCacheSizeLow;
-extern s32 gGridCellCount;
-extern u16 gGridNormalBlockStackCount;
-extern s32 gGridLitColorBufCount;
-extern s32 gGridNormalBlockCount;
-extern u16 gGridNormalBlockCountLow;
-extern u16 *gGridNormalBlockStack;
 
 void allocAndInitGridCellArray(s32 count) {
     s32 i;
@@ -169,10 +193,6 @@ void allocAndInitGridCellArray(s32 count) {
 
 int sprintf(char *, const char *, ...);
 void rs_free(void *);
-extern struct TerrainTexLoadRequest gTerrainTexLoadRequests[];
-extern u8 gTerrainTexLoadBusy[];
-extern OSId gTerrainTexLoaderWorker;
-extern void *gLevelTexAsset;
 void terrainTextureLoaderWorker(OSId *workerId);
 
 void loadLevelTextureCache(s32 reservedBytes) {
@@ -267,7 +287,6 @@ void resetTerrainTextureCacheLists(void) {
     tail[4].next = 0xFFFF;
 }
 
-extern u16 gLevelTerrainHeight;
 extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
 extern u16 gDoublyLinkedNodePool12FreeHead;
 struct GridCellNode *clampGridCellLookup(s32, s32);
@@ -372,7 +391,7 @@ done:
 }
 
 /* Clamps (col, row) into the height map and returns the cell for it, creating it when missing. As in the
-   original, an in-range col with row >= 0 always clamps y to the last row. gLevelTerrainHeight is
+   original, an in-range col with row >= 0 always clamps y to the last row. gLevelTerrain.height is
    gLevelTerrain.height; the asm names it separately. */
 struct GridCellNode *clampGridCellLookup(s32 col, s32 row) {
     s32 x;
@@ -391,7 +410,7 @@ struct GridCellNode *clampGridCellLookup(s32 col, s32 row) {
         do {
             x = 0;
             if (row >= 0) {
-                lim = gLevelTerrainHeight;
+                lim = gLevelTerrain.height;
                 y = row;
                 goto clampY;
             }
@@ -429,7 +448,7 @@ clampY:
                 x = gLevelTerrain.width - 1;
             }
         }
-        y = gLevelTerrainHeight - 1;
+        y = gLevelTerrain.height - 1;
     }
 done:
     entry = gLevelTerrain.cellListHeads[x + y * gLevelTerrain.width];
@@ -476,8 +495,6 @@ done:
     return clampGridCellLookup(col, row);
 }
 
-extern u16 *gLevelTerrainTexMap; /* gLevelTerrain.tex_pointer; the asm names it separately */
-extern s32 gTerrainTexLoadCount;
 
 void touchGridCell(struct GridCellNode *cell, f32 dist) {
     u32 i;
@@ -630,7 +647,7 @@ void touchGridCell(struct GridCellNode *cell, f32 dist) {
             }
         } while (0);
     }
-    map = gLevelTerrainTexMap;
+    map = (u16 *)gLevelTerrain.tex_pointer;
     entry = map[(u16)(slot | 1)];
     e = entry;
     if (e != 0xFFFF) {
@@ -750,8 +767,6 @@ void freeGridCellBuffers(void) {
     rs_free(gGridLitColorBufs[0]);
 }
 
-extern OSId gTerrainTexLoaderWorker;
-extern void *gLevelTexAsset;
 
 void freeTerrainTextureCache(void) {
     rs_free(gTerrainTexCache);
@@ -761,7 +776,6 @@ void freeTerrainTextureCache(void) {
     teardownAssetDma(gMainLoopWorkerId, gLevelTexAsset);
 }
 
-extern u8 gTerrainTexLoadBusy[];
 
 void terrainTextureLoaderWorker(OSId *workerId) {
     struct TerrainTexLoadRequest *request;

@@ -26,7 +26,7 @@ what was done, and how, is in [`HISTORY.md`](HISTORY.md). How to match a functio
 | 3 | Depth: drafts and 201-800 instruction functions | Done 2026-11-29 to 12-04 (waves 1-20, MusyX wave) |
 | 4 | Second code audit (`tools/audit/`, P8, trick inventory, sanitizers, emulator boot) | Done 2026-12-06 |
 | 5 | Giants (over 800 instructions) | Done 2026-11-30 to 12-06: 50 of 51 match |
-| 6 | Beyond functions | Open (below) |
+| 6 | Beyond functions | Open (below); data and bss in C done 2026-12-13 |
 
 The phases overlapped (giants were taken from depth wave 4 on). Each wave, its results and lessons are logged in
 [`HISTORY.md`](HISTORY.md).
@@ -49,7 +49,13 @@ In rough order of value.
 2. ~~The last drafts~~: done 2026-12-12. No `INCLUDE_ASM` of a real function is left.
 3. **Phase 6, beyond functions.** Not needed for "every function in C", but needed for a finished project:
    - Names and documentation: see [the plan below](#naming-and-documentation-plan).
-   - Data and bss in C instead of splat's assembly.
+   - ~~Data and bss in C instead of splat's assembly~~: done 2026-12-13 (`HISTORY.md`, "Data and bss in C"). All
+     game data, rodata and bss in `main`, the three overlays and `zlib` is defined in C and linked from the C
+     objects. Left in splat's assembly on purpose: libultra's (built from `ultralib`), the data of the hand-written
+     blocks (`8F970`'s bss, `main/A2360`, `A2380`, `A2390`) and `main/381C0`, an unreferenced 0x60-byte table whose
+     owner the link order cannot decide (`matching/HANDOFF.md`, "Orphans left in assembly"). A small tidy-up followed
+     (a stricter `data_queue.py --check`, shared declarations, duplicate includes); its leftovers are in
+     `code_audit/ISSUES.md`, "Left from the data and bss wave".
    - ~~libultra~~: done 2026-12-07. The build compiles libultra 2.0I (`libultra_rom`, IDO 5.3) from `ultralib`
      sources, all 121 files (`HISTORY.md`, "libultra from source").
    - ~~The hand-written assembly blocks in `main`~~: documented 2026-12-12 in

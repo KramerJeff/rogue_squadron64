@@ -4,7 +4,12 @@
 // and read a whole asset from the data blob into it (the synchronous open/read/close requests of asset_dma_manifest.c).
 #include "common.h"
 
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 
 #include "main/main_heap.h"
 #include "main/lookup_tables_asset_load.h"

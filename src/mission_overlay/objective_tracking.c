@@ -5,6 +5,7 @@
 // requestMissionFailed / requestMissionComplete and startCutsceneCamera (events for mission_flow.c).
 #include "common.h"
 #include "main/effect_objects.h"
+#include "main/animation_phase_pools.h"
 #include "mission_overlay/mission_flow.h"
 
 #include "level_objectives.h"

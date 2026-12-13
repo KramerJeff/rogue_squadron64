@@ -12,8 +12,16 @@
 #include "main/math_vec_trig.h"
 #include "main/npc_slots.h"
 #include "main/debris_npcs.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80139020.h"
+#include "PR/os.h"
+#include "PR/ultratypes.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "main/scene_slots.h"
 #include "levels.h"
 #include "main/random_effect_npcs.h"
@@ -31,8 +39,11 @@ void *rs_malloc(u32, u16);
 
 #include "npc_common.h"
 
+extern struct UnkSfxRoot gTrailRenderNodeTemplate;
+extern s32 gActiveTrailCount;
 extern u8 gGlowMatrixFreeCount;
 extern u8 *gGlowMatrixFreeList;
+extern void *gGlowMatrixCache;
 extern u16 glowBlinkPhaseRates[][4];
 
 struct UnkBurstVec3 {
@@ -293,11 +304,96 @@ s32 npcDebris1Update(struct NpcContext *self, u16 msg, void *arg) {
     return 1;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strShockSph);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strShockBig);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strShockSml);
+char *shockwaveMeshNames[4] = {
+    "shock_sml",
+    "shock_big",
+    "shock_sph",
+    "shock_sph",
+};
+u16 glowBlinkPhaseRates[19][4] = {
+    { 0x0000, 0x0000, 0x0000, 0x0000 },
+    { 0x1000, 0x0C00, 0x0100, 0x0C00 },
+    { 0x0000, 0x0000, 0x0000, 0x0000 },
+    { 0x1000, 0x0C00, 0x0100, 0x0C00 },
+    { 0x1000, 0x0C00, 0x0100, 0x0C00 },
+    { 0x0000, 0x0000, 0x0000, 0x0000 },
+    { 0x1000, 0x0C00, 0x0100, 0x0C00 },
+    { 0x1000, 0x0C00, 0x0100, 0x0C00 },
+    { 0x1000, 0x0C00, 0x0100, 0x0C00 },
+    { 0x0800, 0x0C00, 0x0180, 0x0C00 },
+    { 0x0000, 0x0000, 0x0000, 0x0000 },
+    { 0x0000, 0x0000, 0x0000, 0x0000 },
+    { 0x1000, 0x0C00, 0x0100, 0x0C00 },
+    { 0x0000, 0x0000, 0x0000, 0x0000 },
+    { 0x1000, 0x0C00, 0x0100, 0x0C00 },
+    { 0x0000, 0x0000, 0x0000, 0x0000 },
+    { 0x0000, 0x0000, 0x0000, 0x0000 },
+    { 0x0000, 0x0000, 0x0000, 0x0000 },
+    { 0x0000, 0x0000, 0x0000, 0x0000 },
+};
+struct Color4b glowColors[19] = {
+    { 0xFF, 0xFF, 0xFF, 0xFF },
+    { 0xFF, 0xFF, 0xFF, 0xFF },
+    { 0xFF, 0xFF, 0xFF, 0xFF },
+    { 0xFF, 0x3C, 0x3C, 0xFF },
+    { 0xFF, 0x3C, 0x3C, 0xFF },
+    { 0xFF, 0xFF, 0xFF, 0xFF },
+    { 0xFF, 0x3C, 0x3C, 0xFF },
+    { 0xBE, 0xFF, 0xBE, 0xFF },
+    { 0xFF, 0xFF, 0x00, 0xFF },
+    { 0xFF, 0x3C, 0x3C, 0xFF },
+    { 0xFF, 0xFF, 0xFF, 0xFF },
+    { 0xF5, 0xF5, 0xFF, 0xFF },
+    { 0xFF, 0xFF, 0x3C, 0xFF },
+    { 0xF5, 0xF5, 0xFF, 0xFF },
+    { 0xFF, 0xFF, 0xFF, 0xFF },
+    { 0xFF, 0x3C, 0x3C, 0xFF },
+    { 0xFF, 0xFF, 0xFF, 0xFF },
+    { 0xFF, 0xFF, 0xFF, 0xFF },
+    { 0xFF, 0xFF, 0xFF, 0xFF },
+};
+f32 glowScales[19] = {
+    0.8f,
+    0.1875f,
+    0.1875f,
+    0.25f,
+    0.25f,
+    0.1875f,
+    0.5f,
+    0.25f,
+    0.25f,
+    0.5f,
+    0.6f,
+    9.0f,
+    0.25f,
+    2.1f,
+    0.25f,
+    0.1875f,
+    0.9f,
+    0.03f,
+    0.3f,
+};
+f32 glowCameraOffsets[19] = {
+    0.3f,
+    0.1f,
+    0.0f,
+    0.1f,
+    0.3f,
+    0.3f,
+    0.1f,
+    0.3f,
+    0.3f,
+    0.3f,
+    0.3f,
+    1.0f,
+    0.1f,
+    1.0f,
+    0.3f,
+    0.3f,
+    0.4f,
+    0.1f,
+    0.3f,
+};
 
 struct UnkMtxBlock {
     Mat4x3 m;
@@ -330,7 +426,6 @@ struct UnkVisBucketArg {
     struct UnkRenderCtx *unk00;
 };
 
-extern char *shockwaveMeshNames[];
 
 f32 sinf(f32);
 
@@ -454,7 +549,11 @@ struct UnkSfxRoot {
     struct UnkSfxQuad quads[7];
 }; // size = 0x224
 
-extern struct UnkSfxRoot gTrailRenderNodeTemplate;
+struct UnkSfxRoot gTrailRenderNodeTemplate;
+s32 gActiveTrailCount;
+u8 gGlowMatrixFreeCount;
+u8 *gGlowMatrixFreeList;
+void *gGlowMatrixCache;
 
 struct MeVec3 {
     f32 v[3];
@@ -520,8 +619,7 @@ struct MeDrawMsg {
     struct MeDrawList *list;
 };
 
-#define ME_CAMERA ((struct MeCamera *)gPrimaryViewCamera)
-extern s32 gActiveTrailCount;
+#define ME_CAMERA ((struct MeCamera *)gSceneViewSlots[0].camera)
 
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -795,7 +893,7 @@ s32 trailNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
                         q++;
                     }
                     if (ME_TARGET(data) == getPlayerNpcSlot(0) &&
-                        ((gPlayer0FlagWord.flags & 0x100) || ME_CAMERA->unk04 == 3)) {
+                        ((gPlayers[0].inner.stateFlags.flags & 0x100) || ME_CAMERA->unk04 == 3)) {
                         break;
                     }
                     head = vis->list->head;
@@ -858,7 +956,7 @@ s32 addMeshGlowsAtAttachPoint(struct GlowNode *node, void *mesh, void *attachNam
         node->unk24 = 45.0f;
         scale = glowScales[glowType & 0x1F];
         if (scale <= 0.5f) {
-            node->scaleX = node->scaleY = scale * ((gGameSettingsFlags1 & 1) ? 1.1f : 1.3f);
+            node->scaleX = node->scaleY = scale * ((gGameSettings.unlockAndSettingsFlags[1] & 1) ? 1.1f : 1.3f);
         } else {
             node->scaleX = node->scaleY = scale;
         }
@@ -983,7 +1081,6 @@ struct UnkDatAttachOwner {
     u16 unk08;
 };
 
-extern void *gGlowMatrixCache;
 extern f32 glowCameraOffsets[];
 
 void queueMeshGlowsForDraw(struct GlowNode *node, struct UnkDatAttachOwner *owner, struct UnkDatCamera *camera) {
@@ -1060,86 +1157,6 @@ void queueMeshGlowsForDraw(struct GlowNode *node, struct UnkDatAttachOwner *owne
     camera->unk48->unk20 = (struct DatLink *)&node->children;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strVYa4Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strVYa2Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strProbeDroid);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strVCrsHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strRTrPillar);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBThcapHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strRBlkHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBTspHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBTrpHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strRaptor);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strRebTransport);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strWrldDvstr);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strVHlsHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strWaveskimmer);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBPwrtranHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBMedHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBMe5Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strIRfcHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBGs2Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBGs1Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strITrd2Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBKm7Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBKm6Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBKm5newHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBKm4Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBKm3Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBKm2Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBKm1Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBTecHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strB20sbHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBCr8Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBCr7Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBCr6Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBCr5Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBCr4Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBCr2Hi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strBLrsp);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strImpShuttle);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strILndHi);
-
-INCLUDE_RODATA("asm/nonmatchings/main/debris_npcs", strILtsrcHi);
-
 struct UnkSfxMeshFlag {
     char *name;
     s32 flags;
@@ -1153,9 +1170,50 @@ struct UnkSfxMesh {
     } *unk10;
 };
 
-extern struct UnkSfxMeshFlag hobGlowFlags[];
-extern void *gGlowMatrixCache;
-extern s32 gActiveTrailCount;
+struct UnkSfxMeshFlag hobGlowFlags[41] = {
+    { "i_ltsrc_hi", 0x1 },
+    { "i_lnd_hi", 0x401 },
+    { "imp_shuttle", 0x4 },
+    { "b_lrsp", 0x10 },
+    { "b_cr2_hi", 0x2000 },
+    { "b_cr4_hi", 0x800 },
+    { "b_cr5_hi", 0x2000 },
+    { "b_cr6_hi", 0x800 },
+    { "b_cr7_hi", 0x2000 },
+    { "b_cr8_hi", 0x800 },
+    { "b_20sb_hi", 0x8 },
+    { "b_tec_hi", 0x2 },
+    { "b_km1_hi", 0x20 },
+    { "b_km2_hi", 0x20 },
+    { "b_km3_hi", 0x8 },
+    { "b_km4_hi", 0x20 },
+    { "b_km5new_hi", 0x20 },
+    { "b_km6_hi", 0x20 },
+    { "b_km7_hi", 0x20 },
+    { "i_trd2_hi", 0x8 },
+    { "b_gs1_hi", 0x20 },
+    { "b_gs2_hi", 0x8 },
+    { "i_rfc_hi", 0x8 },
+    { "b_me5_hi", 0x8 },
+    { "b_med_hi", 0x8 },
+    { "b_pwrtran_hi", 0x202 },
+    { "waveskimmer", 0x8 },
+    { "v_hls_hi", 0x4 },
+    { "wrld_dvstr", 0x100 },
+    { "reb_transport", 0x800 },
+    { "raptor", 0x80800 },
+    { "b_trp_hi", 0x100 },
+    { "b_tsp_hi", 0x100 },
+    { "r_blk_hi", 0x1000 },
+    { "b_thcap_hi", 0x800 },
+    { "r_tr_pillar", 0x8000 },
+    { "v_crs_hi", 0x10000 },
+    { "probe_droid", 0x20000 },
+    { "v_ya2_hi", 0x40000 },
+    { "v_ya4_hi", 0x40000 },
+    { NULL, 0x0 },
+};
+u32 D_main_800A0D64[3] = { 0x00402021, 0x00041840, 0x00621821 };
 
 
 void loadSfxAsset(void) {
@@ -1451,7 +1509,6 @@ void spawnShockwaveAtFrame(s32 flags, void *frame, void *color, f32 startScale, 
     }
 }
 
-extern s32 gActiveTrailCount;
 
 /* tmpl.attachIdx (the attach-point index) is left unset, as in the original. trailNpcHandler copies it
  * to data+0xB on message 1 (0x80070244), but its only read of data+0xB (0x80070590) is behind

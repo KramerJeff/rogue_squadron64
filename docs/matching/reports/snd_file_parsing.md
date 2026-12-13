@@ -20,3 +20,7 @@ Matched (all four tier A): `sndPushGroup`, `sndPopGroup`, `seqPlaySong`, `sndSeq
 
 Local prototypes: `seqStartPlay`, `hwDisableIrq`/`Release`, the `factor5*InsertEntry`/`Remove*` calls.
 `gMusyXActiveFlag` comes from `main/musyx_synth.h`.
+
+## Data and bss
+
+Defined (801499F0 0x8FE0-0x9030): `struct SndGroupSlot gSndGroupStack[16]` (the one-member struct moved above the definitions) and `s16 gSndGroupStackDepth`. check_func: OBJECT MATCH.

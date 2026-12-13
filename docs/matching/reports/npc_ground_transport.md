@@ -118,3 +118,50 @@ What decided it (the first draft was written from the npcWaterCraftUpdate siblin
 ## Vec3f cleanup, 2026-12-06
 
 Retyped the file-local `NpcVec3` from `{ f32 x, y, z; }` to `{ f32 v[3]; }` (struct kept so whole-struct copies still work) and rewrote every `.x/.y/.z` use as `.v[0..2]`, passing `X.v` instead of `&X.x`. This clears all 13 "region of size 4" warnings. No sites kept; `check_func.py` ends in OBJECT MATCH.
+
+## Data and bss
+
+Converted 2026-12-12 by the wave orchestrator, after the check_func fix that maps a `.rodata` offset to the name the
+reference object defines there. Defined in address order: `gGroundTransportLodDistances` (one float),
+`gGroundTransportForwardAxis`, `gGroundTransportShadowParams[3]`, `gGroundTransportGunParams[3]`,
+`gCombatTransportTwinGunParams`, `gGroundTransportTurretDefs[3]` (stride 0x50) and the pad
+`D_mission_overlay_8010AAF4[3]` (`0, 0xC7C00058, 0x3C018010`); bss `gGroundTransportNextHitSpeechTime`.
+`struct NpcTurretDef` and `struct NpcPathDef` moved above the data. The yaw limits are 181 / -181 degrees, not 180.
+The five node strings are literals in the table; their `INCLUDE_RODATA` lines are gone (gcc emits them in reverse
+order of first use, which is the target order). check_func: OBJECT MATCH.
+
+## Struct fields
+
+The field notes below were comments on the structs before they moved above the data (base 44824f8).
+
+`struct NpcTurretDef` (`gGroundTransportTurretDefs`, stride 0x50): one kind's two turrets.
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 0x00 | `yawNodeNames[2]` | mesh node names of the parts that yaw |
+| 0x08 | `barrelNodeNames[2]` | mesh node names of the barrels (pitch, recoil) |
+| 0x10 | `aimOffset[2]` | added to the target position, times the scale |
+| 0x28 | `yawMax[2]` | degrees |
+| 0x30 | `yawMin[2]` | |
+| 0x38 | `pitchMax[2]` | |
+| 0x40 | `pitchMin[2]` | |
+| 0x48 | `recoilDistance[2]` | |
+
+`struct NpcPathDef` (`gGroundTransportShadowParams`, stride 0x1C): shadow parameters per kind, for `allocateCraftShadow`.
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 0x00 | `unk00` | shadow fadeHeight (0x14) |
+| 0x04 | `unk04` | shadow lightShift (0x10) |
+| 0x08 | `unk08` | shadow halfLength, scaled |
+| 0x0C | `unk0C` | shadow halfWidth, scaled |
+| 0x10 | `unk10` | shadow forwardOffset (0x04), scaled |
+| 0x14 | `unk14` | shadow alphaScale (0x18) |
+| 0x18 | `unk18` | |
+| 0x1A | `unk1A` | shadow type |
+
+## Aliases
+
+- `D_mission_overlay_8010AA54` is `gGroundTransportTurretDefs[1]`.
+- `D_mission_overlay_8010AAA4` is `gGroundTransportTurretDefs[2]`.
+- `gCombatTransportTwinGunParamsVal` is `gCombatTransportTwinGunParams.val`; its one use now reads the field.

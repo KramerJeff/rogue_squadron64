@@ -168,3 +168,13 @@ u16 message (npc_update), worked around with `switch ((u16)msg)`. Nothing else o
 - `updateHudHealthIndicator`: the locals `permuter` / `magic` are renamed `flashPhase` / `flashPulse`.
 - `evalPauseMenuInputMode`: the "!! NOTE !!" comment now says what the modern-asn64 fix was (commit 05c9860).
 - Final: `13 matched in C, 1 still asm, 0 not matching` / `OBJECT MATCH`.
+
+## Data and bss
+
+Defined the asset path tables (with string literals), ring/symbol colours, `advancedShieldColors[6]`, `missionObjectiveTextIds`, pad `D_mission_overlay_80109D7C`, `missionObjectiveSpeechIds[84]`, the four pause menu tables, `gPauseMedalLights`, pad `D_mission_overlay_80109FD4`. Removed 13 `INCLUDE_RODATA` lines. `struct PauseMenuEntry` moved up and `struct PauseLight` redefined as two 0x58 `PauseLightNode`s; code now uses `gPauseMedalLights.second.dir` (the old `dir` at +0x70 was inside the second light).
+
+## Aliases
+
+- `standardHealthColors` = `advancedShieldColors[1]`
+- `criticalHealthColors` = `advancedShieldColors[3]`
+- `D_mission_overlay_80109F7C` = `gPauseMedalLights.second`

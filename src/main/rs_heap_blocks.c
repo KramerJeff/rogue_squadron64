@@ -7,9 +7,6 @@
 
 #include "main/rs_heap_blocks.h"
 
-extern s32 gRsHeapBase;
-extern s32 gRsHeapMaxAlloc;
-
 struct RsHeapBlock {
     struct RsHeapBlock *next;
     struct RsHeapBlock *prev;
@@ -17,8 +14,10 @@ struct RsHeapBlock {
     s32 *owner;
 };
 
-extern struct RsHeapBlock *gRsHeapTail;
-extern s32 gRsHeapTotalFree;
+s32 gRsHeapBase;
+struct RsHeapBlock *gRsHeapTail;
+s32 gRsHeapTotalFree;
+s32 gRsHeapMaxAlloc;
 
 s32 initRsMallocHeap(struct RsHeapBlock *first, s32 bufferSize) {
     s32 size;

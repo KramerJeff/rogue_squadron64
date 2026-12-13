@@ -27,3 +27,8 @@ Tricks / notes:
 - The new-block init loop uses a separate counter `k` and a pointer `p = (u8 *)blk + 3` with `p[1] = one`; `one = 1;`
   is a named constant that moves the `li 1` before the counter setup (matching trick).
 - `wasFull` is a `u8` (found with the permuter); `s32` leaves the `sltiu` in the branch delay slot.
+
+## Data and bss
+
+Defined in C: bss `gObjectPoolOpenBlocks`, `gObjectPoolFullBlocks` (struct PoolBlock pointers). No aliases.
+`OBJECT MATCH`.

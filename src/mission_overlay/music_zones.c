@@ -1,11 +1,18 @@
 // Music zones. Each DAT item of subtype 0x10
 // (DAT_TYPE_6_MUSIC_RNG, items named MUSICRNG_*) spawns a zone NPC, musicZoneNpcHandler, which joins the
-// gNpcCategoryHeadMusicZones chain. Every frame, once the item's objective conditions hold, tickMusicZone checks the
+// gNpcCategoryHeads[0x1E] chain. Every frame, once the item's objective conditions hold, tickMusicZone checks the
 // first player's x/z against the zone box and sends a SongRequest to applyMusicZoneRequest (song_slots_cues.c) on
 // entering and on leaving. resetMusicZones (from mission_flow) clears every zone's state with message 12.
 // Structs: TcSrc / CmSrc (the DAT item), TcData / CmData (the zone context), struct SongRequest.
 #include "common.h"
-#include "main/bss_80136FD0.h"
+#include "main/npc_cues_emitters.h"
+#include "PR/ultratypes.h"
+#include "hmp.h"
+#include "common_types.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
 #include "PR/ultratypes.h"
 #include "main/npc_slots.h"
 
@@ -98,7 +105,6 @@ struct SongRequest {
     u8 pad3C[4];
 };
 
-extern u16 gNpcCategoryHeadPlayers;
 
 u8 tickMusicZone(TcData *zone, f32 dt) {
     struct findActiveNpcInSlotChain_arg1 iter;
@@ -127,7 +133,7 @@ u8 tickMusicZone(TcData *zone, f32 dt) {
     corner = &zone->x;
     boxMax[0] = zone->x + zone->src->sizeX;
     boxMax[2] = corner[2] + zone->src->sizeZ;
-    playerIdx = findActiveNpcInSlotChain(gNpcCategoryHeadPlayers, &iter) & 0xFFFF;
+    playerIdx = findActiveNpcInSlotChain(gNpcCategoryHeads[1], &iter) & 0xFFFF;
     if (playerIdx == 0xFFFF) {
         return ret;
     }
@@ -290,7 +296,6 @@ typedef struct CmTable {
     CmRef **refs;
 } CmTable;
 
-extern u16 gNpcCategoryHeadMusicZones;
 
 s32 musicZoneNpcHandler(struct NpcContext *self, u16 msgArg, void *arg) {
     CmData *zone = ((CmNpc *)self)->data;
@@ -321,7 +326,7 @@ s32 musicZoneNpcHandler(struct NpcContext *self, u16 msgArg, void *arg) {
         } else {
             zone->hasRefBox = 0;
         }
-        linkNpcIntoChain(gNpcCategoryHeadMusicZones, self);
+        linkNpcIntoChain(gNpcCategoryHeads[0x1E], self);
         return 1;
     }
     case 3: {
@@ -353,7 +358,7 @@ s32 musicZoneNpcHandler(struct NpcContext *self, u16 msgArg, void *arg) {
 
 
 void resetMusicZones(void) {
-    slotDispatcherIter(gNpcCategoryHeadMusicZones, 12, NULL);
+    slotDispatcherIter(gNpcCategoryHeads[0x1E], 12, NULL);
 }
 
 INCLUDE_ASM("asm/nonmatchings/mission_overlay/music_zones", fake_func_800ECE04);

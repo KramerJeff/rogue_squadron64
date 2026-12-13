@@ -398,3 +398,7 @@ member. No offsets moved; no function changed code (`OBJECT MATCH` after each st
 - Left alone: the raw `u8 *` node matrices in `AV_JOINT_*` and the `getNpcFrame` `u8 *p` reads in the turret
   handler (byte pointers into another object, not this object passed whole), and the whole-context `(void *)ctx`
   calls to partial-view helpers (settle/tilt/fall/spawn*), which take the object itself.
+
+## Data and bss
+
+Defined (80139990 0xFF0-0x1000): `u8 gVacuumTextureAnimsRegistered`. check_func: OBJECT MATCH.

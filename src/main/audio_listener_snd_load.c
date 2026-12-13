@@ -1,7 +1,7 @@
 // Sound data loading and the 3D audio listener. loadSndFiles loads proj_SND, pool_SND and sdir_SND, finds
 // samp_SND in ROM and pushes the base sound group (0x24); pushSndGroup pushes further groups.
 // loadSongFileById / findLoadedSongFile / freeLoadedSongFile keep up to 16 loaded SNG song files
-// (gLoadedSongFiles, names in songAssetNames). The listener (gAudioListener) follows gPrimaryViewCamera:
+// (gLoadedSongFiles, names in songAssetNames). The listener (gAudioListener) follows gSceneViewSlots[0].camera:
 // initAudioListenerFromCamera adds it, updateAudioListenerVelocity updates it each frame.
 #include "common.h"
 
@@ -133,14 +133,19 @@ struct LoadedSongFile {
     struct SNG_file_header *file; /* the loaded song (arr) file */
 };
 
-extern struct LoadedSongFile gLoadedSongFiles[];
+struct LoadedSongFile gLoadedSongFiles[16];
+u8 gAudioListener[0x90];
+Vec3f gAudioListenerPrevPos;
+Vec3f gAudioListenerVelocity;
+Vec3f gAudioListenerHeading;
+Vec3f gAudioListenerUp;
+u8 *gSndSdirData;
+u8 *gSndPoolData;
+u8 *gSndProjData;
+Vec3f gAudioListenerPos;
 
 extern OSId gMainLoopWorkerId;
 extern s32 gDataManifestSlot;
-extern u8 *gSndSdirData;
-extern u8 *gSndPoolData;
-extern u8 *gSndProjData;
-extern u8 gAudioListener[];
 
 int sprintf(char *, const char *, ...);
 
@@ -177,13 +182,9 @@ struct ListenerCameraView {
     f32 posZ;
 };
 
-extern Vec3f gAudioListenerPrevPos;
-extern Vec3f gAudioListenerPos;
-extern Vec3f gAudioListenerHeading;
-extern Vec3f gAudioListenerUp;
 
 void initAudioListenerFromCamera(void) {
-    struct ListenerCameraView *camera = (struct ListenerCameraView *)gPrimaryViewCamera;
+    struct ListenerCameraView *camera = (struct ListenerCameraView *)gSceneViewSlots[0].camera;
 
     gAudioListenerPos[0] = camera->posX;
     gAudioListenerPos[1] = camera->posY;
@@ -241,10 +242,9 @@ struct ListenerVec3Copy {
     f32 z;
 };
 
-extern Vec3f gAudioListenerVelocity;
 
 void updateAudioListenerVelocity(f32 frameTime) {
-    struct ListenerCameraView *camera = (struct ListenerCameraView *)gPrimaryViewCamera;
+    struct ListenerCameraView *camera = (struct ListenerCameraView *)gSceneViewSlots[0].camera;
     f32 len;
     f32 scale;
 
@@ -331,7 +331,7 @@ struct SNG_file_header *findLoadedSongFile(s32 songId) {
 
 
 void resetAudioListenerPosition(void) {
-    struct ListenerCameraView *camera = (struct ListenerCameraView *)gPrimaryViewCamera;
+    struct ListenerCameraView *camera = (struct ListenerCameraView *)gSceneViewSlots[0].camera;
 
     gAudioListenerPos[0] = gAudioListenerPrevPos[0] = camera->posX;
     gAudioListenerPos[1] = gAudioListenerPrevPos[1] = camera->posY;

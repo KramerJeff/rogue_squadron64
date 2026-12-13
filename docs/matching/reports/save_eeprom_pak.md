@@ -150,3 +150,14 @@ Owner decision (2026-11-30): `writePakSaveRecord` and `readPakSaveRecord` are en
 left uninitialised, as the original does (unhandled osPfsAllocateFile / osPfsFindFile codes leave it unset). Both
 match; each has a comment saying we believe this is how the original code worked. This is a deliberate, owner-approved
 exception to the no-UB rule for these two functions only.
+
+## Data and bss
+
+Defined all 15 labels of 0x801126C0-0x80112900 in address order. `gGamesaveAsset` is the full `struct gamesave_asset` (0x20); fillers `D_main_bss_801126F4` (u32) and `D_main_bss_801126F8` (u8[8]) before the 8-aligned `gEepromHeaderReadBuf`. `gControllerPakFs` is `OSPfs[4]`. Dropped the "Interim BSS externs" comment.
+
+## Aliases
+- `gGamesaveAssetSaveFileSize` = `gGamesaveAsset.save_file_size`
+- `gGamesaveAssetSaveDataSize` = `gGamesaveAsset.save_data_size`
+(accesses rewritten as fields; other files do not use them.)
+
+`check_func.py`: OBJECT MATCH.

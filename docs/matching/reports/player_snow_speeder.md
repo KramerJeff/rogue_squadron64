@@ -182,3 +182,7 @@ pseudo is back to one set.
 ## Vec3f cleanup, 2026-12-06
 
 Retyped `EffectV3` as `{ f32 v[3]; }`; `turnShotTowardLockTarget` and `playerSnowSpeederFireBlasters` use `.v`. OBJECT MATCH.
+
+## Data and bss
+
+Defined (address order): gSnowSpeederShotScale f32[3], gSnowSpeederCraftAnimList (struct CraftAnimList, zeros), gSnowSpeederCockpitBlasterOffsets f32[6], D_mission_overlay_8010966C (non-zero pad word 0x244301A4); bss gSnowSpeederState (pointer). Local CraftAnimEntry/CraftAnimList structs added (the header only forward-declares CraftAnimList). Both extern lines for gSnowSpeederState removed. No aliases. strSnowSpeederCableAttach keeps its INCLUDE_RODATA (used by functions). check_func: OBJECT MATCH.

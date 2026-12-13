@@ -248,7 +248,7 @@ that the overlay loader needs.
 | `tools/` | Build and matching tools (see [Matching a function](#matching-a-function)). |
 | `ultralib/` | Submodule: decompiled libultra. The build compiles libultra from its sources, and the game code uses its headers. |
 | `docs/` | File-format and game-system notes, plus the matching-pass procedures. |
-| `asm/`, `assets/` | **Generated** by splat. Not in git. Never edit by hand: fix the yaml or symbol files and split again. |
+| `asm/`, `assets/` | **Generated** by splat. Not in git. Never edit by hand: fix the yaml or symbol files and split again. Game data and bss are defined in the C files; `asm/data` is built only for the hand-written segments and `main/381C0`. |
 | `build/` | Build output. `build/ref/` holds the reference objects for `check_func.py`. |
 
 ---
@@ -344,6 +344,7 @@ The tools run in Linux or WSL, and each takes the C file path first:
 | `python3 tools/m2c_func.py <file.c> <func>` | First-draft C from [m2c](https://github.com/matt-kempster/m2c), using the file's own types as context |
 | `python3 tools/check_func.py <file.c> [func ...]` | Compiles the file in a temp dir (never touches `build/`) with the Makefile's compiler and flags for it. Prints `MATCH`, `asm` or `DIFF score=N` per function, a diff for each function named, any `PROBLEM:` lines, then `OBJECT MATCH` or `OBJECT DIFFERS`. `-d` diffs every mismatch; `--cc 272\|281`, `--opt O2\|O3`, `--cflags=...` and `<func> --try-compilers` are for experiments |
 | `bash tools/check_all.sh` | `check_func.py` over every C file |
+| `python3 tools/data_queue.py [--check\|--propose <object>]` | Data, rodata and bss still in splat's assembly with owner and users. `--check` fails on a bad owner range in `tools/data_owners.txt` or a C-defined symbol still assigned in the linker symbol files |
 | `python3 tools/depth_queue.py [--drafts\|--by-file]` | Near-miss drafts by score, and functions of 201-800 instructions with no draft |
 | `python3 tools/try_enable_drafts.py <file.c>\|--all` | Switches on every draft that now matches, keeping it only if the file stays `OBJECT MATCH` |
 | `python3 tools/permute_func.py <file.c> <func> --run 900 -j 2 --stop-on-zero` | [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) on one function |

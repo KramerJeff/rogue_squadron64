@@ -11,7 +11,10 @@
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/craft_npc_spawning.h"
 #include "mission_overlay/scripted_actor_effects.h"
-#include "main/bss_80139020.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/random_effect_npcs.h"
 #include "main/random_numbers.h"
 #include "main/mesh_objects.h"
 #include "main/dat_file_loading.h"
@@ -241,7 +244,14 @@ struct SndEmitter;
 struct SndFVector;
 void rs_free(void *);
 f32 sinf(f32);
-extern PhasedCurveParams gPhasedCraftPathParams[];
+PhasedCurveParams gPhasedCraftPathParams[5] = {
+    { 1.0f, 0.25f, 1.2f, 0.6f, 0.02f, 0.92f, { 0, 0 }, 10 },
+    { 0 },
+    { 0 },
+    { 1.0f, 0.25f, 1.0f, 0.25f, 0.5f, 0.92f, { 0, 0 }, 10 },
+    { 0 },
+};
+u32 D_mission_overlay_8010B15C = 0x8FC30028;
 
 s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
     struct PhasedCraft *o;

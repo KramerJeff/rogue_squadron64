@@ -13,7 +13,12 @@
 #include "main/main_heap.h"
 #include "main/service_workers.h"
 #include "main/string_utils.h"
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 #include "main/video_scheduler.h"
 #include "main/texture_loader.h"
 #include "main/lookup_tables_asset_load.h"
@@ -21,19 +26,10 @@
 #include "menu_overlay/format_text_elements.h"
 #include "menu_overlay/jfif_handling.h"
 
-/*
-BSS, for when matching it is possible
 char gAlphaAssetNameBuf[0x40];
-nonmatching gGrad1TextureId, 0x2
-nonmatching gGrad2TextureId, 0x2
-nonmatching gScreenFadeRate, 0xC
-*/
-
-// Interim BSS externs
-extern char gAlphaAssetNameBuf[0x40];
-extern u16 gGrad1TextureId;
-extern u16 gGrad2TextureId;
-extern f32 gScreenFadeRate;
+u16 gGrad1TextureId;
+u16 gGrad2TextureId;
+f32 gScreenFadeRate;
 
 u8  gTextureContextCount = 0;
 u32 gBackdropRequestNextToken = 0x00000001;

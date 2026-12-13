@@ -31,3 +31,7 @@ Rodata: the `D_mission_overlay_800A7DD0` `INCLUDE_RODATA` (the 0.5f of message 5
 gone; the 0.5f is now a literal and the garbage words are a `.word` block at the end of the file.
 
 Nothing needed outside the file.
+
+## Data and bss
+
+Defined in C: gRadarDishForwardAxis, pad D_mission_overlay_8010A95C. check_func: OBJECT MATCH.

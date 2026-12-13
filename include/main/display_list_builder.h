@@ -1,50 +1,48 @@
 #ifndef MAIN_DISPLAY_LIST_BUILDER_H
 #define MAIN_DISPLAY_LIST_BUILDER_H
 
+#include "PR/os.h"
 #include "PR/ultratypes.h"
 #include "PR/mbi.h"
 
 #include "hob.h"
 
-struct DisplayListBuffer {
-    struct DisplayListBuffer *next; /* 0x000 */
-    struct DisplayListBuffer *prev; /* 0x004 */
-    Gfx displayList[0x20];          /* 0x008 */
-}; // size 0x108
-
-struct gMaterialSlots {
-    /* 0x0 */ u16 material_type;
-    /* 0x2 */ u16 textureSlot;
-}; // size 0x4
-
-struct timeSnapshotFiller_arg0 {
-    u32 frameCounter;     /* 0x00 */
-    u32 prevFrameCounter; /* 0x04 */
-    u32 swapState;        /* 0x08 */
-    f32 swapTimeA;        /* 0x0C */
-    f32 swapTimeB;        /* 0x10 */
-    f32 swapTimeAvgA;     /* 0x14 */
-    f32 swapTimeAvgB;     /* 0x18 */
-    f32 viPeriodSec;      /* 0x1C */
-    f32 frameDeltaSec;    /* 0x20 */
-    f32 snapshotDeltaSec; /* 0x24 */
-}; // size 0x28
-
-struct DepthDrawEntry {
-    struct DepthDrawEntry *next; /* 0x00 */
-    Gfx  *dl;                                     /* 0x04 */
-    Mtx  *mtx;                                    /* 0x08 */
-    UNIDENTIFIED_TYPE *node;                      /* 0x0C scene node that produced dl */
-    u8    depthOnly;                              /* 0x10 1 when the mesh has no ordered-draw part */
-    u8    pad11[3];                               /* 0x11 I do not trust the compiler to put this padding here */
-}; // size 0x14
-
-struct RenderPassBuckets {
-    struct DepthDrawEntry *meshBuckets[0x40]; /* 0x000 depth buckets of gDepthDrawEntries */
-    struct DepthDrawEntry *textBuckets[0x20]; /* 0x100 depth buckets of text DL refs (TextDlRef) */
-}; // size 0x180
+#include "main/video_types.h"
 
 extern struct gMaterialSlots *gMaterialSlots;
+
+extern struct FrameRenderState gFrameRenderState;
+extern u8          gVideoThreadStack[0x2000]; // video thread stack
+extern s32         gVideoBufferAddresses[9];      // framebuffer partition addresses (partitionFramebufferMemory)
+extern OSMesgQueue gSpSchedMesgQueue;
+extern u8         *gTlutArenaLow;
+extern u8         *gTextureArenaNext;
+extern OSMesgQueue gAudioTaskDoneMesgQueue;
+extern OSMesgQueue gGfxTaskDoneMesgQueue;
+extern u32         gScreenWidth;
+extern u32         gScreenHeight;
+extern s16         gFramebufferBpp;
+extern u8         *gTextureArenaStart;
+extern u8         *gTextureArenaEnd;
+extern u8          gVideoFlags[];
+extern PostSwapFlags gPostSwapFlags;
+extern s32         gPrevFrameRetraceTime;
+extern s32         gFrameRetraceDelta;
+extern u16         gViewportY1;
+extern u32         gCpuFrameTime;
+extern u32         D_main_bss_8011A918;
+extern u32         gDpBufBusyTime;
+extern u32         gDpTmemBusyTime;
+extern Gfx        *gFrameDLChunkLink;
+extern u32         gDpPipeBusyTime;
+extern Gfx        *gDisplayListHead;
+
+extern s32 gDisplayFullHeight;
+
+extern void *gMaterialNames;
+extern void *gMaterialParamsTable;
+extern u8 viRetraceThreadStack[0x2000];
+extern struct RenderPassBuckets gRenderPassBuckets[4]; /* top of it is the SP task scheduler thread stack */
 
 s32  registerSiCallback(void (*)(void));
 void unregisterSiCallback(void (*)(void));

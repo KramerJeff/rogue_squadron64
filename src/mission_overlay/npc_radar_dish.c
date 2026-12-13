@@ -1,5 +1,5 @@
 // The radar dish NPC ("b_lrsp" model), placed from a level dat item (RadarDishTmpl). npcRadarDishUpdate is its
-// message handler and struct RadarDish its state. While gRadarDishAimEnabled is set it either spins or turns its
+// message handler and struct RadarDish its state. While gTurretFireEnabled[3] is set it either spins or turns its
 // top (yaw) and dish (pitch) nodes toward its target (npcRadarDishComputeAimMotion); when destroyed it explodes
 // into debris. initRadarDishObject is the object init callback.
 #include "common.h"
@@ -10,7 +10,11 @@
 #include "main/192E0.h"
 #include "main/matrix_frame_math.h"
 #include "main/streamed_voices_3d_audio.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/random_effect_npcs.h"
 #include "hob.h"
 #include "npc_common.h"
 #include "main/npc_slots.h"
@@ -31,6 +35,9 @@
 typedef struct {
     f32 v[3];
 } RadarVec3;
+
+RadarVec3 gRadarDishForwardAxis = { 0.0f, 0.0f, -1.0f };
+u32 D_mission_overlay_8010A95C = 0x8FC30088;
 
 /* A vector in a 16-byte stack slot. */
 typedef union {
@@ -77,8 +84,6 @@ struct RadarDish {
     s16 outOfRange;                         /* 0xB2 */
     struct GlowNode dat;                     /* 0xB4 */
 };
-
-extern RadarVec3 gRadarDishForwardAxis;
 
 void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
     Mat4x3 frameMtx;
@@ -165,7 +170,6 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
 
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-extern u8 gRadarDishAimEnabled;
 struct UnkMinimalNpcOwner;
 void initRadarDishObject(struct UnkMinimalNpcOwner *);
 
@@ -293,7 +297,7 @@ s32 npcRadarDishUpdate(struct NpcContext *self, u16 msg, void *data) {
         case 0: /* gives the target's case tree */
             break;
         case 1:
-            if (gRadarDishAimEnabled == 1) {
+            if (gTurretFireEnabled[3] == 1) {
                 if (npc->tmpl->spinOnly != 0) {
                     npc->yaw = floatModulo(npc->yaw + npc->turnSpeed * (dt * 30.0f), 360.0f);
                 } else {

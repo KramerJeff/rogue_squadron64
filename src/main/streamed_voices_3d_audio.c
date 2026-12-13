@@ -22,7 +22,52 @@ struct StreamInfo {
 };
 
 extern u8 synthInfoVoiceNum;
-extern struct StreamInfo streamInfo[];
+struct RunList {
+    struct RunList *next;
+    f32 vol;
+    struct SndEmitter *em;
+};
+
+struct StartList {
+    struct StartList *next;
+    f32 vol;
+    f32 xPan;
+    f32 yPan;
+    f32 zPan;
+    f32 pitch;
+    struct SndEmitter *em;
+};
+
+struct StartGroup {
+    s32 id;
+    struct StartList *list;
+    struct RunList *running;
+};
+
+struct StreamInfo streamInfo[32];
+struct SndEmitter tmp_em;
+u32 D_main_bss_80152D64;
+u32 D_main_bss_80152D68;
+u32 D_main_bss_80152D6C;
+struct StartGroup startGroup[32];
+u8 startGroupNum;
+u8 D_main_bss_80152EF1;
+u16 D_main_bss_80152EF2;
+u32 D_main_bss_80152EF4;
+u32 D_main_bss_80152EF8;
+u32 D_main_bss_80152EFC;
+struct StartList startListNum[32];
+u8 startListNumnum;
+u8 D_main_bss_80153281;
+u16 D_main_bss_80153282;
+u32 D_main_bss_80153284;
+u32 D_main_bss_80153288;
+u32 D_main_bss_8015328C;
+struct RunList runList[32];
+u8 runListNum;
+struct SndEmitter *s3dEmitterRoot;
+struct SndListener *s3dListenerRoot;
+s32 gS3dEmitterCount;
 
 void streamInit(void) {
     s32 i;
@@ -88,13 +133,6 @@ void musyxSetVoicePitchBend(s32, u16);
 void setVoiceModulationParams(s32, s32, s32, s32, s32);
 void musyxTriggerVoiceAttack(s32);
 
-/* One view per symbol: the target reaches these streamInfo fields through separate symbols. */
-extern struct { u8 (*v)(u16 *, u32, u16 *, u32, s32); u8 pad[0x14]; } streamInfoUpdateFunction[];
-extern struct { u16 *v; u8 pad[0x14]; } streamInfoBuffer[];
-extern struct { u32 v; u8 pad[0x14]; } streamInfoSize[];
-extern struct { u32 v; u8 pad[0x14]; } streamInfoLast[];
-extern struct { s32 v; u8 pad[0x14]; } streamInfoUser[];
-
 s32 sndStreamAlloc(u8 prio, u16 *buffer, u32 size, u32 frq, u8 vol, u8 pan, u8 span, u8 fxVol, u8 (*updateFunction)(u16 *, u32, u16 *, u32, s32), s32 user) {
     struct SampleInfo sample;
     s32 voice;
@@ -103,12 +141,12 @@ s32 sndStreamAlloc(u8 prio, u16 *buffer, u32 size, u32 frq, u8 vol, u8 pan, u8 s
         hwDisableIrq();
         voice = voiceBlock(prio);
         if (voice != -1) {
-            streamInfoBuffer[voice].v = buffer;
-            streamInfoSize[voice].v = size;
-            streamInfoUpdateFunction[voice].v = updateFunction;
+            streamInfo[voice].buffer = buffer;
+            streamInfo[voice].size = size;
+            streamInfo[voice].updateFunction = updateFunction;
             streamInfo[voice].state = 1;
-            streamInfoLast[voice].v = 0;
-            streamInfoUser[voice].v = user;
+            streamInfo[voice].last = 0;
+            streamInfo[voice].user = user;
             sample.info = frq | 0x400000;
             sample.addr = buffer;
             sample.offset = 0;
@@ -166,8 +204,6 @@ struct SndListener {
     f32 soundSpeed;
     f32 vol;
 };
-
-extern struct SndListener *s3dListenerRoot;
 
 void CalcEmitter(struct SndEmitter *em, f32 *vol, f32 *doppler, f32 *xPan, f32 *yPan, f32 *zPanArg) {
     f32 *zPan = zPanArg;
@@ -298,8 +334,6 @@ u8 sndCheckEmitter(struct SndEmitter *em) {
 }
 
 
-extern struct SndEmitter *s3dEmitterRoot;
-extern struct SndEmitter tmp_em;
 void CalcEmitter(struct SndEmitter *, f32 *, f32 *, f32 *, f32 *, f32 *);
 void SetFXParameters(struct SndEmitter *, f32, f32, f32, f32, f32);
 
@@ -574,33 +608,6 @@ s32 sndRemoveListener(struct SndListener *li) {
     return 0;
 }
 
-struct RunList {
-    struct RunList *next;
-    f32 vol;
-    struct SndEmitter *em;
-};
-
-struct StartList {
-    struct StartList *next;
-    f32 vol;
-    f32 xPan;
-    f32 yPan;
-    f32 zPan;
-    f32 pitch;
-    struct SndEmitter *em;
-};
-
-struct StartGroup {
-    s32 id;
-    struct StartList *list;
-    struct RunList *running;
-};
-
-extern struct StartGroup startGroup[];
-extern u8 startGroupNum;
-extern struct RunList runList[];
-extern u8 runListNum;
-
 void AddRunningEmitter(struct SndEmitter *em, f32 vol) {
     s32 i;
     struct RunList *cur;
@@ -633,9 +640,6 @@ void AddRunningEmitter(struct SndEmitter *em, f32 vol) {
     runList[runListNum].em = em;
     runList[runListNum++].vol = vol;
 }
-
-extern struct StartList startListNum[];
-extern u8 startListNumnum;
 
 u8 AddStartingEmitter(struct SndEmitter *em, f32 vol, f32 xPan, f32 yPan, f32 zPan, f32 pitch) {
     s32 i;
@@ -722,7 +726,6 @@ void StartContinousEmitters(void) {
     }
 }
 
-extern s32 gS3dEmitterCount;
 extern f32 D_main_8003DEE0;
 
 void s3dHandle(void) {

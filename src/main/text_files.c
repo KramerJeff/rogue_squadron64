@@ -6,7 +6,12 @@
 
 #include "game_settings.h"
 
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 
 #include "main/main_heap.h"
 #include "main/asset_dma_manifest.h"

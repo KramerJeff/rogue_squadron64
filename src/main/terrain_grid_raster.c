@@ -5,6 +5,55 @@
 // sorted by distance (struct GridNode) and gives each one a LOD (buildGridCellMeshForFace).
 // updateTerrainViewDistance sets the draw distance from the camera height.
 #include "common.h"
+#include "PR/ultratypes.h"
+#include "common_types.h"
+#include "hmp.h"
+
+struct GridNode;
+struct hmp_related_linked_list;
+
+struct LevelLight {
+    struct LevelLight *next; /* 0x00 */
+    struct LevelLight *prev; /* 0x04 */
+    u8 active;               /* 0x08 */
+    u8 pad09[0xF];
+    Vec3f direction;         /* 0x18: the HMP light location, normalized */
+    Vec3f color;             /* 0x24: the light colour, normalized */
+    u8 pad30[0x28];
+}; // size 0x58
+
+Vec3f gTerrainViewFrustum[5];
+u16 gMaxVisibleTerrainCells;
+f32 gTerrainViewDistanceScale;
+f32 gTerrainViewDistUpper;
+f32 gTerrainViewDistLower;
+f32 gTerrainViewDistUpperY;
+f32 gTerrainViewDistLowerY;
+u32 D_main_bss_80130C64;
+u8 D_main_bss_80130C68[8];
+s16 gTerrainSpanMinX[0x50];
+s16 gTerrainSpanMaxX[0x50];
+s8  gTerrainViewMaxHeights[0x40][0x40];
+s8  gTerrainViewMinHeights[0x40][0x40];
+s32 gTerrainViewMinCellX;
+s32 gTerrainViewCellCountX;
+s32 gTerrainViewMinCellZ;
+s32 gTerrainViewCellCountZ;
+struct GridNode *gTerrainViewCellNodes[0x40][0x40];
+struct hmp_context gLevelTerrain;
+struct rgba gLevelClearColor;
+void *gTerrainGridNodePool;
+struct LevelLight gLevelLights[4];
+char gLevelDirPath[0x28];
+f32 gWaterWaveAmplitudeWorld;
+f32 D_main_bss_80136FAC;
+Vec3f gWorldLightColor;
+f32 gFogStartFraction;
+u16 gDoublyLinkedNodePool12FreeHead;
+struct hmp_header *hmpFile;
+u16 D_main_bss_80136FC8;
+struct hmp_related_linked_list *gDoublyLinkedNodePool12;
+
 #include "main/main_heap.h"
 #include "main/display_list_builder.h"
 
@@ -18,9 +67,11 @@
 #include "main/grid_layer.h"
 #include "main/dat_file_loading.h"
 #include "game_settings.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80130BD0.h"
-#include "main/bss_80136FD0.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "main/player_struct_init.h"
+#include "main/grid_cell_cache.h"
 #include "main/scene_slots.h"
 #include "main/grid_cell_mesh.h"
 #include "main/grid_cell_cache.h"
@@ -28,17 +79,13 @@
 #include "main/sky.h"
 #include "main/string_utils.h"
 
-extern f32 gTerrainViewDistanceScale;
-extern f32 gTerrainViewDistUpper;
-extern f32 gTerrainViewDistLower;
-extern s16 gTerrainSpanMinX[0x50];
-extern s16 gTerrainSpanMaxX[0x50];
-extern s8  gTerrainViewMaxHeights[0x40][0x40];
-extern s8  gTerrainViewMinHeights[0x40][0x40];
-extern u16 gDoublyLinkedNodePool12FreeHead;
-extern struct hmp_header *hmpFile;
-extern u16 D_main_bss_80136FC8;
-extern struct hmp_related_linked_list *gDoublyLinkedNodePool12;
+u32 D_main_8009DE90 = 0;
+f32 gTerrainLodDistSq[6] = { 256.0f, 49.0f, 30.25f, 16.0f, 6.25f, 0.0f };
+f32 gTerrainViewDistance = 14.5f;
+f32 gTerrainFrustumEdgeLength = 16.0f;
+f32 gTerrainNearListDistSq = 0.0f;
+u32 D_main_8009DEB8[2] = { 0x00000000, 0x00001021 };
+
 
 void allocAndInitDoublyLinkedNodePool12(s32 count) {
     u16 endMarker;
@@ -208,11 +255,6 @@ void scanConvertTriangleToSpanTable(Vec3f v0, Vec3f v1, Vec3f v2, f32 heightScal
         }
     }
 }
-extern s32 gTerrainViewMinCellX;
-extern s32 gTerrainViewCellCountX;
-extern s32 gTerrainViewMinCellZ;
-extern s32 gTerrainViewCellCountZ;
-extern f32 gLevelTerrainHeightScale;
 
 void binPolygonIntoTerrainGrid(Vec3f *poly) {
     Vec3f pts[5];
@@ -226,7 +268,7 @@ void binPolygonIntoTerrainGrid(Vec3f *poly) {
     maxX = poly[0][0];
     maxZ = poly[0][2];
     p = poly[1];
-    scale = 512.0f / gLevelTerrainHeightScale;
+    scale = 512.0f / gLevelTerrain.heightScale;
     minX = maxX;
     minZ = maxZ;
     do {
@@ -302,12 +344,7 @@ struct GridNode {
     struct GridMesh *mesh; /* 0x14 */
 }; // size 0x18
 
-extern struct GridNode *gTerrainViewCellNodes[][0x40];
-extern f32 gTerrainLodDistSq[];
-extern f32 gTerrainNearListDistSq;
 
-extern void *gTerrainGridNodePool;
-extern u16 gMaxVisibleTerrainCells;
 
 struct GridNode *streamTerrainGridCellsByDistance(Vec3f *frustum, Vec3f origin) {
     u16 *tileIndices;
@@ -658,11 +695,8 @@ struct Mat4x3Box {
 f32 sinf(f32);
 f32 cosf(f32);
 void recycleGridCellToFreeList(void);
-extern Vec3f gTerrainViewFrustum[5];
 extern s32 gGridLitColorBufCount;
 extern s32 gGridLitColorBufsLeft;
-extern f32 gTerrainViewDistance;
-extern f32 gTerrainFrustumEdgeLength;
 
 s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDegrees) {
     struct Mat4x3Box camMtx;
@@ -675,7 +709,7 @@ s32 buildVisibleTerrainGridAroundCamera(Vec3f origin, s32 nearListOut, f32 fovDe
     void *farthest;
     s32 colorBuf;
 
-    camera = (u8 *) gPrimaryViewCamera;
+    camera = (u8 *) gSceneViewSlots[0].camera;
     recycleGridCellToFreeList();
     camMtxPtr = (struct Mat4x3Box *) (camera + 0x28);
     colorBuf = (s32) gGridLitColorBufs[gFrameCounter & 1];
@@ -797,19 +831,7 @@ struct LightingView {
     struct light_object lights[1];  /* 0x0C */
 };
 
-struct LevelLight {
-    struct LevelLight *next; /* 0x00 */
-    struct LevelLight *prev; /* 0x04 */
-    u8 active;               /* 0x08 */
-    u8 pad09[0xF];
-    Vec3f direction;         /* 0x18: the HMP light location, normalized */
-    Vec3f color;             /* 0x24: the light colour, normalized */
-    u8 pad30[0x28];
-}; // size 0x58
 
-extern struct LevelLight gLevelLights[4];
-extern struct LevelLight *gPrimaryViewLights;
-extern Vec3f gWorldLightColor;
 
 #define LIGHTS (((struct LightingView *) hmpFile->light_data)->lights)
 
@@ -999,7 +1021,7 @@ s32 load_level_hmp(const s32 skipLightList, char *levelDir) {
             n++;
         }
         if (n > 0) {
-            gPrimaryViewLights = gLevelLights;
+            gSceneViewSlots[0].cam.lights = gLevelLights;
         }
     }
     return 1;
@@ -1057,7 +1079,6 @@ s32 requestViFlagsClear(s32);
 extern s32 D_8010CA1C;
 extern u8 gDebugFreeCameraActive;
 extern u8 gCinematicActive;
-extern f32 gFogStartFraction;
 extern s32 gSceneViSetFlags;
 extern s32 gSceneViClearFlags;
 
@@ -1110,7 +1131,7 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
             terrain->unk10 = &terrain->unk4C;
             terrain->unk14 = 0;
             setMat34Identity(terrain->mtx);
-            applyScaleToMat3x4(terrain->mtx, 1.0f, gLevelTerrainHeightScale * 0.0625f, 1.0f);
+            applyScaleToMat3x4(terrain->mtx, 1.0f, gLevelTerrain.heightScale * 0.0625f, 1.0f);
             terrain->frameCount = 0;
             terrain->childNpc = spawnNpcOfType(skyNpcHandler, NULL, 4, 100);
             break;
@@ -1130,14 +1151,14 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
             setFogEnabled(1);
             checkView = 0;
             if (gCinematicActive != 1) {
-                if (++terrain->frameCount >= 5 && !(gGameSettingsFlags1 & 1) && !(D_8010CA1C & 1)) {
+                if (++terrain->frameCount >= 5 && !(gGameSettings.unlockAndSettingsFlags[1] & 1) && !(D_8010CA1C & 1)) {
                     checkView = gDebugFreeCameraActive == 0;
                 }
             }
             if (checkView == 1) {
-                viewDir[0] = *(f32 *) ((u8 *) gPrimaryViewCamera + 0x30);
-                viewDir[1] = *(f32 *) ((u8 *) gPrimaryViewCamera + 0x3C);
-                viewDir[2] = *(f32 *) ((u8 *) gPrimaryViewCamera + 0x48);
+                viewDir[0] = *(f32 *) ((u8 *) gSceneViewSlots[0].camera + 0x30);
+                viewDir[1] = *(f32 *) ((u8 *) gSceneViewSlots[0].camera + 0x3C);
+                viewDir[2] = *(f32 *) ((u8 *) gSceneViewSlots[0].camera + 0x48);
                 normalize_vector(viewDir);
                 if (vec3Dot(viewDir, terrain->prevViewDir) >= 0.9999f) {
                     gSceneViSetFlags |= 0x11;
@@ -1160,9 +1181,9 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
             terrain->prevViewDir[2] = gSceneViewSlots[0].camera->mtx.m[2][2];
             normalize_vector(terrain->prevViewDir);
             if (farthest != NULL) {
-                *(void **) ((u8 *) terrain + 0x6C) = farthest; // needed to match: a non-struct store keeps it ahead of the gLevelTerrainHeightScale load
+                *(void **) ((u8 *) terrain + 0x6C) = farthest; // needed to match: a non-struct store keeps it ahead of the gLevelTerrain.heightScale load
                 mtx = terrain->mtx;
-                buildScaleMat34(mtx, 1.0f, gLevelTerrainHeightScale * 0.0625f, 1.0f);
+                buildScaleMat34(mtx, 1.0f, gLevelTerrain.heightScale * 0.0625f, 1.0f);
                 translateMat34(mtx, origin[0], origin[1], origin[2]);
                 head = *drawArg->sceneListHead;
                 terrain->next = head;
@@ -1182,7 +1203,6 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
     return 1;
 }
 
-extern struct hmp_tile *gLevelTerrainTiles;
 void rs_free(void *);
 
 void computeGridTileEdgeAdjacencyMasks(void) {
@@ -1245,7 +1265,7 @@ void computeGridTileEdgeAdjacencyMasks(void) {
             masks[*cellTile & 0x1FFF] = mask;
         }
     }
-    for (i = 0, tile = gLevelTerrainTiles; i < hmpFile->tile_count; i++, tile++) {
+    for (i = 0, tile = gLevelTerrain.tiles; i < hmpFile->tile_count; i++, tile++) {
         flags = tile->flags;
         mask = masks[i];
         if (flags & 0x18) {
@@ -1333,14 +1353,6 @@ void copyLevelClearColor(u8 *);
 u16 load_full_header_image(char *);
 int sprintf(char *, const char *, ...);
 extern u8 gCinematicActive;
-extern u16 gMaxVisibleTerrainCells;
-extern char gLevelDirPath[];
-extern f32 D_main_bss_80136FAC;
-extern f32 gFogStartFraction;
-extern f32 gTerrainViewDistUpperY;
-extern f32 gTerrainViewDistLowerY;
-extern f32 gTerrainViewDistance;
-extern void *gTerrainGridNodePool;
 extern s32 gSceneViSetFlags;
 extern s32 gSceneViClearFlags;
 
@@ -1390,17 +1402,12 @@ void loadLevelAssets(s32 maxCells) {
     gSceneViSetFlags = 0;
 }
 
-extern f32 gTerrainViewDistance;
-extern f32 gTerrainNearListDistSq;
-extern f32 gTerrainViewDistUpperY;
-extern f32 gTerrainViewDistLowerY;
-extern f32 gFogStartFraction;
 
 void updateTerrainViewDistance(u8 *camera) {
     f32 fogDist;
     f32 cameraY;
 
-    cameraY = *(f32 *) ((u8 *) gPrimaryViewCamera + 0x50);
+    cameraY = *(f32 *) ((u8 *) gSceneViewSlots[0].camera + 0x50);
     if ((gTerrainViewDistUpperY < cameraY) || (gTerrainViewDistUpperY <= gTerrainViewDistLowerY)) {
         gTerrainViewDistance = gTerrainViewDistUpper;
     } else if (cameraY < gTerrainViewDistLowerY) {
@@ -1421,7 +1428,6 @@ void updateTerrainViewDistance(u8 *camera) {
     *(f32 *) (camera + 0x28) = 2.0f * ((gTerrainViewDistance - (gTerrainViewDistance * 0.25f)) + 1.0f);
 }
 
-extern void *gTerrainGridNodePool;
 void rs_free(void *);
 void freeTerrainTextureCache(void);
 void freeGridCellBuffers(void);

@@ -5,6 +5,15 @@
 // camera). Also: the dat item name hash lookup (getDatItemByName), the range test used by every NPC handler
 // (isNpcWithinActiveReferenceRange) and npcStaticPropUpdate, the NPC handler for generic placed props.
 #include "common.h"
+#include "PR/ultratypes.h"
+#include "common_types.h"
+
+struct DatType0Item;
+struct LevelDat;
+extern struct DatType0Item **gConditionalSpawnItems;
+extern s32 gConditionalSpawnCount;
+extern struct LevelDat gLevelDat;
+extern Vec3f gCameraItemReferencePos;
 
 #include "main/dat_file_loading.h"
 #include "main/craft_npc_spawning.h"
@@ -15,7 +24,9 @@
 #include "hmp.h"
 #include "main/main_heap.h"
 #include "main/math_vec_trig.h"
-#include "main/bss_80136FD0.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/grid_cell_cache.h"
 #include "main/mesh_objects.h"
 #include "main/lookup_tables_asset_load.h"
 #include "main/dat_npc_setup.h"
@@ -23,7 +34,12 @@
 #include "main/npc_slots.h"
 #include "main/debris_npcs.h"
 #include "npc_common.h"
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+
+struct DatType0Item **gConditionalSpawnItems;
+s32 gConditionalSpawnCount;
+struct LevelDat gLevelDat;
+Vec3f gCameraItemReferencePos;
 
 /* Type 0 dat item (spawn and placement records): the fields this file touches. */
 struct DatType0Item {
@@ -121,8 +137,6 @@ extern Vec3f gWorldLightColor;
 extern u8 gMenuOverlayActive;
 extern u8 gCutsceneIsExtro;
 extern s32 gMissionDifficulty;
-extern s32 gConditionalSpawnCount;
-extern struct DatType0Item **gConditionalSpawnItems;
 
 int sprintf(char *, const char *, ...);
 void parseDatEventTriggers(u8 **, s32);                         /* mission_overlay/dat_event_triggers */

@@ -172,3 +172,31 @@ Every music object is now declared once with its real type and every part of it 
 The zone stack loop assigns where it should compare (`sh` then `beqz` at `0x800EDE28`): every one of the 8
 entries takes the new level song, not only those holding the old one. The C keeps it with an
 `// original game bug, kept to match` comment; listed in `docs/code_audit/ISSUES.md` section 4.
+
+## Data and bss in C (2026-12-12)
+
+The file defines its data and bss; `check_func.py` ends in `OBJECT MATCH`.
+
+- `.data` (0x160): `musicSongTable` (50 `UnkSongTableEntry`, volume and loadOrder split from the third halfword),
+  `levelMusicSongIds` (24 bytes), `musicCueSongIds` (8 `u16`), then the non-zero pad words `D_mission_overlay_8010B314`.
+- `.bss` (0x390): every `gMusic*` object in address order. The structs and the extern lines for these symbols moved
+  to the top of the file (`UnkSongTableEntry`, `UnkSoundDescriptorEntry`, `SongParams` are defined before the data).
+- The song descriptors are 0x24 bytes but sit 0x30 apart, so each is followed by a filler global
+  `D_mission_overlay_<addr+0x28>` (`u8[8]`); modern-asn64 puts that 8-byte filler on 8, which covers the 4 bytes at
+  +0x24. Other fillers keep later offsets: `8010C314` + `C318`, `8010C428`, `8010C458[8]`. These are new names for
+  unused bytes (no references). modern-asn64 aligns objects over 4 bytes on 8, 3 or 4 bytes on 4 and 2 bytes on 2,
+  so fillers that only aligned the next object are gone (2026-12-12): `8010C311[3]`, `8010C425[3]`, `8010C2FE[2]`,
+  the `u32` at +0x24 after each song descriptor, `8010C31C` and `8010C42C`.
+- `gMusicLevelCondSong` is `gMusicLevelParams.condSongIndex` (+0x22; `SongParams` is 0x28 bytes); its one use now
+  reads the field.
+- No `INCLUDE_RODATA` lines (no strings).
+
+## Aliases
+
+- `gMusicLevelCondSong` = `gMusicLevelParams.condSongIndex`
+- `D_mission_overlay_8010C0E4`, `D_mission_overlay_8010C0E8` = inside `gMusicCurrentSong`
+- `D_mission_overlay_8010C114` = inside `gMusicRequestedSong`
+- `D_mission_overlay_8010C14C`, `D_mission_overlay_8010C14D` = `gMusicPendingSong.stopOld` / `.muteOld`
+- `D_mission_overlay_8010C17A` = `gMusicZoneSong.songIndex`
+- `D_mission_overlay_8010C1A4` = inside `gMusicLevelSong`
+- `D_mission_overlay_8010C250`, `D_mission_overlay_8010C252` = `gMusicZoneParams.afterSongIndex` / `.condSongIndex`

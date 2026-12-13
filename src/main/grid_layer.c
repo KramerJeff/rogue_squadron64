@@ -5,14 +5,8 @@
 // applyWaterTileHeights and getWaterCellColors give terrain cells under water those heights and colours.
 // initTerrainTextureAnims / updateTerrainTextureAnims run the frame animations of the level's terrain textures.
 #include "common.h"
-
-#include "main/grid_layer.h"
-#include "main/grid_cell_mesh.h"
-#include "main/main_heap.h"
-#include "main/192E0.h"
-#include "main/dat_file_loading.h"
-#include "main/bss_80136FD0.h"
-#include "main/bss_80130BD0.h"
+#include "PR/ultratypes.h"
+#include "hmp.h"
 
 /* view of an hmp_tile: the 25 height samples at 0x05 */
 typedef struct {
@@ -47,6 +41,10 @@ typedef struct SelCell {
     u8 *heights;
 } SelCell;
 
+typedef struct {
+    u8 rgba[4];
+} GridColor;
+
 /* the four template grid cells at gWaterCells (same layout as GridCell in main/grid_cell_mesh.c) */
 typedef struct {
     u8 pad0[0xA];
@@ -65,9 +63,8 @@ typedef struct {
     u8 lod;
     u8 pad31[0x44 - 0x31];
     u8 *heights;
-    u8 pad48[0x57 - 0x48];
-    u8 color0Alpha; /* byte 3 of the first vertex colour */
-    u8 pad58[0xB8 - 0x58];
+    u8 pad48[0x54 - 0x48];
+    GridColor colors[25];
 } GridVariantSrc;
 
 /* "player_StartPosition" item of the level .dat */
@@ -78,15 +75,6 @@ typedef struct {
     f32 waveSpeedX;    /* 0x68 */
     f32 waveSpeedZ;    /* 0x6C */
 } GridStartPosItem;
-
-typedef struct {
-    u8 rgba[4];
-} GridColor;
-
-/* a water cell's vertex colours, with the stride of one grid cell */
-typedef struct {
-    GridColor colors[46];
-} GridColorSet;
 
 /* a grid cell as getWaterCellColors sees it */
 typedef struct LblCell {
@@ -109,30 +97,41 @@ typedef struct {
     f32 speed;      /* frames per second, 2 by default, at most 8 */
 } TerrainTexAnim;
 
-extern TerrainTexAnim gTerrainTexAnims[];
-extern u8 gTerrainTexAnimOrder[];
-extern s32 gTerrainTexAnimCount;
-extern u8 *gWaterBlendBufs[];
-extern u8 gWaterBufferIndex;
-extern s32 gWaterBlendCount;
-extern GridVariantSrc gWaterCells[];
-extern GridColorSet gWaterCellColors[];
-extern GridTileSet gWaterTiles[];
-extern s32 gWaterLevel;
-extern s32 gWaterBlendCountMax;
+f32 gWaterWaveSinX[8];
+TerrainTexAnim gTerrainTexAnims[16];
+u8 gTerrainTexAnimOrder[0x10];
+s32 gTerrainTexAnimCount;
+u8 *gWaterBlendBufs[2];
+u8 gWaterEnabled;
+u8 gWaterBufferIndex;
+f32 gWaterWavePhaseX;
+f32 gWaterWavePhaseZ;
+f32 gWaterWaveSpeedX;
+f32 gWaterWaveSpeedZ;
+f32 gWaterWaveAmplitude;
+s32 gWaterBlendCount;
+GridVariantSrc gWaterCells[4];
+struct hmp_context gWaterTerrain;
+u8 D_main_bss_801374A8[8];
+u16 gWaterTileIndices[16];
+GridTileSet gWaterTiles[2];
+s32 gWaterLevel;
+
+#include "main/grid_layer.h"
+#include "main/grid_cell_mesh.h"
+#include "main/main_heap.h"
+#include "main/192E0.h"
+#include "main/dat_file_loading.h"
+#include "common_types.h"
+#include "main/player_struct_init.h"
+#include "main/grid_cell_cache.h"
+#include "PR/os.h"
+#include "main/terrain_grid_raster.h"
+
+s32 gWaterBlendCountMax = 0;
+u32 D_main_8009DEC4[3] = { 0x00000000, 0x03C0E821, 0x8FBE0020 };
 
 extern f32 gWaterWaveAmplitudeWorld;
-extern u8 gWaterEnabled;
-extern f32 gWaterWavePhaseX;
-extern f32 gWaterWavePhaseZ;
-extern f32 gWaterWaveSpeedX;
-extern f32 gWaterWaveSpeedZ;
-extern f32 gWaterWaveAmplitude;
-extern u16 gWaterTileIndices[16];
-extern f32 gWaterWaveSinX[8];
-/* heights of tile 0 and tile 2 of gWaterTiles[0]; splat names them as their own symbols */
-extern u8 gWaterTile0Heights[];
-extern u8 gWaterTile2[];
 
 s32 isCraftAvailableByIdx(s32);
 f32 sinf(f32);
@@ -256,8 +255,8 @@ void updateWaterWaves(f32 dt) {
     }
 
     /* top pair of tiles (0 and 1) of the buffer being built */
-    row0 = (gWaterBufferIndex * 0x78) + gWaterTile0Heights;
-    top1 = (gWaterBufferIndex * 0x78) + (gWaterTile0Heights + 0x19);
+    row0 = (gWaterBufferIndex * 0x78) + gWaterTiles[0].tiles[0].heights;
+    top1 = (gWaterBufferIndex * 0x78) + (gWaterTiles[0].tiles[0].heights + 0x19);
     row1 = top1 + 5;
     h1 = top1 + 8;
     h0 = row0 + 4;
@@ -278,9 +277,9 @@ void updateWaterWaves(f32 dt) {
     phase -= 0.7853982f;
 
     /* bottom pair of tiles (2 and 3) */
-    bot0 = (gWaterBufferIndex * 0x78) + gWaterTile2;
+    bot0 = (gWaterBufferIndex * 0x78) + gWaterTiles[0].tiles[2].pad0;
     row0 = bot0 + 5;
-    bot1 = (gWaterBufferIndex * 0x78) + (gWaterTile2 + 0x1E);
+    bot1 = (gWaterBufferIndex * 0x78) + (gWaterTiles[0].tiles[2].pad0 + 0x1E);
     row1 = bot1 + 5;
     h1 = bot1 + 8;
     h0 = bot0 + 9;
@@ -304,7 +303,7 @@ void updateWaterWaves(f32 dt) {
         computeGridCellHalfNormals((struct GridCell *)&gWaterCells[j], &gWaterTerrain);
         computeGridCellQuarterNormals((struct GridCell *)&gWaterCells[j], &gWaterTerrain);
         lightGridCellVertices((struct GridCell *)&gWaterCells[j]);
-        gWaterCells[j].color0Alpha = 1;
+        gWaterCells[j].colors[0].rgba[3] = 1;
     }
 }
 
@@ -350,7 +349,7 @@ void applyWaterTileHeights(SelCell *cell, void *face UNUSED, s32 level UNUSED, s
 }
 
 u8 *getWaterCellColors(LblCell *cell) {
-    GridColor *waterColors = gWaterCellColors[((cell->z & 1) * 2) + (cell->x & 1)].colors;
+    GridColor *waterColors = gWaterCells[((cell->z & 1) * 2) + (cell->x & 1)].colors;
     s8 *heights;
     s32 i;
 

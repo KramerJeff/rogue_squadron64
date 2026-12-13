@@ -14,7 +14,12 @@
 #include "player.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/npc_actor_helpers.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "main/random_numbers.h"
 #include "main/npc_cues_emitters.h"
 #include "main/mesh_objects.h"
@@ -29,7 +34,9 @@
 #include "main/debris_npcs.h"
 #include "mission_overlay/scripted_actor_effects.h"
 #include "main/random_effect_npcs.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/object_context_pool.h"
 #include "main/dat_file_loading.h"
@@ -40,6 +47,7 @@
 #include "mission_overlay/hud_targeting.h"
 #include "common_variables.h"
 #include "main/object_collision.h"
+#include "main/effect_objects.h"
 
 #include "npc_common.h"
 
@@ -172,15 +180,36 @@ void setCameraFollowDistances(s32, f32, f32, void *, f32, f32);
 s32 tickAtStCannonFireEffect(struct AtStOwner *owner, s32 barrel);
 struct SndEmitter;
 struct SndFVector;
-extern f32 gAtStShotScale[];
-extern f32 gAtStWalkStepTimes[];
-extern u8 gAtStWalkStepSounds[];
-extern f32 gAtStStartStepTimes[];
-extern u8 gAtStStartStepSounds[];
-extern f32 gAtStStopStepTimes[];
-extern u8 gAtStStopStepSounds[];
 
 typedef struct Struct3f AtStVec3;
+
+f32 gAtStLodDistances[3] = { 8.0f, 22.0f, 22.0f };
+AtStVec3 gAtStForwardAxis = { 0.0f, 0.0f, 1.0f };
+f32 gAtStShotScale[3] = { 0.5f, 0.5f, 0.9f };
+f32 gAtStWalkStepTimes[5] = { 0.0176f, 0.16f, 0.545f, 0.625f, 2.0f };
+u8 gAtStWalkStepSounds[4] = { 0, 1, 0, 1 };
+f32 gAtStStartStepTimes[2] = { 0.016f, 2.0f };
+u8 gAtStStartStepSounds[4] = { 1, 0, 0, 0 };
+f32 gAtStStopStepTimes[4] = { 0.021f, 0.07f, 0.25f, 2.0f };
+u8 gAtStStopStepSounds[4] = { 0, 1, 0, 0 };
+u32 gAtStCameraDefs[90] = {
+    0x00030001, 0x00000000, 0x3F800000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00020003, 0x00000000, 0x41000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x41200000, 0xC1700000, 0xC1F00000, 0xC1200000, 0x00000000, 0x00000000,
+    0x00010003, 0x00040000, 0x40900000, 0x00000000, 0xC0000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xC1B00000, 0xC1B00000,
+    0x00000000, 0xC1000000, 0x41300000, 0x00010003, 0x00060000, 0x40600000,
+    0x00000000, 0xC0000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0xC1E00000, 0xC1E00000, 0x00000000, 0xC1400000, 0x41700000,
+    0x00010003, 0x00020000, 0x3FE00000, 0x00000000, 0xC0000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xC1F00000, 0xC2340000,
+    0x00000000, 0xC1A00000, 0x41A00000, 0x00000002, 0x00400000, 0x40800000,
+    0x40000000, 0x40000000, 0x40A00000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+};
+u32 D_mission_overlay_8010A844[3] = { 0x3C018010, 0xC422974C, 0x46020001 };
 /* Same 12 bytes as AtStVec3, with the f32[3] view the vector helpers take. */
 typedef union {
     f32 v[3];
@@ -249,7 +278,6 @@ struct AtStPlayer {
 };
 
 extern u8 D_main_bss_80138058[];
-extern u16 gNpcCategoryHeadCollidables;
 
 void playAtStFootstepSounds(struct AtStActor *ctx, f32 dt, u8 silent) {
     f32 *stepTimes;
@@ -315,7 +343,6 @@ s32 tickAtStCannonFireEffect(struct AtStOwner *owner, s32 barrel) {
     return 0;
 }
 
-extern AtStVec3 gAtStForwardAxis;
 
 static inline f32 fabsfAsm(f32 x) {
     f32 r;
@@ -620,7 +647,6 @@ struct AtStSetMsg {
     u8 kind;                     /* 0x18 */
 };
 
-extern f32 gAtStLodDistances[];
 void rs_free(void *);
 void zmemcpy(void *, void *, u32);
 void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
@@ -897,7 +923,7 @@ s32 npcAtStUpdate(struct NpcContext *self, u16 msg, void *arg) {
                 pos[0] = ctx->frame.m[0][0] - ctx->frame.m[1][0] * ctx->scale * 0.3f;
                 pos[1] = ctx->frame.m[0][1] - ctx->scale * 2.6f;
                 pos[2] = ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->scale * 0.3f;
-                m = ((struct AtStModel *)gPrimaryViewCamera)->mtx; /* same variable as the part matrices below (keeps it in s3) */
+                m = ((struct AtStModel *)gSceneViewSlots[0].camera)->mtx; /* same variable as the part matrices below (keeps it in s3) */
                 cam[0] = m[3][0];
                 cam[1] = m[3][1];
                 cam[2] = m[3][2];
@@ -1206,7 +1232,7 @@ u8 advancePlayerAtStLocomotion(struct AtStPlayer *pl, f32 dt UNUSED) {
         dir[1] = -dir[1];
         dir[2] = -dir[2];
     }
-    idx = findActiveNpcInSlotChain(gNpcCategoryHeadCollidables, &iter);
+    idx = findActiveNpcInSlotChain(gNpcCategoryHeads[0xE], &iter);
     while (idx != 0xFFFF) {
         if (idx != pl->npcSlot) {
             obj = getNpcContextByIndex(idx)->mesh;
@@ -1219,7 +1245,6 @@ u8 advancePlayerAtStLocomotion(struct AtStPlayer *pl, f32 dt UNUSED) {
     return 0;
 }
 
-extern u8 gPolledPad2Errno;
 void orthonormalizeFrameAndSnapToZero(Mat4x3);
 
 void updatePlayerAtStBehavior(struct AtStPlayer *pl, f32 dt) {
@@ -1271,7 +1296,7 @@ void updatePlayerAtStBehavior(struct AtStPlayer *pl, f32 dt) {
             rotateVec3ByQuat(quat, pl->up, pl->up);
             orthonormalizeFrameAndSnapToZero((f32 (*)[3])pl);
         }
-        if (gPolledPad2Errno != 1) {
+        if (gPolledControllerPads[1].errno != 1) {
             pl->headYawTarget = 0.0f;
             pl->headPitchTarget = 0.0f;
         } else {
@@ -1446,8 +1471,6 @@ struct AtStUpdateArgs {
     f32 *unk08;
 };
 
-extern u8 gXWingCameraDefs[];
-extern u8 gAtStCameraDefs[];
 void *rs_malloc(u32, u16);
 void playerAtStInit(s32, s16);
 void resetTargetingHudStates(void);

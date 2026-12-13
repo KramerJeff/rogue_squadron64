@@ -11,16 +11,27 @@
 #include "main/npc_slots.h"
 #include "main/asset_dma_manifest.h"
 #include "main/asset_subchunk_loading.h"
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 #include "textures.h"
 #include "main/math_vec_trig.h"
 #include "main/random_numbers.h"
 #include "main/texture_loader.h"
-#include "main/bss_80136FD0.h"
+#include "PR/ultratypes.h"
+#include "main/grid_layer.h"
+#include "main/dat_file_loading.h"
 #include "main/192E0.h"
 #include "main/mesh_objects.h"
 #include "main/scene_slots.h"
 #include "main/string_utils.h"
+
+f32 D_main_8009EBD0[4] = { 1000.0f, 2.0f, 3.0f, 200.0f };
+f32 *D_main_8009EBE0[9] = { D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0 };
+u32 D_main_8009EC04[3] = { 0x8FC500D0, 0x0C00A49C, 0x00000000 };
 
 struct OverlayFaceMesh {
     u8 pad00[0x8];
@@ -37,10 +48,11 @@ struct OverlayMeshModel {
     s16 (*normals)[4];            /* 0x28 */
 };
 
-extern u16 gEnvMapNormalCacheIds[16];
-extern u16 gEnvMapViewDirCacheIds[16];
-extern struct Struct3f gEnvMapNormalCache[16];
-extern struct Struct3f gEnvMapViewDirCache[16];
+u16 gEnvMapNormalCacheIds[16];
+u16 gEnvMapViewDirCacheIds[16];
+struct Struct3f gEnvMapNormalCache[16];
+struct Struct3f gEnvMapViewDirCache[16];
+u16 gEnvMapTextureId;
 
 
 void computeEnvMapUvs(struct OverlayMeshModel *model, f32 *mtx, f32 *eye) {
@@ -132,7 +144,6 @@ extern u8 gMenuOverlayActive;
 void setupCraftEnvMapAndEngineNodes(s32, struct AnimTexState *, u16);
 void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *, f32 *, f32);
 
-extern u16 gEnvMapTextureId;
 
 void setupCraftEnvMapAndEngineNodes(s32 model, struct AnimTexState *self, u16 unused UNUSED) {
     char buf[16];
@@ -321,8 +332,7 @@ void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *self, f32 *eye, f32 
     }
 }
 
-extern char D_main_8009EBD0[];
-extern u16 D_main_bss_80139594;
+
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -344,8 +354,8 @@ s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *pa
             return 1;
         }
         setupCraftEnvMapAndEngineNodes((s32)model, (struct AnimTexState *)state, *state);
-        *(char **)(model + 4) = D_main_8009EBD0;
-        linkNpcIntoChain(D_main_bss_80139594, self);
+        *(char **)(model + 4) = (char *)D_main_8009EBD0;
+        linkNpcIntoChain(gNpcCategoryHeads[0x1A], self);
         return 1;
     case 2:
         for (i = 0; i < 2; i++) {
@@ -358,9 +368,9 @@ s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *pa
             vel = getNpcFrame(*state);
             len = sqrtfAsm(*(f32 *)(vel + 0x24) * *(f32 *)(vel + 0x24) + *(f32 *)(vel + 0x28) * *(f32 *)(vel + 0x28) +
                            *(f32 *)(vel + 0x2C) * *(f32 *)(vel + 0x2C));
-            eye[0] = *(f32 *)((u8 *)gPrimaryViewCamera + 0x4C);
-            eye[1] = *(f32 *)((u8 *)gPrimaryViewCamera + 0x50);
-            eye[2] = *(f32 *)((u8 *)gPrimaryViewCamera + 0x54);
+            eye[0] = *(f32 *)((u8 *)gSceneViewSlots[0].camera + 0x4C);
+            eye[1] = *(f32 *)((u8 *)gSceneViewSlots[0].camera + 0x50);
+            eye[2] = *(f32 *)((u8 *)gSceneViewSlots[0].camera + 0x54);
             updateCraftEnvMapAndEngineFlicker((struct AnimTexState *)state, eye, len);
         }
         return 1;
@@ -368,7 +378,6 @@ s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *pa
     return 1;
 }
 
-extern u16 gEnvMapTextureId;
 
 u16 load_full_header_image(char *name) {
     struct material_entry mat;

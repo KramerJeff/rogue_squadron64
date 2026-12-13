@@ -4,6 +4,7 @@
 // flaps posed from stick X) and playerNabooStarfighterUpdateWeapons (single/linked blasters from "a_b", secondary
 // weapon, lock-on). The 0x24-byte state is NabooState, then the two flap nodes and materials at words 5-8.
 #include "common.h"
+#include "game_settings.h"
 #include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
@@ -15,7 +16,11 @@
 #include "main/main_heap.h"
 #include "main/npc_slots.h"
 #include "main/craft_npc_spawning.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/hud_targeting.h"
 #include "main/math_vec_trig.h"
@@ -23,15 +28,34 @@
 #include "main/mesh_objects.h"
 #include "main/npc_cues_emitters.h"
 #include "main/streamed_voices_3d_audio.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "mission_overlay/player_awing.h"
 #include "mission_overlay/craft_animation_slots.h"
 #include "mission_overlay/player_xwing.h"
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_naboo_starfighter", strNabooStarfighterGlwa);
+typedef struct {
+    f32 x, y, z;
+} NabooVec;
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/player_naboo_starfighter", strNabooStarfighterTrl);
+f32 gNabooStarfighterShotScale[3] = { 2.0f, 2.0f, 4.0f };
 
+struct CraftAnimEntry gNabooStarfighterCraftAnimEntries[4] = {
+    { "trl", 0, 2, { 0, 0 }, 0.5f, 0.75f },
+    { "trl", 1, 2, { 0, 0 }, 0.5f, 0.75f },
+    { "glwa", 0, 0x11, { 0, 0 }, 4.0f, 0.8f },
+    { "glwa", 1, 0x11, { 0, 0 }, 4.0f, 0.8f },
+};
+
+struct CraftAnimList gNabooStarfighterCraftAnimList = { 4, { 0, 0, 0 }, gNabooStarfighterCraftAnimEntries };
+
+NabooVec gNabooStarfighterCockpitBlasterOffsets[2] = {
+    { -0.35f, -0.07f, -1.0f },
+    { 0.35f, -0.07f, -1.0f },
+};
+
+u32 D_mission_overlay_80109ACC = 0xC420CC70;
 extern union ControllerSettings gControllerBindings[4];
 extern f32 gButtonHoldTime[4][0x10];
 s32 countTrailingZeros16(u16);
@@ -46,7 +70,7 @@ void playerNabooStarfighterInit(void *argv, s32 playerIndex, s32 flags) {
     p->craftType = 8;
     initPlayerCraftMovementMode(p);
     hp = 150.0f;
-    if (gGameSettingsCheatCodeFlags & 0x40) {
+    if (gGameSettings.cheatCodeFlags[0] & 0x40) {
         hp = 40.0f;
     }
     p->currentHealth = hp;
@@ -177,11 +201,6 @@ void playerNabooStarfighterUpdateFlight(s32 *state, f32 dt) {
     buildNabooSubmodelMatrix((struct meshdef0 *)state[7], (struct meshdef0 *)state[5], gStickNormalized[p->playerIndex][0] * 45.0f);
     buildNabooSubmodelMatrix((struct meshdef0 *)state[8], (struct meshdef0 *)state[6], gStickNormalized[p->playerIndex][0] * -45.0f);
 }
-
-typedef struct {
-    f32 x, y, z;
-} NabooVec;
-
 typedef struct {
     s32 playerIndex;     /* 0x00 */
     u8 secondaryGun;     /* 0x04: side of the next secondary shot, flipped after each */
@@ -190,8 +209,6 @@ typedef struct {
     NabooVec lockPos;    /* 0x08 */
 } NabooState;
 
-extern NabooVec gNabooStarfighterCockpitBlasterOffsets[];
-extern f32 gNabooStarfighterShotScale[3];
 
 
 void playerNabooStarfighterFireBlaster(NabooState *state, s32 side, NabooVec *muzzlePos) {
@@ -277,7 +294,6 @@ void playerNabooStarfighterUpdateWeapons(NabooState *state, f32 dt) {
 }
 
 
-extern u8 gNabooStarfighterCraftAnimList[];
 
 
 
@@ -311,7 +327,7 @@ s32 playerNabooStarfighterUpdate(struct NpcContext *self, u16 msg, u32 *msgData)
         loadPlayerStartPosition(p, NULL);
         playerNabooStarfighterInit(state, (s32)*spawnArgs, hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot(p, 0, gNabooStarfighterCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, &gNabooStarfighterCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.15f, 0.25f, 8);

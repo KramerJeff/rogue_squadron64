@@ -4,6 +4,7 @@
 // playerTieInterceptorUpdateWeapons (single, linked and quad blaster modes over four guns "a_b"/"c_d", secondary
 // weapon, lock-on). The 0x18-byte state is seen as TieState (flight) and TieFire (weapons).
 #include "common.h"
+#include "game_settings.h"
 #include "mission_overlay/cockpit_model.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/resource_tracking.h"
@@ -17,10 +18,15 @@
 #include "main/main_heap.h"
 #include "main/npc_slots.h"
 #include "main/mesh_objects.h"
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "mission_overlay/player_xwing.h"
 #include "mission_overlay/player_awing.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/hud_targeting.h"
@@ -31,6 +37,18 @@
 #include "main/192E0.h"
 #include "main/npc_cues_emitters.h"
 #include "main/streamed_voices_3d_audio.h"
+
+f32 gTieInterceptorShotScale[3] = { 2.0f, 2.0f, 4.0f };
+struct CraftAnimList gTieInterceptorCraftAnimList = { 0, { 0, 0, 0 }, NULL };
+
+f32 gTieInterceptorCockpitBlasterOffsets[12] = {
+    0.4f, -0.3f, 0.0f,
+    -0.4f, 0.3f, 0.0f,
+    0.4f, 0.3f, 0.0f,
+    -0.4f, -0.3f, 0.0f,
+};
+
+u32 D_mission_overlay_801099F4[3] = { 0x46020002, 0xC7C20090, 0x3C01801A };
 
 
 s32 countTrailingZeros16(u16);
@@ -45,7 +63,7 @@ void playerTieInterceptorInit(void *argv, s32 playerIndex, s32 flags) {
     p->craftType = 6;
     initPlayerCraftMovementMode(p);
     hp = 50.0f;
-    if (gGameSettingsCheatCodeFlags & 0x40) {
+    if (gGameSettings.cheatCodeFlags[0] & 0x40) {
         hp = 40.0f;
     }
     p->currentHealth = hp;
@@ -173,8 +191,6 @@ typedef struct {
     f32 x, y, z;
 } TieVec3;
 
-extern f32 gTieInterceptorCockpitBlasterOffsets[];
-extern f32 gTieInterceptorShotScale[];
 
 void playerTieInterceptorFireBlaster(TieFire *, u32);
 
@@ -273,7 +289,6 @@ void playerTieInterceptorUpdateWeapons(TieFire *state, f32 dt) {
     tickCraftAnimationSlot(0, dt);
 }
 
-extern u8 gTieInterceptorCraftAnimList[];
 void playerTieInterceptorUpdateFlight(TieState *, f32);
 
 
@@ -309,7 +324,7 @@ s32 playerTieInterceptorUpdate(struct NpcContext *self, u16 msg, f32 *msgData) {
         loadPlayerStartPosition(p, NULL);
         playerTieInterceptorInit(state, (s32)spawnArgs[0], hasSlot);
         p->secondaryWeaponHud = refreshPlayerSecondaryWeaponHud(0);
-        allocateCraftAnimationStateForSlot(p, 0, gTieInterceptorCraftAnimList);
+        allocateCraftAnimationStateForSlot(p, 0, &gTieInterceptorCraftAnimList);
         linkNpcIntoChain(gNpcCategoryHeads[1], self);
         linkNpcIntoChain(gNpcCategoryHeads[14], self);
         p->craftShadow = allocateCraftShadow(0.125f, 0.125f, 7);

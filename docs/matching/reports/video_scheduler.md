@@ -248,3 +248,37 @@ rs_memset in each arm -> 287 `shift = 0` moved into the else arm (the target's b
    all seven floats itself) and add the garbage padding word after the last literal at the very end of the file:
    `__asm__(".section .rodata\n.word 0x22257322\n.section .text\n");`. Verified in a scratch copy: with those two
    edits the whole file differs only in the six relocations above (no `.rodata` PROBLEM, score 6, 1480 insns).
+
+## Data and bss
+
+Defined in `.data` (`383C0.data.s`): `gGfxUcodeText`, `gGfxUcodeData` (`(s32)gspF3DEXTextStart` / `DataStart`, declared locally as `u8[]`),
+`gspTask` (OSTask, nested initialiser; the header `bss_801128E0.h` already declares it extern), `gRetraceWaitActive`, the ten `viModeIndex*` tables.
+`viModeIndexHpn2` is `u8[16]`: it holds the 3 index bytes and the 13 non-zero bytes after them that splat leaves in the same object.
+Each other table is `u8[4]` with a zero fourth byte. No aliases. No INCLUDE_RODATA removed.
+
+## Data and bss (2026-12-12, Task 8)
+
+Range 0x16390-0x16610 of the old `asm/data/main/801128E0.bss.o`, now linked from this file. gcc orders the `.comm`
+symbols by first declaration, and `include/main/video_scheduler.h` declared this range out of address order while
+holding the typedefs `gCurrentViMode` (`ViModeCopy`) and `gFbArbiter` (`FbArbiter`) need. Those types are now in the
+types-only header `include/main/video_types.h`. `OBJECT MATCH`. `gSpSchedMesgBuf` is declared `OSMesg [8]`, as
+display_list_builder defines it.
+
+- Definitions, in order, above the declaring includes: `gSpTaskDoneMsg`, `gGfxTaskRspStartTime`, `gAudioTaskMsg`
+  (the three messages are `RsSpMsg`, which moves to the types header), filler `D_main_bss_80128C88[8]`,
+  `gCurrentViMode`, `gRdpResetTaskMsg`, filler `D_main_bss_80128CE8[8]`, `gRetraceWaitMesgQueue`,
+  `gRetraceWaitMesgBuf`, `gFbArbiterLockMesgQueue`, `gFbArbiterLockMesgBuf`, `gViCurrentField`,
+  `gGfxTaskDpStartTime`, `gGfxTaskDpTime`, `gCurGfxTask`, `gQueuedGfxTask`, `gPendingAudioTask`, `gGfxTaskRunning`,
+  filler `D_main_bss_80128D48[8]`, `gViModes[4]`, `gPendingViSetFlags`, `gPendingViClearFlags`, `gFbArbiter`,
+  `gLastRetraceTime`, `gDpDoneTime`, `gRspGfxTime`.
+- Fillers: the three 8-byte gaps before `gCurrentViMode`, `gRetraceWaitMesgQueue` and `gViModes` have no label
+  and no alignment explains them.
+- Code changes: `&gSpTaskDoneMsg.type`, `&gAudioTaskMsg.type` / `gAudioTaskMsg.task = (OSTask *)task`,
+  `&gRdpResetTaskMsg.type` / `gRdpResetTaskMsg.task = &gspTask`. All functions still match.
+
+## Aliases
+
+- `gAudioTaskMsgTask` = `gAudioTaskMsg.task`; `gRdpResetTaskMsgTask` = `gRdpResetTaskMsg.task`
+- `D_main_bss_80128CC0`, `..CC2`, `..CD4`, `..CD6` = `gCurrentViMode` +0x30, +0x32, +0x44, +0x46
+- `D_main_bss_80128E40` = `gViModes[3]`
+- `D_main_bss_80128E9C` .. `D_main_bss_80128ECC` (14 labels) = `gFbArbiter` fields (+0x4 .. +0x34)

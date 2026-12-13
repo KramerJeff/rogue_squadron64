@@ -6,7 +6,19 @@
 
 #include "hob.h"
 
-#include "main/bss_80139020.h"
+struct MeshInstance {
+    struct object_entry *object_entry; /* 0x00 */
+    UNIDENTIFIED_TYPE *lodDistances;   /* 0x04 */
+    u16 flags;                         /* 0x08 */
+    u8  currentLod;                    /* 0x0A */
+    u8  id;                            /* 0x0B */
+    struct meshdef0_inner meshdef0[1]; /* 0x0C */
+    struct meshdef1 meshdef1[1];       /* 0x58 */
+}; // size = 0xB4
+
+#include "main/scene_slots.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 
 struct hobObjectListItem {
     u16 nextIndex;                     /* 0x00 */

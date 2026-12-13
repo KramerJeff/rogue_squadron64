@@ -43,56 +43,33 @@ struct UnkAnimHeader {
 void *rs_malloc(u32, u16);
 void rs_free(void *);
 
-struct UnkAnimSlot {
+struct UnkModelAnimSlot {
+    s32 nodeMatrices;
+    s32 nodeCount;
     struct UnkAnimHeader *header;
     struct UnkAnimSlotEntry *channels;
     u8 active;
     u8 ownsBuffer;
-    u8 padA[0xA];
+    u8 pad12[2];
 };
 
-extern struct UnkAnimSlot gModelAnimSlotHeaders[];
+struct UnkModelAnimSlot gActiveModelAnimSlots[32];
 
 static inline s16 isAnimSlotActiveInline(u32 slot) {
     s32 result = 0;
 
     if (slot != 0 && slot <= 32) {
-        result = gModelAnimSlotHeaders[slot - 1].active == 1;
+        result = gActiveModelAnimSlots[slot - 1].active == 1;
     }
     return result;
 }
 
-/* Views of gModelAnimSlotHeaders[] (stride 0x14) as the asm addresses them by field symbol. */
-struct UnkAnimSlotViewA99C {
-    struct UnkAnimSlotEntry *entries;
-    u8 pad04[0x10];
-};
-
-struct UnkAnimSlotViewA9A0 {
-    u8 active;
-    u8 pad01[0x13];
-};
-
-struct UnkAnimSlotViewA9A1 {
-    u8 ownsBuffer;
-    u8 pad01[0x13];
-};
-
-struct UnkAnimSlotViewA994 {
-    u32 count;
-    u8 pad04[0x10];
-};
-
-extern struct UnkAnimSlotViewA994 gModelAnimSlotNodeCounts[];
-extern struct UnkAnimSlotViewA99C gModelAnimSlotChannels[];
-extern struct UnkAnimSlotViewA9A0 gModelAnimSlotActiveFlags[];
-extern struct UnkAnimSlotViewA9A1 gModelAnimSlotOwnsBuffer[];
 
 static inline s16 isAnimSlotActive(u32 slot) {
     s32 result = 0;
 
     if (slot != 0 && slot <= 32) {
-        result = gModelAnimSlotActiveFlags[slot - 1].active == 1;
+        result = gActiveModelAnimSlots[slot - 1].active == 1;
     }
     return result;
 }
@@ -112,7 +89,7 @@ void findModelAnimKeyframeByPhase(u32 slot, u32 channel, f32 phase) {
     s16 *times;
 
     frame = phase * 4096.0f;
-    track = &gModelAnimSlotHeaders[slot - 1].header->tracks[channel];
+    track = &gActiveModelAnimSlots[slot - 1].header->tracks[channel];
     for (node = 0; node < track->nodeCount; node++) {
         if (track->keys[node].count != 0) {
             key = &track->keys[node];
@@ -133,35 +110,25 @@ void findModelAnimKeyframeByPhase(u32 slot, u32 channel, f32 phase) {
             mid = lo - (frame < times[lo - 1]);
         found:
             mid--;
-            gModelAnimSlotChannels[slot - 1].entries[channel].keyStates[node].keyIndex = mid;
+            gActiveModelAnimSlots[slot - 1].channels[channel].keyStates[node].keyIndex = mid;
             if (mid == key->count - 1) {
                 goto zero;
             }
-            gModelAnimSlotChannels[slot - 1].entries[channel].keyStates[node].frac =
+            gActiveModelAnimSlots[slot - 1].channels[channel].keyStates[node].frac =
                 (f32)(frame - key->times[mid]) / (f32)(key->times[mid + 1] - key->times[mid]);
         } else {
             // The do-while (0) (found by the permuter, 2026-12-01) changes only register allocation: without it
             // gcc 2.7.2 swaps t2/t3/t4. The goto above jumps into it; no plain-C form found yet.
             do {
-                gModelAnimSlotChannels[slot - 1].entries[channel].keyStates[node].keyIndex = 0;
+                gActiveModelAnimSlots[slot - 1].channels[channel].keyStates[node].keyIndex = 0;
             zero:
-                gModelAnimSlotChannels[slot - 1].entries[channel].keyStates[node].frac = 0.0f;
+                gActiveModelAnimSlots[slot - 1].channels[channel].keyStates[node].frac = 0.0f;
             } while (0);
         }
     }
-    gModelAnimSlotChannels[slot - 1].entries[channel].phase = phase;
+    gActiveModelAnimSlots[slot - 1].channels[channel].phase = phase;
 }
 
-struct UnkModelAnimSlot {
-    s32 nodeMatrices;
-    s32 nodeCount;
-    s32 header;
-    u8 pad0C[4];
-    u8 active;
-    u8 pad11[3];
-};
-
-extern struct UnkModelAnimSlot gActiveModelAnimSlots[];
 
 s32 resetModelAnimSlotTable(void) {
     u16 i;
@@ -180,25 +147,25 @@ u32 allocateModelAnimSlot(u8 **nodeMatrices, struct UnkAnimHeader *hdr, u32 node
     u32 i;
 
     for (i = 0; i < 32; i++) {
-        if (gModelAnimSlotActiveFlags[i].active == 0) {
+        if (gActiveModelAnimSlots[i].active == 0) {
             slot = i + 1;
             break;
         }
     }
     if (slot != 0) {
         gActiveModelAnimSlots[slot - 1].nodeMatrices = (s32)nodeMatrices;
-        gModelAnimSlotNodeCounts[slot - 1].count = nodeCount;
-        gModelAnimSlotHeaders[slot - 1].header = hdr;
-        gModelAnimSlotChannels[slot - 1].entries = rs_malloc(hdr->count * sizeof(struct UnkAnimSlotEntry), 0);
-        gModelAnimSlotActiveFlags[slot - 1].active = 1;
-        gModelAnimSlotOwnsBuffer[slot - 1].ownsBuffer = 0;
-        for (i = 0; i < gModelAnimSlotHeaders[slot - 1].header->count; i++) {
-            gModelAnimSlotChannels[slot - 1].entries[i].phase = 0.0f;
-            gModelAnimSlotChannels[slot - 1].entries[i].duration = 1.0f;
-            gModelAnimSlotChannels[slot - 1].entries[i].flags = 0;
-            gModelAnimSlotChannels[slot - 1].entries[i].keyStates = rs_malloc(nodeCount * sizeof(struct UnkAnimKeyState), 0);
-            gModelAnimSlotChannels[slot - 1].entries[i].keyStates->keyIndex = 0;
-            gModelAnimSlotChannels[slot - 1].entries[i].keyStates->frac = 0.0f;
+        gActiveModelAnimSlots[slot - 1].nodeCount = nodeCount;
+        gActiveModelAnimSlots[slot - 1].header = hdr;
+        gActiveModelAnimSlots[slot - 1].channels = rs_malloc(hdr->count * sizeof(struct UnkAnimSlotEntry), 0);
+        gActiveModelAnimSlots[slot - 1].active = 1;
+        gActiveModelAnimSlots[slot - 1].ownsBuffer = 0;
+        for (i = 0; i < gActiveModelAnimSlots[slot - 1].header->count; i++) {
+            gActiveModelAnimSlots[slot - 1].channels[i].phase = 0.0f;
+            gActiveModelAnimSlots[slot - 1].channels[i].duration = 1.0f;
+            gActiveModelAnimSlots[slot - 1].channels[i].flags = 0;
+            gActiveModelAnimSlots[slot - 1].channels[i].keyStates = rs_malloc(nodeCount * sizeof(struct UnkAnimKeyState), 0);
+            gActiveModelAnimSlots[slot - 1].channels[i].keyStates->keyIndex = 0;
+            gActiveModelAnimSlots[slot - 1].channels[i].keyStates->frac = 0.0f;
         }
     }
     return slot;
@@ -212,7 +179,7 @@ struct UnkAnimHandleNode {
     u8 mtx[4];
 };
 
-extern u8 **gModelAnimFlattenCursor;
+u8 **gModelAnimFlattenCursor;
 
 void appendAnimHandleAndDescendantsToBuffer(struct UnkAnimHandleNode *node) {
     *gModelAnimFlattenCursor++ = node->mtx;
@@ -240,7 +207,7 @@ u32 flattenAnimTreeAndAllocateSlot(struct UnkAnimHandleNode *node, struct UnkAni
     }
     slot = allocateModelAnimSlot(nodeMatrices, hdr, nodeCount);
     if (slot != 0) {
-        gModelAnimSlotOwnsBuffer[slot - 1].ownsBuffer = 1;
+        gActiveModelAnimSlots[slot - 1].ownsBuffer = 1;
     }
     return slot;
 }
@@ -307,24 +274,24 @@ void releaseModelAnimSlot(u32 slot) {
     u32 i;
     u32 slotIdx = slot - 1;
 
-    for (i = 0; i < gModelAnimSlotHeaders[slotIdx].header->count; i++) {
-        rs_free(gModelAnimSlotChannels[slotIdx].entries[i].keyStates);
+    for (i = 0; i < gActiveModelAnimSlots[slotIdx].header->count; i++) {
+        rs_free(gActiveModelAnimSlots[slotIdx].channels[i].keyStates);
     }
-    rs_free(gModelAnimSlotChannels[slotIdx].entries);
-    if (gModelAnimSlotOwnsBuffer[slotIdx].ownsBuffer != 0) {
+    rs_free(gActiveModelAnimSlots[slotIdx].channels);
+    if (gActiveModelAnimSlots[slotIdx].ownsBuffer != 0) {
         rs_free((void *)gActiveModelAnimSlots[slotIdx].nodeMatrices);
     }
     gActiveModelAnimSlots[slotIdx].nodeMatrices = 0;
-    gModelAnimSlotNodeCounts[slotIdx].count = 0;
-    gModelAnimSlotHeaders[slotIdx].header = NULL;
-    gModelAnimSlotActiveFlags[slotIdx].active = 0;
+    gActiveModelAnimSlots[slotIdx].nodeCount = 0;
+    gActiveModelAnimSlots[slotIdx].header = NULL;
+    gActiveModelAnimSlots[slotIdx].active = 0;
 }
 
 u32 markModelAnimChannelEntryActive(u32 slot, u32 channel) {
     u32 ret = 0;
 
     if (isAnimSlotActive(slot)) {
-        gModelAnimSlotChannels[slot - 1].entries[channel].flags |= 1;
+        gActiveModelAnimSlots[slot - 1].channels[channel].flags |= 1;
         ret = (slot << 16) + channel;
     }
     return ret;
@@ -335,7 +302,7 @@ void clearModelAnimChannelEntry(u32 handle) {
     u32 channel = handle & 0xFFFF;
 
     if (isAnimSlotActive(slot)) {
-        gModelAnimSlotChannels[slot - 1].entries[channel].flags = 0;
+        gActiveModelAnimSlots[slot - 1].channels[channel].flags = 0;
     }
 }
 
@@ -346,10 +313,10 @@ void seekModelAnimChannelToTime(u32 handle, f32 t) {
     if (isAnimSlotActive(slot)) {
         if (t < 0.0f) {
             t = 0.0f;
-        } else if (gModelAnimSlotChannels[slot - 1].entries[channel].duration < t) {
-            t = gModelAnimSlotChannels[slot - 1].entries[channel].duration;
+        } else if (gActiveModelAnimSlots[slot - 1].channels[channel].duration < t) {
+            t = gActiveModelAnimSlots[slot - 1].channels[channel].duration;
         }
-        findModelAnimKeyframeByPhase(slot, channel, t / gModelAnimSlotChannels[slot - 1].entries[channel].duration);
+        findModelAnimKeyframeByPhase(slot, channel, t / gActiveModelAnimSlots[slot - 1].channels[channel].duration);
     }
 }
 
@@ -358,15 +325,15 @@ void seekAllModelAnimChannelsInSlotToTime(u32 slot, f32 t) {
     f32 clamped;
 
     if (isAnimSlotActive(slot)) {
-        for (i = 0; i < gModelAnimSlotHeaders[slot - 1].header->count; i++) {
+        for (i = 0; i < gActiveModelAnimSlots[slot - 1].header->count; i++) {
             if (t < 0.0f) {
                 clamped = 0.0f;
-            } else if (gModelAnimSlotChannels[slot - 1].entries[i].duration < t) {
-                clamped = gModelAnimSlotChannels[slot - 1].entries[i].duration;
+            } else if (gActiveModelAnimSlots[slot - 1].channels[i].duration < t) {
+                clamped = gActiveModelAnimSlots[slot - 1].channels[i].duration;
             } else {
                 clamped = t;
             }
-            findModelAnimKeyframeByPhase(slot, i, clamped / gModelAnimSlotChannels[slot - 1].entries[i].duration);
+            findModelAnimKeyframeByPhase(slot, i, clamped / gActiveModelAnimSlots[slot - 1].channels[i].duration);
         }
     }
 }
@@ -376,7 +343,7 @@ void setModelAnimChannelEntryDuration(u32 handle, f32 duration) {
     u32 channel = handle & 0xFFFF;
 
     if (isAnimSlotActive(slot)) {
-        gModelAnimSlotChannels[slot - 1].entries[channel].duration = duration;
+        gActiveModelAnimSlots[slot - 1].channels[channel].duration = duration;
     }
 }
 
@@ -386,7 +353,7 @@ f32 getModelAnimChannelEntryDuration(u32 handle) {
     f32 ret;
 
     if (isAnimSlotActive(slot)) {
-        ret = gModelAnimSlotChannels[slot - 1].entries[channel].duration;
+        ret = gActiveModelAnimSlots[slot - 1].channels[channel].duration;
     } else {
         ret = 1.0f;
     }
@@ -396,8 +363,8 @@ void setModelAnimSlotCycleDuration(u32 slot, f32 duration) {
     u32 i;
 
     if (isAnimSlotActiveInline(slot)) {
-        for (i = 0; i < gModelAnimSlotHeaders[slot - 1].header->count; i++) {
-            gModelAnimSlotHeaders[slot - 1].channels[i].duration = duration;
+        for (i = 0; i < gActiveModelAnimSlots[slot - 1].header->count; i++) {
+            gActiveModelAnimSlots[slot - 1].channels[i].duration = duration;
         }
     }
 }
@@ -407,10 +374,10 @@ s32 sampleModelAnimKeyframeVec3(u32 handle, f32 *out) {
     u32 channel = handle & 0xFFFF;
 
     if (isAnimSlotActive(slot)) {
-        if (gModelAnimSlotHeaders[slot - 1].header->tracks[channel].flags & 1) {
-            out[0] = gModelAnimSlotHeaders[slot - 1].header->tracks[channel].vec[0] * gModelAnimSlotChannels[slot - 1].entries[channel].phase * (1.0f / 256.0f);
-            out[1] = gModelAnimSlotHeaders[slot - 1].header->tracks[channel].vec[1] * gModelAnimSlotChannels[slot - 1].entries[channel].phase * (1.0f / 256.0f);
-            out[2] = gModelAnimSlotHeaders[slot - 1].header->tracks[channel].vec[2] * gModelAnimSlotChannels[slot - 1].entries[channel].phase * (1.0f / 256.0f);
+        if (gActiveModelAnimSlots[slot - 1].header->tracks[channel].flags & 1) {
+            out[0] = gActiveModelAnimSlots[slot - 1].header->tracks[channel].vec[0] * gActiveModelAnimSlots[slot - 1].channels[channel].phase * (1.0f / 256.0f);
+            out[1] = gActiveModelAnimSlots[slot - 1].header->tracks[channel].vec[1] * gActiveModelAnimSlots[slot - 1].channels[channel].phase * (1.0f / 256.0f);
+            out[2] = gActiveModelAnimSlots[slot - 1].header->tracks[channel].vec[2] * gActiveModelAnimSlots[slot - 1].channels[channel].phase * (1.0f / 256.0f);
             return 1;
         }
         return 0;
@@ -451,14 +418,14 @@ void applyModelAnimSlotToNodes(u32 slot) {
     if (!isAnimSlotActive(slot)) {
         return;
     }
-    for (channel = 0; channel < gModelAnimSlotHeaders[slot - 1].header->count; channel++) {
-        if (gModelAnimSlotChannels[slot - 1].entries[channel].flags != 1) {
+    for (channel = 0; channel < gActiveModelAnimSlots[slot - 1].header->count; channel++) {
+        if (gActiveModelAnimSlots[slot - 1].channels[channel].flags != 1) {
             continue;
         }
-        for (node = 0; node < gModelAnimSlotHeaders[slot - 1].header->tracks[channel].nodeCount; node++) {
+        for (node = 0; node < gActiveModelAnimSlots[slot - 1].header->tracks[channel].nodeCount; node++) {
             // needed to match: this statement order (key, state, out, k0, k1, t, u) decides sched1 and so the a2/v0 choice
-            key = &((struct UnkAnimKeyFull *)gModelAnimSlotHeaders[slot - 1].header->tracks[channel].keys)[node];
-            state = &gModelAnimSlotChannels[slot - 1].entries[channel].keyStates[node];
+            key = &((struct UnkAnimKeyFull *)gActiveModelAnimSlots[slot - 1].header->tracks[channel].keys)[node];
+            state = &gActiveModelAnimSlots[slot - 1].channels[channel].keyStates[node];
             out = ((f32 **)gActiveModelAnimSlots[slot - 1].nodeMatrices)[node];
             k0 = state->keyIndex;
             k1 = k0 + (k0 != key->count - 1);

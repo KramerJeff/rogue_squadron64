@@ -63,3 +63,7 @@ matches. File: 6 matched in C, 1 still asm, `OBJECT MATCH`.
 ## Vec3f cleanup, 2026-12-06
 
 Replaced the `YwingVec` locals sp78/sp88/sp98 with `Vec3f`. OBJECT MATCH.
+
+## Data and bss
+
+Defined: gYwingShotScale, gYwingCraftAnimEntries[2], gYwingCraftAnimList, gYwingCockpitBlasterOffsets EffectCueVec[2] (typedef moved to the top), gYwingUnitX, gYwingCockpitSecondaryMountOffset, D_mission_overlay_80109914[3] (non-zero pad words). No aliases. strYwingBlasterAttach keeps its INCLUDE_RODATA (used by functions); strYwingGlwa INCLUDE_RODATA removed. Strings in the craft anim table are literals now; their INCLUDE_RODATA lines are gone. check_func.py prints a .data first-difference PROBLEM and 'symbol str...: other objects reference it' because the target relocation names the string symbol while ours names .rodata+offset (tool gap, not a code difference). Checked by hand: rodata size and bytes match, and every string reloc offset equals the original symbol's offset in build/ref.

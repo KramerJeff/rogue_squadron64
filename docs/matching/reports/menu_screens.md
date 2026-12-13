@@ -637,3 +637,47 @@ Forms tried (diff lines in a single-function harness against `build/ref`; 0 = id
 
 Permuter not needed. The kept form is the inline helper; `if (x) { alpha = -1; label->rgba.a = alpha; } else ...`
 with an `s8 alpha` local also matches. `check_func.py`: `createEmblemShadowSprites MATCH`, `OBJECT MATCH`.
+
+## Data and bss in C (2026-12-12)
+
+The file now defines its `.data` (0xA40) and `.bss` (0x1850). `check_func.py` ends in `OBJECT MATCH` on the first
+compile after the layout below.
+
+- **Data** is defined in address order where the data-string `INCLUDE_RODATA` lines were, so its strings keep their
+  place in `.rodata`. Typed tables: `biographies` (`PilotBiography[6]`), `gameSettingsMenuEntries[7]`,
+  `controllerSettingTables` (`union ControllerSettings *[4]`, from `main/data_9E9D0.h`; the caller reads
+  `->asArray`), `controllerButtonLabelSlots[14]`, `controllerLabelLayout[14]` (new `struct ControllerLabelLayout`,
+  six floats; `allocControllerLabelLines` now reads its fields instead of `u8 *` offsets), `gLetterWheelLight`
+  (`struct LetterWheelLight` grown to its real 0x58 bytes), `concertHallSongs[62]`, `songBankTable[94]`,
+  `concertHallBackdropCrafts[18]`, `legalScreenLines[2][10]`. `gVolumeSampleVoiceLine` is `u16[2]` (clip id,
+  0xFFFF end). The non-zero pad `D_menu_overlay_800CD2A4` is `u32[3]`. `gEraseRowsRestored` and the three bytes
+  after it (`gAccountErased`, `gEraseConfirmShown`, `gErasedSlotStep`, splat's `D_menu_overlay_800CCC55..57`) are
+  four `s8` globals. The three took their names from `undefined_syms_auto.txt`, whose assignments were deleted at
+  the flip; their `extern` lines in this file are gone.
+- **Lights.** `gRogueLogoLight` and `gMedalLight` are each two linked 0x58-byte light nodes. New `struct MenuLight`
+  (`next`, `prev`, `flags`, `dir` at 0x18, `color` at 0x24); `struct UnkMenuObjColor` is now `{ struct MenuLight
+  light[2]; }` (0xB0) and the initialisers link `light[0].next` / `light[1].prev`. Accesses moved from
+  `dir0/dir1/unk24../unk7C..` to `light[n].dir` / `light[n].color[k]` (same offsets, still MATCH).
+- **Strings.** All 117 data-string `INCLUDE_RODATA` lines are deleted; the literals are in the initialisers.
+  `strMenuBlankText` (the empty last concert-hall entry) and `strMenuImpShuttle` were also used by functions; those
+  now use the literals `""` and `"imp_shuttle"`, which gcc merges with the table's copies.
+- **Bss** is one block of tentative definitions above the data, in target order (no header declares these names).
+  Field changes: `MenuSaveSlot.pendingImage` is `char[0x20]` (it was `u8` plus `pad22[0x1F]`), and
+  `gEliteRoguesState` is `struct EliteRoguesState` (`resetEliteRoguesState` writes `state`, `start`, `timer`;
+  `UnkMenuSelectionState` is gone). Moved up the file unchanged: `EliteRoguesState`, `MenuListNode`,
+  `MenuDispatchCtx`, `UnkControllerMapEntry`, `ConcertHallEntry`, `ConcertHallSongBank`, `UnkMenuBackdropAsset`.
+- **Fillers** (modern-asn64 puts objects over 4 bytes on 8, 3 or 4 bytes on 4 and 2 bytes on 2, so only real gaps
+  need one): `D_menu_overlay_800CE728[8]`, `800CE828[8]` (splat's pad name), `800CE928[8]`, `800CEF38[8]`,
+  `800CEFE8[8]`, `800CF018[8]`, `800CF088[8]`, `800CF118[8]`, `800CF178[8]`, `800CFA78[8]`, `800CFB08[8]`,
+  `800CFE18[8]`. The fillers that only aligned the next object were removed on 2026-12-12: `800CE726`, `800CEF32`,
+  `800CF016`, `800CF084`, `800CF152`, `800CF163`, `800CFA72`, `800CFA74`, `800CFB04`, `800CFE14`. The three song
+  configs are 0x26-byte `UnkMenuScreenAudioCue`s; A and C sit in 0x30 slots.
+- Field-alias rewrites: `updateSaveSlotImages` copies into `gMenuSaveSlots[i].pendingImage` and sets `imageState`;
+  `cycleAccountLabelText` takes `&gMenuSaveSlots[front]` and reads `name`, `rank`, `account`. Both still MATCH.
+
+## Aliases
+
+- `gMenuSaveSlotNames` = `gMenuSaveSlots[0].name` (+0x10)
+- `gMenuSaveSlotPendingImages` = `gMenuSaveSlots[0].pendingImage` (+0x21)
+- `D_menu_overlay_800CCCB0` = `gRogueLogoLight.light[1]` (+0x58)
+- `D_menu_overlay_800CCD68` = `gMedalLight.light[1]` (+0x58)

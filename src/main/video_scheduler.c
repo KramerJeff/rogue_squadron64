@@ -1,29 +1,72 @@
 // Video and RSP scheduling: the VI retrace thread (frame buffer arbiter, pending VI mode changes, swap), the SP task
 // scheduler thread (gfx tasks from postSwapRdpReset, MusyX audio tasks from submitAudioTask, gfx yield for audio)
-// and the DP interrupt thread (RDP timing). gFbArbiter (main/bss_801128E0.h) tracks up to three framebuffers.
+// and the DP interrupt thread (RDP timing). gFbArbiter (main/video_types.h) tracks up to three framebuffers.
 // Entry points: initVideoSubsystem, bufferArbiterAllocSlot / MarkSlotReady / ProducerMark, waitOnVideoQueue,
 // requestViFlagsSet / requestViFlagsClear (VI flags to set / clear at the next retrace), setPostSwapPendingFlags.
 #include "common.h"
 
 #include "PR/sptask.h"
-#include "main/bss_801128E0.h"
-#include "main/video_scheduler.h"
+#include "main/video_types.h"
+
+RsSpMsg gSpTaskDoneMsg;
+u32 gGfxTaskRspStartTime;
+RsSpMsg gAudioTaskMsg;
+u8 D_main_bss_80128C88[8];
+ViModeCopy gCurrentViMode;
+RsSpMsg gRdpResetTaskMsg;
+u8 D_main_bss_80128CE8[8];
+OSMesgQueue gRetraceWaitMesgQueue;
+OSMesg gRetraceWaitMesgBuf;
+OSMesgQueue gFbArbiterLockMesgQueue;
+OSMesg gFbArbiterLockMesgBuf;
+volatile u8 gViCurrentField;
+u32 gGfxTaskDpStartTime;
+u32 gGfxTaskDpTime;
+OSTask *gCurGfxTask;
+OSTask *gQueuedGfxTask;
+OSTask *gPendingAudioTask;
+u8 gGfxTaskRunning;
+u8 D_main_bss_80128D48[8];
+OSViMode gViModes[4];
+s32 gPendingViSetFlags;
+s32 gPendingViClearFlags;
+FbArbiter gFbArbiter;
+s32 gLastRetraceTime;
+u32 gDpDoneTime;
+u32 gRspGfxTime;
+
+#include "PR/os.h"
+#include "PR/mbi.h"
+#include "PR/ultratypes.h"
 #include "main/display_list_builder.h"
+#include "main/video_scheduler.h"
 
-extern volatile s8 gRetraceWaitActive;
-extern s32 gGfxUcodeText;
-extern s32 gGfxUcodeData;
+extern u8 gspF3DEXTextStart[];
+extern u8 gspF3DEXDataStart[];
 
-/* FbArbiter, SpSchedFlags, PostSwapFlags and ViModeCopy are in main/bss_801128E0.h. */
+s32 gGfxUcodeText = (s32)gspF3DEXTextStart;
+s32 gGfxUcodeData = (s32)gspF3DEXDataStart;
+OSTask gspTask = { { 1, 0, 0, 0, 0, 0x1000, 0, 0x800, 0, 0x400 } };
+volatile s8 gRetraceWaitActive = 0;
+u8 viModeIndexLan1[4] = { 0x02, 0x10, 0x1E, 0x00 };
+u8 viModeIndexLpn1[4] = { 0x00, 0x0E, 0x1C, 0x00 };
+u8 viModeIndexLan2[4] = { 0x06, 0x14, 0x22, 0x00 };
+u8 viModeIndexLpn2[4] = { 0x04, 0x12, 0x20, 0x00 };
+u8 viModeIndexHaf1[4] = { 0x0B, 0x19, 0x27, 0x00 };
+u8 viModeIndexHpf1[4] = { 0x09, 0x17, 0x25, 0x00 };
+u8 viModeIndexHan1[4] = { 0x0A, 0x18, 0x26, 0x00 };
+u8 viModeIndexHpn1[4] = { 0x08, 0x16, 0x24, 0x00 };
+u8 viModeIndexHpf2[4] = { 0x0D, 0x1B, 0x29, 0x00 };
+u8 viModeIndexHpn2[16] = { 0x0C, 0x1A, 0x28, 0x21, 0xC9, 0xC5, 0x08, 0x00, 0xCB, 0x25, 0x01, 0x80, 0xCB, 0x25, 0x02, 0x81 };
+
+
+/* FbArbiter, SpSchedFlags, PostSwapFlags and ViModeCopy are in main/video_types.h. */
 
 extern OSMesgQueue gDpEventMesgQueue;
 extern OSMesg gDpEventMesgBuf;
 extern OSMesgQueue gDpDoneMesgQueue;
 extern OSMesg gDpDoneMesgBuf;
-extern u32 gGfxTaskDpStartTime;
 extern u64 *gFrameDLStart;
-extern u8 gRdpResetTaskMsg;
-extern OSTask *gRdpResetTaskMsgTask;
 extern u8 rspbootTextStart[];
 extern u8 rspbootTextEnd[]; // end of rspboot .text (splat labels it from name_end in symbol_files/main_overlay.txt)
 void discardFramebufferHeap(void);
@@ -40,7 +83,6 @@ void unlockFbArbiter(void) {
 
 extern OSMesgQueue gViRetraceMesgQueue;
 extern OSMesg gViRetraceMesgBuf;
-extern OSMesg gRetraceWaitMesgBuf;
 
 void viRetraceHandlerThread(void) {
     s32 i;
@@ -123,19 +165,9 @@ s32 getInactiveBufferIndex(void) {
     return gViCurrentField ^ 1;
 }
 
-typedef struct {
-    u8 type;
-    OSTask *task;
-} RsSpMsg;
-extern OSMesg gSpSchedMesgBuf;
+extern OSMesg gSpSchedMesgBuf[8];
 extern OSMesg gGfxTaskDoneMesgBuf;
 extern OSMesg gAudioTaskDoneMesgBuf;
-extern u8 gSpTaskDoneMsg;
-extern u32 gGfxTaskRspStartTime;
-extern OSTask *gCurGfxTask;
-extern OSTask *gQueuedGfxTask;
-extern OSTask *gPendingAudioTask;
-extern u8 gGfxTaskRunning;
 u32 getTimeLow32(void);
 void osSpTaskLoad(OSTask *tp);
 void osSpTaskStartGo(OSTask *tp);
@@ -146,9 +178,9 @@ void spTaskSchedulerThread(void) {
     u8 *doneMsg;
     u32 yieldResult;
 
-    doneMsg = &gSpTaskDoneMsg;
+    doneMsg = &gSpTaskDoneMsg.type;
     *doneMsg = 0x81;
-    osCreateMesgQueue(&gSpSchedMesgQueue, &gSpSchedMesgBuf, 8);
+    osCreateMesgQueue(&gSpSchedMesgQueue, gSpSchedMesgBuf, 8);
     osSetEventMesg(OS_EVENT_SP, &gSpSchedMesgQueue, (OSMesg)doneMsg);
     osCreateMesgQueue(&gGfxTaskDoneMesgQueue, &gGfxTaskDoneMesgBuf, 1);
     osCreateMesgQueue(&gAudioTaskDoneMesgQueue, &gAudioTaskDoneMesgBuf, 1);
@@ -249,36 +281,22 @@ void yieldFromGfxFrame(void) {
     osYieldThread();
 }
 
-extern u8 gAudioTaskMsg;
-extern s32 gAudioTaskMsgTask;
 
 void submitAudioTask(s32 task) {
-    u8 *msg = &gAudioTaskMsg;
+    u8 *msg = &gAudioTaskMsg.type;
 
     *msg = 2;
-    gAudioTaskMsgTask = task;
+    gAudioTaskMsg.task = (OSTask *)task;
     osSendMesg(&gSpSchedMesgQueue, (OSMesg)msg, 1);
 }
 
 extern OSViMode osViModeTable[];
 /* per-TV-type (getViModeType) indices into osViModeTable */
-extern u8 viModeIndexLan1[];
-extern u8 viModeIndexLpn1[];
-extern u8 viModeIndexLan2[];
-extern u8 viModeIndexLpn2[];
-extern u8 viModeIndexHaf1[];
-extern u8 viModeIndexHpf1[];
-extern u8 viModeIndexHan1[];
-extern u8 viModeIndexHpn1[];
-extern u8 viModeIndexHpf2[];
-extern u8 viModeIndexHpn2[];
 extern OSThread gViRetraceThread; /* VI retrace thread */
 extern OSThread gDpInterruptThread; /* DP interrupt thread */
 extern OSThread gSpTaskSchedThread; /* SP task scheduler thread */
-extern u8 viRetraceThreadStack[0x2000]; /* VI retrace thread stack (symbol in provisional.ld) */
 #define VI_RETRACE_STACK_TOP (viRetraceThreadStack + sizeof(viRetraceThreadStack))
 extern u8 dpInterruptThreadStack[0x400];  /* DP interrupt thread stack */
-extern OSMesg gFbArbiterLockMesgBuf;
 u8 getViModeType(void);
 void rs_memset(u8 *, u8, u32);
 
@@ -793,11 +811,11 @@ void postSwapRdpReset(void) {
             gspTask.t.ucode = (u64 *)gGfxUcodeText;
             gspTask.t.ucode_data = (u64 *)gGfxUcodeData;
             osDpSetStatus(0x1C0);
-            msg = &gRdpResetTaskMsg;
+            msg = &gRdpResetTaskMsg.type;
             gFrameRenderState.sched.sched.gfxSent = 1;
             gFrameRenderState.sched.sched.dpNotify = 1;
             *msg = 1;
-            gRdpResetTaskMsgTask = &gspTask;
+            gRdpResetTaskMsg.task = &gspTask;
             osSendMesg(&gSpSchedMesgQueue, (OSMesg)msg, 0);
         }
     }

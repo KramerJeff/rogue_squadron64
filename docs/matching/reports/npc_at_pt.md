@@ -202,3 +202,10 @@ and the second load is the unnamed field read that cse could not merge.
 ## Vec3f cleanup, 2026-12-06
 
 at and dir locals in the destruction burst became f32[3]; 2 of 3 warnings fixed. Kept: buildMat34FromFrame(mtx, npc->frame.m) 48 in 12 (line 254); the Mat4x3 parameter decays to f32 (*)[3], so this is the prototype in include/main/matrix_frame_math.h (orchestrator). All functions still match.
+
+## Data and bss
+
+Defined in C: `gAtPtLodDistances`, `gAtPtForwardAxis`, `gAtPtShotScale`, `gAtPtWalkStepTimes`, `gAtPtWalkStepSounds`,
+`gAtPtStartStepTimes`, `gAtPtStartStepSounds`, `gAtPtStopStepTimes`, `gAtPtStopStepSounds` (u8[8]) and the bss
+`gAtPtHitSpeechReadyTime`. All the file's own externs for them were deleted. No aliases, no INCLUDE_RODATA lines
+removed. `OBJECT MATCH`.

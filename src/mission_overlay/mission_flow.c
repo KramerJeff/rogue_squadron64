@@ -4,13 +4,28 @@
 // complete, cutscene camera start / end, end mission), then the tick of gMissionMode: 0 play, 1 respawn,
 // 3 complete, 4 failed, 5 paused, 6 exit fade, 7 cutscene camera. Then NPC updates, cameras and rendering.
 #include "common.h"
+#include "PR/ultratypes.h"
+
+extern u32 gMissionEventRequests;
+extern f32 gObjectiveElapsedTime;
+extern s32 gBlackFramesLeft;
+extern f32 gMissionModeTimer;
+extern u8 gMissionModeStep;
+extern u8 gPauseRaisedMissionFlag100;
+extern f32 gObjectiveTimers[8];
+extern u8 gDyingPlayerIndex;
+extern u32 gMissionFlags;
+extern u32 gMissionMode;
+
 #include "mission_overlay/player_craft_physics.h"
 #include "common_types.h"
 #include "main/string_utils.h"
 
 #include "mission_stats.h"
 
-#include "main/bss_80130B10.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
 #include "main/musyx_synth.h"
 #include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/song_slots_cues.h"
@@ -25,7 +40,11 @@
 #include "levels.h"
 #include "player.h"
 #include "main/npc_slots.h"
-#include "main/bss_80139020.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "main/craft_npc_spawning.h"
 #include "main/dat_file_loading.h"
 #include "main/math_vec_trig.h"
@@ -48,8 +67,20 @@
 #include "main/voice_subtitles.h"
 #include "main/npc_cues_emitters.h"
 #include "main/dat_npc_setup.h"
-#include "main/bss_80136FD0.h"
-#include "main/bss_80130BD0.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/grid_cell_cache.h"
+
+u32 gMissionEventRequests;
+f32 gObjectiveElapsedTime;
+s32 gBlackFramesLeft;
+f32 gMissionModeTimer;
+u8 gMissionModeStep;
+u8 gPauseRaisedMissionFlag100;
+f32 gObjectiveTimers[8];
+u8 gDyingPlayerIndex;
+u32 gMissionFlags;
+u32 gMissionMode;
 
 struct PlayerViewCameraRow {
     u16 flags;      /* CameraObject.flags */
@@ -60,10 +91,10 @@ struct PlayerViewCameraRow {
 };
 #define PLAYER_VIEW_CAMERAS ((struct PlayerViewCameraRow *)gPlayerViewCameras)
 
-extern u8 gGameSettingsSpeechVolume;
 extern u16 gTerrainRenderNpcSlot;
 extern f32 gMissionElapsedTime;
 extern s32 gMissionDifficulty;
+
 extern u8 gMissionPaused;
 extern u8 gDebugFreeCameraActive;
 extern u8 D_main_bss_80138839;
@@ -72,11 +103,8 @@ extern u8 D_main_bss_80138924;
 extern u8 gPauseRequested;
 extern u8 D_main_bss_80138927;
 extern s32 gMissionLoopFrameCount;
-extern f32 gObjectiveElapsedTime;
-extern s32 gBlackFramesLeft;
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
-extern f32 gObjectiveTimers[8];
 void setRngSeed(u32);
 void allocAllInitialNpcSlots(void);
 void loadGameOrFrontTxtFile(char *);
@@ -91,8 +119,6 @@ void initWaterSprayEffectAndSfx(void);
 void loadLevelTextureCache(s32);
 void setSubtitleOverlayScreenPos(s16, s16);
 void choosePlayerCraftAssets(enum PlayerCraft *);
-
-extern u8 gZeroVector[]; // zero-filled in main data; initMission passes it as two vectors
 
 void initMission(void) {
     u8 unused[0x50] UNUSED;
@@ -183,7 +209,7 @@ void initMission(void) {
     }
     choosePlayerCraftAssets(crafts);
     spawnHudNpc();
-    initSpeechSubsystem(0, gGameSettingsSpeechVolume);
+    initSpeechSubsystem(0, gGameSettings.speechVolume);
     initAudioListenerFromCamera();
     initLevelMusicBank();
     preloadSceneSongsWrapper();
@@ -270,7 +296,7 @@ void runMissionLoop(void) {
         if (dt > 0.1f) {
             dt = 0.1f;
         }
-        if (gGameSettingsFlags1 & 0x20) {
+        if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
             dt = getDemoRecordedTimestep(dt);
         }
         dtArg = dt;
@@ -455,7 +481,7 @@ void tickMissionModePlay(void) {
             gPressOnlyButtonMask[i] |= gControllerBindings[i].asStruct.fire_blasters;
         }
     }
-    if (gGameSettingsFlags0 & 0x04000000) {
+    if (gGameSettings.unlockAndSettingsFlags[0] & 0x04000000) {
         sprintf(gDebugPositionText, "\nX %.3f Y %.3f Z %.3f\n", gPlayers[0].inner.craftMatrix.m[3][0],
                 gPlayers[0].inner.craftMatrix.m[3][1], gPlayers[0].inner.craftMatrix.m[3][2]);
     }
@@ -465,10 +491,7 @@ void tickMissionModePlay(void) {
 #include "levels.h"
 #include "mission_state.h"
 
-extern u8 gPauseRaisedMissionFlag100;
 extern u8 gSpeechMusicDucked;
-extern u8 gMissionStateResult;
-extern u8 gDyingPlayerIndex;
 void stopAllRumbleEffects(void);
 s32 clearControllerPakPresence(u8);
 void resetSecondaryWeaponCount(void);
@@ -542,7 +565,7 @@ s32 handlePlayerKilledOrMissionEnd(s32 eventId) {
     } else {
         if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
             gMissionEventRequests |= 1;
-            gMissionStateResult = 4;
+            gMissionState.missionResult = 4;
             return 1;
         }
         resetSecondaryWeaponCount();
@@ -577,11 +600,7 @@ struct PrimaryViewSetupView {
     f32 fov;    /* SceneViewCamera.fov */
 };
 
-extern s32 gCableCamItemName;
-extern struct PrimaryViewSetupView gPrimaryViewSetup;
 extern f32 gHudOpacity; // defined f32 in hud_and_pause_menu.c
-extern s32 gBlackFramesLeft;
-extern u8 gGameSettingsVehicleId;
 u16 getScreenWidth(void);
 u16 getScreenHeight(void);
 void setSubtitleOverlayScreenPos(s16, s16);
@@ -596,13 +615,13 @@ s32 beginCutsceneCamera(void) {
     if (gMissionMode != 7 && gMissionMode != 0) {
         return 0;
     }
-    if ((s32)gCutsceneCameraItemName != gCableCamItemName) {
+    if (gCutsceneCameraItemName != gCableCamItemName) {
         *(struct Vec3Copy *)gCameraItemReferencePos = *(struct Vec3Copy *)((u8 *)getLevelDatItemByName(gCutsceneCameraItemName) + 0x10);
         gMissionFlags |= 8;
         lookupActivePlayerCraftGridCell();
     }
     startLevelDatCamera(0, gCutsceneCameraItemName);
-    view = &gPrimaryViewSetup;
+    view = (struct PrimaryViewSetupView *)&gSceneViewSlots[0].cam;
     setTerrainViewDistanceScale(1.3176471f);
     view->fov = 49.330357f;
     view->height = (getScreenHeight() * 170) / 224;
@@ -627,7 +646,7 @@ s32 endCutsceneCamera(void) {
     struct MissionState *ms;
     s32 mode;
 
-    if (gPlayer0FlagWord.word & 0x380000) {
+    if (gPlayers[0].inner.stateFlags.word & 0x380000) {
         ms = &gMissionState;
         if (--((s8 *)ms->numLives)[gDyingPlayerIndex] == 0) {
             ms->missionResult = 3;
@@ -652,12 +671,12 @@ s32 endCutsceneCamera(void) {
     despawnCraftAnimationSlotNpcs(0);
     loadPlayerStartPosition(&gPlayers[0].inner, gPlayers[0].inner.frame.v.pos);
     resetPlayerViewCamerasForCraft(0);
-    view = &gPrimaryViewSetup;
+    view = (struct PrimaryViewSetupView *)&gSceneViewSlots[0].cam;
     setTerrainViewDistanceScale(1.0f);
     view->height = getScreenHeight();
     view->fov = 65.0f;
     disableScreenColorOverlay();
-    setSubtitleOverlayScreenPos(gGameSettingsVehicleId == 4 ? 0 : 0x24, -10);
+    setSubtitleOverlayScreenPos(gGameSettings.vehicleId == 4 ? 0 : 0x24, -10);
     gMissionMode = 0;
     gMissionModeStep = 0;
     gMissionModeTimer = 0.0f;
@@ -676,28 +695,42 @@ s32 endCutsceneCamera(void) {
     return 1;
 }
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameKoelsch);
+s32 pauseMission(void);
+s32 resumeMission(void);
+s32 beginCutsceneCamera(void);
+s32 handlePlayerKilledOrMissionEnd(s32 eventId);
+s32 endCutsceneCamera(void);
+s32 playerXwingUpdate(struct NpcContext *self, u16 msg, void *arg2);
+s32 playerYwingUpdate(struct NpcContext *self, u16 msg, void *arg2);
+s32 playerAwingUpdate(struct NpcContext *self, u16 msg, void *arg2);
+s32 playerVwingUpdate(struct NpcContext *self, u16 msg, void *arg2);
+s32 playerSnowSpeederUpdate(struct NpcContext *self, u16 msg, void *arg2);
+s32 playerFalconUpdate(struct NpcContext *self, u16 msg, void *arg2);
+s32 playerTieInterceptorUpdate(struct NpcContext *self, u16 msg, void *arg2);
+s32 playerT16Update(struct NpcContext *self, u16 msg, void *arg2);
+s32 playerNabooStarfighterUpdate(struct NpcContext *self, u16 msg, void *arg2);
 
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameT16);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameTieInter);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameFalcon);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameSnowspeeder);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameVwing);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameAwing);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameYwing);
-
-INCLUDE_RODATA("asm/nonmatchings/mission_overlay/mission_flow", strCraftNameXwing);
-
+typedef s32 (*MissionEventFn)(u8, f32);
+struct MissionEventHandler missionEventHandlers[10] = {
+    { 4, (MissionEventFn)pauseMission },
+    { 5, (MissionEventFn)resumeMission },
+    { 6, (MissionEventFn)beginCutsceneCamera },
+    { 1, (MissionEventFn)handlePlayerKilledOrMissionEnd },
+    { 2, (MissionEventFn)handlePlayerKilledOrMissionEnd },
+    { 3, (MissionEventFn)handlePlayerKilledOrMissionEnd },
+    { 7, (MissionEventFn)endCutsceneCamera },
+    { 0, (MissionEventFn)beginMissionExitFade },
+    { 8, (MissionEventFn)advanceRespawnSequence },
+    { 0xFF, 0 },
+};
+char *playerCraftHobObjectNames[9] = { "xwing", "ywing", "awing", "vwing", "snowspeeder", "falcon", "tieinter", "t16", "koelsch" };
+npc_update playerCraftUpdateFunctions[9] = {
+    playerXwingUpdate, playerYwingUpdate, playerAwingUpdate, playerVwingUpdate, playerSnowSpeederUpdate,
+    playerFalconUpdate, playerTieInterceptorUpdate, playerT16Update, playerNabooStarfighterUpdate,
+};
+u32 D_mission_overlay_8010B3E8[2] = { 0x00000000, 0x27BDFFE8 };
 extern f32 gLevelCenter[3];
 extern char *playerCraftCockpitHobNames[];
-extern char *playerCraftHobObjectNames[];
-extern npc_update playerCraftUpdateFunctions[];
 s32 cockpitModelNpcHandler(struct NpcContext *self, u16 msg, void *arg2);
 s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg2);
 char *strcpy(char *, const char *);
@@ -770,12 +803,10 @@ void endMissionCleanup(void) {
     freeAllObjectContextPoolNodes();
 }
 
-extern u8 gMissionStateResult;
-extern u8 gDyingPlayerIndex;
 
 void tickMissionModeFailed(void) {
     if (gMissionModeStep == 0 && isSpeechIdle()) {
-        gMissionStateResult = 2;
+        gMissionState.missionResult = 2;
         gMissionEventRequests |= 1;
         gMissionModeStep += 1;
     }
@@ -783,7 +814,7 @@ void tickMissionModeFailed(void) {
 
 void tickMissionModeComplete(void) {
     if (gMissionModeStep == 0 && isSpeechIdle()) {
-        gMissionStateResult = 1;
+        gMissionState.missionResult = 1;
         gMissionEventRequests |= 1;
         gMissionModeStep += 1;
     }

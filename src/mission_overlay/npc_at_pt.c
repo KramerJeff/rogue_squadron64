@@ -28,8 +28,11 @@
 #include "main/craft_npc_spawning.h"
 #include "main/debris_npcs.h"
 #include "main/explosion_effects.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80139020.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "hob.h"
+#include "main/mesh_objects.h"
 #include "mission_overlay/dat_event_triggers.h"
 #include "mission_overlay/object_context_pool.h"
 #include "mission_overlay/slot_action_dispatch.h"
@@ -131,6 +134,16 @@ void initAtPtObject(struct AtPtSlot *owner);
 s32 tickAtPtCannonFireEffect(struct AtPtSlot *owner, s32 barrel);
 
 extern s32 gMissionDifficulty;
+f32 gAtPtLodDistances[3] = { 6.0f, 12.0f, 12.0f };
+f32 gAtPtForwardAxis[3] = { 0.0f, 0.0f, 1.0f };
+f32 gAtPtShotScale[3] = { 2.0f, 2.0f, 2.0f };
+f32 gAtPtWalkStepTimes[5] = { 0.16f, 0.333f, 0.67f, 0.845f, 2.0f };
+u8 gAtPtWalkStepSounds[4] = { 0x00, 0x01, 0x00, 0x01 };
+f32 gAtPtStartStepTimes[4] = { 0.185f, 0.605f, 0.825f, 2.0f };
+u8 gAtPtStartStepSounds[4] = { 0x01, 0x00, 0x01, 0x00 };
+f32 gAtPtStopStepTimes[2] = { 0.39f, 2.0f };
+u8 gAtPtStopStepSounds[8] = { 0x00, 0x40, 0x01, 0x40, 0x08, 0x04, 0x2C, 0x75 };
+f32 gAtPtHitSpeechReadyTime;
 
 void initAtPtObject(struct AtPtSlot *owner) {
     AtPt *ctx;
@@ -155,12 +168,6 @@ void initAtPtObject(struct AtPtSlot *owner) {
     }
 }
 
-extern f32 gAtPtWalkStepTimes[];
-extern u8 gAtPtWalkStepSounds[];
-extern f32 gAtPtStartStepTimes[];
-extern u8 gAtPtStartStepSounds[];
-extern f32 gAtPtStopStepTimes[];
-extern u8 gAtPtStopStepSounds[];
 
 void playAtPtFootstepSounds(AtPt *ctx, f32 dt, u8 silent) {
     f32 *stepTimes;
@@ -201,7 +208,6 @@ void playAtPtFootstepSounds(AtPt *ctx, f32 dt, u8 silent) {
     }
 }
 
-extern f32 gAtPtShotScale[];
 
 s32 tickAtPtCannonFireEffect(struct AtPtSlot *owner, s32 barrel) {
     Mat4x3 muzzle;
@@ -235,7 +241,6 @@ s32 tickAtPtCannonFireEffect(struct AtPtSlot *owner, s32 barrel) {
     return 0;
 }
 
-extern f32 gAtPtForwardAxis[];
 
 typedef struct { f32 x, y, z; } AimVec3;
 
@@ -437,8 +442,6 @@ struct AtPtCamera {
     Mat4x3 view;                  /* 0x28 */
 };
 
-extern f32 gAtPtHitSpeechReadyTime;
-extern f32 gAtPtLodDistances[3];
 extern u8 D_main_bss_80138058[];
 
 
@@ -725,7 +728,7 @@ s32 npcAtPtUpdate(struct NpcContext *self, u16 msg, void *arg) {
                     below.y = ctx->frame.m[0][1] - ctx->scale * 20.0f;
                     below.z = ctx->frame.m[0][2] - ctx->frame.m[1][2] * ctx->scale * 0.3f;
                     /* One matrix pointer for the camera view and the part matrices (s2 in the target). */
-                    m = ((struct AtPtCamera *)gPrimaryViewCamera)->view;
+                    m = ((struct AtPtCamera *)gSceneViewSlots[0].camera)->view;
                     cam.x = m[3][0];
                     cam.y = m[3][1];
                     cam.z = m[3][2];

@@ -93,3 +93,11 @@ original-game bug: `name` really is 4 bytes at 0x07..0x0A with a terminator at 0
 which declares `char name[3]; // no null terminator` plus `u8 unk0A`. That header is shared by 20 files, so the fix
 (`/* 0x07 */ char name[4];` and drop `unk0A`) is left to the orchestrator. Once it is made, the two
 `(u8 *)&gGameSettings + 7 + i * 4` sites can become `gGameSettings.name`. Object match.
+
+## Data and bss in C (2026-12-12)
+
+bss 0x120 defined. Before the includes (save.h declares `gSaveDataBody` first): extern of the two struct objects with incomplete types, `D_main_bss_8013A568[8]` filler (account scratch is 0x18, `gUnlockString` is at +0x20), `gUnlockString[0x40]`, `gSaveReformatRequested`, `D_main_bss_8013A5B1`, `D_main_bss_8013A5B8[8]` filler (`gSaveDataBody` at +0x70). Tentative definitions of `gAccountDataScratch` and `gSaveDataBody` follow the includes.
+
+## Aliases
+
+`D_main_bss_8013A5D4`, `A610`, `A611`, `A612`, `A662`, `A669` are fields of `gSaveDataBody` (0xB0 bytes); none is referenced in C.

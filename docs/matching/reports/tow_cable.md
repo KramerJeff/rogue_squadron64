@@ -83,3 +83,25 @@ No change; the only region warning is submitMeshInstanceIfVisible 48 in 12 (line
 The file is the snowspeeder tow cable, not a camera (the name stays). Structs `TowCableSegment` (was
 `D_mission_overlay_8010B6E0_type`) and `TowCableState` (was `D_mission_overlay_8010B6E8_type`) in the file's header got
 field names; `TowCableState.endPos` is at 0x40 (the old `unk44` name was off by 4). OBJECT MATCH.
+
+## Data and bss in C (pilot, 2026-12-12)
+
+The file now defines its data and bss; `asm/data/mission_overlay/tow_cable.{data,bss}.s` are gone from the build.
+
+- `.data` (0x10): `gTowCableUpAxis` `{ 0.0f, 1.0f, 0.0f }`, then `D_mission_overlay_8010967C = 0x0C00A467`. splat
+  calls that word an unreferenced pad, but it is not zero, so it has to be defined.
+- `.bss` (0x60): `gTowCableSegments` +0 and `gTowCableState` +8 (0x54 bytes, ending at 0x5C), both globals, in that
+  order. gas pads the section to 0x60.
+- `gTowCableAttachId` (0x8010B738) was a splat label for `gTowCableState.attachId` at +0x50, not a variable.
+  `fireTowCable` and `dropTowCableOnAtAtFall` reach it through the state's base register
+  (`addiu a2,a1,%lo(gTowCableState); lw v0,80(a2)`). It is not defined in C: all accesses use the field, and the
+  name was deleted from `symbol_files/mission_overlay.txt` (owner ruling 9, 2026-12-12). A first try shrank the
+  struct to 0x50, defined `gTowCableAttachId` after it and read it through a byte-offset cast. That matched but
+  misdescribed the layout, and it was reverted.
+- `fireTowCable` keeps its older `*(s32 *)(s + 0x50) += 1` through `u8 *s`. `gTowCableState.attachId += 1` there
+  makes the function 4 instructions longer.
+- The two strings still use `INCLUDE_RODATA` and `extern`; no data points at them, so they were left alone.
+
+## Aliases
+
+- `gTowCableAttachId` = `gTowCableState.attachId` (deleted from the symbol files at the flip).

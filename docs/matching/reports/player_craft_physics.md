@@ -291,3 +291,7 @@ Final state: 28 matched in C, 1 still asm (fake_func), OBJECT MATCH. Nothing nee
 `unk010`-`unk030` (ISSUES B9). The local `PlayerPosView` and `CraftFrame` views are gone:
 `steerCraftBackInsideFlightBounds` reads `arg0->frame.v.pos` and the cutscene update uses `&arg0->frame.v`. The frame
 functions take `arg0->frame.m`. Same code; the file is still `OBJECT MATCH`.
+
+## Data and bss
+
+bss defined: gOnceSpeechClipIds u32[16], gOnceSpeechClipPlayed u8[16], gFlightLimitMinX/MaxX/MinZ/MaxZ/MinY/MaxY, rumblePatternOnTimes/OffTimes u16[13][20], gRumblePatterns u8[13][12], gGroundPitchBlend, gGroundRollBlend. All extern lines removed. Three invented filler globals were needed because the target leaves gaps that gas will not produce: D_mission_overlay_8010B7A8[2] (8 bytes after gFlightLimitMaxY), D_mission_overlay_8010B9B8[2] and D_mission_overlay_8010BBC8[2] (8 bytes after each rumble time array, whose target slots are 0x210 apart for 0x208 bytes of data: the original aligns them to 16). They are not in the splat object; delete nothing at the flip. check_func: OBJECT MATCH.

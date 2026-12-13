@@ -158,6 +158,21 @@ P8-D2-5 were settled in the section 5 run (sections 4 and 8); P10 above is the o
 past a DAT record at difficulty above 0 (P8-S1-1) are unreachable: the difficulty index is always 0 in the shipped
 game.
 
+### Left from the data and bss wave
+
+Small open items from `claude/data-bss`. None changes the hash.
+
+- `hangar_scene`: `gHangarLaunchSongCmd` fade times sit in its pad bytes; the `SndListener` byte struct is duplicated in `hangar_scene` and `intro_crawl`.
+- `npc_at_st`: `gAtStCameraDefs` is `u32[90]` holding float bits.
+- `npc_train_car`, `npc_ground_transport`, `npc_water_craft`: the struct field notes lost in the data move belong in their reports.
+- `hud_and_pause_menu`: a detached comment; its report says `missionObjectiveSpeechIds[88]` while the code has `[84]`.
+- `check_func`: the field-alias span for unsized candidate globals runs to the next symbol (the hash backstops it); there is no test for the old `undefined_names.txt` format.
+- Raw word tables worth typing later: `craftShadowQuadTemplate` (`u32[40]`), `gMaterialCombineModes` (raw `Gfx` words).
+- `sng.h` `SeqInstance` lacks fields at +0xEC8, +0xEF0 and +0xEF4 (`song_sequencer` uses a union tail view).
+- `player_struct_init`'s bss range 0xD10-0x1E90 is the softest owner call (same bytes either way).
+- `381C0` stays assembly: unreferenced, and the owner is undecidable between `boot_threads`, `main_heap` and `fatal_error_halt`.
+- Stale untracked `asm/nonmatchings` `str*.s` files from converted strings are harmless; a re-split clears them.
+
 ## 6. Declarations that disagree with definitions
 
 Calling a function through a declaration that does not match its definition is undefined, even when it happens to
@@ -471,7 +486,7 @@ Recorded so they are not reported again. The tool warns, but the code is safe as
 | `textureFormatToImageType` / `imageTypeToTextureFormat`, `src/main/texture_loader.c` (was U6) | The original also leaves `ret` unset for unlisted values, but the only input is an HMT `flags_type` type nibble of 0 to 5, all listed, and its output is the format decoder's only input. |
 | `handlePlayerCraftHit`, `src/mission_overlay/player_craft_physics.c` (was U5) | `unk0B4` is the craft id; every craft init stores a constant 0 to 8 and the switch covers all of them. The original has no default either. |
 | `dispatchSlotAction5IfActive`, `src/mission_overlay/slot_action_dispatch.c` (was P1) | No code sends message 7 (every `slotDispatcherIter` call site passes a constant, none is 7). **Corrected in phase 4:** `npcTurretUpdate` also reaches it by falling through from `case 9` (section 4), so "unreachable" holds only while no sender delivers message 9 to a turret. The original leaves offset 2 unset as well; `padC` is stack padding past the real 12-byte message `{src, owner, kind, amount, hit}`. |
-| `layoutNextCreditsPage`, `src/menu_overlay/menu_screens.c` | Writes `buf[-1]` if a page begins with plain text; every page start in the shipped `creditsString` begins with a `#` directive, so it is never reached. |
+| `layoutNextCreditsPage`, `src/menu_overlay/menu_screens.c` | Writes `buf[-1]` if a page begins with plain text; every page start in the shipped credits text (`gCreditsTextPtr`) begins with a `#` directive, so it is never reached. |
 | `color` in `src/mission_overlay/cockpit_model.c` | Every hangar item name is `ckpg?r/g/w`, so a colour letter is always found (checked in phase 4; the C comment still says "not yet checked"). |
 | The P8 contracts | Kind 2 (destroy, NULL), 3 (`f32 *dt`), 8 (`DatSpawnParams`), 10 (per-handler parameter block), 12 (NULL), 0xE, 0xF: every sender and receiver that can meet agree. Details in [`phase4/p8_messages.md`](phase4/p8_messages.md). |
 | Thread lookups in `src/main/service_workers.c` (was P2) | The original has no NULL checks either. Ids are `++gServiceWorkerNextId`, never reused; the main, event-queue and PI DMA workers are never unregistered, the save and song workers are guarded by `-1`, and the HUD texture worker is created, used and torn down under the same `gCurrentLevel != 10` test. The P2a race is in section 4 (`freeTerrainTextureCache`). |

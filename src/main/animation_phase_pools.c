@@ -9,8 +9,17 @@
 #include "main/asset_dma_manifest.h"
 #include "main/192E0.h"
 #include "main/asset_subchunk_loading.h"
-#include "main/bss_80130BD0.h"
+#include "PR/os.h"
+#include "common_types.h"
+#include "hmp.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 #include "main/texture_loader.h"
+
+char *gCutsceneCameraItemName = NULL;
+f32 gIdentityMat4x3[12] = { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
+u32 gZeroVector[3] = { 0, 0, 0 };
 
 /* Same layout as struct TextureDescriptor in main/texture_loader.c. */
 struct AnimTextureDesc {
@@ -32,8 +41,9 @@ struct AnimTexturePoolEntry {
     u32 rate;   /* frames per second, 8.8 fixed point */
 };
 
-extern s32 gAnimationPhasePoolCount;
-extern struct AnimTexturePoolEntry *gAnimationPhasePool;
+s32 gAnimationPhasePoolCount;
+struct AnimTexturePoolEntry *gAnimationPhasePool;
+u8 D_main_bss_80137C88[8];
 
 
 void tickAnimatedTextures(f32 dt) {
@@ -161,7 +171,7 @@ struct PaletteCycleSlot {
     u16 phase;      /* 8.8 fixed point; one rotation each time it passes 0x100 */
 };
 
-extern struct PaletteCycleSlot gTextureAnimSlots[8];
+struct PaletteCycleSlot gTextureAnimSlots[8];
 
 void resetTextureAnimSlots(void) {
     s32 i;

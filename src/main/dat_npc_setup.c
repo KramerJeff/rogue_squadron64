@@ -4,9 +4,22 @@
 // spawns by proximity or on an objective condition; isDatItemConditionMet, datItemSetObjectiveBooleanCount and
 // applyDatObjectiveTriggerEffect read and write the objective booleans and counters the items refer to.
 #include "common.h"
+#include "PR/ultratypes.h"
+
+u8 gDatSubtypeAssetsLoaded[0x53];
+u16 gGroundTroopAnimSlots[8];
+u8 gTurretFireEnabled[6];
+
 #include "game_settings.h"
-#include "main/bss_80130B10.h"
-#include "main/bss_80136FD0.h"
+#include "PR/os.h"
+#include "main/main_game_loop.h"
+#include "main/npc_spawn_groups.h"
+#include "hmp.h"
+#include "common_types.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
 
 #include "level_objectives.h"
 #include "levels.h"
@@ -23,7 +36,7 @@
 #include "main/dat_npc_setup.h"
 #include "mission_overlay/npc_wingman.h"
 #include "mission_overlay/music_zones.h"
-#include "main/bss_80139990.h"
+#include "main/controller_input.h"
 #include "main/dat_file_loading.h"
 #include "mission_overlay/npc_probe_droid.h"
 #include "mission_overlay/npc_tank_droid.h"
@@ -63,14 +76,7 @@ struct LdDatList {
     struct LdDatItem **items;
 };
 
-extern u8 gTurretFireEnabled[];
-extern u8 gDatSubtypeAssetsLoaded[];     /* one "assets loaded" byte per dat subtype */
-extern u8 gShieldAssetsLoaded;       /* gDatSubtypeAssetsLoaded[0x32], shield */
-extern u8 gTrooperAssetsLoaded;       /* [0x3B], trooper */
-extern u8 gRebelPilotAssetsLoaded;       /* [0x3C], rebel pilot */
-extern u8 gCivilianAssetsLoaded;       /* [0x3D], civilian */
-extern u8 gBlackSoldierAssetsLoaded;       /* [0x50], black soldier */
-extern f32 gConstYardWalkerLightColor[3];
+f32 gConstYardWalkerLightColor[3] = { 0.4196078479f, 0.4509803951f, 0.4823529422f };
 
 void loadShieldPalette(void);
 int sprintf(char *, const char *, ...);
@@ -392,10 +398,10 @@ s32 load_dat_file_assets(void) {
             break;
     }
     name = NULL; // needed to match: keeps name live past lightColor, so CSE ties the loop-entry zero to name
-    if (gShieldAssetsLoaded != 0 || gCurrentLevel == LEVEL_CALAMARI) {
+    if (gDatSubtypeAssetsLoaded[0x32] != 0 || gCurrentLevel == LEVEL_CALAMARI) {
         loadShieldPalette();
     }
-    if (gTrooperAssetsLoaded != 0) {
+    if (gDatSubtypeAssetsLoaded[0x3B] != 0) {
         prefix = "imp_stuff/";
         if (gGameSettings.expansionPakPresent != 0) {
             sprintf(buf, "%strp_anm_run", prefix);
@@ -412,7 +418,7 @@ s32 load_dat_file_assets(void) {
             gGroundTroopAnimSlots[1] = 0xFFFF;
         }
     }
-    if (gRebelPilotAssetsLoaded != 0) {
+    if (gDatSubtypeAssetsLoaded[0x3C] != 0) {
         prefix = "reb_stuff/";
         if (gGameSettings.expansionPakPresent != 0) {
             sprintf(buf, "%sr_pilot_anm", prefix);
@@ -424,7 +430,7 @@ s32 load_dat_file_assets(void) {
             setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[2], 2.4f, 0);
         }
     }
-    if (gCivilianAssetsLoaded != 0) {
+    if (gDatSubtypeAssetsLoaded[0x3D] != 0) {
         prefix = "gnrc_stuff/";
         if (gGameSettings.expansionPakPresent != 0) {
             sprintf(buf, "%sciv_anm_run", prefix);
@@ -436,7 +442,7 @@ s32 load_dat_file_assets(void) {
             setPoolEntryPhaseAndMarkActive(gGroundTroopAnimSlots[4], 2.4f, 0);
         }
     }
-    if (gBlackSoldierAssetsLoaded != 0) {
+    if (gDatSubtypeAssetsLoaded[0x50] != 0) {
         prefix = "imp_stuff/";
         if (gGameSettings.expansionPakPresent != 0) {
             sprintf(buf, "%sblk_anm_run", prefix);

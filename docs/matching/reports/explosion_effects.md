@@ -415,3 +415,11 @@ In `UnkWakeState`, `f32 unk80, unk84, unk88;` became `Vec3f unk80;`. Kept: the 2
 ## B11 fix, 2026-12-07
 
 spawnDebrisBurstFromTemplate: up is union { struct Struct3f s; Vec3f v; } (a plain Vec3f initialiser changed the rodata, DIFF 40); spawnOrientedNpc gets (struct UnkVec3 *)up.v and (struct UnkVec3 *)owner->debrisPos[which]. Object still matches.
+
+## Data and bss
+
+Defined `gWhiteWakeColor` (u8[4]) and the pad `D_main_800A0D74` (u32[3], leftover code words). OBJECT MATCH.
+
+## Data and bss
+
+Defined (80139990 0xF20-0xFC0): `gGroundHitMarkerTime`, `gNextSullustBurstTime`, `gNextCraftWakeTime`, `gDebrisBurstForceField`, `D_main_bss_8013A8F0` (both struct UnkSprayParticleSlot, 0x30), `gSparkBurstForceField`, `gWaterSprayLoaded`. `gSparkBurstForceField` is 0x24 in the target and `gWaterSprayLoaded` sits at +0x24 of it, so it has its own struct `UnkSparkForceField` (0x24); `addEmitterForceField` takes `void *`. No aliases. check_func: OBJECT MATCH.

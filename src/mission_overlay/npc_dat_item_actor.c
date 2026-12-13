@@ -11,7 +11,12 @@
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/dat_npc_setup.h"
 #include "mission_overlay/slot_action_dispatch.h"
-#include "main/bss_80139020.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 
 typedef struct {
     u8 pad0[2];

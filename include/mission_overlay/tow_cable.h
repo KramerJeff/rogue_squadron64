@@ -4,7 +4,11 @@
 #include "PR/ultratypes.h"
 #include "common_types.h"
 
-#include "main/bss_80139020.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 
 // One segment of the snowspeeder tow cable (gTowCableSegments, a ring of 60).
 struct TowCableSegment {
@@ -28,8 +32,8 @@ struct TowCableState {
     Vec3f  target;      /* 0x34 */
     Vec3f  endPos;      /* 0x40: free end of the cable (computeTowCableEnd) */
     u32    endFallSpeed; /* 0x4C: read and written as an f32 */
-    u32    attachId;    /* 0x50: gTowCableAttachId, incremented per attach */
-}; // size 0x54(?)
+    u32    attachId;    /* 0x50: incremented per attach */
+}; // size 0x54
 
 void computeTowCableEnd(struct TowCableState*);
 void resetTowCable(void);

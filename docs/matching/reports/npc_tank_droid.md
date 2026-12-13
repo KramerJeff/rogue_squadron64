@@ -18,3 +18,7 @@ functions are left in assembly.
 Declarations of the shared functions called here now agree with their definitions (owning header where it can be included, else one matching local prototype); pointer arguments that no longer convert implicitly have explicit casts. Object match.
 
 Wrong or implicit shared declarations replaced by the owning header or a matching prototype (pointer arguments cast). Object match.
+
+## Data and bss
+
+Defined in C: gTankDroidLodDistances (f32[1]; the one use got a (u8 *) cast), gTankDroidForwardAxis, gTankDroidShotScaleA/B, pad D_mission_overlay_8010A8A8 (u32[2]). `AimV3`/`AimV4` typedefs moved above the data. No aliases. check_func: OBJECT MATCH.

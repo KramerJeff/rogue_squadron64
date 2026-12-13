@@ -52,5 +52,6 @@ struct game_config  {
 }; // size 0x50
 
 extern struct game_config gBootConfig;
+extern struct game_config *gBootConfigPtr;
 
 #endif

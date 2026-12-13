@@ -6,8 +6,33 @@
 // spawners (spawnTerrainPointLight*).
 #include "common.h"
 #include "main/streamed_voices_3d_audio.h"
+#include "PR/ultratypes.h"
 
-#include "main/bss_80139020.h"
+struct object_entry;
+
+struct CueAudioNode {
+    struct SndEmitter node;
+};
+
+u16 gNpcCategoryHeads[0x20];
+f32 gRayProbeStep[4];
+f32 gRayProbeHit[12];
+struct object_entry *gWeaponHobObjects[0xF];
+void *gWeaponInfo;
+struct CueAudioNode gCueAudioNodes[4];
+u8 gCueAudioFreeCount;
+u8 gCueAudioFreeStack[4];
+u16 gTieBombSprite;
+u8 gCueCollisionPhase;
+f32 gHomingCueTurnRate;
+s32 gLightsPalette;
+
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 
 #include "main/asset_subchunk_loading.h"
 #include "main/npc_cues_emitters.h"
@@ -25,7 +50,11 @@
 #include "factor5_list.h"
 #include "levels.h"
 #include "main/object_collision.h"
-#include "main/bss_80136FD0.h"
+#include "hmp.h"
+#include "main/grid_layer.h"
+#include "main/player_struct_init.h"
+#include "main/dat_file_loading.h"
+#include "main/grid_cell_cache.h"
 #include "mission_stats.h"
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
@@ -240,20 +269,8 @@ struct CueSetMsg {
     u8 flag;       /* 0x1C */
 };
 
-/* A 3D audio node (0x44 bytes) of the cue sound pool. */
-struct CueAudioNode {
-    struct SndEmitter node;     /* 0x00 */
-};
 
 
-extern u16 gNpcCategoryHeadCollidables;
-extern u16 D_main_bss_80139566;
-extern u16 D_main_bss_80139568;
-extern struct CueAudioNode gCueAudioNodes[];
-extern u8 gCueAudioFreeCount;
-extern u8 gCueAudioFreeStack[4];
-extern u8 gCueCollisionPhase;
-extern s32 gLightsPalette;
 extern f32 gAudioListenerPos[3];
 extern u8 D_main_bss_80138058[];
 void *rs_malloc(u32, u16);
@@ -361,10 +378,10 @@ s32 weaponCueNpcHandler(struct NpcContext *self, u16 msgId, void *msgData) {
         case 2:
         case 3:
         case 6:
-            linkNpcIntoChain(D_main_bss_80139568, self);
+            linkNpcIntoChain(gNpcCategoryHeads[4], self);
             break;
         default:
-            linkNpcIntoChain(D_main_bss_80139566, self);
+            linkNpcIntoChain(gNpcCategoryHeads[3], self);
             break;
         }
         if (gCurrentLevel == LEVEL_TALORAAN) {
@@ -450,7 +467,7 @@ s32 weaponCueNpcHandler(struct NpcContext *self, u16 msgId, void *msgData) {
         if (phase == 0 && (self->flags & 0x600) == 0) {
             step = *dt * 3.5f;
             excl = s->age < 1.0f ? s->owner : -1;
-            found = findNpcInScaledBoxRegionInl(s->frame.m[0], step, excl, gNpcCategoryHeadCollidables, (f32 *)&hit);
+            found = findNpcInScaledBoxRegionInl(s->frame.m[0], step, excl, gNpcCategoryHeads[0xE], (f32 *)&hit);
             if (found != 0xFFFF) {
                 if (hit.dist <= 0.34f) {
                 } else if (hit.dist <= 0.67f) {
@@ -464,7 +481,7 @@ s32 weaponCueNpcHandler(struct NpcContext *self, u16 msgId, void *msgData) {
         } else if (phase == 1 && (self->flags & 0x600) == 0x200) {
             step = *dt * 3.5f;
             excl = s->age < 1.0f ? s->owner : -1;
-            found = findNpcInScaledBoxRegionInl(s->frame.m[0], step, excl, gNpcCategoryHeadCollidables, (f32 *)&hit);
+            found = findNpcInScaledBoxRegionInl(s->frame.m[0], step, excl, gNpcCategoryHeads[0xE], (f32 *)&hit);
             if (found != 0xFFFF) {
                 if (hit.dist <= 0.34f) {
                 } else if (hit.dist <= 0.67f) {
@@ -478,7 +495,7 @@ s32 weaponCueNpcHandler(struct NpcContext *self, u16 msgId, void *msgData) {
         } else if (phase == 2 && (self->flags & 0x600) == 0x400) {
             step = *dt * 3.5f;
             excl = s->age < 1.0f ? s->owner : -1;
-            found = findNpcInScaledBoxRegionInl(s->frame.m[0], step, excl, gNpcCategoryHeadCollidables, (f32 *)&hit);
+            found = findNpcInScaledBoxRegionInl(s->frame.m[0], step, excl, gNpcCategoryHeads[0xE], (f32 *)&hit);
             if (found != 0xFFFF) {
                 if (hit.dist <= 0.34f) {
                 } else if (hit.dist <= 0.67f) {
@@ -677,7 +694,7 @@ void damageNpcsInRadius(struct EffectSource *src, u16 exclude) {
     msg.owner = 0xFFFF;
     msg.kind = 9;
     msg.hit = 0;
-    idx = findActiveNpcInSlotChain(gNpcCategoryHeadCollidables, &iter);
+    idx = findActiveNpcInSlotChain(gNpcCategoryHeads[0xE], &iter);
     while (idx != 0xFFFF) {
         if (idx != exclude) {
             obj = getNpcContextByIndex(idx)->mesh;
@@ -783,10 +800,10 @@ struct SprayProbe {
 extern u8 gCinematicActive;
 
 /*
- * Case 1 reads gTieBombSprite and D_main_bss_80139568 through a one-member struct cast. The target orders
+ * Case 1 reads gTieBombSprite and gNpcCategoryHeads[4] through a one-member struct cast. The target orders
  * these loads as if they could alias the stores to the new state block (gcc's MEM_IN_STRUCT rule): they are
- * aggregate members in the original. D_main_bss_80139568 is element [4] of the NPC slot pool gNpcCategoryHeads
- * (`gNpcCategoryHeads[4]` gives the same code, only the relocation name differs); gTieBombSprite sits in
+ * aggregate members in the original. gNpcCategoryHeads[4] is the NPC slot pool element
+ * (formerly D_main_bss_80139568); gTieBombSprite sits in
  * this file's cue state block at 0x80139730..0x80139743.
  */
 s32 sprayEffectEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgData) {
@@ -836,7 +853,7 @@ s32 sprayEffectEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgDa
         s->kind = msg->kind;
         s->radius = 2.5f;
         s->done = 0;
-        linkNpcIntoChain(((struct { u16 v; } *)&D_main_bss_80139568)->v, self);
+        linkNpcIntoChain(((struct { u16 v; } *)&gNpcCategoryHeads[4])->v, self);
         return 1;
     }
     case 2:
@@ -882,7 +899,7 @@ s32 sprayEffectEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgDa
         if (s->unkCC < 1.0f) {
             excl = s->owner;
         }
-        found = findNpcInScaledBoxRegionInl((f32 *)&probe, *(f32 *)msgData, excl, gNpcCategoryHeadCollidables, (f32 *)&hit);
+        found = findNpcInScaledBoxRegionInl((f32 *)&probe, *(f32 *)msgData, excl, gNpcCategoryHeads[0xE], (f32 *)&hit);
         if (found != 0xFFFF) {
             struct SprayHitMsg hmsg;
 
@@ -976,7 +993,6 @@ s32 sprayEffectEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgDa
 
 extern u8 gCinematicActive;
 extern s32 gMissionDifficulty;
-extern void *gWeaponInfo;
 s32 guidedEffectNpcHandler(struct NpcContext *, u16, void *);
 s32 sprayEffectEmitterNpcHandler(struct NpcContext *, u16, void *);
 s32 weaponCueNpcHandler(struct NpcContext *, u16, void *);
@@ -1102,14 +1118,8 @@ s32 dispatchCueByCategory(s32 kind, u16 owner, f32 *frame, f32 *scale, s32 withL
 INCLUDE_RODATA("asm/nonmatchings/main/npc_cues_emitters", tieBombSpriteName);
 
 extern char tieBombSpriteName[];
-extern s32 gLightsPalette;
-extern void *gWeaponInfo;
 extern s32 gDataManifestSlot;
 extern OSId gMainLoopWorkerId;
-extern u8 gCueAudioFreeStack[4];
-extern u8 gCueAudioFreeCount;
-extern u8 gCueCollisionPhase;
-extern f32 gHomingCueTurnRate;
 void *rs_malloc(u32, u16);
 void initGuidedSoundFreeList(void);
 void *load_asset(char *);
@@ -1202,8 +1212,6 @@ u16 findNpcHitAlongVelocityExcluding(f32 *frame, u16 skip, f32 scale, s32 exclud
     return 0xFFFF;
 }
 
-extern s32 gLightsPalette;
-extern void *gWeaponInfo;
 void rs_free(void *);
 
 void freeEffectAssetBuffers(void) {
@@ -1253,8 +1261,6 @@ struct RayCaster {
     u16 selfIdx;
 };
 
-extern f32 gRayProbeStep[3];
-extern f32 gRayProbeHit[6];
 
 s32 findNpcAlongDirectionRay(struct RayCaster *ray, s32 unused UNUSED, f32 *hitPos, u16 chain) {
     struct findActiveNpcInSlotChain_arg1 iter;

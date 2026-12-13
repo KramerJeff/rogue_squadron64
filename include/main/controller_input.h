@@ -3,6 +3,9 @@
 
 #include "PR/ultratypes.h"
 
+extern u32 gPreviousButtonsPressed[];
+extern u32 gNewButtonsPressed[];
+
 void setNewAndPreviousButtonsPressed(void);
 u32  getControllerButtonAndStick(u8);
 void initNewAndPreviousButtonsPressed(void);

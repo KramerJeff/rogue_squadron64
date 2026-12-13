@@ -15,24 +15,23 @@
 #include "hmp.h"
 #include "game_settings.h"
 #include "main/npc_slots.h"
-#include "main/bss_80139020.h"
+#include "PR/ultratypes.h"
+#include "common_types.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/mesh_objects.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "rs_math.h"
 #include "main/math_vec_trig.h"
 #include "mission_overlay/hud_targeting.h"
 #include "main/dat_file_loading.h"
 #include "main/display_list_builder.h"
 #include "main/texture_loader.h"
-#include "main/bss_80130BD0.h"
-
-// Interim BSS externs
-extern struct Radar *gRadar;
-extern u16 gRadarNearbyNpcCounts[];
-extern s16 gRadarObjectiveMarkerCount; //
-// nonmatching gRadar, 0x10
-// nonmatching gRadarNearbyNpcCounts, 0x10
-// nonmatching gRadarObjectiveMarkers, 0x80
-// nonmatching gRadarObjectiveMarkerCount, 0x10 (last bss variable, has padding after it)
-
+#include "PR/os.h"
+#include "main/player_struct_init.h"
+#include "main/terrain_grid_raster.h"
+#include "main/grid_cell_cache.h"
 
 struct RadarVec3 {
     f32 v[3];
@@ -58,7 +57,12 @@ struct UnkRegisteredObject {
     s32 maxCount;           /* 0x44 */
 };
 
-extern struct UnkRegisteredObject *gRadarObjectiveMarkers[];
+struct Radar *gRadar;
+u32 D_mission_overlay_8010BFE4;
+u32 D_mission_overlay_8010BFE8[2];
+u16 gRadarNearbyNpcCounts[8];
+struct UnkRegisteredObject *gRadarObjectiveMarkers[32];
+s16 gRadarObjectiveMarkerCount;
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -76,38 +80,31 @@ struct RadarFaceView {
 f32 sinf(f32);
 f32 cosf(f32);
 
-// Interim Data externs
-extern f32 gRadarNearbyNpcRadius;
-extern u8 radarBlipCategoryColors[];
-extern u8 gRadarPaletteNormal[0x30];
-extern u8 gRadarPaletteInverted[0x30];
-extern u8 gRadarPaletteAtSt[0x30];
-
-/*
-f32 gRadarNearbyNpcRadius = 0.25f
-u8 radarBlipCategoryColors[][2] { 
-    {0x19, 0x0C},
-    {0x17, 0x0C},
-    {0x12, 0x0D},
-    {0x13, 0x0C},
-    {0x14, 0x0D},
-    {0x16, 0x0D},
-    {0x18, 0x0D},
-    {0x15, 0x0E},
-    {0xFF, 0x00},
-    {0x00, 0x00},
+f32 gRadarNearbyNpcRadius = 0.25f;
+u8 radarBlipCategoryColors[20] = {
+    0x19, 0x0C, 0x17, 0x0C, 0x12, 0x0D, 0x13, 0x0C, 0x14, 0x0D,
+    0x16, 0x0D, 0x18, 0x0D, 0x15, 0x0E, 0xFF, 0x00, 0x00, 0x00,
 };
-u8 gRadarPaletteNormal[0x30] = {...};
-u8 gRadarPaletteInverted[0x30] = {...};
-u8 gRadarPaletteAtSt[0x30] = {...};
-u32 data_junk_0C4DB0 D_mission_overlay_8010A088[] = {
-    0x08042880,
-    0x00000000,
+u8 gRadarPaletteNormal[0x30] = {
+    0x00, 0x00, 0x00, 0x16, 0x16, 0x16, 0x2A, 0x2A, 0x2A, 0x3F, 0x3F, 0x3F,
+    0x55, 0x55, 0x55, 0x6A, 0x6A, 0x6A, 0x7F, 0x7F, 0x7F, 0x94, 0x94, 0x94,
+    0xAA, 0xAA, 0xAA, 0xBF, 0xBF, 0xBF, 0xD4, 0xD4, 0xD4, 0xE9, 0xE9, 0xE9,
+    0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF,
 };
-*/
+u8 gRadarPaletteInverted[0x30] = {
+    0xE9, 0xE9, 0xE9, 0xD4, 0xD4, 0xD4, 0xBF, 0xBF, 0xBF, 0xAA, 0xAA, 0xAA,
+    0x94, 0x94, 0x94, 0x7F, 0x7F, 0x7F, 0x6A, 0x6A, 0x6A, 0x55, 0x55, 0x55,
+    0x3F, 0x3F, 0x3F, 0x2A, 0x2A, 0x2A, 0x16, 0x16, 0x16, 0x00, 0x00, 0x00,
+    0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+u8 gRadarPaletteAtSt[0x30] = {
+    0xE9, 0xE9, 0xE9, 0xE9, 0xE9, 0xE9, 0xBF, 0xBF, 0xBF, 0xAA, 0xAA, 0xAA,
+    0x94, 0x94, 0x94, 0x7F, 0x7F, 0x7F, 0x6A, 0x6A, 0x6A, 0x55, 0x55, 0x55,
+    0x3F, 0x3F, 0x3F, 0x2A, 0x2A, 0x2A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+u32 D_mission_overlay_8010A088[2] = { 0x08042880, 0x00000000 };
 
-extern u16 gLevelTerrainWidth;
-extern struct hmp_tile *gLevelTerrainTiles;
 
 void rasterizeRadarTerrainColumn(struct Radar *radar, s32 x) {
     s32 y;
@@ -132,9 +129,9 @@ void rasterizeRadarTerrainColumn(struct Radar *radar, s32 x) {
     }
     if (y > 0) {
         if (y <= maxY) {
-            tileIdx += y * gLevelTerrainWidth;
+            tileIdx += y * gLevelTerrain.width;
         } else {
-            tileIdx += maxY * gLevelTerrainWidth;
+            tileIdx += maxY * gLevelTerrain.width;
         }
     }
     tiles = gLevelTerrain.tiles;
@@ -178,7 +175,7 @@ void rasterizeRadarTerrainRow(struct Radar *radar, s32 y) {
             tileIdx += maxX;
         }
     }
-    tiles = gLevelTerrainTiles;
+    tiles = gLevelTerrain.tiles;
     while (x < end) {
         tile = &tiles[*tileIdx & 0x1FFF];
         px = &row[x & 0x1F];
@@ -769,14 +766,14 @@ void renderRadarMinimap(struct Radar *radar) {
         }
     }
     speed = sqrtfAsm(craft[3] * craft[3] + craft[5] * craft[5]);
-    if (gPrimaryViewCamera->viewMode != 3 || !(gGameSettings.unlockAndSettingsFlags[0] & 0x10) || radar->hasCockpitRadar == 0) {
+    if (gSceneViewSlots[0].camera->viewMode != 3 || !(gGameSettings.unlockAndSettingsFlags[0] & 0x10) || radar->hasCockpitRadar == 0) {
         radar->radarmeshdef1.vertex_pointers[0] = radar->hudOctagonCorners;
         *(struct RadarMat43 *)radar->radarmeshdef0.mtx = *(struct RadarMat43 *)radar->matrix1;
         alpha = gHudOpacity;
     } else {
         copyCockpitModelMatrix((struct UnkMat4x3Copy *)radar->radarmeshdef0.mtx);
         radar->radarmeshdef1.vertex_pointers[0] = radar->cockpitOctagonCorners;
-        if ((gGameSettings.unlockAndSettingsFlags[0] & 0x10) && !(gPlayer0FlagWord.flags & 0x100) &&
+        if ((gGameSettings.unlockAndSettingsFlags[0] & 0x10) && !(gPlayers[0].inner.stateFlags.flags & 0x100) &&
             getCockpitDisplayTimer() == 0.0f && (!isBombSightActive() || !getHudSecondaryWeaponCount())) {
             alpha = 1.0f;
         } else {

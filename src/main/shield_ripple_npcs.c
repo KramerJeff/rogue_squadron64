@@ -17,7 +17,11 @@
 #include "main/mesh_objects.h"
 #include "main/matrix_frame_math.h"
 #include "main/lookup_tables_asset_load.h"
-#include "main/bss_80139020.h"
+#include "PR/ultratypes.h"
+#include "hob.h"
+#include "main/scene_slots.h"
+#include "main/npc_cues_emitters.h"
+#include "main/random_effect_npcs.h"
 #include "main/random_effect_npcs.h"
 #include "main/dat_file_loading.h"
 #include "level_objectives.h"
@@ -323,10 +327,11 @@ typedef struct {
 typedef struct { Mat4x3 m; } HaFrame;
 typedef struct { f32 x, y, z; } HaV3;
 
-extern f32 shieldHitRippleThreshold;
-extern u8 shieldHitColorRed[];
-extern u8 shieldHitColorGreen[];
-extern void *gShieldPalette;
+f32 shieldHitRippleThreshold = 60000.0f;
+u8 shieldHitColorRed[4] = { 0xEF, 0x51, 0x52, 0xFF };
+u8 shieldHitColorGreen[4] = { 0x84, 0xE7, 0x18, 0xFF };
+u32 D_main_800A0D8C = 0x00001021;
+void *gShieldPalette;
 
 struct MeshInstance *instantiateHobObjectByName(char *);
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }

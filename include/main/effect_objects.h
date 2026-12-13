@@ -11,6 +11,19 @@ void computeAimAnglesFromObjectPositions(Mat4x3, Mat4x3, Vec3f, f32);
 void resetSceneNodeShakeStateArray(void);
 void computeAimAnglesFromPoints(Vec3f, Vec3f, Vec3f, f32);
 
+// One entry of a craftCameraDefTables table: the starting state of one effect object.
+struct UnkEffectPieceDef {
+    u16 viewMode;   /* -> obj->unk04 */
+    u16 motionMode; /* -> obj->unk02 */
+    u16 flags;      /* -> obj->unk00 */
+    u16 pad06;
+    f32 speed;      /* -> obj->unk98, unk9C, unkA0 */
+    f32 pos[3];
+    f32 ang[3];
+    f32 vel[3];
+    f32 acc[3];
+}; // size 0x3C
+
 /* Definitions in main/effect_objects.c. */
 struct CameraObject;
 struct inner_player_struct;
@@ -37,6 +50,7 @@ void updateCamerasAndViewMatrices(f32 dt);
 
 void startLevelDatCamera(s32, char *);
 
-extern char *gCutsceneCameraItemName; /* name of the effect object the objective waits for */
+extern struct UnkEffectPieceDef gXWingCameraDefs[6];
+extern char *gCableCamItemName;
 
 #endif

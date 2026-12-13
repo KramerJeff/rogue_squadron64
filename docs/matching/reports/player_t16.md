@@ -64,3 +64,7 @@ Rewritten in the shape of `playerFalconUpdateFlight` (player_falcon): the `bea` 
 
 The same 6.0 trick should finish `playerFalconUpdateFlight` (player_falcon, its 5.625 clamp) and
 `playerNabooStarfighterUpdateFlight` (player_naboo_starfighter, its 6.0 clamp), both score 3 with exactly this difference.
+
+## Data and bss
+
+Defined: gT16CraftAnimEntries[4], gT16CraftAnimList, gT16ShotScale, D_mission_overlay_80109A54[3] (pad words). No aliases. strT16BlasterAttach keeps its INCLUDE_RODATA; strT16Glwa and strT16Trl removed. Strings in the craft anim table are literals now; their INCLUDE_RODATA lines are gone. check_func.py prints a .data first-difference PROBLEM and 'symbol str...: other objects reference it' because the target relocation names the string symbol while ours names .rodata+offset (tool gap, not a code difference). Checked by hand: rodata size and bytes match, and every string reloc offset equals the original symbol's offset in build/ref.

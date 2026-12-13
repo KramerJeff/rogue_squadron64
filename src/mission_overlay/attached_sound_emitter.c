@@ -1,9 +1,10 @@
 // A 3D sound emitter that follows an NPC (spawned by each player craft and by wingmen). The player crafts
 // and npc_wingman spawn attached3DSoundEmitterNpcHandler with Emitter3DSpawn {ownerSlot, descIdx}; it takes an NPC
 // reference to the owner, adds a MusyX emitter (sndAddEmitter) with the fx, distances and volumes of
-// attachedSoundEmitterDescs[descIdx], joins gNpcCategoryHeadSoundEmitters, and every tick (action 3) moves the
+// attachedSoundEmitterDescs[descIdx], joins gNpcCategoryHeads[0x1C], and every tick (action 3) moves the
 // emitter to the owner's frame and pitch-bends it by the owner's distance and frame value f10. Action 2 removes it.
 #include "common.h"
+#include "main/npc_cues_emitters.h"
 #include "player.h"
 #include "PR/ultratypes.h"
 
@@ -46,8 +47,26 @@ typedef struct {
     f32 z;
 } Emitter3DTarget;
 
-extern Emitter3DDesc attachedSoundEmitterDescs[];
-extern u16 gNpcCategoryHeadSoundEmitters;
+Emitter3DDesc attachedSoundEmitterDescs[18] = {
+    { 0xE, 0, 100, 0.5f, 12.0f, 1.875f, 3.75f, 0x1000, 0x1000 },
+    { 0x11, 0, 100, 0.5f, 12.0f, 2.25f, 3.375f, 0x1000, 0x1000 },
+    { 0xF, 0, 90, 0.5f, 12.0f, 3.0f, 5.625f, 0x1000, 0x1000 },
+    { 0x12, 0, 100, 0.5f, 12.0f, 3.0f, 4.5f, 0x1000, 0x1000 },
+    { 0x13, 0, 90, 0.5f, 12.0f, 2.625f, 3.5625f, 0x1000, 0x1000 },
+    { 0x2E, 0, 120, 0.6f, 18.0f, 1.875f, 3.75f, 0x1000, 0x1000 },
+    { 0x7, 0, 120, 0.6f, 14.0f, 2.625f, 3.75f, 0x0, 0x400 },
+    { 0x32, 0, 90, 0.6f, 14.0f, 1.875f, 3.75f, 0x1000, 0x1000 },
+    { 0x6F, 0, 110, 0.5f, 1e+01f, 1.875f, 3.75f, 0x1000, 0x1000 },
+    { 0xE, 0, 120, 0.5f, 1e+01f, 1.875f, 3.75f, 0x1000, 0x1000 },
+    { 0x11, 0, 120, 0.3f, 1e+01f, 2.25f, 3.375f, 0x1000, 0x1000 },
+    { 0xF, 0, 120, 0.3f, 1e+01f, 3.0f, 5.625f, 0x1000, 0x1000 },
+    { 0x12, 0, 120, 0.3f, 1e+01f, 3.0f, 4.5f, 0x1000, 0x1000 },
+    { 0x13, 0, 120, 0.0f, 1e+01f, 2.625f, 3.5625f, 0x1000, 0x1000 },
+    { 0x2E, 0, 120, 0.6f, 12.0f, 1.875f, 3.75f, 0x1000, 0x1000 },
+    { 0x7, 0, 120, 0.6f, 18.0f, 2.625f, 3.75f, 0x1000, 0x800 },
+    { 0x32, 0, 90, 0.6f, 12.0f, 1.875f, 3.75f, 0x1000, 0x1000 },
+    { 0xE, 0, 120, 0.5f, 1e+01f, 1.875f, 3.75f, 0x1000, 0x1000 },
+};
 
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
@@ -83,7 +102,7 @@ s32 attached3DSoundEmitterNpcHandler(struct NpcContext *npc, u16 action, void *s
             fxId = 0x78;
         }
         sndAddEmitter(&ctx->emitter, (struct SndFVector *)frame, (struct SndFVector *)&frame->x, desc->maxDis, desc->comp, 0xF, fxId, desc->maxVol, desc->minVol);
-        linkNpcIntoChain(gNpcCategoryHeadSoundEmitters, npc);
+        linkNpcIntoChain(gNpcCategoryHeads[0x1C], npc);
         return 1;
     case 2:
         destroyNpcSlotChain(ctx->ownerRef);
@@ -98,7 +117,7 @@ s32 attached3DSoundEmitterNpcHandler(struct NpcContext *npc, u16 action, void *s
         if (frame == NULL) {
             goto destroy;
         }
-        if (owner == (u16)getPlayerNpcSlot(0) && (gPlayer0FlagWord.flags & 0x100)) {
+        if (owner == (u16)getPlayerNpcSlot(0) && (gPlayers[0].inner.stateFlags.flags & 0x100)) {
             sndUpdateEmitter(&ctx->emitter, (struct SndFVector *)frame, (struct SndFVector *)&frame->x, 0);
             return 1;
         }

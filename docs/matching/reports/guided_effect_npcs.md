@@ -46,7 +46,8 @@ go (compiled first time) about 25 min; 90 -> 19 about 30 min; the last s3/s4 swa
   handler passes `dt` in `a1`.
 - `gGuidedSoundNodes` is now `GuidedAudioNode[4]` (0x44-byte 3D audio nodes) instead of `u8[4][0x44]`;
   `gGuidedSoundFreeCount` / `80139864` are `u8` (the handler reads them with `lbu`). `initGuidedSoundFreeList` still
-  matches with a `u8 *`.
+  matches with a `u8 *`. The filler `bss_pad_5FA70[3]` between them is gone: modern-asn64 now 4-aligns the
+  4-byte `gGuidedSoundFreeList` itself (2026-12-12).
 - Message structs: `GuidedSpawnTmpl` (message 1, the same layout as npc_cues_emitters's `CueSpawnTmpl`), `GuidedTrailTmpl`
   (npc_cues_emitters's `UnkByteDebrisTemplate`), `GuidedHitMsg`/`GuidedHurtMsg` (message 5 out / in), `GuidedDrawMsg`,
   `GuidedSetMsg` (message 10), `GuidedTypeQuery` (message 11).
@@ -88,3 +89,7 @@ spawnTrailNpc / spawnRandomScaleEffectDefault / spawnExplosionSprite, and `npc->
   to `s32`) would remove the local prototype here.
 - `instantiateHobObjectByName` has no header prototype (defined in mesh_objects.c as `struct MeshInstance *(u8 *)`;
   several files declare `u8 *(char *)`). Declared locally here to match the definition.
+
+## Data and bss
+
+Defined `gGuidedEffectLodDistances` (f32[4]). OBJECT MATCH.
