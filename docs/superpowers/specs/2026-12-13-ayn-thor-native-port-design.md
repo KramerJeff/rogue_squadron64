@@ -37,8 +37,8 @@ Snapdragon 865 (Adreno 650). Both are 64-bit ARM.
 ## Anti-goals
 
 - **Breaking the matching build.** `make` must still produce `build/tyler.z64` with sha1
-  `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, and `tools/check_all.sh` must report 0 failing, after every change to
-  shared `src/` or `include/` files.
+  `ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d`, and `tools/check_all.sh` must report 0 failing. Port work does not
+  edit `src/` or `include/` at all.
 - **Distributing Nintendo's or Factor 5's work.** Others will build and install the port (owner decision,
   2026-12-13). No ROM bytes, extracted assets or code translated from the ROM's microcode go in git, in a build's
   output or in the APK. The ROM is needed only at run time, never to compile. Whether prebuilt APKs are published
@@ -50,18 +50,23 @@ Snapdragon 865 (Adreno 650). Both are 64-bit ARM.
 
 - Repo rules (`CLAUDE.md`): work on a branch, test-driven development, no code comments, git done by a Sonnet
   agent.
-- Port-only code lives in a new `port/` tree. **Game files stay clean** (owner decision, 2026-12-13): changes to
-  shared `src/` and `include/` files are few and small, guarded so the SN build sees the exact same tokens it sees
-  today. Byte swapping, pointer handling and the second screen are port code, not edits spread through game files.
-  Where a game function cannot work natively without a large change, the port may provide its own version in
-  `port/` and the native build leaves the game's version out.
+- Port-only code lives in a new `port/` tree. **The decomp's files are never edited for the port** (owner
+  decision, 2026-12-13, revised the same day): `src/` and `include/` stay exactly as the matching decomp has them.
+  The native build copies them into its build directory, applies the patch files in `port/patches/` (one per
+  changed file, mirroring its path) and compiles the copy. Every native change to game code, from a pointer cast to
+  a rewritten function, is a patch; byte swapping, the libultra replacement, the renderer and the second screen are
+  new files under `port/`. A test fails when a patch no longer applies, so a decomp change that touches a patched
+  file is noticed at once. Because the matching build never sees the patches, port work needs no ROM check.
 - The repo has no `LICENSE` file. The owner should pick one before others build the port; `port/` code follows it.
-- 57 game files define inline-assembly helpers (`sqrtfAsm`, `sqrtfAsmMovable`, `fabsfAsm`). The native build needs
-  a C version of each. The likely route is one shared header that the native build selects; the matching build
-  keeps the per-file definitions.
-- The game assumes 32-bit pointers and big-endian data; the Thor is 64-bit little-endian. Asset loaders write
-  32-bit pointers into loaded files (`loadAndRelocateAsset`, `docs/hob_files`); the display lists the game builds
-  hold 32-bit addresses.
+- 49 game files define inline-assembly helpers (`sqrtfAsm`, `sqrtfAsmMovable`, `fabsfAsm`). Their patches replace
+  each local definition with an include of a port header that uses compiler builtins.
+- The game assumes 32-bit pointers and big-endian data; the Thor is 64-bit little-endian and runs only 64-bit apps
+  (owner, 2026-12-13), so the port is a 64-bit build. Game code casts between pointers and 32-bit integers at about
+  865 places in 95 files (371 integer to pointer, 494 pointer to integer, counted with clang on 2026-12-13), stores
+  pointers in `u32`/`s32` fields, uses byte offsets and allocation sizes that assume 4-byte pointers, builds display
+  lists with raw 32-bit address words, and tests or builds N64 addresses (`0x80xxxxxx`, physical addresses for the
+  RDP). Asset loaders write 32-bit pointers into loaded files (`loadAndRelocateAsset`, `docs/hob_files`). All of
+  this is fixed in patches, one subsystem at a time, as each milestone reaches it.
 - The game uses a small part of libultra: threads and message queues, PI DMA, the VI, the RSP task calls, the
   controller, Rumble Pak, EEPROM and Controller Pak calls, timers, and `guPerspective` / `guScale` / `guMtxCatL`
   (about 55 functions in all).
@@ -89,10 +94,11 @@ the start.
 
 ### Build
 
-- A CMake build for the native target, separate from the `Makefile`. It compiles every `src/**/*.c` plus `port/`
-  with clang and `-DTARGET_NATIVE`, for desktop and for the Android NDK (arm64-v8a).
-- The matching build is untouched. The verification after any change to shared files is the existing one:
-  `make`, the sha1, `tools/check_all.sh`.
+- A CMake build for the native target, separate from the `Makefile`. It copies `src/` and `include/` into its
+  build directory, applies `port/patches/`, and compiles every game C file of that copy plus `port/` with clang
+  and `-DTARGET_NATIVE`, for desktop and for the Android NDK (arm64-v8a).
+- The matching build is untouched and never sees a patch. A decomp change to a patched file is checked by the
+  patch test; the decomp's own checks (`make`, the sha1, `tools/check_all.sh`) are unchanged.
 
 ### Platform layer and libultra replacement (`port/`)
 
@@ -112,12 +118,16 @@ the start.
 
 - **Byte order.** Big-endian asset data is swapped when loaded, per format, using the format notes in `docs/`.
   *Builder's call:* where the swap tables live and how they are tested.
-- **Pointers in assets.** Because game files stay clean, each asset format is unpacked by port code into native
-  structs with full-width pointers, laid out as the game's C expects them when compiled natively. The port's
-  loaders replace the game's relocation step (`loadAndRelocateAsset` and the per-format fixups) in the native
-  build.
+- **Pointers in game code.** Patches change integer types that hold pointers to `uintptr_t`, pointer casts to
+  `(uintptr_t)`, and byte offsets and sizes that assume 4-byte pointers to `offsetof` / `sizeof`. N64 addresses
+  the game computes (`osMemSize | 0x80000000`, `(w & 0xFFFFFF) | 0x80000000`, KSEG0 tests) are patched to use a
+  port-owned memory arena that stands in for the N64's RDRAM.
+- **Pointers in assets.** Each asset format is unpacked by port code into native structs with full-width
+  pointers, laid out as the patched game C expects them. The port's loaders replace the game's relocation step
+  (`loadAndRelocateAsset` and the per-format fixups) in the native build.
 - **Display lists.** The native build uses a wide `Gfx` with pointer-sized address words, as the Mario 64 PC port
-  does, and the game's display-list macros are the GBI macros, so the game code does not change.
+  does, through a port `PR/gbi.h`. The places that write raw words or assume an 8-byte `Gfx` (the static combine
+  mode table, inline data after a command, chunk links, the mesh patch list) are patched.
 
 ### Graphics
 
@@ -184,7 +194,7 @@ hand-drawn in the game's style; the objective text is a placeholder.
 - **How it is drawn:** during a mission, port code builds a second display list for the bottom screen by calling
   the game's own drawing functions (the radar drawn into its own viewport, the objectives and status as text and
   sprites), and the top screen's HUD skips the radar. The renderer draws that list into a second surface. Any hook
-  this needs in game files is one of the few small guarded changes.
+  this needs in game code is a patch.
 - **Outside missions** (menus, hangar, cutscenes) the bottom screen shows a simple static panel. *Builder's call.*
 - **Android:** the Thor shows the bottom screen as a second display. A Java `Presentation` on that display holds a
   `SurfaceView`; native code gets its own EGL surface on it, sharing the GL context with the top screen. On the
@@ -228,8 +238,9 @@ hand-drawn in the game's style; the objective text is a placeholder.
   the assembly rewrites.
 - Renderer: golden-image tests of single display lists captured from the running game, compared within a
   tolerance.
-- After any change to a shared `src/` or `include/` file: the full matching build, the sha1, and
-  `tools/check_all.sh`.
+- Patches: a test applies every patch to a fresh copy and fails when one does not apply cleanly.
+- The decomp's `src/` and `include/` are not changed by port work; a branch that changes them anyway runs the full
+  matching build, the sha1 and `tools/check_all.sh`.
 
 ## Left to the builder
 
