@@ -1656,3 +1656,26 @@ and plan: `docs/superpowers/specs/2026-12-13-asset-extraction-design.md`, `docs/
   building a ROM that does not match. Re-extracting under the new zlib saves those streams in `zz/`.
 - splat's re-split leaves `assets/blob/` alone, so edits survive it; `make` only extracts when `layout.json` is
   missing.
+
+## Image converter (2026-12-13)
+
+Branch `claude/image-converter`. `tools/convert_images.py` writes the game's images to `assets/png/`: 1,777 HMT
+textures, 251 images from 105 full-header files, 54 extra greyscale layers and 61 JFIF files, decoded by the rules of
+`parseImageFile`, `packTlutEntriesRgba5551` and `loadTextureToMemory` (`texture_loader.c`); `image_files.md` has the
+table. `tools/test_convert_images.py` has 31 tests. Spec and plan: `docs/superpowers/specs/2026-12-13-image-converter-design.md`,
+`docs/superpowers/plans/2026-12-13-image-converter.md`.
+
+**Lessons.**
+
+- The matching C settles format questions the old notes guessed at: the flags are the top bits of the 16-bit
+  `flags_type` word, the "always 1" byte is the mipmap count and "bit depth" is the extra layer's size shift, type 3
+  is RGB888 unless alpha is embedded, and the HMT texture count is a u16.
+- Follow the game's loader for containers too, not just pixels: full-header chains step by `(size + 7) & ~3`. A parser
+  that required an exact chain silently missed 13 files; the review caught it by reading `loadAssetAndIterateSubchunks`.
+- Report what a classifier rejects when it half-matches, or coverage gaps stay invisible.
+- `koelsch_HMT` is the Naboo Starfighter's texture file, encrypted with the cheat hash (`decrypt_ns_hmt`).
+
+Left from the review (none changes today's output): keyed I4 at odd widths is skewed by the game (it advances
+`w >> 1` bytes a row; `radardish_HMT` `sensor.0`), the type 3 keyed next-pixel bug is not in the doc table, a zero
+offset is read as a real one (the game treats it as NULL), an HMT texture offset of 0 is not handled, a bad layer
+drops its good main image, old outputs stay in `assets/png/`, and names keep 32 bytes where the game keeps 16.

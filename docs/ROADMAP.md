@@ -64,9 +64,13 @@ In rough order of value.
      `assets/blob/` (804 files) and packs it back; edited files repack. Left from its review: a missing `zz/` file
      gives a traceback, `make` does not notice a deleted asset file, the docs do not give the ~36 KB of free space,
      and no test has nested directories.
-   - Format converters for the unpacked files (images to PNG, HOB/HMT to glTF, sound to WAV, text), one format at
-     a time, using the format notes in `docs/` (the section 5 investigators' parsers for cutscene, HOB and DAT files,
-     in `~/rs64_work/s5*/` in WSL, are a start).
+   - ~~Images to PNG~~: done 2026-12-13 (`HISTORY.md`, "Image converter"). `tools/convert_images.py` converts the HMT
+     textures and the full-header image files. Left: partial-header fonts and medals, raw backdrops, terrain `tex`,
+     the encrypted `koelsch_HMT` (the Naboo Starfighter, decrypted with the cheat hash), and the review's small items
+     (odd-width keyed I4 skew, NULL offsets, stale outputs; listed in its HISTORY entry).
+   - Other format converters (HOB/HMT models to glTF, sound to WAV, text), one format at a time, using the format
+     notes in `docs/` (the section 5 investigators' parsers for cutscene, HOB and DAT files, in `~/rs64_work/s5*/` in
+     WSL, are a start).
    - The zlib version question in the README.
 
 ## Naming and documentation plan
