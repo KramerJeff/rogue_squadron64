@@ -1576,7 +1576,7 @@ compiler (`$at` used as a register, 64-bit `ld`/`sd`, `bal` to read the program 
 ## Data and bss in C (2026-12-12 to 12-13)
 
 Branch `claude/data-bss`. All game data, rodata and bss in `main`, the three overlays and `zlib` is now defined in
-the C file that owns it and linked from the C objects. The ROM hash did not change at any step. Left in splat's
+the C file that owns it and linked from the C objects. Every wave ended with the hash matching. Left in splat's
 assembly on purpose: libultra's (built from `ultralib`), the data of the hand-written segments (`8F970`'s bss,
 `A2360`, `A2380`, `A2390`) and `main/381C0`, an unreferenced table whose owner the link order cannot decide.
 
@@ -1594,8 +1594,9 @@ commons their natural alignment.
   object's place. Statics come before globals in the object, so a file that mixes them cannot use `static`.
 - Filler bytes between objects are genuine: do not delete them or shrink an array to hide them. They are part of
   the original layout.
-- When the target names a sub-symbol (`D_main_bss_801375EC` inside a larger object), the name belongs to the
-  linker's address assignment, not to the C. Fold it with an `addend:` reloc line, not a symbol of its own.
+- When the original code loads a sub-object name as its own symbol (`curSeqIdByte` inside `curSeqId`), the C keeps
+  an `extern` and a `provisional.ld` assignment resolves it (`curSeqIdByte = curSeqId + 3;`). The `addend:` line in
+  `reloc_addrs.txt` is for references from hand-written asm (`synthInfoPbInfo` in `8F970.s`).
 - A converted symbol left in a linker symbol file silently overrides the C definition, so a misplaced object still
   links to the right address. That is why `--check` looks for it.
 - The shared `include/main/bss_*.h` headers are gone. Declarations are `extern` in the owner's header; types that
