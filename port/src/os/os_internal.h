@@ -10,6 +10,19 @@ void rs64_os_post_mesg(OSMesgQueue *mq, OSMesg msg, int jam);
 void rs64_os_post_event(OSEvent e);
 void rs64_os_idle(void);
 
+#include <stddef.h>
+#include <PR/sptask.h>
+
+void rs64_unimplemented(const char *name);
+void rs64_sha1(const void *data, size_t len, u8 out[20]);
+int rs64_rom_load(const char *path, char *err, size_t errlen);
+void rs64_rom_set_for_test(const u8 *data, size_t len);
+const u8 *rs64_rom_data(size_t *len);
+u32 rs64_vi_swap_count(void);
+void *rs64_vi_current_fb(void);
+extern void (*rs64_gfx_task_hook)(OSTask *task);
+void rs64_eeprom_set_path(const char *path);
+
 typedef struct Rs64Thread Rs64Thread;
 
 void rs64_sched_lock(void);

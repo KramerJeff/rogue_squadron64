@@ -16,3 +16,5 @@ add_test(NAME check_object_count_cases
     -P ${RS64_ROOT}/port/tests/test_check_object_count.cmake)
 rs64_add_test(test_os_thread test_os_thread.c LIBS rs64_os)
 set_target_properties(test_os_thread PROPERTIES ENABLE_EXPORTS ON)
+rs64_add_test(test_rom test_rom.c LIBS rs64_os)
+rs64_add_test(test_os_services test_os_services.c LIBS rs64_os)

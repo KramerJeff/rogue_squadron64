@@ -86,7 +86,7 @@ void rs64_os_post_mesg(OSMesgQueue *mq, OSMesg msg, int jam) {
     if (mq->validCount < mq->msgCount) {
         put(mq, msg, jam);
         rs64_sched_wake_one(mq, 0);
-        rs64_sched_host_progress();
+        rs64_sched_preempt_check();
     }
     rs64_sched_unlock();
 }
