@@ -22,6 +22,10 @@ EXCLUDED = (
     "aspMainText",
     "gspF3DEXMainText",
     "main/8F970.bss.o",
+    "main/381C0.data.o",
+    "main/A2360.data.o",
+    "main/A2380.data.o",
+    "main/A2390.data.o",
 )
 ADDRESS_NAMED = re.compile(r"^[0-9A-Fa-f]+\.(data|bss|rodata)\.o$")
 MAP_ENTRY = re.compile(

@@ -103,6 +103,25 @@ class DataQueueTest(unittest.TestCase):
         code, out = self.run_dq("--check")
         self.assertEqual(code, 0, out)
 
+    def test_excludes_orphans_left_in_asm(self):
+        names = ("381C0.data", "A2360.data", "A2380.data", "A2390.data")
+        extra_map = "".join(
+            " build/asm/data/main/%s.o(.data)\n .data          0x00000000800a%04x       0x10 build/asm/data/main/%s.o\n"
+            % (n, 0x1000 + i * 0x10, n)
+            for i, n in enumerate(names)
+        )
+        extra_ld = "".join("        build/asm/data/main/%s.o(.data);\n" % n for n in names)
+        self.write("build/tyler.elf.map", MAP + extra_map)
+        self.write("provisional.ld", LD + extra_ld)
+        for n in names:
+            self.write("asm/data/main/%s.s" % n, BSS_MAIN)
+        code, out = self.run_dq()
+        self.assertEqual(code, 0, out)
+        for n in names:
+            self.assertNotIn(n, out)
+        code, out = self.run_dq("--check")
+        self.assertEqual(code, 0, out)
+
     def test_address_named_object_has_unknown_owner_and_users(self):
         code, out = self.run_dq()
         line = [l for l in out.splitlines() if "8010D200.bss.o" in l][0]
