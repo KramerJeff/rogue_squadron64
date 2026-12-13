@@ -35,6 +35,9 @@ static long long front_seq;
 static long long last_os_entry;
 static long long last_host_progress;
 static OSThread main_os_thread;
+static int trace = -1;
+
+static const char *entry_name(Rs64Thread *t);
 
 static long long now_ns(void) {
     struct timespec ts;
@@ -131,6 +134,13 @@ static void make_ready_front(Rs64Thread *t) {
 }
 
 static void run(Rs64Thread *t) {
+    if (trace < 0) {
+        const char *v = getenv("RS64_OS_TRACE");
+        trace = v != NULL && v[0] == '1';
+    }
+    if (trace && t != current) {
+        fprintf(stderr, "switch: %s\n", t != NULL ? entry_name(t) : "(none)");
+    }
     current = t;
     if (t != NULL) {
         set_os_state(t, ST_RUNNING);
@@ -358,9 +368,8 @@ static const char *entry_name(Rs64Thread *t) {
     return "?";
 }
 
-static void dump_and_abort(const char *why) {
+void rs64_os_dump(void) {
     int i;
-    fprintf(stderr, "rs64 watchdog: %s\n", why);
     for (i = 0; i < MAX_THREADS; i++) {
         Rs64Thread *t = &table[i];
         if (t->state == ST_FREE) {
@@ -370,6 +379,11 @@ static void dump_and_abort(const char *why) {
                 state_name(t->state));
     }
     fflush(stderr);
+}
+
+static void dump_and_abort(const char *why) {
+    fprintf(stderr, "rs64 watchdog: %s\n", why);
+    rs64_os_dump();
     abort();
 }
 

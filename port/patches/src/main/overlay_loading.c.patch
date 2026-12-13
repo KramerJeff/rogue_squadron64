@@ -1,0 +1,10 @@
+--- a/src/main/overlay_loading.c
++++ b/src/main/overlay_loading.c
+@@ -84,7 +84,6 @@
+     default:
+         break;
+     }
+-    processOverlayDmaStruct(&dma);
+     gCurrentLoadedOverlay = overlay;
+ }
+ 

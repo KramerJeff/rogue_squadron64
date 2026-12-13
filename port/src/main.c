@@ -5,6 +5,7 @@
 #include <unistd.h>
 
 #include "os/os_internal.h"
+#include "rdram.h"
 #include "rom_symbols.h"
 
 void rs_main(void);
@@ -28,6 +29,7 @@ static void on_timeout(int sig) {
     static const char msg[] = "rs64: timed out\n";
     if (write(2, msg, sizeof(msg) - 1) < 0) {
     }
+    rs64_os_dump();
     _exit(4);
 }
 
@@ -37,6 +39,8 @@ int main(int argc, char **argv) {
     int timeout = 0;
     char err[256];
     int i;
+    rs64_guard_low_memory();
+    rs64_install_crash_handler();
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0) {
             usage(stdout);

@@ -1,0 +1,46 @@
+# Thor port: boot fixes
+
+What the native build needed, beyond milestone 1's patches, to boot headless from the user's ROM through the main
+loop, the first 32 frames and the save-data load (milestone 2a). Every game-code fix is a patch in `port/patches/`;
+`src/` and `include/` are unchanged. Line numbers are in `src/` as of this milestone.
+
+The 8 MiB RDRAM arena sits at the fixed address `0x10000000` (`port/src/rdram.c`), so RDRAM addresses fit in 31 bits
+and survive the game's `s32`/`u32` storage unchanged. Everything else in the low 4 GiB is reserved with no access, so a
+pointer to a global, a `malloc` block or a stack that is cut to 32 bits faults at once. Most fixes below are such
+pointers.
+
+## Game code (patches)
+
+| File | Line | What | Why |
+|---|---|---|---|
+| `src/main/boot_threads.c` | 69-110 | `partitionFramebufferMemory` and its callers keep addresses in `intptr_t`; RAM top is the arena end (or arena base + 4 MiB on the 4 MiB path); `mainBssEnd` returns the arena base | the N64 heap and framebuffers start after the game's bss in RDRAM; natively they live in the arena |
+| `src/main/boot_threads.c` | 294, 329 | `initVideoBootWrapper` and `advanceVideoFrame` take `&gVideoBufferAddresses[0]` and `[6]` as `uintptr_t` | those two are addresses of game globals, cut to 32 bits by the `(s32)` casts |
+| `include/main/display_list_builder.h`, `src/main/display_list_builder.c` | 93-94; 4116, 4145 | the same two parameters are `uintptr_t` in the prototypes and definitions | as above |
+| `src/main/display_list_builder.c` | 3996-3997 | `initRenderSubsystem` reads the two matrix-buffer addresses as 32-bit words | `gVideoBufferAddresses` holds 32-bit arena addresses, read through a `Gfx **` |
+| `src/main/main_heap.c` | throughout | pointer arithmetic through `(uintptr_t)` instead of `(u32)` | `(u32)` cuts a pointer before it is added to |
+| `src/main/service_workers.c` | 26-60 | message and worker sizes use `sizeof`; the stack top and message buffer are computed in `uintptr_t` | the original sizes assume 4-byte pointers |
+| `src/main/asset_dma_manifest.c` | 160-240 | swap the data block headers, block header and manifest entries to host order after DMA; read the headers from cart addresses `0xB0144340`/`0xB0144380` directly | the ROM is big-endian; the placeholders for the two linker symbols are not ROM addresses |
+| `include/main/asset_dma_manifest.h` | 70 | `AssetRequest.loadState` is `uintptr_t[11]` | `struct asset_load` overlays it with pointers, which overran the `u32` area |
+| `src/main/asset_dma_manifest.c` | 314, 730-744 | `asset_req.handle` is `intptr_t`; `svc_reply` and `svc_request` follow the native `ServiceMessage` layout | both view a `ServiceMessage` at its 32-bit offsets |
+| `src/main/overlay_loading.c` | 87 | `loadOverlay` skips `processOverlayDmaStruct` | overlay code and data are linked into the executable and their bss starts zeroed |
+| `src/main/main_game_loop.c`, `src/main/game_settings_save.c` | 75; 116, 127 | `rs64_milestone("main_loop")`, `("first_frame")`, `("save_loaded")` | boot progress for `--exit-at` and the `boot_headless` test |
+
+## Port code
+
+| File | What | Why |
+|---|---|---|
+| `port/src/rdram.c` | the arena at `0x10000000`, the low-memory guard, a crash handler (signal, address, pc, backtrace) | see above; WSL has no debugger |
+| `port/src/byteswap.c` | `rs64_swap32`, `rs64_swap16`, `rs64_swap_manifest_entries` | byte order of ROM data after DMA |
+| `port/src/hand_asm.c` | `swizzleTextureRowsToTmem` in C | hand-written assembly; the debug font textures need it |
+| `port/src/os/gu.c` | `guPerspective`, `guScale`, `guMtxCatL` | the boot frames set up a camera; the plan had them in milestone 2c |
+| `port/src/audio_stub.c` | `initAudioSubsystem` returns success | no audio until milestone 2b |
+| `port/src/os/pi.c` | prints a backtrace before aborting on a DMA past the ROM end | find the caller |
+| `port/src/os/thread.c` | `RS64_OS_TRACE=1` prints every thread switch; `--timeout` dumps the threads | diagnose hangs |
+
+## Known gaps
+
+- On the N64, switching back to an overlay reloads its data and clears its bss. Natively an overlay keeps the state
+  it had when the game last left it. The boot loads only the menu overlay, so nothing depends on this yet.
+- `Mtx` uses ultralib's `long` elements, so a native `Mtx` is 128 bytes, not 64. The port `PR/gbi.h` of milestone 2c
+  fixes this along with `Gfx`.
+- `data_symbols.tsv` still lists `D_B0144340`, `D_B0144380` and `dataBlockHeaderSize`, which no patched code uses.

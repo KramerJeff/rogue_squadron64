@@ -1,0 +1,11 @@
+#ifndef RS64_RDRAM_H
+#define RS64_RDRAM_H
+
+#include "PR/ultratypes.h"
+
+u8 *rs64_rdram_base(void);
+u8 *rs64_rdram_end(void);
+void rs64_guard_low_memory(void);
+void rs64_install_crash_handler(void);
+
+#endif

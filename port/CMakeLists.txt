@@ -5,6 +5,8 @@ set(RS64_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 set(RS64_NATIVE_FLAGS
     -std=gnu89
+    -g
+    -fasynchronous-unwind-tables
     -DTARGET_NATIVE
     -D_LANGUAGE_C
     -DAVOID_UB
@@ -72,7 +74,9 @@ target_include_directories(rs64_game PRIVATE ${RS64_NATIVE_INCLUDES})
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
-add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/rom_symbols.c)
+add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/rom_symbols.c
+    ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/audio_stub.c ${RS64_ROOT}/port/src/byteswap.c
+    ${RS64_ROOT}/port/src/hand_asm.c)
 target_compile_options(rs64_port PRIVATE ${RS64_NATIVE_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
 
@@ -111,3 +115,7 @@ add_test(NAME port_patches_apply
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} check)
 add_test(NAME port_patches_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_patches.py)
+add_test(NAME boot_headless
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_headless.cmake)
+set_tests_properties(boot_headless PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 90)

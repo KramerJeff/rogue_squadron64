@@ -1,6 +1,6 @@
 --- a/src/main/display_list_builder.c
 +++ b/src/main/display_list_builder.c
-@@ -2726,8 +2726,7 @@ struct OrientedFace {
+@@ -2726,8 +2726,7 @@
  };
  f32 sinf(f32);
  
@@ -10,3 +10,32 @@
  
  // Closes the current vertex load and opens a new one when the vertex buffer is full.
  static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
+@@ -3993,8 +3992,8 @@
+     gMaterialBuckets.heads = rs_malloc((gFrameRenderState.nMats + 1) * 8, 0);
+     gMaterialBuckets.stamps = rs_malloc(*pc, 0);
+     setU8S(&gFrameRenderState.frameIndex, 0);
+-    gFrameMtxBuffers[0] = dlBufs[0];
+-    mtxBuf1 = dlBufs[1];
++    gFrameMtxBuffers[0] = (Gfx *)(uintptr_t)(u32)((s32 *)dlBufs)[0];
++    mtxBuf1 = (Gfx *)(uintptr_t)(u32)((s32 *)dlBufs)[1];
+     clearDepth = flags >> 9;
+     clearDepth ^= 1;
+     clearDepth &= 1;
+@@ -4113,7 +4112,7 @@
+     } while (i != gFbArbiter.count);
+ }
+ 
+-u8 advanceVideoFrame(s16 widthArg, s16 heightArg, u16 topArg, u16 bottomArg, s16 bppArg, s32 fbs, s32 depthBuffer, s32 dlPool, s32 dlPoolSize, s32 mtxBufs, s32 textureArena,
++u8 advanceVideoFrame(s16 widthArg, s16 heightArg, u16 topArg, u16 bottomArg, s16 bppArg, uintptr_t fbs, s32 depthBuffer, s32 dlPool, s32 dlPoolSize, uintptr_t mtxBufs, s32 textureArena,
+     s32 textureArenaSize, s32 outBuf, s32 outSize, u32 flags, u8 minRetracesArg, u16 nMatsArg, u16 lutSizeArg) {
+     s16 width = widthArg;
+     s16 height = heightArg;
+@@ -4142,7 +4141,7 @@
+     return 0;
+ }
+ 
+-s32 initVideoBootWrapper(s16 widthArg, s16 heightArg, u16 topArg, u16 bottomArg, s16 bppArg, s32 fbs, s32 depthBuffer, s32 dlPool, s32 dlPoolSize, s32 mtxBufs, s32 textureArena,
++s32 initVideoBootWrapper(s16 widthArg, s16 heightArg, u16 topArg, u16 bottomArg, s16 bppArg, uintptr_t fbs, s32 depthBuffer, s32 dlPool, s32 dlPoolSize, uintptr_t mtxBufs, s32 textureArena,
+     s32 textureArenaSize, s32 outBuf, s32 outSize, u32 flags, s32 minRetracesArg, s32 nMatsArg, s32 lutSizeArg) {
+     s16 width = widthArg;
+     s16 height = heightArg;

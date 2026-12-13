@@ -1,0 +1,21 @@
+--- a/include/main/display_list_builder.h
++++ b/include/main/display_list_builder.h
+@@ -1,6 +1,7 @@
+ #ifndef MAIN_DISPLAY_LIST_BUILDER_H
+ #define MAIN_DISPLAY_LIST_BUILDER_H
+ 
++#include "rs64_native.h"
+ #include "PR/os.h"
+ #include "PR/ultratypes.h"
+ #include "PR/mbi.h"
+@@ -90,8 +91,8 @@
+ s32  setFogColor(s32, s32, s32);
+ void setViewAspectScale(f32);
+ 
+-s32 initVideoBootWrapper(s16, s16, u16, u16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u32, s32, s32, s32);
+-u8 advanceVideoFrame(s16, s16, u16, u16, s16, s32, s32, s32, s32, s32, s32, s32, s32, s32, u32, u8, u16, u16);
++s32 initVideoBootWrapper(s16, s16, u16, u16, s16, uintptr_t, s32, s32, s32, uintptr_t, s32, s32, s32, s32, u32, s32, s32, s32);
++u8 advanceVideoFrame(s16, s16, u16, u16, s16, uintptr_t, s32, s32, s32, uintptr_t, s32, s32, s32, s32, u32, u8, u16, u16);
+ struct CameraSetup;
+ s32 setupCameraMatrices(struct CameraSetup *);
+ 

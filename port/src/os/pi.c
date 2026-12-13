@@ -1,3 +1,4 @@
+#include <execinfo.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +18,9 @@ s32 osPiStartDma(OSIoMesg *mb, s32 priority, s32 direction, u32 devAddr, void *v
         rs64_unimplemented("osPiStartDma write");
     }
     if (rom == NULL || (size_t)offset + nbytes > len) {
+        void *frames[32];
         fprintf(stderr, "rs64: DMA past the ROM end: offset 0x%X size 0x%X\n", (unsigned)offset, (unsigned)nbytes);
+        backtrace_symbols_fd(frames, backtrace(frames, 32), 2);
         abort();
     }
     memcpy(vAddr, rom + offset, nbytes);
