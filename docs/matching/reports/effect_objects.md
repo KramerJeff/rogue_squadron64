@@ -381,3 +381,12 @@ Outside: `mission_overlay/mission_flow.c` still declares `extern s32 gCableCamIt
 ## Data and bss (80136FD0 0xAB0-0xAE0)
 
 - `gNpcTrackCameraEyeMtx` (0x30): the anonymous struct was already in the file as an `extern`; it is now the definition.
+
+## strCableCam (Task 9, 2026-12-13)
+
+The standalone rodata `main/3B4C0` (`strCableCam`, `"__cable_cam"` plus 4 zero bytes, 0x8003A8C0) is this file's.
+Its only user is `gCableCamItemName`, and this file's first rodata constant is a `double` (0.5), whose 8-byte
+alignment explains the 4-byte gap. `gCableCamItemName = "__cable_cam";` now emits it at `.rodata+0x0`; the local
+`extern char strCableCam[]` is gone. Before the flip, the candidate `.rodata` equalled the 3B4C0 bytes followed by
+the reference `.rodata` (0x320 bytes). Yaml: the 3B4C0 line is gone and this file's `.rodata` starts at 0x3B4C0.
+The `strCableCam` label left `symbol_files/main_overlay.txt`. After the flip and snapshot: OBJECT MATCH.

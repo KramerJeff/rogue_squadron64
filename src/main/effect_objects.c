@@ -45,8 +45,6 @@ struct UnkEffectPieceDef {
     f32 acc[3];
 }; // size 0x3C
 
-extern char strCableCam[];
-
 s32 gDefaultViewport[1][4] = { { 0xA0, 0x70, 0x50, 0x38 } };
 struct UnkEffectPieceDef D_main_8009DEF0[6] = {
     { 0x0003, 0x0001, 0x0000, 0, 1.0f, { 0.0f, -1.5f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
@@ -122,7 +120,7 @@ struct UnkEffectPieceDef D_main_8009EA30[6] = {
 };
 void *craftCameraDefTables[9] = { gXWingCameraDefs, D_main_8009E760, D_main_8009DEF0, D_main_8009E8C8, D_main_8009E328, D_main_8009E058, D_main_8009E1C0, D_main_8009E490, D_main_8009EA30 };
 u8 gCableCamActive = 0;
-char *gCableCamItemName = strCableCam;
+char *gCableCamItemName = "__cable_cam";
 u16 gNpcTrackCameraTarget = 0xFFFF;
 u16 D_main_8009EBC6 = 0;
 u32 D_main_8009EBC8 = 0x45000155;
