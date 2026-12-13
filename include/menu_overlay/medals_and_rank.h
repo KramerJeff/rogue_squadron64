@@ -4,7 +4,6 @@
 #include "PR/ultratypes.h"
 #include "mission_stats.h"
 
-extern char creditsString[];
 extern char *gCreditsTextPtr;
 
 void loadMedalInfo(void);
