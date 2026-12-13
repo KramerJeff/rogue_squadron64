@@ -188,9 +188,6 @@ s32 gOrderedDrawCount;
 #include "PR/ultratypes.h"
 #include "main/display_list_builder.h"
 #include "main/video_scheduler.h"
-#define enqueueMeshForDeferredRelease enqueueMeshForDeferredRelease_hdr
-#include "main/display_list_builder.h"
-#undef enqueueMeshForDeferredRelease
 #include "main/video_scheduler.h"
 #include "main/texture_loader.h"
 #include "main/render_mode_profiler.h"

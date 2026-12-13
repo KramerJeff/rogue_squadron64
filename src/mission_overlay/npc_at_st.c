@@ -47,6 +47,7 @@
 #include "mission_overlay/hud_targeting.h"
 #include "common_variables.h"
 #include "main/object_collision.h"
+#include "main/effect_objects.h"
 
 #include "npc_common.h"
 
@@ -1470,7 +1471,6 @@ struct AtStUpdateArgs {
     f32 *unk08;
 };
 
-extern u8 gXWingCameraDefs[];
 void *rs_malloc(u32, u16);
 void playerAtStInit(s32, s16);
 void resetTargetingHudStates(void);

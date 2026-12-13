@@ -16,7 +16,6 @@
 #include "main/video_scheduler.h"
 #include "main/overlay_loading.h"
 #include "main/main_heap.h"
-#include "main/display_list_builder.h"
 #include "main/texture_loader.h"
 #include "main/string_utils.h"
 

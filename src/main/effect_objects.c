@@ -32,19 +32,6 @@
 #include "main/scene_slots.h"
 #include "main/animation_phase_pools.h"
 
-// One entry of a craftCameraDefTables table: the starting state of one effect object.
-struct UnkEffectPieceDef {
-    u16 viewMode;   /* -> obj->unk04 */
-    u16 motionMode; /* -> obj->unk02 */
-    u16 flags;      /* -> obj->unk00 */
-    u16 pad06;
-    f32 speed;      /* -> obj->unk98, unk9C, unkA0 */
-    f32 pos[3];
-    f32 ang[3];
-    f32 vel[3];
-    f32 acc[3];
-}; // size 0x3C
-
 s32 gDefaultViewport[1][4] = { { 0xA0, 0x70, 0x50, 0x38 } };
 struct UnkEffectPieceDef D_main_8009DEF0[6] = {
     { 0x0003, 0x0001, 0x0000, 0, 1.0f, { 0.0f, -1.5f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } },
