@@ -20,7 +20,7 @@ s32 lv9_initializeObjectTracking(void) {
     gLv9EvacShuttleBelow15Warned = 0;
     gLv9EvacShuttleBelow2Warned = 0;
     gLv9FriendliesLost = 0;
-    setHomingCueTurnRate(7.5f);
+    setHomingShotMaxSpeed(7.5f);
     addBooleanCountHandleWrapper(lv9_playDeflectorsVoiceAndSetFlags, 0, 0, 1, 1);
     addBooleanCountHandleWrapper(lv9_playR2DataReceivedVoice, 0, 0, 2, 1);
     addBooleanCountHandleWrapper(lv9_delayGenCameraCheck, 0, 0, 3, 1);

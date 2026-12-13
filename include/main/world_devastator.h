@@ -6,18 +6,18 @@
 void resetVacuumTextureAnimsRegistered(void);
 
 /* Definitions in main/world_devastator.c. */
-struct NpcTexEffectOwner;
-struct SlotChainOwner_7CEA0;
-struct NamedEmitterCtx_7CEA0;
-struct UnkSpawnNpcOwner;
+struct WdTurretShotOwner;
+struct WdGuidedShotOwner;
+struct WdVortexSpawnCtx;
+struct WdShieldInitOwner;
 struct NpcContext;
 struct UnkObjectSpawnData;
-s32 fireWdTurretTwinShot(struct NpcTexEffectOwner *);
-s32 fireWdTurretTwinShotType2(struct NpcTexEffectOwner *);
-s32 fireWdTurretTripleMuzzleShot(struct NpcTexEffectOwner *, s32);
-s32 fireWdTurretAlternatingShot(struct NpcTexEffectOwner *, s32);
-s32 fireWdTurretGuidedShot(struct SlotChainOwner_7CEA0 *);
-void spawnWorldDevastatorVortices(struct NamedEmitterCtx_7CEA0 *, void *);
+s32 fireWdTurretTwinShot(struct WdTurretShotOwner *);
+s32 fireWdTurretTwinShotType2(struct WdTurretShotOwner *);
+s32 fireWdTurretTripleMuzzleShot(struct WdTurretShotOwner *, s32);
+s32 fireWdTurretAlternatingShot(struct WdTurretShotOwner *, s32);
+s32 fireWdTurretGuidedShot(struct WdGuidedShotOwner *);
+void spawnWorldDevastatorVortices(struct WdVortexSpawnCtx *, void *);
 void initShieldGeneratorActor(struct NpcContext *, void *, struct UnkObjectSpawnData *);
 
 #endif

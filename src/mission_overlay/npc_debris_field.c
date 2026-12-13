@@ -46,20 +46,20 @@ struct NpcDebrisTemplate {
     f32 pos[3];                         /* 0x10 */
     f32 rot[3];                         /* 0x1C */
     f32 scale[3];                       /* 0x28 */
-    u16 unk34[0x12];                    /* 0x34 */
+    u16 triggerZones[0x12];                    /* 0x34 */
     s32 secondaryHitPointsMax;           /* 0x58: 0 = use secondaryHitPoints */
     char *meshName;                     /* 0x5C */
     u8 unk60[0xC];
     s32 health;                         /* 0x6C */
     struct ObjectiveCallArgs objective;  /* 0x70 */
     s32 destroyWhenOutOfRange;          /* 0x88 */
-    s32 nameOffset;                     /* 0x8C */
-    f32 unk90;                          /* 0x90 */
-    f32 unk94;                          /* 0x94 */
-    f32 unk98;                          /* 0x98 */
-    f32 unk9C;                          /* 0x9C */
-    s32 unkA0;                          /* 0xA0 */
-    s32 detailLevel;                    /* 0xA4 */
+    s32 nameOffset;   /* 0x8C */
+    f32 pathSpeed;   /* 0x90 */
+    f32 offsetDist;   /* 0x94 */
+    f32 offsetAngle;   /* 0x98 */
+    f32 startTime;   /* 0x9C */
+    s32 resetsTilt;   /* 0xA0 */
+    s32 detailLevel;   /* 0xA4 */
     s32 wantsFourthSlot;                /* 0xA8 */
     s32 ignoresSecondaryHits;           /* 0xAC */
     struct ObjectiveCallArgs objective2; /* 0xB0: when the secondary hit points run out */
@@ -139,11 +139,11 @@ struct NpcDebrisSetMsg {
     union {
         s32 asInt;
         f32 asFloat;
-    } unk00;        /* 0x00 */
-    s32 unk04;      /* 0x04 */
-    u8 unk08;       /* 0x08 */
-    u8 unk09;       /* 0x09 */
-    u8 unk0A;       /* 0x0A */
+    } waitTime;        /* 0x00 */
+    s32 waitCountMin;  /* 0x04 */
+    u8 waitCountIdx;  /* 0x08 */
+    u8 waitBooleanIdx;  /* 0x09 */
+    u8 waitBooleanValue;  /* 0x0A */
     u8 unk0B[0xD];
     u8 subKind;     /* 0x18 */
 };
@@ -215,7 +215,7 @@ void advanceDebrisFieldSway(struct NpcDebrisContext *ctx, f32 dt) {
     ctx->frame.row[2] = out;
 }
 
-s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *arg2) {
+s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *payload) {
     struct NpcDebrisContext *ctx;
     struct NpcDebrisTemplate *tmpl;
     struct NpcDebrisParent *parent;
@@ -229,12 +229,12 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *arg2) {
     switch (msg) {
     case 1:
     case 8:
-        tmpl = arg2;
-        parent = arg2;
+        tmpl = payload;
+        parent = payload;
         ctx = rs_malloc(0x104, 0);
         self->ctx = ctx;
         if (!(self->flags & 0x20)) {
-            ctx->tmpl = arg2;
+            ctx->tmpl = payload;
             ctx->frame.m[0][0] = tmpl->pos[0];
             ctx->frame.m[0][1] = tmpl->pos[1];
             ctx->frame.m[0][2] = tmpl->pos[2];
@@ -276,11 +276,11 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                             msg == 1 ? NULL : (void *)parent);
         if (ctx->state != 2 && *name != '-') {
             void *item = getLevelDatItemByName(name);
-            initActorAsType1(ctx->object, item, ctx->tmpl->unk90, ctx->tmpl->unk9C, ctx->tmpl->unk94, ctx->tmpl->unk98, 0.5f);
+            initActorAsType1(ctx->object, item, ctx->tmpl->pathSpeed, ctx->tmpl->startTime, ctx->tmpl->offsetDist, ctx->tmpl->offsetAngle, 0.5f);
             updateActorFlags(ctx->object, 1, 0);
             updateType1AnimRamp(ctx->object, (f32)ctx->secondaryHitPoints / (f32)ctx->secondaryHitPointsMax, 0.0f, 0.0f, 1);
             ctx->state = 1;
-            if (tmpl->unkA0 != 0) {
+            if (tmpl->resetsTilt != 0) {
                 resetType1ActorTilt(ctx->object);
             }
             ctx->audioActive = 1;
@@ -304,8 +304,8 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *arg2) {
         releaseMeshInstance(ctx->mesh);
         return 1;
     case 3:
-        dt = *(f32 *)arg2;
-        checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->unk34);
+        dt = *(f32 *)payload;
+        checkDatTriggerZoneCrossings((void *)ctx, dt, ctx->tmpl->triggerZones);
         switch (ctx->state) {
         case 0:
             break;
@@ -345,22 +345,22 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *arg2) {
             return 1;
         }
         if (ctx->dat.glowType != 0xFF) {
-            advanceMeshGlowBlink(&ctx->dat, ctx->mesh, *(f32 *)arg2);
+            advanceMeshGlowBlink(&ctx->dat, ctx->mesh, *(f32 *)payload);
         }
         destroyObjectOwnedNpcSlot(ctx->object);
         return 1;
     case 4:
         buildMat34FromFrameScaled3(ctx->mesh->meshdef0[0].mtx, ctx->frame.m, ctx->tmpl->scale);
-        if (submitMeshInstanceIfVisible(*(void **)arg2, ctx->mesh, ctx->frame.m[0], ctx->radius) != 0 && ctx->dat.glowType != 0xFF) {
-            queueMeshGlowsForDraw(&ctx->dat, (void *)ctx->mesh, arg2);
+        if (submitMeshInstanceIfVisible(*(void **)payload, ctx->mesh, ctx->frame.m[0], ctx->radius) != 0 && ctx->dat.glowType != 0xFF) {
+            queueMeshGlowsForDraw(&ctx->dat, (void *)ctx->mesh, payload);
         }
         if (ctx->audioActive == 1) {
             sndUpdateEmitter((void *)ctx->audio, (void *)ctx, (void *)ctx->frame.m[3], 0x6E);
         }
         return 1;
     case 6:
-        if (*(u16 *)arg2 != 0xFFFF) {
-            f32 *p = getNpcFrame(*(u16 *)arg2);
+        if (*(u16 *)payload != 0xFFFF) {
+            f32 *p = getNpcFrame(*(u16 *)payload);
             f32 len;
 
             vec[0] = ctx->frame.m[0][0] - p[0];
@@ -377,7 +377,7 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *arg2) {
         return 1;
     case 5:
         {
-            struct NpcDebrisHitMsg *hit = arg2;
+            struct NpcDebrisHitMsg *hit = payload;
 
             if (hit->hitKind == 0xC && ctx->tmpl->ignoresSecondaryHits == 0) {
                 if (hit->impact != NULL) {
@@ -408,7 +408,7 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *arg2) {
                     updateType1AnimRamp(ctx->object, (f32)ctx->secondaryHitPoints / (f32)ctx->secondaryHitPointsMax, ctx->secondaryHitPoints > 0 ? 0.1f : 0.0f, 4.0f, 1);
                 }
             } else if (getNpcCurrentHealth(ctx->object) > 0) {
-                extrapolateNpcPositionForCurrentMode((void *)hit);
+                spawnNpcHitImpactEffects((void *)hit);
                 sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 18.0f, 0.3f, 0, 0x4F, 0x78, 0x28);
                 if (getObjectDetailLevel(ctx->object) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
@@ -438,15 +438,15 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *arg2) {
         return 1;
     case 9:
         {
-            struct NpcDebrisSetMsg *set = arg2;
+            struct NpcDebrisSetMsg *set = payload;
             s32 kind = set->subKind; /* s32, not u8: a u8 local adds an andi before the compares */
 
             switch (kind) {
             case 1:
-                setType1ActorParams(ctx->object, set->unk00.asFloat, set->unk09, set->unk0A, set->unk08, set->unk04);
+                setType1ActorParams(ctx->object, set->waitTime.asFloat, set->waitBooleanIdx, set->waitBooleanValue, set->waitCountIdx, set->waitCountMin);
                 return 1;
             case 2:
-                if (set->unk00.asFloat == 0.0f) {
+                if (set->waitTime.asFloat == 0.0f) {
                     clearActorMoveType(ctx->object);
                     ctx->state = kind;
                     ctx->restForward = ctx->frame.row[1];
@@ -456,23 +456,23 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *arg2) {
             case 8:
                 if (getNpcCurrentHealth(ctx->object) > 0) {
                     unregisterAndFreeNpcSlot(ctx->slot42, self);
-                    ctx->slot42 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0x17 : 0x16], self);
+                    ctx->slot42 = linkNpcIntoChain(gNpcCategoryHeads[set->waitTime.asInt == 1 ? 0x17 : 0x16], self);
                     unregisterAndFreeNpcSlot(ctx->slot44, self);
-                    ctx->slot44 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 7 : 9], self);
+                    ctx->slot44 = linkNpcIntoChain(gNpcCategoryHeads[set->waitTime.asInt == 1 ? 7 : 9], self);
                     if (ctx->slot46 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot46, self);
                         if (ctx->tmpl->wantsFourthSlot != 0) {
-                            ctx->slot46 = linkNpcIntoChain(gNpcCategoryHeads[set->unk00.asInt == 1 ? 0xD : 0xC], self);
+                            ctx->slot46 = linkNpcIntoChain(gNpcCategoryHeads[set->waitTime.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
-                    setObjectDetailLevel(ctx->object, set->unk00.asInt);
+                    setObjectDetailLevel(ctx->object, set->waitTime.asInt);
                 }
                 return 1;
             }
         }
         break;
     case 7:
-        dispatchSlotAction5IfActive(self, arg2);
+        dispatchSlotAction5IfActive(self, payload);
         break;
     }
     return 1;

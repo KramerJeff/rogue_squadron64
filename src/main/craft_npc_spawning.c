@@ -65,12 +65,13 @@ struct SplineWalkerState {
     struct CraftShadow *ctx;  /* 0x0C */
 };
 
+/* Spawn args (message 1). Message 4 reuses the same bytes as a struct NpcRenderMsg: ctx at 0, path list at 8. */
 struct SplineWalkerArgs {
-    void *unk0;
+    void *basis;
     union {
         f32 f;
         void *p;
-    } unk4, unk8;
+    } halfWidth, halfLength;
     u16 shadowType;
 };
 
@@ -91,10 +92,10 @@ union F32OrPtr {
 };
 
 struct StubMarkerArgs {
-    union F32OrPtr unk0;
-    union F32OrPtr unk4;
-    union F32OrPtr unk8;
-    union F32OrPtr unkC;
+    union F32OrPtr posX;
+    union F32OrPtr posZ;
+    union F32OrPtr halfWidth;
+    union F32OrPtr halfLength;
     u16 shadowType;
 };
 
@@ -137,11 +138,11 @@ struct DebrisParams {
         } objective;
     } u6C;
     s32 detailLevel;                     /* 0x88: detail level */
-    s32 unk8C;                     /* 0x8C: wants a fourth slot */
+    s32 wantsFourthSlot; /* 0x8C: wants a fourth slot */
     s32 variant;                   /* 0x90 */
     f32 scaleOverride[3];          /* 0x94 */
     s32 ignoresPlayer0;                     /* 0xA0: only damaged by others than player 0 */
-    s32 unkA4;                     /* 0xA4: no second slot */
+    s32 noSecondSlot; /* 0xA4: no second slot */
 };
 
 struct DebrisVec3 {
@@ -455,7 +456,7 @@ s32 staticShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
 
     switch (msg) {
         case 1:
-            ctx = allocateCraftShadow(args->unk4.f, args->unk8.f, args->shadowType);
+            ctx = allocateCraftShadow(args->halfWidth.f, args->halfLength.f, args->shadowType);
             state->ctx = ctx;
             if (ctx == NULL) {
                 destroyNpcSlotByIndex(self->slot);
@@ -463,7 +464,7 @@ s32 staticShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             }
             ctx->lightShift = 0.0f;
             ctx->fadeHeight = 100.0f;
-            updateCraftShadow(NULL, NULL, args->unk0, ctx);
+            updateCraftShadow(NULL, NULL, args->basis, ctx);
             ctx->mesh.flags = (ctx->mesh.flags & ~0x0E000000) | 0x08000000;
             state->pos[0] = ctx->node.mtx[3][0];
             state->pos[1] = ctx->node.mtx[3][1];
@@ -480,7 +481,7 @@ s32 staticShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
                 destroyNpcSlotByIndex(self->slot);
                 return 1;
             }
-            updateCraftShadow(args->unk8.p, args->unk0, NULL, state->ctx);
+            updateCraftShadow(args->halfLength.p, args->basis, NULL, state->ctx);
             break;
     }
     return 1;
@@ -496,7 +497,7 @@ s32 fadingShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     switch (msg) {
         case 1:
             state->timer = 1.0f;
-            ctx = allocateCraftShadow(args->unk8.f, args->unkC.f, args->shadowType);
+            ctx = allocateCraftShadow(args->halfWidth.f, args->halfLength.f, args->shadowType);
             state->ctx = ctx;
             if (ctx == NULL) {
                 destroyNpcSlotByIndex(self->slot);
@@ -505,9 +506,9 @@ s32 fadingShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             ctx->alphaScale = state->timer;
             ctx->lightShift = 0.0f;
             ctx->fadeHeight = 100.0f;
-            params.v[0] = args->unk0.f;
+            params.v[0] = args->posX.f;
             params.v[1] = 0.0f;
-            params.v[2] = args->unk4.f;
+            params.v[2] = args->posZ.f;
             params.v[3] = 0.0f;
             params.v[4] = 0.0f;
             params.v[5] = 1.0f;
@@ -525,7 +526,7 @@ s32 fadingShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             rs_free(state->ctx);
             return 1;
         case 3:
-            t = state->timer - args->unk0.f * 0.5f;
+            t = state->timer - args->posX.f * 0.5f;
             state->timer = t;
             if (t <= 0.0f) {
                 destroyNpcSlotByIndex(self->slot);
@@ -534,7 +535,7 @@ s32 fadingShadowNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             state->ctx->alphaScale = t;
             break;
         case 4:
-            updateCraftShadow(args->unk8.p, args->unk0.p, NULL, state->ctx);
+            updateCraftShadow(args->halfWidth.p, args->posX.p, NULL, state->ctx);
             break;
     }
     return 1;
@@ -717,7 +718,7 @@ static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f
 static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 extern s32 gMissionDifficulty;
-extern s32 D_8010CA20;
+extern u32 gMissionMode;
 s32 getCutsceneDestroyedModel(char *, char *, s32, u8);
 
 /* The message argument of updateDestructionDebrisNpc. */
@@ -780,14 +781,14 @@ s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, void *payload) 
             if (alreadyDestroyed == 0) {
                 buildMat34FromFrameScaled3(ctx->mesh->meshdef0[0].mtx, ctx->frame, arg->tmpl.scale);
                 ctx->slot40 = linkNpcIntoChain(gNpcCategoryHeads[arg->tmpl.detailLevel == 1 ? 6 : 8], self);
-                if (arg->tmpl.unkA4 == 0) {
+                if (arg->tmpl.noSecondSlot == 0) {
                     ctx->slot3E = linkNpcIntoChain(
                         gNpcCategoryHeads[arg->tmpl.detailLevel == 1 ? 0x13 : arg->tmpl.detailLevel == 0 ? 0x14 : 0x15], self);
                 } else {
                     ctx->slot3E = 0xFFFF;
                     self->flags |= 0x100;
                 }
-                if (arg->tmpl.unk8C != 0) {
+                if (arg->tmpl.wantsFourthSlot != 0) {
                     ctx->slot42 = linkNpcIntoChain(gNpcCategoryHeads[arg->tmpl.detailLevel == 1 ? 0xD : 0xC], self);
                 } else {
                     ctx->slot42 = 0xFFFF;
@@ -842,7 +843,7 @@ s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, void *payload) 
                     struct DebrisProjectile *proj = hit->proj;
                     u8 spawned = 0;
 
-                    if (gCinematicActive == 0 && D_8010CA20 == 0) {
+                    if (gCinematicActive == 0 && gMissionMode == 0) {
                         vec3ExtrapolateFirstOrder(proj->pos.v, 0, hitpos.v, 0.2f);
                     } else {
                         hitpos = proj->pos;
@@ -991,14 +992,14 @@ s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, void *payload) 
                 if (ctx->slot3E != 0xFFFF) {
                     unregisterAndFreeNpcSlot(ctx->slot3E, self);
                 }
-                if (ctx->params->unkA4 == 0) {
+                if (ctx->params->noSecondSlot == 0) {
                     ctx->slot3E = linkNpcIntoChain(gNpcCategoryHeads[set->level == 1 ? 0x17 : 0x16], self);
                 }
                 unregisterAndFreeNpcSlot(ctx->slot40, self);
                 ctx->slot40 = linkNpcIntoChain(gNpcCategoryHeads[set->level == 1 ? 7 : 9], self);
                 if (ctx->slot42 != 0xFFFF) {
                     unregisterAndFreeNpcSlot(ctx->slot42, self);
-                    if (ctx->params->unk8C != 0) {
+                    if (ctx->params->wantsFourthSlot != 0) {
                         ctx->slot42 = linkNpcIntoChain(gNpcCategoryHeads[set->level == 1 ? 0xD : 0xC], self);
                     }
                 }

@@ -83,11 +83,37 @@ struct SongBank {
     u8 map[0x80]; /* 0x04 */
 }; // size 0x84
 
+// MusyX SND_CROSSFADE: fade song seqId1 out over time1 and song seqId2 (CONTINUE, flag 2) or a new song
+// gid2/sid2/arr2 in over time2. flags: 1 pause old, 2 continue, 4 sync (at the 0x68 pattern event),
+// 8 pause new, 0x10 trackMute, 0x20 speed, 0x40 mute old, 0x80 mute new.
+struct SongCmd {
+    s32 seqId1;   /* 0x00 */
+    u16 time1;    /* 0x04 */
+    u16 pad06;    /* 0x06 */
+    s32 seqId2;   /* 0x08 */
+    u16 time2;    /* 0x0C */
+    u16 pad0E;    /* 0x0E */
+    struct SNG_file_header *arr2; /* 0x10: song file */
+    u16 gid2;     /* 0x14 */
+    u16 sid2;     /* 0x16 */
+    u8 vol2;      /* 0x18 */
+    u8 pad19[3];  /* 0x19 */
+    s32 trackMute0; /* 0x1C */
+    s32 trackMute1; /* 0x20 */
+    u16 speed2;   /* 0x24 */
+    u8 flags;     /* 0x26 */
+    u8 pad27;     /* 0x27 */
+}; // size 0x28, also kept at SeqInstance+0xEC8
+
 struct SeqInstance {
     u32 publicId;                      /* 0x000 */
     struct SongBank banks[2];          /* 0x004 */
     struct SNG_file_header *SNG_file;  /* 0x10C */
-    s32 unk110[0x006];                 /* 0x110 */
+    u32 trackMute[2];                  /* 0x110 */
+    s32 tickFrac;                      /* 0x118 */
+    s32 tickStep;                      /* 0x11C */
+    s32 halfTickStep;                  /* 0x120 */
+    u32 bpm;                           /* 0x124 */
     struct SeqTrack track[0x40];       /* 0x128 */
     u8  trackVolGroup[0x040];          /* 0x528 */
     struct SeqPattern pattern[0x40];   /* 0x568 */
@@ -103,13 +129,10 @@ struct SeqInstance {
     u8  defVGroup;                     /* 0xEC4 */
     u8  loopDisable;                   /* 0xEC5 */
     u16 loopCnt;                       /* 0xEC6 */
-    u32 syncCrossInfo[0x007];          /* 0xEC8 */
-    s32 syncTrackMute0;                /* 0xEE4 */
-    s32 syncTrackMute1;                /* 0xEE8 */
-    u16 syncSpeed;                     /* 0xEEC */
-    u8  syncFlags;                     /* 0xEEE */
-    u8  unkEEF;                        /* 0xEEF */
-    u32 syncState[0x002];              /* 0xEF0 */
+    struct SongCmd crossInfo;          /* 0xEC8 */
+    s32 *crossSeqIdPtr;                /* 0xEF0 */
+    u8  crossActive;                   /* 0xEF4 */
+    u8  padEF5[3];                     /* 0xEF5 */
 }; // size 0xEF8
 
 #endif

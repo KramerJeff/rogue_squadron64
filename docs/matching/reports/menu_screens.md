@@ -36,7 +36,7 @@ then enable the draft. No other function in this file's asm references `gEraseCo
 - `updateScreenWipeMesh`: `colX += 0.0f` (needed).
 - `placeLetterWheelGlyph`, `drawControllerModel`: `do { } while (0)` blocks.
 - `updateSaveSlotImages`: a `found:` label inside the switch, reached by `goto` from `case 0`.
-- Calls through casted function pointers, which are not strictly conforming C: `syncMusyXIfActive` (three
+- Calls through casted function pointers, which are not strictly conforming C: `setEchoConfigIfSynthActive` (three
   `cueMenuScreenAudio*` functions pass an argument to a `void(void)` function) and `getGlyphWidth`.
 
 ## Legitimacy fixes
@@ -681,3 +681,15 @@ compile after the layout below.
 - `gMenuSaveSlotPendingImages` = `gMenuSaveSlots[0].pendingImage` (+0x21)
 - `D_menu_overlay_800CCCB0` = `gRogueLogoLight.light[1]` (+0x58)
 - `D_menu_overlay_800CCD68` = `gMedalLight.light[1]` (+0x58)
+
+## Naming wave 9 (2026-12-13)
+
+Struct tags renamed (names only, still `OBJECT MATCH`): `UnkMenuScreenAudioCue` -> `MenuEchoConfig`,
+`UnkMenuRenderCtx` -> `MenuCameraSetup` (fields as `CameraSetup`), `UnkHelmetMat` / `UnkHelmetMatData` /
+`UnkHelmetMatInner` -> `MenuMeshNode` / `MenuMeshInstance` / `MenuSourceMesh`, `UnkMenuContent` -> `CreditsState`,
+`UnkMenuTextElement` -> `CreditsStateHeader`, `UnkMenuScreenState` -> `CreditsLineBuffers`, `UnkMenuBackdropState` ->
+`BackdropCraftState`, `UnkMenuBackdropAsset` -> `BackdropCraftAsset`, `UnkSongLoadRequest` -> `SongLoadRequest`,
+`UnkMenuElementInput` -> `MenuViewRowCounts`, `UnkMenuObjColor` -> `MenuLightPair`, `UnkMenuViewPos` -> `MenuViewPos`,
+`UnkMenuMat` -> `MenuMatCopy`, `UnkFourBytes` -> `AccountNameBytes`, `UnkControllerMapEntry` ->
+`ControllerButtonLabelSlot`, `MciTextCtx` -> `TextureContextSizeView`, `UnkReticleMesh` -> `DropShadowTextureView`.
+`LetterWheelLight.dir` is now `pos` (a type 2 point light) and its old `unk18` is `dir`.

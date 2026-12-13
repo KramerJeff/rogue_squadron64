@@ -62,7 +62,9 @@ struct TextureContext {
     u8 nameIndex;                       /* 0x18 */
     u8 pad19[0x1C - 0x19];              /* 0x19 I don't trust the compiler to put this here */
     u32 flags;                          /* 0x1C */
-    u8 pad20[0x34 - 0x20];              /* 0x20 */
+    u8 pad20[0x30 - 0x20];              /* 0x20 */
+    u16 imageWidth;                     /* 0x30 */
+    u16 imageHeight;                    /* 0x32 */
     s16 scaleDivW;                      /* 0x34 */
     s16 scaleDivH;                      /* 0x36 */
 }; // size 0x38

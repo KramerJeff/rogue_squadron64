@@ -40,7 +40,7 @@ s32  acquireNpcTargetsInAimCone(struct UnkAimCone *);
 u8   isPendingChildNpcActive(struct ActorObject *);
 u8   validateActorTargetLOS(struct ActorObject *);
 u8   computeActorAnchorDeltaAfterLOS(struct ActorObject *);
-u16  getObjectNpcTypeId(struct ActorObject *);
+u16  getActorTargetSlot(struct ActorObject *);
 u8   evaluateTargetTrackingVisibility(struct ActorObject *, f32, f32);
 u8   isSphereVisibleInSceneView(void *, f32);
 s32  triggerCueWithSlotEffect(struct ActorObject *, s32, f32 *, f32 *, u8, f32, f32);

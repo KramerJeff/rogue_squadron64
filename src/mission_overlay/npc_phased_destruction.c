@@ -55,7 +55,7 @@ struct PhasedCraft {
     f32 scale;                 /* 0x44 */
     f32 bobPhase;                 /* 0x48 */
     f32 bobSpeed;                 /* 0x4C */
-    f32 unk50;                 /* 0x50 */
+    f32 pathSpeed;                 /* 0x50 */
     struct PhasedCurveCtx *curve; /* 0x54 */
     u16 slot58;                /* 0x58 */
     u16 slot5A;                /* 0x5A */
@@ -140,7 +140,7 @@ void spawnPhasedCraftDeathEffects(struct PhasedCraft *obj) {
 struct UnkChildNpcStats {
     u8 pad00[0x6C];
     s32 health[0x28 / 4];
-    f32 unk94;
+    f32 pathSpeed;
     u8 pad98[0x14];
     s32 detailLevel;
 };
@@ -152,7 +152,7 @@ struct UnkChildNpcCtx {
     u8 pad3C[2];
     s16 state;
     u8 pad40[0x10];
-    f32 unk50;
+    f32 pathSpeed;
 };
 
 struct UnkChildNpcOwner {
@@ -301,7 +301,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
         o->soundActive = 0;
         name = (u8 *)(it->nameOff + (s32)it);
         if (*name != '-') {
-            initActorAsType1(o->actor, getLevelDatItemByName((char *)name), o->unk50, o->item->fA0, o->item->f98, o->item->f9C, 0);
+            initActorAsType1(o->actor, getLevelDatItemByName((char *)name), o->pathSpeed, o->item->fA0, o->item->f98, o->item->f9C, 0);
             switch (o->variant) {
             case 0:
             case 1:
@@ -425,7 +425,7 @@ s32 npcPhasedCraftUpdate(PhasedNpc *npc, u16 action, void *arg) {
     case 5:
         hit = arg;
         if (getNpcCurrentHealth((struct ActorObject *)o->actor) > 0) {
-            extrapolateNpcPositionForCurrentMode(hit);
+            spawnNpcHitImpactEffects(hit);
             switch (o->variant) {
             case 1:
                 sndAddEmitter(0, (struct SndFVector *)o->frame.v.pos.v, (struct SndFVector *)o->frame.v.vel.v, 24.0f, 0.5f, 0, 0x2A, 0x7D, 0x50);
@@ -498,7 +498,7 @@ void initPhasedCraftObject(struct NpcContext *self, void *unused1 UNUSED, struct
     struct UnkChildNpcCtx *ctx = owner->ctx;
 
     ctx->state = 0;
-    ctx->unk50 = ctx->item->unk94;
+    ctx->pathSpeed = ctx->item->pathSpeed;
     setNpcHealth(ctx->actor, ctx->item->health, ctx->item);
     setObjectDetailLevel(ctx->actor, ctx->item->detailLevel);
 }

@@ -67,7 +67,7 @@ Compiler: default gcc 2.8.1 -O2 (no override needed).
 
 - Signature `(u8 slot, u8 type, f32 *pos, f32 *dir)`. The local prototype and the one caller
   (`getCutsceneDestroyedModel`, still MATCH) now pass `(f32 *)arg2`.
-- Local `struct CutsceneBurstTemplate` (0x80 bytes, the same layout as `UnkBurstVariantTemplate` in main/debris_npcs.c) is
+- Local `struct CutsceneEmitterTemplate` (was `CutsceneBurstTemplate`) (0x80 bytes, the same layout as `UnkBurstVariantTemplate` in main/debris_npcs.c) is
   filled by `initEmitterTemplate` and passed to `spawnParticleEmitter`.
 - The draft is complete and has the right shape: 458 instructions against 460, and the same switch and jump table.
   What is left is scheduling and register choice inside the seven cases. In the target, cases 2/4/5 share a tail
@@ -727,13 +727,13 @@ after `INCLUDE_RODATA D_cinematic_overlay_800A5130`. `check_func`: OBJECT MATCH.
 
 - The struct types the tables use were moved to the top of the file: `CutsceneAssetPath`, `CutsceneSlotOffset`,
   `CinematicVideoMode`, `CinematicVec3`, `CinematicListNode`, `CinematicDispatchLink`, `CinematicDispatchCtx`,
-  `UnkCutsceneActionSlot`, `CutsceneBurstChild`. Every scattered `extern` for these symbols was deleted.
+  `CutsceneWingMove` (was `UnkCutsceneActionSlot`), `CutsceneForceField` (was `CutsceneBurstChild`). Every scattered `extern` for these symbols was deleted.
 - Data: `cutsceneTypeStrings` (string literals), `gCutsceneSongFadeTime` (`s32` = 1000), `endingMedalTintColors[3][3]`,
   `gBackdropTextureSlot` (`u8`), `cutsceneSfxIds[102]`, `gCutsceneIdMappingTable[94]`, `gCutsceneAssetPaths[32]`,
   `cutsceneAssetShadowParams[32]`, `cutsceneViSettings[3][20]`, `cutsceneLevelMaxGridCells[20]`,
   `gCutsceneFadeOverlay`, `gCutsceneFadeHoldFrames`.
-- `CutsceneAssetPath.unk30` is now `f32 unk30[3]` (the bytes are floats: 3, 8, 1000 or 1000, 1000, 1000).
-- `gCutsceneFadeOverlay` is now `struct UnkCinematicFade *`; the casts at its uses are gone.
+- `CutsceneAssetPath.lodDistances` (was `unk30`) is now `f32 lodDistances[3]` (the bytes are floats: 3, 8, 1000 or 1000, 1000, 1000).
+- `gCutsceneFadeOverlay` is now `struct CinematicBackdropView *` (was `UnkCinematicFade`); the casts at its uses are gone.
 - `gCutsceneCamera` is a `struct CameraObject` (0xF8): the target's `gCutsceneCameraMatrix` at +0x28 is its `mtx`.
   The unused local `CinematicListener` view was deleted. `gCutsceneSavedBootConfig` is a `struct game_config`.
 - Removed `INCLUDE_RODATA` lines: `strCutsceneTypeSpecial`, `strCutsceneTypeExtro`, `strCutsceneTypeIntro` (now the

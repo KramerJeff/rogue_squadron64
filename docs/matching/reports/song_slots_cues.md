@@ -27,7 +27,7 @@ chooseRequestedSong (498).
   (and via casts for 8010C110 / 8010C140). The old per-function decls of C170/C400 (`UnkActiveSoundDescriptor`),
   C1A0 (`UnkStagedSong`) and C200 (`UnkSoundCueRequest`) now use SongDesc; `gMusicCurrentSong` changed from
   `s32` to SongDesc (existing uses now `.unk0`). All previously matched functions still match.
-- `struct SongSlot` (8 x 0x10 at 8010C270), `struct UnkSongTableEntry` (6-byte song table at 8010B1C0, `pad5` renamed
+- `struct SongSlot` (8 x 0x10 at 8010C270), `struct MusicSongTableEntry` (6-byte song table at 8010B1C0, `pad5` renamed
   `unk5`, which is a sort key used by preloadSceneReferencedSongs), `struct SongRequest` (0x40, used by
   stageSongFromRequestDescriptor / startLevelBackgroundMusic / applyMusicZoneRequest), `struct SongParams` (8010C430),
   `struct MusicBankFull` + `gMusicBank` macro (full view of 8010C230; the old `UnkMusicBankState` is still the
@@ -177,10 +177,10 @@ entries takes the new level song, not only those holding the old one. The C keep
 
 The file defines its data and bss; `check_func.py` ends in `OBJECT MATCH`.
 
-- `.data` (0x160): `musicSongTable` (50 `UnkSongTableEntry`, volume and loadOrder split from the third halfword),
+- `.data` (0x160): `musicSongTable` (50 `MusicSongTableEntry`, volume and loadOrder split from the third halfword),
   `levelMusicSongIds` (24 bytes), `musicCueSongIds` (8 `u16`), then the non-zero pad words `D_mission_overlay_8010B314`.
 - `.bss` (0x390): every `gMusic*` object in address order. The structs and the extern lines for these symbols moved
-  to the top of the file (`UnkSongTableEntry`, `UnkSoundDescriptorEntry`, `SongParams` are defined before the data).
+  to the top of the file (`MusicSongTableEntry`, `MusicZoneStackEntry`, `SongParams` are defined before the data).
 - The song descriptors are 0x24 bytes but sit 0x30 apart, so each is followed by a filler global
   `D_mission_overlay_<addr+0x28>` (`u8[8]`); modern-asn64 puts that 8-byte filler on 8, which covers the 4 bytes at
   +0x24. Other fillers keep later offsets: `8010C314` + `C318`, `8010C428`, `8010C458[8]`. These are new names for

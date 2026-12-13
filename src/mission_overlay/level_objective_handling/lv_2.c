@@ -17,7 +17,7 @@ s32 lv2_initializeObjectTracking(void) {
     gLv2Site1CameraCutDone = 0;
     gLv2Site2CameraCutDone = 0;
     gLv2Site3CameraCutDone = 0;
-    setHomingCueTurnRate(7.5f);
+    setHomingShotMaxSpeed(7.5f);
     setObjectiveBoolean(0x20, 1U);
     addBooleanCountHandleWrapper(lv2_playTiesIncomingVoice, 0, 0, 0x3D, 1);
     addBooleanCountHandleWrapper(lv2_playProtectCrewVoiceSite1, 4, 1, 0, 0);

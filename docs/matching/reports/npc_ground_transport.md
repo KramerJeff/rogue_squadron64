@@ -165,3 +165,9 @@ The field notes below were comments on the structs before they moved above the d
 - `D_mission_overlay_8010AA54` is `gGroundTransportTurretDefs[1]`.
 - `D_mission_overlay_8010AAA4` is `gGroundTransportTurretDefs[2]`.
 - `gCombatTransportTwinGunParamsVal` is `gCombatTransportTwinGunParams.val`; its one use now reads the field.
+
+## Naming wave 9
+
+`struct NpcPathDef` is now `struct NpcShadowDef` (its fields are the `CraftShadow` ones: fadeHeight, lightShift,
+halfLength, halfWidth, forwardOffset, alphaScale, shadowType). NpcTmpl's `unk90`-`unkD8` are named for the calls they
+feed (path*, targetMode/targetAltMode, gunBurst*); NpcActor `unkCC` and NpcObjState `unk44` are `pitchBend`.

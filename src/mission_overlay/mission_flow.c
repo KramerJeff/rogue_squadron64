@@ -700,15 +700,15 @@ s32 resumeMission(void);
 s32 beginCutsceneCamera(void);
 s32 handlePlayerKilledOrMissionEnd(s32 eventId);
 s32 endCutsceneCamera(void);
-s32 playerXwingUpdate(struct NpcContext *self, u16 msg, void *arg2);
-s32 playerYwingUpdate(struct NpcContext *self, u16 msg, void *arg2);
-s32 playerAwingUpdate(struct NpcContext *self, u16 msg, void *arg2);
-s32 playerVwingUpdate(struct NpcContext *self, u16 msg, void *arg2);
-s32 playerSnowSpeederUpdate(struct NpcContext *self, u16 msg, void *arg2);
-s32 playerFalconUpdate(struct NpcContext *self, u16 msg, void *arg2);
-s32 playerTieInterceptorUpdate(struct NpcContext *self, u16 msg, void *arg2);
-s32 playerT16Update(struct NpcContext *self, u16 msg, void *arg2);
-s32 playerNabooStarfighterUpdate(struct NpcContext *self, u16 msg, void *arg2);
+s32 playerXwingUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 playerYwingUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 playerAwingUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 playerVwingUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 playerSnowSpeederUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 playerFalconUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 playerTieInterceptorUpdate(struct NpcContext *self, u16 msg, void *arg);
+s32 playerT16Update(struct NpcContext *self, u16 msg, void *arg);
+s32 playerNabooStarfighterUpdate(struct NpcContext *self, u16 msg, void *arg);
 
 typedef s32 (*MissionEventFn)(u8, f32);
 struct MissionEventHandler missionEventHandlers[10] = {
@@ -731,8 +731,8 @@ npc_update playerCraftUpdateFunctions[9] = {
 u32 D_mission_overlay_8010B3E8[2] = { 0x00000000, 0x27BDFFE8 };
 extern f32 gLevelCenter[3];
 extern char *playerCraftCockpitHobNames[];
-s32 cockpitModelNpcHandler(struct NpcContext *self, u16 msg, void *arg2);
-s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg2);
+s32 cockpitModelNpcHandler(struct NpcContext *self, u16 msg, void *arg);
+s32 playerAtStUpdate(struct NpcContext *self, u16 msg, void *arg);
 char *strcpy(char *, const char *);
 
 void choosePlayerCraftAssets(enum PlayerCraft *crafts) {

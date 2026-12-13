@@ -78,28 +78,28 @@ f32 cockpitLightPhaseDurations[3][4] = {
     { 0.5f, 0.1f, 1.5f, 0.6f },
     { 1.5f, 0.1f, 0.2f, 0.2f },
 };
-struct CockpitLightItem D_mission_overlay_8010A234[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
-struct CockpitLightItem D_mission_overlay_8010A26C[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg3r", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
-struct CockpitLightItem D_mission_overlay_8010A2A4[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
-struct CockpitLightItem D_mission_overlay_8010A2DC[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 1 }, { "ckpg3g", 0 }, { 0, 0 } };
-struct CockpitLightItem D_mission_overlay_8010A314[6] = { { "ckpg1r", 2 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
-struct CockpitLightItem D_mission_overlay_8010A344[6] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg3g", 1 }, { 0, 0 } };
-struct CockpitLightItem D_mission_overlay_8010A374[6] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2w", 1 }, { 0, 0 } };
-struct CockpitLightItem D_mission_overlay_8010A3A4[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
-struct CockpitLightItem D_mission_overlay_8010A3DC[7] = { { "ckpg1r", 1 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 2 }, { "ckpg2g", 2 }, { "ckpg2w", 0 }, { 0, 0 } };
+struct CockpitLightItem xWingCockpitLights[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
+struct CockpitLightItem yWingCockpitLights[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg3r", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
+struct CockpitLightItem aWingCockpitLights[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
+struct CockpitLightItem vWingCockpitLights[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 1 }, { "ckpg3g", 0 }, { 0, 0 } };
+struct CockpitLightItem snowspeederCockpitLights[6] = { { "ckpg1r", 2 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
+struct CockpitLightItem falconCockpitLights[6] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg3g", 1 }, { 0, 0 } };
+struct CockpitLightItem tieInterceptorCockpitLights[6] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2w", 1 }, { 0, 0 } };
+struct CockpitLightItem t16CockpitLights[7] = { { "ckpg1r", 2 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 1 }, { "ckpg2g", 2 }, { "ckpg2w", 1 }, { 0, 0 } };
+struct CockpitLightItem koelschCockpitLights[7] = { { "ckpg1r", 1 }, { "ckpg1g", 0 }, { "ckpg1w", 1 }, { "ckpg2r", 2 }, { "ckpg2g", 2 }, { "ckpg2w", 0 }, { 0, 0 } };
 struct rgba gCockpitLightWhite = { 0xFF, 0xFF, 0xFF, 0xFF };
 struct rgba gCockpitLightYellow = { 0xFF, 0xFF, 0x00, 0xFF };
 struct rgba gCockpitLightRed = { 0xFF, 0x00, 0x00, 0xFF };
 struct CockpitLightItem *craftCockpitLightLists[9] = {
-    D_mission_overlay_8010A234,
-    D_mission_overlay_8010A26C,
-    D_mission_overlay_8010A2A4,
-    D_mission_overlay_8010A2DC,
-    D_mission_overlay_8010A314,
-    D_mission_overlay_8010A344,
-    D_mission_overlay_8010A374,
-    D_mission_overlay_8010A3A4,
-    D_mission_overlay_8010A3DC,
+    xWingCockpitLights,
+    yWingCockpitLights,
+    aWingCockpitLights,
+    vWingCockpitLights,
+    snowspeederCockpitLights,
+    falconCockpitLights,
+    tieInterceptorCockpitLights,
+    t16CockpitLights,
+    koelschCockpitLights,
 };
 u32 D_mission_overlay_8010A444[3] = { 0x8FC30030, 0xC44C0004, 0xC46E000C };
 

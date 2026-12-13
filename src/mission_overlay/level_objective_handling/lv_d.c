@@ -20,7 +20,7 @@ const char lv_d_musicrng_levelsettings[] = {
 
 s32 lvd_initializeObjectTracking(void) {
     gLvDShieldDownTriggered = 0;
-    setHomingCueTurnRate(7.5f);
+    setHomingShotMaxSpeed(7.5f);
     addBooleanCountHandleWrapper(lvd_playFirstTargetDownLine, 0, 0, 0x32, 1);
     addBooleanCountHandleWrapper(lvd_playSeekerTorpedoesFoundLine, 0, 0, 0x64, 1);
     return 0;

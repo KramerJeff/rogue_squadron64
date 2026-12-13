@@ -134,7 +134,7 @@ the distance-block register tie: 15 min (RTL dump, then the test file). About 1 
 
 ## Data and bss in C (2026-12-12)
 
-bss 0x1F0 defined before the includes, in target order: `gNpcCategoryHeads[0x20]`, `gRayProbeStep` (f32[4]), `gRayProbeHit` (f32[12]), `gWeaponHobObjects`, `gWeaponInfo`, `gCueAudioNodes[4]` (struct `CueAudioNode` moved above the includes), `gCueAudioFreeCount`, `gCueAudioFreeStack`, `gTieBombSprite`, `gCueCollisionPhase`, `gHomingCueTurnRate`, `gLightsPalette`. The two local `gRayProbe*` externs were deleted.
+bss 0x1F0 defined before the includes, in target order: `gNpcCategoryHeads[0x20]`, `gRayProbeStep` (f32[4]), `gRayProbeHit` (f32[12]), `gWeaponHobObjects`, `gWeaponInfo`, `gCueAudioNodes[4]` (struct `CueAudioNode` moved above the includes), `gCueAudioFreeCount`, `gCueAudioFreeStack`, `gTieBombSprite`, `gCueCollisionPhase`, `gHomingShotMaxSpeed`, `gLightsPalette`. The two local `gRayProbe*` externs were deleted.
 
 ## Aliases
 

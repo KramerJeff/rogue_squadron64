@@ -635,7 +635,7 @@ void updateActiveGridCellState(Vec3f pos) {
     }
 }
 
-extern s32 D_8010CA1C;
+extern u32 gMissionFlags;
 
 s32 getCutsceneDestroyedModel(char *name, char *out, s32 arg2, u8 arg3); /* cinematic_overlay/cutscene_player */
 
@@ -644,7 +644,7 @@ static inline s32 isNpcWithinActiveReferenceRangeInline(Vec3f pos) {
     f32 *ref;
 
     if (gCinematicActive == 0) {
-        if (!(D_8010CA1C & 8)) {
+        if (!(gMissionFlags & 8)) {
             ref = getPlayerPosition(0);
         } else {
             ref = gCameraItemReferencePos;
@@ -844,7 +844,7 @@ static const u32 rodata_padding UNUSED = 0x8FA605E8;
 void lookupActivePlayerCraftGridCell(void) {
     f32 *pos;
 
-    if (!(D_8010CA1C & 8)) {
+    if (!(gMissionFlags & 8)) {
         pos = getPlayerPosition(0);
     } else {
         pos = gCameraItemReferencePos;

@@ -138,8 +138,8 @@ struct BridgeVec3 {
 struct BridgeDatItem {
     u8 pad00[0x10];
     struct BridgeVec3 pos; /* 0x10 */
-    u8 unk1C[0xC];         /* 0x1C */
-    f32 unk28;             /* 0x28 */
+    u8 rot[0xC];          /* 0x1C */
+    f32 scale;             /* 0x28 */
 };
 
 struct BridgeSceneEntry {
@@ -147,8 +147,8 @@ struct BridgeSceneEntry {
     struct MeshInstance *mesh; /* 0x04 */
     struct BridgeDatItem *dat;  /* 0x08 */
     struct BridgeVec3 pos;      /* 0x0C */
-    void *unk18;                /* 0x18 */
-    f32 unk1C;                  /* 0x1C */
+    void *datRot;               /* 0x18 */
+    f32 scale;                  /* 0x1C */
 }; // size = 0x20
 
 struct BridgeRenderCtxFull {
@@ -354,8 +354,8 @@ void initLevelSelectScreen(s32 controllerIndex, s32 startLevelMask, s32 unlocked
         dat = getDatItemByName(bridgeDatFilePointer, scene->name + 1);
         scene->dat = dat;
         scene->pos = dat->pos;
-        scene->unk18 = dat->unk1C;
-        scene->unk1C = dat->unk28;
+        scene->datRot = dat->rot;
+        scene->scale = dat->scale;
     }
     setMeshInstanceFlags(gBridgeScenes[0].mesh, NULL, 0x40000, 0);
     loadFontIcons(0);

@@ -57,36 +57,21 @@
 #include "main/dat_file_loading.h"
 #include "main/main_game_loop.h"
 #include "main/data_9E9D0.h"
+#include "echo_config.h"
 
-struct UnkMenuScreenAudioCue {
-    u16 unk0;
-    u16 unk2;
-    u8 pad4[0xE];
-    u8 unk12;
-    u8 pad13[7];
-    u8 unk1A;
-    u8 unk1B;
-    u8 unk1C;
-    u8 pad1D;
-    u16 unk1E;
-    u16 unk20;
-    u16 unk22;
-    u16 unk24;
-};
-
-struct UnkHelmetMatInner {
+struct MenuSourceMesh {
     u8 pad0[0xC];
-    u32 unkC;
+    u32 flags;
 };
 
-struct UnkHelmetMatData {
+struct MenuMeshInstance {
     u8 pad0[8];
-    struct UnkHelmetMatInner *unk8;
+    struct MenuSourceMesh *sourceMesh;
 };
 
-struct UnkHelmetMat {
+struct MenuMeshNode {
     u8 pad0[0x10];
-    struct UnkHelmetMatData *unk10;
+    struct MenuMeshInstance *mesh;
 };
 
 extern char strMenuControllerHob[];
@@ -95,7 +80,7 @@ extern char strMenuHelmetHob[];
 extern char strMenuHelmet[];
 extern char strMenuLayer0[];
 
-struct UnkMenuViewPos {
+struct MenuViewPos {
     s16 x;
     s16 y;
 };
@@ -107,7 +92,7 @@ struct MenuView {
     u8 pad06[2];
     char *text[8];
     u8 kind[8];
-    struct UnkMenuViewPos pos[9];
+    struct MenuViewPos pos[9];
     f32 scale[8];
     u32 entry[8];
     u8 cursor;
@@ -167,26 +152,26 @@ struct MenuSaveSlot {
     f32 logoSpin;
 };
 
-struct UnkFourBytes {
+struct AccountNameBytes {
     u8 a;
     u8 b;
     u8 c;
     u8 d;
 };
 
-struct UnkMenuRenderCtx {
-    s32 unk00;
-    s32 unk04;
-    s32 unk08;
-    s32 unk0C;
-    s32 unk10;
-    s32 unk14;
-    s32 unk18;
-    s32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    Mat4x3 unk2C;
+struct MenuCameraSetup {
+    s32 scene;
+    s32 lights;
+    s32 late;
+    s32 early;
+    s32 width;
+    s32 height;
+    s32 centerX;
+    s32 centerY;
+    f32 fov;
+    f32 nearPlane;
+    f32 farPlane;
+    Mat4x3 mtx;
 };
 
 struct MenuDashString {
@@ -194,25 +179,25 @@ struct MenuDashString {
 }; // "--------", copied by value
 
 struct LetterWheelFace {
-    s32 unk00;
-    s32 unk04;
-    s32 unk08;
-    s16 unk0C;
-    s16 unk0E;
-    s16 unk10;
-    s16 unk12;
+    s32 flags;
+    s32 layout;
+    s32 material;
+    s16 vert0;
+    s16 vert1;
+    s16 vert2;
+    s16 vert3;
     u8 pad14[4];
-    s16 unk18;
-    s16 unk1A;
-    s16 unk1C;
-    s16 unk1E;
-    s16 unk20;
-    s16 unk22;
-    struct rgba c24;
-    struct rgba c28;
-    struct rgba c2C;
-    struct rgba c30;
-    s16 unk34;
+    s16 texS1;
+    s16 texT1;
+    s16 texS2;
+    s16 texT2;
+    s16 texS3;
+    s16 texT3;
+    struct rgba color0;
+    struct rgba color1;
+    struct rgba color2;
+    struct rgba color3;
+    s16 normalIndex;
     u8 pad36[2];
 }; // size 0x38
 
@@ -270,7 +255,7 @@ struct LetterWheel {
 
 struct ScreenWipeHandle {
     u8 pad00[0x14];
-    s32 unk14;
+    s32 mesh;
 };
 
 struct ScreenWipe;
@@ -280,13 +265,8 @@ struct MciLink {
     s32 prev;
 };
 
-struct MciTextCtx {
-    u8 pad00[0x30];
-    u16 unk30;
-    u16 unk32;
-};
 
-struct UnkMenuElementInput;
+struct MenuViewRowCounts;
 struct ScreenWipeState;
 struct MenuTitleView;
 struct EliteRoguesState;
@@ -305,20 +285,20 @@ struct EliteRoguesState {
 struct MenuListNode {
     struct MenuListNode *next; /* 0x00 */
     struct MenuListNode *prev; /* 0x04 */
-    s32 unk08;                 /* 0x08 */
-    s32 unk0C;                 /* 0x0C */
-    struct meshdef1 *unk10;    /* 0x10 */
+    s32 parent;                /* 0x08 */
+    s32 child;                 /* 0x0C */
+    struct meshdef1 *mesh;     /* 0x10 */
     s32 unk14;                 /* 0x14 */
     s32 unk18;                 /* 0x18 */
-    Mat4x3 unk1C;              /* 0x1C */
+    Mat4x3 matrix;             /* 0x1C */
 };
 
 struct MenuDispatchCtx {
-    struct MenuRenderLink **unk00; /* 0x00 */
-    s32 *unk04[4];                    /* 0x04 */
-    void *unk14;                      /* 0x14 */
-    Mat4x3 unk18;                     /* 0x18 */
-    struct meshdef1 *unk48;           /* 0x48 */
+    struct MenuRenderLink **sceneHead; /* 0x00 */
+    s32 *renderLists[4];              /* 0x04 */
+    void *clearRects;                 /* 0x14 */
+    Mat4x3 cameraFrame;               /* 0x18 */
+    struct meshdef1 *rootMesh;        /* 0x48 */
 };
 
 struct ControllerLabelLayout {
@@ -330,22 +310,22 @@ struct ControllerLabelLayout {
     f32 startY;
 };
 
-struct UnkControllerMapEntry {
+struct ControllerButtonLabelSlot {
     u16 pad0;
-    u16 f2;
-    s32 f4;
+    u16 labelSlot;
+    s32 buttonMask;
 };
 
 struct LetterWheelLight {
     void *next;
     void *prev;
     u32 flags;
-    Vec3f dir;  /* 0x0C */
-    Vec3f unk18;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    f32 unk30;
+    Vec3f pos;  /* 0x0C */
+    Vec3f dir;
+    f32 colorR;
+    f32 colorG;
+    f32 colorB;
+    f32 range;
     u8 pad34[0x24];
 };
 
@@ -360,7 +340,7 @@ struct MenuLight {
 };
 
 // A menu light: two light directions, each followed by its colour (setMedalLightColors sets the colours).
-struct UnkMenuObjColor {
+struct MenuLightPair {
     struct MenuLight light[2];
 };
 
@@ -374,14 +354,14 @@ struct ConcertHallSongBank {
     u16 bank;
 };
 
-struct UnkMenuBackdropAsset {
+struct BackdropCraftAsset {
     char *path;
     char *name;
     f32 scale;
     f32 yoff;
 }; // size 0x10
 
-struct UnkMenuScreenAudioCue gMenuAudioCueASongConfig;
+struct EchoConfig gMenuEchoConfigA;
 u8 D_menu_overlay_800CE728[8];
 struct MenuView gCurrentMenuData;
 u8 D_menu_overlay_800CE828[8];
@@ -395,9 +375,9 @@ f32 gEraseConfirmFade;
 u8 D_menu_overlay_800CEF38[8];
 struct EliteRoguesState gEliteRoguesState;
 u8 D_menu_overlay_800CEFE8[8];
-struct UnkMenuScreenAudioCue gMenuAudioCueCSongConfig;
+struct EchoConfig gMenuEchoConfigC;
 u8 D_menu_overlay_800CF018[8];
-struct UnkMenuScreenAudioCue gMenuAudioCueBSongConfig;
+struct EchoConfig gMenuEchoConfigB;
 u8 gMenuKeepBackground;
 u8 gBiographyPaging;
 u8 gSpeechMuted;
@@ -408,7 +388,7 @@ struct UiLookupTable *gMenuUiElementTable;
 struct UiLookupTable *gMenuBackUiElementTable;
 struct UiLookupTable *gMenuFrontUiElementTable;
 u8 D_menu_overlay_800CF088[8];
-struct UnkMenuRenderCtx gMenuCameraSetup;
+struct MenuCameraSetup gMenuCameraSetup;
 void *gControllerModel;
 struct MenuModelObject *gRogueLogoModels[3];
 void *gMedalModel;
@@ -423,7 +403,7 @@ struct ui_element gMenuLogoShadow;
 s8 gBiographyIndex;
 s8 gBiographySlideDir;
 struct VoiceLineSequence *gMenuVoiceLine;
-struct AnimChannelFull *gBiographyTypewriter;
+struct TypewriterText *gBiographyTypewriter;
 struct TextureContext *gBiographyPortrait;
 u8 gSaveCarouselSwapped;
 s8 gSaveCarouselIndex;
@@ -450,7 +430,7 @@ u8 D_menu_overlay_800CFB08[8];
 Vec3f gMedalNormalCache[64];
 struct RogueLogoWindowNode *gRogueLogoWindowNode;
 u8 D_menu_overlay_800CFE18[8];
-struct UnkHelmetMatInner *gMedalLayerMeshes[3];
+struct MenuSourceMesh *gMedalLayerMeshes[3];
 struct ui_element *gEmblemShadowSprite;
 struct ui_element *gMedalShSprite;
 struct ui_element *gMissionResultBanner;
@@ -513,7 +493,7 @@ u16 controllerActionTextIds[18] = {
     0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0, 0, 0x8B, 0x8B, 0x8B, 0x8C, 0x8D, 0x8E, 0x8F, 0x90, 0x91,
 };
 
-struct UnkControllerMapEntry controllerButtonLabelSlots[14] = {
+struct ControllerButtonLabelSlot controllerButtonLabelSlots[14] = {
     { 0, 0, 0x8000 }, { 0, 1, 0x4000 }, { 0, 2, 0x2000 }, { 0, 3, 0x1000 }, { 0, 4, 0x800 },
     { 0, 5, 0x400 },  { 0, 6, 0x200 },  { 0, 7, 0x100 },  { 0, 8, 0x20 },   { 0, 9, 0x10 },
     { 0, 10, 0x8 },   { 0, 11, 0x4 },   { 0, 12, 0x2 },   { 0, 13, 0x1 },
@@ -549,7 +529,7 @@ s8 gAccountErased = 0;
 s8 gEraseConfirmShown = 0;
 s8 gErasedSlotStep = 0;
 
-struct UnkMenuObjColor gRogueLogoLight = {
+struct MenuLightPair gRogueLogoLight = {
     {
         { &gRogueLogoLight.light[1], NULL, 0x01000000, { 0 }, { 0.0f, 0.0f, 1.0f }, { 0.25f, 0.25f, 0.25f } },
         { NULL, &gRogueLogoLight.light[0], 0x01000000, { 0 }, { -0.5f, 0.5f, 4.0f }, { 1.0f, 1.0f, 1.0f } },
@@ -558,7 +538,7 @@ struct UnkMenuObjColor gRogueLogoLight = {
 
 u16 gVolumeSampleVoiceClips[4] = { 0x2D, 0x25D, 0x42, 0x9B };
 
-struct UnkMenuObjColor gMedalLight = {
+struct MenuLightPair gMedalLight = {
     {
         { &gMedalLight.light[1], NULL, 0x01000000, { 0 }, { 0.0f, 0.0f, 1.0f }, { 0.5f, 0.5f, 0.5f } },
         { NULL, &gMedalLight.light[0], 0x01000000, { 0 }, { -0.5f, 0.5f, 4.0f }, { 2.0f, 1.5f, 1.0f } },
@@ -758,7 +738,7 @@ struct ConcertHallSongBank songBankTable[94] = {
     { 0x3C, 0x1D },
 };
 
-struct UnkMenuBackdropAsset concertHallBackdropCrafts[18] = {
+struct BackdropCraftAsset concertHallBackdropCrafts[18] = {
     { "pl_crafts/snowspeeder", "snowspeeder", 1.5f, 0.0f },
     { "pl_crafts/vwing", "vwing", 1.2f, 0.0f },
     { "imp_stuff/wskimmer", "waveskimmer", 0.3f, 1.5f },
@@ -788,7 +768,7 @@ void setAccountScreenAlpha(f32, u8, u8, u8, u8);
 void updateVolumeSlider(struct UiLookupTable *, f32, f32, s32);
 void refreshSettingToggleTexts(struct MenuView *, u8);
 void setPendingMenuTitle(struct MenuTitleView *, s32);
-void resetMenuElementInputState(struct UnkMenuElementInput *);
+void resetMenuElementInputState(struct MenuViewRowCounts *);
 void resetEliteRoguesState(void);
 void resetLetterWheel(struct LetterWheel *, f32, f32);
 u16 runEraseAccountConfirm(u8, s32, f32, struct MenuView *, f32, u8);
@@ -798,7 +778,7 @@ void createVolumeSlider(struct UiLookupTable *, u8);
 void resetMenuSaveSlots(void);
 void readAccountForSelectionScreen(void);
 void drawSaveSlotLogos(void *, f32);
-void loadControllerModel(struct UnkMenuRenderCtx *);
+void loadControllerModel(struct MenuCameraSetup *);
 s32 stepScreenWipe(struct ScreenWipe *, f32);
 void initMainMenuGraphics(void);
 void startScreenWipe(struct ScreenWipeState *, s32, s32, s32);
@@ -924,12 +904,12 @@ void runMainMenu(u8 port, u8 flags) {
     gMenuImageLoader = allocTextureContext(2, 0x40, 0x20, 0);
     gBiographyPortrait = cloneTextureContextLayout(gMenuImageLoader, 0xC0, 0xA0, 0, 0, 0);
     insertLookupEntry(gMenuUiElementTable, getTextureContextUiElement(gBiographyPortrait), 0x14);
-    attachDropShadow(gMenuUiElementTable, (struct UnkReticleMesh *)gBiographyPortrait, 8.0f, 0x14);
+    attachDropShadow(gMenuUiElementTable, (struct DropShadowTextureView *)gBiographyPortrait, 8.0f, 0x14);
 
     slot = gMenuSaveSlots;
     do {
         slot->image = cloneTextureContextLayout(gMenuImageLoader, 0x100, 0xA0, 0, 0x100, 0xA0);
-        attachDropShadow(gMenuUiElementTable, (struct UnkReticleMesh *)slot->image, 12.0f, 0x14);
+        attachDropShadow(gMenuUiElementTable, (struct DropShadowTextureView *)slot->image, 12.0f, 0x14);
         w = getTextureContextUiElement((struct TextureContext *)slot->image);
         slot++;
         w->flags |= 0x20;
@@ -975,14 +955,14 @@ void runMainMenu(u8 port, u8 flags) {
         elite = ((struct EliteRoguesState * (*)(void))resetEliteRoguesState)();
         gEliteRoguesFadeDir = 1.0f;
         gEliteRoguesFade = ctrlT;
-        resetMenuElementInputState((struct UnkMenuElementInput *)view);
+        resetMenuElementInputState((struct MenuViewRowCounts *)view);
         setupMenuData(4, port, flags);
         flags &= ~4;
         updateMenuPerFrame(view, ctrlT, ctrlT, 1, 1);
         view->backMenu = 1;
     }
     if (flags & 8) {
-        resetMenuElementInputState((struct UnkMenuElementInput *)view);
+        resetMenuElementInputState((struct MenuViewRowCounts *)view);
         setupMenuData(9, port, flags);
         updateMenuPerFrame(view, ctrlT, ctrlT, 1, 1);
         state = 0;
@@ -1009,15 +989,15 @@ void runMainMenu(u8 port, u8 flags) {
             }
         }
         gSaveSlotLogoRenderList = NULL;
-        gMenuCameraSetup.unk00 = 0;
-        gMenuCameraSetup.unk04 = 0;
-        gMenuCameraSetup.unk08 = 0;
+        gMenuCameraSetup.scene = 0;
+        gMenuCameraSetup.lights = 0;
+        gMenuCameraSetup.late = 0;
         waitForPrevFrameDone();
         frameStartReset();
-        gMenuCameraSetup.unk0C = (s32)getTextureContextUiElement(gMenuBackgroundImage);
+        gMenuCameraSetup.early = (s32)getTextureContextUiElement(gMenuBackgroundImage);
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         initRenderStateArrays();
-        gMenuCameraSetup.unk0C = 0;
+        gMenuCameraSetup.early = 0;
         switch (state) {
         case 0:
             if (view->menuId == 0) {
@@ -1192,7 +1172,7 @@ void runMainMenu(u8 port, u8 flags) {
                         gEraseRowsRestored = 0;
                         wipeStep = 1;
                         wipe = 0.0f;
-                        *(struct UnkFourBytes *)gMenuSaveSlots[gSelectedSaveSlot].name = *(struct UnkFourBytes *)"---";
+                        *(struct AccountNameBytes *)gMenuSaveSlots[gSelectedSaveSlot].name = *(struct AccountNameBytes *)"---";
                         state = 9;
                         break;
                     case 9:
@@ -1367,7 +1347,7 @@ void runMainMenu(u8 port, u8 flags) {
                         state = 0;
                         break;
                     }
-                    resetMenuElementInputState((struct UnkMenuElementInput *)view);
+                    resetMenuElementInputState((struct MenuViewRowCounts *)view);
                     setupMenuData(next, port, flags);
                     fade = 0.0f;
                 }
@@ -1432,8 +1412,8 @@ void runMainMenu(u8 port, u8 flags) {
                 }
                 e->texture_count = bio->imageWidth >> 6;
                 e->tileRows = bio->imageHeight >> 5;
-                ((struct MciTextCtx *)gBiographyPortrait)->unk30 = bio->imageWidth;
-                ((struct MciTextCtx *)gBiographyPortrait)->unk32 = bio->imageHeight;
+                gBiographyPortrait->imageWidth = bio->imageWidth;
+                gBiographyPortrait->imageHeight = bio->imageHeight;
                 copyTextureContextTiles(gBiographyPortrait, gMenuImageLoader, 0);
                 bioStep = 1;
                 requestBackdropDecode(gBiographyPortrait, biographies[gBiographyIndex].imageName);
@@ -1946,9 +1926,9 @@ void runMainMenu(u8 port, u8 flags) {
             goto menu;
         }
         updateSaveSlotImages(0, NULL, dt);
-        // original game bug, kept to match: called with an extra argument, so arg1 is always 1.0f
+        // original game bug, kept to match: called with an extra argument, so its fade is always 1.0f
         ((void (*)(void *, f32, f32))drawSaveSlotLogos)(&gMenuCameraSetup, 1.0f, gMenuAnimTime);
-        tickMenuOptionEntry(0);
+        updateNoControllerNotice(0);
         crossfadeMenuTitle(view, dt);
         e = getTextureContextUiElement((struct TextureContext *)gMenuSaveSlots[gSelectedSaveSlot].image);
         if (getLookupEntryActive(gMenuUiElementTable, (struct ui_element_mk2 *)e) & 0xFF) {
@@ -1962,15 +1942,15 @@ void runMainMenu(u8 port, u8 flags) {
             gMenuVoiceLine = NULL;
         }
         if (state == 2) {
-            buildScaleMat34((f32 (*)[3])((u8 *)preview->unk14 + 0x20), 0.35664f, 0.14275f, 1.0f);
-            translateMat34((f32 (*)[3])((u8 *)preview->unk14 + 0x20), -0.00168f, -0.00081f, 2.41421f);
+            buildScaleMat34((f32 (*)[3])((u8 *)preview->mesh + 0x20), 0.35664f, 0.14275f, 1.0f);
+            translateMat34((f32 (*)[3])((u8 *)preview->mesh + 0x20), -0.00168f, -0.00081f, 2.41421f);
             // needed to match: the list insert as its own block (a scheduling boundary, as in the sibling handlers)
             do {
-                if ((*(s32 *)((u8 *)preview->unk14 + 4) = gMenuCameraSetup.unk00) != 0) {
-                    *(s32 *)(*(u8 **)((u8 *)preview->unk14 + 4) + 4) = preview->unk14 + 4;
+                if ((*(s32 *)((u8 *)preview->mesh + 4) = gMenuCameraSetup.scene) != 0) {
+                    *(s32 *)(*(u8 **)((u8 *)preview->mesh + 4) + 4) = preview->mesh + 4;
                 }
-                *(s32 *)((u8 *)preview->unk14 + 8) = 0;
-                gMenuCameraSetup.unk00 = preview->unk14 + 4;
+                *(s32 *)((u8 *)preview->mesh + 8) = 0;
+                gMenuCameraSetup.scene = preview->mesh + 4;
             } while (0);
         }
         if (!(flags & 2) || idle < 0.0f) {
@@ -2006,20 +1986,20 @@ void runMainMenu(u8 port, u8 flags) {
         if (done == 1) {
             break;
         }
-        gMenuCameraSetup.unk08 = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
-        gMenuCameraSetup.unk0C = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+        gMenuCameraSetup.early = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         if (gSaveSlotLogoRenderList != NULL) {
             initRenderStateArrays();
-            gMenuCameraSetup.unk08 = 0;
-            gMenuCameraSetup.unk0C = 0;
-            gMenuCameraSetup.unk00 = (s32)gSaveSlotLogoRenderList;
+            gMenuCameraSetup.late = 0;
+            gMenuCameraSetup.early = 0;
+            gMenuCameraSetup.scene = (s32)gSaveSlotLogoRenderList;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         }
         initRenderStateArrays();
-        gMenuCameraSetup.unk08 = (s32)rebuildActiveDisplayObjectList(gMenuFrontUiElementTable);
-        gMenuCameraSetup.unk0C = 0;
-        gMenuCameraSetup.unk00 = 0;
+        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuFrontUiElementTable);
+        gMenuCameraSetup.early = 0;
+        gMenuCameraSetup.scene = 0;
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         drawFrameProfilerBars();
         submitGfxFrame();
@@ -2226,7 +2206,7 @@ void readAccountForSelectionScreen(void) {
             sprintf((char *)imageName, "level%d", lvl);
             rs_strcpy(gMenuSaveSlots[i].name, (char *)gMenuSaveSlots[i].account);
             if (strlen(gMenuSaveSlots[i].name) != 3) {
-                *(struct UnkFourBytes *)gMenuSaveSlots[i].name = *(struct UnkFourBytes *)"---";
+                *(struct AccountNameBytes *)gMenuSaveSlots[i].name = *(struct AccountNameBytes *)"---";
             }
             gMenuSaveSlots[i].rank = ((u8 *)gMenuSaveSlots[i].account)[4];
             parseAccountDataBytes((struct account_data *)gMenuSaveSlots[i].account, medals);
@@ -2234,7 +2214,7 @@ void readAccountForSelectionScreen(void) {
         } else {
             gMenuSaveSlots[i].account = 0;
             gMenuSaveSlots[i].rank = 0;
-            *(struct UnkFourBytes *)gMenuSaveSlots[i].name = *(struct UnkFourBytes *)"---";
+            *(struct AccountNameBytes *)gMenuSaveSlots[i].name = *(struct AccountNameBytes *)"---";
             sprintf((char *)imageName, "empty");
             arg = NULL;
         }
@@ -2494,23 +2474,23 @@ void showAccountMedalCounts(u8 *medals) {
 }
 
 struct VoiceLineSequence;
-struct AnimChannelFull;
+struct TypewriterText;
 
 void initMainMenuGraphics(void) {
-    gMenuCameraSetup.unk10 = 0x200;
-    gMenuCameraSetup.unk14 = 0x1C0;
-    gMenuCameraSetup.unk18 = 0x100;
-    gMenuCameraSetup.unk04 = 0;
-    gMenuCameraSetup.unk08 = 0;
-    gMenuCameraSetup.unk0C = 0;
-    gMenuCameraSetup.unk1C = 0xE0;
-    gMenuCameraSetup.unk20 = 45.0f;
-    gMenuCameraSetup.unk24 = 0.1171875f;
-    gMenuCameraSetup.unk28 = 93.75f;
+    gMenuCameraSetup.width = 0x200;
+    gMenuCameraSetup.height = 0x1C0;
+    gMenuCameraSetup.centerX = 0x100;
+    gMenuCameraSetup.lights = 0;
+    gMenuCameraSetup.late = 0;
+    gMenuCameraSetup.early = 0;
+    gMenuCameraSetup.centerY = 0xE0;
+    gMenuCameraSetup.fov = 45.0f;
+    gMenuCameraSetup.nearPlane = 0.1171875f;
+    gMenuCameraSetup.farPlane = 93.75f;
     setClearEnabled(0);
     selectRenderPresetByIndex(0);
     selectSecondaryPresetByIndex(0);
-    setMat34Identity(gMenuCameraSetup.unk2C);
+    setMat34Identity(gMenuCameraSetup.mtx);
     gMenuUiElementTable = allocateSlotTable(0x40);
     gMenuBackUiElementTable = allocateSlotTable(8);
     gMenuFrontUiElementTable = allocateSlotTable(8);
@@ -2583,13 +2563,13 @@ INCLUDE_RODATA("asm/nonmatchings/menu_overlay/menu_screens", strMenuLayer0);
 
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/menu_screens", strMenuLayerFmt);
 
-struct UnkMenuMat {
+struct MenuMatCopy {
     f32 m[12];
 };
 
 void drawHelmetModel(void **list, f32 fade) {
     char buf[16];
-    struct UnkMenuMat mat;
+    struct MenuMatCopy mat;
     f32 scaleXZ;
     u8 i;
     u8 *m;
@@ -2610,7 +2590,7 @@ void drawHelmetModel(void **list, f32 fade) {
             sprintf(buf, strMenuLayerFmt, 1 - (i & 0xFF));
             m = (u8 *)findMeshInstanceNodeByName(gHelmetModel, buf, NULL);
             do {
-                *((struct UnkMenuMat *)(m + 0x1C)) = mat;
+                *((struct MenuMatCopy *)(m + 0x1C)) = mat;
                 prev = *list;
                 *((u8 **)m) = prev;
                 if (prev != 0) {
@@ -2629,7 +2609,7 @@ void drawHelmetModel(void **list, f32 fade) {
             sprintf(buf, strMenuLayerFmt, 3 - (i & 0xFF));
             m = (u8 *)findMeshInstanceNodeByName(gHelmetModel, buf, NULL);
             do {
-                *((struct UnkMenuMat *)(m + 0x1C)) = mat;
+                *((struct MenuMatCopy *)(m + 0x1C)) = mat;
                 prev = *list;
                 *((u8 **)m) = prev;
                 if (prev != 0) {
@@ -2645,7 +2625,7 @@ void drawHelmetModel(void **list, f32 fade) {
 
 void drawControllerModel(void **list, f32 fade, f32 animTime, f32 turn) {
     char buf[16];
-    struct UnkMenuMat mat;
+    struct MenuMatCopy mat;
     f32 scale;
     f32 squash;
     s32 i;
@@ -2671,7 +2651,7 @@ void drawControllerModel(void **list, f32 fade, f32 animTime, f32 turn) {
             sprintf(buf, strMenuLayerFmt, 4 - (i & 0xFF));
             m = (u8 *)findMeshInstanceNodeByName(gControllerModel, buf, NULL);
             do {
-                *((struct UnkMenuMat *)(m + 0x1C)) = mat;
+                *((struct MenuMatCopy *)(m + 0x1C)) = mat;
                 prev = *list;
                 *((u8 **)m) = prev;
                 if (prev != 0) {
@@ -2699,7 +2679,7 @@ struct MenuModelObject {
 
 struct MenuRenderList {
     struct MenuRenderLink *head;
-    void *unk4;
+    void *lights;
 };
 
 #define ROGUE_LOGO_MAT (gRogueLogoModels[0]->mat)
@@ -2736,7 +2716,7 @@ void drawRogueLogoModel(struct MenuRenderList *list, f32 fade, f32 animTime) {
         rotateMat34Y(ROGUE_LOGO_MAT, (s47 * 2.5f) + (s53 * 1.1f));
         rotateMat34Z(ROGUE_LOGO_MAT, (quadraticEaseInOut(fade) * 360.0f) + 180.0f);
         translateMat34(ROGUE_LOGO_MAT, 0.0f, -0.099999994f, 15.0f);
-        list->unk4 = &gRogueLogoLight;
+        list->lights = &gRogueLogoLight;
         setMeshInstanceFlags((void *)gRogueLogoModels[0], NULL, 0x20, 0x100000);
         gRogueLogoModels[0]->link.next = head = list->head; // chained form needed to match (load order)
         if (head != NULL) {
@@ -3516,25 +3496,25 @@ void refreshSettingToggleTexts(struct MenuView *view, u8 port) {
 
 struct ScreenWipeGrid {
     u8 pad0[8];
-    u16 n;
-    u16 cnt;
-    u16 *arr;
+    u16 tileCols;
+    u16 tileRows;
+    u16 *tileTextureIds;
 };
 
 struct ScreenWipeImage {
     u8 pad0[0xC];
-    struct ScreenWipeGrid *hdr;
+    struct ScreenWipeGrid *uiElement;
     u8 pad10[4];
-    u16 *a14;
+    u16 *tileTextureIds;
 };
 
 struct ScreenWipe {
-    f32 t;
-    struct ScreenWipeImage *p4;
-    struct ScreenWipeImage *p8;
-    u8 bC;
+    f32 progress;
+    struct ScreenWipeImage *oldImage;
+    struct ScreenWipeImage *newImage;
+    u8 direction;
     u8 padD[3];
-    s32 w10;
+    s32 lastColumn;
 };
 
 struct ScreenWipeState;
@@ -3547,40 +3527,40 @@ s32 stepScreenWipe(struct ScreenWipe *wipe, f32 dt) {
     u16 i;
     u16 t;
 
-    columns = wipe->p4->hdr->n;
+    columns = wipe->oldImage->uiElement->tileCols;
     finished = 0;
     updateScreenWipeMesh((struct ScreenWipeState *)wipe);
-    wipe->t += dt * 10.5f;
-    switch (wipe->bC) {
+    wipe->progress += dt * 10.5f;
+    switch (wipe->direction) {
     case 0:
-        column = (s32)wipe->t - 2;
-        if (column != wipe->w10 && column >= 0 && column < columns) {
-            for (i = 0; i < wipe->p4->hdr->cnt; i++) {
-                t = wipe->p4->hdr->arr[i * columns + column];
-                wipe->p4->hdr->arr[i * columns + column] = wipe->p8->hdr->arr[i * columns + column];
-                wipe->p8->hdr->arr[i * columns + column] = t;
-                t = wipe->p4->a14[i * columns + column];
-                wipe->p4->a14[i * columns + column] = wipe->p8->a14[i * columns + column];
-                wipe->p8->a14[i * columns + column] = t;
+        column = (s32)wipe->progress - 2;
+        if (column != wipe->lastColumn && column >= 0 && column < columns) {
+            for (i = 0; i < wipe->oldImage->uiElement->tileRows; i++) {
+                t = wipe->oldImage->uiElement->tileTextureIds[i * columns + column];
+                wipe->oldImage->uiElement->tileTextureIds[i * columns + column] = wipe->newImage->uiElement->tileTextureIds[i * columns + column];
+                wipe->newImage->uiElement->tileTextureIds[i * columns + column] = t;
+                t = wipe->oldImage->tileTextureIds[i * columns + column];
+                wipe->oldImage->tileTextureIds[i * columns + column] = wipe->newImage->tileTextureIds[i * columns + column];
+                wipe->newImage->tileTextureIds[i * columns + column] = t;
             }
-            wipe->w10 = column;
+            wipe->lastColumn = column;
         }
-        if (column >= wipe->p4->hdr->n) {
+        if (column >= wipe->oldImage->uiElement->tileCols) {
             finished = 1;
         }
         break;
     case 1:
-        { s32 m = columns + 1; column = m - (s32)wipe->t; }
-        if (column != wipe->w10 && column >= 0 && column < columns) {
-            for (i = 0; i < wipe->p4->hdr->cnt; i++) {
-                t = wipe->p4->hdr->arr[i * columns + column];
-                wipe->p4->hdr->arr[i * columns + column] = wipe->p8->hdr->arr[i * columns + column];
-                wipe->p8->hdr->arr[i * columns + column] = t;
-                t = wipe->p4->a14[i * columns + column];
-                wipe->p4->a14[i * columns + column] = wipe->p8->a14[i * columns + column];
-                wipe->p8->a14[i * columns + column] = t;
+        { s32 m = columns + 1; column = m - (s32)wipe->progress; }
+        if (column != wipe->lastColumn && column >= 0 && column < columns) {
+            for (i = 0; i < wipe->oldImage->uiElement->tileRows; i++) {
+                t = wipe->oldImage->uiElement->tileTextureIds[i * columns + column];
+                wipe->oldImage->uiElement->tileTextureIds[i * columns + column] = wipe->newImage->uiElement->tileTextureIds[i * columns + column];
+                wipe->newImage->uiElement->tileTextureIds[i * columns + column] = t;
+                t = wipe->oldImage->tileTextureIds[i * columns + column];
+                wipe->oldImage->tileTextureIds[i * columns + column] = wipe->newImage->tileTextureIds[i * columns + column];
+                wipe->newImage->tileTextureIds[i * columns + column] = t;
             }
-            wipe->w10 = column;
+            wipe->lastColumn = column;
         }
         if (column < 0) {
             finished = 1;
@@ -3591,11 +3571,11 @@ s32 stepScreenWipe(struct ScreenWipe *wipe, f32 dt) {
 }
 
 struct ScreenWipeQuad {
-    s32 w0;
-    s32 w4;
-    s32 w8;
-    s16 hC, hE, h10, h12, h14, h16, h18, h1A, h1C, h1E, h20, h22;
-    struct rgba c24, c28, c2C, c30;
+    s32 flags;
+    s32 layout;
+    s32 material;
+    s16 vert0, vert1, vert2, vert3, texS0, texT0, texS1, texT1, texS2, texT2, texS3, texT3;
+    struct rgba color0, color1, color2, color3;
 };
 
 s32 allocScreenWipeMesh(void) {
@@ -3615,18 +3595,18 @@ s32 allocScreenWipeMesh(void) {
     *(s32 *)(obj + 0xB8) = 0x30;
     for (i = 0; i < 0x30; i++) {
         quad = (struct ScreenWipeQuad *)(obj + 0xBC) + i;
-        quad->hE = i * 4 + 1;
-        quad->h10 = i * 4 + 3;
-        quad->h12 = i * 4 + 2;
-        quad->w0 = 0x9E;
-        quad->w4 = 0x0D0C9005;
-        quad->w8 = 0xFFFF0000;
-        quad->hC = i * 4;
-        quad->h16 = 0;
-        quad->h1A = 0;
-        quad->h1E = 0x1000;
-        quad->h22 = 0x1000;
-        quad->c24 = quad->c28 = quad->c2C = quad->c30 = mainMenuWhiteColor;
+        quad->vert1 = i * 4 + 1;
+        quad->vert2 = i * 4 + 3;
+        quad->vert3 = i * 4 + 2;
+        quad->flags = 0x9E;
+        quad->layout = 0x0D0C9005;
+        quad->material = 0xFFFF0000;
+        quad->vert0 = i * 4;
+        quad->texT0 = 0;
+        quad->texT1 = 0;
+        quad->texT2 = 0x1000;
+        quad->texT3 = 0x1000;
+        quad->color0 = quad->color1 = quad->color2 = quad->color3 = mainMenuWhiteColor;
     }
     return (s32)obj;
 }
@@ -3944,7 +3924,7 @@ void buildControllerButtonLabels(u8 *labels, u8 setting) {
     u16 button;
     s32 actionIdx;
     u32 j;
-    struct UnkControllerMapEntry *map;
+    struct ControllerButtonLabelSlot *map;
     s32 *used;
     s32 actionBit;
     char *text;
@@ -3987,8 +3967,8 @@ void buildControllerButtonLabels(u8 *labels, u8 setting) {
         button = buttons[action];
         for (j = 0; j < 14; j++) {
             map = &controllerButtonLabelSlots[j];
-            if (map->f4 == button) {
-                labelIdx = map->f2;
+            if (map->buttonMask == button) {
+                labelIdx = map->labelSlot;
                 break;
             }
         }
@@ -4153,41 +4133,41 @@ struct LetterWheel *allocLetterWheel(void) {
     for (i = 0; i < 29; i++) {
         e0 = &ctx->front[i];
         e1 = &ctx->back[i];
-        e0->unk00 = 0x5E;
-        e0->unk04 = 0x0E0C9345;
-        e0->unk08 = 0;
-        e1->unk00 = 0x5E;
-        e1->unk04 = 0x0E0C9345;
-        e1->unk08 = 0;
+        e0->flags = 0x5E;
+        e0->layout = 0x0E0C9345;
+        e0->material = 0;
+        e1->flags = 0x5E;
+        e1->layout = 0x0E0C9345;
+        e1->material = 0;
         key = getGlyphTextureIdA(5, letterWheelChars[i]) << 16;
-        e0->unk08 = key;
-        e1->unk08 = key;
-        e0->unk0C = i * 4;
-        e0->unk0E = i * 4 + 2;
-        e0->unk10 = i * 4 + 3;
-        e0->unk12 = i * 4 + 1;
-        e1->unk0E = i * 4 + 1;
-        e1->unk10 = i * 4 + 3;
-        e1->unk12 = i * 4 + 2;
-        e1->unk0C = i * 4;
-        e1->unk34 = i;
-        e0->unk34 = i;
-        e0->unk20 = 0x1000;
-        e0->unk1E = 0x1000;
-        e0->unk1C = 0x1000;
-        e0->unk1A = 0x1000;
-        e1->unk18 = 0x1000;
-        e1->unk1E = 0x1000;
-        e1->unk1C = 0x1000;
-        e1->unk22 = 0x1000;
-        e0->c30 = mainMenuLightBlueColor;
-        e0->c24 = e0->c30;
-        e0->c2C = mainMenuDarkBlueColor;
-        e0->c28 = e0->c2C;
-        e1->c30 = mainMenuBlackColor;
-        e1->c2C = e1->c30;
-        e1->c28 = e1->c2C;
-        e1->c24 = e1->c28;
+        e0->material = key;
+        e1->material = key;
+        e0->vert0 = i * 4;
+        e0->vert1 = i * 4 + 2;
+        e0->vert2 = i * 4 + 3;
+        e0->vert3 = i * 4 + 1;
+        e1->vert1 = i * 4 + 1;
+        e1->vert2 = i * 4 + 3;
+        e1->vert3 = i * 4 + 2;
+        e1->vert0 = i * 4;
+        e1->normalIndex = i;
+        e0->normalIndex = i;
+        e0->texS3 = 0x1000;
+        e0->texT2 = 0x1000;
+        e0->texS2 = 0x1000;
+        e0->texT1 = 0x1000;
+        e1->texS1 = 0x1000;
+        e1->texT2 = 0x1000;
+        e1->texS2 = 0x1000;
+        e1->texT3 = 0x1000;
+        e0->color3 = mainMenuLightBlueColor;
+        e0->color0 = e0->color3;
+        e0->color2 = mainMenuDarkBlueColor;
+        e0->color1 = e0->color2;
+        e1->color3 = mainMenuBlackColor;
+        e1->color2 = e1->color3;
+        e1->color1 = e1->color2;
+        e1->color0 = e1->color1;
         placeLetterWheelGlyph((u8 *)ctx, i, 1.0f);
     }
     resetLetterWheel(ctx, 0.65f, -14.0f);
@@ -4324,22 +4304,22 @@ u8 updateLetterWheel(void **list, struct LetterWheel *ctx, u8 pad, f32 fade, f32
         ctx->meshA.flags &= ~0x60;
         ctx->meshB.flags &= ~0x60;
         list[1] = &gLetterWheelLight;
-        gLetterWheelLight.dir[0] = 0.0f;
-        gLetterWheelLight.dir[1] = ctx->height;
-        gLetterWheelLight.dir[2] = 0.41421008f;
-        gLetterWheelLight.unk24 = sinf(ph) * 0.35f + 1.1f;
-        gLetterWheelLight.unk28 = sinf(ph) * 0.3f + 1.1f;
-        gLetterWheelLight.unk2C = sinf(ph) * 0.25f + 1.1f;
-        gLetterWheelLight.unk30 = sinf(gMenuAnimTime / 30.0f * 7.2f) * 7.5f + 20.0f;
+        gLetterWheelLight.pos[0] = 0.0f;
+        gLetterWheelLight.pos[1] = ctx->height;
+        gLetterWheelLight.pos[2] = 0.41421008f;
+        gLetterWheelLight.colorR = sinf(ph) * 0.35f + 1.1f;
+        gLetterWheelLight.colorG = sinf(ph) * 0.3f + 1.1f;
+        gLetterWheelLight.colorB = sinf(ph) * 0.25f + 1.1f;
+        gLetterWheelLight.range = sinf(gMenuAnimTime / 30.0f * 7.2f) * 7.5f + 20.0f;
         ctx->meshA.flags |= 0x20;
         if (fade < 1.0f) {
             for (i = 0; i < 29; i++) {
                 e = &ctx->front[i];
                 c = fade * 255.0f;
-                e->c24.a = e->c28.a = e->c2C.a = e->c30.a = c;
+                e->color0.a = e->color1.a = e->color2.a = e->color3.a = c;
                 e = &ctx->back[i];
                 c = fade * 255.0f;
-                e->c24.a = e->c28.a = e->c2C.a = e->c30.a = c;
+                e->color0.a = e->color1.a = e->color2.a = e->color3.a = c;
             }
             ctx->meshA.flags |= 0x20;
             ctx->meshB.flags |= 0x20;
@@ -4488,7 +4468,7 @@ u16 runEraseAccountConfirm(u8 reset, s32 state, f32 dt, struct MenuView *view, f
                 gErasedSlotFade = 0;
                 gErasedSlotStep = 0;
                 gAccountErased = 1;
-                *(struct UnkFourBytes *)((u8 *)&gMenuSaveSlots[gSelectedSaveSlot] + 0x10) = *(struct UnkFourBytes *)"---";
+                *(struct AccountNameBytes *)((u8 *)&gMenuSaveSlots[gSelectedSaveSlot] + 0x10) = *(struct AccountNameBytes *)"---";
             } else {
                 sndFXStart(0x19, 0x64, 0x40);
             }
@@ -4723,7 +4703,7 @@ void eliteRoguesMenuHandler(struct EliteRogueData *scores, struct EliteRoguesSta
     }
 }
 
-void tickMenuOptionEntry(u8 small) {
+void updateNoControllerNotice(u8 small) {
     u8 id;
     u8 font;
     f32 x;
@@ -4823,7 +4803,7 @@ void runMissionResultsScreen(u8 port, struct mission_stats *stats, u8 level, u8 
         setNewAndPreviousButtonsPressed();
         gMenuAnimTime += dt * 30.0f;
         rand();
-        gMenuCameraSetup.unk00 = 0;
+        gMenuCameraSetup.scene = 0;
         switch (state) {
         case 0:
             if (scene == 1.0f) {
@@ -4921,16 +4901,16 @@ void runMissionResultsScreen(u8 port, struct mission_stats *stats, u8 level, u8 
         waitForPrevFrameDone();
         frameStartReset();
         {
-            s32 saved = gMenuCameraSetup.unk00;
+            s32 saved = gMenuCameraSetup.scene;
 
-            gMenuCameraSetup.unk00 = 0;
-            gMenuCameraSetup.unk0C = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
-            gMenuCameraSetup.unk08 = 0;
+            gMenuCameraSetup.scene = 0;
+            gMenuCameraSetup.early = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+            gMenuCameraSetup.late = 0;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
             initRenderStateArrays();
-            gMenuCameraSetup.unk08 = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
-            gMenuCameraSetup.unk0C = 0;
-            gMenuCameraSetup.unk00 = saved;
+            gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+            gMenuCameraSetup.early = 0;
+            gMenuCameraSetup.scene = saved;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         }
         drawFrameProfilerBars();
@@ -4947,16 +4927,16 @@ void runMissionResultsScreen(u8 port, struct mission_stats *stats, u8 level, u8 
 void loadMedalModel(void **list UNUSED) {
     char buf[12];
     u8 i;
-    struct UnkHelmetMatInner *mat;
+    struct MenuSourceMesh *mat;
 
     load_hmt_and_hob("frontend/medal/medal", NULL, 0, 0);
     gMedalModel = instantiateHobObjectByName("medal");
     setMeshInstanceFlags(gMedalModel, NULL, 0x01060000, 0);
     for (i = 0; i < 3; i++) {
         sprintf(buf, strMenuLayerFmt, i);
-        mat = ((struct UnkHelmetMat *)findMeshInstanceNodeByName(gMedalModel, buf, NULL))->unk10->unk8;
+        mat = ((struct MenuMeshNode *)findMeshInstanceNodeByName(gMedalModel, buf, NULL))->mesh->sourceMesh;
         gMedalLayerMeshes[i] = mat;
-        mat->unkC &= ~8;
+        mat->flags &= ~8;
         remapMeshFaceMaterial((struct meshdef1 *)gMedalLayerMeshes[i], 0xFFFF, gGoldTmImage);
     }
     loadRogueLogoModels(0, 1);
@@ -4969,7 +4949,7 @@ void computeScaledEnvMapUvs(struct EnvMapMesh *, Mat4x3, Vec3f, f32);
 void drawMedalModel(void **list, f32 fade, f32 animTime, f32 turn) {
     char buf[16];
     Vec3f eye;
-    struct UnkMenuMat mat;
+    struct MenuMatCopy mat;
     f32 phase;
     f32 squash;
     f32 scale;
@@ -5011,7 +4991,7 @@ void drawMedalModel(void **list, f32 fade, f32 animTime, f32 turn) {
             sprintf(buf, strMenuLayerFmt, 2 - (i & 0xFF));
             m = (u8 *)findMeshInstanceNodeByName(gMedalModel, buf, NULL);
             do {
-                *((struct UnkMenuMat *)(m + 0x1C)) = mat;
+                *((struct MenuMatCopy *)(m + 0x1C)) = mat;
                 prev = *list;
                 *((u8 **)m) = prev;
                 if (prev != 0) {
@@ -5317,15 +5297,15 @@ u8 postLevelStatScreen(struct mission_stats *stats, u8 level, u8 failed) {
     return gMissionState.medalPerLevel[level];
 }
 
-struct UnkMenuContent;
-struct UnkMenuTextElement;
-struct UnkMenuTextElement *allocCreditsState(void);
-void updateCreditsText(struct UnkMenuContent *arg0, f32 arg1, f32 arg2);
+struct CreditsState;
+struct CreditsStateHeader;
+struct CreditsStateHeader *allocCreditsState(void);
+void updateCreditsText(struct CreditsState *credits, f32 fade, f32 dt);
 void cueMenuScreenAudioC(void);
 void initMenuScreenRenderContext(void);
 
 void runCreditsScreen(s32 unused UNUSED) {
-    struct UnkMenuContent *text;
+    struct CreditsState *text;
     f32 dt;
     f32 elapsed;
     f32 alpha;
@@ -5350,7 +5330,7 @@ void runCreditsScreen(s32 unused UNUSED) {
     gMedalShSprite->rgba.b = 0;
     gMedalShSprite->rgba.a = 0xFF;
     insertLookupEntry(gMenuBackUiElementTable, gMedalShSprite, 0xF);
-    text = (struct UnkMenuContent *)allocCreditsState();
+    text = (struct CreditsState *)allocCreditsState();
     gMenuAnimTime = 0.0f;
     elapsed = gMenuAnimTime;
     gCreditsFinished = 0;
@@ -5367,7 +5347,7 @@ void runCreditsScreen(s32 unused UNUSED) {
             gMenuSongHandle = sndSeqPlay(0x20, 0x5E, (struct SNG_file_header *)findLoadedSongFile(0x5E), 0);
             musicStarted = 1;
         }
-        gMenuCameraSetup.unk00 = 0;
+        gMenuCameraSetup.scene = 0;
         switch (state) {
         case 0:
             scale -= dt * 1.5f;
@@ -5409,10 +5389,10 @@ void runCreditsScreen(s32 unused UNUSED) {
         }
         waitForPrevFrameDone();
         frameStartReset();
-        gMenuCameraSetup.unk08 = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         initRenderStateArrays();
-        gMenuCameraSetup.unk08 = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         drawFrameProfilerBars();
         submitGfxFrame();
@@ -5427,128 +5407,128 @@ void runCreditsScreen(s32 unused UNUSED) {
 }
 
 void initMenuScreenRenderContext(void) {
-    struct UnkMenuRenderCtx *ctx = &gMenuCameraSetup;
+    struct MenuCameraSetup *ctx = &gMenuCameraSetup;
 
-    ctx->unk04 = 0;
-    ctx->unk08 = 0;
-    ctx->unk0C = 0;
-    ctx->unk10 = 640;
-    ctx->unk14 = 300;
-    ctx->unk18 = 320;
-    ctx->unk1C = 150;
-    ctx->unk20 = 45.0f;
-    ctx->unk24 = 0.1171875f;
-    ctx->unk28 = 93.75f;
+    ctx->lights = 0;
+    ctx->late = 0;
+    ctx->early = 0;
+    ctx->width = 640;
+    ctx->height = 300;
+    ctx->centerX = 320;
+    ctx->centerY = 150;
+    ctx->fov = 45.0f;
+    ctx->nearPlane = 0.1171875f;
+    ctx->farPlane = 93.75f;
     setClearEnabled(0);
     selectRenderPresetByIndex(0);
     selectSecondaryPresetByIndex(0);
-    setMat34Identity(ctx->unk2C);
+    setMat34Identity(ctx->mtx);
     gMenuUiElementTable = allocateSlotTable(0x40);
     gMenuBackUiElementTable = allocateSlotTable(8);
     gFrameCounter = 0;
     initBackdropDecodeWorker(5);
 }
 
-struct UnkMenuContent {
-    u8 *unk0;
-    u8 *unk4;
-    f32 unk8;
-    f32 unkC;
-    s32 unk10;
-    u8 unk14;
-    u8 unk15;
+struct CreditsState {
+    u8 *cursor;
+    u8 *textStart;
+    f32 holdTime;
+    f32 fade;
+    s32 lineMask;
+    u8 state;
+    u8 scrollMode;
     u8 pad16[2];
-    char *unk18;
-    char *unk1C;
-    char *unk20[14];
-    f32 unk58;
-    f32 unk5C;
-    u8 unk60;
+    char *leftColumn;
+    char *rightColumn;
+    char *lineBuffers[14];
+    f32 scrollY;
+    f32 scrollSpeed;
+    u8 lastPage;
     u8 pad61[3];
 };
 
-struct UnkMenuScreenState;
-void allocCreditsLineBuffers(struct UnkMenuScreenState *);
-void freeCreditsLineBuffers(struct UnkMenuScreenState *);
-s32 layoutNextCreditsPage(struct UnkMenuContent *);
-u8 scrollCreditsPage(struct UnkMenuContent *, f32);
+struct CreditsLineBuffers;
+void allocCreditsLineBuffers(struct CreditsLineBuffers *);
+void freeCreditsLineBuffers(struct CreditsLineBuffers *);
+s32 layoutNextCreditsPage(struct CreditsState *);
+u8 scrollCreditsPage(struct CreditsState *, f32);
 
-void updateCreditsText(struct UnkMenuContent *credits, f32 fade, f32 dt) {
+void updateCreditsText(struct CreditsState *credits, f32 fade, f32 dt) {
     f32 value;
     s32 lineMask;
     u16 key; // u16 (not u32/u8) gives the target's convert-into-a2-then-move sequence
     f32 alpha;
     u8 i;
 
-    switch (credits->unk14) {
+    switch (credits->state) {
     case 0:
         lineMask = layoutNextCreditsPage(credits);
-        credits->unk10 = lineMask;
+        credits->lineMask = lineMask;
         if (lineMask != 0) {
             for (i = 0; i < 0x10; i++) {
-                if (!(credits->unk10 & (1 << i))) {
+                if (!(credits->lineMask & (1 << i))) {
                     setLookupEntryActive(gMenuUiElementTable, getFontTextElement(9, i), 0);
                 }
             }
-            credits->unkC = 0.0f;
-            credits->unk14 = 1;
-        } else if (credits->unk15 == 1) {
-            allocCreditsLineBuffers((struct UnkMenuScreenState *)credits);
-            credits->unkC = 0.0f;
-            credits->unk14 = 4;
+            credits->fade = 0.0f;
+            credits->state = 1;
+        } else if (credits->scrollMode == 1) {
+            allocCreditsLineBuffers((struct CreditsLineBuffers *)credits);
+            credits->fade = 0.0f;
+            credits->state = 4;
             break;
         }
     case 1:
-        value = credits->unkC + (dt * 3.0f);
-        credits->unkC = value;
+        value = credits->fade + (dt * 3.0f);
+        credits->fade = value;
         if (value > 1.0f) {
-            credits->unkC = 1.0f;
-            credits->unk14 = 2;
-            credits->unk8 = 6.0f;
+            credits->fade = 1.0f;
+            credits->state = 2;
+            credits->holdTime = 6.0f;
         }
         break;
     case 2:
-        credits->unk8 -= dt;
-        if (credits->unk8 < 0.0f) {
-            if (credits->unk60 != 0) {
+        credits->holdTime -= dt;
+        if (credits->holdTime < 0.0f) {
+            if (credits->lastPage != 0) {
                 gCreditsFinished = 1;
             } else {
-                credits->unk14 = 3;
+                credits->state = 3;
             }
         }
         break;
     case 3:
-        value = credits->unkC - (dt * 3.0f);
-        credits->unkC = value;
+        value = credits->fade - (dt * 3.0f);
+        credits->fade = value;
         if (value < 0.0f) {
-            credits->unkC = 0.0f;
-            credits->unk14 = 0;
+            credits->fade = 0.0f;
+            credits->state = 0;
         }
         break;
     case 4:
-        value = credits->unkC + (dt / 3.0f);
-        credits->unkC = value;
+        value = credits->fade + (dt / 3.0f);
+        credits->fade = value;
         if (value > 1.0f) {
-            credits->unkC = 1.0f;
+            credits->fade = 1.0f;
         }
         if (scrollCreditsPage(credits, dt) & 0xFF) {
-            while (*credits->unk0++ != 0x7E) {
+            while (*credits->cursor++ != 0x7E) {
             }
-            credits->unkC = 0.0f;
-            credits->unk14 = 0;
+            credits->fade = 0.0f;
+            credits->state = 0;
         }
         break;
     }
-    alpha = credits->unkC * fade * 254.0f;
+    alpha = credits->fade * fade * 254.0f;
     key = (u32)alpha;
     for (i = 0; i < 0x10; i++) {
-        if (credits->unk10 & (1 << i)) {
+        if (credits->lineMask & (1 << i)) {
             setFontTextAlpha(9, i, key);
         }
     }
 }
 
-s32 layoutNextCreditsPage(struct UnkMenuContent *credits) {
+s32 layoutNextCreditsPage(struct CreditsState *credits) {
     char buf[128];
     s32 style = 0;
     f32 scales[16] = {0.75f, 0.5f, 0.4f};
@@ -5581,21 +5561,21 @@ s32 layoutNextCreditsPage(struct UnkMenuContent *credits) {
     setTextLayout(2, 0x280, 0);
     y = savedY;
     while (!done) {
-        c = *credits->unk0++;
+        c = *credits->cursor++;
         if (c == 0) {
-            credits->unk0 = credits->unk4;
-            credits->unk8 = 5.0f;
+            credits->cursor = credits->textStart;
+            credits->holdTime = 5.0f;
             break;
         }
         if (c == '#') {
-            c = *credits->unk0++;
+            c = *credits->cursor++;
             switch (c) {
             case 's':
                 prev = style;
                 // The separator is read into c (then dead): a post-increment keeps the cursor register
-                // incremented in place, where a plain credits->unk0++ lets combine fold both steps into +2.
-                c = *credits->unk0++;
-                style = *credits->unk0++ - '0';
+                // incremented in place, where a plain credits->cursor++ lets combine fold both steps into +2.
+                c = *credits->cursor++;
+                style = *credits->cursor++ - '0';
             flush:
                 if (line != -1) {
                     x = -320.0f;
@@ -5626,19 +5606,19 @@ s32 layoutNextCreditsPage(struct UnkMenuContent *credits) {
                 len = 0;
                 break;
             case 'p':
-                c = *credits->unk0++;
-                k = *credits->unk0++ - '0';
+                c = *credits->cursor++;
+                k = *credits->cursor++ - '0';
                 y += (f32)(k * getFontTextureHeight(9)) * 0.5f;
                 break;
             case 'g':
                 savedY = y;
-                c = *credits->unk0++;
-                cols = *credits->unk0++ - '0';
+                c = *credits->cursor++;
+                cols = *credits->cursor++ - '0';
                 break;
             case 'e':
                 y = savedY;
-                c = *credits->unk0++;
-                col = *credits->unk0++ - '0';
+                c = *credits->cursor++;
+                col = *credits->cursor++ - '0';
                 break;
             case 'l':
                 setTextLayout(1, 0x280, 0);
@@ -5649,34 +5629,34 @@ s32 layoutNextCreditsPage(struct UnkMenuContent *credits) {
                 col = 0;
                 break;
             case 'q':
-                credits->unk60 = 1;
+                credits->lastPage = 1;
                 break;
             case 'c':
                 setTextLayout(2, 0x280, 0);
                 col = 0;
                 break;
             case 'm':
-                c = *credits->unk0++;
-                credits->unk15 = *credits->unk0++ - '0';
-                if (credits->unk15 == 1) {
+                c = *credits->cursor++;
+                credits->scrollMode = *credits->cursor++ - '0';
+                if (credits->scrollMode == 1) {
                     return 0;
                 }
                 break;
             case '#':
-                credits->unk0++;
+                credits->cursor++;
                 n = 0;
                 for (;;) {
                     u8 d; // a block-scoped local stops jump.c from moving the exit test to the bottom
 
-                    c = *credits->unk0++;
+                    c = *credits->cursor++;
                     d = c - '0';
                     if (d >= 10) {
                         break;
                     }
                     n = n * 10 + d;
                 }
-                credits->unk0--;
-                credits->unk8 = n;
+                credits->cursor--;
+                credits->holdTime = n;
                 done = 1;
                 prev = style;
                 goto flush;
@@ -5715,7 +5695,7 @@ s32 layoutNextCreditsPage(struct UnkMenuContent *credits) {
     return mask;
 }
 
-u8 scrollCreditsPage(struct UnkMenuContent *credits, f32 dt) {
+u8 scrollCreditsPage(struct CreditsState *credits, f32 dt) {
     char *lines[16];
     u16 lens[16];
     f32 ypos[16];
@@ -5733,10 +5713,10 @@ u8 scrollCreditsPage(struct UnkMenuContent *credits, f32 dt) {
     struct ui_element_mk2 *e;
 
     firstY = 0.0f;
-    lines[0] = credits->unk18;
-    lines[1] = credits->unk1C;
+    lines[0] = credits->leftColumn;
+    lines[1] = credits->rightColumn;
     for (i = 2; i < 16; i++) {
-        lines[i] = credits->unk20[i - 2];
+        lines[i] = credits->lineBuffers[i - 2];
     }
     for (i = 0; i < 16; i++) {
         setLookupEntryActive(gMenuUiElementTable, getFontTextElement(9, i), 0);
@@ -5749,16 +5729,16 @@ u8 scrollCreditsPage(struct UnkMenuContent *credits, f32 dt) {
     visible = 0;
     started = 0;
     done = 0;
-    p = credits->unk0;
-    y = -credits->unk58 - 170.0f;
+    p = credits->cursor;
+    y = -credits->scrollY - 170.0f;
     while (!done) {
         c = *p++;
         if (c == 0) {
             break;
         }
         if (c == '~') {
-            credits->unk15 = 0;
-            freeCreditsLineBuffers((struct UnkMenuScreenState *)credits);
+            credits->scrollMode = 0;
+            freeCreditsLineBuffers((struct CreditsLineBuffers *)credits);
             return 1;
         }
         if (c == '\t') {
@@ -5797,22 +5777,22 @@ u8 scrollCreditsPage(struct UnkMenuContent *credits, f32 dt) {
         }
     }
     setTextLayout(0x10, 0, 0);
-    setFontText(9, credits->unk18, 0, -7, (s16)firstY);
+    setFontText(9, credits->leftColumn, 0, -7, (s16)firstY);
     e = getFontTextElement(9, 0);
     e->height_scale = 0.5f;
     e->width_scale = 0.5f;
     setTextLayout(1, 0, 0);
-    setFontText(9, credits->unk1C, 1, 7, (s16)firstY);
+    setFontText(9, credits->rightColumn, 1, 7, (s16)firstY);
     e = getFontTextElement(9, 1);
     e->height_scale = 0.5f;
     e->width_scale = 0.5f;
     setTextLayout(2, 0x280, 0);
     for (i = 2; i < count; i++) {
-        setFontText(9, credits->unk20[i - 2], i, -0x140, (s16)ypos[i]);
+        setFontText(9, credits->lineBuffers[i - 2], i, -0x140, (s16)ypos[i]);
         scaleFontTextAboutCenter(9, i, 0.6f);
     }
-    credits->unk10 = (1 << nshown) - 1;
-    credits->unk58 += dt * credits->unk5C * 1.007813f;
+    credits->lineMask = (1 << nshown) - 1;
+    credits->scrollY += dt * credits->scrollSpeed * 1.007813f;
     return 0;
 }
 
@@ -5933,7 +5913,7 @@ void runLegalScreen(s32 unused UNUSED) {
         copyPolledControllerPads();
         setNewAndPreviousButtonsPressed();
         gMenuAnimTime += dt;
-        gMenuCameraSetup.unk00 = 0;
+        gMenuCameraSetup.scene = 0;
         switch (state) {
         case 0:
             fade += dt * 2.0f;
@@ -5969,7 +5949,7 @@ void runLegalScreen(s32 unused UNUSED) {
             }
             break;
         }
-        tickMenuOptionEntry(1);
+        updateNoControllerNotice(1);
         if (state != 0) {
             if (!gGameSettings.expansionPakPresent) {
                 setLookupEntryActive(gMenuUiElementTable, getFontTextElement(9, 9), 0);
@@ -5995,13 +5975,13 @@ void runLegalScreen(s32 unused UNUSED) {
                     translateMat34(MODEL_MAT_OF(obj), 0.0f, 0.5f, 2.41421f);
                     node = &obj->link;
                     do { // block boundary: computes node before the head load
-                        head = (struct MenuRenderLink *)gMenuCameraSetup.unk00;
+                        head = (struct MenuRenderLink *)gMenuCameraSetup.scene;
                         obj->link.next = head;
                         if (head != NULL) {
                             head->prev = node;
                         }
                         obj->link.prev = NULL;
-                        gMenuCameraSetup.unk00 = (s32)node;
+                        gMenuCameraSetup.scene = (s32)node;
                     } while (0);
                 }
             }
@@ -6011,8 +5991,8 @@ void runLegalScreen(s32 unused UNUSED) {
         }
         waitForPrevFrameDone();
         frameStartReset();
-        gMenuCameraSetup.unk08 = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
-        gMenuCameraSetup.unk0C = 0;
+        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+        gMenuCameraSetup.early = 0;
         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         drawFrameProfilerBars();
         submitGfxFrame();
@@ -6024,23 +6004,23 @@ void runLegalScreen(s32 unused UNUSED) {
 }
 
 void initMenuScreenCameraViewport(void) {
-    gMenuCameraSetup.unk10 = 0x280;
-    gMenuCameraSetup.unk14 = 0x1E0;
-    gMenuCameraSetup.unk18 = 0x140;
-    gMenuCameraSetup.unk04 = 0;
-    gMenuCameraSetup.unk08 = 0;
-    gMenuCameraSetup.unk0C = 0;
-    gMenuCameraSetup.unk1C = 0xF0;
-    gMenuCameraSetup.unk20 = 45.0f;
-    gMenuCameraSetup.unk24 = 0.1171875f;
-    gMenuCameraSetup.unk28 = 93.75f;
+    gMenuCameraSetup.width = 0x280;
+    gMenuCameraSetup.height = 0x1E0;
+    gMenuCameraSetup.centerX = 0x140;
+    gMenuCameraSetup.lights = 0;
+    gMenuCameraSetup.late = 0;
+    gMenuCameraSetup.early = 0;
+    gMenuCameraSetup.centerY = 0xF0;
+    gMenuCameraSetup.fov = 45.0f;
+    gMenuCameraSetup.nearPlane = 0.1171875f;
+    gMenuCameraSetup.farPlane = 93.75f;
     setClearEnabled(1);
     setClearColorEnabled(1);
     setClearDepth(1);
     setClearColor(0, 0, 0);
     selectRenderPresetByIndex(0);
     selectSecondaryPresetByIndex(0);
-    setMat34Identity(gMenuCameraSetup.unk2C);
+    setMat34Identity(gMenuCameraSetup.mtx);
     gMenuAnimTime = 0;
     gFrameCounter = 0;
     gMenuUiElementTable = allocateSlotTable(0x10);
@@ -6075,17 +6055,17 @@ void setLegalScreenText(void) {
     } while (i < 10);
 }
 
-struct UnkSongLoadRequest {
+struct SongLoadRequest {
     u8 pad00[0x14];
-    s32 unk14;
-    s32 unk18;
-    OSId unk1C;
+    s32 bank;
+    s32 song;
+    OSId replyTo;
 };
 
-struct UnkMenuBackdropState;
+struct BackdropCraftState;
 struct MenuRenderLink;
-struct UnkMenuBackdropState *initMenuBackdropAndPickRandom(void);
-void drawConcertHallBackdropCraft(struct MenuRenderLink **, struct UnkMenuBackdropState *, f32, f32);
+struct BackdropCraftState *initMenuBackdropAndPickRandom(void);
+void drawConcertHallBackdropCraft(struct MenuRenderLink **, struct BackdropCraftState *, f32, f32);
 void initConcertHallGraphics(void);
 void cueMenuScreenAudioB(void);
 
@@ -6118,9 +6098,9 @@ void runConcertHallScreen(u8 port) {
     s32 bank;
     f32 wait;
     f32 prevFade;
-    struct UnkMenuBackdropState *backdrop;
+    struct BackdropCraftState *backdrop;
     struct MenuView *view;
-    struct UnkSongLoadRequest *req;
+    struct SongLoadRequest *req;
     struct ui_element *e;
     char *title;
     f32 dt;
@@ -6195,7 +6175,7 @@ void runConcertHallScreen(u8 port) {
                 fadedIn = 1;
             }
         }
-        gMenuCameraSetup.unk00 = 0;
+        gMenuCameraSetup.scene = 0;
         switch (state) {
         case 0:
             fade -= dt * 0.5f;
@@ -6357,9 +6337,9 @@ void runConcertHallScreen(u8 port) {
                 sndPopGroup();
                 req = rs_malloc(0x20, 0);
                 rs_memset(req, 0, 0x20);
-                req->unk14 = bank;
-                req->unk18 = song;
-                req->unk1C = gMainLoopWorkerId;
+                req->bank = bank;
+                req->song = song;
+                req->replyTo = gMainLoopWorkerId;
                 sendServiceMessage(gMainLoopWorkerId, gSongLoadWorkerId, (struct ServiceMessage *)req, 0);
                 musicState = 1; // after the send: puts the a3 = 0 argument right after a2 = req, as in the target
             }
@@ -6413,12 +6393,12 @@ void runConcertHallScreen(u8 port) {
         if (!(gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_BLAMEUS)) {
             drawConcertHallBackdropCraft((struct MenuRenderLink **)&gMenuCameraSetup, backdrop, 1.0f - fade, dt);
             do { // needed to match: keeps the %hi(gConcertHallGlowNode) ahead of the list-head load
-                gConcertHallGlowNode.next = (struct MenuListNode *)gMenuCameraSetup.unk00;
+                gConcertHallGlowNode.next = (struct MenuListNode *)gMenuCameraSetup.scene;
                 if (gConcertHallGlowNode.next != NULL) {
                     gConcertHallGlowNode.next->prev = &gConcertHallGlowNode;
                 }
                 gConcertHallGlowNode.prev = NULL;
-                gMenuCameraSetup.unk00 = (s32)&gConcertHallGlowNode;
+                gMenuCameraSetup.scene = (s32)&gConcertHallGlowNode;
             } while (0);
         }
         if (done == 1) {
@@ -6427,16 +6407,16 @@ void runConcertHallScreen(u8 port) {
         waitForPrevFrameDone();
         frameStartReset();
         {
-            s32 saved = gMenuCameraSetup.unk00;
+            s32 saved = gMenuCameraSetup.scene;
 
-            gMenuCameraSetup.unk00 = 0;
-            gMenuCameraSetup.unk0C = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
-            gMenuCameraSetup.unk08 = 0;
+            gMenuCameraSetup.scene = 0;
+            gMenuCameraSetup.early = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+            gMenuCameraSetup.late = 0;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
             initRenderStateArrays();
-            gMenuCameraSetup.unk08 = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
-            gMenuCameraSetup.unk0C = 0;
-            gMenuCameraSetup.unk00 = saved;
+            gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+            gMenuCameraSetup.early = 0;
+            gMenuCameraSetup.scene = saved;
             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
         }
         drawFrameProfilerBars();
@@ -6455,22 +6435,22 @@ u16 load_full_header_image(char *);
 void allocAllInitialNpcSlots(void);
 
 void initConcertHallGraphics(void) {
-    gMenuCameraSetup.unk10 = 0x200;
-    gMenuCameraSetup.unk14 = 0x12C;
-    gMenuCameraSetup.unk18 = 0x100;
-    gMenuCameraSetup.unk04 = 0;
-    gMenuCameraSetup.unk08 = 0;
-    gMenuCameraSetup.unk0C = 0;
-    gMenuCameraSetup.unk1C = 0x96;
-    gMenuCameraSetup.unk20 = 45.0f;
-    gMenuCameraSetup.unk24 = 0.1171875f;
-    gMenuCameraSetup.unk28 = 93.75f;
+    gMenuCameraSetup.width = 0x200;
+    gMenuCameraSetup.height = 0x12C;
+    gMenuCameraSetup.centerX = 0x100;
+    gMenuCameraSetup.lights = 0;
+    gMenuCameraSetup.late = 0;
+    gMenuCameraSetup.early = 0;
+    gMenuCameraSetup.centerY = 0x96;
+    gMenuCameraSetup.fov = 45.0f;
+    gMenuCameraSetup.nearPlane = 0.1171875f;
+    gMenuCameraSetup.farPlane = 93.75f;
     setClearEnabled(1);
     setClearColorEnabled(0);
     setClearDepth(1);
     selectRenderPresetByIndex(1);
     selectSecondaryPresetByIndex(3);
-    setMat34Identity(gMenuCameraSetup.unk2C);
+    setMat34Identity(gMenuCameraSetup.mtx);
     gMenuUiElementTable = allocateSlotTable(0x10);
     gMenuBackUiElementTable = allocateSlotTable(0x10);
     gFrameCounter = 0;
@@ -6492,26 +6472,26 @@ void initConcertHallGraphics(void) {
 }
 
 struct AnimTexState {
-    u16 unk00;
-    s16 unk02;
+    u16 parentSlot;
+    s16 craftType;
 };
 
-struct UnkMenuBackdropState {
-    u8 unk0;
-    u8 unk1;
+struct BackdropCraftState {
+    u8 state;
+    u8 craftIndex;
     u8 pad2[2];
-    f32 unk4;
-    f32 unk8;
-    f32 unkC;
-    struct MenuModelObject *unk10;
-    struct AnimTexState *unk14;
-    u8 unk18;
+    f32 showTime;
+    f32 fade;
+    f32 spin;
+    struct MenuModelObject *model;
+    struct AnimTexState *craftAnim;
+    u8 glow;
     u8 pad19[0x37];
 }; // size 0x50
 
 void composeInterpolatedNodeMatrices(u8 *, u8 *, s32, s32, f32);
 
-void drawConcertHallBackdropCraft(struct MenuRenderLink **list, struct UnkMenuBackdropState *craft, f32 fade, f32 dt) {
+void drawConcertHallBackdropCraft(struct MenuRenderLink **list, struct BackdropCraftState *craft, f32 fade, f32 dt) {
     Mat4x3 frame;
     f32 eye[3];
     s32 keyA;
@@ -6524,20 +6504,20 @@ void drawConcertHallBackdropCraft(struct MenuRenderLink **list, struct UnkMenuBa
 
     for (i = 0; i < 4; i++) {
         gConcertHallGlowListHeads[i] = 0;
-        gConcertHallGlowCamera.unk04[i] = &gConcertHallGlowListHeads[i];
+        gConcertHallGlowCamera.renderLists[i] = &gConcertHallGlowListHeads[i];
     }
-    gConcertHallGlowCamera.unk00 = list;
-    gConcertHallGlowCamera.unk48 = &gConcertHallGlowMesh;
+    gConcertHallGlowCamera.sceneHead = list;
+    gConcertHallGlowCamera.rootMesh = &gConcertHallGlowMesh;
     setMat34Identity(frame);
-    extractFrameFromMat34(gConcertHallGlowCamera.unk18, frame);
-    gConcertHallGlowNode.unk0C = 0;
-    gConcertHallGlowNode.unk08 = 0;
+    extractFrameFromMat34(gConcertHallGlowCamera.cameraFrame, frame);
+    gConcertHallGlowNode.child = 0;
+    gConcertHallGlowNode.parent = 0;
     gConcertHallGlowNode.prev = NULL;
     gConcertHallGlowNode.next = NULL;
     gConcertHallGlowNode.unk14 = 0;
-    gConcertHallGlowNode.unk10 = &gConcertHallGlowMesh;
-    buildTranslationMat34(gConcertHallGlowNode.unk1C, gConcertHallGlowCamera.unk18[0][0],
-                  gConcertHallGlowCamera.unk18[0][1], gConcertHallGlowCamera.unk18[0][2]);
+    gConcertHallGlowNode.mesh = &gConcertHallGlowMesh;
+    buildTranslationMat34(gConcertHallGlowNode.matrix, gConcertHallGlowCamera.cameraFrame[0][0],
+                  gConcertHallGlowCamera.cameraFrame[0][1], gConcertHallGlowCamera.cameraFrame[0][2]);
     gConcertHallGlowMesh.sourceMesh = 0;
     gConcertHallGlowMesh.prev_meshdef1_pointer = NULL;
     gConcertHallGlowMesh.next_meshdef1_pointer = NULL;
@@ -6547,76 +6527,76 @@ void drawConcertHallBackdropCraft(struct MenuRenderLink **list, struct UnkMenuBa
     gConcertHallGlowMesh.vertex_counts[0] = 0;
     gConcertHallGlowMesh.facegroup_pointer = NULL;
     resetMeshFrameStamp(&gConcertHallGlowMesh);
-    switch (craft->unk0) {
+    switch (craft->state) {
     case 0:
-        craft->unk8 += dt;
-        if (craft->unk8 > 1.0f) {
-            craft->unk8 = 1.0f;
-            craft->unk0 = 1;
+        craft->fade += dt;
+        if (craft->fade > 1.0f) {
+            craft->fade = 1.0f;
+            craft->state = 1;
         }
         break;
     case 1:
-        if (craft->unk14 != NULL) {
+        if (craft->craftAnim != NULL) {
             eye[0] = cosf((gMenuAnimTime * 1.1f * 3.1415927f) / 180.0f) * 0.4f;
             eye[1] = sinf((gMenuAnimTime * 1.3f * 3.1415927f) / 180.0f) * 0.4f;
             eye[2] = (sinf((gMenuAnimTime * 3.1415927f) / 180.0f) * 0.1f) + 8.0f;
-            updateCraftEnvMapAndEngineFlicker(craft->unk14, eye, 3.0f);
+            updateCraftEnvMapAndEngineFlicker(craft->craftAnim, eye, 3.0f);
         }
-        if (craft->unk18 != 0xFF) {
-            advanceMeshGlowBlink((struct GlowNode *)&craft->unk18, craft->unk10, dt);
-            queueMeshGlowsForDraw((struct GlowNode *)&craft->unk18, (struct UnkDatAttachOwner *)craft->unk10,
+        if (craft->glow != 0xFF) {
+            advanceMeshGlowBlink((struct GlowNode *)&craft->glow, craft->model, dt);
+            queueMeshGlowsForDraw((struct GlowNode *)&craft->glow, (struct UnkDatAttachOwner *)craft->model,
                                         (struct UnkDatCamera *)&gConcertHallGlowCamera);
         }
-        craft->unk4 += dt;
-        if (craft->unk4 > 15.0f || (getControllerNewButtonsPressed(0) & 0x2000)) {
-            craft->unk0 = 2;
+        craft->showTime += dt;
+        if (craft->showTime > 15.0f || (getControllerNewButtonsPressed(0) & 0x2000)) {
+            craft->state = 2;
         }
         break;
     case 2:
-        craft->unk8 -= dt;
-        if (craft->unk8 < 0.0f) {
-            if (craft->unk10 != NULL) {
-                releaseMeshInstance((struct MeshInstance *)craft->unk10);
+        craft->fade -= dt;
+        if (craft->fade < 0.0f) {
+            if (craft->model != NULL) {
+                releaseMeshInstance((struct MeshInstance *)craft->model);
             }
-            if (craft->unk14 != NULL) {
-                rs_free(craft->unk14);
-                craft->unk14 = NULL;
+            if (craft->craftAnim != NULL) {
+                rs_free(craft->craftAnim);
+                craft->craftAnim = NULL;
             }
-            craft->unk1 += (u8)((rand() & 1) + 1); // the u8 cast keeps the rand term computed before the unk1 load
-            craft->unk1 %= 18;
-            craft->unk10 = (struct MenuModelObject *)instantiateHobObjectByName((char *)concertHallBackdropCrafts[craft->unk1].name);
-            craft->unk14 = allocAndSetupModelInstance(craft->unk10);
-            if (craft->unk14->unk02 < 0) {
-                rs_free(craft->unk14);
-                craft->unk14 = NULL;
+            craft->craftIndex += (u8)((rand() & 1) + 1); // the u8 cast keeps the rand term computed before the craftIndex load
+            craft->craftIndex %= 18;
+            craft->model = (struct MenuModelObject *)instantiateHobObjectByName((char *)concertHallBackdropCrafts[craft->craftIndex].name);
+            craft->craftAnim = allocAndSetupModelInstance(craft->model);
+            if (craft->craftAnim->craftType < 0) {
+                rs_free(craft->craftAnim);
+                craft->craftAnim = NULL;
             }
-            createMeshGlows((struct GlowNode *)&craft->unk18, (struct MeshInstance *)craft->unk10);
-            if (rs_strcmp("imp_shuttle", (char *)concertHallBackdropCrafts[craft->unk1].name) == 0) {
-                matA = (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)craft->unk10, "wngrot_a", &keyA);
-                composeInterpolatedNodeMatrices(matA, (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)craft->unk10, "wngrot_b", &keyB),
+            createMeshGlows((struct GlowNode *)&craft->glow, (struct MeshInstance *)craft->model);
+            if (rs_strcmp("imp_shuttle", (char *)concertHallBackdropCrafts[craft->craftIndex].name) == 0) {
+                matA = (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)craft->model, "wngrot_a", &keyA);
+                composeInterpolatedNodeMatrices(matA, (u8 *)findMeshInstanceNodeByName((struct UnkHmtOwner *)craft->model, "wngrot_b", &keyB),
                                                 keyA, keyB, 115.0f);
             }
-            craft->unk8 = 0.0f;
-            craft->unk4 = 0.0f;
-            craft->unk0 = 0;
+            craft->fade = 0.0f;
+            craft->showTime = 0.0f;
+            craft->state = 0;
         }
         break;
     }
-    craft->unkC += dt * 30.0f;
-    if (craft->unk8 * fade > 0.05f) {
-        sc = concertHallBackdropCrafts[craft->unk1].scale * quadraticEaseInOut(craft->unk8) * 0.2f * fade;
-        m = MODEL_MAT_OF(craft->unk10);
+    craft->spin += dt * 30.0f;
+    if (craft->fade * fade > 0.05f) {
+        sc = concertHallBackdropCrafts[craft->craftIndex].scale * quadraticEaseInOut(craft->fade) * 0.2f * fade;
+        m = MODEL_MAT_OF(craft->model);
         buildScaleMat34(m, sc, sc, sc);
-        rotateMat34Y(m, craft->unkC);
+        rotateMat34Y(m, craft->spin);
         rotateMat34X(m, sinf(gMenuAnimTime) * 10.0f + 5.0f);
         rotateMat34Z(m, sinf(gMenuAnimTime * 0.5f) * 2.5f);
-        translateMat34(m, 0.0f, concertHallBackdropCrafts[craft->unk1].yoff + 0.1f, 7.0f);
-        craft->unk10->link.next = head = *list;
+        translateMat34(m, 0.0f, concertHallBackdropCrafts[craft->craftIndex].yoff + 0.1f, 7.0f);
+        craft->model->link.next = head = *list;
         if (head != NULL) {
-            craft->unk10->link.next->prev = &craft->unk10->link;
+            craft->model->link.next->prev = &craft->model->link;
         }
-        craft->unk10->link.prev = NULL;
-        *list = &craft->unk10->link;
+        craft->model->link.prev = NULL;
+        *list = &craft->model->link;
     }
 }
 
@@ -6636,17 +6616,17 @@ void cueMenuScreenAudioA(void) {
     loadSongFileById(gMainLoopWorkerId, 1);
     sndVolume(0x7F, 0x32, 0xFE);
     sndVolume(0x78, 0x32, 0xFD);
-    gMenuAudioCueASongConfig.unk0 = 0xA0;
-    gMenuAudioCueASongConfig.unk1A = 1;
-    gMenuAudioCueASongConfig.unk2 = 0x9B;
-    gMenuAudioCueASongConfig.unk12 = 0x78;
-    gMenuAudioCueASongConfig.unk1B = 0x41;
-    gMenuAudioCueASongConfig.unk1E = 0x51E;
-    gMenuAudioCueASongConfig.unk20 = 0xF5C;
-    gMenuAudioCueASongConfig.unk22 = 0x1999;
-    gMenuAudioCueASongConfig.unk1C = 1;
-    gMenuAudioCueASongConfig.unk24 = 0x800;
-    syncMusyXIfActive(&gMenuAudioCueASongConfig);
+    gMenuEchoConfigA.ringBufferMs = 0xA0;
+    gMenuEchoConfigA.tapCount = 1;
+    gMenuEchoConfigA.tapDelayMs[0] = 0x9B;
+    gMenuEchoConfigA.tapGain[0] = 0x78;
+    gMenuEchoConfigA.feedback = 0x41;
+    gMenuEchoConfigA.filterCoef[0] = 0x51E;
+    gMenuEchoConfigA.filterCoef[1] = 0xF5C;
+    gMenuEchoConfigA.filterCoef[2] = 0x1999;
+    gMenuEchoConfigA.filterEnabled = 1;
+    gMenuEchoConfigA.filterCoef[3] = 0x800;
+    setEchoConfigIfSynthActive(&gMenuEchoConfigA);
 }
 
 void preloadMenuMusicSetA(void) {
@@ -6665,31 +6645,31 @@ void cueMenuScreenAudioB(void) {
     loadSongFileById(gMainLoopWorkerId, 0x3B);
     sndVolume(0x7F, 0x32, 0xFE);
     sndVolume(0x78, 0x32, 0xFD);
-    gMenuAudioCueBSongConfig.unk0 = 0xA0;
-    gMenuAudioCueBSongConfig.unk1A = 1;
-    gMenuAudioCueBSongConfig.unk2 = 0x9B;
-    gMenuAudioCueBSongConfig.unk12 = 0x78;
-    gMenuAudioCueBSongConfig.unk1B = 0x41;
-    gMenuAudioCueBSongConfig.unk1E = 0x51E;
-    gMenuAudioCueBSongConfig.unk20 = 0xF5C;
-    gMenuAudioCueBSongConfig.unk22 = 0x1999;
-    gMenuAudioCueBSongConfig.unk1C = 1;
-    gMenuAudioCueBSongConfig.unk24 = 0x800;
-    syncMusyXIfActive(&gMenuAudioCueBSongConfig);
+    gMenuEchoConfigB.ringBufferMs = 0xA0;
+    gMenuEchoConfigB.tapCount = 1;
+    gMenuEchoConfigB.tapDelayMs[0] = 0x9B;
+    gMenuEchoConfigB.tapGain[0] = 0x78;
+    gMenuEchoConfigB.feedback = 0x41;
+    gMenuEchoConfigB.filterCoef[0] = 0x51E;
+    gMenuEchoConfigB.filterCoef[1] = 0xF5C;
+    gMenuEchoConfigB.filterCoef[2] = 0x1999;
+    gMenuEchoConfigB.filterEnabled = 1;
+    gMenuEchoConfigB.filterCoef[3] = 0x800;
+    setEchoConfigIfSynthActive(&gMenuEchoConfigB);
 }
 
 void cueMenuScreenAudioC(void) {
-    gMenuAudioCueCSongConfig.unk0 = 0xA0;
-    gMenuAudioCueCSongConfig.unk1A = 1;
-    gMenuAudioCueCSongConfig.unk2 = 0xA0;
-    gMenuAudioCueCSongConfig.unk12 = 0x78;
-    gMenuAudioCueCSongConfig.unk1B = 0x32;
-    gMenuAudioCueCSongConfig.unk1E = 0x51E;
-    gMenuAudioCueCSongConfig.unk20 = 0xF5C;
-    gMenuAudioCueCSongConfig.unk22 = 0x1999;
-    gMenuAudioCueCSongConfig.unk1C = 1;
-    gMenuAudioCueCSongConfig.unk24 = 0x800;
-    syncMusyXIfActive(&gMenuAudioCueCSongConfig);
+    gMenuEchoConfigC.ringBufferMs = 0xA0;
+    gMenuEchoConfigC.tapCount = 1;
+    gMenuEchoConfigC.tapDelayMs[0] = 0xA0;
+    gMenuEchoConfigC.tapGain[0] = 0x78;
+    gMenuEchoConfigC.feedback = 0x32;
+    gMenuEchoConfigC.filterCoef[0] = 0x51E;
+    gMenuEchoConfigC.filterCoef[1] = 0xF5C;
+    gMenuEchoConfigC.filterCoef[2] = 0x1999;
+    gMenuEchoConfigC.filterEnabled = 1;
+    gMenuEchoConfigC.filterCoef[3] = 0x800;
+    setEchoConfigIfSynthActive(&gMenuEchoConfigC);
     pushSndGroup(0x20);
     loadSongFileById(gMainLoopWorkerId, 0x5E);
     sndVolume(0x7F, 0x32, 0xFE);
@@ -6729,7 +6709,7 @@ next:
     }
 }
 
-void loadControllerModel(struct UnkMenuRenderCtx *camera UNUSED) {
+void loadControllerModel(struct MenuCameraSetup *camera UNUSED) {
     load_hmt_and_hob(strMenuControllerHob, NULL, 0, 0);
     // the call goes through a void * return type: a struct pointer return reschedules this function (DIFF 9)
     gControllerModel = ((void *(*)(u8 *))instantiateHobObjectByName)((u8 *)strMenuController);
@@ -6742,17 +6722,17 @@ void loadHelmetModel(void) {
     load_hmt_and_hob(strMenuHelmetHob, NULL, 0, 0);
     gHelmetModel = instantiateHobObjectByName(strMenuHelmet);
     setMeshInstanceFlags(gHelmetModel, NULL, 0x60000, 0);
-    ((struct UnkHelmetMat *)findMeshInstanceNodeByName(gHelmetModel, strMenuLayer0, NULL))->unk10->unk8->unkC |= 0x800000;
+    ((struct MenuMeshNode *)findMeshInstanceNodeByName(gHelmetModel, strMenuLayer0, NULL))->mesh->sourceMesh->flags |= 0x800000;
 }
 
-struct UnkMenuElementInput {
+struct MenuViewRowCounts {
     u8 pad00[0x95];
     u8 count;
     u8 pad96[2];
     s16 activeRows;
 };
 
-void resetMenuElementInputState(struct UnkMenuElementInput *view) {
+void resetMenuElementInputState(struct MenuViewRowCounts *view) {
     view->count = 0;
     view->activeRows = 0;
 }
@@ -6780,27 +6760,27 @@ s32 allocScreenWipeMesh(void);
 struct ScreenWipeHandle *allocScreenWipe(void) {
     struct ScreenWipeHandle *obj = rs_malloc(0x18, 0);
 
-    obj->unk14 = allocScreenWipeMesh();
+    obj->mesh = allocScreenWipeMesh();
     return obj;
 }
 
 struct ScreenWipeState {
-    s32 unk00;
-    s32 unk04;
-    s32 unk08;
-    u8 unk0C;
+    s32 progress;
+    s32 oldImage;
+    s32 newImage;
+    u8 direction;
     u8 pad0D[3];
-    s32 unk10;
+    s32 lastColumn;
 };
 
 void updateScreenWipeMesh(struct ScreenWipeState *);
 
 void startScreenWipe(struct ScreenWipeState *wipe, s32 unused UNUSED, s32 oldImage, s32 newImage) {
-    wipe->unk0C = rand() & 1;
-    wipe->unk00 = 0;
-    wipe->unk04 = oldImage;
-    wipe->unk08 = newImage;
-    wipe->unk10 = 0xCDCD;
+    wipe->direction = rand() & 1;
+    wipe->progress = 0;
+    wipe->oldImage = oldImage;
+    wipe->newImage = newImage;
+    wipe->lastColumn = 0xCDCD;
     updateScreenWipeMesh(wipe);
 }
 
@@ -6927,19 +6907,19 @@ void setResultsTextAlpha(f32 fade, f32 dt UNUSED) { // callers pass the frame st
     }
 }
 
-struct UnkMenuTextElement {
-    s32 unk0;
-    s32 unk4;
+struct CreditsStateHeader {
+    s32 cursor;
+    s32 textStart;
     u8 pad8[0xC];
-    u8 unk14;
-    u8 unk15;
+    u8 state;
+    u8 scrollMode;
     u8 pad16[0x4A];
-    u8 unk60;
+    u8 lastPage;
     u8 pad61[3];
 };
 
-struct UnkMenuTextElement *allocCreditsState(void) {
-    struct UnkMenuTextElement *credits = rs_malloc(0x64, 0);
+struct CreditsStateHeader *allocCreditsState(void) {
+    struct CreditsStateHeader *credits = rs_malloc(0x64, 0);
     u8 i;
 
     rs_memset(credits, 0, 0x64);
@@ -6949,44 +6929,44 @@ struct UnkMenuTextElement *allocCreditsState(void) {
         getFontTextElement(9, i);
         setFontTextColor(9, i, &mainMenuLightBlueColor);
     }
-    credits->unk4 = (s32)gCreditsTextPtr;
-    credits->unk0 = (s32)gCreditsTextPtr;
-    credits->unk15 = 0;
-    credits->unk14 = 0;
-    credits->unk60 = 0;
+    credits->textStart = (s32)gCreditsTextPtr;
+    credits->cursor = (s32)gCreditsTextPtr;
+    credits->scrollMode = 0;
+    credits->state = 0;
+    credits->lastPage = 0;
     return credits;
 }
 
-struct UnkMenuScreenState {
+struct CreditsLineBuffers {
     u8 pad00[0x18];
-    void *unk18;
-    void *unk1C;
-    void *unk20[14];
-    s32 unk58;
-    f32 unk5C;
+    void *leftColumn;
+    void *rightColumn;
+    void *lineBuffers[14];
+    s32 scrollY;
+    f32 scrollSpeed;
 };
 
-void allocCreditsLineBuffers(struct UnkMenuScreenState *credits) {
+void allocCreditsLineBuffers(struct CreditsLineBuffers *credits) {
     u8 i;
 
     for (i = 0; i < 16; i++) {
         if (i >= 2) {
-            credits->unk20[i - 2] = rs_malloc(0x80, 0);
+            credits->lineBuffers[i - 2] = rs_malloc(0x80, 0);
         }
     }
-    credits->unk18 = rs_malloc(0x1000, 0);
-    credits->unk1C = rs_malloc(0x1000, 0);
-    credits->unk58 = 0;
-    credits->unk5C = 18.5f;
+    credits->leftColumn = rs_malloc(0x1000, 0);
+    credits->rightColumn = rs_malloc(0x1000, 0);
+    credits->scrollY = 0;
+    credits->scrollSpeed = 18.5f;
 }
 
-void freeCreditsLineBuffers(struct UnkMenuScreenState *credits) {
+void freeCreditsLineBuffers(struct CreditsLineBuffers *credits) {
     u8 i;
 
-    rs_free(credits->unk18);
-    rs_free(credits->unk1C);
+    rs_free(credits->leftColumn);
+    rs_free(credits->rightColumn);
     for (i = 2; i < 16; i++) {
-        rs_free(credits->unk20[i - 2]);
+        rs_free(credits->lineBuffers[i - 2]);
     }
 }
 
@@ -7024,9 +7004,9 @@ void setMedalCountTextAlpha(f32 alpha) {
 }
 
 struct MenuTitleView {
-    u8 unk00[0xA4];
+    u8 pad00[0xA4];
     f32 titleFade;
-    u8 unkA8[4];
+    u8 padA8[4];
     s32 pendingTitle;
 };
 
@@ -7042,8 +7022,8 @@ void queueSaveSlotImage(u8 slot, char *name) {
 
 void initWaterSprayEffectAndSfx(void);
 
-struct UnkMenuBackdropState *initMenuBackdropAndPickRandom(void) {
-    struct UnkMenuBackdropState *s = rs_malloc(0x50, 0);
+struct BackdropCraftState *initMenuBackdropAndPickRandom(void) {
+    struct BackdropCraftState *s = rs_malloc(0x50, 0);
     u8 i;
 
     rs_memset(s, 0, 0x50);
@@ -7051,11 +7031,11 @@ struct UnkMenuBackdropState *initMenuBackdropAndPickRandom(void) {
         load_hmt_and_hob(concertHallBackdropCrafts[i].path, NULL, 0, 0);
     }
     initWaterSprayEffectAndSfx();
-    s->unk0 = 2;
-    s->unk1 = (s16)rand() % 18;
-    s->unk4 = 0;
-    s->unk8 = 0;
-    s->unk10 = 0;
+    s->state = 2;
+    s->craftIndex = (s16)rand() % 18;
+    s->showTime = 0;
+    s->fade = 0;
+    s->model = 0;
     return s;
 }
 
@@ -7071,14 +7051,14 @@ void shutdownSongAssetLoadWorker(void) {
 }
 
 void tickSongAssetLoadWorker(OSId *self) {
-    struct UnkSongLoadRequest *req;
+    struct SongLoadRequest *req;
     u8 reply[0x18];
 
     while (1) {
         req = recvServiceMessage(*self);
-        ((s32 (*)(s32))pushSndGroup)(req->unk14);
-        loadSongFileById(*self, req->unk18);
-        sendServiceMessage(*self, req->unk1C, (struct ServiceMessage *)reply, 0);
+        ((s32 (*)(s32))pushSndGroup)(req->bank);
+        loadSongFileById(*self, req->song);
+        sendServiceMessage(*self, req->replyTo, (struct ServiceMessage *)reply, 0);
         rs_free(req);
     }
 }

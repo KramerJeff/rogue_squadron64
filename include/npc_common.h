@@ -25,7 +25,7 @@ struct GlowNode {
     u8 matrixSlot;
     u8 unk07;
     struct GlowNode *children;
-    void *unk0C;
+    void *drawLinkPrev;
     s16 relX;
     s16 relY;
     s16 relZ;
@@ -33,7 +33,7 @@ struct GlowNode {
     u16 spriteFlags;
     u16 textureId;
     u8 pad1C[8];
-    f32 unk24;
+    f32 spriteAngle;
     f32 scaleX;
     f32 scaleY;
     s16 unk30;

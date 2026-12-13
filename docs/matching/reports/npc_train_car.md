@@ -296,3 +296,9 @@ The field notes below were comments on the structs before they moved above the d
 - `gTrainCarGunParamsGun1` is `gTrainCarGunParams[0].scale[1]` (+0xC).
 - `D_mission_overlay_8010AD20`, `D_mission_overlay_8010ADB0`, `D_mission_overlay_8010AE40`,
   `D_mission_overlay_8010AED0` are `gTrainCarTurretDefs[1]` to `[4]`.
+
+## Naming wave 9
+
+`struct CraftPathDef` is now `struct CraftShadowDef`. AttachState `unkC` is `pathSpeed`, `unkB2` is `engineVolume`.
+`AttachCueEvent` is message 0xA to the guided shot (kind, targetSlot, steerPeriod, lifetime, maxSpeed, turnRate,
+avoidTerrain, as GuidedSetMsg). `TrainBurstTemplate` has the field names of `NpcCtxInit`.

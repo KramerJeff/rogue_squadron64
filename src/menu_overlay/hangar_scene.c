@@ -56,8 +56,8 @@ struct HangarModelLink {
 };
 
 struct HangarModel {
-    u8 *unk0;
-    void *unk4;
+    u8 *objectEntry;
+    void *lodDistances;
     u8 pad08[4];
     struct HangarModelLink link; // 0x0C
     u8 pad14[0x14];
@@ -66,7 +66,7 @@ struct HangarModel {
 
 struct UnkByteListEntry {
     u8 pad00[0x27];
-    u8 unk27;
+    u8 shadowAlpha;
 };
 
 struct UnkByteList {
@@ -107,16 +107,16 @@ struct HangarBayDescriptor {
     u8 anchor[0xC]; // 0x210
     f32 timer;      // 0x21C
     f32 period;     // 0x220
-    f32 unk224;
+    f32 rollGain;
     u8 audio[8];    // 0x228
-    s32 unk230;
+    s32 hasEmitter;
     u8 pad234[0x38];
     u16 soundId;    // 0x26C
     u16 direction;  // 0x26E
     u8 isCopy;      // 0x270 name ends in 2-9: a copy of the "*1"/"#1" entry
     u8 visible;     // 0x271
     u8 pad272;
-    u8 unk273;
+    u8 emitterVolume;
     u8 firstCopy[4]; // 0x274 [0]: index of the "*1"/"#1" entry this one copies
 }; // size 0x278
 
@@ -144,26 +144,26 @@ struct HangarCamRoute {
     struct HangarVec3 *pos; // 0x0C
     f32 offset[3];         // 0x10
     f32 period;            // 0x1C
-    f32 unk20;             // 0x20
+    f32 rollGain;          // 0x20
 }; // size 0x24
 
 
 // A light entry (gHangarLights); the same 0x58-byte layout as BridgeLight in bridge_level_select.c
-struct HangarCamState {
-    s32 unk0;
-    struct HangarCamState *prev; // 0x04
-    u8 unk8;
-    s32 unkC;
-    s32 unk10;
-    s32 unk14;
-    s32 unk18;
-    s32 unk1C;
-    s32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    s32 unk30;
-    s32 unk34;
+struct HangarLight {
+    s32 next;
+    struct HangarLight *prev; // 0x04
+    u8 type;
+    s32 posX;
+    s32 posY;
+    s32 posZ;
+    s32 dirX;
+    s32 dirY;
+    s32 dirZ;
+    f32 colorR;
+    f32 colorG;
+    f32 colorB;
+    s32 range;
+    s32 coneAngle;
     u8 pad38[0x20];
 }; // size 0x58
 
@@ -195,15 +195,15 @@ struct HangarSongCmd gHangarLaunchSongCmd = { 0x00000000, { 0x13, 0x88, 0x00, 0x
 Vec3f gHangarListenerPos = { 0.0f, 0.0f, 0.0f };
 Vec3f gHangarListenerUp = { 0.0f, 1.0f, 0.0f };
 Vec3f gHangarListenerFront = { 1.0f, 0.0f, 0.0f };
-u16 D_menu_overlay_800CC4B8[4] = { 0x0075, 0x0076, 0x0077, 0xFFFF };
-u16 D_menu_overlay_800CC4C0[6] = { 0x007D, 0x007E, 0x007F, 0x0080, 0xFFFF, 0x0000 };
-u16 D_menu_overlay_800CC4CC[4] = { 0x0081, 0x0082, 0xFFFF, 0x0000 };
-u16 D_menu_overlay_800CC4D4[4] = { 0x0086, 0x0087, 0x0088, 0xFFFF };
-u16 D_menu_overlay_800CC4DC[4] = { 0x0078, 0x0079, 0xFFFF, 0x0000 };
-u16 D_menu_overlay_800CC4E4[4] = { 0x0083, 0x0084, 0x0085, 0xFFFF };
-u16 D_menu_overlay_800CC4EC[4] = { 0x007A, 0x007B, 0x007C, 0xFFFF };
-u16 D_menu_overlay_800CC4F4[2] = { 0xFFFF, 0x0000 };
-void *gCraftVoiceLineLists[8] = { D_menu_overlay_800CC4DC, D_menu_overlay_800CC4CC, D_menu_overlay_800CC4B8, D_menu_overlay_800CC4D4, D_menu_overlay_800CC4C0, D_menu_overlay_800CC4E4, D_menu_overlay_800CC4EC, D_menu_overlay_800CC4F4 };
+u16 hangarAWingVoiceClips[4] = { 0x0075, 0x0076, 0x0077, 0xFFFF };
+u16 hangarVWingVoiceClips[6] = { 0x007D, 0x007E, 0x007F, 0x0080, 0xFFFF, 0x0000 };
+u16 hangarXWingVoiceClips[4] = { 0x0081, 0x0082, 0xFFFF, 0x0000 };
+u16 hangarYWingVoiceClips[4] = { 0x0086, 0x0087, 0x0088, 0xFFFF };
+u16 hangarSnowspeederVoiceClips[4] = { 0x0078, 0x0079, 0xFFFF, 0x0000 };
+u16 hangarFalconVoiceClips[4] = { 0x0083, 0x0084, 0x0085, 0xFFFF };
+u16 hangarTieInterceptorVoiceClips[4] = { 0x007A, 0x007B, 0x007C, 0xFFFF };
+u16 hangarKoelschVoiceClips[2] = { 0xFFFF, 0x0000 };
+void *gCraftVoiceLineLists[8] = { hangarSnowspeederVoiceClips, hangarXWingVoiceClips, hangarAWingVoiceClips, hangarYWingVoiceClips, hangarVWingVoiceClips, hangarFalconVoiceClips, hangarTieInterceptorVoiceClips, hangarKoelschVoiceClips };
 u8 hangarShadowBayOrder[8] = { 0x03, 0x05, 0x02, 0x04, 0x01, 0x06, 0x07, 0x08 };
 u8 hangarBayShadowTextureIndex[12] = { 0x00, 0x04, 0x02, 0x00, 0x03, 0x01, 0x05, 0x09, 0x08, 0x00, 0x00, 0x00 };
 Vec3f hangarCraftShadowScales[8] = {
@@ -265,9 +265,9 @@ char hangarSecondaryWeaponStrings[4][0x30];
 u8 gHangarFocusedBay;
 f32 gHangarDeltaTime;
 f32 gHangarElapsedFrames;
-struct HangarCamState gHangarLights[1];
+struct HangarLight gHangarLights[1];
 struct UiLookupTable *gHangarUiElementTable;
-struct AnimPhaseState *gHangarCraftNameText;
+struct TextCrossFade *gHangarCraftNameText;
 struct HangarView gHangarView;
 u8 gHangarSelectPending;
 u8 hangarMilleniumFalconAvailable;
@@ -337,7 +337,7 @@ u16 gHangarXwingBayIndex;
 struct HangarBayDescriptor *gHangarBayDescriptorArrayPtr;
 Vec3f gHangarBlendEyeStart;
 Vec3f gHangarBlendTargetStart;
-struct AnimPhaseState *gHangarWeaponText;
+struct TextCrossFade *gHangarWeaponText;
 u8 gHangarWeaponTextCraft;
 
 #define HANGAR_HMT(owner, name) \
@@ -346,8 +346,8 @@ u8 gHangarWeaponTextCraft;
 void addHangarBayToDrawList(u16 index) {
 
     if ((gHangarBayDescriptorArrayPtr[index].flags.h & 8) ||
-        projectModelBoundsToScreen((struct BoundsView *)&gHangarView, gHangarBayDescriptorArrayPtr[index].model->mtx, (f32 *)(gHangarBayDescriptorArrayPtr[index].model->unk0 + 0x5C),
-                                   (f32 *)(gHangarBayDescriptorArrayPtr[index].model->unk0 + 0x68), (gHangarBayDescriptorArrayPtr[index].flags.h >> 4) & 1, gHangarBayDescriptorArrayPtr[index].name)) {
+        projectModelBoundsToScreen((struct BoundsView *)&gHangarView, gHangarBayDescriptorArrayPtr[index].model->mtx, (f32 *)(gHangarBayDescriptorArrayPtr[index].model->objectEntry + 0x5C),
+                                   (f32 *)(gHangarBayDescriptorArrayPtr[index].model->objectEntry + 0x68), (gHangarBayDescriptorArrayPtr[index].flags.h >> 4) & 1, gHangarBayDescriptorArrayPtr[index].name)) {
         // needed to match: the head read through a pointer (a scalar mem, not gHangarView.head in-struct) is not reloaded after the link.next store
         struct HangarModelLink **head = &gHangarView.head;
 
@@ -371,7 +371,7 @@ struct HangarDatItem {
     f32 scale;             // 0x28
     u8 pad2C[0x14];
     f32 period;            // 0x40 route period
-    f32 unk44;             // 0x44
+    f32 rollGain;           // 0x44
 };
 
 
@@ -406,7 +406,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
     s32 n;
     struct HangarDatItem *item;
     struct HangarDatItem *route;
-    struct HangarCamState *light;
+    struct HangarLight *light;
     u32 copySource;
     u32 i;
 
@@ -470,24 +470,24 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
         } else {
             light->prev = NULL;
         }
-        gHangarLights[i].unk0 = 0;
-        gHangarLights[i].unk8 = 0;
-        gHangarLights[i].unkC = 0;
-        gHangarLights[i].unk10 = 0;
-        gHangarLights[i].unk14 = 0;
-        gHangarLights[i].unk18 = 0;
-        gHangarLights[i].unk1C = 0;
-        gHangarLights[i].unk20 = 0;
-        gHangarLights[i].unk24 = 0;
-        gHangarLights[i].unk28 = 0;
-        gHangarLights[i].unk2C = 0;
-        gHangarLights[i].unk30 = 0;
-        gHangarLights[i].unk34 = 0;
+        gHangarLights[i].next = 0;
+        gHangarLights[i].type = 0;
+        gHangarLights[i].posX = 0;
+        gHangarLights[i].posY = 0;
+        gHangarLights[i].posZ = 0;
+        gHangarLights[i].dirX = 0;
+        gHangarLights[i].dirY = 0;
+        gHangarLights[i].dirZ = 0;
+        gHangarLights[i].colorR = 0;
+        gHangarLights[i].colorG = 0;
+        gHangarLights[i].colorB = 0;
+        gHangarLights[i].range = 0;
+        gHangarLights[i].coneAngle = 0;
     }
-    gHangarLights[0].unk8 = 0;
-    gHangarLights[0].unk24 = 3.9f;
-    gHangarLights[0].unk28 = 3.5f;
-    gHangarLights[0].unk2C = 3.1f;
+    gHangarLights[0].type = 0;
+    gHangarLights[0].colorR = 3.9f;
+    gHangarLights[0].colorG = 3.5f;
+    gHangarLights[0].colorB = 3.1f;
     hangarDatFilePointer = loadDatFile("frontend/hangar");
     gHangarBayAddCursor = 0;
     gHangarBayDescriptorArrayPtr = rs_malloc(0x38 * sizeof(struct HangarBayDescriptor), 0);
@@ -591,7 +591,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
             ((i != gHangarNabooBayIndex) || hangarNabooStarfighterAvailable)
                 ? hangarExtractName((char *)gHangarBayDescriptorArrayPtr[i].name)
                 : "xwing"));
-        gHangarBayDescriptorArrayPtr[i].model->unk4 = gHangarCraftLodDistances;
+        gHangarBayDescriptorArrayPtr[i].model->lodDistances = gHangarCraftLodDistances;
         item = (struct HangarDatItem *)(gHangarBayDescriptorArrayPtr[i].datItem = getDatItemByName(hangarDatFilePointer, (i == gHangarPlanetBayIndex)
                                                           ? "planet"
                                                           : (char *)gHangarBayDescriptorArrayPtr[i].name + 1));
@@ -620,7 +620,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
                                            (struct UnkAnchorTransform *)gHangarBayDescriptorArrayPtr[i].rot.v, 0.0f);
         }
         gHangarBayDescriptorArrayPtr[i].period = (route != NULL) ? route->period : 0.0f;
-        gHangarBayDescriptorArrayPtr[i].unk224 = (route != NULL) ? route->unk44 : 1.0f;
+        gHangarBayDescriptorArrayPtr[i].rollGain = (route != NULL) ? route->rollGain : 1.0f;
         gHangarBayDescriptorArrayPtr[i].timer = 0.0f;
         if (gHangarBayDescriptorArrayPtr[i].flags.h & 4) {
             setMeshInstanceFlags((struct MeshInstance *)gHangarBayDescriptorArrayPtr[i].model, NULL, 0x40000, 0);
@@ -651,7 +651,7 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
             struct HangarDatItem *r = findDatItemInTableByName(hangarDatFilePointer, (u32 *)gHangarCamRoutes[i].anchor, buf);
             applyDatItemWorldOffset(&gHangarCamRoutes[i], &(gHangarCamRoutes[i].pos = &r->pos)->v[0], gHangarCamRoutes[i].offset);
             gHangarCamRoutes[i].period = r->period;
-            gHangarCamRoutes[i].unk20 = r->unk44;
+            gHangarCamRoutes[i].rollGain = r->rollGain;
         }
     }
     for (i = 0; i < 9; i++) {
@@ -677,53 +677,53 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
                 sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0xF, 0x5A, 0);
-                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                gHangarBayDescriptorArrayPtr[i].emitterVolume = 0x5A;
                 break;
             case CRAFT_SNOWSPEEDER:
                 sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x13, 0x5A, 0);
-                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                gHangarBayDescriptorArrayPtr[i].emitterVolume = 0x5A;
                 break;
             case CRAFT_VWING:
                 sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x12, 0x5A, 0);
-                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                gHangarBayDescriptorArrayPtr[i].emitterVolume = 0x5A;
                 break;
             case CRAFT_XWING:
                 sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0xE, 0x5A, 0);
-                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                gHangarBayDescriptorArrayPtr[i].emitterVolume = 0x5A;
                 break;
             case CRAFT_YWING:
                 sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x11, 0x5A, 0);
-                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                gHangarBayDescriptorArrayPtr[i].emitterVolume = 0x5A;
                 break;
             case CRAFT_FALCON:
                 sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x2E, 0x5A, 0);
-                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                gHangarBayDescriptorArrayPtr[i].emitterVolume = 0x5A;
                 break;
             case CRAFT_KOELSCH:
                 sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 0x6F, 0x5A, 0);
-                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                gHangarBayDescriptorArrayPtr[i].emitterVolume = 0x5A;
                 break;
             case CRAFT_TIEINTER:
                 sndAddEmitter((struct SndEmitter *)gHangarBayDescriptorArrayPtr[i].audio,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].pos,
                                  (struct SndFVector *)&gHangarBayDescriptorArrayPtr[i].vel, 10.0f, 0.7f, 0xF, 7, 0x5A, 0);
-                gHangarBayDescriptorArrayPtr[i].unk273 = 0x5A;
+                gHangarBayDescriptorArrayPtr[i].emitterVolume = 0x5A;
                 break;
             case CRAFT_T16:
             default:
-                gHangarBayDescriptorArrayPtr[i].unk230 = 0;
+                gHangarBayDescriptorArrayPtr[i].hasEmitter = 0;
                 break;
         }
         gHangarBayDescriptorArrayPtr[i].soundId = 0x100;
@@ -878,7 +878,7 @@ void updateHangarShadows(void) {
             pos = gHangarBayDescriptorArrayPtr[i].pos;
             // needed to match: integer sum keeps the offset-first addu
             desc = (struct HangarBayDescriptor *)(i * sizeof(struct HangarBayDescriptor) + (u32)gHangarBayDescriptorArrayPtr);
-            bounds = desc->model->unk0;
+            bounds = desc->model->objectEntry;
             sx = fabsfAsm(*(f32 *)(bounds + 0x68) - *(f32 *)(bounds + 0x5C));
             sz = fabsfAsm(*(f32 *)(bounds + 0x70) - *(f32 *)(bounds + 0x64));
             node = &desc->node;
@@ -895,8 +895,8 @@ void updateHangarShadows(void) {
             rotateMat34Y(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rot.v[1]);
             rotateMat34Z(desc->node.mtx, gHangarBayDescriptorArrayPtr[i].rot.v[2]);
             translateMat34(desc->node.mtx, pos.v[0], 29.35f, pos.v[2]);
-            // needed to match: model->unk0 written twice, not through the bounds local (target loads it into a3)
-            if (projectModelBoundsToScreen((struct BoundsView *)&gHangarView, desc->node.mtx, (f32 *)(gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x5C), (f32 *)(gHangarBayDescriptorArrayPtr[i].model->unk0 + 0x68), 0, 0)) {
+            // needed to match: model->objectEntry written twice, not through the bounds local (target loads it into a3)
+            if (projectModelBoundsToScreen((struct BoundsView *)&gHangarView, desc->node.mtx, (f32 *)(gHangarBayDescriptorArrayPtr[i].model->objectEntry + 0x5C), (f32 *)(gHangarBayDescriptorArrayPtr[i].model->objectEntry + 0x68), 0, 0)) {
                 // needed to match: the head read through a pointer (a scalar mem, not gHangarView.head in-struct) is not reloaded after the link.next store
                 struct HangarModelLink **head = &gHangarView.head;
 
@@ -913,11 +913,11 @@ void updateHangarShadows(void) {
 
 struct HangarMaterialLink {
     u8 pad00[8];
-    struct meshdef1 *unk8;
+    struct meshdef1 *meshdef1;
 };
 struct HangarMaterial {
     u8 pad00[0x10];
-    struct HangarMaterialLink *unk10;
+    struct HangarMaterialLink *link;
 };
 void sndSeqVolume(u8, u16, s32, u8);
 s32 requestViFlagsClear(s32);
@@ -1130,7 +1130,7 @@ void updateHangarBayScene(u8 level) {
                         sndFXKeyOff(gHangarAmbienceVoice);
                     }
                     for (i = 1; i < 9; i++) {
-                        if ((HBAY(i).unk230 != 0) && (i != gHangarCurrentBayCraft)) {
+                        if ((HBAY(i).hasEmitter != 0) && (i != gHangarCurrentBayCraft)) {
                             sndRemoveEmitter((struct SndEmitter *)HBAY(i).audio);
                         }
                     }
@@ -1158,7 +1158,7 @@ void updateHangarBayScene(u8 level) {
             setState2:
                 hangarCameraState = 2;
                 gHangarVoiceTimer = 0.0f;
-                crossFadeToText((struct AnimPhaseState *)gHangarCraftNameText,
+                crossFadeToText((struct TextCrossFade *)gHangarCraftNameText,
                                                 getGameOrFrontText(hangarBaytoCraftNameMap[hangarDesiredBay] + 0x18));
             } else if (getControllerNewButtonsPressed(gHangarControllerIndex) & 0x200800) {
                 if ((hangarBaytoCraftNameMap[hangarSettledBay] == 5) && hangarTieInterceptorAvailable) {
@@ -1210,7 +1210,7 @@ void updateHangarBayScene(u8 level) {
                         gHangarTieRouteTime += gHangarDeltaTime / 5.0f;
                         if (gHangarTieRouteTime > 1.0f) {
                             gHangarTieRouteTime = 1.0f;
-                            crossFadeToText((struct AnimPhaseState *)gHangarCraftNameText, getGameOrFrontText(0x1E));
+                            crossFadeToText((struct TextCrossFade *)gHangarCraftNameText, getGameOrFrontText(0x1E));
                             gHangarCurrentBayCraft = 7;
                             gHangarCraftRestHeight = HDAT(7)->pos.v[1];
                             gHangarVoiceTimer = 4.0f;
@@ -1276,7 +1276,7 @@ void updateHangarBayScene(u8 level) {
                 t = (t > 1.0f) ? 1.0f : quadraticEaseInOut(t);
                 {
                     struct HangarBayDescriptor *d = &HBAY(gHangarCurrentBayCraft);
-                    placeOnSplineWithOrientation(d->anchor, d->datItem + 0x10, &d->pos, d->rot.v, d->unk224, d->scale, t);
+                    placeOnSplineWithOrientation(d->anchor, d->datItem + 0x10, &d->pos, d->rot.v, d->rollGain, d->scale, t);
                 }
                 if (t == 1.0f) {
                     u8 *tbl;
@@ -1350,7 +1350,7 @@ void updateHangarBayScene(u8 level) {
             V3(gHangarCameraTarget) = HBAY(gHangarCurrentBayCraft).pos;
             placeOnSplineWithOrientation(HBAY(gHangarCurrentBayCraft).anchor, HBAY(gHangarCurrentBayCraft).datItem + 0x10,
                                                 &HBAY(gHangarCurrentBayCraft).pos, HBAY(gHangarCurrentBayCraft).rot.v,
-                                                HBAY(gHangarCurrentBayCraft).unk224, HBAY(gHangarCurrentBayCraft).scale,
+                                                HBAY(gHangarCurrentBayCraft).rollGain, HBAY(gHangarCurrentBayCraft).scale,
                                                 2.0f * quadraticEaseInOut(gHangarLaunchProgress * 0.5f));
             break;
         case 8:
@@ -1442,9 +1442,9 @@ void updateHangarBayScene(u8 level) {
                 releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)HBAY(gHangarCurrentBayCraft).model);
                 gHangarFocusedBay = gHangarCurrentBayCraft;
             } else {
-                setMeshInstanceFlags(NULL, HANGAR_HMT(HBAY(gHangarXwingBayIndex).model, "wngrot_a")->unk10->unk8,
+                setMeshInstanceFlags(NULL, HANGAR_HMT(HBAY(gHangarXwingBayIndex).model, "wngrot_a")->link->meshdef1,
                                            0x20000000, 0x10000000);
-                setMeshInstanceFlags(NULL, HANGAR_HMT(HBAY(gHangarXwingBayIndex).model, "wngrot_b")->unk10->unk8,
+                setMeshInstanceFlags(NULL, HANGAR_HMT(HBAY(gHangarXwingBayIndex).model, "wngrot_b")->link->meshdef1,
                                            0x20000000, 0x10000000);
                 releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)HBAY(gHangarXwingBayIndex).model);
             }
@@ -1457,9 +1457,9 @@ void updateHangarBayScene(u8 level) {
                 releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)HBAY(gHangarFocusedBay).model);
                 gHangarFocusedBay = 0;
             } else {
-                setMeshInstanceFlags(NULL, HANGAR_HMT(HBAY(gHangarXwingBayIndex).model, "wngrot_a")->unk10->unk8,
+                setMeshInstanceFlags(NULL, HANGAR_HMT(HBAY(gHangarXwingBayIndex).model, "wngrot_a")->link->meshdef1,
                                            0x10000000, 0x20000000);
-                setMeshInstanceFlags(NULL, HANGAR_HMT(HBAY(gHangarXwingBayIndex).model, "wngrot_b")->unk10->unk8,
+                setMeshInstanceFlags(NULL, HANGAR_HMT(HBAY(gHangarXwingBayIndex).model, "wngrot_b")->link->meshdef1,
                                            0x10000000, 0x20000000);
                 releaseMeshInstanceTree((struct UnkSceneObjectMeshOwner **)HBAY(gHangarXwingBayIndex).model);
                 gHangarFocusedBay = 0;
@@ -1483,7 +1483,7 @@ static inline void hangarSubVec3(struct HangarVec3 *out, struct HangarVec3 *a, s
 
 static inline void hangarUpdateBayAudio(struct HangarBayDescriptor *d) {
     hangarSubVec3(&d->vel, &d->pos, &d->prevPos);
-    sndUpdateEmitter((struct SndEmitter *)d->audio, (struct SndFVector *)d->pos.v, (struct SndFVector *)d->vel.v, d->unk273);
+    sndUpdateEmitter((struct SndEmitter *)d->audio, (struct SndFVector *)d->pos.v, (struct SndFVector *)d->vel.v, d->emitterVolume);
 }
 
 void updateHangarBays(void) {
@@ -1509,7 +1509,7 @@ void updateHangarBays(void) {
                     setupActorAnchorTransformType1(BAY(i).anchor, BAY(i).datItem + 0x10, &BAY(i).pos, BAY(i).rot.v, t);
                 }
                 { struct HangarBayDescriptor *d1 = &gHangarBayDescriptorArrayPtr[i];
-                placeOnSplineWithOrientation(d1->anchor, d1->datItem + 0x10, &d1->pos, d1->rot.v, d1->unk224,
+                placeOnSplineWithOrientation(d1->anchor, d1->datItem + 0x10, &d1->pos, d1->rot.v, d1->rollGain,
                                                     d1->scale, t); }
             } else {
                 if (i == gHangarCurrentBayCraft) {
@@ -1549,7 +1549,7 @@ void updateHangarBays(void) {
                 updateCraftEnvMapAndEngineFlicker((struct AnimTexState *)BAY(i).modelInstance, gHangarCameraPos,
                                                (i == gHangarCurrentBayCraft) ? gHangarEnvMapFlicker : 3.0f);
             }
-            if (BAY(i).unk230 != 0) {
+            if (BAY(i).hasEmitter != 0) {
                 sndFXPitchBend(sndEmitterVoiceID((struct SndEmitterVoiceView *)BAY(i).audio), BAY(i).soundId);
                 hangarUpdateBayAudio(&BAY(i));
             }
@@ -1565,45 +1565,45 @@ void updateHangarBays(void) {
 INCLUDE_RODATA("asm/nonmatchings/menu_overlay/hangar_scene", strMenuShadowsTM);
 
 struct ShadowFace {
-    s32 unk00;
-    s32 unk04;
-    s32 unk08;
+    s32 flags;
+    s32 stuffedData;
+    s32 materialWord;
     u8 pad0C[8];
-    s16 unk14;
+    s16 texS0;
     s16 pad16;
-    s16 unk18;
+    s16 texS1;
     s16 pad1A;
-    s16 unk1C;
+    s16 texS2;
     s16 pad1E;
-    s16 unk20;
+    s16 texS3;
     s16 pad22;
     u8 col[4];
 }; // size 0x28
 
 struct ShadowHob {
-    s32 unk00;
-    s32 unk04;
-    s32 unk08;
-    s32 unk0C;
-    void *unk10;
-    s32 unk14;
+    s32 nextMeshdef0;
+    s32 prevMeshdef0;
+    s32 parent;
+    s32 firstChild;
+    void *meshdef1Ptr;
+    s32 twoFloat0;
     u8 pad18[0x34];
-    s32 unk4C; // meshdef1
-    s32 unk50;
-    s32 unk54;
-    s32 unk58;
-    s32 unk5C;
-    s32 unk60;
-    s32 unk64;
-    s32 unk68;
-    void *unk6C;
-    Vec3f *unk70;
-    s32 unk74;
+    s32 meshdef1Next; // meshdef1
+    s32 meshdef1Prev;
+    s32 sourceMesh;
+    s32 meshdef1Flags;
+    s32 meshdef1Unk10;
+    s32 vertexCount0;
+    s32 vertexCount1;
+    s32 someFloat;
+    void *facegroupPtr;
+    Vec3f *vertexPtr0;
+    s32 vertexPtr1;
     u8 pad78[0x30];
-    s32 unkA8; // facegroup
-    s32 unkAC;
-    struct ShadowFace *unkB0;
-    s32 unkB4;
+    s32 facegroupNext; // facegroup
+    s32 facegroupPrev;
+    struct ShadowFace *faceList;
+    s32 faceCount;
     Vec3f verts[9];
     struct ShadowFace faces[4];
 };
@@ -1617,47 +1617,47 @@ void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color
     struct ShadowFace *face;
     Vec3f *vert;
 
-    hob->unk58 = 0x02860021;
-    hob->unk60 = 9;
-    hob->unk6C = &hob->unkA8;
-    hob->unk0C = 0;
-    hob->unk08 = 0;
-    hob->unk04 = 0;
-    hob->unk00 = 0;
-    hob->unk10 = &hob->unk4C;
-    hob->unk14 = 0;
-    hob->unk50 = 0;
-    hob->unk4C = 0;
-    hob->unk54 = 0;
-    hob->unk68 = 0;
-    hob->unk5C = 0;
-    hob->unk64 = 0;
-    hob->unk70 = hob->verts;
-    hob->unk74 = 0;
-    resetMeshFrameStamp((struct meshdef1 *)&hob->unk4C);
-    hob->unkAC = 0;
-    hob->unkA8 = 0;
-    hob->unkB0 = hob->faces;
-    hob->unkB4 = 4;
+    hob->meshdef1Flags = 0x02860021;
+    hob->vertexCount0 = 9;
+    hob->facegroupPtr = &hob->facegroupNext;
+    hob->firstChild = 0;
+    hob->parent = 0;
+    hob->prevMeshdef0 = 0;
+    hob->nextMeshdef0 = 0;
+    hob->meshdef1Ptr = &hob->meshdef1Next;
+    hob->twoFloat0 = 0;
+    hob->meshdef1Prev = 0;
+    hob->meshdef1Next = 0;
+    hob->sourceMesh = 0;
+    hob->someFloat = 0;
+    hob->meshdef1Unk10 = 0;
+    hob->vertexCount1 = 0;
+    hob->vertexPtr0 = hob->verts;
+    hob->vertexPtr1 = 0;
+    resetMeshFrameStamp((struct meshdef1 *)&hob->meshdef1Next);
+    hob->facegroupPrev = 0;
+    hob->facegroupNext = 0;
+    hob->faceList = hob->faces;
+    hob->faceCount = 4;
     zmemcpy((u8 *)hob->faces, hangarShipShadowFaces, sizeof(hob->faces));
     v = texture << 16;
-    hob->faces[3].unk08 = v;
-    hob->faces[2].unk08 = v;
-    hob->faces[1].unk08 = v;
-    hob->faces[0].unk08 = v;
+    hob->faces[3].materialWord = v;
+    hob->faces[2].materialWord = v;
+    hob->faces[1].materialWord = v;
+    hob->faces[0].materialWord = v;
     if (texture == gCraftShadowTextureIds[5] || texture == gCraftShadowTextureIds[12]) {
-        hob->faces[3].unk18 = 0x800;
-        hob->faces[3].unk14 = 0x800;
-        hob->faces[2].unk20 = 0x800;
-        hob->faces[2].unk1C = 0x800;
-        hob->faces[1].unk18 = 0x800;
-        hob->faces[1].unk14 = 0x800;
-        hob->faces[0].unk20 = 0x800;
-        hob->faces[0].unk1C = 0x800;
-        hob->faces[3].unk20 = 0x1000;
-        hob->faces[3].unk1C = 0x1000;
-        hob->faces[1].unk20 = 0x1000;
-        hob->faces[1].unk1C = 0x1000;
+        hob->faces[3].texS1 = 0x800;
+        hob->faces[3].texS0 = 0x800;
+        hob->faces[2].texS3 = 0x800;
+        hob->faces[2].texS2 = 0x800;
+        hob->faces[1].texS1 = 0x800;
+        hob->faces[1].texS0 = 0x800;
+        hob->faces[0].texS3 = 0x800;
+        hob->faces[0].texS2 = 0x800;
+        hob->faces[3].texS3 = 0x1000;
+        hob->faces[3].texS2 = 0x1000;
+        hob->faces[1].texS3 = 0x1000;
+        hob->faces[1].texS2 = 0x1000;
     }
     face = hob->faces;
     for (i = 0; i < 2; i++) {
@@ -1669,7 +1669,7 @@ void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color
             face++;
         }
     }
-    vert = hob->unk70;
+    vert = hob->vertexPtr0;
     for (i = 0; i < 3; i++) {
         for (j = 0; j < 3; j++) {
             (*vert)[0] = (j - 1) * 0.5f;
@@ -1882,7 +1882,7 @@ void setByteAcrossEntryList(struct UnkByteList *list, u8 value) {
     u32 i;
 
     for (i = 0; i < list->count; entry++, i++) {
-        entry->unk27 = value;
+        entry->shadowAlpha = value;
     }
 }
 

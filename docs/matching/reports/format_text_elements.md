@@ -57,3 +57,9 @@ loadNamedTextureDescriptor (361).
 ## Data and bss
 
 bss defined in C: gAlphaAssetNameBuf, gGrad1TextureId, gGrad2TextureId, gScreenFadeRate. No aliases. OBJECT MATCH.
+
+## Naming wave 9 (2026-12-13)
+
+Struct tags renamed (names only, still `OBJECT MATCH`): `UnkFormatMessage` -> `BackdropTextureView`,
+`UnkFormatGlyphs` -> `BackdropDecoder`, `UnkServiceByteMsg` -> `BackdropDecodeReplyBytes`, `UnkReticleBounds` ->
+`DropShadowImageSize`, `UnkReticleMesh` -> `DropShadowTextureView`.

@@ -51,40 +51,40 @@ struct UnkBurstVec3 {
 };
 
 struct UnkBurstVariantTemplate {
-    f32 unk00;
+    f32 cullRadius;
     struct UnkBurstVec3 pos;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    f32 unk30;
-    f32 unk34;
-    f32 unk38;
-    s16 unk3C;
-    s16 unk3E;
-    f32 unk40;
-    f32 unk44;
-    f32 unk48;
-    f32 unk4C;
-    f32 unk50;
-    f32 unk54;
+    f32 velX;
+    f32 velY;
+    f32 velZ;
+    f32 speedJitter;
+    f32 spreadAxisAX;
+    f32 spreadAxisAY;
+    f32 spreadAxisAZ;
+    f32 spreadAxisBX;
+    f32 spreadAxisBY;
+    f32 spreadAxisBZ;
+    f32 posSpread;
+    s16 spreadAngleA;
+    s16 spreadAngleB;
+    f32 spawnRate;
+    f32 spawnRateJitter;
+    f32 spawnRateDecay;
+    f32 lifetime;
+    f32 lifetimeJitter;
+    f32 drag;
     f32 unk58;
     f32 unk5C;
-    s32 unk60;
-    void *unk64;
-    u8 *unk68;
-    u8 unk6C;
-    u8 unk6D;
-    s16 unk6E;
-    s16 unk70;
-    s16 unk72;
-    s16 unk74;
-    s32 unk78;
-    u16 unk7C;
+    s32 childHandler;
+    void *sprites;
+    u8 *palette;
+    u8 spriteCount;
+    u8 paletteCount;
+    s16 animRate;
+    s16 startSize;
+    s16 endSize;
+    s16 particleCount;
+    s32 meshFlags;
+    u16 flags;
 };
 
 
@@ -95,34 +95,34 @@ u16 spawnDebrisSmokeEmitter(u16 attachSlot, void *origin, f32 arg2, f32 arg3, f3
     f32 zero;
 
     initEmitterTemplate((struct NpcCtxInit *)&tmpl, origin, 0);
-    tmpl.unk64 = gExplosionTextures;
-    tmpl.unk6C = 11;
-    tmpl.unk6E = 0x1E00;
-    tmpl.unk6D = 0x10;
-    tmpl.unk68 = gParticlePalette + 0x40;
-    tmpl.unk7C |= 0x18;
+    tmpl.sprites = gExplosionTextures;
+    tmpl.spriteCount = 11;
+    tmpl.animRate = 0x1E00;
+    tmpl.paletteCount = 0x10;
+    tmpl.palette = gParticlePalette + 0x40;
+    tmpl.flags |= 0x18;
     if (arg2 < 0.0f) {
-        tmpl.unk6C = 20;
+        tmpl.spriteCount = 20;
         arg2 = -arg2;
-        tmpl.unk6E = 0;
-        tmpl.unk68 = 0;
-        tmpl.unk6D = 0;
-        tmpl.unk7C &= ~0x10;
+        tmpl.animRate = 0;
+        tmpl.palette = 0;
+        tmpl.paletteCount = 0;
+        tmpl.flags &= ~0x10;
     }
-    tmpl.unk70 = (u32)(arg4 * 0.125f * 256.0f);
-    tmpl.unk72 = (u32)(arg4 / 6.0f * 256.0f);
-    tmpl.unk3C = 0;
-    tmpl.unk3E = 0;
-    tmpl.unk40 = arg3;
-    tmpl.unk4C = arg2;
+    tmpl.startSize = (u32)(arg4 * 0.125f * 256.0f);
+    tmpl.endSize = (u32)(arg4 / 6.0f * 256.0f);
+    tmpl.spreadAngleA = 0;
+    tmpl.spreadAngleB = 0;
+    tmpl.spawnRate = arg3;
+    tmpl.lifetime = arg2;
     tmpl.unk58 = 1.0f;
     zero = 0.0f;
-    tmpl.unk18 = zero;
-    tmpl.unk10 = zero;
-    tmpl.unk14 = zero;
-    tmpl.unk38 = zero;
-    tmpl.unk54 = 0.8f;
-    tmpl.unk78 |= 0x09000000;
+    tmpl.velZ = zero;
+    tmpl.velX = zero;
+    tmpl.velY = zero;
+    tmpl.posSpread = zero;
+    tmpl.drag = 0.8f;
+    tmpl.meshFlags |= 0x09000000;
     idx = spawnParticleEmitter(&tmpl);
     if (attachSlot != 0xFFFF) {
         target.x = zero;
@@ -140,9 +140,9 @@ struct DebrisVec3 {
 struct Debris1Args {
     struct DebrisVec3 *pos;
     struct DebrisVec3 *vel;
-    f32 unk08;
-    f32 unk0C;
-    f32 unk10;
+    f32 smokeLifetime;
+    f32 smokeRate;
+    f32 size;
 };
 
 
@@ -164,13 +164,13 @@ struct Debris1State {
 };
 
 struct DebrisGroundInfo {
-    f32 unk00[3];
+    f32 point[3];
     Vec3f normal;
     u8 pad18[0x10];
 };
 
 struct DebrisVisArg {
-    struct UnkRenderCtx *unk00;
+    struct UnkRenderCtx *renderCtx;
 };
 
 extern u8 D_main_bss_80138058[];
@@ -220,10 +220,10 @@ s32 npcDebris1Update(struct NpcContext *self, u16 msg, void *arg) {
             s->gravity = 4.0f;
             s->bounce = 0.5f;
             s->lifetime = 2.0f;
-            s->meshScale = ((struct Debris1Args *)arg)->unk10 * 0.05f;
+            s->meshScale = ((struct Debris1Args *)arg)->size * 0.05f;
             if (s->meshScale < 0.0f || !(rand() & 3)) {
                 if (s->meshScale < 0.0f) {
-                    ((struct Debris1Args *)arg)->unk10 = -((struct Debris1Args *)arg)->unk10;
+                    ((struct Debris1Args *)arg)->size = -((struct Debris1Args *)arg)->size;
                 }
                 s->gravity = 0.0f;
                 s->mesh = NULL;
@@ -233,9 +233,9 @@ s32 npcDebris1Update(struct NpcContext *self, u16 msg, void *arg) {
                 s->mesh = instantiateHobObjectByName("debris1");
             }
             linkNpcIntoChain(gNpcCategoryHeads[10], self);
-            f = ((struct Debris1Args *)arg)->unk08;
-            s->emitter = spawnDebrisSmokeEmitter(self->slot, self->frame, s->mesh == NULL ? -f : f, ((struct Debris1Args *)arg)->unk0C,
-                                              ((struct Debris1Args *)arg)->unk10);
+            f = ((struct Debris1Args *)arg)->smokeLifetime;
+            s->emitter = spawnDebrisSmokeEmitter(self->slot, self->frame, s->mesh == NULL ? -f : f, ((struct Debris1Args *)arg)->smokeRate,
+                                              ((struct Debris1Args *)arg)->size);
             break;
         case 2:
             if (s->mesh != NULL) {
@@ -297,7 +297,7 @@ s32 npcDebris1Update(struct NpcContext *self, u16 msg, void *arg) {
         case 4:
             if (s->mesh != NULL) {
                 buildMat34FromFrame(s->mesh->meshdef0[0].mtx, (f32 (*)[3])s, s->meshScale);
-                submitMeshInstanceIfVisible(((struct DebrisVisArg *)arg)->unk00, s->mesh, s->pos.v, 1.0f);
+                submitMeshInstanceIfVisible(((struct DebrisVisArg *)arg)->renderCtx, s->mesh, s->pos.v, 1.0f);
             }
             break;
     }
@@ -423,7 +423,7 @@ struct UnkOrientedNpcState {
 };
 
 struct UnkVisBucketArg {
-    struct UnkRenderCtx *unk00;
+    struct UnkRenderCtx *renderCtx;
 };
 
 
@@ -501,7 +501,7 @@ s32 shockwaveNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             r = rot;
             buildRotationMatrixY(r, s->spinAngle);
             mat3x4Multiply(s->mesh->meshdef0[0].mtx, r, s->mesh->meshdef0[0].mtx);
-            submitMeshInstanceIfVisible(vis->unk00, s->mesh, s->frame.m[0], scale + scale);
+            submitMeshInstanceIfVisible(vis->renderCtx, s->mesh, s->frame.m[0], scale + scale);
             break;
     }
     return 1;
@@ -509,13 +509,13 @@ s32 shockwaveNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
 
 /* One quad of a trail ribbon: four indices into the owner's vertex buffer, texture coordinates and colours. */
 struct UnkSfxQuad {
-    s32 unk00;
-    s32 unk04;
-    s32 unk08;
-    u16 unk0C;
-    u16 unk0E;
-    u16 unk10;
-    u16 unk12;
+    s32 flags;
+    s32 stuffedData;
+    s32 material;
+    u16 vertexIndex0;
+    u16 vertexIndex1;
+    u16 vertexIndex2;
+    u16 vertexIndex3;
     s16 st[4][2];
     struct Color4b col[4];
 }; // size = 0x34
@@ -524,27 +524,27 @@ struct UnkSfxQuad {
 struct UnkSfxRoot {
     struct UnkSfxRoot *next; /* draw list link: next */
     struct UnkSfxRoot *prev; /* draw list link: prev */
-    s32 unk08;
-    s32 unk0C;
-    void *unk10;
-    s32 unk14;
+    s32 parent;
+    s32 firstChild;
+    void *meshdef1Pointer;
+    s32 twoFloats;
     u8 pad18[4];
-    Mat4x3 unk1C;
-    s32 unk4C;
-    s32 unk50;
-    s32 unk54;
-    s32 unk58;
-    s32 unk5C;
+    Mat4x3 mtx;
+    s32 nextMeshdef1;
+    s32 prevMeshdef1;
+    s32 sourceMesh;
+    s32 meshdef1Flags;
+    s32 meshdef1Unk10;
     s32 vertexCount; /* vertex count */
-    s32 unk64;
-    s32 unk68;
-    void *unk6C;
+    s32 vertexCount2;
+    s32 someFloat;
+    void *facegroupPointer;
     void *vertexBuffer; /* vertex buffer */
-    s32 unk74;
+    s32 vertexPointer1;
     u8 pad78[0x30];
-    s32 unkA8;
-    s32 unkAC;
-    void *unkB0;
+    s32 nextFacegroup;
+    s32 prevFacegroup;
+    void *faceOffset;
     s32 quadCount; /* quad count */
     struct UnkSfxQuad quads[7];
 }; // size = 0x224
@@ -606,7 +606,7 @@ struct MultiEventState {
 
 struct MeCamera {
     u8 pad00[4];
-    u16 unk04;
+    u16 viewMode;
     u8 pad06[0x46];
     f32 pos[3];
 };
@@ -672,10 +672,10 @@ s32 trailNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
             data->key = key;
             data->npc = MEH_TMPL->npc;
             zmemcpy(&data->root, &gTrailRenderNodeTemplate, sizeof(struct UnkSfxRoot));
-            data->root.unk10 = &data->root.unk4C;
-            data->root.unk6C = &data->root.unkA8;
+            data->root.meshdef1Pointer = &data->root.nextMeshdef1;
+            data->root.facegroupPointer = &data->root.nextFacegroup;
             data->root.vertexBuffer = data->verts;
-            data->root.unkB0 = data->root.quads;
+            data->root.faceOffset = data->root.quads;
             if (MEH_TMPL->color == NULL) {
                 data->color.r = data->color.g = data->color.b = 0xFF;
                 data->color.a = 0x80;
@@ -748,7 +748,7 @@ s32 trailNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
                 if (frame != NULL) {
                     if (data->count == 0) {
                         data->last = frame->row[0];
-                        buildTranslationMat34(data->root.unk1C, data->last.v[0], data->last.v[1], data->last.v[2]);
+                        buildTranslationMat34(data->root.mtx, data->last.v[0], data->last.v[1], data->last.v[2]);
                     }
                     if (data->attachId >= 0) {
                         computeNamedAttachPointTransform(meAttachOwner(data), 0, data->attachIdx, &data->attachId,
@@ -781,7 +781,7 @@ s32 trailNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
                         pos.v[2] -= frame->m[0][2] - data->last.v[2];
                         data->last = frame->row[0];
                         v = data->verts;
-                        buildTranslationMat34(data->root.unk1C, data->last.v[0], data->last.v[1], data->last.v[2]);
+                        buildTranslationMat34(data->root.mtx, data->last.v[0], data->last.v[1], data->last.v[2]);
                         for (j = 16; j > 0; j--) {
                             v->x -= mtx.m[0][0];
                             v->y -= mtx.m[0][1];
@@ -873,12 +873,12 @@ s32 trailNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
                     step = 0x1000 / i;
                     st = 0x1000;
                     for (; i > 0; i--) {
-                        q->unk0C = j * 2;
-                        q->unk0E = j * 2 + 1;
+                        q->vertexIndex0 = j * 2;
+                        q->vertexIndex1 = j * 2 + 1;
                         j = (j + 1) % 8;
                         q->st[0][1] = q->st[1][1] = st;
-                        q->unk12 = j * 2;
-                        q->unk10 = j * 2 + 1;
+                        q->vertexIndex3 = j * 2;
+                        q->vertexIndex2 = j * 2 + 1;
                         q->st[2][1] = q->st[3][1] = st - step;
                         st -= step;
                         if (c != NULL) {
@@ -893,7 +893,7 @@ s32 trailNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
                         q++;
                     }
                     if (ME_TARGET(data) == getPlayerNpcSlot(0) &&
-                        ((gPlayers[0].inner.stateFlags.flags & 0x100) || ME_CAMERA->unk04 == 3)) {
+                        ((gPlayers[0].inner.stateFlags.flags & 0x100) || ME_CAMERA->viewMode == 3)) {
                         break;
                     }
                     head = vis->list->head;
@@ -953,7 +953,7 @@ s32 addMeshGlowsAtAttachPoint(struct GlowNode *node, void *mesh, void *attachNam
         node->matrixSlot = 0;
         node->unk32 = 0;
         node->unk30 = 0;
-        node->unk24 = 45.0f;
+        node->spriteAngle = 45.0f;
         scale = glowScales[glowType & 0x1F];
         if (scale <= 0.5f) {
             node->scaleX = node->scaleY = scale * ((gGameSettings.unlockAndSettingsFlags[1] & 1) ? 1.1f : 1.3f);
@@ -1065,7 +1065,7 @@ struct DatLink {
 
 struct UnkDatListOwner {
     u8 pad00[0x20];
-    struct DatLink *unk20;
+    struct DatLink *glowDrawListHead;
 };
 
 struct UnkDatCamera {
@@ -1073,12 +1073,12 @@ struct UnkDatCamera {
     Vec3f pos;
     Vec3f dir;
     u8 pad30[0x18];
-    struct UnkDatListOwner *unk48;
+    struct UnkDatListOwner *sceneNode;
 };
 
 struct UnkDatAttachOwner {
     u8 pad00[8];
-    u16 unk08;
+    u16 flags;
 };
 
 extern f32 glowCameraOffsets[];
@@ -1102,7 +1102,7 @@ void queueMeshGlowsForDraw(struct GlowNode *node, struct UnkDatAttachOwner *owne
     }
     if (node->matrixSlot != 0) {
         mtx = (f32 *)((u8 *)gGlowMatrixCache + node->matrixSlot * 0x30);
-    } else if ((owner->unk08 & 0x20) && gGlowMatrixFreeCount != 0) {
+    } else if ((owner->flags & 0x20) && gGlowMatrixFreeCount != 0) {
         node->matrixSlot = gGlowMatrixFreeList[--gGlowMatrixFreeCount];
         mtx = (f32 *)((u8 *)gGlowMatrixCache + node->matrixSlot * 0x30);
         computeNamedAttachPointTransform((struct MeshInstance *)owner, 0, node->attachPoint, &idx, mtx, 0, 0);
@@ -1143,18 +1143,18 @@ void queueMeshGlowsForDraw(struct GlowNode *node, struct UnkDatAttachOwner *owne
         return;
     }
     t = dir[0] * camera->dir[0] + dir[1] * camera->dir[1] + dir[2] * camera->dir[2];
-    node->unk24 = t * 180.0f;
+    node->spriteAngle = t * 180.0f;
     cameraOffset = glowCameraOffsets[node->glowType & 0x1F];
     node->relX = (fromCamera[0] - dir[0] * cameraOffset) * 256.0f;
     node->relY = (fromCamera[1] - dir[1] * cameraOffset) * 256.0f;
     node->relZ = (fromCamera[2] - dir[2] * cameraOffset) * 256.0f;
-    head = camera->unk48->unk20;
+    head = camera->sceneNode->glowDrawListHead;
     ((struct DatLink *)&node->children)->next = head;
     if (head != NULL) {
         head->prev = (struct DatLink *)&node->children;
     }
     ((struct DatLink *)&node->children)->prev = NULL;
-    camera->unk48->unk20 = (struct DatLink *)&node->children;
+    camera->sceneNode->glowDrawListHead = (struct DatLink *)&node->children;
 }
 
 struct UnkSfxMeshFlag {
@@ -1166,8 +1166,8 @@ struct UnkSfxMesh {
     u8 pad00[0x10];
     struct UnkSfxMeshSub {
         u8 pad00[0x18];
-        s32 unk18;
-    } *unk10;
+        s32 glowFlags;
+    } *rootNode;
 };
 
 struct UnkSfxMeshFlag hobGlowFlags[41] = {
@@ -1223,35 +1223,35 @@ void loadSfxAsset(void) {
     s32 i;
 
     load_hmt_and_hob("gnrc_stuff/sfx", 0, 0, 0);
-    gTrailRenderNodeTemplate.unk0C = 0;
-    gTrailRenderNodeTemplate.unk08 = 0;
+    gTrailRenderNodeTemplate.firstChild = 0;
+    gTrailRenderNodeTemplate.parent = 0;
     gTrailRenderNodeTemplate.prev = 0;
     gTrailRenderNodeTemplate.next = 0;
-    gTrailRenderNodeTemplate.unk10 = &gTrailRenderNodeTemplate.unk4C;
-    gTrailRenderNodeTemplate.unk14 = 0;
-    setMat34Identity(gTrailRenderNodeTemplate.unk1C);
-    gTrailRenderNodeTemplate.unk58 = 0x100000;
-    gTrailRenderNodeTemplate.unk50 = 0;
-    gTrailRenderNodeTemplate.unk4C = 0;
-    gTrailRenderNodeTemplate.unk54 = 0;
-    gTrailRenderNodeTemplate.unk68 = 0;
-    gTrailRenderNodeTemplate.unk5C = 0;
+    gTrailRenderNodeTemplate.meshdef1Pointer = &gTrailRenderNodeTemplate.nextMeshdef1;
+    gTrailRenderNodeTemplate.twoFloats = 0;
+    setMat34Identity(gTrailRenderNodeTemplate.mtx);
+    gTrailRenderNodeTemplate.meshdef1Flags = 0x100000;
+    gTrailRenderNodeTemplate.prevMeshdef1 = 0;
+    gTrailRenderNodeTemplate.nextMeshdef1 = 0;
+    gTrailRenderNodeTemplate.sourceMesh = 0;
+    gTrailRenderNodeTemplate.someFloat = 0;
+    gTrailRenderNodeTemplate.meshdef1Unk10 = 0;
     gTrailRenderNodeTemplate.vertexCount = 0;
-    gTrailRenderNodeTemplate.unk64 = 0;
-    gTrailRenderNodeTemplate.unk6C = &gTrailRenderNodeTemplate.unkA8;
+    gTrailRenderNodeTemplate.vertexCount2 = 0;
+    gTrailRenderNodeTemplate.facegroupPointer = &gTrailRenderNodeTemplate.nextFacegroup;
     gTrailRenderNodeTemplate.vertexBuffer = 0;
-    gTrailRenderNodeTemplate.unk74 = 0;
-    resetMeshFrameStamp((struct meshdef1 *)&gTrailRenderNodeTemplate.unk4C);
-    gTrailRenderNodeTemplate.unkAC = 0;
-    gTrailRenderNodeTemplate.unkA8 = 0;
-    gTrailRenderNodeTemplate.unkB0 = gTrailRenderNodeTemplate.quads;
-    q = gTrailRenderNodeTemplate.unkB0;
+    gTrailRenderNodeTemplate.vertexPointer1 = 0;
+    resetMeshFrameStamp((struct meshdef1 *)&gTrailRenderNodeTemplate.nextMeshdef1);
+    gTrailRenderNodeTemplate.prevFacegroup = 0;
+    gTrailRenderNodeTemplate.nextFacegroup = 0;
+    gTrailRenderNodeTemplate.faceOffset = gTrailRenderNodeTemplate.quads;
+    q = gTrailRenderNodeTemplate.faceOffset;
     gTrailRenderNodeTemplate.quadCount = 0;
     v = *(u16 *)(gParticleSprites + 0x22) << 16;
     for (i = 0; i < 7; i++) {
-        q->unk00 = 0x9E;
-        q->unk04 = 0x0D0C9005;
-        q->unk08 = v;
+        q->flags = 0x9E;
+        q->stuffedData = 0x0D0C9005;
+        q->material = v;
         q->st[0][0] = q->st[3][0] = 0;
         q->st[0][1] = q->st[1][1] = ((7 - i) << 12) / 7;
         q->st[2][1] = q->st[3][1] = ((6 - i) << 12) / 7;
@@ -1278,7 +1278,7 @@ void loadSfxAsset(void) {
     for (i = 0; hobGlowFlags[i].name != NULL; i++) {
         if (isHobObjectLoaded(hobGlowFlags[i].name)) {
             m = (struct UnkSfxMesh **)instantiateHobObjectByName(hobGlowFlags[i].name);
-            (*m)->unk10->unk18 |= hobGlowFlags[i].flags;
+            (*m)->rootNode->glowFlags |= hobGlowFlags[i].flags;
             releaseMeshInstance((struct MeshInstance *)m);
         }
     }
@@ -1356,9 +1356,9 @@ void scaleVec3ByRandomRange(Vec3f vec, f32 minScale, f32 maxScale) {
 struct UnkDebris1Template {
     void *pos; /* position */
     void *vel; /* direction */
-    f32 unk08;
-    f32 unk0C;
-    f32 unk10;
+    f32 smokeLifetime;
+    f32 smokeRate;
+    f32 size;
     u8 pad14[4];
 };
 
@@ -1370,9 +1370,9 @@ void spawnDebris1Npc(void *pos, void *vel, f32 arg2, f32 arg3, f32 arg4) {
     if (gGameSettings.expansionPakPresent != 0 || findLargestFreeHeapChunk() >= 15000) {
         tmpl.pos = pos;
         tmpl.vel = vel;
-        tmpl.unk10 = arg3;
-        tmpl.unk0C = arg2;
-        tmpl.unk08 = arg4;
+        tmpl.size = arg3;
+        tmpl.smokeRate = arg2;
+        tmpl.smokeLifetime = arg4;
         spawnNpcOfType(npcDebris1Update, &tmpl, 1, 15);
     }
 }

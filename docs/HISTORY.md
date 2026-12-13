@@ -1455,6 +1455,33 @@ fields. The commit message of each wave lists its global renames.
   type change (packed medals, `hud_struct.unknown_words208`...), listed for later. Finds: several globals are
   aliases into arrays (`D_menu_overlay_800CD774` is `gHangarCamWatchPositions - 0xC`), `GameSettings.languageSelect`
   sits at the wrong offset (the code uses 0xA8), and the NPC context member called `path` is the craft shadow.
+- **Wave 9, leftovers after the data wave** (2026-12-13, branch `claude/naming-leftovers`, 11 workers: Opus for the
+  files with hundreds of `unkXX`, Sonnet for the rest). The data wave had put about 300 `D_*` definitions into C;
+  nearly all turned out to be padding, instruction words split as data, write-only bss or compiler constants that
+  only `8F970.s` reads, so only 56 names were applied: the font descriptors and glyph-width tables
+  (`gFontItalic35`...), the per-craft camera defs, cockpit light lists and hangar voice-clip lists, and 8 wrong
+  names (`getObjectNpcTypeId` is `getActorTargetSlot`, `tickMenuOptionEntry` is `updateNoControllerNotice`,
+  `extrapolateNpcPositionForCurrentMode` is `spawnNpcHitImpactEffects`, the menu "song configs" are echo configs).
+  The bulk was phase 2: `unkXX` in `.c` files fell from 2,788 to 648 (world_devastator, menu_screens,
+  cutscene_player, hangar_scene, the vehicle NPCs and the effect templates), about 70 file-local struct tags lost
+  their offset or `Unk` names (the MusyX tables take the SDK names `DataTab`, `LayerTab`, `SdirTab`, `FxTab`...),
+  and `ActorObject`, `GlowNode` got shared-header names. Main files that read `gMissionMode`, `gMissionFlags` and
+  `gMissionEventRequests` through `undefined_syms_auto.txt` aliases now use the names. Finds: message 0xA has two
+  layouts, `GuidedSetMsg` for cues 0xA/0xB and `CueSetMsg` for cues 4/5; `buildSongTempoSchedule` (8F970) builds an
+  echo delay line. Lesson: an `extern` of a bss global in a header its defining file includes moves that global to
+  the front of the file's `.bss` (`gControllerBindings` jumped 0x178 bytes), so the alias `D_8010BE18` stays.
+- **Wave 9 follow-up** (same day, 4 workers). The open items it left were closed with type changes, each checked by
+  `OBJECT MATCH` and the full hash: `SeqInstance` gets `trackMute[2]`, `tickFrac`, `tickStep`, `halfTickStep`,
+  `bpm` and its cross-fade tail (`struct SongCmd crossInfo`, `crossSeqIdPtr`, `crossActive`), so `song_sequencer.c`
+  lost its union view; one `struct EchoConfig` (`include/echo_config.h`, tap arrays as arrays) replaces the menu
+  and intro crawl copies, and the 8F970 functions are `configureEchoDelayLine` / `setEchoConfig`, called through
+  `setEchoConfigIfSynthActive`; `CutsceneEmitterTemplate` splits into `cullRadius` and `pos[3]`;
+  `TextureContext` gets `imageWidth` / `imageHeight`; `IdleCameraArgs` starts with the `CameraSetup` pointers;
+  message-0xA floats are `f32`. `gHomingCueTurnRate` / `setHomingCueTurnRate` are `gHomingShotMaxSpeed` /
+  `setHomingShotMaxSpeed` (the only reader sends it as `GuidedSetMsg.maxSpeed`). The last five `main` aliases
+  (`D_8010BDD8`, `BE18`, `BE1E`, `BE38`, `BEA8`) are gone: `effect_objects.c` declares `gStickNormalized`,
+  `gControllerBindings` and `gButtonHoldTime` itself with the defining types, which keeps their bss order. Find:
+  `npcTieVariantTickEffects` sends a homing shot three unset message fields (ISSUES section 4).
 
 ## Last declaration copies, C15, C20 and B11 (2026-12-07)
 

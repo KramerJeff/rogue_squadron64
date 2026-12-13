@@ -243,6 +243,24 @@ How waves 1-8 of the naming plan (`docs/ROADMAP.md`) were run (2026-12-06/07); t
    listed in the message. Check `git status` for files the gate rewrote (`reloc_addrs.txt`, `provisional.ld`) before
    committing.
 
+From wave 9 (2026-12-13):
+
+- After the data wave, most `D_*` names left are padding, instruction words split as data, write-only bss or
+  constants only hand-written asm reads. Phase 1 of a leftovers wave is cheap; the work is phase 2 (file-local
+  `unkXX` and struct tags). Give the files with hundreds of `unkXX` to Opus workers, one or two files each, and tell
+  them in phase 1 to map the layouts for phase 2.
+- Allow phase 2 workers to rename struct tags used only in their own files (offset tags like `*_7CEA0`, `Unk*`).
+  Tags shared across files come back in the hand-back and are applied by the orchestrator with a whole-word replace.
+- Forward one worker's finds about another's files (a misnamed message field seen from the sender's side) in that
+  worker's phase 2 message. When two disagree, check the receiving handler: message 0xA is `GuidedSetMsg` for cues
+  0xA/0xB and `CueSetMsg` for cues 4/5, so both were right for their own files.
+- Replacing an `undefined_syms_auto.txt` alias with the real name: keep the reader's declared type equal to the
+  definition, and never add the `extern` to a header the defining file includes. gcc emits a bss global declared
+  before its definition first in the file's `.bss`, which moves it (`gControllerBindings` moved 0x178 bytes; the hash
+  caught it). The `Makefile` does not track headers, so build from clean after a header edit.
+- Run the touched-file `audit.py decls` from a script file: a `$(...)` list inside `bash -c "..."` misquotes and
+  runs the C files as shell scripts.
+
 Things that broke the link: an overlay symbol-file entry without `segment:<overlay>` (splat ignores it in the shared
 overlay vram and keeps the auto name; `rename_symbols.py` now adds the attribute), and names in the hand-written
 `entry` segment (splat never applies them, so `func_entry_80000400`/`8000040C` stay). A worker typing doc text with

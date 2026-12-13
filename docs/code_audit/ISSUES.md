@@ -90,6 +90,7 @@ still a draft (score 99).
 | `spawnInheritedNpcVariantB` | `src/main/npc_slots.c` | 4 | Same. |
 | `spawnInheritedNpcVariantC` | `src/main/npc_slots.c` | 17 | Ignores a failed attach point lookup. **Not reached** (section 5 run, 2026-12-06): its callers ask the AT-AT models for "sb"/"sh" and the one power generator model (`pwrgen_HOB`) for "cb1".."cb8", and every one is present. |
 | `attachedShieldNpcHandler` | `src/main/shield_ripple_npcs.c` | 99 | Passes three unset matrix values on. The draft uses zeros; intent unknown. |
+| `npcTieVariantTickEffects` | `src/mission_overlay/npc_wingman.c` | - | Found 2026-12-13 (naming wave 9 leftovers), already in C: the message 0xA it sends a homing shot leaves `steerPeriod`, `lifetime` and `avoidTerrain` unset, and `guidedEffectNpcHandler` reads all three (stack values). Reach not measured. |
 | `computeNamedAttachPointTransform` | `src/main/mesh_objects.c` | 2 | Was U3: `i` unset on the `name == NULL` path; only its parity is used, so the draft's `i = 0` gives the same result. **Normal path** (`spawnChildNpcWithTransform`). |
 | `loadTextureTile` | `src/main/texture_loader.c` | - | Matched directly with the bug kept (2026-12-03). Format 6 with flag 0xC000 (IA16): the mip-level loop never does `lod++`, so every level after the first gets the first level's shift values in its `SetTile`. Every other format increments it. Reach depends on whether any multi-level HMT texture uses that format; asset data not checked. |
 | `runMainMenu` | `src/menu_overlay/menu_screens.c` | - | Matched directly with the bugs kept (2026-12-03, wave 16). `resetEliteRoguesState` returns nothing, but its `v0` is read as the elite state (two sites). `drawSaveSlotLogos` is called with an extra argument, so its `f32` parameter is always 1.0f. |
@@ -172,6 +173,22 @@ Small open items from `claude/data-bss`. None changes the hash.
 - `player_struct_init`'s bss range 0xD10-0x1E90 is the softest owner call (same bytes either way).
 - `381C0` stays assembly: unreferenced, and the owner is undecidable between `boot_threads`, `main_heap` and `fatal_error_halt`.
 - Stale untracked `asm/nonmatchings` `str*.s` files from converted strings are harmless; a re-split clears them.
+
+### Left from naming wave 9
+
+Done 2026-12-13 except what is listed here (`HISTORY.md`, "Naming waves", wave 9 follow-up).
+
+- `D_main_bss_80138926` keeps its `D_` name: nothing writes it in C or assembly, so it is always 0 in the retail
+  game. When set it would freeze the player cameras like `gPauseRequested`, keep `gMissionFlags` bit 1 clear under
+  the debug free camera (the world keeps running) and skip player hit damage: a debug flag whose writer was
+  compiled out.
+- `func_mission_overlay_800EFD64` / `800EFD6C` (the last two functions of `song_slots_cues.c`) keep their names:
+  empty stubs called from hit handlers (500), weapon cue spawns (250) and the player-craft hit handler (0, 0).
+  Likely compiled-out music combat-intensity hooks; only their place and callers say so.
+- About 40 `u32` data tables defined in C hold MIPS instruction words between functions' rodata; they stay as
+  padding.
+- `D_main_bss_80137D08`, `craftCockpitLookLimits` and `synthTrackVolume` still have a second declaration of a
+  different type in another file (`audit.py decls`, low class).
 
 ## 6. Declarations that disagree with definitions
 
@@ -305,7 +322,7 @@ Suggested order:
 1. C3 above (`f32` against `s32`).
 2. A caller declares a **narrower or different result** than the definition returns, for example `u8` for `s32`
    (`validateActorTargetLOS`, `isPendingChildNpcActive`, `computeActorAnchorDeltaAfterLOS`) or `s16` for `u16`
-   (`rand`, `getObjectNpcTypeId`). Check that the values fit.
+   (`rand`, `getActorTargetSlot`). Check that the values fit.
 3. A caller declares a result where the definition is `void` (`buildRotationMatrixZ`, `npc_wingman.c:450`; its calls
    there ignore the result).
 4. Declared `void` but the definition returns a value, and extra or missing parameters.
@@ -419,7 +436,7 @@ These do not affect the SN compiler that builds the ROM.
   - **Header fixes** (2026-12-12): `zmemcpy` (and its eight local prototypes) takes `void *`;
     `releaseMeshInstanceId` and `createMeshGlows` take `struct MeshInstance *`; `requestVoiceLineFadeOut` takes
     `struct VoiceLineSequence *`; `startScreenFade`, `accumulateVectorInObjectFrame`,
-    `allocateCraftAnimationStateForSlot`, `setNpcHealth` (template), `extrapolateNpcPositionForCurrentMode` and the
+    `allocateCraftAnimationStateForSlot`, `setNpcHealth` (template), `spawnNpcHitImpactEffects` and the
     `spawnOrientedNpc`/`spawnOrientedEffectIfBudgetOkAlt` positions take `void *` with a typed local, because callers
     pass several layouts of the same thing. 177 casts at callers went. Pointer-type warnings 108 -> 89; 545 in all.
     Removing a cast in front of pointer arithmetic (`(u8 *)p + n`) changes the scaling: the cast stays there.
@@ -514,7 +531,7 @@ wrong**; see section 4.
 ## 9. Fixed since the first audit
 
 Do not reopen these: results used from `dealDamageToNpc` and `isNpcWithinActiveReferenceRange` while declared
-`void`; `syncMusyXIfActive` argument forwarding; the `float`/`int` prototype group found in the ported code, including
+`void`; `setEchoConfigIfSynthActive` argument forwarding; the `float`/`int` prototype group found in the ported code, including
 the swapped arguments of `tickActorGun`; indexing before `D_main_bss_80137DBC` (now `gPlayers`);
 `TrailAimQuery.hits` sized for 32; the `normalize_vector` return type; duplicated include guards in five headers; and the
 missing declarations named in that audit (others remain, see section 7).

@@ -151,3 +151,9 @@ Left as is:
 ## Data and bss
 
 Defined in C: gShuttleShotScaleA, gShuttleShotScaleB, gShuttleSecondaryShotScale, gShuttleLodDistances, pad D_mission_overlay_8010A87C. No aliases. check_func: OBJECT MATCH.
+
+## Naming wave 9
+
+`ShuttleSlotEvent` fields were wrong (`npcTypeId`, `x`, `y`, `z`, `flag`): it is message 0xA to the shot (kind,
+targetSlot, steerPeriod, lifetime, maxSpeed, turnRate, avoidTerrain, as GuidedSetMsg). `anim`/`scndAnim` in the
+template are `gunBurst`/`scndGunBurst` (initActorGun burst parameters).

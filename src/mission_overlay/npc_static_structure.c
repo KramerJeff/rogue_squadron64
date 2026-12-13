@@ -142,7 +142,7 @@ s32 npcStaticStructureUpdate(struct NpcContext *self, u16 action, void *arg) {
                 u8 *rec = npc->datRecord;
                 datItemSetObjectiveBooleanCount(*(s32 *)(rec + 0x7C), *(s32 *)(rec + 0x80), *(s32 *)(rec + 0x74), *(s32 *)(rec + 0x78), *(s32 *)(rec + 0x84), *(s32 *)(rec + 0x88));
             } else {
-                extrapolateNpcPositionForCurrentMode(msg);
+                spawnNpcHitImpactEffects(msg);
                 sndAddEmitter(0, (struct SndFVector *)npc->frame.v.pos, (struct SndFVector *)npc->frame.v.vel, 24.0f, 0.8f, 0, 0xC, 0x7F, 0x50);
                 if (*(u16 *)npc->datRecord == 0x33 && *(u16 *)(msg + 2) == (u16)getPlayerNpcSlot(0) && npc->speechPlayed == 0) {
                     npc->speechPlayed = 1;

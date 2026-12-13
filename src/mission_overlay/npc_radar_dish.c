@@ -59,7 +59,7 @@ struct RadarDishTmpl {
     s32 wantsFourthSlot; /* 0x90 */
     f32 turnSpeed;   /* 0x94 */
     s32 spinOnly;    /* 0x98: turn round and round instead of aiming */
-    s32 unk9C;
+    s32 targetMode;
 };
 
 struct RadarDish {
@@ -226,8 +226,8 @@ static inline void radarDishPoseDish(struct RadarDish *npc, u8 *mat, struct mesh
 /* The hit message (5). */
 struct RadarDishHit {
     u16 projectileSlot; /* 0x00 */
-    u16 unk02;
-    u16 unk04;
+    u16 shooter;
+    u16 hitKind;
     u16 damage;         /* 0x06 */
 };
 
@@ -301,7 +301,7 @@ s32 npcRadarDishUpdate(struct NpcContext *self, u16 msg, void *data) {
                 if (npc->tmpl->spinOnly != 0) {
                     npc->yaw = floatModulo(npc->yaw + npc->turnSpeed * (dt * 30.0f), 360.0f);
                 } else {
-                    updateActorTargetSelection(npc->obj, npc->tmpl->unk9C, 6, dt);
+                    updateActorTargetSelection(npc->obj, npc->tmpl->targetMode, 6, dt);
                     npcRadarDishComputeAimMotion(npc, dt);
                 }
             }
@@ -371,7 +371,7 @@ s32 npcRadarDishUpdate(struct NpcContext *self, u16 msg, void *data) {
             struct RadarDishHit *hit = data;
 
             if (getNpcCurrentHealth(npc->obj) > 0) {
-                extrapolateNpcPositionForCurrentMode(data);
+                spawnNpcHitImpactEffects(data);
                 sndAddEmitter(NULL, (void *)npc, (void *)npc->frame[3], 20.0f, 0.5f, 0, 0x2A, 0x7F, 0x50);
                 if (getObjectDetailLevel(npc->obj) == 1 && gCinematicActive == 0) {
                     func_mission_overlay_800EFD6C(500);
@@ -416,8 +416,8 @@ struct UnkMinimalNpcStats {
     u8 pad90[4];
     f32 turnSpeed;
     u8 pad98[8];
-    f32 unkA0;
-    f32 unkA4;
+    f32 targetConeDeg;
+    f32 targetRange;
 };
 
 struct UnkMinimalNpcCtx {
@@ -442,7 +442,7 @@ void initRadarDishObject(struct UnkMinimalNpcOwner *owner) {
     ctx->state = 1;
     ctx->turnSpeed = ctx->tmpl->turnSpeed;
     setNpcHealth(ctx->obj, ctx->tmpl->health, ctx->tmpl);
-    initActorTargeting(ctx->obj, ctx->tmpl->unkA0, ctx->tmpl->unkA4, 0.0f, 0.0f);
+    initActorTargeting(ctx->obj, ctx->tmpl->targetConeDeg, ctx->tmpl->targetRange, 0.0f, 0.0f);
     setObjectDetailLevel(ctx->obj, ctx->tmpl->detailLevel);
 }
 

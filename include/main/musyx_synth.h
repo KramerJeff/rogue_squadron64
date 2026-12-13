@@ -2,6 +2,7 @@
 #define MAIN_MUSYX_SYNTH_H
 
 #include "PR/ultratypes.h"
+#include "echo_config.h"
 
 void *salMalloc(u32);
 u16  sndRand(void);
@@ -17,7 +18,7 @@ void sndPauseVolume(u8, u16, u8);
 void synthSetMusicVolumeType(u8, u8);
 u8   sndIsIdle(void);
 void synthInit(s32);
-void syncMusyXIfActive(void*);
+void setEchoConfigIfSynthActive(struct EchoConfig *config);
 void runMusyXTaskLocked(void);
 s32  vidGetInternalId(s32);
 s32  sndFXStart(u16, u8, u8);
@@ -38,9 +39,9 @@ extern u16 sndSintab[1024];
 
 /* Definitions in main/musyx_synth.c. */
 struct UnkModVoice;
-struct UnkWidePairRecord;
+struct DataSampleInfo;
 struct UnkSynthVoice;
-struct UnkVoicePoolEntry;
+struct SynthVoice;
 struct UnkGlideVoice;
 struct UnkTickVoice;
 struct UnkSoundMacroVoice;
@@ -89,13 +90,13 @@ s32 dataRemoveMacro(u16 id);
 s32 maccmp(u8 *a, u8 *b);
 u8 * dataGetMacro(u16 id);
 s32 smpcmp(u8 *a, u8 *b);
-s32 dataGetSample(u16 id, struct UnkWidePairRecord *newsmp);
+s32 dataGetSample(u16 id, struct DataSampleInfo *newsmp);
 s32 curvecmp(u8 *a, u8 *b);
 s32 dataGetKeymap(u16 id);
 s32 layercmp(u8 *a, u8 *b);
 s32 fxcmp(u16 *a, u16 *b);
 void vidRemoveVoiceReferences(struct UnkSynthVoice *svoice);
-u32 vidMakeNew(struct UnkVoicePoolEntry *svoice);
+u32 vidMakeNew(struct SynthVoice *svoice);
 s32 voiceBlock(u8 prio);
 void voiceUnblock(s32 voice);
 u32 computeVoiceGlidePitch(struct UnkGlideVoice *svoice);

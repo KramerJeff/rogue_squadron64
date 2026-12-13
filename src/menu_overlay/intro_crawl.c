@@ -37,6 +37,7 @@
 #include "main/192E0.h"
 #include "main/text_files.h"
 #include "menu_overlay/intro_crawl.h"
+#include "echo_config.h"
 #include "menu_overlay/format_text_elements.h"
 
 u8 gIntroCrawlTextId[4] = { 0x3E, 0x3F, 0x40, 0x41 };
@@ -72,23 +73,6 @@ struct UnkModelViewerView {
     f32 nearPlane;
     f32 farPlane;
     Mat4x3 invMtx;
-};
-
-struct UnkModelViewerSndCfg {
-    u16 unk00;
-    u16 unk02;
-    u8 pad04[0xE];
-    u8 unk12;
-    u8 pad13[7];
-    u8 unk1A;
-    u8 unk1B;
-    u8 unk1C;
-    u8 pad1D;
-    u16 unk1E;
-    u16 unk20;
-    u16 unk22;
-    u16 unk24;
-    u8 pad26[0xA];
 };
 
 /* A position as the f32[3] the sound calls take, or as x, y, z. */
@@ -128,7 +112,8 @@ struct UnkModelViewerModel {
 }; // size 0x30
 
 Mat4x3 gIntroCrawlListenerMtx;
-struct UnkModelViewerSndCfg gIntroCrawlSongConfig;
+struct EchoConfig gIntroCrawlEchoConfig;
+u8 D_menu_overlay_800D0008[8];
 struct Struct3f gIntroCrawlListenerPrevPos;
 struct SndListener {
     u8 bytes[0x88];
@@ -682,17 +667,17 @@ void startIntroCrawlAudio(u8 crawlId) {
     loadSongFileById(gMainLoopWorkerId, 2);
     sndVolume(0x7F, 0x32, 0xFE);
     sndVolume(0x78, 0x32, 0xFD);
-    gIntroCrawlSongConfig.unk00 = 0xA0;
-    gIntroCrawlSongConfig.unk1A = 1;
-    gIntroCrawlSongConfig.unk12 = 0x78;
-    gIntroCrawlSongConfig.unk1B = 0x32;
-    gIntroCrawlSongConfig.unk1E = 0x51E;
-    gIntroCrawlSongConfig.unk20 = 0xF5C;
-    gIntroCrawlSongConfig.unk02 = 0xA0;
-    gIntroCrawlSongConfig.unk22 = 0x1999;
-    gIntroCrawlSongConfig.unk1C = 1;
-    gIntroCrawlSongConfig.unk24 = 0x800;
-    syncMusyXIfActive(&gIntroCrawlSongConfig);
+    gIntroCrawlEchoConfig.ringBufferMs = 0xA0;
+    gIntroCrawlEchoConfig.tapCount = 1;
+    gIntroCrawlEchoConfig.tapGain[0] = 0x78;
+    gIntroCrawlEchoConfig.feedback = 0x32;
+    gIntroCrawlEchoConfig.filterCoef[0] = 0x51E;
+    gIntroCrawlEchoConfig.filterCoef[1] = 0xF5C;
+    gIntroCrawlEchoConfig.tapDelayMs[0] = 0xA0;
+    gIntroCrawlEchoConfig.filterCoef[2] = 0x1999;
+    gIntroCrawlEchoConfig.filterEnabled = 1;
+    gIntroCrawlEchoConfig.filterCoef[3] = 0x800;
+    setEchoConfigIfSynthActive(&gIntroCrawlEchoConfig);
     gIntroCrawlSongHandle = sndSeqPlay(2, 2, findLoadedSongFile(2), 0);
     m = NULL;
     for (i = 0; i < gPostIntroCrawlNumCraft[crawlId]; i++) {

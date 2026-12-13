@@ -485,3 +485,8 @@ AtStVec3U (union of f32 v[3] and AtStVec3 s) for locals in npcAtStHandleDestruct
 ## Data and bss
 
 Defined in C: gAtStLodDistances, gAtStForwardAxis, gAtStShotScale, gAtStWalkStepTimes/Sounds, gAtStStartStepTimes/Sounds, gAtStStopStepTimes/Sounds, gAtStCameraDefs (u32[90], was extern u8[]), and the pad D_mission_overlay_8010A844 (u32[3]). No INCLUDE_RODATA removed, no aliases. check_func: OBJECT MATCH.
+
+## Naming wave 9
+
+AtStActor `unkA0`-`unkAA` are the saved setType1ActorParams arguments (waitTime, waitCountMin, waitCountIdx,
+waitBooleanIdx, waitBooleanValue). `AtStHeavyMechTmpl` fields follow heavyMechSubEffectNpcHandler.

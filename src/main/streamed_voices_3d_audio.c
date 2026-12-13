@@ -316,7 +316,7 @@ s32 sndUpdateEmitter(struct SndEmitter *em, struct SndFVector *pos, struct SndFV
 }
 
 
-struct UnkActiveBits {
+struct EmitterFlagBits {
     u8 pad0[8];
     u16 pad8 : 15;
     u16 active : 1;
@@ -328,7 +328,7 @@ u8 sndCheckEmitter(struct SndEmitter *em) {
     if (gMusyXActiveFlag == 0) {
         result = 0;
     } else {
-        result = ((struct UnkActiveBits *)em)->active;
+        result = ((struct EmitterFlagBits *)em)->active;
     }
     return result;
 }
@@ -726,7 +726,7 @@ void StartContinousEmitters(void) {
     }
 }
 
-extern f32 D_main_8003DEE0;
+extern f32 gS3dEmitterFadeLimit;
 
 void s3dHandle(void) {
     struct SndEmitter *em;
@@ -807,7 +807,7 @@ void s3dHandle(void) {
             }
             if (em->flags & 0x100000) {
                 em->fade += 0.3f;
-                if (D_main_8003DEE0 <= em->fade) {
+                if (gS3dEmitterFadeLimit <= em->fade) {
                     em->flags &= ~0x100000;
                 }
             }
@@ -828,6 +828,6 @@ void s3dInit(void) {
 void s3dExit(void) {
 }
 
-INCLUDE_RODATA("asm/nonmatchings/main/streamed_voices_3d_audio", D_main_8003DEE0);
+INCLUDE_RODATA("asm/nonmatchings/main/streamed_voices_3d_audio", gS3dEmitterFadeLimit);
 
 INCLUDE_ASM("asm/nonmatchings/main/streamed_voices_3d_audio", fake_func_80099C4C);

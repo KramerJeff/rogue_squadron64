@@ -9,7 +9,7 @@
 #include "mission_overlay/level_objective_handling/lv_a.h"
 
 s32 lva_initializeObjectTracking(void) {
-    setHomingCueTurnRate(7.5f);
+    setHomingShotMaxSpeed(7.5f);
     addBooleanCountHandleWrapper(lva_completeGoalCount32, 0, 0, 0x32, 9);
     addBooleanCountHandleWrapper(lva_completeGoalCount31, 0, 0, 0x31, 7);
     addBooleanCountHandleWrapper(lva_completeGoalCount35, 0, 0, 0x35, 0xA);

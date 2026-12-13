@@ -443,3 +443,9 @@ All data and bss defined; planet name strings are literals in hangarLevelPlanetN
 - D_800CC3E5_133585 (pad after hangarCameraState)
 - D_menu_overlay_800CC525 = hangarBayShadowTextureIndex[5]
 - D_800CC6E9_133889 = hangarActiveSecondaryWeaponString.pad[0]
+
+## Naming wave 9 (2026-12-13)
+
+Tag `HangarCamState` is `HangarLight` (the 0x58-byte light layout of `BridgeLight`). The eight voice-clip lists behind
+`gCraftVoiceLineLists` are `hangar<Craft>VoiceClips`, in bay order. `ShadowHob`, `ShadowFace`, `HangarModel`,
+`HangarBayDescriptor` and the material structs have named fields; no `unkXX` is left in the file.

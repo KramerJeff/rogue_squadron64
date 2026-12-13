@@ -69,7 +69,7 @@ All five remaining functions match; the file is `OBJECT MATCH` with 22/22 functi
 
 Local prototypes fixed in the file: `sampleTerrainHeightAtWorldXz` now `(f32, f32, void *, f32 *)` as defined in
 `main/terrain_sampling.c` (was `s32` last argument), and local `vec3Cross` / `orthonormalizeFrame` prototypes added (their
-headers `main/192E0.h`, `main/matrix_frame_math.h` are not included). `gHomingCueTurnRate`, `gWingmanShotScales`,
+headers `main/192E0.h`, `main/matrix_frame_math.h` are not included). `gHomingShotMaxSpeed`, `gWingmanShotScales`,
 `gTieVariantShotScale` declared `extern` locally.
 
 Nothing needed outside the file.

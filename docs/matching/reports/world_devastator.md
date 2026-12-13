@@ -29,7 +29,7 @@ npcWorldDevastatorUpdate (1129), worldDevastatorTurretNpcHandler (1218) - over 6
 - `struct D_main_800A0D9C_type` rewritten with named members (Vec3f unk0C, Vec3f unk18, f32 unk24..unk38) instead of
   `f32 block_o_floats[12]` (same data). Needed: `D[idx].unk18` gives `%lo(D+0x18)` folded addressing that the
   array-of-floats form does not.
-- `Vec3s_7CEA0` (struct {f32 x,y,z}) typedef at top for 12-byte struct copies.
+- `WdVec3` (struct {f32 x,y,z}) typedef at top for 12-byte struct copies.
 - Local structs per function (`*_7CEA0` suffix) and local prototypes; `setNpcHealth` local prototype changed to
   `s32 setNpcHealth(struct UnkSpawnNpcObject *, u8 *, void *)` (returns value, third arg is the template pointer).
 - `extern char gTurretMuzzleAttachPoint[]` ("a_b") used from C; its INCLUDE_RODATA stays (still referenced by asm/draft
@@ -53,14 +53,14 @@ npcWorldDevastatorUpdate (1129), worldDevastatorTurretNpcHandler (1218) - over 6
 Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 16 functions in C.
 
 ### File-level changes
-- `struct HmtTex_7CEA0`: the two padding blocks are now `f32 unk0C[3]` / `f32 unk24[3]` (same layout;
+- `struct WdVecFrame`: the two padding blocks are now `f32 unk0C[3]` / `f32 unk24[3]` (same layout;
   spawnWorldDevastatorVortices still matches).
-- `struct NpcCtx19_7CEA0` (local `getNpcContextByIndex` return type) gained `void *unk0C` at 0xC.
+- `struct WdNpcContextView` (local `getNpcContextByIndex` return type) gained `void *unk0C` at 0xC.
 - Forward declarations of `npcVortexUpdate` / `npcShieldGeneratorUpdate` are now full prototypes
-  `s32 f(struct VortexSelf_7CEA0 *, u16, void *)` (a u16 parameter conflicts with a K&R `()` declaration);
+  `s32 f(struct WdNpcSelf *, u16, void *)` (a u16 parameter conflicts with a K&R `()` declaration);
   `initShieldGeneratorActor` forward declaration is `void` to agree with its definition.
 - New local types for the NPC handlers: `Vortex{Node,MeshDef,Mesh,State,Self,Event,Kill,FieldCtx}_7CEA0`,
-  `ShieldState_7CEA0`, `ShieldDamageMsg_7CEA0`, `VacuumSeg_7CEA0`, `VacuumCtx_7CEA0`, local prototypes for their
+  `WdShieldCtx`, `WdShieldHitMsg`, `WdForceField`, `WdVacuumCtx`, local prototypes for their
   callees (dealDamageToNpc declared returning s32: its result is tested), `extern u16 gNpcCategoryHeads[]`
   (gActiveSlots, indexed [14] and [6]).
 
@@ -86,7 +86,7 @@ stored right after unk9C, event stores in the order unk18, unk00, unk02, and `if
 
 ### spawnWorldDevastatorVacuumDebris (493 in queue, 451 compiled) - new draft, score 137
 Complete: timer at +0x2B8, `"vacu"` + `(s16)rand() % 7 + '0'` (3 and 6 map to 0), four 0x24-byte segments at
-+0x228, two BurstTemplate_7CEA0 bursts with `(u32)` float conversions (unk74 converts tmpl.unk40 read back),
++0x228, two WdEmitterTemplate bursts with `(u32)` float conversions (unk74 converts tmpl.unk40 read back),
 addEmitterForceField twice per burst. Left: sched1 sinks the second rand() chain (andi..abs) below the template
 constant loads in both bursts, where the target keeps it right after the call; this also swaps 64.0/42.67 between
 f22/f20 and reorders literals. Tried: `t` temp (144), splitting `*0.3f` (same), handler store moved last (158),
@@ -135,9 +135,9 @@ Compiler unchanged (gcc 2.8.1 -O2). Final: OBJECT MATCH, 18 functions in C.
   worldMat) and a union `tmp` (random position / saved frame / dispatch message) at the same stack slots.
 - Two message-pointer copies must stay (`spawn` in case 1, `hit` in case 5): using arg2 directly changes register
   allocation (score 47 / 2).
-- The three joint updates in case 4 use two macros (AV_JOINT_HEAD_7CEA0 / AV_JOINT_TAIL_7CEA0). The spin-up block
+- The three joint updates in case 4 use two macros (WD_TURRET_JOINT_HEAD / WD_TURRET_JOINT_TAIL). The spin-up block
   is written out in both state cases, as in their version.
-- Local types added: AvFrame_7CEA0, AvObj_7CEA0, AvMsg_7CEA0, inline avRotateSaved, local prototypes. The forward
+- Local types added: WdTurretFrame, WdTurretCtx, WdTurretDeathMsg, inline avRotateSaved, local prototypes. The forward
   declaration is now `s32 worldDevastatorTurretNpcHandler(u8 *, u16, u8 *);`.
 - Drafts in this file were not changed; tier B functions were not attempted.
 
@@ -245,23 +245,23 @@ Score history: first compiling draft 304 (1170 insns: callees without prototypes
 (prototypes) -> 58 (stack layout) -> 29 (loop variables, store order) -> 2 (inline helpers) -> MATCH.
 
 ### Structs (local to the file)
-- `WdCtx_7CEA0` (0x2F4, rs_malloc in message 1): `union WdFrame_7CEA0 frame` (Mat4x3 / 4 row vectors), mesh 0x30,
-  `WdTemplate_7CEA0 *tmpl` 0x34, obj 0x38, radius 0x3C, scale 0x40, 0x44, slot ids 0x4C-0x52, sway phase/speed
+- `WdCtx` (0x2F4, rs_malloc in message 1): `union WdFrame frame` (Mat4x3 / 4 row vectors), mesh 0x30,
+  `WdTemplate *tmpl` 0x34, obj 0x38, radius 0x3C, scale 0x40, 0x44, slot ids 0x4C-0x52, sway phase/speed
   0x54/0x58, 0xD9 (set by tiltWorldDevastatorForDeadParts: all parts down), vacuum dot/range/pull 0xDC-0xE4, part
   health `s32[4]` 0xE8, shield-up flag 0xF8, dead-part bits 0xF9 / count 0xFA, slot arrays `u16[4]` at 0xFC (vortex),
   0x104 (dead vortex), 0x10C (shield parts), 0x114, 0x11C (heavy-mech effect per part), out-of-range counter 0x124,
   two 0x44 audio nodes 0x128/0x16C with flags 0x1B0/0x1B1, state `s16` 0x1B2 (0 start, 1 active, 2 walking, 3
   falling, 4 explode), emitter count `s16` 0x1B4 + `u16[0x20]` 0x1B6, shield generator slot 0x1F6, saved frame
-  0x1F8, `VacuumSeg_7CEA0 seg[4]` 0x228, vacuum timer 0x2B8, `struct GlowNode` 0x2BC. The other functions of the
+  0x1F8, `WdForceField seg[4]` 0x228, vacuum timer 0x2B8, `struct GlowNode` 0x2BC. The other functions of the
   file still view this object through their own partial structs; calls pass `(void *)ctx`.
-- `WdTemplate_7CEA0` (dat item): pos/rot/scale 0x10/0x1C/0x28, `u16 unk34[]`, objective 0x70 (death), 0x88
+- `WdTemplate` (dat item): pos/rot/scale 0x10/0x1C/0x28, `u16 unk34[]`, objective 0x70 (death), 0x88
   out-of-range flag, name offset 0x8C, actor floats 0x90-0xA0, sway amplitude 0xA4, detail 0xB4, 0xB8, objective2
   0xC0 (shield generator destroyed).
-- Messages: `WdTickMsg_7CEA0` (3), `WdDrawMsg_7CEA0` (4), `WdHitMsg_7CEA0` + `WdHitSrc_7CEA0` (5; the part name at
-  src+0x24, "f_?<n>"), `WdSetMsg_7CEA0` (9; union of the float for kind 1 and sender/sub-kind for kind 15),
-  `WdPartDoneMsg_7CEA0` (15), `WdEvent_7CEA0` (sent with message 9), `WdHeavyTmpl_7CEA0` (same layout as
-  AtStHeavyMechTmpl in npc_at_st), `WdObj_7CEA0` (only the byte at 0x112).
-- `UnkObjectiveArgs` and `GlowNode` copied from npc_actor_helpers / debris_npcs as the siblings do. `VacuumSeg_7CEA0` moved above
+- Messages: `WdTickMsg` (3), `WdDrawMsg` (4), `WdHitMsg` + `WdHitSrc` (5; the part name at
+  src+0x24, "f_?<n>"), `WdSetMsg` (9; union of the float for kind 1 and sender/sub-kind for kind 15),
+  `WdPartDoneMsg` (15), `WdEvent` (sent with message 9), `WdHeavyTmpl` (same layout as
+  AtStHeavyMechTmpl in npc_at_st), `WdActorMoveView` (only the byte at 0x112).
+- `UnkObjectiveArgs` and `GlowNode` copied from npc_actor_helpers / debris_npcs as the siblings do. `WdForceField` moved above
   them (unchanged).
 - Added includes `mission_overlay/scripted_actor_effects.h`, `mission_overlay/dat_event_triggers.h`, `main/craft_npc_spawning.h`; local prototypes for
   setFrameFromEulerAngles (matrix_frame_math.h clashes with this file's local mat34 prototypes), setPlayerCraftPushVelocity,
@@ -383,13 +383,13 @@ cross-jumping (jump2, after reload) deletes.
 Every site that passed a whole object, or the first float of an x/y/z triple, as a vector or frame now passes a real
 member. No offsets moved; no function changed code (`OBJECT MATCH` after each step).
 
-- `AvObj_7CEA0` (turret): the four `Vec3s_7CEA0` rows are now `union { struct AvFrame_7CEA0 r; Mat4x3 m; } frame`,
-  with `AvFrame_7CEA0` built from the new file-local row type `AvRow_7CEA0 { f32 v[3]; }` (a struct, so rows and
+- `WdTurretCtx` (turret): the four `WdVec3` rows are now `union { struct WdTurretFrame r; Mat4x3 m; } frame`,
+  with `WdTurretFrame` built from the new file-local row type `WdRow { f32 v[3]; }` (a struct, so rows and
   frames still copy whole). `worldDevastatorTurretNpcHandler` passes `frame.m`, `frame.m[0]` (submit),
   `frame.r.pos.v` / `frame.r.vel.v`; its signature is unchanged.
-- Frame members (`Mat4x3 frame` at 0x00) replace the leading pads/rows of `NpcTexEffectCtx`, `SlotChainCtx_7CEA0`,
-  `AimCtx_7CEA0`, `NamedEmitterCtx_7CEA0`, `QuatPhaseCtx_7CEA0`, `WalkerCtx_7CEA0` (also `savedFrame`) and
-  `OrientedEffectFrame`; `VortexFieldCtx_7CEA0` (getNpcFrame view) is a frame union. `WdCtx_7CEA0` already had one.
+- Frame members (`Mat4x3 frame` at 0x00) replace the leading pads/rows of `WdTurretShotCtx`, `WdGuidedShotCtx`,
+  `WdTurretAimCtx`, `WdVortexSpawnCtx`, `WdTiltCtx`, `WdFallCtx` (also `savedFrame`) and
+  `WdSettleCtx`; `WdParentFrame` (getNpcFrame view) is a frame union. `WdCtx` already had one.
 - `wdSwayAndVacuum`: `w` is `f32 w[3]` (was `&w.x`, the GCC 12-bytes-in-4 report).
 - The u8[0x30] attach-point buffers and spawn-message frames are `Mat4x3`; `checkGunLineOfFireAhead` and
   `getObjectMeshTransformOrLocal` still take `u8 *` in their header, so those get `(u8 *)buf`.

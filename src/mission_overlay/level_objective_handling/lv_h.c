@@ -11,7 +11,7 @@
 #include "mission_overlay/level_objective_handling/lv_h.h"
 
 s32 lvh_initializeObjectTracking(void) {
-    setHomingCueTurnRate(7.5f);
+    setHomingShotMaxSpeed(7.5f);
     addBooleanCountHandleWrapper(lvh_playFalconArrivalCutscene, 7, 1, 0, 0);
     addBooleanCountHandleWrapper(lvh_playDeathStarApproachDialogue, 0xF, 1, 0, 0);
     addBooleanCountHandleWrapper(lvh_playWingmanHitDialogue, 0x10, 1, 0, 0);

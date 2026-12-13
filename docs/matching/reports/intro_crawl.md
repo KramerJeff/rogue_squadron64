@@ -19,7 +19,7 @@ Notes:
   `v2` is passed twice to `sndAddListener`.
 - Local types added: `UnkModelViewerView`, `UnkModelViewerSndCfg`; `UnkModelViewerCraft` (stride 0x90) now has the
   audio node at 0x8, volume byte at 0x4C and positions at 0x50 / 0x68.
-- Header declarations that are wrong: `main/musyx_synth.h` has `void syncMusyXIfActive(void)`, but the caller here passes
+- Header declarations that are wrong: `main/musyx_synth.h` has `void setEchoConfigIfSynthActive(void)`, but the caller here passes
   a config pointer; `main/dat_file_loading.h` has `loadDatFile(s32)` where callers pass a string. Neither is included here.
 
 ## Legitimacy fixes
@@ -245,3 +245,8 @@ All data and bss defined. Fillers: D_menu_overlay_800D0118, D_menu_overlay_800D0
 ## Aliases
 
 - gIntroCrawlListenerInvMtx = gIntroCrawlCameraSetup.invMtx
+
+## Naming wave 9 (2026-12-13)
+
+Tag `UnkModelViewerSndCfg` is `IntroCrawlEchoConfig` and `gIntroCrawlSongConfig` is `gIntroCrawlEchoConfig`: the same
+echo (delay line) config as `MenuEchoConfig` in `menu_screens.c`, read by `configureEchoDelayLine` in `main/8F970`.

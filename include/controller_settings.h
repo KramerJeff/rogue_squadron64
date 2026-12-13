@@ -57,6 +57,5 @@ union ControllerSettings {
     u16 asArray[CONTROLLER_INPUT_NUM];
 }; // size = 0x24
 
-extern union ControllerSettings  D_8010BE18[];
 
 #endif

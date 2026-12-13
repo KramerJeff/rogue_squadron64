@@ -1076,7 +1076,7 @@ s32 getLevelMeshFlagsSecondary(void);
 u8 isTowCableDetached(void);
 s32 requestViFlagsSet(s32);
 s32 requestViFlagsClear(s32);
-extern s32 D_8010CA1C;
+extern u32 gMissionFlags;
 extern u8 gDebugFreeCameraActive;
 extern u8 gCinematicActive;
 extern s32 gSceneViSetFlags;
@@ -1151,7 +1151,7 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
             setFogEnabled(1);
             checkView = 0;
             if (gCinematicActive != 1) {
-                if (++terrain->frameCount >= 5 && !(gGameSettings.unlockAndSettingsFlags[1] & 1) && !(D_8010CA1C & 1)) {
+                if (++terrain->frameCount >= 5 && !(gGameSettings.unlockAndSettingsFlags[1] & 1) && !(gMissionFlags & 1)) {
                     checkView = gDebugFreeCameraActive == 0;
                 }
             }

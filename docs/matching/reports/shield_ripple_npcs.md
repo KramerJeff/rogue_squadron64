@@ -142,3 +142,7 @@ Defined `shieldHitRippleThreshold` (60000.0f), `shieldHitColorRed`, `shieldHitCo
 ## Data and bss
 
 Defined (80139990 0xFE0-0xFF0): `void *gShieldPalette`. check_func: OBJECT MATCH.
+
+## Naming wave 9 (2026-12-13)
+
+`HeavyEmitterSpawn_7CEA0` (world_devastator.c) is now `WdShieldPartSpawn`.

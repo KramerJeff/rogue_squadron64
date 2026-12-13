@@ -24,7 +24,7 @@ u8 gCueAudioFreeCount;
 u8 gCueAudioFreeStack[4];
 u16 gTieBombSprite;
 u8 gCueCollisionPhase;
-f32 gHomingCueTurnRate;
+f32 gHomingShotMaxSpeed;
 s32 gLightsPalette;
 
 #include "common_types.h"
@@ -741,7 +741,7 @@ struct SprayState {
     struct Vec3s trail[2];   /* 0x9C */
     struct Vec3s vel;        /* 0xB4 */
     f32 unkC0[3];            /* 0xC0 */
-    f32 unkCC;               /* 0xCC */
+    f32 age;     /* 0xCC */
     f32 radius;              /* 0xD0 */
     u16 owner;               /* 0xD4 */
     u16 strength;            /* 0xD6 */
@@ -849,7 +849,7 @@ s32 sprayEffectEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgDa
         s->unkC0[2] = s->unkC0[0];
         s->strength = msg->strength;
         s->owner = msg->owner;
-        s->unkCC = 0.0f;
+        s->age = 0.0f;
         s->kind = msg->kind;
         s->radius = 2.5f;
         s->done = 0;
@@ -896,7 +896,7 @@ s32 sprayEffectEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgDa
         probe.unk10 = 0;
         probe.unk14 = 1.0f;
         excl = -1;
-        if (s->unkCC < 1.0f) {
+        if (s->age < 1.0f) {
             excl = s->owner;
         }
         found = findNpcInScaledBoxRegionInl((f32 *)&probe, *(f32 *)msgData, excl, gNpcCategoryHeads[0xE], (f32 *)&hit);
@@ -1154,7 +1154,7 @@ void loadWeaponsHobObjects(void) {
     initGuidedSoundFreeList();
     gWeaponInfo = load_asset("weapon_info");
     gCueCollisionPhase = 0;
-    gHomingCueTurnRate = 0.5f;
+    gHomingShotMaxSpeed = 0.5f;
 }
 
 u16 findNpcHitAlongVelocity(f32 *frame, f32 scale, u16 exclude, u16 chain, f32 *hit) {

@@ -47,11 +47,11 @@ target's register for a value only made sense if that pseudo was not local.
 
 - updateSongTempoTickRate (84): MATCH. In the shared inline `computeSongTickRate`, the product of the
   first two factors goes into a temporary `t`, and `t` is reused for `rate >> 8` before it is stored into
-  `unk110[2]`. Splitting the mult into a/b/p locals or reusing arg0 did not help. The reuse is what puts
+  `tickFrac`. Splitting the mult into a/b/p locals or reusing arg0 did not help. The reuse is what puts
   `rate` in v0 and the low part in v1.
 - seqHandle (224): MATCH. It needed three things: the same inline fix; the lane loop written as
   `gCurrentSong->unk568[j]` directly, with no `song` local (that local had put the hoisted global
-  load in a3 instead of a1); and `u >>= 16; unkE74 += u + unk110[3];` in place of `(u >> 16) + ...`. A
+  load in a3 instead of a1); and `u >>= 16; unkE74 += u + tickStep;` in place of `(u >> 16) + ...`. A
   15-minute permuter run made earlier in the pass (base score 9) found nothing.
 - stepSongPitchBendLanes (107): MATCH. The two exits are an if/else, not `continue`/`goto`:
   `if (end marker) { unk0C = NULL; done = 1; } else { ...; if (now >= end) { advance } else { done = 1; } }`.
@@ -102,13 +102,13 @@ asm functions are seqStartPlay (new draft), handlePatternNotes (draft) and fake_
 
 ### seqStartPlay (386): NEW DRAFT, score 24
 Complete, and everything above the new-handle loop matches. What it took:
-- Local types `struct SongStartOpts` (5th argument: flags at 0x00; 0x04/0x08 -> unk110[0..1]; 0x0C -> EC2;
+- Local types `struct SongStartOpts` (5th argument: flags at 0x00; 0x04/0x08 -> trackMute[0..1]; 0x0C -> EC2;
   0x0E/0x10 synthVolume args; 0x12 count and 0x14 `struct SongFaderPair *`; 0x18 count and 0x1C `u8 *`)
   and `struct SongFaderPair { u8 ch, val; }`. The 3rd argument is a 16 x 8-byte channel table read as `u8 *`
   (`chan[i * 8 + 4..8]`; the index form gives the pointer increment at the bottom of the loop, `chan += 8` does not).
 - `static inline void initSongBank(u8 *map, u8 *ent)` (u8 counters) called with `bank[k].map, bank[k].tbl`.
   Passing the bank pointer instead puts the map pointer at +4 and loads `tbl` late.
-- `song->unk110[5] = tempo = file->unk10; synthSetBpm(tempo, slot);` (one load, stored in the delay slot).
+- `song->bpm = tempo = file->unk10; synthSetBpm(tempo, slot);` (one load, stored in the delay slot).
 - `ev0 = file->unk0C + file` before the E70/E74/EC5 zero stores, then `E68 = ev0; E6C = ev0;` as two statements.
   The track pointers use the same pattern (a block-local `t`, unk00 then unk04).
 - `handle = -1;` before the `progs[i] = -1` count-down loop, using `handle` as the value (it puts `li v1,-1` first).

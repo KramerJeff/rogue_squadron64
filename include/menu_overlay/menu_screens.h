@@ -5,7 +5,7 @@
 
 struct PilotBiography {
     u16   nameTextId;   /* 0x00 */
-    u16   unk02;    /* 0x02 */
+    u16   pad02;    /* 0x02 */
     char *imageName;    /* 0x04 */
     u16   imageWidth;   /* 0x08 */
     u16   imageHeight;  /* 0x0A */
@@ -24,7 +24,7 @@ void  placeSaveSlotCarousel(f32);
 void  showAccountMedalCounts(u8*);
 void  loadRogueLogoModels(u8, u8);
 void  createEmblemShadowSprites(u8);
-void  tickMenuOptionEntry(u8);
+void  updateNoControllerNotice(u8);
 char *getPlayerRankString(s32);
 void  shutdownMenuMessagingAndSpeech(u8);
 void  preloadMenuMusicSetA(void);

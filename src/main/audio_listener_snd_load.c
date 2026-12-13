@@ -169,14 +169,14 @@ void loadSndFiles(void) {
 
 struct ListenerCameraView {
     u8 pad00[0x2C];
-    f32 unk2C;
-    f32 unk30;
+    f32 downX;
+    f32 headingX;
     u8 pad34[4];
-    f32 unk38;
-    f32 unk3C;
+    f32 downY;
+    f32 headingY;
     u8 pad40[4];
-    f32 unk44;
-    f32 unk48;
+    f32 downZ;
+    f32 headingZ;
     f32 posX;
     f32 posY;
     f32 posZ;
@@ -189,12 +189,12 @@ void initAudioListenerFromCamera(void) {
     gAudioListenerPos[0] = camera->posX;
     gAudioListenerPos[1] = camera->posY;
     gAudioListenerPos[2] = camera->posZ;
-    gAudioListenerHeading[0] = camera->unk30;
-    gAudioListenerHeading[1] = camera->unk3C;
-    gAudioListenerHeading[2] = camera->unk48;
-    gAudioListenerUp[0] = -camera->unk2C;
-    gAudioListenerUp[1] = -camera->unk38;
-    gAudioListenerUp[2] = -camera->unk44;
+    gAudioListenerHeading[0] = camera->headingX;
+    gAudioListenerHeading[1] = camera->headingY;
+    gAudioListenerHeading[2] = camera->headingZ;
+    gAudioListenerUp[0] = -camera->downX;
+    gAudioListenerUp[1] = -camera->downY;
+    gAudioListenerUp[2] = -camera->downZ;
     sndAddListener((struct SndListener *)gAudioListener, gAudioListenerPos, gAudioListenerHeading, gAudioListenerHeading, gAudioListenerUp, 2.0f, 2.0f, 50.0f, 0, 0x7F);
 }
 
@@ -267,12 +267,12 @@ void updateAudioListenerVelocity(f32 frameTime) {
         gAudioListenerVelocity[2] *= scale;
     }
     *(struct ListenerVec3Copy *)gAudioListenerPrevPos = *(struct ListenerVec3Copy *)gAudioListenerPos;
-    gAudioListenerHeading[0] = camera->unk30;
-    gAudioListenerHeading[1] = camera->unk3C;
-    gAudioListenerHeading[2] = camera->unk48;
-    gAudioListenerUp[0] = -camera->unk2C;
-    gAudioListenerUp[1] = -camera->unk38;
-    gAudioListenerUp[2] = -camera->unk44;
+    gAudioListenerHeading[0] = camera->headingX;
+    gAudioListenerHeading[1] = camera->headingY;
+    gAudioListenerHeading[2] = camera->headingZ;
+    gAudioListenerUp[0] = -camera->downX;
+    gAudioListenerUp[1] = -camera->downY;
+    gAudioListenerUp[2] = -camera->downZ;
     sndUpdateListener((struct SndListener *)gAudioListener, gAudioListenerPos, gAudioListenerVelocity, gAudioListenerHeading, gAudioListenerUp, 0x7F);
 }
 

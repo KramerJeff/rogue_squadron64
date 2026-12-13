@@ -84,11 +84,11 @@ struct GtTemplate {
     s32 despawnOutOfRange;        /* 0x88: destroy when out of range */
     s32 nameOffset;               /* 0x8C */
     f32 runSpeed;                 /* 0x90: run anim rate, also the actor speed */
-    f32 unk94;                    /* 0x94 */
-    f32 unk98;                    /* 0x98 */
-    f32 unk9C;                    /* 0x9C */
+    f32 offsetDist;                /* 0x94 */
+    f32 offsetAngle;                /* 0x98 */
+    f32 startTime;                /* 0x9C */
     s32 detailLevel;              /* 0xA0 */
-    s32 unkA4;                    /* 0xA4 */
+    s32 wantsFourthSlot;                /* 0xA4 */
     s32 targetMode;               /* 0xA8: mode for updateActorTargetSelection */
 };
 
@@ -154,8 +154,8 @@ struct GtDrawMsg {
 /* Message 5 (hit). */
 struct GtHitMsg {
     u16 projectileSlot;           /* 0x00 */
-    u16 unk02;
-    u16 unk04;
+    u16 shooter;
+    u16 hitKind;
     u16 damage;                   /* 0x06 */
 };
 
@@ -165,10 +165,10 @@ struct GtSetMsg {
         s32 asInt;
         f32 asFloat;
     } value;                      /* 0x00 */
-    s32 unk04;                    /* 0x04 */
-    u8 unk08;                     /* 0x08 */
-    u8 unk09;                     /* 0x09 */
-    u8 unk0A;                     /* 0x0A */
+    s32 waitCountMin;                  /* 0x04 */
+    u8 waitCountIdx;                   /* 0x08 */
+    u8 waitBooleanIdx;                   /* 0x09 */
+    u8 waitBooleanValue;                   /* 0x0A */
     u8 unk0B[0xD];
     u8 kind;                      /* 0x18 */
 };
@@ -414,7 +414,7 @@ s32 npcGroundTroopUpdate(struct NpcContext *self, u16 msg, void *arg) {
         ctx->slot50 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
         ctx->slot52 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0x17 : 0x16], self);
         ctx->slot54 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
-        if (tmpl->unkA4 != 0) {
+        if (tmpl->wantsFourthSlot != 0) {
             ctx->slot56 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
         } else {
             ctx->slot56 = 0xFFFF;
@@ -433,7 +433,7 @@ s32 npcGroundTroopUpdate(struct NpcContext *self, u16 msg, void *arg) {
 
             switch (item->kind) {
             case 3:
-                initActorAsType1(ctx->obj, (void *)item, ctx->runSpeed, ctx->tmpl->unk9C, ctx->tmpl->unk94, ctx->tmpl->unk98, 0.0f);
+                initActorAsType1(ctx->obj, (void *)item, ctx->runSpeed, ctx->tmpl->startTime, ctx->tmpl->offsetDist, ctx->tmpl->offsetAngle, 0.0f);
                 updateActorFlags(ctx->obj, 4, 0);
                 break;
             case 7:
@@ -613,7 +613,7 @@ s32 npcGroundTroopUpdate(struct NpcContext *self, u16 msg, void *arg) {
 
             switch (set->kind) {
             case 1:
-                setType1ActorParams(ctx->obj, set->value.asFloat, set->unk09, set->unk0A, set->unk08, set->unk04);
+                setType1ActorParams(ctx->obj, set->value.asFloat, set->waitBooleanIdx, set->waitBooleanValue, set->waitCountIdx, set->waitCountMin);
                 return 1;
             case 8:
                 if (getNpcCurrentHealth(ctx->obj) > 0) {
@@ -623,7 +623,7 @@ s32 npcGroundTroopUpdate(struct NpcContext *self, u16 msg, void *arg) {
                     ctx->slot54 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 7 : 9], self);
                     if (ctx->slot56 != 0xFFFF) {
                         unregisterAndFreeNpcSlot(ctx->slot56, self);
-                        if (ctx->tmpl->unkA4 != 0) {
+                        if (ctx->tmpl->wantsFourthSlot != 0) {
                             ctx->slot56 = linkNpcIntoChain(gNpcCategoryHeads[set->value.asInt == 1 ? 0xD : 0xC], self);
                         }
                     }
