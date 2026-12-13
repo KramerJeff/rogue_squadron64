@@ -63,6 +63,15 @@ class DataQueueTest(unittest.TestCase):
         self.write("tools/data_owners.txt", "")
         self.write("undefined_syms_auto.txt", "")
         self.write("undefined_funcs_auto.txt", "")
+        self.make_obj("build/src/main/base.o", ".text\n.globl gBaseFn\ngBaseFn:\nnop\n")
+
+    def make_obj(self, rel, asm):
+        obj = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(obj), exist_ok=True)
+        self.write("base.s", asm)
+        subprocess.run(
+            ["mips-linux-gnu-as", "-EB", "-mabi=32", "-G0", "-o", obj, os.path.join(self.root, "base.s")], check=True
+        )
 
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)
@@ -128,6 +137,22 @@ class DataQueueTest(unittest.TestCase):
         self.assertIn("?", line)
         self.assertIn("src/main/user_a.c", line)
         self.assertIn("src/main/user_b.c", line)
+
+    def test_check_fails_without_built_objects(self):
+        shutil.rmtree(os.path.join(self.root, "build", "src"))
+        code, out = self.run_dq("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("no built objects", out)
+
+    def test_check_fails_without_nm(self):
+        saved = os.environ["PATH"]
+        os.environ["PATH"] = os.path.join(self.root, "empty")
+        try:
+            code, out = self.run_dq("--check")
+        finally:
+            os.environ["PATH"] = saved
+        self.assertEqual(code, 1)
+        self.assertIn("mips-linux-gnu-nm", out)
 
     def test_check_passes_clean_tree(self):
         code, out = self.run_dq("--check")

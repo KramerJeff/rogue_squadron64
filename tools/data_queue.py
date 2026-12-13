@@ -8,6 +8,7 @@
 import importlib.util
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -189,10 +190,15 @@ def do_list(root):
     return 0, "\n".join(lines) + "\n"
 
 
-def c_defined_data_symbols(root):
+def built_c_objects(root):
     objs = []
     for base, _dirs, files in os.walk(os.path.join(root, "build", "src")):
         objs += [os.path.join(base, f) for f in files if f.endswith(".o")]
+    return objs
+
+
+def c_defined_data_symbols(root):
+    objs = built_c_objects(root)
     found = {}
     for i in range(0, len(objs), 200):
         chunk = objs[i : i + 200]
@@ -227,6 +233,10 @@ def stale_asm_sources(root):
 
 
 def do_check(root):
+    if shutil.which("mips-linux-gnu-nm") is None:
+        return 1, "mips-linux-gnu-nm not found: cannot check for stale assignments\n"
+    if not built_c_objects(root):
+        return 1, "no built objects under build/src: run make first\n"
     problems = []
     objs = remaining_objects(root)
     by_obj = owners_by_object(root)
