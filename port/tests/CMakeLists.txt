@@ -47,3 +47,7 @@ rs64_add_test(test_asset_hmp test_asset_hmp.c ${RS64_ROOT}/port/src/assets/hmp.c
 rs64_add_test(test_asset_dat test_asset_dat.c ${RS64_ROOT}/port/src/assets/dat.c)
 rs64_add_test(test_asset_cuts test_asset_cuts.c ${RS64_ROOT}/port/src/assets/cuts.c)
 rs64_add_test(test_asset_anim test_asset_anim.c ${RS64_ROOT}/port/src/assets/anim.c)
+rs64_add_test(test_png test_png.c ${RS64_ROOT}/port/src/png.c)
+rs64_add_test(test_gles_draw test_gles_draw.c LIBS rs64_gles)
+target_compile_definitions(test_gles_draw PRIVATE F3DEX_GBI)
+set_tests_properties(test_gles_draw PROPERTIES SKIP_RETURN_CODE 77)

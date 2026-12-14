@@ -86,6 +86,8 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
             state.texture_on = bits(w0, 0, 8) != 0;
             state.texture_scale_s = bits(w1, 16, 16);
             state.texture_scale_t = bits(w1, 0, 16);
+            d->texture_scale_s = state.texture_scale_s;
+            d->texture_scale_t = state.texture_scale_t;
             break;
         case OP(G_SETCOMBINE):
             d->combine_hi = bits(w0, 0, 24);

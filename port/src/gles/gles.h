@@ -1,0 +1,25 @@
+#ifndef RS64_GLES_H
+#define RS64_GLES_H
+
+#include <PR/ultratypes.h>
+
+#include "../gfx/gfx.h"
+
+typedef struct {
+    unsigned int program;
+    int prim, env, fog, blend, lod;
+    int screen, vp_scale, vp_trans, fb;
+    int tc[2];
+    int tex[2];
+} Rs64GlesProgram;
+
+int rs64_gles_offscreen_init(int width, int height);
+int rs64_gles_window_bind(void);
+void rs64_gles_draw_frame(const Rs64GfxFrame *f);
+void rs64_gles_read_rgba(u8 *out);
+void rs64_gles_size(int *width, int *height);
+unsigned int rs64_gles_framebuffer(void);
+const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d);
+void rs64_gles_test_break_next_shader(void);
+
+#endif

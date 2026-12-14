@@ -92,6 +92,18 @@ target_compile_options(rs64_gfx PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-par
 target_include_directories(rs64_gfx PRIVATE ${RS64_NATIVE_INCLUDES})
 target_compile_definitions(rs64_gfx PRIVATE F3DEX_GBI)
 
+if(ANDROID)
+    set(RS64_GLES_LIBS EGL GLESv3)
+else()
+    set(RS64_GLES_LIBS EGL GLESv2)
+endif()
+file(GLOB RS64_GLES_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/gles/*.c)
+add_library(rs64_gles OBJECT ${RS64_GLES_SOURCES})
+target_compile_options(rs64_gles PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
+target_include_directories(rs64_gles PRIVATE ${RS64_NATIVE_INCLUDES})
+target_compile_definitions(rs64_gles PRIVATE F3DEX_GBI)
+target_link_libraries(rs64_gles PUBLIC ${RS64_GLES_LIBS})
+
 enable_testing()
 add_subdirectory(tests)
 
@@ -146,6 +158,8 @@ add_test(NAME undefined_symbols_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_undefined_symbols.py)
 add_test(NAME gen_data_symbols_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_data_symbols.py)
+add_test(NAME compare_png_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_compare_png.py)
 add_test(NAME gen_stubs_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_stubs.py)
 add_test(NAME rs64_help COMMAND rs64 --help)

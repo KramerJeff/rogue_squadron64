@@ -18,6 +18,10 @@ ruling rests on a guess.
 | 7 | A tile with mask 0 clamps; format and size pairs outside the plan's list decode as intensity (Task 10) | No texture on screen shows wrong wrapping or grey where colour belongs | Any screen |
 | 8 | A fill rectangle outside fill mode, and every texture rectangle, get white vertex colour and rely on the combiner for colour (Task 11) | Text and filled boxes show their real colours once the combiner runs (Task 12) | Title text, menus |
 | 9 | A segment address is never itself a segment address (no chained segments) (Task 8) | No "segment" errors in RS64_GFX_STATS output across title, menus and a mission | Stats output |
+| 16 | The combiner: noise is 0.5, both LOD fractions are the primitive LOD fraction, key and convert inputs are 0, and the second cycle's TEXEL0/TEXEL1 swap is not modelled (Task 12) | Compare surfaces that use 2-cycle combiners or noise (static, fades) with the N64 | Title fades; missions |
+| 17 | The blender: only memory times 1-alpha (blend) and memory times 1 (additive) are told apart, from the second-cycle fields and FORCE_BL; fog mixes toward the fog colour by shade alpha (Task 12) | Translucent and additive effects and distance fog match the N64 | Title if it fades or glows; missions |
+| 18 | Alpha compare: threshold discards alpha 0 and alpha below the blend alpha; dither discards below 0.5 (Task 12) | Cut-out textures (trees, text) have the N64's edges | Title text, missions |
+| 19 | No face culling; screen-space draws never depth-test; decal depth uses a polygon offset of -1 (Task 12) | No back faces show through models; decals sit on surfaces | Hangar, missions |
 
 ## Game data and boot (milestone 2c, Tasks 1-7)
 

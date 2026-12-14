@@ -43,6 +43,7 @@ typedef struct Rs64GfxDraw {
     Rs64GfxTile tile[2];
     int screen_space;
     u8 st_in_texels;
+    u16 texture_scale_s, texture_scale_t;
     u32 cimg, zimg;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
