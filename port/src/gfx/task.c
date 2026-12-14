@@ -6,6 +6,7 @@
 
 static int stats = -1;
 static unsigned long task_count;
+static Rs64GfxFrame frame;
 
 void rs64_gfx_run_task(OSTask *task) {
     u32 list = (u32)(uintptr_t)task->t.data_ptr;
@@ -14,7 +15,10 @@ void rs64_gfx_run_task(OSTask *task) {
         stats = env != NULL && env[0] == '1';
     }
     task_count++;
+    rs64_gfx_frame_reset(&frame);
+    rs64_gfx_interpret(list, &frame);
     if (stats) {
-        fprintf(stderr, "gfx: task %lu list 0x%08x commands %lu\n", task_count, (unsigned)list, 0UL);
+        fprintf(stderr, "gfx: task %lu list 0x%08x commands %lu unknown %lu errors %lu\n", task_count, (unsigned)list,
+                (unsigned long)frame.commands, (unsigned long)frame.unknown, (unsigned long)frame.errors);
     }
 }

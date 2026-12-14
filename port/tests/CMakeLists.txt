@@ -23,6 +23,8 @@ rs64_add_test(test_rdram test_rdram.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os
 rs64_add_test(test_byteswap test_byteswap.c ${RS64_ROOT}/port/src/byteswap.c)
 rs64_add_test(test_fn_handle test_fn_handle.c ${RS64_ROOT}/port/src/fn_handle.c)
 rs64_add_test(test_collider test_collider.c ${RS64_ROOT}/port/src/collider.c)
+rs64_add_test(test_gfx_walk test_gfx_walk.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os)
+target_compile_definitions(test_gfx_walk PRIVATE F3DEX_GBI)
 rs64_add_test(test_hand_asm test_hand_asm.c ${RS64_ROOT}/port/src/hand_asm.c)
 rs64_add_test(test_gu test_gu.c LIBS rs64_os)
 rs64_add_test(test_os_libc test_os_libc.c LIBS rs64_os)
