@@ -70,3 +70,4 @@ target_compile_definitions(test_gfx_f5 PRIVATE F3DEX_GBI)
 
 include(${RS64_ROOT}/port/tests/difftest.cmake)
 rs64_add_difftest(difftest_vec3_cross SOURCES difftest_vec3_cross.c ${RS64_ROOT}/port/src/hand_asm.c FUNCS vec3Cross)
+rs64_add_difftest(difftest_pitch SOURCES difftest_pitch.c ${RS64_ROOT}/port/src/audio/pitch.c FUNCS musyxComputeNotePlaybackRate divideByMixerBaseFrequency scaleFixedPointByRatioA scaleFixedPointByRatioB scaleByPitchTableA scaleByPitchTableB computeNoteRatePairFromTableA computeNoteRatePairFromTableB computeVoiceVolumePanCoefficients)

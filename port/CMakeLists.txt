@@ -94,7 +94,7 @@ target_compile_definitions(rs64_gfx PRIVATE F3DEX_GBI)
 
 file(GLOB RS64_AUDIO_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/audio/*.c)
 add_library(rs64_audio OBJECT ${RS64_AUDIO_SOURCES})
-target_compile_options(rs64_audio PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
+target_compile_options(rs64_audio PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter -ffp-contract=off)
 target_include_directories(rs64_audio PRIVATE ${RS64_NATIVE_INCLUDES})
 if(NOT ANDROID)
     find_package(SDL2 CONFIG)

@@ -15,5 +15,6 @@ void rs64_recomp_store8(uint32_t addr, uint8_t value);
 uint8_t rs64_recomp_load8(uint32_t addr);
 void rs64_recomp_storef(uint32_t addr, float value);
 float rs64_recomp_loadf(uint32_t addr);
+int rs64_recomp_rom_words(uint32_t vram, uint32_t size, void *host);
 
 #endif

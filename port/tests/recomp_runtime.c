@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "recomp_runtime.h"
@@ -67,6 +68,24 @@ float rs64_recomp_loadf(uint32_t addr) {
     float value;
     memcpy(&value, &bits, 4);
     return value;
+}
+
+int rs64_recomp_rom_words(uint32_t vram, uint32_t size, void *host) {
+    uint8_t *bytes = malloc(size);
+    FILE *f = fopen(RS64_TYLER_ROM, "rb");
+    uint32_t i;
+    int ok = bytes != NULL && f != NULL && fseek(f, (long)(vram - 0x7FFFF400u), SEEK_SET) == 0 &&
+             fread(bytes, 1, size, f) == size;
+    if (f != NULL) {
+        fclose(f);
+    }
+    for (i = 0; ok && i + 4 <= size; i += 4) {
+        uint32_t w = ((uint32_t)bytes[i] << 24) | ((uint32_t)bytes[i + 1] << 16) | ((uint32_t)bytes[i + 2] << 8) | bytes[i + 3];
+        rs64_recomp_store32(vram + i, w);
+        memcpy((uint8_t *)host + i, &w, 4);
+    }
+    free(bytes);
+    return ok ? 0 : -1;
 }
 
 static void unexpected(const char *what) {

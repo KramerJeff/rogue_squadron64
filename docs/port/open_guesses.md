@@ -45,6 +45,13 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 14 | Copy-mode HOB loads no longer share geometry with the original; nothing relies on writes to shared geometry (Task 6) | Copied objects (wingmen, debris) animate and break correctly | Missions |
 | 15 | The 1 MiB low block (globals whose address the game keeps in 32 bits) is enough (Task 7) | No "low block full" abort across title, menus and a mission | Any long run |
 
+## Audio (milestone 2b)
+
+| # | Guess (task) | How to confirm | Shows on |
+|---|---|---|---|
+| 29 | The FPU stays in round-to-nearest while the synth runs, so `cvt.w.s` in the volume and pan maths rounds to nearest even (Task 4) | Search the game and libultra for writes to the FPU control register (`ctc1 $31`) | Voice volumes, one step at most |
+| 30 | No caller passes a pan or span above 0x7FFFFF (other than 0x800000 for centre), a pitch-table index above 127 or a zero mix rate; the C clamps where the original would read outside its tables (Task 4) | Log the inputs while missions play | Panning, pitch slides |
+
 ## Confirmed
 
 | # | Guess (task) | Confirmed by |

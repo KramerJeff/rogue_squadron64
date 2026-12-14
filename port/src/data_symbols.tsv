@@ -3,6 +3,12 @@ D_800D03E0	zero	1	0x0	256
 D_B0144340	zero	1	0x0	256
 D_B0144380	zero	1	0x0	256
 D_main_800009F0	rom	4	0x15F0	4
+D_main_800A2FD0	rom	4	0xA3BD0	512
+D_main_800A31D0	rom	4	0xA3DD0	512
+D_main_800A33D0	rom	4	0xA3FD0	3076
+D_main_800A3FD4	rom	4	0xA4BD4	3076
+D_main_800A4BD8	rom	4	0xA57D8	512
+D_main_800A4DD8	rom	4	0xA59D8	40
 aanscalefactor	rom	8	0x10E8D0	64
 atAtExplosionColor	rom	1	0xA79E0	4
 cinematic_overlay_BASEROM_START	zero	1	0x0	256
