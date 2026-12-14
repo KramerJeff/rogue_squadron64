@@ -15,5 +15,6 @@ void rs64_image_fix_partial(struct partial_image_header *img);
 void *rs64_image_file_replace(void *file, unsigned int size, unsigned int *native_size);
 void *rs64_image_single_replace(void *file);
 void *rs64_hmt_load(const unsigned char *file, unsigned int size, unsigned short heap_flags);
+void *rs64_hob_load(const unsigned char *file, unsigned int size, unsigned short heap_flags);
 
 #endif

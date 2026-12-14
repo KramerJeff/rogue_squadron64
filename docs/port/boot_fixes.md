@@ -47,6 +47,9 @@ pointers.
 | `src/main/save_eeprom_pak.c` | 374 | `initSaveData` swaps the save description record after copying it | the record is big-endian data from the blob |
 | `src/main/text_files.c` | 41, 48, 63 | `loadTxtFile` swaps the header, the string offset table and the voice offset table after reading them | text files are big-endian |
 | `src/main/mesh_objects.c` | 170-190 | `load_hmt_and_hob` rebuilds the HMT with `rs64_hmt_load` and drops its offset adding | the HMT is big-endian, and its texture section and `texture_entry` hold 32-bit file offsets where the native structs hold pointers |
+| `include/hob.h` | 26, 67, 91, 100, 108 | `meshdef1.sourceMesh`, `meshdef1_prelude.meshdef1_offsets_mostly`, `object_entry.offs.hdr.namedEntryTables` and `header_end_offset` are `uintptr_t`; `face.material.as_pair` puts `unk0A` first | they hold pointers once loaded; the game writes the material as `index << 16` and reads it through the halfword view, which is the other half on a little-endian host |
+| `src/main/mesh_objects.c` | 205-260, 1076-1150 | `load_hmt_and_hob` rebuilds the HOB with `rs64_hob_load`; `meshdef1_offset_convert` and `meshdef0_offset_convert` keep only the flags, the material remap and the node matrices | the HOB is big-endian and every link in it is a 32-bit file offset |
+| `src/main/mesh_objects.c` | 421, 521-543 | instance sizes and the mesh offset inside an instance come from `sizeof` / `offsetof` | the code used the N64 sizes `0x4C`, `0x5C` and `0x58` |
 | `src/menu_overlay/menu_screens.c` | 2078 | `drawTitleTrademarks` calls `rs64_milestone("title_screen")` the first time it draws the title | boot progress for `--exit-at` |
 
 ## Port code
@@ -60,7 +63,7 @@ pointers.
 | `port/src/os/gu.c` | `guPerspective`, `guScale`, `guMtxCatL` | the boot frames set up a camera; the plan had them in milestone 2c |
 | `port/src/audio_stub.c` | `initAudioSubsystem` and `reapplyAudioConfig` fail, so MusyX stays inactive; the MusyX voice and IRQ helpers do nothing | no audio until milestone 4; the sound data is still big-endian, and its parsers loop on it |
 | `port/src/hand_asm.c` | `zmemcpy` in C | hand-written assembly; zlib and the menu use it |
-| `port/src/assets/convert.c`, `port/src/assets/images.c`, `port/src/assets/hmt.c` | the field-table converter, and the image and HMT converters | asset files are big-endian with 32-bit offsets |
+| `port/src/assets/convert.c`, `port/src/assets/images.c`, `port/src/assets/hmt.c`, `port/src/assets/hob.c` | the field-table converter, and the image, HMT and HOB converters | asset files are big-endian with 32-bit offsets |
 | `port/src/data_templates.c` | the four glyph material and texture templates as real structs | `INCLUDE_RODATA` data with pointers cannot be copied from the ROM; their name pointer was null |
 | `port/src/os/pi.c` | prints a backtrace before aborting on a DMA past the ROM end | find the caller |
 | `port/src/os/thread.c` | `RS64_OS_TRACE=1` prints every thread switch; `--timeout` dumps the threads from the watchdog thread; the watchdog also stops a thread that runs 10 s without an OS call, and sends `SIGABRT` to the stuck thread so the crash handler prints its stack; destroyed and finished threads free their slots and host threads | diagnose hangs; the save service destroys and recreates its worker |
@@ -77,4 +80,8 @@ pointers.
 - Six image readers outside the title path (`animation_phase_pools.c`, `craft_npc_spawning.c`, `explosion_effects.c`,
   `resource_tracking.c`, `bridge_level_select.c`, `hangar_scene.c`) still relocate full-header images in place with
   `full_header_image_offset_convert`, which is wrong natively.
+- A native HOB keeps a raw copy of its file for the tables nothing converts yet (table 0, the attach points and the
+  collision shapes, the last two swapped in place), so a loaded HOB takes about twice its file size.
+- `copyMode` HOBs no longer share the geometry of meshes outside the exclude table with the original file: each copy
+  gets its own.
 - `data_symbols.tsv` still lists `D_B0144340`, `D_B0144380` and `dataBlockHeaderSize`, which no patched code uses.
