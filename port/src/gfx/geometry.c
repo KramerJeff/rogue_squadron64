@@ -21,6 +21,11 @@ static Slot slots[MAX_SLOTS];
 static const u8 *colour_base;
 static u32 colour_length;
 
+void rs64_gfx_task_begin(void) {
+    modelview_depth = 0;
+    rs64_gfx_segments_reset();
+}
+
 static void decode_mtx(const u32 *w, float out[4][4]) {
     int i;
     for (i = 0; i < 16; i++) {

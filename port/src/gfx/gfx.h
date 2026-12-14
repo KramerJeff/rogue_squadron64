@@ -74,6 +74,7 @@ typedef struct {
 } Rs64GfxState;
 
 void rs64_gfx_run_task(OSTask *task);
+void rs64_gfx_task_begin(void);
 void rs64_gfx_frame_reset(Rs64GfxFrame *f);
 Rs64GfxVertex *rs64_gfx_frame_add_vertices(Rs64GfxFrame *f, u32 count);
 Rs64GfxDraw *rs64_gfx_frame_add_draw(Rs64GfxFrame *f);

@@ -26,7 +26,7 @@ void rs64_milestone(const char *name) {
     printf("milestone: %s\n", name);
     fflush(stdout);
     if (exit_at != NULL && strcmp(exit_at, name) == 0 && !rs64_present_exit_after_frames(3)) {
-        exit(0);
+        rs64_exit(0);
     }
 }
 

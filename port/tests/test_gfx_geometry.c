@@ -172,6 +172,41 @@ static void matrix_mul_then_load(Rs64GfxFrame *f) {
     check(near(f->vertices[3].x, 100), "mul: triangle after a load is not shifted");
 }
 
+static void task_start_empties_matrix_stack(Rs64GfxFrame *f) {
+    Gfx *list, *p;
+    int i;
+
+    rs64_gfx_task_begin();
+    begin(&p, 6, &list);
+    for (i = 0; i < 11; i++) {
+        matrix(&p, identity(12), G_MTX_PUSH);
+    }
+    gSPEndDisplayList(p++);
+    run(list, f);
+    check(f->errors == 1, "stack: the eleventh push is reported");
+
+    rs64_gfx_task_begin();
+    begin(&p, 6, &list);
+    matrix(&p, identity(12), G_MTX_PUSH);
+    gSPEndDisplayList(p++);
+    run(list, f);
+    check(f->errors == 0, "stack: a new task starts with an empty stack");
+}
+
+static void task_start_clears_segments(Rs64GfxFrame *f) {
+    Gfx *list, *p;
+    Gfx *seg = (Gfx *)arena(13);
+
+    gSPEndDisplayList(seg + 1);
+    rs64_gfx_segment_set(6, addr32(seg));
+    rs64_gfx_task_begin();
+    begin(&p, 6, &list);
+    gSPDisplayList(p++, 0x06000000);
+    gSPEndDisplayList(p++);
+    run(list, f);
+    check(f->errors == 1, "segments: a segment set by an earlier task is unset");
+}
+
 static void tri2_inline_data(Rs64GfxFrame *f) {
     Gfx *list, *p;
     TestVtx *v = three_vertices(6);
@@ -311,6 +346,8 @@ int main(void) {
 
     identity_triangle_passes_through(&frame);
     matrix_mul_then_load(&frame);
+    task_start_empties_matrix_stack(&frame);
+    task_start_clears_segments(&frame);
     tri2_inline_data(&frame);
     viewport_recorded(&frame);
     state_change_splits_draws(&frame);

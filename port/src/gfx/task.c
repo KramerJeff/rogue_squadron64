@@ -29,6 +29,7 @@ void rs64_gfx_run_task(OSTask *task) {
         }
     }
     task_count++;
+    rs64_gfx_task_begin();
     rs64_gfx_frame_reset(&frame);
     rs64_gfx_interpret(list, &frame);
     if (stats) {

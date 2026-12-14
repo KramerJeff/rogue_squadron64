@@ -8,6 +8,7 @@
 #include "gles/gles.h"
 #include "png.h"
 #include "present.h"
+#include "rs64_native.h"
 
 #ifdef RS64_HAVE_SDL2
 #include <GLES3/gl3.h>
@@ -100,7 +101,7 @@ static void window_events(void) {
     }
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) {
-            exit(0);
+            rs64_exit(0);
         }
     }
 }
@@ -152,11 +153,11 @@ static void shown(void) {
     if (path != NULL) {
         if (write_screenshot(path) != 0) {
             fprintf(stderr, "rs64: could not write %s\n", path);
-            exit(1);
+            rs64_exit(1);
         }
         printf("screenshot: %s\n", path);
         fflush(stdout);
-        exit(0);
+        rs64_exit(0);
     }
 }
 
