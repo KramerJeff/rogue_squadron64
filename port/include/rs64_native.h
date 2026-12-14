@@ -3,6 +3,10 @@
 
 #include <stdint.h>
 
+#define RS64_BE8(i) ((i) ^ 3)
+#define RS64_BE16(o) ((o) ^ 2)
+#define RS64_BE16_INDEX(k) ((k) ^ 1)
+
 unsigned char *rs64_rdram_base(void);
 unsigned char *rs64_rdram_end(void);
 void *rs64_low_alloc(unsigned int size);
@@ -10,6 +14,10 @@ void rs64_milestone(const char *name);
 void rs64_exit(int code);
 void rs64_os_idle(void);
 void rs64_swap32(void *p, unsigned long nwords);
+int rs64_snd_convert_proj(void *file, unsigned int size);
+int rs64_snd_convert_pool(void *file, unsigned int size);
+int rs64_snd_convert_sdir(void *file, unsigned int size);
+int rs64_snd_convert_sng(void *file, unsigned int size);
 void rs64_swap16(void *p, unsigned long nhalves);
 void rs64_swap_manifest_entries(void *entries, unsigned long count);
 struct partial_image_header;

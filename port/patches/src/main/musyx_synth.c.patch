@@ -1,0 +1,374 @@
+--- a/src/main/musyx_synth.c
++++ b/src/main/musyx_synth.c
+@@ -1,3 +1,4 @@
++#include "rs64_native.h"
+ // MusyX synth core (Factor 5's sound SDK): the MIDI controller tables, the data tables of loaded macros, keymaps,
+ // layers, curves, sample directories and sound effects, the voice-id list and voice allocator, the sound macro
+ // interpreter (the mcmd* ops and macHandleActive), the per-frame voice and fader update (synthHandleVoices)
+@@ -1168,7 +1169,7 @@
+         newsmp->length = src->length & 0xFFFFFF;
+         dataGetSampleHeader = src;
+         newsmp->loopLength = src->loopLength;
+-        newsmp->compType = ((u8 *)src)[4];
++        newsmp->compType = (u8)(src->length >> 24);
+     }
+     return 0;
+ fail:
+@@ -2247,7 +2248,7 @@
+     } else {
+         voice->cFlags &= ~4;
+     }
+-    if (cstep[0] & 1) {
++    if (cstep[RS64_BE8(0)] & 1) {
+         if (!(voice->cFlags & 0x20) && !(hwIsActive(voice->idSlot) & 0xFF)) {
+             return 0;
+         }
+@@ -2255,12 +2256,12 @@
+     } else {
+         voice->cFlags &= ~0x80000;
+     }
+-    if (*(u16 *)cstep & 1) {
++    if (*(u16 *)(cstep + RS64_BE16(0)) & 1) {
+         seed = last_rnd * 0xA8351D63;
+-        voice->wait = (u16)(seed >> 6) % *(u16 *)(cstep + 4);
++        voice->wait = (u16)(seed >> 6) % *(u16 *)(cstep + RS64_BE16(4));
+         last_rnd = seed;
+     } else {
+-        voice->wait = *(u16 *)(cstep + 4);
++        voice->wait = *(u16 *)(cstep + RS64_BE16(4));
+     }
+     if (voice->wait != 0xFFFF) {
+         if ((*(u32 *)(cstep + 4) >> 8) & 1) {
+@@ -2274,7 +2275,7 @@
+ 
+ /* The wait op without the byte mask of its return value; macHandleActive uses the wait result as is. */
+ static inline s32 waitTicksInline(struct UnkSoundMacroVoice *svoice, u8 *cstep) {
+-    cstep[5] = 1;
++    cstep[RS64_BE8(5)] = 1;
+     return mcmdWait(svoice, cstep);
+ }
+ 
+@@ -2315,7 +2316,7 @@
+ }
+ 
+ inline s32 mcmdReturn(struct UnkSynthVoice *svoice, u8 *cstep) {
+-    if (cstep[2] == 0 || svoice->retAddr == 0) {
++    if (cstep[RS64_BE8(2)] == 0 || svoice->retAddr == 0) {
+         svoice->addr = 0;
+         svoice->prio = 0;
+         vidRemoveVoiceReferences(svoice);
+@@ -2374,13 +2375,13 @@
+ }
+ 
+ inline s32 mcmdGosub(struct UnkSynthVoice *svoice, u16 *cstep) {
+-    u8 *table = dataGetMacro(cstep[0]);
++    u8 *table = dataGetMacro(cstep[RS64_BE16_INDEX(0)]);
+ 
+     if (table != NULL) {
+         svoice->retAddr = svoice->addr;
+         svoice->retCurAddr = svoice->curAddr;
+         svoice->addr = (s32)table;
+-        svoice->curAddr = (s32)(table + cstep[3] * 8);
++        svoice->curAddr = (s32)(table + cstep[RS64_BE16_INDEX(3)] * 8);
+         return 0;
+     }
+     svoice->addr = 0;
+@@ -2391,11 +2392,11 @@
+ }
+ 
+ inline s32 mcmdTrapEvent(struct UnkSynthVoice *svoice, u16 *cstep) {
+-    u8 *table = dataGetMacro(cstep[0]);
++    u8 *table = dataGetMacro(cstep[RS64_BE16_INDEX(0)]);
+ 
+     if (table != NULL) {
+         svoice->trapEventAddr = table;
+-        svoice->trapEventCurAddr = table + cstep[3] * 8;
++        svoice->trapEventCurAddr = table + cstep[RS64_BE16_INDEX(3)] * 8;
+     }
+     return 0;
+ }
+@@ -2420,13 +2421,13 @@
+     u16 count;
+ 
+     if (svoice->loop == 0) {
+-        if (*(u16 *)cstep & 1) {
++        if (*(u16 *)(cstep + RS64_BE16(0)) & 1) {
+             seed = last_rnd * 0xA8351D63;
+-            count = (u16)(seed >> 6) % *(u16 *)(cstep + 4);
++            count = (u16)(seed >> 6) % *(u16 *)(cstep + RS64_BE16(4));
+             last_rnd = seed;
+             svoice->loop = count;
+         } else {
+-            svoice->loop = *(u16 *)(cstep + 4);
++            svoice->loop = *(u16 *)(cstep + RS64_BE16(4));
+         }
+         if (svoice->loop == 0xFFFF) {
+             goto loop;
+@@ -2445,7 +2446,7 @@
+             }
+         }
+     }
+-    svoice->curAddr = svoice->addr + *(u16 *)(cstep + 6) * 8;
++    svoice->curAddr = svoice->addr + *(u16 *)(cstep + RS64_BE16(6)) * 8;
+ end:
+     return 0;
+ }
+@@ -2476,7 +2477,7 @@
+ s32 mcmdPlayMacro(struct UnkKeyOnVoice *svoice, u8 *cstep) {
+     u32 word = *(u32 *)cstep;
+     s32 note = svoice->orgNote + (s8)(word >> 8);
+-    u32 key = ((word >> 16) << 16) | (cstep[5] << 8) | cstep[6];
++    u32 key = ((word >> 16) << 16) | (cstep[RS64_BE8(5)] << 8) | cstep[RS64_BE8(6)];
+     s32 value;
+     s32 slot;
+     s32 pad[2] UNUSED;
+@@ -2494,7 +2495,7 @@
+     if (svoice->fxFlag != 0) {
+         note |= 0x80;
+     }
+-    slot = macStart(key, svoice->allocId, note, svoice->volumeInt, svoice->panningInt, svoice->midi, svoice->midiSet, *(u16 *)(cstep + 6), svoice->track, 0, svoice->vGroup);
++    slot = macStart(key, svoice->allocId, note, svoice->volumeInt, svoice->panningInt, svoice->midi, svoice->midiSet, *(u16 *)(cstep + RS64_BE16(6)), svoice->track, 0, svoice->vGroup);
+     svoice->child = slot;
+     synthVoice[slot & 0xFF].parent = svoice->id;
+     return 0;
+@@ -2524,7 +2525,7 @@
+ }
+ 
+ inline s32 mcmdAddAgeCounter(struct UnkSynthVoice *svoice, s16 *cstep) {
+-    s32 bend = ((u32)svoice->age >> 16) + cstep[0];
++    s32 bend = ((u32)svoice->age >> 16) + cstep[RS64_BE16_INDEX(0)];
+ 
+     if (bend < 0) {
+         svoice->age = 0;
+@@ -2537,7 +2538,7 @@
+ }
+ 
+ inline s32 mcmdSetAgeCounter(struct UnkSynthVoice *svoice, u16 *cstep) {
+-    svoice->age = cstep[0] << 16;
++    svoice->age = cstep[RS64_BE16_INDEX(0)] << 16;
+     return 0;
+ }
+ 
+@@ -2551,7 +2552,7 @@
+ }
+ 
+ inline s32 mcmdAddPriority(struct UnkSynthVoice *svoice, u16 *cstep) {
+-    u16 add = cstep[0];
++    u16 add = cstep[RS64_BE16_INDEX(0)];
+     s16 key = svoice->prio + add;
+ 
+     if (key < 0) {
+@@ -2628,11 +2629,11 @@
+ s32 musyxComputeNotePlaybackRate(u8, s32);
+ 
+ s32 mcmdSetKey(struct UnkSweepVoice *svoice, u8 *cstep) {
+-    u8 note = cstep[2];
++    u8 note = cstep[RS64_BE8(2)];
+ 
+     svoice->curNote = note;
+     svoice->curPitch = (u16)musyxComputeNotePlaybackRate(note, svoice->sInfo);
+-    svoice->curDetune = *(u16 *)cstep;
++    svoice->curDetune = *(u16 *)(cstep + RS64_BE16(0));
+     svoice->curPitch = (svoice->curPitch + computeChannelPitchSweepStep(svoice)) << 16;
+     *(s32 *)cstep = 4;
+     return mcmdWait((struct UnkSoundMacroVoice *)svoice, cstep) & 0xFF;
+@@ -2650,18 +2651,18 @@
+     base += (u8)(word >> 8);
+     svoice->curNote = base;
+     svoice->curPitch = (u16)musyxComputeNotePlaybackRate(((u8 *)&svoice->curNote)[1], svoice->sInfo);
+-    svoice->curDetune = *(u16 *)cstep;
++    svoice->curDetune = *(u16 *)(cstep + RS64_BE16(0));
+     svoice->curPitch = (svoice->curPitch + computeChannelPitchSweepStep(svoice)) << 16;
+     *(s32 *)cstep = 4;
+     return mcmdWait((struct UnkSoundMacroVoice *)svoice, cstep) & 0xFF;
+ }
+ 
+ s32 mcmdLastKey(struct UnkSweepVoice *svoice, u8 *cstep) {
+-    s32 note = svoice->lastNote + cstep[2];
++    s32 note = svoice->lastNote + cstep[RS64_BE8(2)];
+ 
+     svoice->curNote = note;
+     svoice->curPitch = (u16)musyxComputeNotePlaybackRate(note, svoice->sInfo);
+-    svoice->curDetune = *(u16 *)cstep;
++    svoice->curDetune = *(u16 *)(cstep + RS64_BE16(0));
+     svoice->curPitch = (svoice->curPitch + computeChannelPitchSweepStep(svoice)) << 16;
+     *(s32 *)cstep = 4;
+     return mcmdWait((struct UnkSoundMacroVoice *)svoice, cstep) & 0xFF;
+@@ -2704,7 +2705,7 @@
+         mcmdStartSampleNewSmp.length = src->length & 0xFFFFFF;
+         dataGetSampleHeader = src;
+         mcmdStartSampleNewSmp.loopLength = src->loopLength;
+-        mcmdStartSampleNewSmp.compType = ((u8 *)src)[4];
++        mcmdStartSampleNewSmp.compType = (u8)(src->length >> 24);
+     }
+     return 0;
+ fail:
+@@ -2723,7 +2724,7 @@
+     u8 slot;
+ 
+     if (lookupSampleRecordInline(*(u32 *)cstep >> 8) == 0) {
+-        if (cstep[0] == 0) {
++        if (cstep[RS64_BE8(0)] == 0) {
+             mcmdStartSampleNewSmp.offset = *(u32 *)(cstep + 4);
+         } else {
+             mcmdStartSampleNewSmp.offset = ((0x7F - svoice->volumeHi) * *(u32 *)(cstep + 4)) / 127;
+@@ -2797,13 +2798,13 @@
+     u32 word;
+     s8 depth;
+ 
+-    if (cstep[0] & 3) {
++    if (cstep[RS64_BE8(0)] & 3) {
+         svoice->cFlags |= 0x4000;
+     } else {
+         svoice->cFlags &= ~0x4000;
+     }
+     flag = *(u32 *)(cstep + 4);
+-    time = *(u16 *)(cstep + 4);
++    time = *(u16 *)(cstep + RS64_BE16(4));
+     if ((flag >> 8) & 1) {
+         time <<= 8;
+     } else {
+@@ -2878,10 +2879,10 @@
+     u16 adsr[4];
+ 
+     if (src != NULL) {
+-        adsr[0] = (src[0] >> 8) | (src[0] << 8);
+-        adsr[1] = (src[1] >> 8) | (src[1] << 8);
+-        adsr[2] = (src[2] >> 8) | (src[2] << 8);
+-        adsr[3] = (src[3] >> 8) | (src[3] << 8);
++        adsr[0] = src[0];
++        adsr[1] = src[1];
++        adsr[2] = src[2];
++        adsr[3] = src[3];
+         musyxStoreVoiceAdsrParams(svoice->idSlot, adsr);
+         svoice->cFlags |= 0x200;
+     }
+@@ -3003,16 +3004,16 @@
+ };
+ 
+ s32 mcmdScaleVolume(struct UnkVolumeVoice *svoice, u8 *cstep) {
+-    if (cstep[6] == 0) {
+-        svoice->volume = (svoice->volume * cstep[2]) >> 7;
++    if (cstep[RS64_BE8(6)] == 0) {
++        svoice->volume = (svoice->volume * cstep[RS64_BE8(2)]) >> 7;
+     } else {
+-        svoice->volume = (svoice->orgVolume * cstep[2]) >> 7;
++        svoice->volume = (svoice->orgVolume * cstep[RS64_BE8(2)]) >> 7;
+     }
+-    svoice->volume += cstep[1] << 16;
++    svoice->volume += cstep[RS64_BE8(1)] << 16;
+     if (svoice->volume > 0x7F0000) {
+         svoice->volume = 0x7F0000;
+     }
+-    svoice->volume = TranslateVolume(svoice->volume, cstep[0]);
++    svoice->volume = TranslateVolume(svoice->volume, cstep[RS64_BE8(0)]);
+     return 0;
+ }
+ 
+@@ -3022,7 +3023,7 @@
+     u32 target;
+     u32 word;
+ 
+-    svoice->envTime = *(u16 *)(cstep + 4);
++    svoice->envTime = *(u16 *)(cstep + RS64_BE16(4));
+     if ((*(u32 *)(cstep + 4) >> 8) & 1) {
+         svoice->envTime <<= 8;
+     } else {
+@@ -3032,7 +3033,7 @@
+     if (steps == 0) {
+         steps = 1;
+     }
+-    target = ((svoice->volume * cstep[2]) >> 7) + (cstep[1] << 16);
++    target = ((svoice->volume * cstep[RS64_BE8(2)]) >> 7) + (cstep[RS64_BE8(1)] << 16);
+     word = *(u32 *)cstep;
+     if (target > 0x7F0000) {
+         target = 0x7F0000;
+@@ -3137,12 +3138,12 @@
+         }
+         dest->events[n].type = type;
+         dest->events[n].value = *(u32 *)(cstep + 4);
+-        dest->events[n].amount = (*(s16 *)cstep << 8) / 100;
++        dest->events[n].amount = (*(s16 *)(cstep + RS64_BE16(0)) << 8) / 100;
+     }
+ }
+ 
+ s32 mcmdVolumeSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+-    if (!(svoice->cFlags & 0x100000) | (cstep[7] == 0)) {
++    if (!(svoice->cFlags & 0x100000) | (cstep[RS64_BE8(7)] == 0)) {
+         svoice->cFlags |= 0x100000;
+         svoice->queues[0].count = 0;
+     }
+@@ -3151,7 +3152,7 @@
+ }
+ 
+ s32 mcmdPanningSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+-    if (!(svoice->cFlags & 0x200000) | (cstep[7] == 0)) {
++    if (!(svoice->cFlags & 0x200000) | (cstep[RS64_BE8(7)] == 0)) {
+         svoice->cFlags |= 0x200000;
+         svoice->queues[1].count = 0;
+     }
+@@ -3160,7 +3161,7 @@
+ }
+ 
+ s32 mcmdPitchWheelSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+-    if (!(svoice->cFlags & 0x400000) | (cstep[7] == 0)) {
++    if (!(svoice->cFlags & 0x400000) | (cstep[RS64_BE8(7)] == 0)) {
+         svoice->cFlags |= 0x400000;
+         svoice->queues[3].count = 0;
+     }
+@@ -3169,7 +3170,7 @@
+ }
+ 
+ s32 mcmdModWheelSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+-    if (!(svoice->cFlags & 0x800000) | (cstep[7] == 0)) {
++    if (!(svoice->cFlags & 0x800000) | (cstep[RS64_BE8(7)] == 0)) {
+         svoice->cFlags |= 0x800000;
+         svoice->queues[5].count = 0;
+     }
+@@ -3178,7 +3179,7 @@
+ }
+ 
+ s32 mcmdPedalSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+-    if (!(svoice->cFlags & 0x2000000) | (cstep[7] == 0)) {
++    if (!(svoice->cFlags & 0x2000000) | (cstep[RS64_BE8(7)] == 0)) {
+         svoice->cFlags |= 0x2000000;
+         svoice->queues[6].count = 0;
+     }
+@@ -3187,7 +3188,7 @@
+ }
+ 
+ s32 mcmdPortamentoSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+-    if (!(svoice->cFlags & 0x2000000) | (cstep[7] == 0)) {
++    if (!(svoice->cFlags & 0x2000000) | (cstep[RS64_BE8(7)] == 0)) {
+         svoice->cFlags |= 0x2000000;
+         svoice->queues[7].count = 0;
+     }
+@@ -3196,7 +3197,7 @@
+ }
+ 
+ s32 mcmdReverbSelect(struct UnkEffectVoice *svoice, u8 *cstep) {
+-    if (!(svoice->cFlags & 0x1000000) | (cstep[7] == 0)) {
++    if (!(svoice->cFlags & 0x1000000) | (cstep[RS64_BE8(7)] == 0)) {
+         svoice->cFlags |= 0x1000000;
+         svoice->queues[8].count = 0;
+     }
+@@ -3262,16 +3263,16 @@
+     u32 time;
+     u32 flag;
+ 
+-    svoice->portType = *(u16 *)cstep;
++    svoice->portType = *(u16 *)(cstep + RS64_BE16(0));
+     flag = *(u32 *)(cstep + 4);
+-    time = *(u16 *)(cstep + 4);
++    time = *(u16 *)(cstep + RS64_BE16(4));
+     if ((flag >> 8) & 1) {
+         time <<= 8;
+     } else {
+         scaleMacroTimeToTicks((struct UnkMacroVoice *)svoice, &time);
+     }
+     svoice->portDuration = time;
+-    switch (cstep[2]) {
++    switch (cstep[RS64_BE8(2)]) {
+         case 0:
+             svoice->cFlags = (svoice->cFlags & ~0x800) | 0x1000;
+             if (svoice->midi != 0xFF) {
