@@ -550,6 +550,8 @@ structs in the arena by a converter driven by field tables.
   fails.
 - [ ] **Step 2: Run it.** Expected: FAIL.
 - [ ] **Step 3: Write `golden.py` and `golden_title.cmake`.**
+- [ ] **Step 4a: Check `docs/port/open_guesses.md`** against the rendered title screen and mark each entry the image
+  confirms or disproves.
 - [ ] **Step 4: Run `golden.py check`, open `build/golden/title_screen.new.png`, and compare it by eye with the title
   screen as the N64 shows it (logo, trademark lines, "press start").** Fix renderer faults that show as test-first
   changes in Tasks 8-14's tests. When it looks right, send the PNG to the user with SendUserFile and ask them to
@@ -578,6 +580,9 @@ structs in the arena by a converter driven by field tables.
 
 ## Closing checks
 
+- Go through every entry in `docs/port/open_guesses.md`. Each one ends confirmed (moved to its Confirmed section
+  with how), fixed with a test written first, or carried to the next milestone as known open work, named in the final
+  report. An entry the title screen cannot show is carried, not confirmed.
 - `git diff --stat master -- src include` prints nothing.
 - Desktop: `ctest --test-dir build/native` is fully green with the ROM present, and `boot_headless`, `boot_title`,
   `boot_screenshot` and `golden_title` all ran rather than skipped.

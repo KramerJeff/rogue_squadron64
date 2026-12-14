@@ -3,6 +3,7 @@
 Calls made while building milestone 2c that the plan did not settle, with what each costs if it turns out wrong.
 Each line is `decision — reason — cost if wrong`. New ones are added as tasks finish. Fixes the game code needed are
 in `boot_fixes.md`.
+Rulings that rest on a guess nothing has confirmed yet are listed in `open_guesses.md`, with how to confirm each.
 
 - **Task 1:** the null data_ptr in the design was a probe artefact (probe built without port/include, so u32 was 8 bytes); no game fix needed — Task 1 reduces to the hand-off and stats — cost if wrong: boot_gfx_tasks would show non-arena lists
 - **Task 2:** MusyX audio helpers the boot reaches get do-nothing stubs in audio_stub.c with no unit test; boot_title (fails on any unimplemented:) is their test — sound is a non-goal of 2c — cost if wrong: a stub that should return state could steer the game, caught when sound lands
