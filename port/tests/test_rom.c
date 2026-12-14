@@ -38,10 +38,13 @@ static void sha1_vectors(void) {
 }
 
 static void rom_case(const u8 *bytes, size_t len, const char *needle, const char *what) {
-    char path[] = "/tmp/rs64_rom_XXXXXX";
+    const char *dir = getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp";
+    char path[512];
     char err[256] = "";
-    int fd = mkstemp(path);
+    int fd;
     int r;
+    snprintf(path, sizeof(path), "%s/rs64_rom_XXXXXX", dir);
+    fd = mkstemp(path);
     if (len) {
         if (write(fd, bytes, len) != (ssize_t)len) {
             check(0, "write");

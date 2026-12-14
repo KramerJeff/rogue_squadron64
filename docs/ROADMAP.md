@@ -76,7 +76,8 @@ In rough order of value.
    Milestone 2a is done (2026-12-13, `HISTORY.md`, "Thor port milestone 2a"): port code replaces libultra and
    `build/native/rs64` boots headless from the ROM through the save-data load; 86 symbols remain (4 libultra, 47
    hand-written assembly, 4 rodata in assembly, 20 linker, 9 libc, 2 other). Next: 2b, audio (the MusyX
-   hand-written assembly, the 47 above), and 2c, the renderer and a window up to the title screen.
+   hand-written assembly, the 47 above), and 2c, the renderer and a window up to the title screen. The headless boot
+   also runs on the Thor itself (arm64 NDK build over `adb`); milestone 0's display probe still needs an APK.
 
 ## Naming and documentation plan
 

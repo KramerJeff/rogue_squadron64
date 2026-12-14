@@ -1724,3 +1724,8 @@ Lessons:
   same `OSThread` (the save service does this on every save) left the old host thread parked on the slot. Test
   thread lifecycles with churn and address reuse, not only the boot path.
 - Patches apply with `--fuzz=0`; with fuzz, a hunk whose context changed could land in the wrong place.
+
+On the device (same day): the NDK r30 arm64 build of `rs64` booted headless through `save_loaded` three times out of
+three on an AYN Thor (Android 13, kernel 5.15, over wireless `adb`), and all nine port tests passed there. The fixed
+arena address is accepted. Android reserves regions of 1-4 GiB at start, so the guard warns that pointers in them,
+cut to 32 bits, would land in the arena: truncation bugs are less likely to fault on the device than on the desktop.
