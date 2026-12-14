@@ -76,12 +76,12 @@ In rough order of value.
    milestones 0 to 8). Milestone 1 is done (2026-12-13, `HISTORY.md`, "Thor port milestone 1"): all 157 game C
    files compile with clang into `rs64_game`, and [`port/undefined_symbols.md`](port/undefined_symbols.md) lists
    the 222 symbols still needed (62 libultra, 49 hand-written assembly, 69 rodata still in assembly, 29 linker, 9
-   libc, 4 other). Milestone 0, the display probe on the device, waits for an Android SDK on this machine.
+   libc, 4 other). Milestone 0 is done (2026-12-14, `port/thor_display_probe.md`): the bottom screen is its own display, a `Presentation` shows on it, one GL context draws to both, and both run at 60 Hz.
    Milestone 2a is done (2026-12-13, `HISTORY.md`, "Thor port milestone 2a"): port code replaces libultra and
    `build/native/rs64` boots headless from the ROM through the save-data load; 86 symbols remain (4 libultra, 47
    hand-written assembly, 4 rodata in assembly, 20 linker, 9 libc, 2 other). Next: 2b, audio (the MusyX
    hand-written assembly, the 47 above), and 2c, the renderer and a window up to the title screen. The headless boot
-   also runs on the Thor itself (arm64 NDK build over `adb`); milestone 0's display probe still needs an APK.
+   also runs on the Thor itself (arm64 NDK build over `adb`).
    Milestone 2c is done (2026-12-14, `HISTORY.md`, "Thor port milestone 2c"): the Factor 5 microcode runs in C and
    draws through OpenGL ES 3; the title screen matches a real N64 capture on the desktop and renders on the Thor.
    95 patches; 53 symbols remain (4 libultra, 21 hand-written assembly, 0 rodata in assembly, 19 linker, 7 libc,
