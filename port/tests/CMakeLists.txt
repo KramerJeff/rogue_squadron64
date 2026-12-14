@@ -24,3 +24,7 @@ rs64_add_test(test_byteswap test_byteswap.c ${RS64_ROOT}/port/src/byteswap.c)
 rs64_add_test(test_hand_asm test_hand_asm.c ${RS64_ROOT}/port/src/hand_asm.c)
 rs64_add_test(test_gu test_gu.c LIBS rs64_os)
 rs64_add_test(test_os_libc test_os_libc.c LIBS rs64_os)
+add_test(NAME boot_gfx_tasks
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_gfx_tasks.cmake)
+set_tests_properties(boot_gfx_tasks PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 90)

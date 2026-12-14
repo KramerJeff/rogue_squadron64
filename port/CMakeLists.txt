@@ -76,6 +76,11 @@ target_compile_options(rs64_os PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-para
 target_include_directories(rs64_os PRIVATE ${RS64_NATIVE_INCLUDES})
 target_link_libraries(rs64_os PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 
+file(GLOB RS64_GFX_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/gfx/*.c)
+add_library(rs64_gfx OBJECT ${RS64_GFX_SOURCES})
+target_compile_options(rs64_gfx PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
+target_include_directories(rs64_gfx PRIVATE ${RS64_NATIVE_INCLUDES})
+
 enable_testing()
 add_subdirectory(tests)
 
@@ -94,7 +99,7 @@ target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
 
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_port_objects.txt
-    CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_port>;$<TARGET_OBJECTS:rs64_os>,\n>\n")
+    CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_port>;$<TARGET_OBJECTS:rs64_os>;$<TARGET_OBJECTS:rs64_gfx>,\n>\n")
 
 set(RS64_CC_COMMAND ${CMAKE_C_COMPILER})
 if(CMAKE_C_COMPILER_TARGET)
@@ -108,12 +113,12 @@ set(RS64_STUBS ${CMAKE_CURRENT_BINARY_DIR}/generated/stubs.c)
 add_custom_command(OUTPUT ${RS64_STUBS}
     COMMAND ${CMAKE_COMMAND} -E env "RS64_CC=${RS64_CC_COMMAND}" "RS64_NM=${CMAKE_NM}" "RS64_READELF=${CMAKE_READELF}"
         ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/gen_stubs.py ${CMAKE_CURRENT_BINARY_DIR} ${RS64_STUBS}
-    DEPENDS $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_os>
+    DEPENDS $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_os> $<TARGET_OBJECTS:rs64_gfx>
         ${RS64_ROOT}/tools/port/gen_stubs.py ${RS64_ROOT}/port/src/data_symbols.tsv
     COMMENT "Generating stubs for missing functions"
     VERBATIM)
 
-add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> ${RS64_STUBS})
+add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_gfx> ${RS64_STUBS})
 target_include_directories(rs64 PRIVATE ${RS64_ROOT}/port/src)
 target_link_libraries(rs64 PRIVATE rs64_os m)
 set_target_properties(rs64 PROPERTIES ENABLE_EXPORTS ON)

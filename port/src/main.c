@@ -4,6 +4,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "gfx/gfx.h"
 #include "os/os_internal.h"
 #include "rdram.h"
 #include "rom_symbols.h"
@@ -69,6 +70,7 @@ int main(int argc, char **argv) {
     if (timeout > 0) {
         rs64_os_set_timeout_ms((long long)timeout * 1000);
     }
+    rs64_gfx_task_hook = rs64_gfx_run_task;
     rs64_os_run(rs_main);
     return 0;
 }
