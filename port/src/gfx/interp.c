@@ -126,10 +126,12 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
             state.cimg_width = bits(w0, 0, 12) + 1;
             state.cimg = w1;
             f->cimg = w1;
+            d->cimg = w1;
             f->width = state.cimg_width;
             break;
         case OP(G_SETZIMG):
             state.zimg = w1;
+            d->zimg = w1;
             break;
         default:
             f->unknown++;
@@ -216,6 +218,9 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
         }
         current = &pos;
         used = rs64_gfx_geometry(f, &state, pos.pc);
+        if (used == 0) {
+            used = rs64_gfx_rect_command(f, &state, pos.pc);
+        }
         current = NULL;
         if (used > 0) {
             pos.pc += used;

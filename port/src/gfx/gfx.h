@@ -42,6 +42,8 @@ typedef struct Rs64GfxDraw {
     int texture[2];
     Rs64GfxTile tile[2];
     int screen_space;
+    u8 st_in_texels;
+    u32 cimg, zimg;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
 
@@ -84,6 +86,10 @@ u32 rs64_gfx_texture_epoch(void);
 void rs64_gfx_texture_epoch_bump(void);
 int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile);
 void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s);
+Rs64GfxDraw *rs64_gfx_open_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto);
+int rs64_gfx_slot_clip(int slot, float out[4]);
+void rs64_gfx_projection_scale(float *sx, float *sy);
+int rs64_gfx_rect_command(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f);
 const Rs64GfxState *rs64_gfx_debug_state(void);
 void rs64_gfx_segment_set(int segment, u32 base);

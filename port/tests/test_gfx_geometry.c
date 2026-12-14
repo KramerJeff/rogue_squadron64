@@ -294,6 +294,7 @@ static void sprite_inline_data_is_skipped(Rs64GfxFrame *f) {
     Gfx *list, *p;
 
     begin(&p, 24, &list);
+    vertices(&p, three_vertices(25), 3);
     cmd(&p, 0xBD000503, 0xD7DDEDFF);
     cmd(&p, 0xFFFFFF00, 0x00590059);
     cmd(&p, 0x02000200, 0x00000000);

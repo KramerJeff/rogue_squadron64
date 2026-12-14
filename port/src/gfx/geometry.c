@@ -146,12 +146,12 @@ static void vertices(Rs64GfxFrame *f, u32 w0, u32 w1) {
     }
 }
 
-static Rs64GfxDraw *open_draw(Rs64GfxFrame *f, Rs64GfxState *s) {
+Rs64GfxDraw *rs64_gfx_open_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto) {
     Rs64GfxDraw *d;
     if (f->draw_count != 0) {
         Rs64GfxDraw same;
         d = &f->draws[f->draw_count - 1];
-        same = s->draw;
+        same = *proto;
         same.first_vertex = d->first_vertex;
         same.vertex_count = d->vertex_count;
         if (d->first_vertex + d->vertex_count == f->vertex_count && memcmp(&same, d, sizeof(same)) == 0) {
@@ -159,10 +159,26 @@ static Rs64GfxDraw *open_draw(Rs64GfxFrame *f, Rs64GfxState *s) {
         }
     }
     d = rs64_gfx_frame_add_draw(f);
-    *d = s->draw;
+    *d = *proto;
     d->first_vertex = f->vertex_count;
     d->vertex_count = 0;
     return d;
+}
+
+int rs64_gfx_slot_clip(int slot, float out[4]) {
+    if (slot < 0 || slot >= MAX_SLOTS || !slots[slot].loaded) {
+        return 0;
+    }
+    out[0] = slots[slot].x;
+    out[1] = slots[slot].y;
+    out[2] = slots[slot].z;
+    out[3] = slots[slot].w;
+    return 1;
+}
+
+void rs64_gfx_projection_scale(float *sx, float *sy) {
+    *sx = projection[0][0];
+    *sy = projection[1][1];
 }
 
 static int slot_of(u32 ref) {
@@ -179,7 +195,7 @@ static void emit(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 o
     int i;
 
     rs64_gfx_bind_textures(f, s);
-    d = open_draw(f, s);
+    d = rs64_gfx_open_draw(f, &s->draw);
     v = rs64_gfx_frame_add_vertices(f, 3);
 
     for (i = 0; i < 3; i++) {
@@ -281,11 +297,6 @@ int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
         case 0x04:
             vertices(f, w0, w1);
             return 1;
-        case 0xBD:
-            if (!inline_fits(f, cmd, 3, op)) {
-                return 1;
-            }
-            return 3;
         case 0xBF:
         case 0xB4:
             if (!inline_fits(f, cmd, (w0 & 2) ? 4 : 2, op)) {

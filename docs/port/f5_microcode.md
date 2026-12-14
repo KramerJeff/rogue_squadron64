@@ -81,11 +81,27 @@ of 0 and 0x1000 at its corners).
 
 ## 0xBD: sprite
 
-`w0` bits 15-8 are a vertex slot times 5, bits 7-0 a mode (bit 0 from face flag 0x400, bit 1 from 0x800, bit 2 from
-0x1000). `w1` is a colour. Two inline slots follow: red, green, blue of the fog colour in bits 31-8 of the first
-word; width and height times 256 in the high and low halves of the second; a texture lookup word; and 0. Built by
-`SPRITE_PACKET` in `renderLitMeshFaceGroup`. This is not F3D's `G_POPMTX`, which has the same number. The walker
-skips its three slots; it is drawn in a later task.
+A camera-facing rectangle centred on a loaded vertex. `w0` bits 15-8 are a vertex slot times 5, bits 7-0 a mode
+(bit 0 from face flag 0x400, bit 1 from 0x800, bit 2 from 0x1000). `w1` is the rectangle's colour, red in the top
+byte. Two inline slots follow: the first holds red, green, blue of the fog colour in bits 31-8 of `w0`, and in `w1`
+the width (high half) and height (low half) times 256, the same units as vertex positions. The second slot's `w0`
+holds the texture size as texture-rectangle coordinates: width times 32 in the high half, height times 32 in the
+low half (`getTextureSlotWidth << 21`, `getTextureSlotHeight << 5`); its `w1` is 0. Built by `SPRITE_PACKET` in
+`renderLitMeshFaceGroup`. This is not F3D's `G_POPMTX`, which has the same number.
+
+The renderer draws it as a quad in clip space around the vertex, so depth and perspective work as for triangles:
+half the width times the projection's x scale each side, half the height times its y scale above and below. The
+top-left corner gets texel (0, 0) and the bottom-right the texture size. Whether width and height are full sizes or
+half sizes, and what the mode bits do, is not settled by the game code; the title screen golden image will show it.
+
+## 0xE4 and 0xE5: texture rectangles
+
+The RDP's own commands, in the two-slot form of `gDPTextureRectangle` (the game never uses the three-slot form with
+separate `RDPHALF` commands). The first slot holds the lower-right corner in `w0` and the tile and upper-left corner
+in `w1`, all in quarter pixels; the second holds s and t (S10.5) in `w0` and dsdx and dtdy (S5.10) in `w1`. Built
+by `drawTextGlyphRect` and the debug text. In copy and fill modes the lower-right corner is inclusive, in one- and
+two-cycle modes exclusive; copy mode moves four texels per dsdx step, so dsdx is divided by 4. 0xE5 swaps the axes:
+s follows y and t follows x.
 
 ## Byte order
 
