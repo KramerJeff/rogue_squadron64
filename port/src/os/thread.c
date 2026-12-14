@@ -3,8 +3,10 @@
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "os_internal.h"
 
@@ -436,8 +438,15 @@ void rs64_os_idle(void) {
 static const char *entry_name(Rs64Thread *t) {
     Dl_info info;
     void *addr = t->main_entry != NULL ? (void *)t->main_entry : (void *)t->entry;
-    if (addr != NULL && dladdr(addr, &info) && info.dli_sname != NULL) {
-        return info.dli_sname;
+    static char where[64];
+    if (addr != NULL && dladdr(addr, &info)) {
+        const char *file = info.dli_fname != NULL ? strrchr(info.dli_fname, '/') : NULL;
+        if (info.dli_sname != NULL) {
+            return info.dli_sname;
+        }
+        snprintf(where, sizeof(where), "%s+0x%lx", file != NULL ? file + 1 : "?",
+                 (unsigned long)((const char *)addr - (const char *)info.dli_fbase));
+        return where;
     }
     return "?";
 }

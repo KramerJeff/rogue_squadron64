@@ -60,12 +60,14 @@ static void no_display_falls_back(void) {
 
 static int submit_then_read(void) {
     static Rs64GfxFrame frame;
-    char path[] = "/tmp/rs64_present_XXXXXX";
-    int fd = mkstemp(path);
+    char path[512];
+    int fd;
     u8 *rgba = NULL;
     int w = 0;
     int h = 0;
     int mode;
+    snprintf(path, sizeof(path), "%s/rs64_present_XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
+    fd = mkstemp(path);
 
     if (fd < 0) {
         check(0, "submit_then_read: temporary file");

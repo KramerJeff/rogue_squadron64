@@ -73,6 +73,11 @@ class ComparePng(unittest.TestCase):
         write_png(self.path("b.png"), 10, 9, solid(10, 9, (0, 0, 0, 255)))
         self.assertNotEqual(self.run_tool(self.path("a.png"), self.path("b.png")), 0)
 
+    def test_file_that_is_not_a_png_fails(self):
+        write_png(self.path("a.png"), 2, 2, solid(2, 2, (0, 0, 0, 255)))
+        with open(self.path("b.png"), "wb") as f:
+            f.write(b"adb: error")
+        self.assertNotEqual(self.run_tool(self.path("a.png"), self.path("b.png")), 0)
 
     def test_describe_counts_colours(self):
         px = solid(4, 2, (1, 2, 3, 255))

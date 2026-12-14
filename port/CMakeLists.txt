@@ -175,7 +175,11 @@ target_link_libraries(rs64 PRIVATE rs64_os ${RS64_GLES_LIBS} m)
 if(SDL2_FOUND)
     target_link_libraries(rs64 PRIVATE SDL2::SDL2)
 endif()
-set_target_properties(rs64 PROPERTIES ENABLE_EXPORTS ON)
+target_link_options(rs64 PRIVATE -Wl,--version-script=${RS64_ROOT}/port/rs64.map)
+set_property(TARGET rs64 APPEND PROPERTY LINK_DEPENDS ${RS64_ROOT}/port/rs64.map)
+add_test(NAME rs64_exports_nothing
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DNM=${CMAKE_NM}
+    -P ${RS64_ROOT}/port/tests/check_exports.cmake)
 
 add_test(NAME native_object_count
     COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_PATCHED} -DOBJECT_LIST=${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt

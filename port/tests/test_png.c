@@ -87,9 +87,11 @@ static void big_image_spans_blocks(const char *path) {
 }
 
 int main(void) {
-    char path[] = "/tmp/rs64_png_XXXXXX";
-    char bad[64];
-    int fd = mkstemp(path);
+    char path[512];
+    char bad[600];
+    int fd;
+    snprintf(path, sizeof(path), "%s/rs64_png_XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
+    fd = mkstemp(path);
 
     if (fd < 0) {
         return 1;

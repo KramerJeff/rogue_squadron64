@@ -27,6 +27,7 @@ ruling rests on a guess.
 | 24 | The screen keeps alpha 1 and draws never write alpha (Task 15), because the N64 screen shows no alpha and no blender mode seen so far reads memory alpha | A blender mode that reads memory alpha or coverage shows wrong edges | Missions |
 | 25 | The title's TM mark shows only its left edge next to the right crest; the N64 shows the whole mark there (Task 15). Owner decision 2026-12-14: fix later, not in this milestone. Text width, the 0xBD sprite size (guess 1) or draw order may be off | Compare the trademark marks with a real N64 capture | Title |
 | 26 | START is orange and OPTIONS yellow on the title; a real capture shows both yellow, taken as the selection highlight caught at another point of its pulse (Task 15) | Compare a few frames with a real capture, or read the menu highlight code | Title |
+| 27 | Texture sampling at texel boundaries is left to the GPU; the RDP steps texture coordinates in fixed point, so stretched textures may pick the neighbouring texel in single columns on some GPUs (Task 16, seen as 1.2% streaks on the Thor) | Compare a stretched texture with a real N64 capture pixel by pixel | Title photo, any scaled image |
 | 23 | Commands that the title boot never reaches (0x05 triangle generator, 0xB3, any other Factor 5 opcode) are unhandled and will show as `handled no` | Boot to the hangar and a mission with RS64_GFX_STATS=1 | Hangar, missions |
 
 ## Game data and boot (milestone 2c, Tasks 1-7)

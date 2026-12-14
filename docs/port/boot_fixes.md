@@ -140,3 +140,7 @@ structs are larger than the N64's.
   the way to the title; it will crash when a mesh with changing vertices or colours is drawn.
 - `texture_loader.c` `findOrCreateMaterial` calls `(Gfx *)mat->dl - 1`, the slot before the chunk, not its header.
   The same on the N64; harmless while material lists fit one chunk.
+
+## Thor (Task 16)
+
+- `rs64` crashed in the Adreno driver while linking the first textured shader ("INTERNAL ERROR: no main() function!", then a jump to address 0). `rs64` exported every symbol, including game functions named like C library functions. With `port/rs64.map` making every symbol local, the boot runs to the title and writes the screenshot.

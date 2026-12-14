@@ -35,13 +35,19 @@ static void sleep_ms(long ms) {
 }
 
 static void case_time_rate(void) {
-    OSTime a = osGetTime();
+    struct timespec h0, h1;
+    OSTime a;
     OSTime b;
     double d;
+    double host;
+    clock_gettime(CLOCK_MONOTONIC, &h0);
+    a = osGetTime();
     sleep_ms(200);
     b = osGetTime();
+    clock_gettime(CLOCK_MONOTONIC, &h1);
     d = (double)(b - a);
-    if (d < 46875000.0 * 0.2 * 0.98 || d > 46875000.0 * 0.2 * 1.02 + 46875.0 * 5) {
+    host = (double)(h1.tv_sec - h0.tv_sec) + (double)(h1.tv_nsec - h0.tv_nsec) / 1e9;
+    if (host < 0.2 || d < 46875000.0 * 0.2 * 0.98 || d > 46875000.0 * host * 1.01) {
         fail("osGetTime rate");
     }
     if (osClockRate != 46875000) {
