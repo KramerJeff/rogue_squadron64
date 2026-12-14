@@ -121,7 +121,7 @@
      pal = isViModeTypePal();
      if (view->menuId == 0) {
 +        static int rs64_title_seen;
-+        if (!rs64_title_seen) {
++        if (!rs64_title_seen && fade >= 1.0f) {
 +            rs64_title_seen = 1;
 +            rs64_milestone("title_screen");
 +        }

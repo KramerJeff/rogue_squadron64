@@ -217,6 +217,18 @@ static void depth_test(void) {
     check(near_rgb(pixel(32, 32), 0, 255, 0, 0), "depth_test: farther quad drawn second loses");
 }
 
+static void framebuffer_stays_opaque(void) {
+    begin();
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 10, 20, 30, 0);
+    draw(G_CYC_1CYCLE, G_RM_XLU_SURF | G_RM_XLU_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE / 2, SIZE, 0, 0, 200, 0, 0, 64);
+    render();
+    check(pixel(48, 32)[3] == 255, "framebuffer_stays_opaque: an alpha 0 draw leaves the screen opaque");
+    check(pixel(16, 32)[3] == 255, "framebuffer_stays_opaque: a blended draw leaves the screen opaque");
+    check(near_rgb(pixel(48, 32), 10, 20, 30, 0), "framebuffer_stays_opaque: colour still written");
+}
+
 static void unknown_combine_falls_back(void) {
     Rs64GfxDraw *d;
 
@@ -247,6 +259,7 @@ int main(void) {
     prim_combine();
     alpha_blend();
     depth_test();
+    framebuffer_stays_opaque();
     unknown_combine_falls_back();
     return failures != 0;
 }

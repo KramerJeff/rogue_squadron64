@@ -1,0 +1,17 @@
+set(rom "$ENV{RS64_ROM}")
+if(NOT rom)
+    set(rom "${DEFAULT_ROM}")
+endif()
+if(NOT EXISTS "${rom}")
+    message("SKIP: no ROM at ${rom}; set RS64_ROM")
+    return()
+endif()
+execute_process(
+    COMMAND "${PYTHON}" -B "${GOLDEN}" check "${RS64}" "${rom}" title_screen
+    RESULT_VARIABLE result
+    OUTPUT_VARIABLE out
+    ERROR_VARIABLE err)
+message("${out}${err}")
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "the title screen does not match its golden image")
+endif()

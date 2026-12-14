@@ -116,6 +116,23 @@ add_dependencies(rs64_game rs64_patched)
 target_compile_options(rs64_game PRIVATE ${RS64_NATIVE_FLAGS})
 target_include_directories(rs64_game PRIVATE ${RS64_NATIVE_INCLUDES})
 
+if(NOT ANDROID)
+    add_executable(test_game_tlut ${RS64_ROOT}/port/tests/test_game_tlut.c ${RS64_PATCHED}/src/main/texture_loader.c
+        ${RS64_ROOT}/port/src/byteswap.c)
+    add_dependencies(test_game_tlut rs64_patched)
+    set_source_files_properties(${RS64_PATCHED}/src/main/texture_loader.c PROPERTIES GENERATED TRUE)
+    target_compile_options(test_game_tlut PRIVATE ${RS64_NATIVE_FLAGS})
+    target_include_directories(test_game_tlut PRIVATE ${RS64_NATIVE_INCLUDES})
+    target_link_options(test_game_tlut PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
+    add_test(NAME test_game_tlut COMMAND test_game_tlut)
+    add_executable(test_game_jfif ${RS64_ROOT}/port/tests/test_game_jfif.c ${RS64_ROOT}/port/src/byteswap.c)
+    add_dependencies(test_game_jfif rs64_patched)
+    target_compile_options(test_game_jfif PRIVATE ${RS64_NATIVE_FLAGS})
+    target_include_directories(test_game_jfif PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_PATCHED}/src)
+    target_link_options(test_game_jfif PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
+    add_test(NAME test_game_jfif COMMAND test_game_jfif)
+endif()
+
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
@@ -185,6 +202,12 @@ add_test(NAME boot_screenshot
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_PNG=${RS64_ROOT}/tools/port/compare_png.py
     -P ${RS64_ROOT}/port/tests/boot_screenshot.cmake)
+add_test(NAME golden_title
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py
+    -P ${RS64_ROOT}/port/tests/golden_title.cmake)
+add_test(NAME golden_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_golden.py)
 add_test(NAME boot_headless
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_headless.cmake)

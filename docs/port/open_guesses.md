@@ -10,13 +10,12 @@ ruling rests on a guess.
 | # | Guess (task) | How to confirm | Shows on |
 |---|---|---|---|
 | 1 | The 0xBD sprite's width and height are full sizes, scaled by the projection's x and y scale; the mode bits (face flags 0x400, 0x800, 0x1000) are ignored (Task 11) | Find a screen that draws sprites; compare their size and orientation with the N64; read what the mode bits select in the game or a reference renderer | Title only if it draws sprites; otherwise the first mission (explosions, lights) |
-| 2 | Images the game builds on the CPU at run time (JPEG decoder output, any procedural texture) are in N64 byte order, like loaded assets (Task 10) | Render a decoded JPEG background and check its colours; or check the decoder's store width | The first screen with a JPEG background |
+| 2 | Images the game builds on the CPU at run time are in N64 byte order, like loaded assets (Task 10). Task 15 disproved it on the title: the JPEG decoder (`jfifReadTile`), the 16-bit texel converter (`parseImageFile` case 2) and the palette packer (`packTlutEntriesRgba5551`) all write 16-bit values with plain stores, and patches now put them in N64 order. Other CPU-built textures (procedural textures, fonts, anything stored as u16 or u32) are unchecked | For each new screen, look for stray colours in palettes or 16-bit textures; find the code that built them and check its store width | Menus, hangar, missions |
 | 3 | Triangle texture coordinates are the game's raw s16 values (uv times 4096) and must be scaled to texels by the G_TEXTURE scale and tile (Task 9); rectangles and sprites already give texels (Task 11). Task 14 found the scale: 0x0382 sets it to (size - 1) << 9, which maps uv 0..1 to texels 0..size-1 | Textured 3D models on screen line up with their textures | Title logo if it is a mesh; hangar and missions |
 | 4 | Quads split as triangles 1-2-3 and 1-3-4 (Task 9) | A non-planar quad shows the same crease as the N64 | Terrain in missions |
 | 5 | The display-list chunk layout: header slot first, 0xB5 continues, 0x07 branches (Task 9), derived from the game code because the reference microcode source could not be read | Every frame renders whole; no missing first command | Every screen; boot_title already fails on runaway lists |
 | 6 | Lit geometry is reported once and drawn unlit (Task 9) | Lit models look as shaded as on the N64 | Hangar and missions; possibly the title |
 | 7 | A tile with mask 0 clamps; format and size pairs outside the plan's list decode as intensity (Task 10) | No texture on screen shows wrong wrapping or grey where colour belongs | Any screen |
-| 8 | A fill rectangle outside fill mode, and every texture rectangle, get white vertex colour and rely on the combiner for colour (Task 11) | Text and filled boxes show their real colours once the combiner runs (Task 12) | Title text, menus |
 | 9 | A segment address is never itself a segment address (no chained segments) (Task 8) | No "segment" errors in RS64_GFX_STATS output across title, menus and a mission | Stats output |
 | 16 | The combiner: noise is 0.5, both LOD fractions are the primitive LOD fraction, key and convert inputs are 0, and the second cycle's TEXEL0/TEXEL1 swap is not modelled (Task 12) | Compare surfaces that use 2-cycle combiners or noise (static, fades) with the N64 | Title fades; missions |
 | 17 | The blender: only memory times 1-alpha (blend) and memory times 1 (additive) are told apart, from the second-cycle fields and FORCE_BL; fog mixes toward the fog colour by shade alpha (Task 12) | Translucent and additive effects and distance fog match the N64 | Title if it fades or glows; missions |
@@ -25,6 +24,9 @@ ruling rests on a guess.
 | 20 | Every frame is drawn into the one screen target; no frame renders into an off-screen image the game later reads as a texture (Task 13) | Check whether any task's colour image is neither front nor back buffer (RS64_GFX_STATS could print it) | Title if it uses a render-to-texture effect; missions |
 | 21 | Closing the window exits cleanly (Task 13); only opening it and running to the title was tried | Close the window by hand under WSLg | Desktop window |
 | 22 | 0xBE ORs its new bits after the mask and does not mask them (Task 14) | Render modes of materials match the N64 (depth, translucency) | Title; missions |
+| 24 | The screen keeps alpha 1 and draws never write alpha (Task 15), because the N64 screen shows no alpha and no blender mode seen so far reads memory alpha | A blender mode that reads memory alpha or coverage shows wrong edges | Missions |
+| 25 | The title's TM mark shows only its left edge next to the right crest; the N64 shows the whole mark there (Task 15). Owner decision 2026-12-14: fix later, not in this milestone. Text width, the 0xBD sprite size (guess 1) or draw order may be off | Compare the trademark marks with a real N64 capture | Title |
+| 26 | START is orange and OPTIONS yellow on the title; a real capture shows both yellow, taken as the selection highlight caught at another point of its pulse (Task 15) | Compare a few frames with a real capture, or read the menu highlight code | Title |
 | 23 | Commands that the title boot never reaches (0x05 triangle generator, 0xB3, any other Factor 5 opcode) are unhandled and will show as `handled no` | Boot to the hangar and a mission with RS64_GFX_STATS=1 | Hangar, missions |
 
 ## Game data and boot (milestone 2c, Tasks 1-7)
@@ -40,4 +42,6 @@ ruling rests on a guess.
 
 ## Confirmed
 
-None yet.
+| # | Guess (task) | Confirmed by |
+|---|---|---|
+| 8 | A fill rectangle outside fill mode, and every texture rectangle, get white vertex colour and rely on the combiner for colour (Task 11) | Task 15: START (orange) and OPTIONS (yellow) on the title show their real colours through the combiner |

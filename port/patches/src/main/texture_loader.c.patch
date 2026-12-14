@@ -1,6 +1,18 @@
 --- a/src/main/texture_loader.c
 +++ b/src/main/texture_loader.c
-@@ -638,8 +638,8 @@
+@@ -622,6 +622,11 @@
+             *dst = GPACK_RGBA5551(src[0], src[1], src[2], 1);
+         }
+     }
++#ifdef TARGET_NATIVE
++    if (count > 0) {
++        rs64_swap16(dst - count, (unsigned long)count);
++    }
++#endif
+     return dst;
+ }
+ 
+@@ -638,8 +643,8 @@
          default:
              return 0xFFFF;
      }
@@ -11,7 +23,59 @@
      }
      if (slot == 0xFFFF) {
          for (slot = 0; slot < gTextureTlutSlotCount; slot++) {
-@@ -1184,9 +1184,9 @@
+@@ -854,6 +859,11 @@
+  * 4-bit copy), the 16-bit loops advance src in the for increment, and alpha is its own variable so that
+  * px | alpha is not folded into a branch.
+  */
++static inline void rs64_tex_put16(u8 *p, u32 v) {
++    p[0] = (u8)(v >> 8);
++    p[1] = (u8)v;
++}
++
+ u8 *parseImageFile(u8 *dst, u16 fmt, u16 w, u16 h, u8 levels, u8 *pixels, void *trans) {
+     u16 stride;
+     s32 lvl;
+@@ -1048,10 +1058,10 @@
+                         s32 swap = (y & 1) << 1;
+                         for (x = 0; x < w; x++, src += 2) {
+                             px = (src[0] >> 7) | ((src[0] << 9) | (src[1] << 1));
+-                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
++                            rs64_tex_put16(&dst[((x ^ swap) << 1)], px);
+                         }
+                         for (; x < stride; x++) {
+-                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
++                            rs64_tex_put16(&dst[((x ^ swap) << 1)], px);
+                         }
+                         dst += stride * 2;
+                     }
+@@ -1062,11 +1072,11 @@
+                         for (x = 0; x < w; x++, src += 2) {
+                             px = (src[0] << 9) | (src[1] << 1);
+                             alpha = px != key16;
+-                            *(u16 *)&dst[((x ^ swap) << 1)] = px | alpha;
++                            rs64_tex_put16(&dst[((x ^ swap) << 1)], px | alpha);
+                         }
+                         px = (px != key16) ? px | 1 : px;
+                         for (; x < stride; x++) {
+-                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
++                            rs64_tex_put16(&dst[((x ^ swap) << 1)], px);
+                         }
+                         dst += stride * 2;
+                     }
+@@ -1075,10 +1085,10 @@
+                         s32 swap = (y & 1) << 1;
+                         for (x = 0; x < w; x++, src += 2) {
+                             px = (src[0] << 9) | (src[1] << 1) | 1;
+-                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
++                            rs64_tex_put16(&dst[((x ^ swap) << 1)], px);
+                         }
+                         for (; x < stride; x++) {
+-                            *(u16 *)&dst[((x ^ swap) << 1)] = px;
++                            rs64_tex_put16(&dst[((x ^ swap) << 1)], px);
+                         }
+                         dst += stride * 2;
+                     }
+@@ -1184,9 +1194,9 @@
      }
      next = parseImageFile(dst, fmt, width, height, levels, pixels, trans);
      if (fmt & 0x800) {

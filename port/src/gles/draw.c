@@ -237,6 +237,7 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
     sy = out_h / fb_h;
     glBindFramebuffer(GL_FRAMEBUFFER, rs64_gles_framebuffer());
     glViewport(0, 0, out_w, out_h);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(f->vertex_count * sizeof(Rs64GfxVertex)), f->vertices, GL_STREAM_DRAW);
