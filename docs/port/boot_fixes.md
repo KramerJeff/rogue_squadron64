@@ -43,6 +43,10 @@ pointers.
 | `src/menu_overlay/menu_screens.c` | 164 | `MenuCameraSetup`'s `scene`, `lights`, `late` and `early` are `intptr_t`, and the 14 stores into them cast to `intptr_t` | they held pointers in `s32` fields, which `setupCameraMatrices` reads as pointers |
 | `src/main/asset_subchunk_loading.c` | 46, 120, 211 | the three full-header image loaders rebuild the file with `rs64_image_file_replace` / `rs64_image_single_replace` and drop their offset adding | the files are big-endian, and their `texture_entry` holds 32-bit offsets where the native struct holds 8-byte pointers |
 | `src/main/debug_text.c`, `src/main/font_and_player_anim.c`, `src/menu_overlay/format_text_elements.c` | 159, 168; 411; 291 | partial-header images are swapped in place with `rs64_image_fix_partial`; the debug font reads its flags as the high byte of `flags_type` | the 12-byte header is big-endian; its byte view of `flags_type` is the other byte on a little-endian host |
+| `include/main/asset_dma_manifest.h` | 41 | `ServiceMessage.flagtype.as_struct` puts `type` before `flag` | the asset worker reads the request type from the second byte of the flag word, which is the other byte on a little-endian host; every read and close request fell through to the open branch and no asset data arrived |
+| `src/main/save_eeprom_pak.c` | 374 | `initSaveData` swaps the save description record after copying it | the record is big-endian data from the blob |
+| `src/main/text_files.c` | 41, 48, 63 | `loadTxtFile` swaps the header, the string offset table and the voice offset table after reading them | text files are big-endian |
+| `src/main/mesh_objects.c` | 170-190 | `load_hmt_and_hob` rebuilds the HMT with `rs64_hmt_load` and drops its offset adding | the HMT is big-endian, and its texture section and `texture_entry` hold 32-bit file offsets where the native structs hold pointers |
 | `src/menu_overlay/menu_screens.c` | 2078 | `drawTitleTrademarks` calls `rs64_milestone("title_screen")` the first time it draws the title | boot progress for `--exit-at` |
 
 ## Port code
@@ -56,7 +60,7 @@ pointers.
 | `port/src/os/gu.c` | `guPerspective`, `guScale`, `guMtxCatL` | the boot frames set up a camera; the plan had them in milestone 2c |
 | `port/src/audio_stub.c` | `initAudioSubsystem` and `reapplyAudioConfig` fail, so MusyX stays inactive; the MusyX voice and IRQ helpers do nothing | no audio until milestone 4; the sound data is still big-endian, and its parsers loop on it |
 | `port/src/hand_asm.c` | `zmemcpy` in C | hand-written assembly; zlib and the menu use it |
-| `port/src/assets/convert.c`, `port/src/assets/images.c` | the field-table converter, and the image converters | asset files are big-endian with 32-bit offsets |
+| `port/src/assets/convert.c`, `port/src/assets/images.c`, `port/src/assets/hmt.c` | the field-table converter, and the image and HMT converters | asset files are big-endian with 32-bit offsets |
 | `port/src/data_templates.c` | the four glyph material and texture templates as real structs | `INCLUDE_RODATA` data with pointers cannot be copied from the ROM; their name pointer was null |
 | `port/src/os/pi.c` | prints a backtrace before aborting on a DMA past the ROM end | find the caller |
 | `port/src/os/thread.c` | `RS64_OS_TRACE=1` prints every thread switch; `--timeout` dumps the threads from the watchdog thread; the watchdog also stops a thread that runs 10 s without an OS call, and sends `SIGABRT` to the stuck thread so the crash handler prints its stack; destroyed and finished threads free their slots and host threads | diagnose hangs; the save service destroys and recreates its worker |

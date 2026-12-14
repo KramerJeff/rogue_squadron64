@@ -1,0 +1,41 @@
+--- a/src/main/mesh_objects.c
++++ b/src/main/mesh_objects.c
+@@ -5,6 +5,7 @@
+ // Per frame, submitMeshInstanceIfVisible / selectMeshLodAndSubmitForRender cull an instance, pick its LOD
+ // (rebuildMeshInstanceNodesInline) and link it into the render list. Also: named node and attach-point lookups.
+ #include "common.h"
++#include "rs64_native.h"
+ #include "game_settings.h"
+ 
+ #include "main/main_heap.h"
+@@ -170,21 +171,17 @@
+         decrypt_ns_hmt((u8 *)hmt, size, gGameSettings.nabooStarfighterCheatHash);
+         animColors = NULL;
+     }
++    {
++        struct HmtFile *rs64_hmt = rs64_hmt_load((u8 *)hmt, size, 4);
++        if (rs64_hmt == NULL) {
++            rs64_hmt = rs64_hmt_load((u8 *)hmt, size, 0);
++        }
++        rs_free(hmt);
++        hmt = rs64_hmt;
++    }
+     if (hmt->textures != NULL) {
+-        tex = (struct HmtTextureSection *)((u8 *)hmt + (u32)hmt->textures);
+-        hmt->textures = tex;
++        tex = hmt->textures;
+         for (i = 0; i < tex->count; i++) {
+-            if (tex->ents[i].plte_offset != NULL) {
+-                tex->ents[i].plte_offset = (u8 *)tex->ents[i].plte_offset + (u32)hmt;
+-            }
+-            if (tex->ents[i].texture_name_offset != NULL) {
+-                tex->ents[i].texture_name_offset = tex->ents[i].texture_name_offset + (u32)hmt;
+-            }
+-            for (j = 0; j < 8; j++) {
+-                if (tex->ents[i].pixel_offsets[j] != NULL) {
+-                    tex->ents[i].pixel_offsets[j] = (u8 *)tex->ents[i].pixel_offsets[j] + (u32)hmt;
+-                }
+-            }
+             if (flags & 2) {
+                 downscaleImageHalfResBoxFilter((struct HalfImg *)&tex->ents[i]);
+                 if (flags & 4) {

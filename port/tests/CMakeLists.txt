@@ -31,3 +31,4 @@ set_tests_properties(boot_gfx_tasks PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no
 rs64_add_test(test_data_templates test_data_templates.c ${RS64_ROOT}/port/src/data_templates.c)
 rs64_add_test(test_asset_convert test_asset_convert.c ${RS64_ROOT}/port/src/assets/convert.c)
 rs64_add_test(test_asset_images test_asset_images.c ${RS64_ROOT}/port/src/assets/images.c)
+rs64_add_test(test_asset_hmt test_asset_hmt.c ${RS64_ROOT}/port/src/assets/hmt.c)
