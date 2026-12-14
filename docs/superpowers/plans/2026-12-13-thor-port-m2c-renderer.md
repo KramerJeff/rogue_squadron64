@@ -41,15 +41,15 @@ of `docs/superpowers/specs/2026-12-13-ayn-thor-native-port-design.md`.
 
 1. A display list that points outside the arena, segments and the game image (stale pointer, garbage word): the
    interpreter reports it once per frame with the opcode and list offset, skips that command and keeps the frame.
-   Test in Task 3.
+   Test in Task 8.
 2. A list with no end, or one that calls itself: the walker stops after 1,000,000 commands or a call depth of 32,
-   reports it, and the frame still presents. Test in Task 3.
+   reports it, and the frame still presents. Test in Task 8.
 3. A texture load larger than TMEM (4 KiB), or a tile whose size runs past TMEM: the load is clamped to TMEM and the
-   decoder reads no byte outside it. Test in Task 5.
+   decoder reads no byte outside it. Test in Task 10.
 4. A combiner or blender mode never seen before: the shader cache builds it on demand and never fails a frame; a
-   GLSL compile failure prints the mode and falls back to vertex colour. Test in Task 7.
+   GLSL compile failure prints the mode and falls back to vertex colour. Test in Task 12.
 5. The window closed, or no display (no `DISPLAY`/`WAYLAND_DISPLAY`): closing exits `rs64` with 0; without a display,
-   `rs64` says so and runs headless instead of crashing. Test in Task 8.
+   `rs64` says so and runs headless instead of crashing. Test in Task 13.
 
 ---
 
@@ -66,7 +66,7 @@ Today the hook in `osSpTaskStartGo` sees `data_ptr == NULL` and `data_size` hold
 **Interfaces:**
 - Produces: `void rs64_gfx_run_task(OSTask *task);` called by `osSpTaskStartGo` for `M_GFXTASK`, replacing
   `rs64_gfx_task_hook`. With `RS64_GFX_STATS=1` it prints one line per task to stderr:
-  `gfx: task <n> list 0x<8 hex digits> commands <count>`. The command count comes from Task 3; until then it is 0.
+  `gfx: task <n> list 0x<8 hex digits> commands <count>`. The command count comes from Task 8; until then it is 0.
 
 - [ ] **Step 1: Write the failing boot test.** `boot_gfx_tasks.cmake`, ROM-gated like `boot_headless.cmake`, runs
   `rs64 --rom <rom> --save-dir <tmp> --exit-at save_loaded --timeout 60` with `RS64_GFX_STATS=1`. It fails unless
@@ -83,7 +83,12 @@ Today the hook in `osSpTaskStartGo` sees `data_ptr == NULL` and `data_size` hold
   `docs/port/boot_fixes.md` and `docs/port/undefined_symbols.md`: "Hand the graphics task and its display list to
   the renderer".
 
-### Task 2: The headless boot reaches the title screen
+### Task 2: The headless boot reaches the legal screen (done in part; finished by Task 7)
+
+Committed as 18890a0: the boot reaches `runLegalScreen` and stops at `instantiateHobObjectByName("mempak")`,
+because asset files are still big-endian N64 layout. `boot_title.cmake` exists but is registered in Task 7.
+
+### Task 2 (original text, kept for reference)
 
 **Files:**
 - Modify: `port/src/hand_asm.c` (C versions of the hand-written functions the boot hits), patches as needed
@@ -111,7 +116,157 @@ Today the hook in `osSpTaskStartGo` sees `data_ptr == NULL` and `data_size` hold
 - [ ] **Step 5: Commit** `port/src/hand_asm.c`, the tests, the patches, `boot_fixes.md` and `undefined_symbols.md`:
   "Boot the native port headless to the title screen".
 
-### Task 3: Display-list walker, address resolution and F3D state commands
+### Task 3: The asset converter core
+
+Asset files are big-endian and hold 32-bit file offsets where the game's structs (as compiled natively) hold 8-byte
+pointers. The game relocates them in place by adding the load address; natively each file is rebuilt as native
+structs in the arena by a converter driven by field tables.
+
+**Files:**
+- Create: `port/src/assets/convert.h`, `port/src/assets/convert.c`
+- Modify: `port/CMakeLists.txt` (`port/src/assets/*.c` join `rs64_port`)
+- Test: `port/tests/test_asset_convert.c`
+
+**Interfaces:**
+- Produces:
+  ```c
+  enum { RS64_F_U8, RS64_F_U16, RS64_F_U32, RS64_F_F32, RS64_F_BYTES, RS64_F_OFFSET, RS64_F_END };
+  typedef struct Rs64Field { u8 kind; u16 n64_offset; u16 native_offset; u16 count; const struct Rs64Struct *target; } Rs64Field;
+  typedef struct Rs64Struct { const char *name; u16 n64_size; u16 native_size; const Rs64Field *fields; } Rs64Struct;
+  typedef struct Rs64Convert Rs64Convert;
+  Rs64Convert *rs64_convert_begin(const u8 *file, u32 size, u16 heap_flags);
+  void *rs64_convert_at(Rs64Convert *c, const Rs64Struct *s, u32 file_offset, u32 count);
+  void *rs64_convert_bytes(Rs64Convert *c, u32 file_offset, u32 size, int swap_width);
+  int rs64_convert_end(Rs64Convert *c);
+  ```
+  - `rs64_convert_at` converts `count` consecutive structs at a file offset into one native allocation (`rs_malloc`
+    with the given heap flags) and returns it. It byte-swaps each scalar.
+  - An `RS64_F_OFFSET` field becomes a pointer to its converted `target`, or NULL for offset 0. The target is
+    converted on demand, once per file offset: a map from file offset to native address makes shared and circular
+    links (sibling lists, parent pointers) resolve to the same object.
+  - `rs64_convert_bytes` copies raw data (pixels, faces) and swaps it in units of 1, 2 or 4 bytes.
+  - An offset past the file end, or a struct running past it, marks the conversion failed. That field becomes NULL
+    and `rs64_convert_end` returns -1 and prints the struct name and offset once.
+  - `rs64_convert_end` frees the source-side bookkeeping, not the converted data.
+
+- [ ] **Step 1: Write `test_asset_convert.c`** on synthetic big-endian files built in the test:
+  - `scalars_swap`: a struct with u8, u16, u32 and f32 fields (`1.5f` big-endian) converts to native values at the
+    native offsets.
+  - `offset_becomes_pointer`: a header whose offset field points at a child struct gives a pointer to the converted
+    child; offset 0 gives NULL.
+  - `shared_target_converted_once`: two offsets to the same child give the same pointer.
+  - `circular_list`: a two-node doubly linked list (next/prev offsets) converts with `a->next == b`, `b->prev == a`.
+  - `out_of_range_fails`: an offset past the end gives NULL and `rs64_convert_end` returns -1.
+  - `bytes_swap_16`: `rs64_convert_bytes` with width 2 swaps each halfword.
+- [ ] **Step 2: Run it.** Expected: FAIL (undefined functions).
+- [ ] **Step 3: Write `convert.c`.**
+- [ ] **Step 4: Run it.** Expected: PASS; suite green.
+- [ ] **Step 5: Commit:** "Add a field-table converter for big-endian asset files".
+
+### Task 4: Image and font files
+
+**Files:**
+- Create: `port/src/assets/images.c`
+- Modify: the patches of the image loaders the boot reaches (start with `loadFont` and the image readers in
+  `asset_subchunk_loading.c` and `format_text_elements.c`; `docs/image_files/image_files.md` describes both header
+  forms)
+- Test: `port/tests/test_asset_images.c`
+
+**Interfaces:**
+- Consumes: Task 3's converter.
+- Produces:
+  - `void rs64_image_fix_partial(struct partial_image_header *img, u32 size)`: swaps a partial-header image in place.
+    The header is 0xC bytes with no pointers, so its layout does not change. Pixel data stays in N64 byte order,
+    because the renderer reads it as TMEM bytes.
+  - `struct full_image_header *rs64_image_load_full(const u8 *file, u32 size, u16 heap_flags)`: a full-header image
+    (`image_size` plus a `texture_entry` with pixel, palette and name offsets) as a native `texture_entry` whose
+    pointers point into the copied data.
+  - The patched loaders call these right after their DMA, in place of their own offset-adding.
+
+- [ ] **Step 1: Write `test_asset_images.c`:**
+  - `partial_header_swapped`: a synthetic partial image (flags 0x1234, 32x16, transparency colour 1,2,3,4) reads
+    back with those values natively. Its first pixel bytes are unchanged.
+  - `full_header_pointers`: a synthetic full image with 2 mip offsets, a palette offset and a name offset gives
+    native pointers to the right bytes and the name string.
+- [ ] **Step 2: Run it.** Expected: FAIL.
+- [ ] **Step 3: Write `images.c` and patch the loaders.**
+- [ ] **Step 4: Run it**, then the boot (`--exit-at title_screen --timeout 60`). Expected: the test passes and the
+  boot gets past `loadFont` with correct glyph sizes. The `fonts/...` assets load with sizes that make sense
+  (print them once with `RS64_ASSET_TRACE=1`, a stderr line per converted asset: name, size, kind).
+- [ ] **Step 5: Commit** (with any `boot_fixes.md` rows): "Load image and font files natively".
+
+### Task 5: HMT texture and material files
+
+**Files:**
+- Create: `port/src/assets/hmt.c`
+- Modify: `load_hmt_and_hob` patch (`src/main/mesh_objects.c`, the HMT half: from the DMA to the
+  `registerHmtTextureInTable` loop); `docs/hmt_files/hmt_files.md` describes the format
+- Test: `port/tests/test_asset_hmt.c`
+
+**Interfaces:**
+- Consumes: Tasks 3 and 4.
+- Produces: `struct HmtFile *rs64_hmt_load(const u8 *file, u32 size, u16 heap_flags)`: the native `HmtFile` with its
+  materials array and its `HmtTextureSection`, every `texture_entry` pointer resolved. The patch replaces the
+  in-place relocation with this call. `decrypt_ns_hmt` runs on the raw file before conversion, as the game does.
+
+- [ ] **Step 1: Write `test_asset_hmt.c`:** a synthetic HMT with 2 materials (one textured, one not) and 1 texture
+  with 2 mips and a palette converts with the material fields, the texture's width, height, depth and flags, and
+  pixel, palette and name pointers to the right bytes.
+- [ ] **Step 2: Run it.** Expected: FAIL.
+- [ ] **Step 3: Write `hmt.c` and the patch.**
+- [ ] **Step 4: Run it**, then the boot. Expected: PASS; the boot gets past the HMT half of `load_hmt_and_hob`.
+- [ ] **Step 5: Commit:** "Load HMT texture and material files natively".
+
+### Task 6: HOB model files
+
+**Files:**
+- Create: `port/src/assets/hob.c`
+- Modify: `load_hmt_and_hob` patch (the HOB half); `include/hob.h` patch where a `u32` field holds a pointer
+  (`object_entry.offs.hdr.namedEntryTables`, `meshdef1_prelude.meshdef1_offsets_mostly` and any other the code casts
+  to a pointer) becomes `uintptr_t`; `docs/hob_files/hob_files.md` describes the format
+- Test: `port/tests/test_asset_hob.c`
+
+**Interfaces:**
+- Consumes: Task 3.
+- Produces: `struct HobFile *rs64_hob_load(const u8 *file, u32 size, u16 heap_flags)`: the native `HobFile` with every
+  object entry, prelude, `meshdef0` tree, `meshdef1` list, facegroup list, exclude table and named-entry table
+  converted and linked.
+  - Vertices (`s16` x, y, z, pad) are swapped as halfwords.
+  - Faces are variable-size. Each face's size and the offsets of its index, colour and texture-coordinate parts
+    come from `stuffed_data`. Indices are swapped as halfwords, colours not at all, and texture coordinates and the
+    leading words as words.
+  - The patch keeps the game's per-object field resets (`ashort`, `bshort`, `afloat_list[0]` and the rest) and drops
+    only the offset adding. `copyMode` copies the converted file with `rs64_hob_load` twice instead of `zmemcpy`.
+
+- [ ] **Step 1: Write `test_asset_hob.c`:** a synthetic HOB with one object, one `meshdef0` with one child, one
+  `meshdef1` with one facegroup of two faces (a textured triangle and a coloured quad) and 4 vertices converts with:
+  - the object name and its lists linked;
+  - `meshdef0.inner.firstChild->parent` pointing back;
+  - vertex values;
+  - each face's indices, colours and texture coordinates in native order.
+- [ ] **Step 2: Run it.** Expected: FAIL.
+- [ ] **Step 3: Write `hob.c` and the patches.**
+- [ ] **Step 4: Run it**, then the boot. Expected: PASS; `instantiateHobObjectByName("mempak")` returns an object.
+- [ ] **Step 5: Commit:** "Load HOB model files natively".
+
+### Task 7: The headless boot reaches the title screen
+
+**Files:**
+- Modify: `port/tests/CMakeLists.txt` (register `boot_title`), loaders and patches as the boot needs
+- Create (as needed): `port/src/assets/<format>.c` for text files (`docs/text_files/text_files.md`) and any other
+  format the boot to the title reads
+
+- [ ] **Step 1: Register `boot_title`** (as written in the original Task 2 step 1). Run it. Expected: FAIL at the
+  next missing piece.
+- [ ] **Step 2: Loop until it passes.** For each stop:
+  - a new asset format gets a converter function and a synthetic-file test first, as in Tasks 4-6;
+  - a hand-written function gets the original Task 2 step 3 treatment;
+  - a crash from a pointer or layout gets a patch and a `boot_fixes.md` row;
+  - a sound helper gets a do-nothing stub.
+- [ ] **Step 3: Run the suite.** Expected: all tests pass, including `boot_title`.
+- [ ] **Step 4: Commit:** "Boot the native port headless to the title screen".
+
+### Task 8: Display-list walker, address resolution and F3D state commands
 
 **Files:**
 - Create: `port/src/gfx/interp.c`, `port/src/gfx/addr.c`, `port/src/gfx/frame.c`
@@ -166,14 +321,14 @@ Today the hook in `osSpTaskStartGo` sees `data_ptr == NULL` and `data_size` hold
 - [ ] **Step 4: Run it.** Expected: PASS; suite green.
 - [ ] **Step 5: Commit:** "Walk display lists and keep RSP and RDP state in the native renderer".
 
-### Task 4: Matrices, vertices, triangles and the viewport (F3D plus Factor 5 vertex and triangle formats)
+### Task 9: Matrices, vertices, triangles and the viewport (F3D plus Factor 5 vertex and triangle formats)
 
 **Files:**
 - Create: `port/src/gfx/geometry.c`, `docs/port/f5_microcode.md`
 - Test: `port/tests/test_gfx_geometry.c`
 
 **Interfaces:**
-- Consumes: Task 3's frame and state.
+- Consumes: Task 8's frame and state.
 - Produces:
   - Clip-space `Rs64GfxVertex` entries and one `Rs64GfxDraw` per run of triangles that share state.
   - Commands: `G_MTX` (load/mul, push, projection/modelview, 64-byte `Mtx` in s15.16 split halves), `G_POPMTX`,
@@ -203,7 +358,7 @@ Today the hook in `osSpTaskStartGo` sees `data_ptr == NULL` and `data_size` hold
 - [ ] **Step 6: Commit** with `docs/port/f5_microcode.md`: "Transform vertices and emit triangles for the
   Factor 5 vertex and triangle commands".
 
-### Task 5: TMEM, tiles and texture decoding
+### Task 10: TMEM, tiles and texture decoding
 
 **Files:**
 - Create: `port/src/gfx/tmem.c`, `port/src/gfx/texture.c`
@@ -231,7 +386,7 @@ Today the hook in `osSpTaskStartGo` sees `data_ptr == NULL` and `data_size` hold
 - [ ] **Step 4: Run it.** Expected: PASS; suite green.
 - [ ] **Step 5: Commit:** "Model TMEM and decode every N64 texture format in the native renderer".
 
-### Task 6: Rectangles and fills
+### Task 11: Rectangles and fills
 
 **Files:**
 - Create: `port/src/gfx/rect.c`
@@ -258,7 +413,7 @@ Today the hook in `osSpTaskStartGo` sees `data_ptr == NULL` and `data_size` hold
 - [ ] **Step 4: Run it.** Expected: PASS; suite green.
 - [ ] **Step 5: Commit** with the notes: "Turn fills and textured rectangles into draws".
 
-### Task 7: The GLES 3 backend, off screen, and PNG files
+### Task 12: The GLES 3 backend, off screen, and PNG files
 
 **Files:**
 - Create: `port/src/gles/egl.c`, `port/src/gles/draw.c`, `port/src/gles/shader.c`, `port/src/gles/gles.h`,
@@ -308,7 +463,7 @@ Today the hook in `osSpTaskStartGo` sees `data_ptr == NULL` and `data_size` hold
 - [ ] **Step 5: Run them.** Expected: PASS on the WSL desktop (Mesa); suite green.
 - [ ] **Step 6: Commit:** "Draw renderer frames with OpenGL ES 3 off screen and write PNG screenshots".
 
-### Task 8: The present thread, the window and screenshots
+### Task 13: The present thread, the window and screenshots
 
 **Files:**
 - Create: `port/src/present.c`, `port/src/present.h`
@@ -351,7 +506,7 @@ Today the hook in `osSpTaskStartGo` sees `data_ptr == NULL` and `data_size` hold
   closes cleanly.
 - [ ] **Step 6: Commit:** "Present renderer frames in a window or off screen and take screenshots".
 
-### Task 9: Every command the title screen uses
+### Task 14: Every command the title screen uses
 
 **Files:**
 - Modify: `port/src/gfx/*.c`, `docs/port/f5_microcode.md`
@@ -375,7 +530,7 @@ Today the hook in `osSpTaskStartGo` sees `data_ptr == NULL` and `data_size` hold
 - [ ] **Step 4: Run the suite.** Expected: green.
 - [ ] **Step 5: Commit:** "Handle every Factor 5 command the title screen uses".
 
-### Task 10: The title screen golden image
+### Task 15: The title screen golden image
 
 **Files:**
 - Create: `port/tests/golden_title.cmake`, `tools/port/golden.py`
@@ -397,12 +552,12 @@ Today the hook in `osSpTaskStartGo` sees `data_ptr == NULL` and `data_size` hold
 - [ ] **Step 3: Write `golden.py` and `golden_title.cmake`.**
 - [ ] **Step 4: Run `golden.py check`, open `build/golden/title_screen.new.png`, and compare it by eye with the title
   screen as the N64 shows it (logo, trademark lines, "press start").** Fix renderer faults that show as test-first
-  changes in Tasks 3-9's tests. When it looks right, send the PNG to the user with SendUserFile and ask them to
+  changes in Tasks 8-14's tests. When it looks right, send the PNG to the user with SendUserFile and ask them to
   confirm it. On their yes, run `golden.py accept title_screen`.
 - [ ] **Step 5: Run the suite.** Expected: green, with `golden_title` passing.
 - [ ] **Step 6: Commit** the tools and tests (no PNG): "Compare the title screen with a local golden image".
 
-### Task 11: The title screen on the Thor
+### Task 16: The title screen on the Thor
 
 **Files:**
 - Modify: `port/CMakeLists.txt` (Android: `rs64_gles` with NDK `EGL` and `GLESv3`; no SDL)
