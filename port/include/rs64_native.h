@@ -10,5 +10,9 @@ void rs64_os_idle(void);
 void rs64_swap32(void *p, unsigned long nwords);
 void rs64_swap16(void *p, unsigned long nhalves);
 void rs64_swap_manifest_entries(void *entries, unsigned long count);
+struct partial_image_header;
+void rs64_image_fix_partial(struct partial_image_header *img);
+void *rs64_image_file_replace(void *file, unsigned int size, unsigned int *native_size);
+void *rs64_image_single_replace(void *file);
 
 #endif

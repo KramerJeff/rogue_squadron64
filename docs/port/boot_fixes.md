@@ -41,6 +41,8 @@ pointers.
 | `src/menu_overlay/format_text_elements.c` | 377 | `allocBlankTextureContext` names its texture in a writable array | it wrote a letter into the string literal `"P____"`, which is read-only natively |
 | `src/main/display_list_builder.c` | 3476 | `SubtitleNode`'s second word is pointer-sized | it views a `ui_element`, whose second field is a pointer |
 | `src/menu_overlay/menu_screens.c` | 164 | `MenuCameraSetup`'s `scene`, `lights`, `late` and `early` are `intptr_t`, and the 14 stores into them cast to `intptr_t` | they held pointers in `s32` fields, which `setupCameraMatrices` reads as pointers |
+| `src/main/asset_subchunk_loading.c` | 46, 120, 211 | the three full-header image loaders rebuild the file with `rs64_image_file_replace` / `rs64_image_single_replace` and drop their offset adding | the files are big-endian, and their `texture_entry` holds 32-bit offsets where the native struct holds 8-byte pointers |
+| `src/main/debug_text.c`, `src/main/font_and_player_anim.c`, `src/menu_overlay/format_text_elements.c` | 159, 168; 411; 291 | partial-header images are swapped in place with `rs64_image_fix_partial`; the debug font reads its flags as the high byte of `flags_type` | the 12-byte header is big-endian; its byte view of `flags_type` is the other byte on a little-endian host |
 | `src/menu_overlay/menu_screens.c` | 2078 | `drawTitleTrademarks` calls `rs64_milestone("title_screen")` the first time it draws the title | boot progress for `--exit-at` |
 
 ## Port code
@@ -54,6 +56,7 @@ pointers.
 | `port/src/os/gu.c` | `guPerspective`, `guScale`, `guMtxCatL` | the boot frames set up a camera; the plan had them in milestone 2c |
 | `port/src/audio_stub.c` | `initAudioSubsystem` and `reapplyAudioConfig` fail, so MusyX stays inactive; the MusyX voice and IRQ helpers do nothing | no audio until milestone 4; the sound data is still big-endian, and its parsers loop on it |
 | `port/src/hand_asm.c` | `zmemcpy` in C | hand-written assembly; zlib and the menu use it |
+| `port/src/assets/convert.c`, `port/src/assets/images.c` | the field-table converter, and the image converters | asset files are big-endian with 32-bit offsets |
 | `port/src/data_templates.c` | the four glyph material and texture templates as real structs | `INCLUDE_RODATA` data with pointers cannot be copied from the ROM; their name pointer was null |
 | `port/src/os/pi.c` | prints a backtrace before aborting on a DMA past the ROM end | find the caller |
 | `port/src/os/thread.c` | `RS64_OS_TRACE=1` prints every thread switch; `--timeout` dumps the threads from the watchdog thread; the watchdog also stops a thread that runs 10 s without an OS call, and sends `SIGABRT` to the stuck thread so the crash handler prints its stack; destroyed and finished threads free their slots and host threads | diagnose hangs; the save service destroys and recreates its worker |
@@ -67,4 +70,7 @@ pointers.
 - If a mapping's addresses, cut to 32 bits, fall in the arena, `rs64` warns at start: a truncated pointer there writes
   game memory instead of faulting. Odd arena corruption on a run that printed the warning may be such a pointer;
   a rerun gets a new address layout.
+- Six image readers outside the title path (`animation_phase_pools.c`, `craft_npc_spawning.c`, `explosion_effects.c`,
+  `resource_tracking.c`, `bridge_level_select.c`, `hangar_scene.c`) still relocate full-header images in place with
+  `full_header_image_offset_convert`, which is wrong natively.
 - `data_symbols.tsv` still lists `D_B0144340`, `D_B0144380` and `dataBlockHeaderSize`, which no patched code uses.

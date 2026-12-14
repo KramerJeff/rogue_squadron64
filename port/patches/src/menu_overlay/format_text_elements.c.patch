@@ -1,6 +1,22 @@
 --- a/src/menu_overlay/format_text_elements.c
 +++ b/src/menu_overlay/format_text_elements.c
-@@ -374,6 +374,7 @@
+@@ -5,6 +5,7 @@
+ // Also: the full-screen fade sprite (startScreenFade, stepScreenFade, isScreenFadeActive, endScreenFade) and
+ // drop shadows made of the GRAD1/GRAD2 gradient textures (attachDropShadow, updateDropShadow).
+ #include "common.h"
++#include "rs64_native.h"
+ 
+ #include "compiler/gcc/string.h"
+ 
+@@ -289,6 +290,7 @@
+     rs_memset(ctx, 0U, sizeof(struct TextureContext));
+     sprintf(path, "backdrop/%s", name);
+     ctx->image = load_asset(path);
++    rs64_image_fix_partial(ctx->image);
+     ctx->flags = 0;
+     ctx->width = tileWidth;
+     ctx->height = tileHeight;
+@@ -374,6 +376,7 @@
  
  
  struct TextureContext *allocBlankTextureContext(s16 width, s16 height) {
@@ -8,7 +24,7 @@
      struct material_entry mat = {
          .material_type = 1,
          .texture_index = 0,
-@@ -387,7 +388,7 @@
+@@ -387,7 +390,7 @@
      struct texture_entry tex = {
          .pixel_offsets       = {NULL},
          .plte_offset         = NULL,
