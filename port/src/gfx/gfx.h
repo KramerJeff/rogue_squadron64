@@ -43,7 +43,7 @@ typedef struct Rs64GfxDraw {
     Rs64GfxTile tile[2];
     int screen_space;
     u8 st_in_texels;
-    u16 texture_scale_s, texture_scale_t;
+    u32 texture_scale_s, texture_scale_t;
     u32 cimg, zimg;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
@@ -65,7 +65,7 @@ typedef struct Rs64GfxFrame {
 
 typedef struct {
     Rs64GfxDraw draw;
-    u16 texture_scale_s, texture_scale_t;
+    u32 texture_scale_s, texture_scale_t;
     u8 texture_level, texture_tile, texture_on;
     u32 cimg;
     u16 cimg_width;
@@ -92,6 +92,8 @@ int rs64_gfx_slot_clip(int slot, float out[4]);
 void rs64_gfx_projection_scale(float *sx, float *sy);
 int rs64_gfx_rect_command(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f);
+u32 rs64_gfx_op_count(u32 op);
+int rs64_gfx_op_handled(u32 op);
 const Rs64GfxState *rs64_gfx_debug_state(void);
 void rs64_gfx_segment_set(int segment, u32 base);
 void rs64_gfx_segments_reset(void);

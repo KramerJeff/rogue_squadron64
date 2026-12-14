@@ -273,6 +273,16 @@ static int inline_fits(Rs64GfxFrame *f, const Gfx *cmd, u32 slots, u32 op) {
     return 1;
 }
 
+static void texture_size(Rs64GfxState *s, const Gfx *cmd) {
+    u32 hi = cmd[1].words.w0;
+    u32 lo = cmd[2].words.w0;
+
+    s->texture_scale_s = (hi & 0xFFFF0000u) | (lo >> 16);
+    s->texture_scale_t = (hi << 16) | (lo & 0xFFFF);
+    s->draw.texture_scale_s = s->texture_scale_s;
+    s->draw.texture_scale_t = s->texture_scale_t;
+}
+
 int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
     u32 w0 = cmd->words.w0;
     u32 w1 = cmd->words.w1;
@@ -293,10 +303,23 @@ int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
                 viewport(s, cmd);
                 return 3;
             }
+            if (w0 == 0x03820000 && w1 == 0) {
+                if (!inline_fits(f, cmd, 3, op)) {
+                    return 1;
+                }
+                texture_size(s, cmd);
+                return 3;
+            }
             return 0;
         case 0x04:
             vertices(f, w0, w1);
             return 1;
+        case 0xBE:
+            if (!inline_fits(f, cmd, 2, op)) {
+                return 1;
+            }
+            s->draw.othermode_l = (s->draw.othermode_l & cmd[1].words.w0) | w1;
+            return 2;
         case 0xBF:
         case 0xB4:
             if (!inline_fits(f, cmd, (w0 & 2) ? 4 : 2, op)) {

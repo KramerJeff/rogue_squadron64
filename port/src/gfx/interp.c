@@ -19,6 +19,8 @@ typedef struct {
 } ListPos;
 
 static Rs64GfxState state;
+static u32 op_counts[256];
+static u8 op_unknown[256];
 static const ListPos *current;
 
 const Rs64GfxState *rs64_gfx_debug_state(void) {
@@ -137,6 +139,7 @@ static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
             break;
         default:
             f->unknown++;
+            op_unknown[op & 0xFF] = 1;
             break;
     }
 }
@@ -175,6 +178,7 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
             break;
         }
         f->commands++;
+        op_counts[op]++;
         if (op == OP(G_ENDDL)) {
             if (depth == 0) {
                 break;
@@ -233,4 +237,12 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
         }
         pos.pc++;
     }
+}
+
+u32 rs64_gfx_op_count(u32 op) {
+    return op_counts[op & 0xFF];
+}
+
+int rs64_gfx_op_handled(u32 op) {
+    return op_counts[op & 0xFF] != 0 && !op_unknown[op & 0xFF];
 }

@@ -11,7 +11,7 @@ ruling rests on a guess.
 |---|---|---|---|
 | 1 | The 0xBD sprite's width and height are full sizes, scaled by the projection's x and y scale; the mode bits (face flags 0x400, 0x800, 0x1000) are ignored (Task 11) | Find a screen that draws sprites; compare their size and orientation with the N64; read what the mode bits select in the game or a reference renderer | Title only if it draws sprites; otherwise the first mission (explosions, lights) |
 | 2 | Images the game builds on the CPU at run time (JPEG decoder output, any procedural texture) are in N64 byte order, like loaded assets (Task 10) | Render a decoded JPEG background and check its colours; or check the decoder's store width | The first screen with a JPEG background |
-| 3 | Triangle texture coordinates are the game's raw s16 values (uv times 4096) and must be scaled to texels by the G_TEXTURE scale and tile (Task 9); rectangles and sprites already give texels (Task 11) | Textured 3D models on screen line up with their textures | Title logo if it is a mesh; hangar and missions |
+| 3 | Triangle texture coordinates are the game's raw s16 values (uv times 4096) and must be scaled to texels by the G_TEXTURE scale and tile (Task 9); rectangles and sprites already give texels (Task 11). Task 14 found the scale: 0x0382 sets it to (size - 1) << 9, which maps uv 0..1 to texels 0..size-1 | Textured 3D models on screen line up with their textures | Title logo if it is a mesh; hangar and missions |
 | 4 | Quads split as triangles 1-2-3 and 1-3-4 (Task 9) | A non-planar quad shows the same crease as the N64 | Terrain in missions |
 | 5 | The display-list chunk layout: header slot first, 0xB5 continues, 0x07 branches (Task 9), derived from the game code because the reference microcode source could not be read | Every frame renders whole; no missing first command | Every screen; boot_title already fails on runaway lists |
 | 6 | Lit geometry is reported once and drawn unlit (Task 9) | Lit models look as shaded as on the N64 | Hangar and missions; possibly the title |
@@ -24,6 +24,8 @@ ruling rests on a guess.
 | 19 | No face culling; screen-space draws never depth-test; decal depth uses a polygon offset of -1 (Task 12) | No back faces show through models; decals sit on surfaces | Hangar, missions |
 | 20 | Every frame is drawn into the one screen target; no frame renders into an off-screen image the game later reads as a texture (Task 13) | Check whether any task's colour image is neither front nor back buffer (RS64_GFX_STATS could print it) | Title if it uses a render-to-texture effect; missions |
 | 21 | Closing the window exits cleanly (Task 13); only opening it and running to the title was tried | Close the window by hand under WSLg | Desktop window |
+| 22 | 0xBE ORs its new bits after the mask and does not mask them (Task 14) | Render modes of materials match the N64 (depth, translucency) | Title; missions |
+| 23 | Commands that the title boot never reaches (0x05 triangle generator, 0xB3, any other Factor 5 opcode) are unhandled and will show as `handled no` | Boot to the hangar and a mission with RS64_GFX_STATS=1 | Hangar, missions |
 
 ## Game data and boot (milestone 2c, Tasks 1-7)
 

@@ -103,6 +103,21 @@ by `drawTextGlyphRect` and the debug text. In copy and fill modes the lower-righ
 two-cycle modes exclusive; copy mode moves four texels per dsdx step, so dsdx is divided by 4. 0xE5 swaps the axes:
 s follows y and t follows x.
 
+## 0x0382: texture size
+
+Three slots: the header `0x03820000 0`, then the texture's extent as a texture scale, split like a matrix: the
+second slot holds the high halves (s in bits 31-16, t in 15-0, written twice), the third the low halves (also
+twice). The values are `(width - 1) << 9` and `(height - 1) << 9`, so a triangle's raw s or t (uv times 4096) times
+the scale, over 65536, gives S10.5 texels from 0 to width - 1. Built by the material setup in `texture_loader.c`
+right after `gSPTexture` with a zero scale; the renderer stores it as the G_TEXTURE scale. Before this was handled
+the third slot was read as a command, which showed up as opcodes 0x0e to 0x7e.
+
+## 0xBE: other mode low through a mask
+
+Two slots: `0xBE000000 <bits>`, then `<mask> 0`. The renderer keeps the other-mode-low bits the mask has set and
+ORs in the new bits: `othermode_l = (othermode_l & mask) | bits`. The game sends mask `0xFFF7CF0F` with the
+material's render-mode bits. Built by the material setup in `display_list_builder.c`.
+
 ## Byte order
 
 `emitTexturedFaceDl` filled the colour-offset word as four bytes in an array and stored that array as the word, and

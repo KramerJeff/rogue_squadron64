@@ -9,11 +9,24 @@ static int stats = -1;
 static unsigned long task_count;
 static Rs64GfxFrame frame;
 
+static void print_op_stats(void) {
+    u32 op;
+    for (op = 0; op < 256; op++) {
+        if (rs64_gfx_op_count(op) != 0) {
+            fprintf(stderr, "gfx: op 0x%02x count %lu handled %s\n", (unsigned)op, (unsigned long)rs64_gfx_op_count(op),
+                    rs64_gfx_op_handled(op) ? "yes" : "no");
+        }
+    }
+}
+
 void rs64_gfx_run_task(OSTask *task) {
     u32 list = (u32)(uintptr_t)task->t.data_ptr;
     if (stats < 0) {
         const char *env = getenv("RS64_GFX_STATS");
         stats = env != NULL && env[0] == '1';
+        if (stats) {
+            atexit(print_op_stats);
+        }
     }
     task_count++;
     rs64_gfx_frame_reset(&frame);
