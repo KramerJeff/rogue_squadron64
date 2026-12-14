@@ -67,3 +67,6 @@ target_compile_definitions(test_present PRIVATE F3DEX_GBI)
 set_tests_properties(test_present PROPERTIES SKIP_RETURN_CODE 77)
 rs64_add_test(test_gfx_f5 test_gfx_f5.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os)
 target_compile_definitions(test_gfx_f5 PRIVATE F3DEX_GBI)
+
+include(${RS64_ROOT}/port/tests/difftest.cmake)
+rs64_add_difftest(difftest_vec3_cross SOURCES difftest_vec3_cross.c ${RS64_ROOT}/port/src/hand_asm.c FUNCS vec3Cross)

@@ -207,6 +207,8 @@ add_test(NAME compare_png_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_compare_png.py)
 add_test(NAME gen_stubs_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_stubs.py)
+add_test(NAME test_recomp_funcs
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_recomp_funcs.py)
 add_test(NAME rs64_help COMMAND rs64 --help)
 add_test(NAME rs64_rejects_bad_rom
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/run_bad_rom.py $<TARGET_FILE:rs64>)
