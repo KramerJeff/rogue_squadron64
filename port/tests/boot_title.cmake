@@ -10,11 +10,12 @@ set(save "${WORK}/boot_title_save")
 file(REMOVE_RECURSE "${save}")
 file(MAKE_DIRECTORY "${save}")
 execute_process(
-    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen --timeout 120
+    COMMAND ${CMAKE_COMMAND} -E env RS64_GFX_STATS=1 "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen --timeout 120
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out
     ERROR_VARIABLE err)
-message("${out}${err}")
+string(REGEX REPLACE "gfx: task [^\n]*\n" "" shown "${err}")
+message("${out}${shown}")
 if(NOT result EQUAL 0)
     message(FATAL_ERROR "rs64 exited with ${result}")
 endif()
@@ -23,4 +24,7 @@ if("${err}" MATCHES "unimplemented:")
 endif()
 if(NOT "${out}" MATCHES "milestone: title_screen")
     message(FATAL_ERROR "title_screen milestone missing")
+endif()
+if("${err}" MATCHES "commands 1000000 ")
+    message(FATAL_ERROR "a display list ran to the command limit")
 endif()

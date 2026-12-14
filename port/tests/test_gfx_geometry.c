@@ -290,6 +290,21 @@ static void blocks_past_memory_end_are_rejected(Rs64GfxFrame *f) {
     check(f->vertex_count == 0, "range: nothing drawn");
 }
 
+static void sprite_inline_data_is_skipped(Rs64GfxFrame *f) {
+    Gfx *list, *p;
+
+    begin(&p, 24, &list);
+    cmd(&p, 0xBD000503, 0xD7DDEDFF);
+    cmd(&p, 0xFFFFFF00, 0x00590059);
+    cmd(&p, 0x02000200, 0x00000000);
+    gDPSetEnvColor(p++, 5, 6, 7, 8);
+    gSPEndDisplayList(p++);
+    run(list, f);
+
+    check(f->errors == 0 && f->unknown == 0, "sprite: inline slots are not commands");
+    check(rs64_gfx_debug_state()->draw.env_color == 0x05060708, "sprite: command after it runs");
+}
+
 int main(void) {
     static Rs64GfxFrame frame;
 
@@ -300,5 +315,6 @@ int main(void) {
     state_change_splits_draws(&frame);
     unloaded_slot_is_reported(&frame);
     blocks_past_memory_end_are_rejected(&frame);
+    sprite_inline_data_is_skipped(&frame);
     return failures != 0;
 }

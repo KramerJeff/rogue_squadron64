@@ -277,6 +277,11 @@ int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
         case 0x04:
             vertices(f, w0, w1);
             return 1;
+        case 0xBD:
+            if (!inline_fits(f, cmd, 3, op)) {
+                return 1;
+            }
+            return 3;
         case 0xBF:
         case 0xB4:
             if (!inline_fits(f, cmd, (w0 & 2) ? 4 : 2, op)) {

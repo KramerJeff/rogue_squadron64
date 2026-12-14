@@ -84,8 +84,8 @@ of 0 and 0x1000 at its corners).
 `w0` bits 15-8 are a vertex slot times 5, bits 7-0 a mode (bit 0 from face flag 0x400, bit 1 from 0x800, bit 2 from
 0x1000). `w1` is a colour. Two inline slots follow: red, green, blue of the fog colour in bits 31-8 of the first
 word; width and height times 256 in the high and low halves of the second; a texture lookup word; and 0. Built by
-`SPRITE_PACKET` in `renderLitMeshFaceGroup`. This is not F3D's `G_POPMTX`, which has the same number. Drawn in a later
-task.
+`SPRITE_PACKET` in `renderLitMeshFaceGroup`. This is not F3D's `G_POPMTX`, which has the same number. The walker
+skips its three slots; it is drawn in a later task.
 
 ## Byte order
 
