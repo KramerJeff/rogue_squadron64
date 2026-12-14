@@ -1,7 +1,7 @@
 function(rs64_add_test name)
     cmake_parse_arguments(ARG "" "" "LIBS" ${ARGN})
     add_executable(${name} ${ARG_UNPARSED_ARGUMENTS})
-    target_compile_options(${name} PRIVATE ${RS64_NATIVE_FLAGS})
+    target_compile_options(${name} PRIVATE ${RS64_HOST_FLAGS})
     target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES})
     target_link_libraries(${name} PRIVATE ${ARG_LIBS} m)
     add_dependencies(${name} rs64_patched)
@@ -23,3 +23,4 @@ rs64_add_test(test_rdram test_rdram.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os
 rs64_add_test(test_byteswap test_byteswap.c ${RS64_ROOT}/port/src/byteswap.c)
 rs64_add_test(test_hand_asm test_hand_asm.c ${RS64_ROOT}/port/src/hand_asm.c)
 rs64_add_test(test_gu test_gu.c LIBS rs64_os)
+rs64_add_test(test_os_libc test_os_libc.c LIBS rs64_os)

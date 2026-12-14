@@ -91,6 +91,10 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   prints the signal, address, pc and a backtrace; resolve frames with `addr2line -f -i -e build/native/rs64`. CTest
   `boot_headless` needs `rogue_squadron.z64` at the root and skips without it. Each fix the boot needed is listed in
   `docs/port/boot_fixes.md`; add new ones there.
+  An arm64 Android build uses the Linux NDK in WSL (`~/android/android-ndk-r30`):
+  `cmake -S port -B build/android -G Ninja -DCMAKE_TOOLCHAIN_FILE=$HOME/android/android-ndk-r30/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-33 && cmake --build build/android`.
+  Its `rs64` and test programs run on the device from `/data/local/tmp` through the Windows `adb`
+  (`%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`). Port code is built without `-ffreestanding`; game code keeps it.
 - `build/ref/` is the yardstick for every per-file check. Snapshotting from a build that does not match, or while
   someone is mid-edit, makes every later check meaningless.
 

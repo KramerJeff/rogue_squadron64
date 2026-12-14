@@ -17,6 +17,8 @@
 
 #include "../src/os/os_internal.h"
 
+#undef errno
+
 static OSMesgQueue queue;
 static OSMesg queue_buf[64];
 

@@ -23,6 +23,9 @@ set(RS64_NATIVE_FLAGS
     -Wno-int-to-pointer-cast
 )
 
+set(RS64_HOST_FLAGS ${RS64_NATIVE_FLAGS})
+list(REMOVE_ITEM RS64_HOST_FLAGS -ffreestanding -fno-builtin)
+
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 set(RS64_PATCHED ${CMAKE_BINARY_DIR}/patched)
@@ -69,7 +72,7 @@ set(RS64_NATIVE_INCLUDES
 find_package(Threads REQUIRED)
 file(GLOB RS64_OS_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/os/*.c)
 add_library(rs64_os OBJECT ${RS64_OS_SOURCES})
-target_compile_options(rs64_os PRIVATE ${RS64_NATIVE_FLAGS} -Wall -Wno-unused-parameter)
+target_compile_options(rs64_os PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_os PRIVATE ${RS64_NATIVE_INCLUDES})
 target_link_libraries(rs64_os PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 
@@ -87,15 +90,24 @@ file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
 add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/rom_symbols.c
     ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/audio_stub.c ${RS64_ROOT}/port/src/byteswap.c
     ${RS64_ROOT}/port/src/hand_asm.c)
-target_compile_options(rs64_port PRIVATE ${RS64_NATIVE_FLAGS})
+target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
 
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_port_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_port>;$<TARGET_OBJECTS:rs64_os>,\n>\n")
 
+set(RS64_CC_COMMAND ${CMAKE_C_COMPILER})
+if(CMAKE_C_COMPILER_TARGET)
+    string(APPEND RS64_CC_COMMAND " --target=${CMAKE_C_COMPILER_TARGET}")
+endif()
+if(CMAKE_SYSROOT)
+    string(APPEND RS64_CC_COMMAND " --sysroot=${CMAKE_SYSROOT}")
+endif()
+
 set(RS64_STUBS ${CMAKE_CURRENT_BINARY_DIR}/generated/stubs.c)
 add_custom_command(OUTPUT ${RS64_STUBS}
-    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/gen_stubs.py ${CMAKE_CURRENT_BINARY_DIR} ${RS64_STUBS}
+    COMMAND ${CMAKE_COMMAND} -E env "RS64_CC=${RS64_CC_COMMAND}" "RS64_NM=${CMAKE_NM}" "RS64_READELF=${CMAKE_READELF}"
+        ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/gen_stubs.py ${CMAKE_CURRENT_BINARY_DIR} ${RS64_STUBS}
     DEPENDS $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_os>
         ${RS64_ROOT}/tools/port/gen_stubs.py ${RS64_ROOT}/port/src/data_symbols.tsv
     COMMENT "Generating stubs for missing functions"

@@ -1,6 +1,7 @@
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -57,6 +58,24 @@ def parse_tsv(text):
     return rows
 
 
+SYSTEM_LIBRARIES = ("libc.so.6", "libm.so.6", "libc.so", "libm.so")
+
+
+def tool(env, fallbacks):
+    if os.environ.get(env):
+        return os.environ[env]
+    for name in fallbacks:
+        if shutil.which(name):
+            return name
+    raise SystemExit(f"none of {', '.join(fallbacks)} found")
+
+
+def compiler_command():
+    if os.environ.get("RS64_CC"):
+        return shlex.split(os.environ["RS64_CC"])
+    return [os.environ.get("CC") or shutil.which("clang") or "cc"]
+
+
 TABLE = pathlib.Path(__file__).resolve().parents[2] / "port" / "src" / "data_symbols.tsv"
 
 
@@ -65,7 +84,7 @@ def read_list(path):
 
 
 def nm_symbols(paths, defined):
-    out = subprocess.run(["nm", "-P", "-A", *paths], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([tool("RS64_NM", ["llvm-nm", "llvm-nm-18", "nm"]), "-P", "-A", *paths], capture_output=True, text=True, check=True).stdout
     names = set()
     for line in out.splitlines():
         parts = line.split()
@@ -80,13 +99,14 @@ def nm_symbols(paths, defined):
 
 
 def system_symbols():
-    cc = os.environ.get("CC") or shutil.which("clang") or "cc"
+    cc = compiler_command()
+    nm = tool("RS64_NM", ["llvm-nm", "llvm-nm-18", "nm"])
     names = set()
-    for lib in ("libc.so.6", "libm.so.6"):
-        path = subprocess.run([cc, f"-print-file-name={lib}"], capture_output=True, text=True).stdout.strip()
-        if not path or not pathlib.Path(path).exists():
+    for lib in SYSTEM_LIBRARIES:
+        path = subprocess.run([*cc, f"-print-file-name={lib}"], capture_output=True, text=True).stdout.strip()
+        if not path or path == lib or not pathlib.Path(path).exists():
             continue
-        out = subprocess.run(["nm", "-D", "--defined-only", path], capture_output=True, text=True).stdout
+        out = subprocess.run([nm, "-D", "--defined-only", path], capture_output=True, text=True).stdout
         for line in out.splitlines():
             parts = line.split()
             if parts:
@@ -95,10 +115,7 @@ def system_symbols():
 
 
 def readelf():
-    for name in ("llvm-readelf", "llvm-readelf-18", "readelf"):
-        if shutil.which(name):
-            return name
-    raise SystemExit("no readelf found")
+    return tool("RS64_READELF", ["llvm-readelf", "llvm-readelf-18", "readelf"])
 
 
 def missing_symbols(build_dir, table_names=()):
