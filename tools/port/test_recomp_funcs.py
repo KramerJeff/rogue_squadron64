@@ -75,6 +75,11 @@ class ConfigTest(unittest.TestCase):
         self.assertIn("output_func_path = \"/out\"\n", text)
         self.assertIn("recomp_include = \"#include \\\"recomp_runtime.h\\\"\"\n", text)
         self.assertNotIn("entrypoint", text)
+        self.assertNotIn("[patches]", text)
+
+    def test_config_lists_stubbed_functions(self):
+        text = recomp_funcs.config_toml("/out/syms.toml", "/r/tyler.z64", "/out", ["osWritebackDCache", "osInvalDCache"])
+        self.assertIn("[patches]\nstubs = [\"recomp_osWritebackDCache\", \"recomp_osInvalDCache\"]\n", text)
 
 
 if __name__ == "__main__":

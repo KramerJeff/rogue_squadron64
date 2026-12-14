@@ -70,5 +70,6 @@ rs64_add_test(test_gfx_f5 test_gfx_f5.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS6
 target_compile_definitions(test_gfx_f5 PRIVATE F3DEX_GBI)
 
 include(${RS64_ROOT}/port/tests/difftest.cmake)
-rs64_add_difftest(difftest_vec3_cross SOURCES difftest_vec3_cross.c ${RS64_ROOT}/port/src/hand_asm.c FUNCS vec3Cross)
+rs64_add_difftest(difftest_vec3_cross SOURCES difftest_vec3_cross.c ${RS64_ROOT}/port/src/hand_asm.c FUNCS vec3Cross sqrtf_recomp)
 rs64_add_difftest(difftest_pitch SOURCES difftest_pitch.c ${RS64_ROOT}/port/src/audio/pitch.c FUNCS musyxComputeNotePlaybackRate divideByMixerBaseFrequency scaleFixedPointByRatioA scaleFixedPointByRatioB scaleByPitchTableA scaleByPitchTableB computeNoteRatePairFromTableA computeNoteRatePairFromTableB computeVoiceVolumePanCoefficients)
+rs64_add_difftest(difftest_musyx_voice SOURCES difftest_musyx_voice.c ${RS64_ROOT}/port/src/audio/musyx_voice.c ${RS64_ROOT}/port/src/audio/pitch.c FUNCS musyxInitVoiceFromSample musyxStartVoiceRelease musyxStoreVoiceAdsrParams musyxTriggerVoiceAttack musyxStopVoice noopHandler_80092388 musyxSetVoicePitchBend setVoiceModulationParams hwBreak beginVoiceFadeRelease deactivateVoice hwIsActive hwGlobalActivity hwGetPos copyFourHalfwordsWriteback computeVoiceVolumePanCoefficients STUBS osWritebackDCache)

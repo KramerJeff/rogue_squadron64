@@ -52,6 +52,7 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 29 | The FPU stays in round-to-nearest while the synth runs, so `cvt.w.s` in the volume and pan maths rounds to nearest even (Task 4) | Search the game and libultra for writes to the FPU control register (`ctc1 $31`) | Voice volumes, one step at most |
 | 30 | No caller passes a pan or span above 0x7FFFFF (other than 0x800000 for centre), a pitch-table index above 127 or a zero mix rate; the C clamps where the original would read outside its tables (Task 4) | Log the inputs while missions play | Panning, pitch slides |
 | 31 | The song pattern table has one entry per pattern number the tracks use, and an ADSR curve is the only curve read as halfwords; neither is stated in the files (Task 5) | Play every song and every sound effect and compare with a real N64 | Music, sound effects |
+| 32 | The echo settings the game passes to `setEchoConfig` hold only byte and halfword fields, so the native struct has the N64 offsets the setup reads (Task 6) | Play a level with echo and compare with a real N64 | Echo |
 
 ## Confirmed
 

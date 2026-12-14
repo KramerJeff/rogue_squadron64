@@ -149,7 +149,7 @@ file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
 add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/rom_symbols.c
-    ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/audio_stub.c ${RS64_ROOT}/port/src/byteswap.c
+    ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c

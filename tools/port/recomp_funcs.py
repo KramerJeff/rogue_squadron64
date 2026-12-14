@@ -52,13 +52,16 @@ def symbols_toml(funcs, syms, sections):
     return "".join(out)
 
 
-def config_toml(syms_path, rom_path, out_dir):
-    return ("[input]\n"
+def config_toml(syms_path, rom_path, out_dir, stubs=()):
+    text = ("[input]\n"
             "symbols_file_path = \"%s\"\n"
             "rom_file_path = \"%s\"\n"
             "output_func_path = \"%s\"\n"
             "recomp_include = \"#include \\\"recomp_runtime.h\\\"\"\n"
             "functions_per_output_file = 1\n" % (syms_path, rom_path, out_dir))
+    if stubs:
+        text += "[patches]\nstubs = [%s]\n" % ", ".join("\"recomp_%s\"" % s for s in stubs)
+    return text
 
 
 def main(argv):
@@ -66,6 +69,7 @@ def main(argv):
     ap.add_argument("--elf", default=str(ROOT / "build/tyler.elf"))
     ap.add_argument("--rom", default=str(ROOT / "build/tyler.z64"))
     ap.add_argument("--out", default=str(ROOT / "build/recomp"))
+    ap.add_argument("--stub", action="append", default=[])
     ap.add_argument("funcs", nargs="+")
     args = ap.parse_args(argv)
     nm = os.environ.get("RS64_MIPS_NM", "mips-linux-gnu-nm")
@@ -76,9 +80,9 @@ def main(argv):
     out = pathlib.Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     syms_path = out / "syms.toml"
-    syms_path.write_text(symbols_toml(args.funcs, syms, sections))
+    syms_path.write_text(symbols_toml(args.funcs + args.stub, syms, sections))
     config = out / "recomp.toml"
-    config.write_text(config_toml(syms_path, pathlib.Path(args.rom).resolve(), out))
+    config.write_text(config_toml(syms_path, pathlib.Path(args.rom).resolve(), out, args.stub))
     return subprocess.run([recomp, str(config)], cwd=out).returncode
 
 

@@ -10,7 +10,7 @@ set(save "${WORK}/boot_title_save")
 file(REMOVE_RECURSE "${save}")
 file(MAKE_DIRECTORY "${save}")
 execute_process(
-    COMMAND ${CMAKE_COMMAND} -E env RS64_GFX_STATS=1 "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen --headless --timeout 120
+    COMMAND ${CMAKE_COMMAND} -E env RS64_GFX_STATS=1 RS64_AUDIO_STATS=1 "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen --headless --timeout 120
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out
     ERROR_VARIABLE err)
@@ -21,6 +21,9 @@ if(NOT result EQUAL 0)
 endif()
 if("${err}" MATCHES "unimplemented:")
     message(FATAL_ERROR "rs64 reached an unimplemented function")
+endif()
+if(NOT "${err}" MATCHES "audio: musyx active 1")
+    message(FATAL_ERROR "MusyX is not active")
 endif()
 if(NOT "${out}" MATCHES "milestone: title_screen")
     message(FATAL_ERROR "title_screen milestone missing")

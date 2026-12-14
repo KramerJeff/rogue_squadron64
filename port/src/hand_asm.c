@@ -83,3 +83,7 @@ void convertMat3x4ToN64Mtx(void *out, f32 (*m)[3]) {
     pack_mtx_row(words + 4, m[0][2], m[1][2], m[2][2], 0, 65536.0f);
     pack_mtx_row(words + 6, m[3][0], m[3][1], m[3][2], 1, 16777216.0f);
 }
+
+f32 sqrtf_recomp(f32 x) {
+    return sqrtf(x);
+}

@@ -20,7 +20,7 @@ if(NOT CMAKE_CROSSCOMPILING AND EXISTS ${RS64_N64RECOMP} AND EXISTS ${RS64_N64RE
 endif()
 
 function(rs64_add_difftest name)
-    cmake_parse_arguments(ARG "" "" "SOURCES;FUNCS" ${ARGN})
+    cmake_parse_arguments(ARG "" "" "SOURCES;FUNCS;STUBS" ${ARGN})
     if(NOT RS64_DIFFTEST_OK)
         add_test(NAME ${name} COMMAND ${Python3_EXECUTABLE} -c
             "import sys; print('SKIP: needs N64Recomp, MIPS binutils and the matching build (build/tyler.elf)'); sys.exit(77)")
@@ -29,12 +29,16 @@ function(rs64_add_difftest name)
     endif()
     set(out ${CMAKE_CURRENT_BINARY_DIR}/recomp/${name})
     set(generated)
-    foreach(f ${ARG_FUNCS})
+    set(stub_args)
+    foreach(f ${ARG_FUNCS} ${ARG_STUBS})
         list(APPEND generated ${out}/recomp_${f}.c)
+    endforeach()
+    foreach(f ${ARG_STUBS})
+        list(APPEND stub_args --stub ${f})
     endforeach()
     add_custom_command(OUTPUT ${generated} ${out}/funcs.h
         COMMAND ${CMAKE_COMMAND} -E env RS64_N64RECOMP=${RS64_N64RECOMP} RS64_MIPS_NM=${RS64_MIPS_NM} RS64_MIPS_OBJDUMP=${RS64_MIPS_OBJDUMP}
-            ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/recomp_funcs.py --elf ${RS64_TYLER_ELF} --rom ${RS64_TYLER_ROM} --out ${out} ${ARG_FUNCS}
+            ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/recomp_funcs.py --elf ${RS64_TYLER_ELF} --rom ${RS64_TYLER_ROM} --out ${out} ${stub_args} ${ARG_FUNCS}
         COMMAND ${CMAKE_COMMAND} -E copy ${out}/funcs.h ${out}/recomp_funcs.h
         DEPENDS ${RS64_TYLER_ELF} ${RS64_ROOT}/tools/port/recomp_funcs.py
         COMMENT "Recompiling ${ARG_FUNCS} from the matching build"

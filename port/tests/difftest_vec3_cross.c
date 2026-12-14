@@ -8,6 +8,25 @@
 typedef float f32;
 
 void vec3Cross(f32 *out, f32 *a, f32 *b);
+f32 sqrtf_recomp(f32 x);
+
+static int check_sqrt(void) {
+    int bad = 0;
+    int i;
+    for (i = 0; i < 100000; i++) {
+        recomp_context ctx;
+        f32 x = i < 50000 ? (f32)rand() / 3.0f : (f32)(rand() % 1000) / 1024.0f;
+        f32 want, got = sqrtf_recomp(x);
+        rs64_recomp_init(&ctx);
+        ctx.f12.fl = x;
+        recomp_sqrtf_recomp(rs64_recomp_rdram, &ctx);
+        want = ctx.f0.fl;
+        if (memcmp(&want, &got, 4) != 0) {
+            bad++;
+        }
+    }
+    return bad;
+}
 
 static float rnd(void) {
     return (float)(rand() % 20001 - 10000) / 97.0f;
@@ -47,6 +66,11 @@ static int run(int swap) {
 int main(void) {
     int same = run(0);
     int swapped = run(1);
+    int roots = check_sqrt();
+    if (roots != 0) {
+        fprintf(stderr, "FAIL sqrtf_recomp differs from the original %d times\n", roots);
+        return 1;
+    }
     if (same != 0) {
         fprintf(stderr, "FAIL vec3Cross differs from the original in %d components\n", same);
         return 1;
