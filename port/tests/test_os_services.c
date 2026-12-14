@@ -165,6 +165,40 @@ static void case_sp_events(void) {
     exit(0);
 }
 
+static int audio_calls;
+static int audio_saw_signal;
+static OSMesgQueue *audio_sp;
+
+static void audio_hook(OSTask *task) {
+    audio_calls++;
+    audio_saw_signal = audio_sp->validCount;
+}
+
+static void case_audio_task_runs_hook_then_signals(void) {
+    static OSMesgQueue sp;
+    static OSMesg spb[4];
+    OSTask task;
+    memset(&task, 0, sizeof(task));
+    osCreateMesgQueue(&sp, spb, 4);
+    osSetEventMesg(OS_EVENT_SP, &sp, (OSMesg)0x81);
+    audio_sp = &sp;
+    rs64_gfx_task_hook = count_hook;
+    rs64_audio_task_hook = audio_hook;
+    task.t.type = M_AUDTASK;
+    osSpTaskLoad(&task);
+    osSpTaskStartGo(&task);
+    if (audio_calls != 1 || audio_saw_signal != 0 || sp.validCount != 1 || hook_calls != 0) {
+        fail("audio hook runs once before the SP event");
+    }
+    task.t.type = M_GFXTASK;
+    osSpTaskLoad(&task);
+    osSpTaskStartGo(&task);
+    if (audio_calls != 1 || hook_calls != 1 || sp.validCount != 2) {
+        fail("graphics task after an audio task");
+    }
+    exit(0);
+}
+
 static void case_eeprom(void) {
     u8 w[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     u8 r[8];
@@ -212,6 +246,7 @@ static const struct test_case cases[] = {
     {"pi_dma", case_pi_dma},
     {"pi_high_priority_first", case_pi_high_priority_first},
     {"sp_events", case_sp_events},
+    {"audio_task_runs_hook_then_signals", case_audio_task_runs_hook_then_signals},
     {"eeprom", case_eeprom},
     {"controller", case_controller},
 };

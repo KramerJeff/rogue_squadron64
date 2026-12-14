@@ -3,6 +3,7 @@
 #include <PR/os_rdp.h>
 
 void (*rs64_gfx_task_hook)(OSTask *task);
+void (*rs64_audio_task_hook)(OSTask *task);
 
 static OSTask *loaded;
 
@@ -14,6 +15,9 @@ void osSpTaskStartGo(OSTask *tp) {
     int gfx = tp->t.type == M_GFXTASK;
     if (gfx && rs64_gfx_task_hook != NULL) {
         rs64_gfx_task_hook(tp);
+    }
+    if (tp->t.type == M_AUDTASK && rs64_audio_task_hook != NULL) {
+        rs64_audio_task_hook(tp);
     }
     rs64_os_post_event(OS_EVENT_SP);
     if (gfx) {
