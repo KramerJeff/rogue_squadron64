@@ -1,3 +1,6 @@
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "gfx.h"
 
 void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
@@ -10,4 +13,34 @@ void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
     f->commands = 0;
     f->unknown = 0;
     f->errors = 0;
+    f->lit_reported = 0;
+}
+
+static void *grow(void *p, u32 *cap, u32 need, size_t size) {
+    u32 n = *cap ? *cap : 256;
+    while (n < need) {
+        n *= 2;
+    }
+    if (n != *cap) {
+        p = realloc(p, n * size);
+        if (p == NULL) {
+            fprintf(stderr, "rs64: out of memory for the graphics frame\n");
+            abort();
+        }
+        *cap = n;
+    }
+    return p;
+}
+
+Rs64GfxVertex *rs64_gfx_frame_add_vertices(Rs64GfxFrame *f, u32 count) {
+    Rs64GfxVertex *v;
+    f->vertices = grow(f->vertices, &f->vertex_cap, f->vertex_count + count, sizeof(*f->vertices));
+    v = &f->vertices[f->vertex_count];
+    f->vertex_count += count;
+    return v;
+}
+
+Rs64GfxDraw *rs64_gfx_frame_add_draw(Rs64GfxFrame *f) {
+    f->draws = grow(f->draws, &f->draw_cap, f->draw_count + 1, sizeof(*f->draws));
+    return &f->draws[f->draw_count++];
 }

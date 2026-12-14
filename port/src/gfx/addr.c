@@ -54,3 +54,15 @@ void *rs64_gfx_resolve(u32 addr) {
     }
     return NULL;
 }
+
+void *rs64_gfx_resolve_range(u32 addr, u32 size) {
+    u8 *p = rs64_gfx_resolve(addr);
+
+    if (p == NULL || size == 0) {
+        return p;
+    }
+    if ((u32)(addr + size - 1) < addr || (u8 *)rs64_gfx_resolve(addr + size - 1) != p + size - 1) {
+        return NULL;
+    }
+    return p;
+}

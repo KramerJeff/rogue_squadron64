@@ -97,7 +97,28 @@
  void transformAndEmitFaceVertices(u32 *, u16 *, u32 *, void *, u32, struct MaterialParams *, s32,
                                    struct FaceMeshCtx *);
  
-@@ -1834,14 +1856,14 @@
+@@ -1453,7 +1475,8 @@
+         gSPLine3D(p, 0, 0, 0);
+         p = allocateDisplayListBuffer();
+     }
+-    p[1].words.w0 = offs;
++    p[1].words.w0 = ((u32)((u8 *)&offs)[0] << 24) | ((u32)((u8 *)&offs)[1] << 16) | ((u32)((u8 *)&offs)[2] << 8) |
++                    ((u8 *)&offs)[3];
+     p->words.w1 = ((slots[0] * 5) << 16) | ((slots[1] * 5) << 8) | (slots[2] * 5);
+     // The w1 update is written in each arm; jump2 cross-jumps the two copies into the target's join.
+     if (flags & 8) {
+@@ -1475,9 +1498,7 @@
+         if (((u32 *)face)[2] & 1) {
+             m = (flags & 8) ? 4 : 3;
+             for (i = 0; i < m; i++) {
+-                st[0] = uv[0] * 4096.0f;
+-                st[1] = uv[1] * 4096.0f;
+-                st += 2;
++                ((u32 *)st)[i] = ((u32)(u16)(s16)(uv[0] * 4096.0f) << 16) | (u16)(s16)(uv[1] * 4096.0f);
+                 uv += 2;
+             }
+         } else {
+@@ -1834,14 +1855,14 @@
  // Face as the depth/material bucketing walks it.
  struct SortFace {
      struct SortFace *next; /* 0x00 */
@@ -114,7 +135,7 @@
      struct SortFace *head; /* 0x20 */
  };
  struct FaceBucketNode {
-@@ -1852,25 +1874,30 @@
+@@ -1852,25 +1873,30 @@
  
  struct FaceGroup {
      struct FaceGroup *next; /* 0x00 */
@@ -153,7 +174,7 @@
  
  void sortLitMeshFaces(struct LitMesh *mesh, f32 *m, f32 (*lm)[3], u8 *opaque, u8 *depth) {
      f32 v[3];
-@@ -1970,13 +1997,14 @@
+@@ -1970,13 +1996,14 @@
                      gMaterialBuckets.heads[d] = node;
                  }
              }
@@ -169,7 +190,7 @@
      u16 offset; /* 0x04 vertex index list offset, low 2 bits masked */
  };
  
-@@ -2042,14 +2070,14 @@
+@@ -2042,14 +2069,14 @@
  // chunk lists; processSceneNode walks next/lod and reads lodDist.
  struct SceneMeshNode {
      struct SceneMeshNode *next;       /* 0x00 */
@@ -187,7 +208,7 @@
      u32 flags2;                       /* 0x2C bit 31 selects the buffer pair */
      s32 frame;                        /* 0x30 */
      Gfx *dlA;                         /* 0x34 */
-@@ -2061,6 +2089,9 @@
+@@ -2061,6 +2088,9 @@
      struct DisplayListBuffer *faces;  /* 0x54 face pointer chunks, -1 separates groups */
      struct DisplayListBuffer *e;      /* 0x58 */
  };
@@ -197,7 +218,7 @@
  
  // K&R definition with four parameters. processSceneNode passes its own ctx as renderCtx (the original leaves ctx in
  // a3 from its own entry, so the explicit argument costs no instruction).
-@@ -2533,15 +2564,20 @@
+@@ -2533,15 +2563,20 @@
  }
  
  struct UnlitMesh {
@@ -222,7 +243,7 @@
  
  s32 renderUnlitMeshFaces(s32 world UNUSED, s32 inv UNUSED, struct UnlitMesh *mesh) {
      struct DisplayListBuffer *chunk;
-@@ -2710,7 +2746,7 @@
+@@ -2710,7 +2745,7 @@
  
  // A single camera-facing quad (billboard) as buildOrientedFaceGeometry reads it.
  struct OrientedFace {
@@ -231,7 +252,7 @@
      s16 pos[3];  /* 0x08 */
      u8 pad0E[2];
      u16 flags;   /* 0x10 */
-@@ -2726,8 +2762,7 @@
+@@ -2726,8 +2761,7 @@
  };
  f32 sinf(f32);
  
@@ -241,7 +262,7 @@
  
  // Closes the current vertex load and opens a new one when the vertex buffer is full.
  static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
-@@ -2870,7 +2905,7 @@
+@@ -2870,7 +2904,7 @@
  // A sprite face (a camera-facing quad) as renderLitMeshFaceGroup reads it; buildOrientedFaceGeometry draws the
  // oriented ones (flags & 3).
  struct SpriteFace {
@@ -250,7 +271,7 @@
      struct FaceVtx vtx; /* 0x08 */
      u16 flags;          /* 0x10 */
      u16 matIdx;         /* 0x12 */
-@@ -3188,17 +3223,20 @@
+@@ -3188,17 +3222,20 @@
  
  struct SceneGraphNode {
      struct SceneGraphNode *next;  /* 0x00 */
@@ -275,7 +296,7 @@
      f32 mtx[4][3];             /* 0x2C */
  };
  
-@@ -3467,6 +3505,7 @@
+@@ -3467,6 +3504,7 @@
      f32 farPlane;                 /* 0x28 */
      f32 mtx[4][3];                /* 0x2C */
  };
@@ -283,7 +304,7 @@
  struct GlyphPos {
      s16 x;
      s16 y;
-@@ -3474,7 +3513,7 @@
+@@ -3474,7 +3512,7 @@
  // A grid of text glyphs (material indices, 0xFFFF = blank) drawn as textured rectangles.
  struct SubtitleNode {
      struct SubtitleNode *next; /* 0x00 */
@@ -292,7 +313,7 @@
      u16 cols;                  /* 0x08 */
      u16 rows;                  /* 0x0A */
      u16 *glyphs;               /* 0x0C */
-@@ -3717,10 +3756,8 @@
+@@ -3717,10 +3755,8 @@
                    cam->nearPlane * 256.0f, cam->farPlane * 256.0f, 1.0f);
      guScale(&flip, 1.0f, 1.0f, -1.0f);
      guMtxCatL(&flip, (Mtx *)gMtxBufferHead, (Mtx *)gMtxBufferHead);
@@ -305,7 +326,7 @@
      gNearPlane = cam->nearPlane;
      gFarPlane = cam->farPlane;
      gViewportX0 = cam->centerX - cam->width / 2;
-@@ -3990,11 +4027,11 @@
+@@ -3990,11 +4026,11 @@
      pc = &gFrameRenderState.bucketCount;
      *pc = (gFrameRenderState.nMats + 1) * 2;
      gBucketClearsPerFrame = *pc / 255 + 2;
@@ -320,7 +341,7 @@
      clearDepth = flags >> 9;
      clearDepth ^= 1;
      clearDepth &= 1;
-@@ -4113,7 +4150,7 @@
+@@ -4113,7 +4149,7 @@
      } while (i != gFbArbiter.count);
  }
  
@@ -329,7 +350,7 @@
      s32 textureArenaSize, s32 outBuf, s32 outSize, u32 flags, u8 minRetracesArg, u16 nMatsArg, u16 lutSizeArg) {
      s16 width = widthArg;
      s16 height = heightArg;
-@@ -4142,7 +4179,7 @@
+@@ -4142,7 +4178,7 @@
      return 0;
  }
  

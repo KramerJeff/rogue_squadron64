@@ -121,6 +121,8 @@ structs are larger than the N64's.
 | Mesh lists | `mesh_objects` | per-node mesh lists hold `uintptr_t` entries; the two walkers read them as `uintptr_t` |
 | String literals the game writes to | `cutscene_player` (`createSolidBackdrop`) | a local `char[]` copy of the texture name |
 | `TextureContext` | `include/textures.h` | the padding that holds a drop shadow is sized for the native shadow (3 pointers and a float) |
+| Display-list chunk header | `include/main/video_types.h` | `DisplayListBuffer` is `prev, next, displayList`, so `next` is the slot just before the commands, as the microcode expects (see `f5_microcode.md`) |
+| Triangle inline words | `display_list_builder` (`emitTexturedFaceDl`) | the colour-offset word and the s/t words are built with shifts, not as bytes and halfwords |
 
 ### Known gaps found on the way
 
@@ -133,3 +135,11 @@ structs are larger than the N64's.
   `allocScreenWipeMesh`'s raw blob, mission NPC raw offsets, mission DAT views, AT-AT/AT-ST animation views, the
   flat-mesh `UnlitMat`, and `grid_cell_mesh.c` reading light colours as bytes of a 32-bit word.
 - Still unimplemented hand assembly: `quaternionToMat3x4`, `normalizeVec3InPlace`, `projectPointToScreen`.
+- About 1 frame in 20 on the way to the title runs a display list into a chunk that has been reused for vertex
+  colours (a chunk-end jump to 0x10042ee0 in the first boot), and walks to the million-command limit. Likely the
+  same cause as the next item, or a cached mesh display list that outlives its chunks.
+- `applyDLPatches` (the `0x80000000` fixup above) never runs natively, so vertex and colour commands that wait for it
+  keep address 0: hundreds of "vertices outside memory: address 0x00000000" reports per boot.
+- A modelview matrix at address `0x0000047c` is reported each frame: not traced yet.
+- `texture_loader.c` `findOrCreateMaterial` calls `(Gfx *)mat->dl - 1`, the slot before the chunk, not its header.
+  The same on the N64; harmless while material lists fit one chunk.

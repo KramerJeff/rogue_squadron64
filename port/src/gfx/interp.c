@@ -8,6 +8,9 @@
 
 #define MAX_COMMANDS 1000000
 #define MAX_DEPTH 32
+#define OP_LINK 0x07
+#define OP_CHUNK_END 0xB5
+#define CHUNK_HEADER_SLOT 1
 #define OP(x) ((u32)(u8)(x))
 
 typedef struct {
@@ -16,6 +19,7 @@ typedef struct {
 } ListPos;
 
 static Rs64GfxState state;
+static const ListPos *current;
 
 const Rs64GfxState *rs64_gfx_debug_state(void) {
     return &state;
@@ -24,8 +28,13 @@ const Rs64GfxState *rs64_gfx_debug_state(void) {
 static void report(Rs64GfxFrame *f, const char *what, u32 op, const ListPos *pos, u32 addr) {
     if (f->errors++ == 0) {
         fprintf(stderr, "gfx: %s: opcode 0x%02x at list offset 0x%x, address 0x%08x\n", what, (unsigned)op,
-                (unsigned)((pos->pc - pos->start) * sizeof(Gfx)), (unsigned)addr);
+                pos != NULL && pos->pc != NULL ? (unsigned)((pos->pc - pos->start) * sizeof(Gfx)) : 0u,
+                (unsigned)addr);
     }
+}
+
+void rs64_gfx_error(Rs64GfxFrame *f, const char *what, u32 op, u32 addr) {
+    report(f, what, op, current, addr);
 }
 
 static u32 bits(u32 w, int shift, int width) {
@@ -133,17 +142,29 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
     ListPos pos;
     int depth = 0;
     u32 count = 0;
+    int used;
 
-    pos.start = pos.pc = rs64_gfx_resolve(list);
-    if (pos.pc == NULL) {
+    pos.start = rs64_gfx_resolve(list);
+    pos.pc = NULL;
+    if (pos.start == NULL) {
         report(f, "display list outside memory", 0, &pos, list);
         return;
     }
+    pos.pc = pos.start + 1;
     for (;;) {
-        u32 w0 = pos.pc->words.w0;
-        u32 w1 = pos.pc->words.w1;
-        u32 op = w0 >> 24;
+        u32 w0;
+        u32 w1;
+        u32 op;
         const Gfx *target;
+
+        if (rs64_gfx_resolve((u32)(uintptr_t)pos.pc) != pos.pc ||
+            rs64_gfx_resolve((u32)(uintptr_t)(pos.pc + 1) - 1) != (const u8 *)(pos.pc + 1) - 1) {
+            report(f, "display list runs past the end of memory", 0, &pos, (u32)(uintptr_t)pos.pc);
+            break;
+        }
+        w0 = pos.pc->words.w0;
+        w1 = pos.pc->words.w1;
+        op = w0 >> 24;
 
         if (++count > MAX_COMMANDS) {
             report(f, "display list too long", op, &pos, w1);
@@ -157,14 +178,29 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
             pos = stack[--depth];
             continue;
         }
-        if (op == OP(G_DL)) {
+        if (op == OP_CHUNK_END) {
+            target = w0 == 0xB5000000u && w1 == 0 && pos.start->words.w0 != 0 ? rs64_gfx_resolve(pos.start->words.w0)
+                                                                              : NULL;
+            if (target == NULL) {
+                report(f, "chunk end without a next chunk", op, &pos, pos.start->words.w0);
+                if (depth == 0) {
+                    break;
+                }
+                pos = stack[--depth];
+                continue;
+            }
+            pos.start = target + CHUNK_HEADER_SLOT;
+            pos.pc = pos.start + 1;
+            continue;
+        }
+        if (op == OP(G_DL) || op == OP_LINK) {
             target = rs64_gfx_resolve(w1);
             if (target == NULL) {
                 report(f, "display list outside memory", op, &pos, w1);
                 pos.pc++;
                 continue;
             }
-            if (bits(w0, 16, 8) == G_DL_PUSH) {
+            if (op == OP(G_DL) && bits(w0, 16, 8) == G_DL_PUSH) {
                 if (depth == MAX_DEPTH) {
                     report(f, "display list calls nested too deep", op, &pos, w1);
                     pos.pc++;
@@ -174,7 +210,15 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
                 stack[depth].pc++;
                 depth++;
             }
-            pos.start = pos.pc = target;
+            pos.start = target;
+            pos.pc = target + 1;
+            continue;
+        }
+        current = &pos;
+        used = rs64_gfx_geometry(f, &state, pos.pc);
+        current = NULL;
+        if (used > 0) {
+            pos.pc += used;
             continue;
         }
         run_state(f, op, w0, w1);

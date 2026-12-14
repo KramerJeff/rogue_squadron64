@@ -3,6 +3,7 @@
 
 #include <PR/ultratypes.h>
 #include <PR/sptask.h>
+#include <PR/mbi.h>
 
 typedef struct {
     float x, y, z, w;
@@ -54,6 +55,7 @@ typedef struct Rs64GfxFrame {
     u32 commands;
     u32 unknown;
     u32 errors;
+    u32 lit_reported;
 } Rs64GfxFrame;
 
 typedef struct {
@@ -68,11 +70,16 @@ typedef struct {
 
 void rs64_gfx_run_task(OSTask *task);
 void rs64_gfx_frame_reset(Rs64GfxFrame *f);
+Rs64GfxVertex *rs64_gfx_frame_add_vertices(Rs64GfxFrame *f, u32 count);
+Rs64GfxDraw *rs64_gfx_frame_add_draw(Rs64GfxFrame *f);
+void rs64_gfx_error(Rs64GfxFrame *f, const char *what, u32 op, u32 addr);
+int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f);
 const Rs64GfxState *rs64_gfx_debug_state(void);
 void rs64_gfx_segment_set(int segment, u32 base);
 void rs64_gfx_segments_reset(void);
 void *rs64_gfx_resolve(u32 addr);
+void *rs64_gfx_resolve_range(u32 addr, u32 size);
 int rs64_gfx_image_window_ok(void);
 
 #endif
