@@ -1,0 +1,24 @@
+--- a/src/main/voice_pool.c
++++ b/src/main/voice_pool.c
+@@ -4,6 +4,7 @@
+ // (struct SpeechSlot: state, handle, samples played). serviceVoicePoolFrame runs from the SI callback.
+ // Entry points (speech_playback.c): initSpeechStreams, loadSpeechFile, allocAndConfigureNewVoice,
+ // isVoiceHandleActive, setVoiceMixByKey, getVoicePlaybackProgressByKey, stopVoiceByHandle, shutdownSpeechStreams.
++#include "rs64_native.h"
+ #include "common.h"
+ #include "PR/os.h"
+ 
+@@ -339,11 +340,13 @@
+             header = rs_malloc(4, 8);
+             if (header != NULL) {
+                 setupAssetDma(id, NULL, (void *)file, 0, 4, header);
++                rs64_swap32(header, 1);
+                 numSpeechSamples = *header;
+                 rs_free(header);
+                 speechSampleOffsets = rs_malloc(numSpeechSamples * 4, 0);
+                 if (speechSampleOffsets != NULL) {
+                     setupAssetDma(id, NULL, (void *)file, 4, numSpeechSamples * 4, speechSampleOffsets);
++                    rs64_swap32(speechSampleOffsets, numSpeechSamples);
+                     speechSampleOffsetsAllocated = 1;
+                     goto ok;
+                 }

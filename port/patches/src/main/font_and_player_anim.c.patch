@@ -8,7 +8,14 @@
  
  #include "PR/os.h"
  
-@@ -409,6 +410,7 @@
+@@ -403,12 +404,13 @@
+     struct partial_image_header *image;
+ 
+     mat = gFontGlyphMaterialTemplate;
+-    rs_memset(&tex, 0U, 0x34U);
++    rs_memset(&tex, 0U, sizeof(tex));
+     tex.texture_name_offset = strFontGlyphTexName;
+     tex.one = 1;
      for (i = 0; i < 6; i++) {
          sprintf(path, "fonts/%s", fontIconTextureNames[i]);
          image = load_asset(path);

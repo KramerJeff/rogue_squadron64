@@ -67,7 +67,7 @@ int main(void) {
     rs64_guard_low_memory();
     base = rs64_rdram_base();
     end = rs64_rdram_end();
-    check(end - base == 8 * 1024 * 1024, "arena is 8 MiB");
+    check(end - base == 32 * 1024 * 1024, "arena is 32 MiB");
     check((u8 *)(uintptr_t)(s32)(uintptr_t)(end - 1) == end - 1, "arena addresses survive s32");
     check(((uintptr_t)base & 63) == 0, "arena is 64-byte aligned");
     memset(base, 0xA5, (size_t)(end - base));
@@ -106,6 +106,21 @@ int main(void) {
         int st;
         child_report(overflow_stack, big_err, sizeof(big_err), &st);
         check(strstr(big_err, "crash: signal 11") != NULL, "stack overflow reported");
+    }
+    {
+        u8 *a = rs64_low_alloc(0x28);
+        u8 *b = rs64_low_alloc(3);
+        u8 *c = rs64_low_alloc(0x100);
+        int i, zero = 1;
+        check(a != NULL && b != NULL && c != NULL, "low alloc succeeds");
+        check((uintptr_t)a < 0x100000000ULL && (uintptr_t)c + 0x100 <= 0x100000000ULL, "low alloc below 4 GiB");
+        check(((uintptr_t)a & 15) == 0 && ((uintptr_t)b & 15) == 0 && ((uintptr_t)c & 15) == 0, "low alloc 16-aligned");
+        check(b >= a + 0x28 && c >= b + 3, "low allocs do not overlap");
+        check(!(a >= rs64_rdram_base() && a < rs64_rdram_end()), "low alloc outside the game arena");
+        for (i = 0; i < 0x100; i++) {
+            zero &= c[i] == 0;
+        }
+        check(zero, "low alloc zeroed");
     }
     return failures != 0;
 }

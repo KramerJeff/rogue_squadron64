@@ -1,0 +1,27 @@
+--- a/src/menu_overlay/bridge_level_select.c
++++ b/src/menu_overlay/bridge_level_select.c
+@@ -4,6 +4,7 @@
+ // State: bridgeMenuState / bridgeTransitionState and the bridge* globals; BridgeLight / BridgeRenderCtxFull mirror
+ // display_list_builder's SceneLight / CameraSetup. Entry points: initLevelSelectScreen, tickLevelSelectScreen
+ // (returns 0xFFFFFF while running, the level, or 0xFFFFFE on cancel), shutdownLevelSelectScreen.
++#include "rs64_native.h"
+ #include "common.h"
+ #include "common_types.h"
+ 
+@@ -1056,14 +1057,13 @@
+ 
+     for (i = 0; i < 9; i++) {
+         sprintf(path, "blueprints/%s", bridgeShipBlueprintNames[i]);
+-        image = load_asset(path);
++        image = rs64_image_single_replace(load_asset(path));
+         texture = &image->ent;
+-        full_header_image_offset_convert(texture, (u32)texture);
+         material.material_type = 1;
+         rs_strcpy(material.material_name, (char *) texture->texture_name_offset);
+         texture->flags_type = 0x2004;
+         bridgeShipBlueprintTextureIds[i] = registerHmtTextureInTable(&material, texture, 1U);
+-        rs_memset(&bridgeShipBlueprints[i], 0U, 0x30U);
++        rs_memset(&bridgeShipBlueprints[i], 0U, sizeof(bridgeShipBlueprints[i]));
+         bridgeShipBlueprints[i].texture_id_pointer = &bridgeShipBlueprintTextureIds[i];
+         bridgeShipBlueprints[i].tileRows = 1;
+         bridgeShipBlueprints[i].texture_count = 1;

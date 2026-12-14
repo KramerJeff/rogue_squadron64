@@ -94,9 +94,9 @@ file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
 
 add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/rom_symbols.c
     ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/audio_stub.c ${RS64_ROOT}/port/src/byteswap.c
-    ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/data_templates.c
+    ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
-    ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c)
+    ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c)
 target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
 
@@ -148,3 +148,7 @@ add_test(NAME boot_headless
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_headless.cmake)
 set_tests_properties(boot_headless PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 90)
+add_test(NAME boot_title
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_title.cmake)
+set_tests_properties(boot_title PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 180)

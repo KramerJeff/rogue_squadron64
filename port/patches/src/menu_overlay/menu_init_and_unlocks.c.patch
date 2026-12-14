@@ -1,6 +1,23 @@
 --- a/src/menu_overlay/menu_init_and_unlocks.c
 +++ b/src/menu_overlay/menu_init_and_unlocks.c
-@@ -141,7 +141,7 @@
+@@ -122,7 +122,7 @@
+ 
+ u16 gMenuOverlayScreen;
+ u8 D_menu_overlay_800CFF58[8];
+-u8 gSavedBootConfig[0x50];
++u8 gSavedBootConfig[sizeof(struct game_config)];
+ 
+ void menuOverlayInit(struct GameSettings *settings, u8 startScreen, s32 screenArg) {
+     u16 mixerParam;
+@@ -134,14 +134,14 @@
+     gMenuOverlayScreen = startScreen;
+     gMenuOverlayActive = 1;
+     modeTable = menuScreenBootConfigs; // needed to match: hoisted modeTable gives the t0 table register
+-    zmemcpy(gSavedBootConfig, &gBootConfig, 0x50);
++    zmemcpy(gSavedBootConfig, &gBootConfig, sizeof(gSavedBootConfig));
+     initNewAndPreviousButtonsPressed();
+     do {
+         sndSilence();
          while (!sndIsIdle()) {
          }
          // needed to match: integer add keeps the offset as the first addu operand
@@ -9,3 +26,12 @@
          gBootConfig.videoMode.width = modeEntry->width;
          gBootConfig.videoMode.height = modeEntry->height;
          gBootConfig.videoMode.depth = 0x10;
+@@ -275,7 +275,7 @@
+         releaseOverlayGapHeap();
+     } while ((u32)(gMenuOverlayScreen - 11) >= 2);
+     settings->secondaryWeapon = getSecondaryWeaponForLevelAndCraft(settings->currentLevel, settings->vehicleId, 0);
+-    zmemcpy(&gBootConfig, gSavedBootConfig, 0x50);
++    zmemcpy(&gBootConfig, gSavedBootConfig, sizeof(gSavedBootConfig));
+     gMenuOverlayActive = 0;
+ }
+ 

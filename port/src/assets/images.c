@@ -35,6 +35,14 @@ void rs64_image_fix_partial(struct partial_image_header *img) {
     }
 }
 
+static u32 fitted_length(const u8 *file, u32 off, u32 size) {
+    u32 len = record_length(file + off);
+    if (off + len > size && be32(file + off) + 4 <= size - off) {
+        len = size - off;
+    }
+    return len;
+}
+
 static u32 native_record_length(u32 n64_len) {
     u32 body = n64_len > N64_HEADER ? n64_len - N64_HEADER : 0;
     return (NATIVE_HEADER + body + 7) & ~7u;
@@ -63,7 +71,7 @@ static void *image_convert(const u8 *file, u32 size, u32 walk_end, u32 *native_s
     int i;
 
     while (off < walk_end) {
-        u32 len = record_length(file + off);
+        u32 len = fitted_length(file, off, size);
         if (len < N64_HEADER || off + len > size) {
             fprintf(stderr, "rs64: image record at 0x%X has length 0x%X past the file (size 0x%X)\n", off, len, size);
             return NULL;
@@ -80,7 +88,7 @@ static void *image_convert(const u8 *file, u32 size, u32 walk_end, u32 *native_s
     off = 0;
     while (off < walk_end) {
         const u8 *rec = file + off;
-        u32 len = record_length(rec);
+        u32 len = fitted_length(file, off, size);
         u32 nlen = native_record_length(len);
         u8 *nrec = out + noff;
         struct full_image_header *h = (struct full_image_header *)nrec;

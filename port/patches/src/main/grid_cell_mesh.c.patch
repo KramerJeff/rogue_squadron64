@@ -1,6 +1,14 @@
 --- a/src/main/grid_cell_mesh.c
 +++ b/src/main/grid_cell_mesh.c
-@@ -50,7 +50,7 @@ extern u16 gGridNormalBlockStackCount;
+@@ -4,6 +4,7 @@
+ // updateGridCellColors adds point lights into a per-frame buffer. Lights are linked into the cells they reach
+ // through gDoublyLinkedNodePool12 (linkLightToGridCells, linkPointLightToGridCells); terrainPointLightNpcHandler
+ // is the NPC that owns a moving, colour-animated point light.
++#include <stdint.h>
+ #include "common.h"
+ #include "main/npc_cues_emitters.h"
+ 
+@@ -50,7 +51,7 @@
  
  float sqrtf(float);
  
@@ -9,7 +17,25 @@
  
  s32 reclaimGridNormalBlocks(void) {
      GridCell *cell;
-@@ -1152,7 +1152,9 @@ void updateEdgeCellColors(GridCell *cell) {
+@@ -99,7 +100,7 @@
+     /* 0x0C */ f32 radius;
+     /* 0x10 */ u16 flags;
+     /* 0x12 */ u16 unk12;
+-    /* 0x14 */ u8 *frames;
++    /* 0x14 */ u32 frames;
+     /* 0x18 */ u8 frameStart;
+     /* 0x19 */ u8 frameEnd;
+     /* 0x1C */ f32 rate;
+@@ -1029,7 +1030,7 @@
+             }
+             if (arg->flags & 2) {
+                 if (arg->flags & 0x100) {
+-                    light->frames = arg->frames;
++                    light->frames = (u8 *)(uintptr_t)arg->frames;
+                     light->frameStart = arg->frameStart;
+                     light->frameEnd = arg->frameEnd;
+                     light->rate = arg->rate;
+@@ -1152,7 +1153,9 @@
  INCLUDE_ASM("asm/nonmatchings/main/grid_cell_mesh", fake_func_8004CCF8);
  
  // The two words after this file's last float literal: garbage the original linker left in the alignment padding.

@@ -79,6 +79,9 @@ static u8 *build(void) {
     put32(f + MESH + 0x20, FG);
     put32(f + MESH + 0x24, VERTS);
     putf(f + MESH + 0x2C, 9.0f);
+    put32(f + MESH + 0x30, 7);
+    put32(f + MESH + 0x10, 0x55);
+    put32(f + MESH + 0x34, 0x1234);
     put32(f + FG + 0x08, FACE1);
     put32(f + FG + 0x0C, 2);
     put32(f + FACE1, 0x4);
@@ -146,7 +149,8 @@ static void test_hob(void) {
               o->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[1] == 0 &&
               o->offs.hdr.meshdef1_prelude_offsets[1] == NULL,
           "hob_prelude1");
-    check(m != NULL && m->flags == 0x40 && m->vertex_counts[0] == 4 && m->some_float == 0.5f && m->unk2C[0] == 9.0f,
+    check(m != NULL && m->flags == 0x40 && m->vertex_counts[0] == 4 && m->some_float == 0.5f && m->unk2C == 0x41100000 &&
+              m->unk30 == 7 && m->unk34[0] == NULL && m->unk10 == 0x55,
           "hob_mesh");
     if (m == NULL) {
         return;
@@ -161,7 +165,8 @@ static void test_hob(void) {
     }
     f1 = fg->face_offset;
     check(f1 != NULL && f1->flags == 4 && f1->stuffed_data == ((8u << 24) | (3u << 18) | 5u), "hob_face1_header");
-    check(f1 != NULL && f1->material.as_word == 0x00010000 && f1->material.as_pair.material_index == 1,
+    check(f1 != NULL && f1->material.as_word == 0x00010000 && f1->material.as_pair.material_index == 0 &&
+              f1->material.as_pair.unk0A == 1,
           "hob_face1_material");
     p = (u8 *)f1;
     check(p != NULL && ((u16 *)(p + 12))[1] == 1 && ((u16 *)(p + 12))[2] == 2, "hob_face1_indices");

@@ -35,3 +35,15 @@
  }
  
  
+@@ -738,9 +743,9 @@
+ }
+ 
+ void triggerSaveMessage(void) {
+-    struct ServiceMessage *msg = rs_malloc(0x14, 0);
++    struct ServiceMessage *msg = rs_malloc(sizeof(*msg), 0);
+ 
+-    rs_memset(msg, 0, 0x14);
++    rs_memset(msg, 0, sizeof(*msg));
+     sendServiceMessage(gMainLoopWorkerId, gSaveServiceWorkerId, msg, 0);
+ }
+ 

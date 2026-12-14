@@ -9,6 +9,15 @@
  #include "game_settings.h"
  
  #include "main/main_heap.h"
+@@ -80,7 +82,7 @@
+     numHobObjectsLoaded = 0;
+     gVisibilityBucketOddCount = 0;
+     gVisibilityBucketEvenCount = 0;
+-    gMeshInstancePool = rs_malloc(0x4380, 0);
++    gMeshInstancePool = rs_malloc(0x60 * sizeof(struct MeshInstance), 0);
+     for (i = 0; i < 0x60; i++) {
+         gMeshInstancePoolFreeList[i] = i;
+     }
 @@ -170,21 +172,17 @@
          decrypt_ns_hmt((u8 *)hmt, size, gGameSettings.nabooStarfighterCheatHash);
          animColors = NULL;
@@ -40,7 +49,7 @@
              if (flags & 2) {
                  downscaleImageHalfResBoxFilter((struct HalfImg *)&tex->ents[i]);
                  if (flags & 4) {
-@@ -219,50 +217,33 @@
+@@ -219,50 +217,32 @@
          handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
          setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, hob);
          teardownAssetDma(gMainLoopWorkerId, handle);
@@ -59,7 +68,6 @@
 +            hob = rs64_hob;
          }
 +        base = origBase = (u8 *)hob;
-+        orig = hob;
          for (i = 0; i < hob->object_count; i++) {
              hob->objects[i].ashort = 1;
              hob->objects[i].bshort = 0;
@@ -103,7 +111,26 @@
                              if (lod > 0) {
                                  ((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k])->next_meshdef1_pointer = NULL;
                                  meshdef1_offset_convert((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], (u32)base, (u32)origBase, (u32)remap, (u32)excl);
-@@ -422,7 +403,7 @@
+@@ -346,9 +326,6 @@
+                 hobObjectListItems[k].hob_file = NULL;
+             }
+         }
+-        if (copyMode) {
+-            rs_free(orig);
+-        }
+         rs_free(remap);
+     }
+ }
+@@ -389,7 +366,7 @@
+     struct meshdef1 *m;
+     struct meshdef1 *prev;
+     void *tmp;
+-    u32 *offs;
++    uintptr_t *offs;
+     u32 flags;
+     u8 *p;
+     u8 *e;
+@@ -422,7 +399,7 @@
              inst->flags = 4;
              gMeshInstancePoolUsedCount++;
          } else {
@@ -112,7 +139,7 @@
              inst->flags = 0;
          }
          hobObjectListItems[idx].object_entry->bshort++;
-@@ -521,7 +502,7 @@
+@@ -521,7 +498,7 @@
      }
      if (idx != 0xFFFF) {
          src = (struct meshdef1 *)hobObjectListItems[idx].object_entry->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0];
@@ -121,7 +148,7 @@
          m = inst->meshdef1;
          zmemcpy(m, src, ((u32 *)src)[-1]);
          oe = hobObjectListItems[idx].object_entry;
-@@ -539,8 +520,8 @@
+@@ -539,8 +516,8 @@
          inst->meshdef1[0].next_meshdef1_pointer = NULL;
          inst->object_entry = oe;
          inst->meshdef1[0].flags &= ~8;
@@ -132,7 +159,25 @@
          resetMeshFrameStamp(m);
          return inst;
      }
-@@ -1077,54 +1058,22 @@
+@@ -642,7 +619,7 @@
+         gVisibilityBucketOddCount--;
+     }
+     if (inst->flags & 4) {
+-        gMeshInstancePoolFreeList[gMeshInstancePoolFreeCount++] = ((u32)inst - (u32)gMeshInstancePool) / sizeof(struct MeshInstance);
++        gMeshInstancePoolFreeList[gMeshInstancePoolFreeCount++] = (inst - gMeshInstancePool);
+         gMeshInstancePoolUsedCount--;
+         return;
+     }
+@@ -717,7 +694,7 @@
+ // a `pre` local, index/pointer-walk loops and a separate next pointer all stay at 23-34 (permuter: only count++/--).
+ static inline void rebuildMeshInstanceNodesInline(struct MeshInstance *inst, s32 lod) {
+     void *tmp;
+-    u32 *offs;
++    uintptr_t *offs;
+     struct meshdef1 *m;
+     struct meshdef1 *prev;
+     struct meshdef0_inner *n;
+@@ -1077,54 +1054,22 @@
  }
  
  void meshdef1_offset_convert(struct meshdef1 *mesh, u32 base, u32 origBase, u32 remapAddr, u32 exclAddr) {
@@ -194,7 +239,7 @@
          mesh = mesh->next_meshdef1_pointer;
      }
  }
-@@ -1132,20 +1081,7 @@
+@@ -1132,20 +1077,7 @@
  void meshdef0_offset_convert(struct meshdef0 *node, u32 base, u32 origBase, u32 remapAddr, u32 exclAddr) {
      if (node != NULL) {
          do {
@@ -215,3 +260,25 @@
                  meshdef1_offset_convert(node->inner.meshdef1_pointer, base, origBase, remapAddr, exclAddr);
              }
              if (node->inner.firstChild != 0) {
+@@ -1326,7 +1258,8 @@
+ };
+ 
+ void *findMeshInstanceNodeByName(struct UnkHmtOwner *inst, char *name, s32 *outSrcNode) {
+-    struct UnkHmtMaterialName *entry = inst->objectEntry->nodeNames;
++    struct MeshInstance *mi = (struct MeshInstance *)inst;
++    struct UnkHmtMaterialName *entry = (struct UnkHmtMaterialName *)mi->object_entry->offs.hdr.namedEntryTables[0];
+     s32 i;
+ 
+     if (entry == NULL) {
+@@ -1339,9 +1272,9 @@
+             }
+             if (entry->name[i] == 0) {
+                 if (outSrcNode != NULL) {
+-                    *outSrcNode = inst->objectEntry->meshdef0Prelude->entries[entry->index].srcNode;
++                    *outSrcNode = (s32)(intptr_t)mi->object_entry->meshdef0_prelude_offset->ents[entry->index].meshdef0_offset;
+                 }
+-                return inst->nodes[entry->index].data;
++                return &mi->meshdef0[entry->index];
+             }
+         }
+     }

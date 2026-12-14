@@ -11,13 +11,17 @@
 
 #include "rdram.h"
 
-#define RDRAM_SIZE (8 * 1024 * 1024)
+#define RDRAM_SIZE (32 * 1024 * 1024)
 #define RDRAM_ADDRESS 0x10000000ULL
 #define LOW_START 0x10000ULL
 #define LOW_END 0x100000000ULL
 #define RS64_ALT_STACK_SIZE (64 * 1024)
+#define LOW_BLOCK_ADDRESS 0x0F000000ULL
+#define LOW_BLOCK_SIZE (1024 * 1024)
 
 static u8 *arena;
+static u8 *low_block;
+static unsigned int low_used;
 
 static void make_arena(void) {
     void *p;
@@ -31,6 +35,13 @@ static void make_arena(void) {
         abort();
     }
     arena = p;
+    p = mmap((void *)(uintptr_t)LOW_BLOCK_ADDRESS, LOW_BLOCK_SIZE, PROT_READ | PROT_WRITE,
+             MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (p == MAP_FAILED || (uintptr_t)p != LOW_BLOCK_ADDRESS) {
+        fprintf(stderr, "rs64: cannot map the low block\n");
+        abort();
+    }
+    low_block = p;
 }
 
 u8 *rs64_rdram_base(void) {
@@ -41,6 +52,18 @@ u8 *rs64_rdram_base(void) {
 u8 *rs64_rdram_end(void) {
     make_arena();
     return arena + RDRAM_SIZE;
+}
+
+void *rs64_low_alloc(unsigned int size) {
+    u8 *p;
+    make_arena();
+    if (size > LOW_BLOCK_SIZE - 15 || ((size + 15) & ~15u) > LOW_BLOCK_SIZE - low_used) {
+        fprintf(stderr, "rs64: low block full\n");
+        abort();
+    }
+    p = low_block + low_used;
+    low_used += (size + 15) & ~15u;
+    return p;
 }
 
 static void reserve(unsigned long long from, unsigned long long to) {

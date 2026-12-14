@@ -132,6 +132,12 @@ static void wuptr(Pack *p, u32 off, u32 target) {
     }
 }
 
+static void wword(Pack *p, u32 off, uintptr_t v) {
+    if (p->out != NULL) {
+        memcpy(p->out + off, &v, sizeof(v));
+    }
+}
+
 static void words(Pack *p, u32 dst, u32 src, u32 count) {
     u32 i;
     for (i = 0; i < count; i++) {
@@ -333,10 +339,10 @@ static u32 mesh(Pack *p, u32 fo) {
     (void)start;
     map_put(p, fo, K_MESH, m);
     w32(p, m + offsetof(struct meshdef1, flags), be32(s + 0x0C));
-    w32(p, m + offsetof(struct meshdef1, unk10), be32(s + 0x10));
+    wword(p, m + offsetof(struct meshdef1, unk10), be32(s + 0x10));
     words(p, m + offsetof(struct meshdef1, vertex_counts), fo + 0x14, 2);
     words(p, m + offsetof(struct meshdef1, some_float), fo + 0x1C, 1);
-    words(p, m + offsetof(struct meshdef1, unk2C), fo + 0x2C, 12);
+    words(p, m + offsetof(struct meshdef1, unk2C), fo + 0x2C, 2);
     wptr(p, m + offsetof(struct meshdef1, facegroup_pointer), facegroup(p, be32(s + 0x20)));
     w32(p, m - 4, p->used - m);
     for (i = 0; i < 2; i++) {

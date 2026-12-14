@@ -1,6 +1,37 @@
 --- a/src/menu_overlay/hangar_scene.c
 +++ b/src/menu_overlay/hangar_scene.c
-@@ -827,7 +827,7 @@ s32 runHangarSelectionFrame(u8 level) {
+@@ -4,6 +4,9 @@
+ // craft (0xFFFFFF while still choosing). updateHangarBayScene is the camera/selection state machine
+ // (hangarCameraState 0-8), updateHangarBays and updateHangarShadows animate the models and shadows.
+ // Also: the secondary-weapon text, the craft voice lines and gracefulMenuShutdown.
++#include "hob.h"
++#include <stddef.h>
++#include "rs64_native.h"
+ #include "common.h"
+ #include "main/main_heap.h"
+ #include "common_variables.h"
+@@ -58,9 +61,9 @@
+ struct HangarModel {
+     u8 *objectEntry;
+     void *lodDistances;
+-    u8 pad08[4];
++    u8 pad08[offsetof(struct MeshInstance, meshdef0) - 2 * sizeof(void *)];
+     struct HangarModelLink link; // 0x0C
+-    u8 pad14[0x14];
++    u8 pad14[offsetof(struct meshdef0_inner, mtx) - sizeof(struct HangarModelLink)];
+     u8 mtx[1]; // 0x28 model matrix
+ };
+ 
+@@ -81,7 +84,7 @@
+ 
+ struct HangarNode {
+     struct HangarModelLink link;
+-    u8 pad08[0x14];
++    u8 pad08[offsetof(struct meshdef0_inner, mtx) - sizeof(struct HangarModelLink)];
+     Mat4x3 mtx; // 0x1C
+ }; // size 0x4C
+ 
+@@ -827,7 +830,7 @@
  
  void setByteAcrossEntryList(struct UnkByteList *, u8);
  
@@ -9,3 +40,74 @@
  
  void updateHangarShadows(void) {
      struct HangarVec3 pos;
+@@ -1581,32 +1584,36 @@
+ }; // size 0x28
+ 
+ struct ShadowHob {
+-    s32 nextMeshdef0;
+-    s32 prevMeshdef0;
+-    s32 parent;
+-    s32 firstChild;
++    intptr_t nextMeshdef0;
++    intptr_t prevMeshdef0;
++    intptr_t parent;
++    intptr_t firstChild;
+     void *meshdef1Ptr;
+     s32 twoFloat0;
+     u8 pad18[0x34];
+-    s32 meshdef1Next; // meshdef1
+-    s32 meshdef1Prev;
+-    s32 sourceMesh;
++    intptr_t meshdef1Next; // meshdef1
++    intptr_t meshdef1Prev;
++    intptr_t sourceMesh;
+     s32 meshdef1Flags;
+-    s32 meshdef1Unk10;
++    intptr_t meshdef1Unk10;
+     s32 vertexCount0;
+     s32 vertexCount1;
+     s32 someFloat;
+     void *facegroupPtr;
+     Vec3f *vertexPtr0;
+-    s32 vertexPtr1;
+-    u8 pad78[0x30];
+-    s32 facegroupNext; // facegroup
+-    s32 facegroupPrev;
++    intptr_t vertexPtr1;
++    u32 pad78;
++    s32 pad7C;
++    void *pad80[10];
++    intptr_t facegroupNext; // facegroup
++    intptr_t facegroupPrev;
+     struct ShadowFace *faceList;
+     s32 faceCount;
+     Vec3f verts[9];
+     struct ShadowFace faces[4];
+ };
++_Static_assert(offsetof(struct ShadowHob, meshdef1Next) == sizeof(struct meshdef0_inner), "ShadowHob mesh");
++_Static_assert(offsetof(struct ShadowHob, facegroupNext) == sizeof(struct meshdef0_inner) + sizeof(struct meshdef1), "ShadowHob facegroup");
+ 
+ void zmemcpy(void *, void *, u32);
+ 
+@@ -1862,14 +1869,18 @@
+     s32 i;
+     s32 j;
+ 
+-    file = load_asset(strMenuShadowsTM);
++    {
++        extern s32 gDataManifestSlot;
++        s32 get_asset_size_extra(s32, char *);
++        u32 rs64_size = get_asset_size_extra(gDataManifestSlot, strMenuShadowsTM);
++        file = rs64_image_file_replace(load_asset(strMenuShadowsTM), rs64_size, &rs64_size);
++    }
+     for (i = 0; i < 14; i++) {
+         image = file;
+         // I really, really do not like this loop. Its the wrong way to solve the problem
+         for (j = 0; j < i; j++) {
+-            image = (struct full_image_header*)(((u32)image + image->image_size + 7) & ~3);
++            image = (struct full_image_header*)(((uintptr_t)image + image->image_size + 7) & ~(uintptr_t)3);
+         }
+-        full_header_image_offset_convert(&image->ent, (u32)&image->ent);
+         image->ent.flags_type |= 0x2000;
+         material.material_type = 1;
+         gCraftShadowTextureIds[i] = registerHmtTextureInTable(&material, &image->ent, 1U);

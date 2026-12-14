@@ -1,6 +1,20 @@
 --- a/src/main/random_effect_npcs.c
 +++ b/src/main/random_effect_npcs.c
-@@ -33,7 +33,7 @@ u8 gSmokeColorRamp[16][4];
+@@ -3,10 +3,12 @@
+ // message 4 links into the view's sprite bucket. Entry points: loadExplosionTextures (loads the explosion, ion and
+ // smoke frames and builds the per-level smoke colour ramps), spawnExplosionSprite,
+ // spawnRandomScaleColoredEffectFromCaller and spawnSmokePuff.
++#include "rs64_native.h"
++#include <stddef.h>
+ #include "common.h"
+ #include "PR/ultratypes.h"
+ 
+-u8 gExplosionTextures[0x28];
++u8 *gExplosionTextures;
+ u16 gExplosionHiTextures[20];
+ u8 gSmokeColorRampAlt[16][4];
+ u16 gIonExplosionTextures[6];
+@@ -33,7 +35,7 @@
  #include "main/mesh_objects.h"
  #include "main/npc_cues_emitters.h"
  
@@ -9,3 +23,31 @@
  
  typedef struct {
      f32 x, y, z;
+@@ -77,14 +79,14 @@
+ } ColorFxParams;
+ 
+ typedef struct {
+-    s32 view;
+-    u8 pad4[0x14];
++    void *view;
++    void *pad4[5];
+     f32 originX;
+     f32 originY;
+     f32 originZ;
+     u8 pad24[0x24];
+     struct {
+-        u8 pad[0x20];
++        u8 pad[offsetof(struct meshdef1, facegroup_pointer)];
+         ColorFxCtx *head;
+     } *bucket;
+ } ColorFxUpdate;
+@@ -342,6 +344,9 @@
+     s32 i;
+     u8 blue;
+ 
++    if (gExplosionTextures == NULL) {
++        gExplosionTextures = rs64_low_alloc(0x28);
++    }
+     if (gGameSettings.expansionPakPresent == 0) {
+         loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)gExplosionTextures, 0, isCraftAvailableByIdx(5) ? 0 : 3);
+     } else {

@@ -1,0 +1,11 @@
+--- a/src/mission_overlay/player_vwing.c
++++ b/src/mission_overlay/player_vwing.c
+@@ -473,7 +473,7 @@
+     switch (msg) {
+     case 1:
+         spawnArgs = (f32 *)msgData;
+-        state = rs_malloc(0x30, 0);
++        state = rs_malloc(sizeof(*state), 0);
+         self->ctx = state;
+         p = &gPlayers[(s32)*(f32 *)msgData].inner;
+         p->object = instantiateHobObjectByName("vwing");

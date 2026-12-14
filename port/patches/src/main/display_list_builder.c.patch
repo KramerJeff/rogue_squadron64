@@ -1,6 +1,63 @@
 --- a/src/main/display_list_builder.c
 +++ b/src/main/display_list_builder.c
-@@ -1043,7 +1043,7 @@
+@@ -4,6 +4,8 @@
+ // (drawGlyphGrid) and the gfx task submission (submitGfxFrame).
+ // Entry points: initRenderSubsystem / initVideoBootWrapper / advanceVideoFrame (init),
+ // frameStartReset, setupCameraMatrices (one camera pass), beginFrameDLChunk, submitGfxFrame.
++#include <stddef.h>
++#include "hob.h"
+ #include "common.h"
+ 
+ #include "PR/sptask.h"
+@@ -425,18 +427,24 @@
+ }
+ 
+ struct MeshdefDL {
+-    u8 pad00[0xC];
++    void *pad00[2];
++    uintptr_t pad08;
+     u32 flags;                      /* 0x0C */
+-    u8 pad10[0x1C];
++    uintptr_t pad10;
++    u32 pad14[2];
++    f32 pad1C;
++    void *pad20[3];
+     u32 flags2;                     /* 0x2C */
+-    u8 pad30[0xC];
++    s32 pad30;
++    void *pad34[2];
+     struct DisplayListBuffer *a;    /* 0x3C */
+-    u8 pad40[4];
++    void *pad40;
+     struct DisplayListBuffer *b[2]; /* 0x44 */
+     struct DisplayListBuffer *c[2]; /* 0x4C */
+     struct DisplayListBuffer *d;    /* 0x54 */
+     struct DisplayListBuffer *e;    /* 0x58 */
+ };
++_Static_assert(offsetof(struct MeshdefDL, e) == offsetof(struct meshdef1, unk34) + 9 * sizeof(void *), "MeshdefDL e");
+ 
+ 
+ 
+@@ -884,10 +892,17 @@
+ }
+ 
+ struct UnkStructPair2C30 {
+-    u8 pad00[0x2C];
++    void *pad00[2];
++    uintptr_t pad08;
++    u32 pad0C;
++    uintptr_t pad10;
++    u32 pad14[2];
++    f32 pad1C;
++    void *pad20[3];
+     s32 flags2;
+     s32 frame;
+ };
++_Static_assert(offsetof(struct UnkStructPair2C30, frame) == offsetof(struct meshdef1, unk30), "UnkStructPair2C30 frame");
+ 
+ s32 resetMeshFrameStamp(struct meshdef1 *mesh) {
+     ((struct UnkStructPair2C30 *)mesh)->flags2 = 0;
+@@ -1043,7 +1058,7 @@
  f32 getViModePeriod(void);
  
  // The low word of the u64 osClockRate (big-endian: word 1).
@@ -9,7 +66,172 @@
  // The same conversion as a function: gcc 2.7.2 gives the symbol address in an inlined body an rtx of its own, so
  // CSE does not keep osClockRate+4 in an s-register across the getViModePeriod calls, as in the target.
  static inline f32 cyclesToSec(u32 c) {
-@@ -2726,8 +2726,7 @@
+@@ -1338,6 +1353,7 @@
+ struct TexFace {
+     u32 flags;  /* 0x00 */
+     u32 offs;   /* 0x04 index list (>>16), colour (>>10) and normal (&0xFC0 >>4) offsets */
++    u16 pad08;
+     u16 matIdx; /* 0x08 */
+ };
+ struct FaceVtx {
+@@ -1345,13 +1361,19 @@
+     s16 w;
+ }; // size 0x8
+ struct FaceMeshCtx {
+-    u8 pad00[0xC];
++    void *pad00[2];
++    uintptr_t pad08;
+     u32 flags;   /* 0x0C */
+-    u8 pad10[0x14];
++    uintptr_t pad10;
++    u32 pad14[2];
++    f32 pad1C;
++    void *pad20;
+     void *verts; /* 0x24 */
+-    u8 pad28[4];
++    void *pad28;
+     u32 flags2;  /* 0x2C */
+ };
++_Static_assert(offsetof(struct FaceMeshCtx, verts) == offsetof(struct meshdef1, vertex_pointers), "FaceMeshCtx verts");
++_Static_assert(offsetof(struct FaceMeshCtx, flags2) == offsetof(struct meshdef1, unk2C), "FaceMeshCtx flags2");
+ void transformAndEmitFaceVertices(u32 *, u16 *, u32 *, void *, u32, struct MaterialParams *, s32,
+                                   struct FaceMeshCtx *);
+ 
+@@ -1834,14 +1856,14 @@
+ // Face as the depth/material bucketing walks it.
+ struct SortFace {
+     struct SortFace *next; /* 0x00 */
+-    u8 pad04[4];
++    void *pad04;
+     s16 x, y, z;           /* 0x08 */
+     u8 pad0E[2];
+     u16 flags;             /* 0x10 */
+     u16 matIdx;            /* 0x12 */
+ };
+ struct SortFaceList {
+-    u8 pad00[0x20];
++    u8 pad00[offsetof(struct meshdef1, facegroup_pointer)];
+     struct SortFace *head; /* 0x20 */
+ };
+ struct FaceBucketNode {
+@@ -1852,25 +1874,30 @@
+ 
+ struct FaceGroup {
+     struct FaceGroup *next; /* 0x00 */
+-    u8 pad04[4];
++    void *pad04;
+     struct LitFace *faces;  /* 0x08 */
+     u32 count;              /* 0x0C */
+ };
++_Static_assert(offsetof(struct FaceGroup, count) == offsetof(struct facegroup, face_count), "FaceGroup count");
+ // Face record as sortLitMeshFaces walks it.
+ struct LitFace {
+     u32 flags;     /* 0x00 */
+-    u16 offset;    /* 0x04 vertex index list offset (& 0xFC); its high byte & 0x3F is the record size in words */
+     u8 pad06[2];
++    u16 offset;    /* 0x04 vertex index list offset (& 0xFC); its high byte & 0x3F is the record size in words */
++    u16 pad08;
+     u16 matIdx;    /* 0x08 */
+ };
+ struct LitMesh {
+-    u8 pad00[0xC];
+-    u32 flags;                 /* 0x0C */
+-    struct SceneLight *lights; /* 0x10 */
+-    u8 pad14[0xC];
+-    struct FaceGroup *groups;  /* 0x20 */
+-    void *verts;               /* 0x24 */
++    void *pad00[3];
++    u32 flags;
++    struct SceneLight *lights;
++    u32 pad14[2];
++    f32 pad1C;
++    struct FaceGroup *groups;
++    void *verts;
+ };
++_Static_assert(offsetof(struct LitMesh, lights) == offsetof(struct meshdef1, unk10), "LitMesh lights");
++_Static_assert(offsetof(struct LitMesh, verts) == offsetof(struct meshdef1, vertex_pointers), "LitMesh verts");
+ 
+ void sortLitMeshFaces(struct LitMesh *mesh, f32 *m, f32 (*lm)[3], u8 *opaque, u8 *depth) {
+     f32 v[3];
+@@ -1970,13 +1997,14 @@
+                     gMaterialBuckets.heads[d] = node;
+                 }
+             }
+-            face = (struct LitFace *)((u8 *)face + (*(u8 *)&face->offset & 0x3F) * 4);
++            face = (struct LitFace *)((u8 *)face + ((face->offset >> 8) & 0x3F) * 4);
+         }
+     }
+ }
+ 
+ struct MeshFace {
+     u32 flags;  /* 0x00 */
++    u16 pad04;
+     u16 offset; /* 0x04 vertex index list offset, low 2 bits masked */
+ };
+ 
+@@ -2042,14 +2070,14 @@
+ // chunk lists; processSceneNode walks next/lod and reads lodDist.
+ struct SceneMeshNode {
+     struct SceneMeshNode *next;       /* 0x00 */
+-    u8 pad04[4];
++    void *pad04;
+     struct SceneMeshNode *lod;        /* 0x08 */
+     u32 flags;                        /* 0x0C */
+     struct SceneLight *lights;        /* 0x10 lit meshes */
+-    u8 pad14[8];
++    u32 pad14[2];
+     f32 lodDist;                      /* 0x1C */
+     struct UnlitMat *mats;            /* 0x20 flat meshes */
+-    u8 pad24[8];
++    void *pad24[2];
+     u32 flags2;                       /* 0x2C bit 31 selects the buffer pair */
+     s32 frame;                        /* 0x30 */
+     Gfx *dlA;                         /* 0x34 */
+@@ -2061,6 +2089,9 @@
+     struct DisplayListBuffer *faces;  /* 0x54 face pointer chunks, -1 separates groups */
+     struct DisplayListBuffer *e;      /* 0x58 */
+ };
++_Static_assert(offsetof(struct SceneMeshNode, flags2) == offsetof(struct meshdef1, unk2C), "SceneMeshNode flags2");
++_Static_assert(offsetof(struct SceneMeshNode, e) == offsetof(struct meshdef1, unk34) + 9 * sizeof(void *), "SceneMeshNode e");
++_Static_assert(sizeof(struct SceneMeshNode) == sizeof(struct meshdef1), "SceneMeshNode size");
+ 
+ // K&R definition with four parameters. processSceneNode passes its own ctx as renderCtx (the original leaves ctx in
+ // a3 from its own entry, so the explicit argument costs no instruction).
+@@ -2533,15 +2564,20 @@
+ }
+ 
+ struct UnlitMesh {
+-    u8 pad00[0xC];
++    void *pad00[2];
++    uintptr_t pad08;
+     u32 flags;                    /* 0x0C */
+-    u8 pad10[0x10];
++    uintptr_t pad10;
++    u32 pad14[2];
++    f32 pad1C;
+     struct UnlitMat *mats;        /* 0x20 */
+-    u8 pad24[0xC];
++    void *pad24[2];
++    u32 pad2C;
+     s32 frame;                    /* 0x30 */
+-    u8 pad34[0x20];
++    void *pad34[8];
+     struct DisplayListBuffer *dl; /* 0x54 */
+ };
++_Static_assert(offsetof(struct UnlitMesh, dl) == offsetof(struct meshdef1, unk34) + 8 * sizeof(void *), "UnlitMesh dl");
+ 
+ s32 renderUnlitMeshFaces(s32 world UNUSED, s32 inv UNUSED, struct UnlitMesh *mesh) {
+     struct DisplayListBuffer *chunk;
+@@ -2710,7 +2746,7 @@
+ 
+ // A single camera-facing quad (billboard) as buildOrientedFaceGeometry reads it.
+ struct OrientedFace {
+-    u8 pad00[8];
++    void *pad00[2];
+     s16 pos[3];  /* 0x08 */
+     u8 pad0E[2];
+     u16 flags;   /* 0x10 */
+@@ -2726,8 +2762,7 @@
  };
  f32 sinf(f32);
  
@@ -19,7 +241,49 @@
  
  // Closes the current vertex load and opens a new one when the vertex buffer is full.
  static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
-@@ -3474,7 +3473,7 @@
+@@ -2870,7 +2905,7 @@
+ // A sprite face (a camera-facing quad) as renderLitMeshFaceGroup reads it; buildOrientedFaceGeometry draws the
+ // oriented ones (flags & 3).
+ struct SpriteFace {
+-    u8 pad00[8];
++    void *pad00[2];
+     struct FaceVtx vtx; /* 0x08 */
+     u16 flags;          /* 0x10 */
+     u16 matIdx;         /* 0x12 */
+@@ -3188,17 +3223,20 @@
+ 
+ struct SceneGraphNode {
+     struct SceneGraphNode *next;  /* 0x00 */
+-    u8 pad04[8];
++    void *pad04[2];
+     struct SceneGraphNode *child; /* 0x0C */
+     struct SceneMeshNode *meshes; /* 0x10 */
+-    u8 pad14[8];
++    f32 pad14[2];
+     f32 mtx[4][3];                /* 0x1C */
+ };
++_Static_assert(offsetof(struct SceneGraphNode, mtx) == offsetof(struct meshdef0_inner, mtx), "SceneGraphNode mtx");
+ 
+ struct SceneRenderCtx {
+-    u8 pad00[4];
++    void *pad00;
+     struct SceneLight *lights; /* 0x04 */
+-    u8 pad08[0x24];
++    void *pad08[2];
++    s32 pad10[4];
++    f32 pad20[3];
+     f32 mtx[4][3];             /* 0x2C */
+ };
+ 
+@@ -3467,6 +3505,7 @@
+     f32 farPlane;                 /* 0x28 */
+     f32 mtx[4][3];                /* 0x2C */
+ };
++_Static_assert(offsetof(struct SceneRenderCtx, mtx) == offsetof(struct CameraSetup, mtx), "SceneRenderCtx mtx");
+ struct GlyphPos {
+     s16 x;
+     s16 y;
+@@ -3474,7 +3513,7 @@
  // A grid of text glyphs (material indices, 0xFFFF = blank) drawn as textured rectangles.
  struct SubtitleNode {
      struct SubtitleNode *next; /* 0x00 */
@@ -28,7 +292,7 @@
      u16 cols;                  /* 0x08 */
      u16 rows;                  /* 0x0A */
      u16 *glyphs;               /* 0x0C */
-@@ -3717,10 +3716,8 @@
+@@ -3717,10 +3756,8 @@
                    cam->nearPlane * 256.0f, cam->farPlane * 256.0f, 1.0f);
      guScale(&flip, 1.0f, 1.0f, -1.0f);
      guMtxCatL(&flip, (Mtx *)gMtxBufferHead, (Mtx *)gMtxBufferHead);
@@ -41,8 +305,12 @@
      gNearPlane = cam->nearPlane;
      gFarPlane = cam->farPlane;
      gViewportX0 = cam->centerX - cam->width / 2;
-@@ -3993,8 +3990,8 @@
-     gMaterialBuckets.heads = rs_malloc((gFrameRenderState.nMats + 1) * 8, 0);
+@@ -3990,11 +4027,11 @@
+     pc = &gFrameRenderState.bucketCount;
+     *pc = (gFrameRenderState.nMats + 1) * 2;
+     gBucketClearsPerFrame = *pc / 255 + 2;
+-    gMaterialBuckets.heads = rs_malloc((gFrameRenderState.nMats + 1) * 8, 0);
++    gMaterialBuckets.heads = rs_malloc((gFrameRenderState.nMats + 1) * 2 * sizeof(*gMaterialBuckets.heads), 0);
      gMaterialBuckets.stamps = rs_malloc(*pc, 0);
      setU8S(&gFrameRenderState.frameIndex, 0);
 -    gFrameMtxBuffers[0] = dlBufs[0];
@@ -52,7 +320,7 @@
      clearDepth = flags >> 9;
      clearDepth ^= 1;
      clearDepth &= 1;
-@@ -4113,7 +4110,7 @@
+@@ -4113,7 +4150,7 @@
      } while (i != gFbArbiter.count);
  }
  
@@ -61,7 +329,7 @@
      s32 textureArenaSize, s32 outBuf, s32 outSize, u32 flags, u8 minRetracesArg, u16 nMatsArg, u16 lutSizeArg) {
      s16 width = widthArg;
      s16 height = heightArg;
-@@ -4142,7 +4139,7 @@
+@@ -4142,7 +4179,7 @@
      return 0;
  }
  

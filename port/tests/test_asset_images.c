@@ -115,7 +115,30 @@ static void test_single(void) {
     free(h);
 }
 
+static void test_last_record_unpadded(void) {
+    u8 *file = calloc(1, 0xA6);
+    u32 native_size = 0;
+    u8 *n;
+    struct full_image_header *a;
+    struct full_image_header *b;
+    header(file, 0x64, 8, 8, 0x0002);
+    put32(file + 4, 0x34);
+    header(file + 0x68, 0x3A, 4, 2, 0x0003);
+    put32(file + 0x68 + 4, 0x34);
+    memset(file + 0x68 + 0x38, 0xF0, 6);
+    n = rs64_image_file_native(file, 0xA6, &native_size);
+    check(n != NULL, "unpadded_converted");
+    if (n != NULL) {
+        a = (struct full_image_header *)n;
+        b = (struct full_image_header *)(n + ((a->image_size + 7) & ~3));
+        check(b->ent.width == 4 && b->ent.flags_type == 3, "unpadded_second_dims");
+        check(((u8 *)b->ent.pixel_offsets[0])[5] == 0xF0, "unpadded_second_pixels");
+    }
+    free(file);
+}
+
 int main(void) {
+    test_last_record_unpadded();
     test_single();
     test_partial();
     test_full_file();

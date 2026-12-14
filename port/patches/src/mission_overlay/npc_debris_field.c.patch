@@ -9,7 +9,16 @@
  
  struct NpcDebrisVec3 {
      f32 v[3];
-@@ -479,9 +479,11 @@ s32 npcDebrisFieldUpdate(struct NpcContext *self, u16 msg, void *payload) {
+@@ -231,7 +231,7 @@
+     case 8:
+         tmpl = payload;
+         parent = payload;
+-        ctx = rs_malloc(0x104, 0);
++        ctx = rs_malloc(sizeof(*ctx), 0);
+         self->ctx = ctx;
+         if (!(self->flags & 0x20)) {
+             ctx->tmpl = payload;
+@@ -479,9 +479,11 @@
  }
  
  /* Garbage words in the alignment padding after the last literal. */

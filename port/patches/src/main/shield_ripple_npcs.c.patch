@@ -9,7 +9,7 @@
  
  void allocateNpcMeshVertexBuffer(u8 *state, u8 *meshInst)
  {
-@@ -334,7 +334,6 @@ u32 D_main_800A0D8C = 0x00001021;
+@@ -334,7 +334,6 @@
  void *gShieldPalette;
  
  struct MeshInstance *instantiateHobObjectByName(char *);
@@ -17,3 +17,21 @@
  
  static inline HaSlot *findFreeRipple(HaMeshState *ms) {
      s32 i;
+@@ -384,7 +383,7 @@
+     case 1: {
+         item = arg;
+ 
+-        d = rs_malloc(0x180, 0);
++        d = rs_malloc(sizeof(*d), 0);
+         npc->ctx = d;
+         npc->frame = d->frame;
+         d->item = item;
+@@ -648,7 +647,7 @@
+         f32 inv;
+         f32 (*parentFrame)[3];
+ 
+-        d = rs_malloc(0x180, 0);
++        d = rs_malloc(sizeof(*d), 0);
+         npc->ctx = d;
+         npc->frame = d->frame;
+         *(HaFrame *)d->frame = spawn->frame;

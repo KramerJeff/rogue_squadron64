@@ -1,6 +1,6 @@
 --- a/src/mission_overlay/npc_water_craft.c
 +++ b/src/mission_overlay/npc_water_craft.c
-@@ -617,7 +617,7 @@ typedef struct {
+@@ -617,7 +617,7 @@
  
  extern CraftColor gWaterCraftExplosionColor;
  
@@ -9,3 +9,12 @@
  
  void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
      CraftVec3 debrisPos;
+@@ -788,7 +788,7 @@
+     case 1:
+         tmpl = data;
+         meshName = NULL;
+-        ctx = rs_malloc(0x138, 0);
++        ctx = rs_malloc(sizeof(*ctx), 0);
+         self->ctx = ctx;
+         ctx->tmpl = tmpl;
+         switch (tmpl->type) {

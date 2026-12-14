@@ -85,3 +85,50 @@ pointers.
 - `copyMode` HOBs no longer share the geometry of meshes outside the exclude table with the original file: each copy
   gets its own.
 - `data_symbols.tsv` still lists `D_B0144340`, `D_B0144380` and `dataBlockHeaderSize`, which no patched code uses.
+
+## Milestone 2c: legal screen, intro cutscene and main menu
+
+What the boot needed to get from the save-data load to `milestone: title_screen` (CTest `boot_title`). Most fixes fall
+into a few kinds; the table lists them by kind, then the one-off fixes.
+
+The arena is now 32 MiB (`0x10000000`-`0x12000000`): the intro cutscene and menu need more than 8 MiB once native
+structs are larger than the N64's.
+
+### Port code
+
+| File | What |
+|---|---|
+| `port/src/rdram.c` | 32 MiB arena; `rs64_low_alloc`, a 1 MiB block at `0x0F000000` for globals whose address the game keeps in 32 bits (`gExplosionTextures`) |
+| `port/src/fn_handle.c` | `rs64_fn_handle` / `rs64_fn_ptr`: function pointers kept in 32-bit template fields are stored as small handles |
+| `port/src/hand_asm.c` | `vec3Cross`, `rotateVec3ByMat3x3`, `transformVec3ByMat34`, `convertMat3x4ToN64Mtx`, `mat3x4Multiply` from `asm/main/192E0.s` |
+| `port/src/collider.c` | `transformObjectColliderCenter`, `intersectSegmentWithObjectSphere` from `asm/main/6B8B0_hasm.s` |
+| `port/src/assets/` | animation, HMP, DAT and cutscene converters; HOB fixes (facegroup material halfwords, `unk10`, file tail) |
+
+### Game code (patches), by kind
+
+| Kind | Files | Fix |
+|---|---|---|
+| Hard-coded N64 struct sizes in `rs_malloc`, `rs_memset` and copies | `debris_npcs`, `explosion_effects`, `npc_cues_emitters`, `npc_spawn_groups`, `shield_ripple_npcs`, `world_devastator`, `game_settings_save`, `font_and_player_anim`, `jfif_handling`, `menu_screens`, `bridge_level_select`, `terrain_grid_raster`, `dat_file_loading`, `cutscene_player`, `menu_init_and_unlocks`, every `player_*` craft, `cockpit_model`, `hud_and_pause_menu`, `npc_debris_field`, `npc_probe_droid`, `npc_water_craft`, `tow_cable` | `sizeof` of the real type |
+| Views with N64 byte offsets into native structs | `menu_screens` (MenuModelObject, menu mesh nodes, volume slider), `terrain_grid_raster` (TerrainRenderNode), `debris_npcs`, `explosion_effects`, `hangar_scene`, `npc_spawn_groups` (emitter views), `cutscene_player` (KeywordHolder, list nodes), `display_list_builder` (face and sort views), `format_text_elements` (backdrop, drop-shadow and JPEG size views), `jfif_handling` (MCU block owner), `mesh_objects` (node lookup by name) | offsets from `offsetof` on the native types, with `_Static_assert`s |
+| Service-message headers | `grid_cell_cache`, `format_text_elements`, `menu_screens` | header padding is `offsetof(struct ServiceMessage, senderId)` |
+| Pointers kept in `s32` | `menu_screens` and `cutscene_player` render lists, `terrain_grid_raster` near-face list, `grid_cell_mesh` light frames, `debris_npcs`/`guided_effect_npcs` trail arguments, `format_text_elements` tile entry | widened to `intptr_t` or pointers; arena-only addresses stay 32 bits and are widened on read |
+| Emitter templates | `npc_spawn_groups`, `world_devastator`, `debris_npcs`, `explosion_effects`, `npc_at_at`, `cutscene_player` | sprite and palette fields are `u32` arena addresses; the child handler is a function handle |
+| Particle records | `npc_spawn_groups` | native record is 0x78 bytes; `PO()` maps N64 field offsets |
+| NPC data block | `npc_slots` | native header size, entries 0x100/0x200 |
+| Byte order | `display_list_builder` (face halfwords), `include/hob.h` (material pair), `cutscene_player` (cuts flags read as `u8`) | read the field, not the N64 byte |
+| N64 address tests | `texture_loader` | TLUT slot test is `< 0x10000`, not `0x80000000` |
+| Mesh lists | `mesh_objects` | per-node mesh lists hold `uintptr_t` entries; the two walkers read them as `uintptr_t` |
+| String literals the game writes to | `cutscene_player` (`createSolidBackdrop`) | a local `char[]` copy of the texture name |
+| `TextureContext` | `include/textures.h` | the padding that holds a drop shadow is sized for the native shadow (3 pointers and a float) |
+
+### Known gaps found on the way
+
+- `display_list_builder.c` builds `(w & 0xFFFFFF) | 0x80000000` segment addresses in one display-list fixup.
+- `voice_pool.c` tests `0x80000000` on the speech RAM path.
+- `mesh_objects.c` `UnkHmtOwnerInner` still has N64 offsets for `meshdef0Prelude` (only `findMeshInstanceNodeByName`
+  was fixed).
+- Not yet checked: `GridMesh.pad00[0x14]`, the `pad4[0x14]` message structs (`DebrisSetMsg`, `WdTurretDeathMsg`,
+  `LblCell`), `animation_phase_pools` header, `SndEmitter`/`SndListener` buffers, the `MenuSaveSlot` stride,
+  `allocScreenWipeMesh`'s raw blob, mission NPC raw offsets, mission DAT views, AT-AT/AT-ST animation views, the
+  flat-mesh `UnlitMat`, and `grid_cell_mesh.c` reading light colours as bytes of a 32-bit word.
+- Still unimplemented hand assembly: `quaternionToMat3x4`, `normalizeVec3InPlace`, `projectPointToScreen`.

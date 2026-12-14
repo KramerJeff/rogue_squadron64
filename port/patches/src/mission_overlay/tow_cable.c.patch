@@ -1,0 +1,11 @@
+--- a/src/mission_overlay/tow_cable.c
++++ b/src/mission_overlay/tow_cable.c
+@@ -362,7 +362,7 @@
+     struct object_entry *obj;
+     u32 i;
+ 
+-    gTowCableSegments = rs_malloc(0x3A20, 0);
++    gTowCableSegments = rs_malloc(0x3C * sizeof(*gTowCableSegments), 0);
+     load_hmt_and_hob(strTowCablePath, 0, 0, 0);
+     obj = getHobObjectByName(strTowCableObject);
+     for (i = 0; i < 0x3C; i++) {

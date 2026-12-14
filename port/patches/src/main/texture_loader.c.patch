@@ -1,0 +1,25 @@
+--- a/src/main/texture_loader.c
++++ b/src/main/texture_loader.c
+@@ -638,8 +638,8 @@
+         default:
+             return 0xFFFF;
+     }
+-    if (((u32)src & 0xFF000000) != 0x80000000) {
+-        return (u32)src;
++    if ((uintptr_t)src < 0x10000) {
++        return (u32)(uintptr_t)src;
+     }
+     if (slot == 0xFFFF) {
+         for (slot = 0; slot < gTextureTlutSlotCount; slot++) {
+@@ -1184,9 +1184,9 @@
+     }
+     next = parseImageFile(dst, fmt, width, height, levels, pixels, trans);
+     if (fmt & 0x800) {
+-        next = parseImageFile(next, 4, width >> lod, height >> lod, 1, (u8 *)pixels + 4, NULL);
++        next = parseImageFile(next, 4, width >> lod, height >> lod, 1, (u8 *)pixels + sizeof(void *), NULL);
+     } else if (fmt & 0x400) {
+-        next = parseImageFile(next, 5, width >> lod, height >> lod, 1, (u8 *)pixels + 4, NULL);
++        next = parseImageFile(next, 5, width >> lod, height >> lod, 1, (u8 *)pixels + sizeof(void *), NULL);
+     }
+     dst = (u8 *)(((u32)next + 15) & ~15);
+     if (fmt & 0x20) {

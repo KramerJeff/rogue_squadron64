@@ -9,3 +9,12 @@
  
  
  typedef struct {
+@@ -426,7 +426,7 @@
+     switch (msg) {
+     case 1:
+         spawnArgs = (f32 *)msgData; /* the target keeps a second copy of msgData for the playerFalconInit call */
+-        state = rs_malloc(0xC4, 0);
++        state = rs_malloc(sizeof(*state), 0);
+         self->ctx = state;
+         p = &gPlayers[(s32)*(f32 *)msgData].inner;
+         p->object = instantiateHobObjectByName("falcon");

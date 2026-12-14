@@ -1,6 +1,37 @@
 --- a/src/main/explosion_effects.c
 +++ b/src/main/explosion_effects.c
-@@ -188,7 +188,7 @@ void initWaterSprayParticles(void) {
+@@ -4,6 +4,9 @@
+ // states, UnkWaterSprayState and UnkWakeState. Entry points: initWaterSprayParticles, triggerObjectDestructionEffects,
+ // the spawn*Burst helpers, spawnWaterSprayNpc, spawnGatedDistanceEffectPair (player craft wake) and
+ // spawnEffectNpcWithRampedScale.
++#include <stdint.h>
++#include <stddef.h>
++#include "rs64_native.h"
+ #include "common.h"
+ #include "game_settings.h"
+ #include "PR/ultratypes.h"
+@@ -169,7 +172,7 @@
+     mesh = (struct UnkMeshRoot *)instantiateHobObjectByName((char *)strWtrspray);
+     texId = findTextureByName((char *)strWaterwhite1);
+     releaseMaterialSlot(texId);
+-    img = load_asset((char *)strGnrcStuffWtrsprayAnm);
++    img = rs64_image_single_replace(load_asset((char *)strGnrcStuffWtrsprayAnm));
+     mat.material_type = 1;
+     mat.zero = 0;
+     mat.alwaysa = 1;
+@@ -177,10 +180,9 @@
+     mat.one = 1.0f;
+     /* 13-byte copy of "waterwhite_1" through a word-typed source, as strcpy of the literal would emit */
+     __builtin_memcpy(mat.material_name, strWaterwhite1, 13);
+-    full_header_image_offset_convert(&img->ent, (u32)&img->ent);
+     matId = registerHmtTextureInTable(&mat, &img->ent, 0);
+     rs_free(img);
+-    remapMeshFaceMaterial(mesh->meshdef1Pointer->sourceMesh, texId, matId);
++    remapMeshFaceMaterial((struct meshdef1 *)((struct MeshInstance *)mesh)->meshdef0[0].meshdef1_pointer->sourceMesh, texId, matId);
+     releaseMeshInstance((struct MeshInstance *)mesh);
+     setPoolEntryPhaseAndMarkActive(loadAnimatedTextureFrames((char *)strWaterwhite1, (char *)strGnrcStuffWtrsprayAnm), 12.0f, 0);
+     gWaterSprayLoaded = 1;
+@@ -188,7 +190,7 @@
      gNextCraftWakeTime = 0.0f;
  }
  
@@ -9,7 +40,83 @@
  
  struct UnkSprayMat {
      Mat4x3 m;
-@@ -1010,7 +1010,6 @@ struct UnkLimbObject {
+@@ -466,8 +468,8 @@
+     f32 unk58;
+     f32 unk5C;
+     s32 childHandler;
+-    u8 *sprites;
+-    u8 *palette;
++    u32 sprites;
++    u32 palette;
+     u8 spriteCount;
+     u8 paletteCount;
+     s16 animRate;
+@@ -511,9 +513,9 @@
+     tmpl.drag = 0.8f;
+     tmpl.unk58 = 1.0f;
+     tmpl.unk5C = 0.0f;
+-    tmpl.sprites = gParticleSprites + 0x18;
++    tmpl.sprites = (u32)(uintptr_t)(gParticleSprites + 0x18);
+     tmpl.spriteCount = 2;
+-    tmpl.palette = gParticlePalette;
++    tmpl.palette = (u32)(uintptr_t)(gParticlePalette);
+     tmpl.paletteCount = 0x10;
+     tmpl.startSize = (u32)(startSize * 256.0f + 1.0f);
+     tmpl.endSize = (u32)(endSize * 256.0f + 1.0f);
+@@ -561,12 +563,12 @@
+     tmpl.unk58 = 1.0f;
+     tmpl.spawnRate = 60.0f;
+     k = 256.0f;
+-    tmpl.sprites = gParticleSprites + 0x1C;
++    tmpl.sprites = (u32)(uintptr_t)(gParticleSprites + 0x1C);
+     tmpl.spriteCount = 1;
+     if (gCurrentLevel == 4) {
+-        tmpl.palette = gParticlePalette + 0xC0;
++        tmpl.palette = (u32)(uintptr_t)(gParticlePalette + 0xC0);
+     } else {
+-        tmpl.palette = gParticlePalette + 0x80;
++        tmpl.palette = (u32)(uintptr_t)(gParticlePalette + 0x80);
+     }
+     tmpl.paletteCount = 0x10;
+     tmpl.startSize = (u32)(startSize * 256.0f + 1.0f);
+@@ -617,7 +619,7 @@
+     tmpl.drag = 0.8f;
+     tmpl.unk58 = 1.0f;
+     tmpl.unk5C = 0.0f;
+-    tmpl.sprites = gExplosionTextures;
++    tmpl.sprites = (u32)(uintptr_t)(gExplosionTextures);
+     tmpl.spriteCount = 0x14;
+     tmpl.animRate = 0x1400;
+     tmpl.palette = 0;
+@@ -694,9 +696,9 @@
+     tmpl.drag = 0;
+     tmpl.unk58 = 1.0f;
+     tmpl.unk5C = 0;
+-    tmpl.sprites = gParticleSprites + 0x1E;
++    tmpl.sprites = (u32)(uintptr_t)(gParticleSprites + 0x1E);
+     tmpl.spriteCount = 1;
+-    tmpl.palette = gParticlePalette + 0x100;
++    tmpl.palette = (u32)(uintptr_t)(gParticlePalette + 0x100);
+     tmpl.paletteCount = 0x10;
+     endSize = size * 0.0005f;
+     tmpl.startSize = (u32)(size * 3.0f * 0.5f * 256.0f + 1.0f);
+@@ -743,13 +745,13 @@
+ };
+ 
+ struct UnkExplosionList {
+-    u8 pad00[0x20];
++    u8 pad00[offsetof(struct meshdef1, facegroup_pointer)];
+     struct UnkExplosionNode *head;
+ };
+ 
+ struct UnkExplosionVis {
+     void *view;
+-    u8 pad04[0x14];
++    void *pad04[5];
+     f32 originX;
+     f32 originY;
+     f32 originZ;
+@@ -1010,7 +1012,6 @@
  };
  
  
@@ -17,3 +124,107 @@
  
  static inline f32 len3Inline(f32 x, f32 y, f32 z) {
      return sqrtfAsm(x * x + y * y + z * z);
+@@ -1046,8 +1047,8 @@
+ struct UnkParticleNode {
+     struct UnkParticleNode *next;
+     struct UnkParticleNode *prev;
+-    s32 parent;
+-    s32 firstChild;
++    intptr_t parent;
++    intptr_t firstChild;
+     struct meshdef1 *mesh;
+     f32 twoFloats0;
+     f32 twoFloats1;
+@@ -1104,7 +1105,7 @@
+     switch (msg) {
+         case 1:
+             args = arg;
+-            s = rs_malloc(0x110, 0);
++            s = rs_malloc(sizeof(*s), 0);
+             // needed to match: the do/while(0) keeps the &s->mesh addiu first (sched1 would sink it to its use)
+             do {
+                 mesh = &s->mesh;
+@@ -1340,13 +1341,13 @@
+ };
+ 
+ struct UnkHeavyBurstList {
+-    u8 pad00[0x20];
++    u8 pad00[offsetof(struct meshdef1, facegroup_pointer)];
+     struct UnkHeavyBurstState *head;
+ };
+ 
+ struct UnkHeavyBurstVis {
+     void *view;
+-    u8 pad04[0x14];
++    void *pad04[5];
+     f32 originX;
+     f32 originY;
+     f32 originZ;
+@@ -1664,7 +1665,7 @@
+             if ((u32)i >= gLevelDat.file->type2_count) {
+                 break;
+             }
+-            obj = (struct UnkGeneratorDatEntry *)gLevelDat.file->type2_ptrs[i];
++            obj = (struct UnkGeneratorDatEntry *)RS64_DAT_ITEM(gLevelDat.file->type2_ptrs, i);
+             d[0] = obj->pos[0] - cam[0];
+             d[1] = obj->pos[1] - cam[1];
+             d[2] = obj->pos[2] - cam[2];
+@@ -1681,7 +1682,7 @@
+         if (found != 0) {
+             color0 = gSullustBurstColor;
+             color1 = gSullustSplashColor;
+-            obj = (struct UnkGeneratorDatEntry *)gLevelDat.file->type2_ptrs[idx[(s16)rand() % found]];
++            obj = (struct UnkGeneratorDatEntry *)RS64_DAT_ITEM(gLevelDat.file->type2_ptrs, idx[(s16)rand() % found]);
+             scale = 0.2f;
+             len = distanceFromCameraToPointInline(obj->pos);
+             if (len > 4.0f) {
+@@ -1770,7 +1771,7 @@
+     tmpl.drag = 0.05f;
+     tmpl.unk58 = 1.0f;
+     tmpl.unk5C = 0.0f;
+-    tmpl.sprites = gParticleSprites + 0x1C;
++    tmpl.sprites = (u32)(uintptr_t)(gParticleSprites + 0x1C);
+     tmpl.spriteCount = 1;
+     startSize = size * 0.5f;
+     endSize = size * 3.0f * 0.5f;
+@@ -1782,7 +1783,7 @@
+         } else {
+             ramp = gParticlePalette + 0x80;
+         }
+-        tmpl.palette = ramp;
++        tmpl.palette = (u32)(uintptr_t)(ramp);
+         tmpl.paletteCount = 0x10;
+     } else {
+         tmpl.palette = (u8 *)palette; /* palette is an effect table pointer passed as s32 */
+@@ -1973,7 +1974,7 @@
+                 tmpl.color = tmpl.palette = (u8 *)gSmokeColorRamp;
+             } else {
+                 tmpl.color = gWhiteWakeColor;
+-                tmpl.palette = NULL;
++                tmpl.palette = 0;
+             }
+             tmpl.source = source;
+             tmpl.length = length;
+@@ -2200,7 +2201,7 @@
+     f32 rot[3];                         /* 0x1C */
+     f32 scale[3];                       /* 0x28 */
+     u8 pad34[0x5C - 0x34];
+-    char *meshName;                     /* 0x5C */
++    u32 meshName;                       /* 0x5C */
+     u8 pad60[0x70 - 0x60];
+     struct ObjectiveCallArgs objective;  /* 0x70: on destruction */
+     s32 destroyOutOfRange;              /* 0x88 */
+@@ -2348,11 +2349,11 @@
+             f32 inv;
+             s32 i;
+ 
+-            ctx = rs_malloc(0x214, 0);
++            ctx = rs_malloc(sizeof(*ctx), 0);
+             self->ctx = (void *)ctx;
+             self->flags |= 0x100;
+             ctx->tmpl = tmpl;
+-            ctx->mesh = (struct MeshInstance *)instantiateHobObjectByName(tmpl->meshName);
++            ctx->mesh = (struct MeshInstance *)instantiateHobObjectByName(RS64_P32(tmpl->meshName));
+             ctx->beam = (struct MeshInstance *)instantiateHobObjectByName("engybeam");
+             setMeshInstanceFlags(ctx->beam, 0, 0x10000, 0);
+             ctx->frame[0][0] = tmpl->pos[0];

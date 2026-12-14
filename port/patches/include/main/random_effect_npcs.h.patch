@@ -1,0 +1,11 @@
+--- a/include/main/random_effect_npcs.h
++++ b/include/main/random_effect_npcs.h
+@@ -3,7 +3,7 @@
+ 
+ #include "PR/ultratypes.h"
+ 
+-extern u8 gExplosionTextures[];
++extern u8 *gExplosionTextures;
+ extern u8 gSmokeColorRampAlt[16][4];
+ extern u8 gSmokeColorRamp[16][4];
+ 

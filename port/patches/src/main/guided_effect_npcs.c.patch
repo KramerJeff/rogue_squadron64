@@ -10,7 +10,16 @@
  
  typedef AimConeVec3 GuidedVec3;
  
-@@ -797,6 +796,8 @@ void initGuidedSoundFreeList(void) {
+@@ -529,7 +528,7 @@
+         linkNpcIntoChain(gNpcCategoryHeads[0xE], self);
+         vec[0] = vec[1] = 0.0f;
+         vec[2] = -0.1f;
+-        s->event = spawnTrailNpc(self->slot, 0.03f, 0xC, (s32)vec, (s32)pal, 0, 1);
++        s->event = spawnTrailNpc(self->slot, 0.03f, 0xC, vec, pal, 0, 1);
+         break;
+     }
+     case 2:
+@@ -797,6 +796,8 @@
  }
  
  /* garbage words in the alignment padding after the last literal */

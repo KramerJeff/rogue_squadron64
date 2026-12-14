@@ -1,6 +1,36 @@
 --- a/src/main/craft_npc_spawning.c
 +++ b/src/main/craft_npc_spawning.c
-@@ -714,8 +714,7 @@ u8 attachDebrisModelVariant(struct NpcContext *self, struct DebrisState *state)
+@@ -4,6 +4,7 @@
+ // when terrain hides it from the camera. staticShadowNpcHandler and fadingShadowNpcHandler are standalone shadow NPCs.
+ // updateDestructionDebrisNpc is the handler of a destructible dat structure (DebrisState / DebrisParams): hits,
+ // health per difficulty, debris and swap to a wrecked model (attachDebrisModelVariant). Also small gPlayers getters.
++#include "rs64_native.h"
+ #include "common.h"
+ #include "PR/ultratypes.h"
+ 
+@@ -227,14 +228,18 @@
+     s32 i;
+ 
+     if (gCraftShadowTextureIds[idx] == 0xFFFF) {
+-        asset = load_asset("pl_crafts/shadows_TM");
++        {
++            extern s32 gDataManifestSlot;
++            s32 get_asset_size_extra(s32, char *);
++            u32 rs64_size = get_asset_size_extra(gDataManifestSlot, "pl_crafts/shadows_TM");
++            asset = rs64_image_file_replace(load_asset("pl_crafts/shadows_TM"), rs64_size, &rs64_size);
++        }
+         while (1) {
+             hdr = (struct full_image_header *)asset;
+             for (i = 0; i < idx; i++) {
+-                hdr = (struct full_image_header *)(((u32)hdr + hdr->image_size + 7) & ~3);
++                hdr = (struct full_image_header *)(((uintptr_t)hdr + hdr->image_size + 7) & ~(uintptr_t)3);
+             }
+             tex = &hdr->ent;
+-            full_header_image_offset_convert(tex, (u32)tex);
+             hdr->ent.flags_type |= 0x2000;
+             mat.material_type = 1;
+             mat.material_name[0] = 0;
+@@ -714,8 +719,7 @@
      linkNpcIntoChain(gNpcCategoryHeads[10], self);
      return 1;
  }
@@ -10,7 +40,7 @@
  
  extern s32 gMissionDifficulty;
  extern u32 gMissionMode;
-@@ -1017,9 +1016,11 @@ s32 updateDestructionDebrisNpc(struct NpcContext *self, u16 msg, void *payload)
+@@ -1017,9 +1021,11 @@
  }
  
  /* Garbage words in the alignment padding after the last literal. */
