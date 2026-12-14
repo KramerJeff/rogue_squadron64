@@ -1,0 +1,11 @@
+--- a/src/menu_overlay/menu_init_and_unlocks.c
++++ b/src/menu_overlay/menu_init_and_unlocks.c
+@@ -141,7 +141,7 @@
+         while (!sndIsIdle()) {
+         }
+         // needed to match: integer add keeps the offset as the first addu operand
+-        modeEntry = (struct MenuModeEntry *)(gMenuOverlayScreen * sizeof(struct MenuModeEntry) + (u32)modeTable);
++        modeEntry = (struct MenuModeEntry *)(gMenuOverlayScreen * sizeof(struct MenuModeEntry) + (uintptr_t)modeTable);
+         gBootConfig.videoMode.width = modeEntry->width;
+         gBootConfig.videoMode.height = modeEntry->height;
+         gBootConfig.videoMode.depth = 0x10;

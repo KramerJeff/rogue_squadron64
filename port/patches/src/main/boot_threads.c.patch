@@ -123,8 +123,12 @@
      u16 width, height, depth, viTop, viBottom;
      s32 ret;
  
-@@ -323,11 +310,11 @@
-                                (struct heapBlockHeader *)((u8 *)gBootHeapFixedRegion + (u32)main_bss_BSS_SIZE),
+@@ -320,14 +307,14 @@
+     }
+     if (partitionFramebufferMemory(&gRebuildHeapFixedRegion, &heapEnd, width, height, depth, ((memConfig->flags >> 9) ^ 1) & 1)) {
+         rebuildMainHeap(1, (struct HeapFixedRegion *)&gRebuildHeapFixedRegion,
+-                               (struct heapBlockHeader *)((u8 *)gBootHeapFixedRegion + (u32)main_bss_BSS_SIZE),
++                               (struct heapBlockHeader *)rs64_rdram_base(),
                                 (struct heapBlockHeader *)gVideoBufferAddresses[3]);
      } else {
 -        rebuildMainHeap(0, NULL, (struct heapBlockHeader *)((u8 *)gBootHeapFixedRegion + (u32)main_bss_BSS_SIZE),

@@ -16,3 +16,10 @@ u8 *swizzleTextureRowsToTmem(u8 *dst, u8 *src, u32 width, u32 stride, u32 height
     }
     return dst;
 }
+
+void zmemcpy(u8 *dst, const u8 *src, u32 len) {
+    u32 i;
+    for (i = 0; i < len; i++) {
+        dst[i] = src[i];
+    }
+}

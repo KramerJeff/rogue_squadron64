@@ -1,0 +1,26 @@
+set(rom "$ENV{RS64_ROM}")
+if(NOT rom)
+    set(rom "${DEFAULT_ROM}")
+endif()
+if(NOT EXISTS "${rom}")
+    message("SKIP: no ROM at ${rom}; set RS64_ROM")
+    return()
+endif()
+set(save "${WORK}/boot_title_save")
+file(REMOVE_RECURSE "${save}")
+file(MAKE_DIRECTORY "${save}")
+execute_process(
+    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen --timeout 120
+    RESULT_VARIABLE result
+    OUTPUT_VARIABLE out
+    ERROR_VARIABLE err)
+message("${out}${err}")
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "rs64 exited with ${result}")
+endif()
+if("${err}" MATCHES "unimplemented:")
+    message(FATAL_ERROR "rs64 reached an unimplemented function")
+endif()
+if(NOT "${out}" MATCHES "milestone: title_screen")
+    message(FATAL_ERROR "title_screen milestone missing")
+endif()

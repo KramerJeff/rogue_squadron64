@@ -32,6 +32,17 @@ pointers.
 | `src/main/overlay_loading.c` | 87 | `loadOverlay` skips `processOverlayDmaStruct` | overlay code and data are linked into the executable and their bss starts zeroed |
 | `src/main/main_game_loop.c`, `src/main/game_settings_save.c` | 75; 116, 127 | `rs64_milestone("main_loop")`, `("first_frame")`, `("save_loaded")` | boot progress for `--exit-at` and the `boot_headless` test |
 
+### Milestone 2c: to the legal screen
+
+| File | Line | What | Why |
+|---|---|---|---|
+| `src/menu_overlay/menu_init_and_unlocks.c` | 144 | `menuOverlayInit` adds the mode table address as `uintptr_t` | `(u32)modeTable` cut a global's address to 32 bits |
+| `src/main/boot_threads.c` | 310 | `applyVideoConfig`'s framebuffer branch also rebuilds the main heap from the arena base | it started the heap at a global plus the N64 bss size |
+| `src/menu_overlay/format_text_elements.c` | 377 | `allocBlankTextureContext` names its texture in a writable array | it wrote a letter into the string literal `"P____"`, which is read-only natively |
+| `src/main/display_list_builder.c` | 3476 | `SubtitleNode`'s second word is pointer-sized | it views a `ui_element`, whose second field is a pointer |
+| `src/menu_overlay/menu_screens.c` | 164 | `MenuCameraSetup`'s `scene`, `lights`, `late` and `early` are `intptr_t`, and the 14 stores into them cast to `intptr_t` | they held pointers in `s32` fields, which `setupCameraMatrices` reads as pointers |
+| `src/menu_overlay/menu_screens.c` | 2078 | `drawTitleTrademarks` calls `rs64_milestone("title_screen")` the first time it draws the title | boot progress for `--exit-at` |
+
 ## Port code
 
 | File | What | Why |
@@ -41,9 +52,11 @@ pointers.
 | `port/src/hand_asm.c` | `swizzleTextureRowsToTmem` in C | hand-written assembly; the debug font textures need it |
 | `build/native/port_include/PR/gbi.h` | generated from ultralib's with `Mtx_t` as `int[4][4]` | a native `Mtx` must be 64 bytes, the 16 words the game steps through its matrix pool by |
 | `port/src/os/gu.c` | `guPerspective`, `guScale`, `guMtxCatL` | the boot frames set up a camera; the plan had them in milestone 2c |
-| `port/src/audio_stub.c` | `initAudioSubsystem` returns success | no audio until milestone 2b |
+| `port/src/audio_stub.c` | `initAudioSubsystem` and `reapplyAudioConfig` fail, so MusyX stays inactive; the MusyX voice and IRQ helpers do nothing | no audio until milestone 4; the sound data is still big-endian, and its parsers loop on it |
+| `port/src/hand_asm.c` | `zmemcpy` in C | hand-written assembly; zlib and the menu use it |
+| `port/src/data_templates.c` | the four glyph material and texture templates as real structs | `INCLUDE_RODATA` data with pointers cannot be copied from the ROM; their name pointer was null |
 | `port/src/os/pi.c` | prints a backtrace before aborting on a DMA past the ROM end | find the caller |
-| `port/src/os/thread.c` | `RS64_OS_TRACE=1` prints every thread switch; `--timeout` dumps the threads from the watchdog thread; the watchdog also stops a thread that runs 10 s without an OS call; destroyed and finished threads free their slots and host threads | diagnose hangs; the save service destroys and recreates its worker |
+| `port/src/os/thread.c` | `RS64_OS_TRACE=1` prints every thread switch; `--timeout` dumps the threads from the watchdog thread; the watchdog also stops a thread that runs 10 s without an OS call, and sends `SIGABRT` to the stuck thread so the crash handler prints its stack; destroyed and finished threads free their slots and host threads | diagnose hangs; the save service destroys and recreates its worker |
 
 ## Known gaps
 

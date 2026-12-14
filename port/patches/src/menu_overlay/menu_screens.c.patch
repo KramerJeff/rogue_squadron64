@@ -1,6 +1,73 @@
 --- a/src/menu_overlay/menu_screens.c
 +++ b/src/menu_overlay/menu_screens.c
-@@ -2727,7 +2727,7 @@ void drawRogueLogoModel(struct MenuRenderList *list, f32 fade, f32 animTime) {
+@@ -5,6 +5,7 @@
+ // account slots of the save carousel; gLetterWheel (struct LetterWheel) the 29-letter wheel for names and passcodes.
+ // The 3D props (R logo, helmet, controller, medal) are linked into gMenuCameraSetup's render list each frame.
+ #include "common.h"
++#include "rs64_native.h"
+ 
+ #include "cheat_codes.h"
+ #include "game_settings.h"
+@@ -160,10 +161,10 @@
+ };
+ 
+ struct MenuCameraSetup {
+-    s32 scene;
+-    s32 lights;
+-    s32 late;
+-    s32 early;
++    intptr_t scene;
++    intptr_t lights;
++    intptr_t late;
++    intptr_t early;
+     s32 width;
+     s32 height;
+     s32 centerX;
+@@ -994,7 +995,7 @@
+         gMenuCameraSetup.late = 0;
+         waitForPrevFrameDone();
+         frameStartReset();
+-        gMenuCameraSetup.early = (s32)getTextureContextUiElement(gMenuBackgroundImage);
++        gMenuCameraSetup.early = (intptr_t)getTextureContextUiElement(gMenuBackgroundImage);
+         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
+         initRenderStateArrays();
+         gMenuCameraSetup.early = 0;
+@@ -1986,18 +1987,18 @@
+         if (done == 1) {
+             break;
+         }
+-        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+-        gMenuCameraSetup.early = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
++        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
++        gMenuCameraSetup.early = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
+         if (gSaveSlotLogoRenderList != NULL) {
+             initRenderStateArrays();
+             gMenuCameraSetup.late = 0;
+             gMenuCameraSetup.early = 0;
+-            gMenuCameraSetup.scene = (s32)gSaveSlotLogoRenderList;
++            gMenuCameraSetup.scene = (intptr_t)gSaveSlotLogoRenderList;
+             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
+         }
+         initRenderStateArrays();
+-        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuFrontUiElementTable);
++        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuFrontUiElementTable);
+         gMenuCameraSetup.early = 0;
+         gMenuCameraSetup.scene = 0;
+         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
+@@ -2083,6 +2084,11 @@
+ 
+     pal = isViModeTypePal();
+     if (view->menuId == 0) {
++        static int rs64_title_seen;
++        if (!rs64_title_seen) {
++            rs64_title_seen = 1;
++            rs64_milestone("title_screen");
++        }
+         setFontText(8, pal ? strMenuTrademarkGlyph : strMenuRegisteredGlyph, 1, pal ? -0x41 : -0x4B, pal ? -0xBE : -0xC1);
+         setFontText(8, strMenuTrademarkGlyph, 2, -0x46, -0x93);
+         a = getFontTextElement(8, 1);
+@@ -2727,7 +2733,7 @@
      }
  }
  
@@ -9,3 +76,71 @@
  
  static inline void linkSaveSlotLogo(struct MenuModelObject *obj, struct MenuRenderLink *link) {
      obj->link.next = gSaveSlotLogoRenderList;
+@@ -4904,11 +4910,11 @@
+             s32 saved = gMenuCameraSetup.scene;
+ 
+             gMenuCameraSetup.scene = 0;
+-            gMenuCameraSetup.early = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
++            gMenuCameraSetup.early = (intptr_t)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+             gMenuCameraSetup.late = 0;
+             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
+             initRenderStateArrays();
+-            gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
++            gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+             gMenuCameraSetup.early = 0;
+             gMenuCameraSetup.scene = saved;
+             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
+@@ -5389,10 +5395,10 @@
+         }
+         waitForPrevFrameDone();
+         frameStartReset();
+-        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
++        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
+         initRenderStateArrays();
+-        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
++        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
+         drawFrameProfilerBars();
+         submitGfxFrame();
+@@ -5981,7 +5987,7 @@
+                             head->prev = node;
+                         }
+                         obj->link.prev = NULL;
+-                        gMenuCameraSetup.scene = (s32)node;
++                        gMenuCameraSetup.scene = (intptr_t)node;
+                     } while (0);
+                 }
+             }
+@@ -5991,7 +5997,7 @@
+         }
+         waitForPrevFrameDone();
+         frameStartReset();
+-        gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
++        gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+         gMenuCameraSetup.early = 0;
+         setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
+         drawFrameProfilerBars();
+@@ -6398,7 +6404,7 @@
+                     gConcertHallGlowNode.next->prev = &gConcertHallGlowNode;
+                 }
+                 gConcertHallGlowNode.prev = NULL;
+-                gMenuCameraSetup.scene = (s32)&gConcertHallGlowNode;
++                gMenuCameraSetup.scene = (intptr_t)&gConcertHallGlowNode;
+             } while (0);
+         }
+         if (done == 1) {
+@@ -6410,11 +6416,11 @@
+             s32 saved = gMenuCameraSetup.scene;
+ 
+             gMenuCameraSetup.scene = 0;
+-            gMenuCameraSetup.early = (s32)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
++            gMenuCameraSetup.early = (intptr_t)rebuildActiveDisplayObjectList(gMenuBackUiElementTable);
+             gMenuCameraSetup.late = 0;
+             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
+             initRenderStateArrays();
+-            gMenuCameraSetup.late = (s32)rebuildActiveDisplayObjectList(gMenuUiElementTable);
++            gMenuCameraSetup.late = (intptr_t)rebuildActiveDisplayObjectList(gMenuUiElementTable);
+             gMenuCameraSetup.early = 0;
+             gMenuCameraSetup.scene = saved;
+             setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);

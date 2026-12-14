@@ -456,8 +456,13 @@ void rs64_os_dump(void) {
 }
 
 static void dump_and_abort(const char *why) {
+    struct timespec grace = {1, 0};
     fprintf(stderr, "rs64 watchdog: %s\n", why);
     rs64_os_dump();
+    if (current != NULL && current->has_pthread) {
+        pthread_kill(current->pt, SIGABRT);
+        nanosleep(&grace, NULL);
+    }
     abort();
 }
 

@@ -3,8 +3,40 @@
 #include <string.h>
 
 u8 *swizzleTextureRowsToTmem(u8 *dst, u8 *src, u32 width, u32 stride, u32 height);
+void zmemcpy(u8 *dst, const u8 *src, u32 len);
+
+static int test_zmemcpy(void) {
+    u8 src[64];
+    u8 dst[64];
+    int i;
+    for (i = 0; i < 64; i++) {
+        src[i] = (u8)(i * 7 + 1);
+    }
+    memset(dst, 0xEE, sizeof(dst));
+    zmemcpy(dst + 3, src + 3, 37);
+    if (memcmp(dst + 3, src + 3, 37) != 0 || dst[2] != 0xEE || dst[40] != 0xEE) {
+        fprintf(stderr, "zmemcpy aligned-pair copy wrong\n");
+        return 1;
+    }
+    memset(dst, 0xEE, sizeof(dst));
+    zmemcpy(dst + 1, src + 6, 20);
+    if (memcmp(dst + 1, src + 6, 20) != 0 || dst[0] != 0xEE || dst[21] != 0xEE) {
+        fprintf(stderr, "zmemcpy misaligned copy wrong\n");
+        return 1;
+    }
+    memset(dst, 0xEE, sizeof(dst));
+    zmemcpy(dst, src, 0);
+    if (dst[0] != 0xEE) {
+        fprintf(stderr, "zmemcpy of 0 bytes wrote\n");
+        return 1;
+    }
+    return 0;
+}
 
 int main(void) {
+    if (test_zmemcpy() != 0) {
+        return 1;
+    }
     u8 src[32];
     u8 dst[32];
     u8 *end;

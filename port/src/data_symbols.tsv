@@ -12,10 +12,6 @@ cinematic_overlay_ROM_SIZE	zero	1	0x0	256
 cinematic_overlay_VRAM	zero	1	0x0	256
 curSeqIdByte	zero	1	0x0	256
 dataBlockHeaderSize	zero	1	0x0	256
-gBlankGlyphMaterialTemplate	zero	1	0x0	256
-gBlankGlyphTextureTemplate	zero	1	0x0	256
-gFontGlyphMaterialTemplate	zero	1	0x0	256
-gFontGlyphTextureTemplate	zero	1	0x0	256
 gGridNormalBlockCountLow	zero	1	0x0	256
 gPlayerCraftMatrices	zero	1	0x0	256
 gS3dEmitterFadeLimit	rom	4	0x3EAE0	4

@@ -19,6 +19,15 @@
  
  // Closes the current vertex load and opens a new one when the vertex buffer is full.
  static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
+@@ -3474,7 +3473,7 @@
+ // A grid of text glyphs (material indices, 0xFFFF = blank) drawn as textured rectangles.
+ struct SubtitleNode {
+     struct SubtitleNode *next; /* 0x00 */
+-    u8 pad04[4];
++    void *pad04;
+     u16 cols;                  /* 0x08 */
+     u16 rows;                  /* 0x0A */
+     u16 *glyphs;               /* 0x0C */
 @@ -3717,10 +3716,8 @@
                    cam->nearPlane * 256.0f, cam->farPlane * 256.0f, 1.0f);
      guScale(&flip, 1.0f, 1.0f, -1.0f);

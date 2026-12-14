@@ -1,0 +1,19 @@
+--- a/src/menu_overlay/format_text_elements.c
++++ b/src/menu_overlay/format_text_elements.c
+@@ -374,6 +374,7 @@
+ 
+ 
+ struct TextureContext *allocBlankTextureContext(s16 width, s16 height) {
++    static char rs64_tex_name[] = "P____";
+     struct material_entry mat = {
+         .material_type = 1,
+         .texture_index = 0,
+@@ -387,7 +388,7 @@
+     struct texture_entry tex = {
+         .pixel_offsets       = {NULL},
+         .plte_offset         = NULL,
+-        .texture_name_offset = "P____",
++        .texture_name_offset = rs64_tex_name,
+         .width               = 0,
+         .height              = 0,
+         .one                 = 1,
