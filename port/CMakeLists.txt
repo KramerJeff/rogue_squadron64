@@ -104,6 +104,10 @@ target_include_directories(rs64_gles PRIVATE ${RS64_NATIVE_INCLUDES})
 target_compile_definitions(rs64_gles PRIVATE F3DEX_GBI)
 target_link_libraries(rs64_gles PUBLIC ${RS64_GLES_LIBS})
 
+if(NOT ANDROID)
+    find_package(SDL2 CONFIG)
+endif()
+
 enable_testing()
 add_subdirectory(tests)
 
@@ -119,12 +123,17 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/audio_stub.c ${RS64_ROOT}/port/src/byteswap.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
-    ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c)
+    ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c
+    ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/png.c)
 target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
+if(SDL2_FOUND)
+    target_compile_definitions(rs64_port PRIVATE RS64_HAVE_SDL2)
+    target_include_directories(rs64_port PRIVATE ${SDL2_INCLUDE_DIRS})
+endif()
 
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_port_objects.txt
-    CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_port>;$<TARGET_OBJECTS:rs64_os>;$<TARGET_OBJECTS:rs64_gfx>,\n>\n")
+    CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_port>;$<TARGET_OBJECTS:rs64_os>;$<TARGET_OBJECTS:rs64_gfx>;$<TARGET_OBJECTS:rs64_gles>,\n>\n")
 
 set(RS64_CC_COMMAND ${CMAKE_C_COMPILER})
 if(CMAKE_C_COMPILER_TARGET)
@@ -143,9 +152,12 @@ add_custom_command(OUTPUT ${RS64_STUBS}
     COMMENT "Generating stubs for missing functions"
     VERBATIM)
 
-add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_gfx> ${RS64_STUBS})
+add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> ${RS64_STUBS})
 target_include_directories(rs64 PRIVATE ${RS64_ROOT}/port/src)
-target_link_libraries(rs64 PRIVATE rs64_os m)
+target_link_libraries(rs64 PRIVATE rs64_os ${RS64_GLES_LIBS} m)
+if(SDL2_FOUND)
+    target_link_libraries(rs64 PRIVATE SDL2::SDL2)
+endif()
 set_target_properties(rs64 PROPERTIES ENABLE_EXPORTS ON)
 
 add_test(NAME native_object_count
@@ -169,6 +181,10 @@ add_test(NAME port_patches_apply
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} check)
 add_test(NAME port_patches_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_patches.py)
+add_test(NAME boot_screenshot
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_PNG=${RS64_ROOT}/tools/port/compare_png.py
+    -P ${RS64_ROOT}/port/tests/boot_screenshot.cmake)
 add_test(NAME boot_headless
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_headless.cmake)

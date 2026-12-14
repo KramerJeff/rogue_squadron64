@@ -16,6 +16,8 @@ static void *current_fb;
 static OSViMode *current_mode;
 static u8 black;
 
+void (*rs64_vi_swap_hook)(void *frame_buffer);
+
 static void *vi_main(void *p) {
     struct timespec next;
     unsigned long tick = 0;
@@ -80,6 +82,9 @@ void osViSwapBuffer(void *frameBufPtr) {
     current_fb = frameBufPtr;
     swap_count++;
     pthread_mutex_unlock(&vi_lock);
+    if (rs64_vi_swap_hook != NULL) {
+        rs64_vi_swap_hook(frameBufPtr);
+    }
 }
 
 u32 osViGetCurrentField(void) {

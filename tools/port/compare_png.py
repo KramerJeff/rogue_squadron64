@@ -80,10 +80,22 @@ def compare(a, b):
 def main():
     parser = argparse.ArgumentParser(description="Compare two RGBA PNG files.")
     parser.add_argument("a")
-    parser.add_argument("b")
+    parser.add_argument("b", nargs="?")
+    parser.add_argument("--describe", action="store_true", help="print size and colour count of one image")
     parser.add_argument("--max-mean", type=float, default=2.0)
     parser.add_argument("--max-bad", type=float, default=0.01)
     args = parser.parse_args()
+    if args.describe:
+        try:
+            width, height, pixels = read_png(args.a)
+        except (OSError, ValueError, zlib.error) as e:
+            print(f"error: {e}")
+            return 2
+        colours = len({pixels[i:i + 4] for i in range(0, len(pixels), 4)})
+        print(f"{width}x{height} colours {colours}")
+        return 0
+    if args.b is None:
+        parser.error("two images are needed unless --describe is given")
     try:
         result = compare(read_png(args.a), read_png(args.b))
     except (OSError, ValueError, zlib.error) as e:

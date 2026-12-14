@@ -4,8 +4,11 @@
 #include <string.h>
 #include <unistd.h>
 
+#include <stdint.h>
+
 #include "gfx/gfx.h"
 #include "os/os_internal.h"
+#include "present.h"
 #include "rdram.h"
 #include "rom_symbols.h"
 
@@ -15,21 +18,30 @@ static const char *exit_at;
 
 static void usage(FILE *out) {
     fprintf(out,
-            "usage: rs64 --rom <rogue_squadron.z64> [--save-dir <dir>] [--exit-at <milestone>] [--timeout <seconds>]\n");
+            "usage: rs64 --rom <rogue_squadron.z64> [--save-dir <dir>] [--exit-at <milestone>] [--timeout <seconds>]\n"
+            "            [--headless | --window] [--screenshot <file.png>]\n");
 }
 
 void rs64_milestone(const char *name) {
     printf("milestone: %s\n", name);
     fflush(stdout);
-    if (exit_at != NULL && strcmp(exit_at, name) == 0) {
+    if (exit_at != NULL && strcmp(exit_at, name) == 0 && !rs64_present_exit_after_frames(3)) {
         exit(0);
     }
+}
+
+static void swapped(void *frame_buffer) {
+    rs64_present_show((u32)(uintptr_t)frame_buffer);
 }
 
 int main(int argc, char **argv) {
     const char *rom = NULL;
     const char *save_dir = NULL;
     int timeout = 0;
+    int headless = 0;
+    int window = 0;
+    const char *screenshot = NULL;
+    int mode;
     char err[256];
     int i;
     rs64_guard_low_memory();
@@ -50,12 +62,18 @@ int main(int argc, char **argv) {
             exit_at = argv[++i];
         } else if (strcmp(argv[i], "--timeout") == 0 && i + 1 < argc) {
             timeout = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--headless") == 0) {
+            headless = 1;
+        } else if (strcmp(argv[i], "--window") == 0) {
+            window = 1;
+        } else if (strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
+            screenshot = argv[++i];
         } else {
             usage(stderr);
             return 1;
         }
     }
-    if (rom == NULL) {
+    if (rom == NULL || (headless && (window || screenshot != NULL))) {
         usage(stderr);
         return 1;
     }
@@ -74,6 +92,16 @@ int main(int argc, char **argv) {
     if (timeout > 0) {
         rs64_os_set_timeout_ms((long long)timeout * 1000);
     }
+    mode = headless ? RS64_PRESENT_HEADLESS : screenshot != NULL && !window ? RS64_PRESENT_OFFSCREEN : RS64_PRESENT_WINDOW;
+    mode = rs64_present_start(mode, 320, 240);
+    if (screenshot != NULL) {
+        if (mode == RS64_PRESENT_HEADLESS) {
+            fprintf(stderr, "rs64: no EGL display, so no screenshot can be taken\n");
+            return 77;
+        }
+        rs64_present_screenshot_at_exit(screenshot);
+    }
+    rs64_vi_swap_hook = swapped;
     rs64_gfx_task_hook = rs64_gfx_run_task;
     rs64_os_run(rs_main);
     return 0;

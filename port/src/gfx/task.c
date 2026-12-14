@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 #include "gfx.h"
+#include "../present.h"
 
 static int stats = -1;
 static unsigned long task_count;
@@ -21,4 +22,5 @@ void rs64_gfx_run_task(OSTask *task) {
         fprintf(stderr, "gfx: task %lu list 0x%08x commands %lu unknown %lu errors %lu\n", task_count, (unsigned)list,
                 (unsigned long)frame.commands, (unsigned long)frame.unknown, (unsigned long)frame.errors);
     }
+    rs64_present_submit(&frame);
 }

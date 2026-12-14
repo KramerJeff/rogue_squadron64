@@ -79,6 +79,10 @@ int rs64_gles_offscreen_init(int width, int height) {
         !try_display(eglGetDisplay(EGL_DEFAULT_DISPLAY), 1, width, height)) {
         return NO_EGL;
     }
+    return rs64_gles_target_init(width, height);
+}
+
+int rs64_gles_target_init(int width, int height) {
     out_width = width;
     out_height = height;
     if (fbo == 0) {
@@ -105,7 +109,9 @@ int rs64_gles_offscreen_init(int width, int height) {
 }
 
 int rs64_gles_window_bind(void) {
-    return -1;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glViewport(0, 0, out_width, out_height);
+    return 0;
 }
 
 unsigned int rs64_gles_framebuffer(void) {

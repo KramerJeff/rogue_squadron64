@@ -1,0 +1,43 @@
+set(rom "$ENV{RS64_ROM}")
+if(NOT rom)
+    set(rom "${DEFAULT_ROM}")
+endif()
+if(NOT EXISTS "${rom}")
+    message("SKIP: no ROM at ${rom}; set RS64_ROM")
+    return()
+endif()
+set(save "${WORK}/boot_screenshot_save")
+set(png "${WORK}/title.png")
+file(REMOVE_RECURSE "${save}")
+file(REMOVE "${png}")
+file(MAKE_DIRECTORY "${save}")
+execute_process(
+    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen --screenshot "${png}" --timeout 120
+    RESULT_VARIABLE result
+    OUTPUT_VARIABLE out
+    ERROR_VARIABLE err)
+message("${out}${err}")
+if(result EQUAL 77)
+    message("SKIP: no EGL display")
+    return()
+endif()
+if(NOT result EQUAL 0)
+    message(FATAL_ERROR "rs64 exited with ${result}")
+endif()
+if(NOT EXISTS "${png}")
+    message(FATAL_ERROR "no screenshot at ${png}")
+endif()
+execute_process(
+    COMMAND "${PYTHON}" -B "${COMPARE_PNG}" --describe "${png}"
+    RESULT_VARIABLE described
+    OUTPUT_VARIABLE info)
+message("${info}")
+if(NOT described EQUAL 0)
+    message(FATAL_ERROR "the screenshot is not a readable PNG")
+endif()
+if(NOT "${info}" MATCHES "^320x240 ")
+    message(FATAL_ERROR "the screenshot is not 320x240")
+endif()
+if("${info}" MATCHES " colours 1\n")
+    message(FATAL_ERROR "the screenshot is a single colour")
+endif()

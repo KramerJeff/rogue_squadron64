@@ -22,6 +22,8 @@ ruling rests on a guess.
 | 17 | The blender: only memory times 1-alpha (blend) and memory times 1 (additive) are told apart, from the second-cycle fields and FORCE_BL; fog mixes toward the fog colour by shade alpha (Task 12) | Translucent and additive effects and distance fog match the N64 | Title if it fades or glows; missions |
 | 18 | Alpha compare: threshold discards alpha 0 and alpha below the blend alpha; dither discards below 0.5 (Task 12) | Cut-out textures (trees, text) have the N64's edges | Title text, missions |
 | 19 | No face culling; screen-space draws never depth-test; decal depth uses a polygon offset of -1 (Task 12) | No back faces show through models; decals sit on surfaces | Hangar, missions |
+| 20 | Every frame is drawn into the one screen target; no frame renders into an off-screen image the game later reads as a texture (Task 13) | Check whether any task's colour image is neither front nor back buffer (RS64_GFX_STATS could print it) | Title if it uses a render-to-texture effect; missions |
+| 21 | Closing the window exits cleanly (Task 13); only opening it and running to the title was tried | Close the window by hand under WSLg | Desktop window |
 
 ## Game data and boot (milestone 2c, Tasks 1-7)
 

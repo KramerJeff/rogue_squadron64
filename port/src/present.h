@@ -1,0 +1,16 @@
+#ifndef RS64_PRESENT_H
+#define RS64_PRESENT_H
+
+#include "gfx/gfx.h"
+
+enum { RS64_PRESENT_HEADLESS, RS64_PRESENT_OFFSCREEN, RS64_PRESENT_WINDOW };
+
+int rs64_present_start(int mode, int width, int height);
+void rs64_present_submit(Rs64GfxFrame *f);
+void rs64_present_show(u32 colour_image);
+void rs64_present_screenshot_at_exit(const char *path);
+int rs64_present_exit_after_frames(int frames);
+int rs64_present_write_screenshot(const char *path);
+u32 rs64_present_presented(void);
+
+#endif

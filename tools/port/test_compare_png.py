@@ -74,5 +74,13 @@ class ComparePng(unittest.TestCase):
         self.assertNotEqual(self.run_tool(self.path("a.png"), self.path("b.png")), 0)
 
 
+    def test_describe_counts_colours(self):
+        px = solid(4, 2, (1, 2, 3, 255))
+        px[0] = 9
+        write_png(self.path("a.png"), 4, 2, px)
+        out = subprocess.run([sys.executable, "-I", TOOL, "--describe", self.path("a.png")], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0)
+        self.assertEqual(out.stdout.strip(), "4x2 colours 2")
+
 if __name__ == "__main__":
     unittest.main()

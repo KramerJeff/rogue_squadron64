@@ -1,0 +1,352 @@
+#include <errno.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "gles/gles.h"
+#include "png.h"
+#include "present.h"
+
+#ifdef RS64_HAVE_SDL2
+#include <GLES3/gl3.h>
+#include <SDL.h>
+#endif
+
+#define SLOTS 2
+#define QUEUE 32
+#define WINDOW_WIDTH 960
+#define WINDOW_HEIGHT 720
+
+enum { ITEM_DRAW, ITEM_SHOW, ITEM_SCREENSHOT };
+
+typedef struct {
+    int kind;
+    int slot;
+    const char *path;
+} Item;
+
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
+static pthread_t thread;
+static int running_mode = RS64_PRESENT_HEADLESS;
+static int started;
+static int start_result;
+static int requested_mode;
+static int frame_width;
+static int frame_height;
+static Rs64GfxFrame slots[SLOTS];
+static int slot_busy[SLOTS];
+static Item queue[QUEUE];
+static int queue_head;
+static int queue_count;
+static u32 presented;
+static const char *exit_screenshot;
+static int exit_countdown = -1;
+static int screenshot_done;
+static int screenshot_result;
+
+#ifdef RS64_HAVE_SDL2
+static SDL_Window *window;
+static SDL_GLContext window_context;
+
+static int window_open(void) {
+    SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        fprintf(stderr, "rs64: no window: %s\n", SDL_GetError());
+        return 0;
+    }
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    window = SDL_CreateWindow("Rogue Squadron", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, WINDOW_WIDTH,
+                              WINDOW_HEIGHT, SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+    window_context = window != NULL ? SDL_GL_CreateContext(window) : NULL;
+    if (window_context == NULL || SDL_GL_MakeCurrent(window, window_context) != 0) {
+        fprintf(stderr, "rs64: no window: %s\n", SDL_GetError());
+        if (window != NULL) {
+            SDL_DestroyWindow(window);
+            window = NULL;
+        }
+        SDL_Quit();
+        return 0;
+    }
+    SDL_GL_SetSwapInterval(0);
+    return 1;
+}
+
+static void window_present(void) {
+    int w;
+    int h;
+
+    if (window == NULL) {
+        return;
+    }
+    SDL_GL_GetDrawableSize(window, &w, &h);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, rs64_gles_framebuffer());
+    rs64_gles_window_bind();
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBlitFramebuffer(0, 0, frame_width, frame_height, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    SDL_GL_SwapWindow(window);
+}
+
+static void window_events(void) {
+    SDL_Event e;
+
+    if (window == NULL) {
+        return;
+    }
+    while (SDL_PollEvent(&e)) {
+        if (e.type == SDL_QUIT) {
+            exit(0);
+        }
+    }
+}
+#endif
+
+static int has_display(void) {
+    const char *x = getenv("DISPLAY");
+    const char *wayland = getenv("WAYLAND_DISPLAY");
+    return (x != NULL && x[0] != '\0') || (wayland != NULL && wayland[0] != '\0');
+}
+
+static int open_context(int mode) {
+#ifdef RS64_HAVE_SDL2
+    if (mode == RS64_PRESENT_WINDOW && window_open()) {
+        return rs64_gles_target_init(frame_width, frame_height) == 0 ? RS64_PRESENT_WINDOW : RS64_PRESENT_HEADLESS;
+    }
+#endif
+    return rs64_gles_offscreen_init(frame_width, frame_height) == 0 ? RS64_PRESENT_OFFSCREEN : RS64_PRESENT_HEADLESS;
+}
+
+static int write_screenshot(const char *path) {
+    u8 *rgba = malloc((size_t)frame_width * frame_height * 4);
+    int r;
+
+    if (rgba == NULL) {
+        return -1;
+    }
+    rs64_gles_read_rgba(rgba);
+    r = rs64_png_write(path, rgba, frame_width, frame_height);
+    free(rgba);
+    return r;
+}
+
+static void shown(void) {
+    const char *path = NULL;
+
+#ifdef RS64_HAVE_SDL2
+    window_present();
+#endif
+    pthread_mutex_lock(&lock);
+    presented++;
+    if (exit_countdown > 0) {
+        exit_countdown--;
+    }
+    if (exit_countdown == 0) {
+        path = exit_screenshot;
+    }
+    pthread_mutex_unlock(&lock);
+    if (path != NULL) {
+        if (write_screenshot(path) != 0) {
+            fprintf(stderr, "rs64: could not write %s\n", path);
+            exit(1);
+        }
+        printf("screenshot: %s\n", path);
+        fflush(stdout);
+        exit(0);
+    }
+}
+
+static void *present_main(void *unused) {
+    int mode = open_context(requested_mode);
+
+    pthread_mutex_lock(&lock);
+    start_result = mode;
+    started = 1;
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&lock);
+    if (mode == RS64_PRESENT_HEADLESS) {
+        return NULL;
+    }
+    for (;;) {
+        Item item;
+        struct timespec until;
+
+        pthread_mutex_lock(&lock);
+        clock_gettime(CLOCK_REALTIME, &until);
+        until.tv_nsec += 16 * 1000 * 1000;
+        if (until.tv_nsec >= 1000000000L) {
+            until.tv_sec++;
+            until.tv_nsec -= 1000000000L;
+        }
+        while (queue_count == 0) {
+            if (pthread_cond_timedwait(&changed, &lock, &until) == ETIMEDOUT) {
+                break;
+            }
+        }
+        if (queue_count == 0) {
+            pthread_mutex_unlock(&lock);
+#ifdef RS64_HAVE_SDL2
+            window_events();
+#endif
+            continue;
+        }
+        item = queue[queue_head];
+        queue_head = (queue_head + 1) % QUEUE;
+        queue_count--;
+        pthread_cond_broadcast(&changed);
+        pthread_mutex_unlock(&lock);
+
+        if (item.kind == ITEM_DRAW) {
+            rs64_gles_draw_frame(&slots[item.slot]);
+            pthread_mutex_lock(&lock);
+            slot_busy[item.slot] = 0;
+            pthread_cond_broadcast(&changed);
+            pthread_mutex_unlock(&lock);
+        } else if (item.kind == ITEM_SHOW) {
+            shown();
+        } else {
+            int r = write_screenshot(item.path);
+            pthread_mutex_lock(&lock);
+            screenshot_result = r;
+            screenshot_done = 1;
+            pthread_cond_broadcast(&changed);
+            pthread_mutex_unlock(&lock);
+        }
+#ifdef RS64_HAVE_SDL2
+        window_events();
+#endif
+    }
+    return NULL;
+}
+
+int rs64_present_start(int mode, int width, int height) {
+    if (running_mode != RS64_PRESENT_HEADLESS) {
+        return running_mode;
+    }
+    if (mode == RS64_PRESENT_WINDOW) {
+#ifdef RS64_HAVE_SDL2
+        if (!has_display()) {
+            fprintf(stderr, "rs64: no display, running headless\n");
+            return RS64_PRESENT_HEADLESS;
+        }
+#else
+        fprintf(stderr, "rs64: no display, running headless\n");
+        return RS64_PRESENT_HEADLESS;
+#endif
+    }
+    if (mode == RS64_PRESENT_HEADLESS) {
+        return RS64_PRESENT_HEADLESS;
+    }
+    frame_width = width;
+    frame_height = height;
+    requested_mode = mode;
+    started = 0;
+    if (pthread_create(&thread, NULL, present_main, NULL) != 0) {
+        return RS64_PRESENT_HEADLESS;
+    }
+    pthread_mutex_lock(&lock);
+    while (!started) {
+        pthread_cond_wait(&changed, &lock);
+    }
+    running_mode = start_result;
+    pthread_mutex_unlock(&lock);
+    if (running_mode == RS64_PRESENT_HEADLESS) {
+        pthread_join(thread, NULL);
+    } else {
+        pthread_detach(thread);
+    }
+    return running_mode;
+}
+
+static void enqueue_locked(Item item) {
+    while (queue_count == QUEUE) {
+        pthread_cond_wait(&changed, &lock);
+    }
+    queue[(queue_head + queue_count) % QUEUE] = item;
+    queue_count++;
+    pthread_cond_broadcast(&changed);
+}
+
+void rs64_present_submit(Rs64GfxFrame *f) {
+    Rs64GfxFrame swap;
+    Item item;
+    int slot;
+
+    if (running_mode == RS64_PRESENT_HEADLESS) {
+        return;
+    }
+    pthread_mutex_lock(&lock);
+    while (slot_busy[0] && slot_busy[1]) {
+        pthread_cond_wait(&changed, &lock);
+    }
+    slot = slot_busy[0] ? 1 : 0;
+    slot_busy[slot] = 1;
+    swap = slots[slot];
+    slots[slot] = *f;
+    *f = swap;
+    item.kind = ITEM_DRAW;
+    item.slot = slot;
+    item.path = NULL;
+    enqueue_locked(item);
+    pthread_mutex_unlock(&lock);
+}
+
+void rs64_present_show(u32 colour_image) {
+    Item item = {ITEM_SHOW, 0, NULL};
+
+    if (running_mode == RS64_PRESENT_HEADLESS) {
+        return;
+    }
+    pthread_mutex_lock(&lock);
+    enqueue_locked(item);
+    pthread_mutex_unlock(&lock);
+}
+
+void rs64_present_screenshot_at_exit(const char *path) {
+    pthread_mutex_lock(&lock);
+    exit_screenshot = path;
+    pthread_mutex_unlock(&lock);
+}
+
+int rs64_present_exit_after_frames(int frames) {
+    int armed;
+
+    pthread_mutex_lock(&lock);
+    armed = running_mode != RS64_PRESENT_HEADLESS && exit_screenshot != NULL;
+    if (armed && exit_countdown < 0) {
+        exit_countdown = frames;
+    }
+    pthread_mutex_unlock(&lock);
+    return armed;
+}
+
+int rs64_present_write_screenshot(const char *path) {
+    Item item = {ITEM_SCREENSHOT, 0, NULL};
+    int r;
+
+    if (running_mode == RS64_PRESENT_HEADLESS) {
+        return -1;
+    }
+    item.path = path;
+    pthread_mutex_lock(&lock);
+    screenshot_done = 0;
+    enqueue_locked(item);
+    while (!screenshot_done) {
+        pthread_cond_wait(&changed, &lock);
+    }
+    r = screenshot_result;
+    pthread_mutex_unlock(&lock);
+    return r;
+}
+
+u32 rs64_present_presented(void) {
+    u32 n;
+    pthread_mutex_lock(&lock);
+    n = presented;
+    pthread_mutex_unlock(&lock);
+    return n;
+}
