@@ -7,6 +7,9 @@ ruling rests on a guess.
 
 ## Renderer (milestone 2c)
 
+Milestone 2c closed on 2026-12-14 with every entry below carried to the next milestones: the title screen cannot
+show any of them. Guess 25 (the TM mark) is carried by owner decision.
+
 | # | Guess (task) | How to confirm | Shows on |
 |---|---|---|---|
 | 1 | The 0xBD sprite's width and height are full sizes, scaled by the projection's x and y scale; the mode bits (face flags 0x400, 0x800, 0x1000) are ignored (Task 11) | Find a screen that draws sprites; compare their size and orientation with the N64; read what the mode bits select in the game or a reference renderer | Title only if it draws sprites; otherwise the first mission (explosions, lights) |

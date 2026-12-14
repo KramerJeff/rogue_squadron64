@@ -1729,3 +1729,26 @@ On the device (same day): the NDK r30 arm64 build of `rs64` booted headless thro
 three on an AYN Thor (Android 13, kernel 5.15, over wireless `adb`), and all nine port tests passed there. The fixed
 arena address is accepted. Android reserves regions of 1-4 GiB at start, so the guard warns that pointers in them,
 cut to 32 bits, would land in the arena: truncation bugs are less likely to fault on the device than on the desktop.
+
+## Thor port milestone 2c: the renderer up to the title screen (2026-12-14)
+
+`port/src/gfx/` runs the game's Factor 5 graphics microcode in C (command formats in `docs/port/f5_microcode.md`) and
+`port/src/gles/` draws each frame with OpenGL ES 3, in an SDL window or off screen through EGL. `rs64 --exit-at
+title_screen --screenshot` writes the title once it has faded in; it matches a real N64 capture by eye on the
+desktop, and `golden_title` compares it with a local reference in the ignored `build/golden/`. On the Thor the same
+build renders the title; 1.2% of its pixels differ from the desktop's (texel ties in the stretched photo), so the
+device comparison allows 2%. There are 95 patches; 53 symbols remain undefined (4 libultra, 21 hand-written assembly,
+0 rodata in assembly, 19 linker, 7 libc, 2 other). Calls no screen has confirmed are in `docs/port/open_guesses.md`;
+the TM mark on the title (guess 25) is deferred by owner decision.
+
+Lessons:
+- Get a real N64 capture of each screen before judging it. The title looked plausible with its photo's colours
+  scrambled; only the capture showed it.
+- Game code that writes 16- or 32-bit texture or palette data on the CPU writes host byte order, while the renderer
+  reads N64 order. Check every such store on a new screen (the photo decoder, the image parser and the palette
+  packer each needed a patch), and check a reader's input order as well as its output.
+- Draws must not write screen alpha: the screenshot came out 92% transparent.
+- `rs64` must export no symbols. With `ENABLE_EXPORTS` the executable exported its 4,358 names; the Adreno shader
+  compiler on the Thor then failed to link a shader and crashed. CTest `rs64_exports_nothing` guards it.
+- Tests that pass on the desktop can still fail on the device: Android has no `/tmp`, and the Thor oversleeps.
+  Run every test program on the Thor, not only `rs64`.

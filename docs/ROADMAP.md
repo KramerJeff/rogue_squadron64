@@ -78,6 +78,10 @@ In rough order of value.
    hand-written assembly, 4 rodata in assembly, 20 linker, 9 libc, 2 other). Next: 2b, audio (the MusyX
    hand-written assembly, the 47 above), and 2c, the renderer and a window up to the title screen. The headless boot
    also runs on the Thor itself (arm64 NDK build over `adb`); milestone 0's display probe still needs an APK.
+   Milestone 2c is done (2026-12-14, `HISTORY.md`, "Thor port milestone 2c"): the Factor 5 microcode runs in C and
+   draws through OpenGL ES 3; the title screen matches a real N64 capture on the desktop and renders on the Thor.
+   95 patches; 53 symbols remain (4 libultra, 21 hand-written assembly, 0 rodata in assembly, 19 linker, 7 libc,
+   2 other). The guesses still open are in `port/open_guesses.md`. Next: 2b, audio.
 
 ## Naming and documentation plan
 
