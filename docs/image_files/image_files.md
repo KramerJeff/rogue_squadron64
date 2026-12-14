@@ -110,105 +110,39 @@ Note: partial header images do not have names.
 
 What is says on the tin: the width and height of the image measured in pixels.
 
-## Bit Depth
+## Decoding (from the game's code)
 
-`bit_depth` is a bit strange.
+The game decodes images in `parseImageFile`, `packTlutEntriesRgba5551` and `loadTextureToMemory`
+(`src/main/texture_loader.c`); this section follows that code and replaces the earlier guesses.
 
-Its only relevant for the Greyscale 4/8 images.
-0 indicates that there's 4 bits per pixel.
-1 indicates that there's 8 bits per pixel.
+The 16-bit word the structs above call `flags_type` is used whole: the type is `flags_type & 0xF`, and the flags are
+its top bits, so the "12-bit" flags `0x800`, `0x400`, `0x080` and `0x040` are `0x8000`, `0x4000`, `0x0800` and
+`0x0400` of the word.
 
-Its values do match what's mentioned in the ReRogue project, but the value is never referenced in the game's code.
-Instead, bit depth is usually inferred from the `image_type` and `flags`.
-You can see this in [func_8001EB24](func_8001EB24.c), specifically in case 4.
-It checks for flags `0x800` and `0x400` and depending on which flag is detected, it treats the data slightly differently.
-If flag `0x800` is set, its 8 bits per pixel.
-If flag `0x400` is set, its 4 bits per pixel.
+- The byte the structs call `always_1` is the mipmap level count (1 in every shipped image), and the byte called
+  `bit_depth` is `lod`, the size shift of the extra layer below. The game never infers bit depth from it.
+- Source rows have no padding: a 4 bpp row is `(width + 1) >> 1` bytes.
+- Palettes are RGB888 (RGBA8888 with `0x8000`); the game packs them to RGBA5551 when it loads them.
+- `0x0800` / `0x0400`: an extra I4 / I8 image (type 4 / 5, no flags) at `pixel_offset[1]`, sized
+  `width >> lod` x `height >> lod`. The `ionexp_IMGS` frames and `xwng_glw` have one.
 
-## Flags
+| Type | Source pixel | `0x8000` (alpha embedded) | `0x4000` (colour key = transparency colour) | neither |
+|---|---|---|---|---|
+| 0 CI4 | 4-bit index, high nibble first | palette RGBA8, opaque if A != 0 | palette RGB8, clear if RGB == key | palette RGB8, opaque |
+| 1 CI8 | 8-bit index | as CI4 (256 entries) | as CI4 | as CI4 |
+| 2 | 16-bit big-endian | A1R5G5B5 (alpha = top bit) | X1R5G5B5, clear if its RGB555 == the key's | X1R5G5B5, opaque |
+| 3 | | RGBA8888 | RGB888, clear if RGB == key | RGB888 (3 bytes), opaque |
+| 4 | | I4A4 per byte | I4 (4 bpp), clear if `i << 4 == key[0] & 0xF0` | I4 (4 bpp), opaque |
+| 5 | | I8A8 | I8, clear if `i == key[0]` | I8, opaque |
 
-I've only been able to identify 4 of the 12 possible flags, although I'm not unaware of the other 8 being used or checked anywhere.
-Treating the flags as a 12 bit number:
+## Converting to PNG
 
-### 0x800
+A full-header file is a chain: the game steps from one image to the next by `(image_size + 7) & ~3` bytes, so each
+image starts on a 4-byte boundary, and it stops 0x10 bytes before the file end (`loadAssetAndIterateSubchunks`).
 
-Alpha value is embedded with the colors.
-
-[func_8001EB24](func_8001EB24.c) suggests that CI4 and CI8 images don't use this flag at all.
-And I don't think I've seen any assets that suggest otherwise.
-
-### 0x400
-
-Alpha value is determined by comparing the color to `transparency_color`.
-
-[func_8001EB24](func_8001EB24.c) suggests that CI4 and CI8 images don't use this flag at all.
-Which is strange, because there are some images that use this flag and respecting it makes the image extraction better.
-`trp_anm_run` and `trp_anm_sht` from the [Data Blob](/docs/data_blob/data_blob.md) are good examples of this.
-According to the palette, they have a bunch of grey-ish pixels in them but if you respect this flag you find that they become transparent.
-
-`r_pilot_anm` is another really interesting example, because while it has a transparency color, only one image has its palette setup right to use it.
-All other palettes have a similare but different color in that position, which means they don't become transparent even if you respect this flag.
-
-### 0x080
-
-In addition to the data for the given [image type](#image-types), there's data for a Greyscale 4/8 bit image.
-Refer to [func_8001F954](func_8001F954.c) line 96.
-
-### 0x040
-
-In addition to the data for the given [image type](#image-types), there's data for a Greyscale 16 bit image.
-Refer to [func_8001F954](func_8001F954.c) line 96.
-
-## Image Types
-
-### 0: Color Index, 4 bits per pixel (CI4)
-
-Colors in the palette are in RGB format, 8 bits per channel.
-There are 16 colors in the palette.
-`transparency_color` is an RGBA32 color, although the alpha part of that color (if its even set) should be ignored.
-
-### 1: Color Index, 8 bits per pixel (CI8)
-
-Colors in the palette are in RGB format, 8 bits per channel.
-There are 256 colors in the palette.
-`transparency_color` is an RGBA32 color, although the alpha part of that color (if its even set) should be ignored.
-
-### 2: RGBA5551
-
-`transparency_color` is an RGBA32 color, although the alpha part of that color (if its even set) should be ignored.
-
-!! WARNING !!
-
-See annotations for this image type in [func_8001EB24](func_8001EB24.c) (case 2).
-The code present in that case suggests that the the colors in this image type would be more accurately described as ARGB 1555.
-More investigation is needed for this, really.
-
-### 3: RGBA, 8 bits per channel (RGBA32)
-
-`transparency_color` is an RGBA32 color, although the alpha part of that color (if its even set) should be ignored.
-
-### 4: Greyscale, 4 or 8 bits per pixel
-
-If `bit_depth` is 0, this is Greyscale 4 bits per pixel.
-If `bit_depth` is 1, this is Greyscale 8 bits per pixel.
-
-The game's code however infers the bit depth by looking at the `flags`, rather than querying this value.
-
-If flag `0x800` is set, the image is Greyscale 8 bits per pixel, with the alpha co-located with the data.
-4 bits for the color, 4 bits for the alpha.
-
-If that flag is unset, the image is Greyscale 4 bits per pixel.
-If flag `0x400` is additionally set, the top 4 bits of `transparency_color` define the transparency color.
-Otherwise, there is no alpha data to be extracted.
-
-### 5: Greyscale, 16 bits per pixel
-
-Much the same as Greyscale 4/8 bits per pixel, just with 16 bits.
-I not 100% confident in my understanding of this image type.
-The code I have in [extract_full_header_img.c](extract_full_header_img.c) treats it as if the `0x800` flag is always set (alpha embedded with the color), but then it also sets the transparency color?
-That doesn't make sense, and almost certainly isn't accurate for every Greyscal 16 bits per pixel image in the game.
-
-## Transparency Color
-
-The exact format of this color is somewhat flexible, although its almost always RGBA32.
-The only time its not is when the image type is Greyscale 4 bits per pixel AND the `0x400` flag has been set, in which cause the top 4 bits of a 32 bit word are the alpha color.
+`python3 tools/convert_images.py` (after `make` has unpacked the blob) writes every HMT texture, full-header image
+file and JFIF file to `assets/png/`: `<asset path>/<index>_<name>.png`, `_layer.png` for an extra layer, and
+`<asset path>.jpg` for JFIF. `assets/png/report.txt` lists the counts and anything skipped. Partial-header images
+(fonts, medals) and backdrops are not converted yet. The encrypted Naboo Starfighter textures (`koelsch_HMT`) are
+decrypted first (see [cheat_codes.md](/docs/cheat_codes/cheat_codes.md), "Naboo Starfighter").
+`python3 tools/test_convert_images.py` tests it.

@@ -162,6 +162,7 @@ python3 -m venv ~/venvs/rogue_squadron64
    The first `make` also unpacks the data blob into `assets/blob/` (`tools/extract_assets.py`) and every build packs
    it back (`tools/pack_assets.py`). Edit a file under `assets/blob/files/` and `make` rebuilds the ROM with it; the
    packer moves everything after it and rewrites the manifest. Delete `assets/blob/` to unpack afresh.
+   `python3 tools/convert_images.py` then writes the game's textures and images as PNG files to `assets/png/`.
 5. Create the reference objects that the per-function checker compares against. Do this **only straight after the
    hash matched**:
    ```sh

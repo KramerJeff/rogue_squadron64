@@ -101,6 +101,7 @@ According to some interviews I've read (that I ashamedly can't find to cite here
 Thus, its HMT asset file is encrypted and you'll have to decrypt it to see it in its raw form.
 
 The [ns_hmt_decode.c](/docs/cheat_codes/ns_hmt_decode.c) utility can do this after you've extracted the encrypted asset from the [Data Blob](/docs/data_blob/data_blob.md).
+`tools/convert_images.py` decrypts it too (`decrypt_ns_hmt`, with the key computed by `rs_crc32` from the code) and writes its 12 textures to `assets/png/data/pl_crafts/koelsch_HMT/`.
 The decryption process can be roughly described with this python code:
 
 ```python
