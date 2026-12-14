@@ -12,6 +12,7 @@ void rs64_os_idle(void);
 void rs64_os_dump(void);
 void rs64_os_set_timeout_ms(long long ms);
 void rs64_os_mark_progress(void);
+void rs64_ai_set_sink(void (*sink)(const u8 *bytes, u32 size, u32 rate));
 
 #include <stddef.h>
 #include <PR/sptask.h>

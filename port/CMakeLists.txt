@@ -92,6 +92,18 @@ target_compile_options(rs64_gfx PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-par
 target_include_directories(rs64_gfx PRIVATE ${RS64_NATIVE_INCLUDES})
 target_compile_definitions(rs64_gfx PRIVATE F3DEX_GBI)
 
+file(GLOB RS64_AUDIO_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/audio/*.c)
+add_library(rs64_audio OBJECT ${RS64_AUDIO_SOURCES})
+target_compile_options(rs64_audio PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
+target_include_directories(rs64_audio PRIVATE ${RS64_NATIVE_INCLUDES})
+if(NOT ANDROID)
+    find_package(SDL2 CONFIG)
+endif()
+if(SDL2_FOUND)
+    target_compile_definitions(rs64_audio PRIVATE RS64_HAVE_SDL2)
+    target_include_directories(rs64_audio PRIVATE ${SDL2_INCLUDE_DIRS})
+endif()
+
 if(ANDROID)
     set(RS64_GLES_LIBS EGL GLESv3)
 else()
@@ -150,7 +162,7 @@ if(SDL2_FOUND)
 endif()
 
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_port_objects.txt
-    CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_port>;$<TARGET_OBJECTS:rs64_os>;$<TARGET_OBJECTS:rs64_gfx>;$<TARGET_OBJECTS:rs64_gles>,\n>\n")
+    CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_port>;$<TARGET_OBJECTS:rs64_os>;$<TARGET_OBJECTS:rs64_gfx>;$<TARGET_OBJECTS:rs64_gles>;$<TARGET_OBJECTS:rs64_audio>,\n>\n")
 
 set(RS64_CC_COMMAND ${CMAKE_C_COMPILER})
 if(CMAKE_C_COMPILER_TARGET)
@@ -164,12 +176,12 @@ set(RS64_STUBS ${CMAKE_CURRENT_BINARY_DIR}/generated/stubs.c)
 add_custom_command(OUTPUT ${RS64_STUBS}
     COMMAND ${CMAKE_COMMAND} -E env "RS64_CC=${RS64_CC_COMMAND}" "RS64_NM=${CMAKE_NM}" "RS64_READELF=${CMAKE_READELF}"
         ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/gen_stubs.py ${CMAKE_CURRENT_BINARY_DIR} ${RS64_STUBS}
-    DEPENDS $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_os> $<TARGET_OBJECTS:rs64_gfx>
+    DEPENDS $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_os> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_audio>
         ${RS64_ROOT}/tools/port/gen_stubs.py ${RS64_ROOT}/port/src/data_symbols.tsv
     COMMENT "Generating stubs for missing functions"
     VERBATIM)
 
-add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> ${RS64_STUBS})
+add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS})
 target_include_directories(rs64 PRIVATE ${RS64_ROOT}/port/src)
 target_link_libraries(rs64 PRIVATE rs64_os ${RS64_GLES_LIBS} m)
 if(SDL2_FOUND)
