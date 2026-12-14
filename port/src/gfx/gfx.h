@@ -22,8 +22,10 @@ typedef struct {
 } Rs64GfxTile;
 
 typedef struct {
-    u32 width, height;
-    u8 *rgba;
+    u16 width, height;
+    u8 clamp_s, clamp_t, mirror_s, mirror_t;
+    u32 *rgba;
+    u64 key;
 } Rs64GfxTexture;
 
 typedef struct Rs64GfxDraw {
@@ -74,6 +76,14 @@ Rs64GfxVertex *rs64_gfx_frame_add_vertices(Rs64GfxFrame *f, u32 count);
 Rs64GfxDraw *rs64_gfx_frame_add_draw(Rs64GfxFrame *f);
 void rs64_gfx_error(Rs64GfxFrame *f, const char *what, u32 op, u32 addr);
 int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
+int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1);
+const Rs64GfxTile *rs64_gfx_tile(int tile);
+const u8 *rs64_gfx_tmem(void);
+int rs64_gfx_tmem_guard_intact(void);
+u32 rs64_gfx_texture_epoch(void);
+void rs64_gfx_texture_epoch_bump(void);
+int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile);
+void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s);
 void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f);
 const Rs64GfxState *rs64_gfx_debug_state(void);
 void rs64_gfx_segment_set(int segment, u32 base);

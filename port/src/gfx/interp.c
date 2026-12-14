@@ -221,7 +221,9 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
             pos.pc += used;
             continue;
         }
-        run_state(f, op, w0, w1);
+        if (!rs64_gfx_texture_command(f, op, w0, w1)) {
+            run_state(f, op, w0, w1);
+        }
         pos.pc++;
     }
 }

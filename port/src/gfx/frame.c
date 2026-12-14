@@ -4,6 +4,13 @@
 #include "gfx.h"
 
 void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
+    u32 i;
+
+    for (i = 0; i < f->texture_count; i++) {
+        free(f->textures[i].rgba);
+        f->textures[i].rgba = NULL;
+    }
+    rs64_gfx_texture_epoch_bump();
     f->vertex_count = 0;
     f->draw_count = 0;
     f->texture_count = 0;

@@ -174,9 +174,13 @@ static int slot_of(u32 ref) {
 }
 
 static void emit(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 off[3], const u32 st[3], int textured) {
-    Rs64GfxDraw *d = open_draw(f, s);
-    Rs64GfxVertex *v = rs64_gfx_frame_add_vertices(f, 3);
+    Rs64GfxDraw *d;
+    Rs64GfxVertex *v;
     int i;
+
+    rs64_gfx_bind_textures(f, s);
+    d = open_draw(f, s);
+    v = rs64_gfx_frame_add_vertices(f, 3);
 
     for (i = 0; i < 3; i++) {
         const Slot *p = &slots[idx[i]];
