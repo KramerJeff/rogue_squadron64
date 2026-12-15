@@ -85,7 +85,10 @@ In rough order of value.
    Milestone 2c is done (2026-12-14, `HISTORY.md`, "Thor port milestone 2c"): the Factor 5 microcode runs in C and
    draws through OpenGL ES 3; the title screen matches a real N64 capture on the desktop and renders on the Thor.
    95 patches; 53 symbols remain (4 libultra, 21 hand-written assembly, 0 rodata in assembly, 19 linker, 7 libc,
-   2 other). The guesses still open are in `port/open_guesses.md`. Next: 2b, audio.
+   2 other). The guesses still open are in `port/open_guesses.md`.    Milestone 2b is done (2026-12-14, `HISTORY.md`, "Thor port milestone 2b"): MusyX, its audio microcode and the GSM
+   speech decoder run in C; the intro and title music play and the owner judged them by ear against a real N64.
+   99 patches; 37 symbols remain (4 libultra, 5 hand-written assembly, 0 rodata in assembly, 19 linker, 7 libc,
+   2 other). Next: 3, a mission on the desktop.
 
 ## Naming and documentation plan
 

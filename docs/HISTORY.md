@@ -1775,3 +1775,31 @@ Lessons:
   compiler on the Thor then failed to link a shader and crashed. CTest `rs64_exports_nothing` guards it.
 - Tests that pass on the desktop can still fail on the device: Android has no `/tmp`, and the Thor oversleeps.
   Run every test program on the Thor, not only `rs64`.
+
+## Thor port milestone 2b: audio (2026-12-14)
+
+The MusyX voice code and synth frame (`main/8F970`, `main/94A80`) run as C in `port/src/audio/`, each piece checked
+against N64Recomp output of the original MIPS on random inputs. The GSM speech decoder (`main/9E3D0`) is C too; its
+test also runs the original instructions in a small MIPS interpreter, since N64Recomp mistranslates that file. The
+sound files are converted to native byte order on load. Factor 5's audio microcode is described in
+`docs/port/f5_audio_microcode.md` and mixed in C (`mixer.c`) on each audio task; `audio_replay` compares it byte for
+byte with a local RSPRecomp replay of the original microcode (`tools/port/rsp_replay.py`) on recorded tasks
+(`RS64_AUDIO_CAPTURE`). The intro and title play from boot; the owner compared a recording with a real N64 by ear.
+There are 99 patches; 37 symbols remain undefined (4 libultra, 5 hand-written assembly, 0 rodata in assembly,
+19 linker, 7 libc, 2 other). The audio guesses still open (29-32, 36, 37, 39) need a real N64 to settle.
+
+Lessons:
+- Byte views of big-endian words are the audio version of the texture byte-order trap. The game reads a voice's
+  slot as byte 0x67 of the word at 0x64; natively that byte is 0, so every voice was set up as slot 0 and the music
+  played as scattered half-second bursts. A test that compiled the patched file and read every partial view of
+  the voice struct found five such fields. Check every struct that overlays another for byte and halfword views.
+- A mixer that is byte-exact with the original microcode proves nothing about its input. Listening found what 92
+  replay comparisons could not; log the inputs (bad addresses, idle voices) and ask for a listen early.
+- The RSP cuts DMA addresses to 24 bits, and the native heap sits at 0x10000000, so a replay of the original
+  microcode must map captures into one 16 MiB window.
+- The microcode ignores a block's record count; it mixes until the record that names an output buffer.
+- Writing capture files inside the audio task hook made each task 25 ms on WSL's `/mnt/c`, enough to hang the boot.
+  An audio task slower than about 16 ms deadlocks the game's retrace wait (`boot_fixes.md`, known gaps).
+- Two boots to the title give different audio (load timing shifts the intro), so the boot test checks only that
+  sound plays; exactness belongs to the replay comparison.
+- Delegated agents rewrote a shared scratch script; give each agent its own scripts and check shared ones after.
