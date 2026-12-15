@@ -143,6 +143,12 @@ if(NOT ANDROID)
     target_include_directories(test_game_jfif PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_PATCHED}/src)
     target_link_options(test_game_jfif PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
     add_test(NAME test_game_jfif COMMAND test_game_jfif)
+    add_executable(test_game_musyx_views ${RS64_ROOT}/port/tests/test_game_musyx_views.c)
+    add_dependencies(test_game_musyx_views rs64_patched)
+    target_compile_options(test_game_musyx_views PRIVATE ${RS64_NATIVE_FLAGS})
+    target_include_directories(test_game_musyx_views PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_PATCHED}/src)
+    target_link_options(test_game_musyx_views PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
+    add_test(NAME test_game_musyx_views COMMAND test_game_musyx_views)
 endif()
 
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
