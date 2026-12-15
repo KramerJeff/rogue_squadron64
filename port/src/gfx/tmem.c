@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 
 #include "gfx.h"
@@ -23,6 +24,69 @@ static u32 timg_addr;
 static u8 timg_fmt, timg_siz;
 static u16 timg_width;
 static u32 epoch = 1;
+
+#define TAG_SLOTS 1024
+#define TMEM_TAG_SLOTS 64
+static struct {
+    u32 addr;
+    char key[128];
+} addr_tags[TAG_SLOTS];
+static struct {
+    u16 tmem;
+    char key[128];
+} tmem_tags[TMEM_TAG_SLOTS];
+static char pending_asset_key[128];
+
+void rs64_gfx_set_pending_asset_key(const char *asset_key) {
+    if (asset_key != NULL) {
+        snprintf(pending_asset_key, sizeof(pending_asset_key), "%s", asset_key);
+    } else {
+        pending_asset_key[0] = '\0';
+    }
+}
+
+void rs64_gfx_commit_pending_asset_tag(u32 rdram_addr) {
+    if (pending_asset_key[0] != '\0') {
+        rs64_gfx_tag_texture_addr(rdram_addr, pending_asset_key);
+        pending_asset_key[0] = '\0';
+    }
+}
+
+void rs64_gfx_tag_texture_addr(u32 rdram_addr, const char *asset_key) {
+    u32 slot = (rdram_addr >> 4) % TAG_SLOTS;
+    if (rdram_addr == 0 || asset_key == NULL) {
+        return;
+    }
+    addr_tags[slot].addr = rdram_addr;
+    snprintf(addr_tags[slot].key, sizeof(addr_tags[slot].key), "%s", asset_key);
+}
+
+static const char *lookup_addr_tag(u32 rdram_addr) {
+    u32 slot = (rdram_addr >> 4) % TAG_SLOTS;
+    if (addr_tags[slot].addr == rdram_addr && addr_tags[slot].key[0] != '\0') {
+        return addr_tags[slot].key;
+    }
+    return NULL;
+}
+
+static void tag_tmem_slot(u16 tmem_word, u32 rdram_addr) {
+    const char *k = lookup_addr_tag(rdram_addr);
+    u32 idx = tmem_word % TMEM_TAG_SLOTS;
+    tmem_tags[idx].tmem = tmem_word;
+    if (k != NULL) {
+        snprintf(tmem_tags[idx].key, sizeof(tmem_tags[idx].key), "%s", k);
+    } else {
+        tmem_tags[idx].key[0] = '\0';
+    }
+}
+
+const char *rs64_gfx_tmem_tag(u16 tmem_word) {
+    u32 idx = tmem_word % TMEM_TAG_SLOTS;
+    if (tmem_tags[idx].tmem == tmem_word && tmem_tags[idx].key[0] != '\0') {
+        return tmem_tags[idx].key;
+    }
+    return NULL;
+}
 
 static u32 bits(u32 w, int shift, int width) {
     return (w >> shift) & ((1u << width) - 1);
@@ -121,6 +185,7 @@ static void load_block(Rs64GfxFrame *f, u32 w0, u32 w1) {
         int odd = dxt != 0 && ((word * dxt) >> 11) & 1;
         put_texel(base, i, timg_siz, src + i, odd);
     }
+    tag_tmem_slot(t->tmem, timg_addr + start);
 }
 
 static void load_tile(Rs64GfxFrame *f, u32 w0, u32 w1) {
@@ -161,6 +226,7 @@ static void load_tile(Rs64GfxFrame *f, u32 w0, u32 w1) {
             put_texel(row_base, i, timg_siz, src + i, r & 1);
         }
     }
+    tag_tmem_slot(t->tmem, timg_addr);
 }
 
 static void load_tlut(Rs64GfxFrame *f, u32 w0, u32 w1) {

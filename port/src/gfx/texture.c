@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "gfx.h"
+#include "hd_pack.h"
 
 #define MAX_SIDE 1024
 #define TLUT_BASE 0x800
@@ -112,12 +113,48 @@ static Rs64GfxTexture *add_texture(Rs64GfxFrame *f) {
     return &f->textures[f->texture_count++];
 }
 
+static u64 hash_tile_bytes(u64 key, const Rs64GfxTile *t, const u8 *tmem, u32 w, u32 h, u32 tt) {
+    u32 bits = t->siz == G_IM_SIZ_4b ? 4 : t->siz == G_IM_SIZ_8b ? 8 : t->siz == G_IM_SIZ_16b ? 16 : 32;
+    u32 row_bytes = (w * bits + 7u) / 8u;
+    u32 y;
+    u32 x;
+
+    for (y = 0; y < h; y++) {
+        u32 row = t->tmem * 8u + y * t->line * 8u;
+        u32 swap = (y & 1) ? 4 : 0;
+        if (bits == 32) {
+            for (x = 0; x < w; x++) {
+                u32 at = ((row + x * 2) ^ swap) & 0x7FF;
+                u8 px[4] = {tmem[at], tmem[(at + 1) & 0x7FF], tmem[0x800 + at], tmem[0x800 + ((at + 1) & 0x7FF)]};
+                key = hash_bytes(key, px, 4);
+            }
+        } else {
+            for (x = 0; x < row_bytes; x++) {
+                u32 at = ((row + x) ^ swap) & 0xFFF;
+                key = hash_bytes(key, &tmem[at], 1);
+            }
+        }
+    }
+    if (t->fmt == G_IM_FMT_CI && (tt == G_TT_RGBA16 || tt == G_TT_IA16)) {
+        u32 count = bits == 4 ? 16u : 256u;
+        u32 base_entry = bits == 4 ? t->palette * 16u : 0u;
+        u32 i;
+        for (i = 0; i < count; i++) {
+            u32 at = (TLUT_BASE + (base_entry + i) * 8u) & 0xFFF;
+            u8 ent[2] = {tmem[at], tmem[(at + 1) & 0xFFF]};
+            key = hash_bytes(key, ent, 2);
+        }
+    }
+    return key;
+}
+
 int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
     const Rs64GfxTile *t = rs64_gfx_tile(tile);
     const u8 *tmem = rs64_gfx_tmem();
     u32 tt = rs64_gfx_debug_state()->draw.othermode_h & (3u << G_MDSFT_TEXTLUT);
     u32 w = side(t->uls, t->lrs);
     u32 h = side(t->ult, t->lrt);
+    const char *tag = rs64_gfx_tmem_tag(t->tmem);
     u64 key = 0xCBF29CE484222325ull;
     Rs64GfxTexture *tex;
     u32 x;
@@ -126,20 +163,43 @@ int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
 
     key = hash_bytes(key, t, sizeof(*t));
     key = hash_bytes(key, &tt, sizeof(tt));
-    key = hash_bytes(key, tmem, 4096);
+    key = hash_tile_bytes(key, t, tmem, w, h, tt);
+    if (tag != NULL) {
+        key = hash_bytes(key, tag, strlen(tag));
+    }
     for (i = 0; i < f->texture_count; i++) {
         if (f->textures[i].key == key) {
             return (int)i;
         }
     }
     tex = add_texture(f);
+    memset(tex, 0, sizeof(*tex));
     tex->key = key;
+    tex->n64_width = (u16)w;
+    tex->n64_height = (u16)h;
     tex->width = (u16)w;
     tex->height = (u16)h;
     tex->clamp_s = (t->cms & G_TX_CLAMP) || t->masks == 0;
     tex->clamp_t = (t->cmt & G_TX_CLAMP) || t->maskt == 0;
     tex->mirror_s = (t->cms & G_TX_MIRROR) != 0;
     tex->mirror_t = (t->cmt & G_TX_MIRROR) != 0;
+    if (tag != NULL && rs64_hd_pack_is_open()) {
+        u8 *ktx2 = NULL;
+        u32 ktx2_size = 0;
+        u16 n64_w = 0;
+        u16 n64_h = 0;
+        if (rs64_hd_pack_load(tag, &ktx2, &ktx2_size, &n64_w, &n64_h)) {
+            Rs64Ktx2Info kinfo;
+            if (rs64_ktx2_parse(ktx2, ktx2_size, &kinfo)) {
+                tex->ktx2 = ktx2;
+                tex->ktx2_size = ktx2_size;
+                tex->width = (u16)kinfo.width;
+                tex->height = (u16)kinfo.height;
+                return (int)(tex - f->textures);
+            }
+            free(ktx2);
+        }
+    }
     tex->rgba = malloc(w * h * sizeof(u32));
     if (tex->rgba == NULL) {
         fprintf(stderr, "rs64: out of memory for a %ux%u texture\n", (unsigned)w, (unsigned)h);

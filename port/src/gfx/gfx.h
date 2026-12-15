@@ -23,8 +23,11 @@ typedef struct {
 
 typedef struct {
     u16 width, height;
+    u16 n64_width, n64_height;
     u8 clamp_s, clamp_t, mirror_s, mirror_t;
     u32 *rgba;
+    u8 *ktx2;
+    u32 ktx2_size;
     u64 key;
 } Rs64GfxTexture;
 
@@ -83,6 +86,8 @@ int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1);
 const Rs64GfxTile *rs64_gfx_tile(int tile);
 const u8 *rs64_gfx_tmem(void);
+const char *rs64_gfx_tmem_tag(u16 tmem_word);
+void rs64_gfx_tag_texture_addr(u32 rdram_addr, const char *asset_key);
 int rs64_gfx_tmem_guard_intact(void);
 u32 rs64_gfx_texture_epoch(void);
 void rs64_gfx_texture_epoch_bump(void);

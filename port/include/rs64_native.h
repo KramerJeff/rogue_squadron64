@@ -36,5 +36,8 @@ unsigned int rs64_fn_handle(void *fn);
 void *rs64_fn_ptr(unsigned int handle);
 unsigned short rs64_jfif_width(void *state);
 unsigned short rs64_jfif_height(void *state);
+void rs64_gfx_tag_texture_addr(unsigned int rdram_addr, const char *asset_key);
+void rs64_gfx_set_pending_asset_key(const char *asset_key);
+void rs64_gfx_commit_pending_asset_tag(unsigned int rdram_addr);
 
 #endif

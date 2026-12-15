@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "gfx/gfx.h"
+#include "gfx/hd_pack.h"
 #include "os/os_internal.h"
 #include "os/si.h"
 #include "input/input.h"
@@ -138,6 +139,7 @@ int main(int argc, char **argv) {
     int audio = 0;
     const char *audio_dump = NULL;
     const char *screenshot = NULL;
+    const char *hd_pack = NULL;
     int mode;
     char err[256];
     int i;
@@ -168,6 +170,8 @@ int main(int argc, char **argv) {
             window = 1;
         } else if (strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
             screenshot = argv[++i];
+        } else if (strcmp(argv[i], "--hd-pack") == 0 && i + 1 < argc) {
+            hd_pack = argv[++i];
         } else if (strcmp(argv[i], "--audio") == 0) {
             audio = 1;
         } else if (strcmp(argv[i], "--audio-dump") == 0 && i + 1 < argc) {
@@ -198,6 +202,16 @@ int main(int argc, char **argv) {
         char path[1024];
         snprintf(path, sizeof(path), "%s/eeprom.bin", save_dir);
         rs64_eeprom_set_path(path);
+    }
+    if (hd_pack == NULL) {
+        hd_pack = getenv("RS64_HD_PACK");
+    }
+    if (hd_pack != NULL) {
+        if (!rs64_hd_pack_open(hd_pack)) {
+            fprintf(stderr, "rs64: failed to open HD texture pack %s\n", hd_pack);
+        } else {
+            printf("hd_pack: loaded %u entries from %s\n", rs64_hd_pack_entry_count(), hd_pack);
+        }
     }
     if (timeout > 0) {
         rs64_os_set_timeout_ms((long long)timeout * 1000);

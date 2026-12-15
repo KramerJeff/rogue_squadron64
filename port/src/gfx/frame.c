@@ -9,6 +9,9 @@ void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
     for (i = 0; i < f->texture_count; i++) {
         free(f->textures[i].rgba);
         f->textures[i].rgba = NULL;
+        free(f->textures[i].ktx2);
+        f->textures[i].ktx2 = NULL;
+        f->textures[i].ktx2_size = 0;
     }
     rs64_gfx_texture_epoch_bump();
     f->vertex_count = 0;
