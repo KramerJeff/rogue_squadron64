@@ -29,6 +29,8 @@ def stored_bytes(entry, data, zz):
     if entry["storage"] == "raw":
         return data, unchanged
     if unchanged and entry.get("zz"):
+        if entry["zz"] not in zz:
+            raise PackError("missing saved stream: " + entry["zz"])
         return zz[entry["zz"]], unchanged
     if unchanged and entry.get("level") is not None:
         stream = compress(data, entry["level"])
@@ -119,7 +121,25 @@ def read_tree(outdir):
     return layout, files, zz
 
 
+def expected_paths(outdir):
+    with open(os.path.join(outdir, "layout.json")) as f:
+        layout = json.load(f)
+    paths = []
+    for seg in layout["segments"]:
+        for entry in seg["entries"]:
+            if entry["kind"] != "file":
+                continue
+            paths.append(outdir + "/files/" + entry["path"])
+            if entry.get("zz"):
+                paths.append(outdir + "/zz/" + entry["zz"])
+    return paths
+
+
 def main(argv):
+    if len(argv) == 3 and argv[1] == "--deps":
+        if os.path.isfile(os.path.join(argv[2], "layout.json")):
+            print(" ".join(expected_paths(argv[2])))
+        return 0
     if len(argv) != 3:
         print("usage: pack_assets.py <outdir> <out.bin>", file=sys.stderr)
         return 2

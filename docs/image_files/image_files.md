@@ -121,10 +121,17 @@ its top bits, so the "12-bit" flags `0x800`, `0x400`, `0x080` and `0x040` are `0
 
 - The byte the structs call `always_1` is the mipmap level count (1 in every shipped image), and the byte called
   `bit_depth` is `lod`, the size shift of the extra layer below. The game never infers bit depth from it.
-- Source rows have no padding: a 4 bpp row is `(width + 1) >> 1` bytes.
-- Palettes are RGB888 (RGBA8888 with `0x8000`); the game packs them to RGBA5551 when it loads them.
+- Source rows have no padding: a 4 bpp row is `(width + 1) >> 1` bytes. (In `parseImageFile`, the keyed I4 loop
+  only advances `src` on odd `x`, reading `width >> 1` bytes per row and skewing odd-width keyed I4 textures in-game
+  such as `radardish_HMT`'s 19-wide `sensor.0`; the source asset itself has `(width + 1) >> 1` bytes per row.)
+- Palettes are RGB888 (RGBA8888 with `0x8000`); the game packs them to RGBA5551 when it loads them. In a
+  partial-header paletted image (`CI4` / `CI8`), the palette sits immediately after the 12-byte header at `0x0C` and
+  the pixel data follows it (`loadBackdropAsset`, `loadDebugAssets`).
 - `0x0800` / `0x0400`: an extra I4 / I8 image (type 4 / 5, no flags) at `pixel_offset[1]`, sized
   `width >> lod` x `height >> lod`. The `ionexp_IMGS` frames and `xwng_glw` have one.
+- Original-game bug on keyed type 3 (`0x4003`, RGB888 + colour key): `parseImageFile` advances `src` past the three
+  channel bytes before comparing with the key, so each pixel's alpha tests the *next* pixel's RGB bytes. The converter
+  compares each pixel against its own RGB.
 
 | Type | Source pixel | `0x8000` (alpha embedded) | `0x4000` (colour key = transparency colour) | neither |
 |---|---|---|---|---|
@@ -140,9 +147,17 @@ its top bits, so the "12-bit" flags `0x800`, `0x400`, `0x080` and `0x040` are `0
 A full-header file is a chain: the game steps from one image to the next by `(image_size + 7) & ~3` bytes, so each
 image starts on a 4-byte boundary, and it stops 0x10 bytes before the file end (`loadAssetAndIterateSubchunks`).
 
-`python3 tools/convert_images.py` (after `make` has unpacked the blob) writes every HMT texture, full-header image
-file and JFIF file to `assets/png/`: `<asset path>/<index>_<name>.png`, `_layer.png` for an extra layer, and
-`<asset path>.jpg` for JFIF. `assets/png/report.txt` lists the counts and anything skipped. Partial-header images
-(fonts, medals) and backdrops are not converted yet. The encrypted Naboo Starfighter textures (`koelsch_HMT`) are
-decrypted first (see [cheat_codes.md](/docs/cheat_codes/cheat_codes.md), "Naboo Starfighter").
-`python3 tools/test_convert_images.py` tests it.
+`python3 tools/convert_images.py` (after `make` has unpacked the blob) writes every texture and image in the blob to
+`assets/png/` and prunes stale outputs:
+- **1,789 HMT textures** (`<asset path>/<index>_<name>.png`, `_layer.png` for an extra layer), including the
+  encrypted Naboo Starfighter textures (`koelsch_HMT`, decrypted first; see
+  [cheat_codes.md](/docs/cheat_codes/cheat_codes.md), "Naboo Starfighter").
+- **251 full-header images** across 105 chain files (`<asset path>/<index>_<name>.png`, plus **54** `_layer.png`
+  files).
+- **44 partial-header images** (`<asset path>.png`): the 9 font glyph sheets and 6 icon/medal images in `data/fonts/`,
+  the 28 raw backdrops in `data/backdrop/`, and `dbg_data/dbg_font`.
+- **1,397 terrain textures** from `data/level/tex` (`data/level/tex/<0000..1396>.png`, `64×64` TMEM-swizzled CI4 +
+  `RGBA5551` TLUT; see [hmp.md](/docs/hmp_files/hmp.md)).
+- **61 JFIF backdrops** (`<asset path>.jpg`).
+
+`assets/png/report.txt` lists the counts and anything skipped. `python3 tools/test_convert_images.py` tests it.

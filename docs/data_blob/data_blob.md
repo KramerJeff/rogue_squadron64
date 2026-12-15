@@ -143,9 +143,7 @@ I have no idea what these files are, I don't think the game ever uses them.
 
 ### TEX
 
-Tiles in the [HMP](#hmp) files have a "texmap" entry, I believe they are referencing entires in this file.
-I don't understand what the entries in this file are though.
-[load_level_hmp.c](/docs/data_blob/load_level_hmp.c) does something with these files, although the details are entirely lost on me.
+Tiles in the [HMP](#hmp) files have a `texmap_idx` entry (`struct hmp_tile`), which indexes into the level's `data/level/lv_<N>_TEX` table (`(tex_index, runtime_cache_slot)` `u16` pairs; see `src/main/grid_cell_cache.c`). Each `tex_index` (`0..1396`) points to a `0x820`-byte record in `data/level/tex`: `0x800` bytes of `64×64` CI4 texels (already TMEM-swizzled on odd rows, `x ^ 4`) followed by `0x20` bytes of 16 big-endian `RGBA5551` TLUT entries (`terrainTextureLoaderWorker`). `tools/convert_images.py` exports all 1,397 tiles to `assets/png/data/level/tex/`.
 
 ### INTRO/EXTRO
 
@@ -207,7 +205,9 @@ Measured on the USA 1.0 ROM; the packer follows them, so an edited asset can cha
 - A directory entry's `asset_offset` is its first asset's, its `compressed_size` runs from there to the last
   descendant asset's end rounded up to 8, and its `decompressed_size` is the sum of each descendant's decompressed
   size rounded up to 8 (61 of 62 directories; the layout keeps the ROM's value for the other).
-- `dbg_data` follows the `data` manifest directly; the rest of the ROM after it is `0xFF`.
+- `dbg_data` follows the `data` manifest directly and ends at ROM `0xFF7350`; the remaining `0x8CB0` bytes
+  (36,016 bytes, ~35.2 KB) up to the 16 MB ROM end (`0x1000000`) are `0xFF` fill, which is the free space available for
+  repacked edits.
 - 534 of the 665 compressed assets equal Python zlib output at level 7, 8 or 9 (`windowBits` 15); the rest do not
   match any level.
 
