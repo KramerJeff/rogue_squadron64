@@ -53,13 +53,16 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 30 | No caller passes a pan or span above 0x7FFFFF (other than 0x800000 for centre), a pitch-table index above 127 or a zero mix rate; the C clamps where the original would read outside its tables (Task 4) | Log the inputs while missions play | Panning, pitch slides |
 | 31 | The song pattern table has one entry per pattern number the tracks use, and an ADSR curve is the only curve read as halfwords; neither is stated in the files (Task 5) | Play every song and every sound effect and compare with a real N64 | Music, sound effects |
 | 32 | The echo settings the game passes to `setEchoConfig` hold only byte and halfword fields, so the native struct has the N64 offsets the setup reads (Task 6) | Play a level with echo and compare with a real N64 | Echo |
-| 33 | The 0x298-byte render state the RSP side keeps between tasks is all halfwords, so the capture swaps it as 16-bit words (Task 7) | Read it in the RSP audio code (Task 8) | Replays of captured tasks |
-| 34 | A render record's word at 0x40 is a `u32` address exactly when its byte 0x3C is non-zero (ADPCM), and two `u16` lengths otherwise (PCM) (Task 7) | Check every record in a capture against its slot's sample type | Replays of captured tasks |
-| 35 | The echo buffer holds 16-bit samples written by the RSP side (Task 7) | Read the echo code in the RSP audio side (Task 8) | Echo in replays |
 | 36 | The intro waits for its sounds, so a headless boot to the title of about 60 s matches the N64's timing (Task 7) | Time the boot to the title on a real N64 | Boot length, CTest run time |
+| 37 | Real hardware keeps DMEM between tasks, but the replay and the C mixer start each task from zeros plus the 0x320-byte table; a voice whose read position runs past its data reads leftover DMEM on hardware and zeros (or this task's data) here (Task 9) | Play a sound at an extreme pitch with a short loop on a real N64 and compare | Only voices with broken loop data |
+| 38 | The voices whose source A is at 0x0 (+0x50) or 0x1FFF8 (+0x58), sent every task during the intro, probably come from `fillSampleStreamRange` finding three pieces: its `frame` array keeps pointers, lengths and offsets two words apart, so a third piece overwrites the first piece's length. On the N64 those voices read low RDRAM (game code); the C mixer reports them and keeps them silent (Task 9) | Compare `fillSampleStreamRange` with the original's assembly and log the voices' volumes; play the intro on a real N64 and listen for clicks | Intro sound |
+| 39 | Echo tap counts above 8 never happen (the setup caps them); the C mixer clamps to 8 and reports, where the original would take delays and levels from the DMEM after the 0x48-byte state (Task 9) | Log `setEchoConfig` tap counts while missions play | Echo |
 
 ## Confirmed
 
 | # | Guess (task) | Confirmed by |
 |---|---|---|
 | 8 | A fill rectangle outside fill mode, and every texture rectangle, get white vertex colour and rely on the combiner for colour (Task 11) | Task 15: START (orange) and OPTIONS (yellow) on the title show their real colours through the combiner |
+| 33 | The 0x298-byte render state the RSP side keeps between tasks is all halfwords, so the capture swaps it as 16-bit words (Task 7) | Task 9: the microcode reads the render state only as halfwords (channel products, and the DC offsets as separate high and low halves); the C mixer matches the replay byte for byte on all captures |
+| 34 | A render record's word at 0x40 is a `u32` address exactly when its byte 0x3C is non-zero (ADPCM), and two `u16` lengths otherwise (PCM) (Task 7) | Task 9: the microcode itself picks `lw 0x40` when byte 0x3C is non-zero and `lhu 0x40` / `lhu 0x42` otherwise |
+| 35 | The echo buffer holds 16-bit samples written by the RSP side (Task 7) | Task 9: the echo code reads and writes the ring with 16-bit sample loads and stores |

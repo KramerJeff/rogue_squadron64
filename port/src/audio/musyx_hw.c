@@ -13,6 +13,7 @@
 #include "musyx_voice.h"
 #include "musyx_frame.h"
 #include "capture.h"
+#include "mixer.h"
 
 void *rs_malloc(u32 size, u16 flags);
 void rs_free(void *ptr);
@@ -63,6 +64,7 @@ static f32 frame_time_average;
 static u32 frame_time_last;
 static u32 synth_time;
 static u32 tasks_submitted;
+static u32 audible_buffers;
 
 static OSMesgQueue f5_mutex;
 static OSMesg f5_mutex_msg;
@@ -84,8 +86,9 @@ static u8 *(*cb_trans_addr)(s32);
 void rs64_musyx_capture_regions(const OSTask *task, RS64CaptureList *list);
 
 static void print_audio_stats(void) {
-    fprintf(stderr, "audio: musyx active %u, %u voices, %u Hz, %d samples per frame, %u tasks\n", gMusyXActiveFlag,
-            rs64_synth.voiceCount, rs64_synth.frequency, synthInfoNumSamples, tasks_submitted);
+    fprintf(stderr, "audio: musyx active %u, %u voices, %u Hz, %d samples per frame, %u tasks, %u audible buffers\n",
+            gMusyXActiveFlag, rs64_synth.voiceCount, rs64_synth.frequency, synthInfoNumSamples, tasks_submitted,
+            audible_buffers);
 }
 
 void initFactor5Mutex(void) {
@@ -241,6 +244,16 @@ static void musyxSynthFrame(void) {
     factor5QueueSignal();
 }
 
+static int all_zero(const u8 *p, u32 n) {
+    u32 i;
+    for (i = 0; i < n; i++) {
+        if (p[i] != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static void runAiAudioStreamPlaybackLoop(void *arg) {
     u8 *buf = rs_malloc(0x3000, 0x80);
     u8 quit = 0;
@@ -258,6 +271,9 @@ static void runAiAudioStreamPlaybackLoop(void *arg) {
         switch (*(u8 *)msg) {
         case 1:
             ai_index = (u8)((ai_index + 1) & 0xF);
+            if (!all_zero(ai_buffers[ai_index], 0x300)) {
+                audible_buffers++;
+            }
             osAiSetNextBuffer(ai_buffers[ai_index], 0x300);
             break;
         case 0xFF:
@@ -450,6 +466,7 @@ s32 initAudioSubsystem(s32 *mixFrq, u8 voices, u16 mixerParam, s32 flags) {
     if (stats != NULL && stats[0] == '1') {
         atexit(print_audio_stats);
     }
+    rs64_mixer_install();
     rs64_audio_capture_install(rs64_musyx_capture_regions);
     initFactor5Mutex();
     ai_event_byte = 1;

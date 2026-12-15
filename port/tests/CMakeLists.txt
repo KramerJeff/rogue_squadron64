@@ -78,3 +78,15 @@ rs64_add_difftest(difftest_musyx_voice SOURCES difftest_musyx_voice.c ${RS64_ROO
 rs64_add_difftest(difftest_musyx_frame SOURCES difftest_musyx_frame.c ${RS64_ROOT}/port/src/audio/musyx_frame.c FUNCS advanceVolumeFadeEnvelope acquireSampleStreamBlock moveSampleBlockToFront recycleSampleStreamBlock fillSampleStreamRange musyxRenderVoiceSamples musyxKeyOnVoice musyxMixActiveVoices musyxBuildVoiceCommandList truncDouble ceilDouble)
 rs64_add_difftest(difftest_musyx_cpu_mix SOURCES difftest_musyx_cpu_mix.c ${RS64_ROOT}/port/src/audio/musyx_cpu_mix.c FUNCS decodeAdpcmSampleBlock expandBytesToPcm16ViaTable)
 rs64_add_difftest(difftest_gsm SOURCES difftest_gsm.c ${RS64_ROOT}/port/src/audio/gsm.c FUNCS decodeGsmRpe filterGsmLongTermSynthesis STUBS gsmSmallXmaxcExpMantTable gsmQlbTable)
+rs64_add_test(test_audio_mixer test_audio_mixer.c ${RS64_ROOT}/port/src/audio/mixer.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os)
+add_executable(audio_mixer_replay audio_mixer_replay.c ${RS64_ROOT}/port/src/audio/mixer.c ${RS64_ROOT}/port/src/rdram.c)
+target_compile_options(audio_mixer_replay PRIVATE ${RS64_HOST_FLAGS})
+target_include_directories(audio_mixer_replay PRIVATE ${RS64_NATIVE_INCLUDES})
+target_link_libraries(audio_mixer_replay PRIVATE rs64_os m)
+add_dependencies(audio_mixer_replay rs64_patched)
+add_test(NAME audio_replay
+    COMMAND ${CMAKE_COMMAND} -DPYTHON=${Python3_EXECUTABLE} -DSCRIPT=${RS64_ROOT}/port/tests/audio_replay.py
+    -DREPLAY=${RS64_ROOT}/build/rsp_replay/replay -DDRIVER=$<TARGET_FILE:audio_mixer_replay>
+    -DCAPTURES=${RS64_ROOT}/build/rsp_replay/capture -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/audio_replay.cmake)
+set_tests_properties(audio_replay PROPERTIES SKIP_RETURN_CODE 77 SKIP_REGULAR_EXPRESSION "SKIP:" TIMEOUT 600)
