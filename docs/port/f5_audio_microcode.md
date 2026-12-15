@@ -2,9 +2,10 @@
 
 The game's audio microcode is Factor 5's MusyX N64 mixer, linked under libultra's name `aspMain`. Text is 0xF80
 bytes at ROM 0x9ABE0 (IMEM 0x1080), data 0x320 bytes at ROM 0xA5A00. This page is read from a local RSPRecomp
-translation (`build/rsp/aspMain.toml`, output in ignored `build/rsp/out/`; RSPRecomp finds every indirect jump
-target itself). Nothing here is checked by a test yet: Task 8 replays recorded tasks through that translation,
-Task 9 writes the C mixer against it. Offsets marked *guess* are names for what the code does with a value, not
+translation, which `tools/port/rsp_replay.py` writes into ignored `build/rsp_replay/gen/` (RSPRecomp finds every
+indirect jump target itself) and builds into `build/rsp_replay/replay`, which runs a recorded task and reports what
+the microcode wrote. `test_rsp_replay` checks that every output slot is written; the field meanings below are not
+tested until Task 9 compares the C mixer with the replay. Offsets marked *guess* are names for what the code does with a value, not
 confirmed meanings.
 
 ## The task
@@ -12,13 +13,13 @@ confirmed meanings.
 `OSTask.data_ptr` points at `data_size` blocks of 0xA10 bytes, built on the CPU by `musyxBuildVoiceCommandList`
 and `musyxKeyOnVoice` (`port/src/audio/`). Each block is one mixing step of 192 stereo frames. The microcode
 reads the task at DMEM 0xFC0 (`data_ptr` at +0x30, `data_size` at +0x34), loops over the blocks, and ends with
-`break`. Every address in the blocks is a 32-bit RDRAM address; natively they are low-arena heap addresses.
+`break`. Every address in the blocks is a 32-bit RDRAM address; natively they are low-arena heap addresses. The RSP cuts DMA addresses to 24 bits, so a replay of the original microcode maps them into one 16 MiB window, while the C mixer uses them whole.
 
 ### Block header (0x10 bytes, DMA'd to DMEM 0x340)
 
 | Offset | Size | Meaning |
 |---|---|---|
-| 0x0 | u16 | number of voice records in this block |
+| 0x0 | u16 | number of voice records; the microcode never reads it (it stops at the record whose 0x44 is non-zero) |
 | 0x2 | u16 | echo write position, in units of 192 frames |
 | 0x4 | u32 | mask of finished voice channels (bit per channel; *guess*: clears their filter history) |
 | 0x8 | u32 | address of the persistent render state (0x298 bytes: 0x100 of channel history, then 0x198 of mixer state) |
