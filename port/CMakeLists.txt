@@ -220,6 +220,7 @@ add_test(NAME compare_wav_tool
 add_test(NAME test_rsp_replay
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_rsp_replay.py)
 set_tests_properties(test_rsp_replay PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+set_tests_properties(test_rsp_replay PROPERTIES RESOURCE_LOCK rsp_replay)
 add_test(NAME rs64_help COMMAND rs64 --help)
 add_test(NAME rs64_rejects_bad_rom
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/run_bad_rom.py $<TARGET_FILE:rs64>)

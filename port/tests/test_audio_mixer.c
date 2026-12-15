@@ -394,6 +394,30 @@ static void test_two_bad_voices_report_once(void) {
     CHECK(all_bytes(ai, 0x300, 0));
 }
 
+static void test_full_block_without_output_skips_the_ai_write(void) {
+    RS64TaskBlock *next;
+    u8 *victim = base + 0x6000;
+    int n;
+    int result;
+    reset();
+    for (n = 0; n < 400; n++) {
+        put16(samples + n * 2, 1000);
+    }
+    for (n = 0; n < RS64_TASK_BLOCK_RECORDS; n++) {
+        pcm_voice(&block->records[n], addr_of(samples), 400, 0x1000);
+    }
+    next = (RS64TaskBlock *)((u8 *)block + RS64_TASK_BLOCK_SIZE);
+    next->state = addr_of(state);
+    next->records[0].out = addr_of(ai);
+    next->records[0].rangeB.addr1 = addr_of(victim);
+    memset(victim, 0x77, 0x300);
+    task.t.data_size = 2;
+    CHECK(stderr_lines(run_task, &result) == 1);
+    CHECK(result == 1);
+    CHECK(all_bytes(victim, 0x300, 0x77));
+    CHECK(!all_bytes(ai, 0x300, 0x55));
+}
+
 static u32 writes_seen;
 static u32 ai_written;
 
@@ -440,6 +464,7 @@ int main(void) {
     test_echo_wraps_the_ring();
     test_bad_address_silences_the_voice();
     test_two_bad_voices_report_once();
+    test_full_block_without_output_skips_the_ai_write();
     test_install_runs_audio_tasks();
     if (failures != 0) {
         fprintf(stderr, "%d failures\n", failures);

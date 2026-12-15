@@ -16,6 +16,7 @@ static int started;
 static u32 rate;
 static AiBuffer queued[2];
 static int count;
+static int idle = 1;
 static struct timespec play_start;
 static struct timespec play_end;
 static void (*ai_sink)(const u8 *bytes, u32 size, u32 rate);
@@ -49,7 +50,8 @@ static void *ai_main(void *unused) {
         r = rate != 0 ? rate : 1;
         sink = ai_sink;
         clock_gettime(CLOCK_MONOTONIC, &now);
-        play_start = seconds(&play_end) > seconds(&now) ? play_end : now;
+        play_start = idle ? now : play_end;
+        idle = 0;
         play_end = play_start;
         add_seconds(&play_end, (double)(b.size / 4) / (double)r);
         pthread_mutex_unlock(&ai_lock);
@@ -57,13 +59,14 @@ static void *ai_main(void *unused) {
         if (sink != NULL) {
             sink(b.bytes, b.size, r);
         }
+        rs64_os_post_event(OS_EVENT_AI);
         clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &play_end, NULL);
 
         pthread_mutex_lock(&ai_lock);
         queued[0] = queued[1];
         count--;
+        idle = count == 0;
         pthread_mutex_unlock(&ai_lock);
-        rs64_os_post_event(OS_EVENT_AI);
     }
     return NULL;
 }

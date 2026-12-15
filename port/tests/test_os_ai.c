@@ -44,11 +44,10 @@ static void listen(const u8 *bytes, u32 size, u32 rate) {
     heard_count++;
 }
 
-static void case_events_at_buffer_rate(void) {
+static double game_paced_buffers_ms(int buffers_played) {
     OSMesg m;
     int events = 0;
     double start;
-    double took;
     osCreateMesgQueue(&queue, queue_buf, 64);
     osSetEventMesg(OS_EVENT_AI, &queue, (OSMesg)1);
     if (osAiSetFrequency(22050) != 22050) {
@@ -56,16 +55,50 @@ static void case_events_at_buffer_rate(void) {
     }
     start = now_ms();
     osAiSetNextBuffer(buffers[0], 0x300);
-    osAiSetNextBuffer(buffers[1], 0x300);
-    while (events < 10) {
+    while (events <= buffers_played) {
         osRecvMesg(&queue, &m, OS_MESG_BLOCK);
         events++;
+        sleep_ms(3);
         osAiSetNextBuffer(buffers[events & 3], 0x300);
     }
-    took = now_ms() - start;
-    if (took < 77.0 || took > 110.0) {
-        fprintf(stderr, "10 buffers took %.1f ms\n", took);
+    return now_ms() - start - 3.0;
+}
+
+static void case_events_at_buffer_rate(void) {
+    double expect = 10 * 192 * 1000.0 / 22050;
+    double took = game_paced_buffers_ms(10);
+    if (took < expect - 2.0 || took > expect + 4.0) {
+        fprintf(stderr, "10 buffers took %.1f ms, expected %.1f\n", took, expect);
         fail("buffer rate");
+    }
+    exit(0);
+}
+
+static void case_no_drift_over_many_buffers(void) {
+    double expect = 100 * 192 * 1000.0 / 22050;
+    double took = game_paced_buffers_ms(100);
+    if (took < expect - 2.0 || took > expect + 6.0) {
+        fprintf(stderr, "100 buffers took %.1f ms, expected %.1f\n", took, expect);
+        fail("drift");
+    }
+    exit(0);
+}
+
+static void case_event_when_buffer_starts(void) {
+    OSMesg m;
+    osCreateMesgQueue(&queue, queue_buf, 64);
+    osSetEventMesg(OS_EVENT_AI, &queue, (OSMesg)1);
+    osAiSetFrequency(22050);
+    osAiSetNextBuffer(buffers[0], 0x300);
+    osRecvMesg(&queue, &m, OS_MESG_BLOCK);
+    if (osAiGetLength() == 0) {
+        fail("first buffer still playing at its event");
+    }
+    if (osAiSetNextBuffer(buffers[1], 0x300) != 0) {
+        fail("second buffer accepted");
+    }
+    if ((osAiGetStatus() & AI_STATUS_FIFO_FULL) == 0) {
+        fail("fifo full while one plays and one waits");
     }
     exit(0);
 }
@@ -124,6 +157,8 @@ static const struct {
     void (*entry)(void);
 } cases[] = {
     {"events_at_buffer_rate", case_events_at_buffer_rate},
+    {"no_drift_over_many_buffers", case_no_drift_over_many_buffers},
+    {"event_when_buffer_starts", case_event_when_buffer_starts},
     {"rejects_third_buffer", case_rejects_third_buffer},
     {"length_counts_down", case_length_counts_down},
     {"sink_hears_each_buffer", case_sink_hears_each_buffer},

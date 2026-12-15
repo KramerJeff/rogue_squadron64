@@ -89,4 +89,5 @@ add_test(NAME audio_replay
     -DREPLAY=${RS64_ROOT}/build/rsp_replay/replay -DDRIVER=$<TARGET_FILE:audio_mixer_replay>
     -DCAPTURES=${RS64_ROOT}/build/rsp_replay/capture -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/audio_replay.cmake)
-set_tests_properties(audio_replay PROPERTIES SKIP_RETURN_CODE 77 SKIP_REGULAR_EXPRESSION "SKIP:" TIMEOUT 600)
+set_tests_properties(audio_replay PROPERTIES SKIP_RETURN_CODE 77 SKIP_REGULAR_EXPRESSION "SKIP:" TIMEOUT 600
+    RESOURCE_LOCK rsp_replay)

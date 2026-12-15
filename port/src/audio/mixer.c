@@ -687,7 +687,7 @@ static u32 mix_voices(u32 rec) {
         cur = dmem[D_RECORD_SLOT] != 0 ? D_RECORD_B : D_RECORD_A;
         if (++voices >= BLOCK_RECORDS) {
             report("no output record in the block at", rd32(D_BLOCK), BLOCK_SIZE);
-            return cur;
+            return 0;
         }
     }
 }
@@ -787,7 +787,9 @@ static void run_block(u32 block, int first) {
     }
     run_echo();
     interleave();
-    dma_write(D_OUTPUT, rd32(cur + 0x44), 0x2FF);
+    if (cur != 0) {
+        dma_write(D_OUTPUT, rd32(cur + 0x44), 0x2FF);
+    }
 }
 
 static int load_data(void) {
