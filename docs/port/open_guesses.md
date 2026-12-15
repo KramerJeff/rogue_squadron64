@@ -53,6 +53,10 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 30 | No caller passes a pan or span above 0x7FFFFF (other than 0x800000 for centre), a pitch-table index above 127 or a zero mix rate; the C clamps where the original would read outside its tables (Task 4) | Log the inputs while missions play | Panning, pitch slides |
 | 31 | The song pattern table has one entry per pattern number the tracks use, and an ADSR curve is the only curve read as halfwords; neither is stated in the files (Task 5) | Play every song and every sound effect and compare with a real N64 | Music, sound effects |
 | 32 | The echo settings the game passes to `setEchoConfig` hold only byte and halfword fields, so the native struct has the N64 offsets the setup reads (Task 6) | Play a level with echo and compare with a real N64 | Echo |
+| 33 | The 0x298-byte render state the RSP side keeps between tasks is all halfwords, so the capture swaps it as 16-bit words (Task 7) | Read it in the RSP audio code (Task 8) | Replays of captured tasks |
+| 34 | A render record's word at 0x40 is a `u32` address exactly when its byte 0x3C is non-zero (ADPCM), and two `u16` lengths otherwise (PCM) (Task 7) | Check every record in a capture against its slot's sample type | Replays of captured tasks |
+| 35 | The echo buffer holds 16-bit samples written by the RSP side (Task 7) | Read the echo code in the RSP audio side (Task 8) | Echo in replays |
+| 36 | The intro waits for its sounds, so a headless boot to the title of about 60 s matches the N64's timing (Task 7) | Time the boot to the title on a real N64 | Boot length, CTest run time |
 
 ## Confirmed
 

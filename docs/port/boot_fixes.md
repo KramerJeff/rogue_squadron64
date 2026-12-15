@@ -31,6 +31,9 @@ pointers.
 | `src/main/scene_bss_clear.c` | 24 | `addOverlayGapToHeap` sets no gap heap | the gap between the overlay region and the heap exists only in the N64 memory map; the placeholders gave a host-address difference as its size |
 | `src/main/overlay_loading.c` | 87 | `loadOverlay` skips `processOverlayDmaStruct` | overlay code and data are linked into the executable and their bss starts zeroed |
 | `src/main/main_game_loop.c`, `src/main/game_settings_save.c` | 75; 116, 127 | `rs64_milestone("main_loop")`, `("first_frame")`, `("save_loaded")` | boot progress for `--exit-at` and the `boot_headless` test |
+| `src/main/musyx_synth.c` | `SynthVoice`, `UnkChannelVoice`, `UnkSynthVoice`, `SdirTabRef` | the voice-id list pointer, macro step pointer, trap pointers and sample header pointer are 32-bit; the voice-id list is in the low block (2b Task 7) | the voice views of the 0x17C-byte pool and the 12-byte sample directory entries moved with 8-byte pointers; the first real synth frame crashed in `macHandleActive` |
+| `src/main/musyx_synth.c` | `mcmdAddKey`, `mcmdStartSample` | the note for the pitch maths is `(u8)curNote` (2b Task 7) | they read byte 1 of the `u16`, the low byte only on a big-endian host; notes were 0 and 1 |
+| `src/main/musyx_synth.c` | `sndIsIdle` | calls `osYieldThread` while a voice is active (2b Task 7) | the game busy-waits on it; natively the retrace thread that ends the voices never ran |
 
 ### Milestone 2c: to the legal screen
 
@@ -61,7 +64,8 @@ pointers.
 | `port/src/hand_asm.c` | `swizzleTextureRowsToTmem` in C | hand-written assembly; the debug font textures need it |
 | `build/native/port_include/PR/gbi.h` | generated from ultralib's with `Mtx_t` as `int[4][4]` | a native `Mtx` must be 64 bytes, the 16 words the game steps through its matrix pool by |
 | `port/src/os/gu.c` | `guPerspective`, `guScale`, `guMtxCatL` | the boot frames set up a camera; the plan had them in milestone 2c |
-| `port/src/audio/musyx_hw.c`, `musyx_voice.c` | the MusyX setup, audio thread, lock and voice functions in C (2b Task 6); `audio_stub.c` is gone; the shutdown waits yield, since native threads switch only at OS calls | the synth frame is a stand-in until 2b Task 7, so voices are not mixed yet |
+| `port/src/audio/musyx_hw.c`, `musyx_voice.c` | the MusyX setup, audio thread, lock and voice functions in C (2b Task 6); `audio_stub.c` is gone; the shutdown waits yield, since native threads switch only at OS calls | — |
+| `port/src/audio/musyx_frame.c`, `musyx_cpu_mix.c`, `capture.c` | the per-frame synth (voice render, key-on records, stream and decode caches), the unused CPU mixer, and the audio task capture (2b Task 7) | the synth frame builds and submits real audio tasks; nothing runs them until Task 8 |
 | `port/src/hand_asm.c` | `zmemcpy` in C | hand-written assembly; zlib and the menu use it |
 | `port/src/assets/convert.c`, `port/src/assets/images.c`, `port/src/assets/hmt.c`, `port/src/assets/hob.c` | the field-table converter, and the image, HMT and HOB converters | asset files are big-endian with 32-bit offsets |
 | `port/src/data_templates.c` | the four glyph material and texture templates as real structs | `INCLUDE_RODATA` data with pointers cannot be copied from the ROM; their name pointer was null |
@@ -127,6 +131,7 @@ structs are larger than the N64's.
 
 ### Known gaps found on the way
 
+- `bufferArbiterAllocSlot` (mode 2) can return with `gRetraceWaitActive` set; with audio tasks slower than a frame this deadlocks the boot in `waitForMusyXAudioTaskDone` (2b Task 7; see `decisions.md`).
 - `display_list_builder.c` builds `(w & 0xFFFFFF) | 0x80000000` segment addresses in one display-list fixup.
 - `voice_pool.c` tests `0x80000000` on the speech RAM path.
 - `mesh_objects.c` `UnkHmtOwnerInner` still has N64 offsets for `meshdef0Prelude` (only `findMeshInstanceNodeByName`
