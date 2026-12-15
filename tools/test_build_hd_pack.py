@@ -1,0 +1,115 @@
+import importlib.util
+import json
+import os
+import pathlib
+import struct
+import tempfile
+import unittest
+import zipfile
+
+try:
+    import numpy as np
+    from PIL import Image
+except ImportError:
+    np = None
+
+TOOLS = pathlib.Path(__file__).resolve().parent
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("build_hd_pack", TOOLS / "build_hd_pack.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@unittest.skipIf(np is None, "numpy and Pillow not installed")
+class BuildHdPackTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.bp = load()
+
+    def test_mip_chain_and_alpha_bleed(self):
+        bp = self.bp
+        rgba = np.zeros((8, 4, 4), np.uint8)
+        rgba[2:6, 1:3] = (200, 40, 20, 255)
+        mips = bp.generate_mips(rgba)
+        self.assertEqual([(w, h) for w, h, _ in mips], [(8, 4)[::-1], (2, 4), (1, 2), (1, 1)])
+        # Base mip transparent pixels must inherit red-ish color, not black
+        trans = mips[0][2][..., 3] == 0
+        self.assertTrue(trans.any())
+        self.assertGreater(mips[0][2][..., 0][trans].mean(), 150)
+
+    def test_ktx2_rgba8_round_trip_and_smallest_first_layout(self):
+        bp = self.bp
+        rgba = np.random.RandomState(42).randint(0, 256, (8, 12, 4)).astype(np.uint8)
+        ktx, n_levels = bp.encode_ktx2_from_rgba(rgba, "rgba8")
+        self.assertEqual(n_levels, 4)  # 12x8 -> 6x4 -> 3x2 -> 1x1
+        vk, w, h, levels = bp.verify_ktx2(ktx)
+        self.assertEqual((vk, w, h), (bp.VK_FORMAT_R8G8B8A8_UNORM, 12, 8))
+        # Level 0 offset > level 3 offset (smallest-to-largest in body)
+        self.assertGreater(levels[0][2], levels[3][2])
+        # Level 0 bytes match mip 0 RGBA
+        off0, len0 = levels[0][2], levels[0][3]
+        self.assertEqual(len0, 12 * 8 * 4)
+        self.assertEqual(ktx[off0:off0 + len0], rgba.tobytes())
+
+    def test_ktx2_verify_rejects_corrupt_level_size(self):
+        bp = self.bp
+        rgba = np.full((4, 4, 4), 128, np.uint8)
+        ktx, _ = bp.encode_ktx2_from_rgba(rgba, "rgba8")
+        bad = bytearray(ktx)
+        # Corrupt level 0 byteLength
+        struct.pack_into("<Q", bad, bp.KTX2_HEADER_STRUCT.size + 8, 12)
+        with self.assertRaises(bp.PackBuildError):
+            bp.verify_ktx2(bytes(bad))
+
+    def test_build_and_verify_zip_stored_pack_rgba8(self):
+        bp = self.bp
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "hd_src")
+            out_zip = os.path.join(d, "pack.zip")
+            cache = os.path.join(d, "cache")
+            os.makedirs(os.path.join(src, "data", "pl_crafts", "xwing_HMT"))
+            os.makedirs(os.path.join(src, "data", "fonts"))
+            Image.fromarray(np.full((16, 16, 4), 200, np.uint8), "RGBA").save(
+                os.path.join(src, "data/pl_crafts/xwing_HMT/00_xnose.png")
+            )
+            Image.fromarray(np.full((8, 8, 4), 255, np.uint8), "RGBA").save(
+                os.path.join(src, "data/fonts/m_gold.png")
+            )
+            with open(os.path.join(src, "manifest.json"), "w") as f:
+                json.dump({
+                    "data/pl_crafts/xwing_HMT/00_xnose.png": {
+                        "src_size": [4, 4], "scale": 4, "category": "model", "mode_s": "wrap", "mode_t": "mirror"
+                    }
+                }, f)
+            meta = bp.build_pack(src, out_zip, fmt="rgba8", cache_dir=cache, workers=2)
+            self.assertEqual(meta["count"], 2)
+            self.assertEqual(bp.verify_pack(out_zip), [])
+            with zipfile.ZipFile(out_zip, "r") as zf:
+                pjson = json.loads(zf.read("pack.json").decode("utf-8"))
+                e = pjson["entries"]["data/pl_crafts/xwing_HMT/00_xnose"]
+                self.assertEqual((e["n64_width"], e["n64_height"], e["gpu_width"], e["gpu_height"]), (4, 4, 16, 16))
+                self.assertEqual((e["mode_s"], e["mode_t"], e["levels"]), ("wrap", "mirror", 5))
+                for info in zf.infolist():
+                    self.assertEqual(info.compress_type, zipfile.ZIP_STORED)
+
+    def test_astc4x4_pack_when_astcenc_available(self):
+        bp = self.bp
+        astcenc = bp.find_astcenc()
+        if not astcenc:
+            self.skipTest("astcenc not installed")
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "hd_src")
+            out_zip = os.path.join(d, "pack_astc.zip")
+            os.makedirs(os.path.join(src, "data", "level", "tex"))
+            rgba = np.random.RandomState(7).randint(0, 256, (16, 16, 4)).astype(np.uint8)
+            Image.fromarray(rgba, "RGBA").save(os.path.join(src, "data/level/tex/0000.png"))
+            meta = bp.build_pack(src, out_zip, fmt="astc4x4", quality="fastest", astcenc_bin=astcenc)
+            self.assertEqual(meta["vk_format"], bp.VK_FORMAT_ASTC_4x4_UNORM_BLOCK)
+            self.assertEqual(bp.verify_pack(out_zip), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
