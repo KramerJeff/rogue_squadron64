@@ -4,7 +4,7 @@
 Reads hd_src/ (and hd_src/manifest.json), generates full mipmap chains with alpha-border color
 bleeding, compresses each level to ASTC 4x4 via astcenc (or uncompressed RGBA8 with --format rgba8),
 wraps each texture in a KTX 2.0 container, and writes an uncompressed ZIP_STORED archive containing
-pack.json + <rel>.ktx2 entries for fast offset-based loading in the Android GLES3 port.
+manifest.json + <rel>.ktx2 entries for fast offset-based loading in the Android GLES3 port.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +17,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import zipfile
 
 import numpy as np
@@ -340,7 +341,7 @@ def build_pack(src_dir, out_zip, fmt="astc4x4", quality="medium", astcenc_bin=No
             h, w = rgba.shape[:2]
             ktx, n_levels = encode_ktx2_from_rgba(rgba, fmt, astcenc_bin, quality)
             if cpath:
-                tmp_c = cpath + f".tmp.{os.getpid()}"
+                tmp_c = cpath + f".tmp.{os.getpid()}.{threading.get_ident()}"
                 with open(tmp_c, "wb") as f:
                     f.write(ktx)
                 os.replace(tmp_c, cpath)
@@ -380,7 +381,7 @@ def build_pack(src_dir, out_zip, fmt="astc4x4", quality="medium", astcenc_bin=No
             "count": len(entries),
             "entries": entries,
         }
-        zf.writestr("pack.json", json.dumps(pack_meta, indent=0, sort_keys=True) + "\n")
+        zf.writestr("manifest.json", json.dumps(pack_meta, indent=0, sort_keys=True) + "\n")
     os.replace(tmp_zip, out_zip)
     return pack_meta
 
@@ -391,9 +392,11 @@ def verify_pack(pack_zip):
         for info in zf.infolist():
             if info.compress_type != zipfile.ZIP_STORED:
                 problems.append(f"{info.filename}: compressed (expected ZIP_STORED)")
-        if "pack.json" not in zf.namelist():
-            return ["missing pack.json"]
-        meta = json.loads(zf.read("pack.json").decode("utf-8"))
+        names = set(zf.namelist())
+        manifest_name = "manifest.json" if "manifest.json" in names else ("pack.json" if "pack.json" in names else None)
+        if manifest_name is None:
+            return ["missing manifest.json"]
+        meta = json.loads(zf.read(manifest_name).decode("utf-8"))
         expected_vk = meta.get("vk_format")
         for key, entry in meta.get("entries", {}).items():
             kpath = entry["ktx2"]

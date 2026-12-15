@@ -88,7 +88,7 @@ class BuildHdPackTest(unittest.TestCase):
             self.assertEqual(meta["count"], 2)
             self.assertEqual(bp.verify_pack(out_zip), [])
             with zipfile.ZipFile(out_zip, "r") as zf:
-                pjson = json.loads(zf.read("pack.json").decode("utf-8"))
+                pjson = json.loads(zf.read("manifest.json").decode("utf-8"))
                 e = pjson["entries"]["data/pl_crafts/xwing_HMT/00_xnose"]
                 self.assertEqual((e["n64_width"], e["n64_height"], e["gpu_width"], e["gpu_height"]), (4, 4, 16, 16))
                 self.assertEqual((e["mode_s"], e["mode_t"], e["levels"]), ("wrap", "mirror", 5))

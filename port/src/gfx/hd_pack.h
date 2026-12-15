@@ -26,6 +26,8 @@ int rs64_ktx2_parse(const u8 *data, size_t size, Rs64Ktx2Info *info);
 int rs64_ktx2_level(const u8 *data, size_t size, const Rs64Ktx2Info *info, u32 level, Rs64Ktx2Level *out);
 
 int rs64_hd_pack_open(const char *zip_path);
+int rs64_hd_pack_mount(const char *zip_path);
+int rs64_hd_pack_mount_dir(const char *dir_path);
 void rs64_hd_pack_close(void);
 int rs64_hd_pack_is_open(void);
 u32 rs64_hd_pack_entry_count(void);

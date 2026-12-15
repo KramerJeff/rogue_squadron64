@@ -203,14 +203,30 @@ int main(int argc, char **argv) {
         snprintf(path, sizeof(path), "%s/eeprom.bin", save_dir);
         rs64_eeprom_set_path(path);
     }
-    if (hd_pack == NULL) {
-        hd_pack = getenv("RS64_HD_PACK");
-    }
-    if (hd_pack != NULL) {
-        if (!rs64_hd_pack_open(hd_pack)) {
-            fprintf(stderr, "rs64: failed to open HD texture pack %s\n", hd_pack);
-        } else {
-            printf("hd_pack: loaded %u entries from %s\n", rs64_hd_pack_entry_count(), hd_pack);
+    {
+        const char *ext_dir = getenv("RS64_EXTERNAL_FILES_DIR");
+        const char *packs_env = getenv("RS64_TEXTURE_PACKS_DIR");
+        char packs_dir[1024];
+        if (ext_dir == NULL || ext_dir[0] == '\0') {
+            ext_dir = save_dir;
+        }
+        if (ext_dir != NULL && ext_dir[0] != '\0') {
+            snprintf(packs_dir, sizeof(packs_dir), "%s/texture_packs", ext_dir);
+            rs64_hd_pack_mount_dir(packs_dir);
+        }
+        if (packs_env != NULL && packs_env[0] != '\0') {
+            rs64_hd_pack_mount_dir(packs_env);
+        }
+        if (hd_pack == NULL) {
+            hd_pack = getenv("RS64_HD_PACK");
+        }
+        if (hd_pack != NULL && hd_pack[0] != '\0') {
+            if (rs64_hd_pack_mount_dir(hd_pack) == 0 && !rs64_hd_pack_mount(hd_pack)) {
+                fprintf(stderr, "rs64: failed to open HD texture pack %s\n", hd_pack);
+            }
+        }
+        if (rs64_hd_pack_entry_count() > 0) {
+            printf("hd_pack: mounted %u entries\n", rs64_hd_pack_entry_count());
         }
     }
     if (timeout > 0) {

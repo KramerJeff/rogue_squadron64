@@ -1,6 +1,9 @@
+#include <ctype.h>
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "hd_pack.h"
 
@@ -93,25 +96,60 @@ typedef struct {
     int zip_index;
 } PackEntry;
 
-static struct {
+typedef struct {
     FILE *fp;
     ZipFileEntry *zip_files;
     u32 zip_count;
     PackEntry *entries;
     u32 entry_count;
-} g_pack;
+    int *hash_slots;
+    u32 hash_cap;
+} Rs64HdPack;
 
-static int find_zip_file(const char *name) {
+static Rs64HdPack *g_packs;
+static u32 g_pack_count;
+
+static u32 hash_key_str(const char *s) {
+    u32 h = 2166136261u;
+    while (*s != '\0') {
+        h ^= (u8)*s++;
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static void free_pack(Rs64HdPack *pk) {
     u32 i;
-    for (i = 0; i < g_pack.zip_count; i++) {
-        if (strcmp(g_pack.zip_files[i].name, name) == 0) {
+    if (pk == NULL) {
+        return;
+    }
+    if (pk->fp != NULL) {
+        fclose(pk->fp);
+    }
+    for (i = 0; i < pk->zip_count; i++) {
+        free(pk->zip_files[i].name);
+    }
+    free(pk->zip_files);
+    for (i = 0; i < pk->entry_count; i++) {
+        free(pk->entries[i].key);
+        free(pk->entries[i].ktx2_path);
+    }
+    free(pk->entries);
+    free(pk->hash_slots);
+    memset(pk, 0, sizeof(*pk));
+}
+
+static int find_zip_file(const Rs64HdPack *pk, const char *name) {
+    u32 i;
+    for (i = 0; i < pk->zip_count; i++) {
+        if (strcmp(pk->zip_files[i].name, name) == 0) {
             return (int)i;
         }
     }
     return -1;
 }
 
-static int read_zip_entry_bytes(int zip_idx, u8 **out_buf, u32 *out_size) {
+static int read_zip_entry_bytes(Rs64HdPack *pk, int zip_idx, u8 **out_buf, u32 *out_size) {
     const ZipFileEntry *ze;
     u8 lfh[30];
     u32 sig;
@@ -120,11 +158,11 @@ static int read_zip_entry_bytes(int zip_idx, u8 **out_buf, u32 *out_size) {
     u64 data_off;
     u8 *buf;
 
-    if (zip_idx < 0 || (u32)zip_idx >= g_pack.zip_count || g_pack.fp == NULL) {
+    if (pk == NULL || zip_idx < 0 || (u32)zip_idx >= pk->zip_count || pk->fp == NULL) {
         return 0;
     }
-    ze = &g_pack.zip_files[zip_idx];
-    if (fseek(g_pack.fp, (long)ze->local_header_off, SEEK_SET) != 0 || fread(lfh, 1, 30, g_pack.fp) != 30) {
+    ze = &pk->zip_files[zip_idx];
+    if (fseek(pk->fp, (long)ze->local_header_off, SEEK_SET) != 0 || fread(lfh, 1, 30, pk->fp) != 30) {
         return 0;
     }
     sig = rd32(lfh);
@@ -138,7 +176,7 @@ static int read_zip_entry_bytes(int zip_idx, u8 **out_buf, u32 *out_size) {
     if (buf == NULL) {
         return 0;
     }
-    if (ze->size > 0 && (fseek(g_pack.fp, (long)data_off, SEEK_SET) != 0 || fread(buf, 1, ze->size, g_pack.fp) != ze->size)) {
+    if (ze->size > 0 && (fseek(pk->fp, (long)data_off, SEEK_SET) != 0 || fread(buf, 1, ze->size, pk->fp) != ze->size)) {
         free(buf);
         return 0;
     }
@@ -238,7 +276,7 @@ static const char *parse_json_u16(const char *p, const char *end, u16 *out) {
     return p;
 }
 
-static int parse_pack_json(const u8 *json, u32 size) {
+static int parse_pack_json(Rs64HdPack *pk, const u8 *json, u32 size) {
     const char *p = (const char *)json;
     const char *end = p + size;
     u32 cap = 0;
@@ -338,20 +376,20 @@ static int parse_pack_json(const u8 *json, u32 size) {
                     }
                 }
                 if (pe.ktx2_path != NULL) {
-                    pe.zip_index = find_zip_file(pe.ktx2_path);
+                    pe.zip_index = find_zip_file(pk, pe.ktx2_path);
                     if (pe.zip_index >= 0) {
-                        if (g_pack.entry_count == cap) {
+                        if (pk->entry_count == cap) {
                             u32 ncap = cap ? cap * 2u : 256u;
-                            PackEntry *grown = realloc(g_pack.entries, ncap * sizeof(*grown));
+                            PackEntry *grown = realloc(pk->entries, ncap * sizeof(*grown));
                             if (grown == NULL) {
                                 free(pe.key);
                                 free(pe.ktx2_path);
                                 return 0;
                             }
-                            g_pack.entries = grown;
+                            pk->entries = grown;
                             cap = ncap;
                         }
-                        g_pack.entries[g_pack.entry_count++] = pe;
+                        pk->entries[pk->entry_count++] = pe;
                     } else {
                         free(pe.key);
                         free(pe.ktx2_path);
@@ -379,7 +417,32 @@ static int parse_pack_json(const u8 *json, u32 size) {
     return 1;
 }
 
-int rs64_hd_pack_open(const char *zip_path) {
+static int build_hash_index(Rs64HdPack *pk) {
+    u32 cap = 16;
+    u32 i;
+    while (cap < pk->entry_count * 2u + 8u) {
+        cap *= 2u;
+    }
+    pk->hash_slots = malloc(cap * sizeof(*pk->hash_slots));
+    if (pk->hash_slots == NULL) {
+        return 0;
+    }
+    pk->hash_cap = cap;
+    for (i = 0; i < cap; i++) {
+        pk->hash_slots[i] = -1;
+    }
+    for (i = 0; i < pk->entry_count; i++) {
+        u32 mask = cap - 1u;
+        u32 slot = hash_key_str(pk->entries[i].key) & mask;
+        while (pk->hash_slots[slot] >= 0) {
+            slot = (slot + 1u) & mask;
+        }
+        pk->hash_slots[slot] = (int)i;
+    }
+    return 1;
+}
+
+static int open_pack_into(Rs64HdPack *pk, const char *zip_path) {
     long file_len;
     size_t tail_len;
     u8 *tail;
@@ -394,24 +457,24 @@ int rs64_hd_pack_open(const char *zip_path) {
     u8 *json_buf = NULL;
     u32 json_size = 0;
 
-    rs64_hd_pack_close();
+    memset(pk, 0, sizeof(*pk));
     if (zip_path == NULL) {
         return 0;
     }
-    g_pack.fp = fopen(zip_path, "rb");
-    if (g_pack.fp == NULL) {
+    pk->fp = fopen(zip_path, "rb");
+    if (pk->fp == NULL) {
         return 0;
     }
-    if (fseek(g_pack.fp, 0, SEEK_END) != 0 || (file_len = ftell(g_pack.fp)) < 22) {
-        rs64_hd_pack_close();
+    if (fseek(pk->fp, 0, SEEK_END) != 0 || (file_len = ftell(pk->fp)) < 22) {
+        free_pack(pk);
         return 0;
     }
     tail_len = (size_t)(file_len > 65558 ? 65558 : file_len);
     tail = malloc(tail_len);
-    if (tail == NULL || fseek(g_pack.fp, file_len - (long)tail_len, SEEK_SET) != 0 ||
-        fread(tail, 1, tail_len, g_pack.fp) != tail_len) {
+    if (tail == NULL || fseek(pk->fp, file_len - (long)tail_len, SEEK_SET) != 0 ||
+        fread(tail, 1, tail_len, pk->fp) != tail_len) {
         free(tail);
-        rs64_hd_pack_close();
+        free_pack(pk);
         return 0;
     }
     for (pos = (u32)(tail_len - 22); ; pos--) {
@@ -425,7 +488,7 @@ int rs64_hd_pack_open(const char *zip_path) {
     }
     if (eocd_off < 0) {
         free(tail);
-        rs64_hd_pack_close();
+        free_pack(pk);
         return 0;
     }
     cd_count = rd16(tail + eocd_off + 10);
@@ -433,19 +496,19 @@ int rs64_hd_pack_open(const char *zip_path) {
     cd_off = rd32(tail + eocd_off + 16);
     free(tail);
     if ((u64)cd_off + cd_size > (u64)file_len) {
-        rs64_hd_pack_close();
+        free_pack(pk);
         return 0;
     }
     cd = malloc(cd_size > 0 ? cd_size : 1);
-    if (cd == NULL || fseek(g_pack.fp, (long)cd_off, SEEK_SET) != 0 || fread(cd, 1, cd_size, g_pack.fp) != cd_size) {
+    if (cd == NULL || fseek(pk->fp, (long)cd_off, SEEK_SET) != 0 || fread(cd, 1, cd_size, pk->fp) != cd_size) {
         free(cd);
-        rs64_hd_pack_close();
+        free_pack(pk);
         return 0;
     }
-    g_pack.zip_files = calloc(cd_count > 0 ? cd_count : 1, sizeof(*g_pack.zip_files));
-    if (g_pack.zip_files == NULL) {
+    pk->zip_files = calloc(cd_count > 0 ? cd_count : 1, sizeof(*pk->zip_files));
+    if (pk->zip_files == NULL) {
         free(cd);
-        rs64_hd_pack_close();
+        free_pack(pk);
         return 0;
     }
     pos = 0;
@@ -466,71 +529,180 @@ int rs64_hd_pack_open(const char *zip_path) {
             }
             memcpy(nm, cd + pos + 46, nlen);
             nm[nlen] = '\0';
-            g_pack.zip_files[g_pack.zip_count].name = nm;
-            g_pack.zip_files[g_pack.zip_count].local_header_off = lhoff;
-            g_pack.zip_files[g_pack.zip_count].size = usize;
-            g_pack.zip_count++;
+            pk->zip_files[pk->zip_count].name = nm;
+            pk->zip_files[pk->zip_count].local_header_off = lhoff;
+            pk->zip_files[pk->zip_count].size = usize;
+            pk->zip_count++;
         }
         pos += 46u + nlen + xlen + clen;
     }
     free(cd);
 
-    json_idx = find_zip_file("pack.json");
-    if (json_idx < 0 || !read_zip_entry_bytes(json_idx, &json_buf, &json_size) || !parse_pack_json(json_buf, json_size)) {
+    json_idx = find_zip_file(pk, "manifest.json");
+    if (json_idx < 0) {
+        json_idx = find_zip_file(pk, "pack.json");
+    }
+    if (json_idx < 0 || !read_zip_entry_bytes(pk, json_idx, &json_buf, &json_size) ||
+        !parse_pack_json(pk, json_buf, json_size) || !build_hash_index(pk)) {
         free(json_buf);
-        rs64_hd_pack_close();
+        free_pack(pk);
         return 0;
     }
     free(json_buf);
     return 1;
 }
 
+int rs64_hd_pack_mount(const char *zip_path) {
+    Rs64HdPack pk;
+    Rs64HdPack *grown;
+    if (!open_pack_into(&pk, zip_path)) {
+        return 0;
+    }
+    grown = realloc(g_packs, (g_pack_count + 1u) * sizeof(*grown));
+    if (grown == NULL) {
+        free_pack(&pk);
+        return 0;
+    }
+    g_packs = grown;
+    g_packs[g_pack_count++] = pk;
+    return 1;
+}
+
+int rs64_hd_pack_open(const char *zip_path) {
+    rs64_hd_pack_close();
+    return rs64_hd_pack_mount(zip_path);
+}
+
+static int has_zip_ext(const char *name) {
+    size_t len = strlen(name);
+    if (len < 4) {
+        return 0;
+    }
+    return tolower((unsigned char)name[len - 4]) == '.' &&
+           tolower((unsigned char)name[len - 3]) == 'z' &&
+           tolower((unsigned char)name[len - 2]) == 'i' &&
+           tolower((unsigned char)name[len - 1]) == 'p';
+}
+
+static int cmp_str_ptr(const void *a, const void *b) {
+    const char *sa = *(const char *const *)a;
+    const char *sb = *(const char *const *)b;
+    return strcmp(sa, sb);
+}
+
+int rs64_hd_pack_mount_dir(const char *dir_path) {
+    DIR *dir;
+    struct dirent *ent;
+    char **paths = NULL;
+    u32 count = 0;
+    u32 cap = 0;
+    u32 i;
+    int mounted = 0;
+
+    if (dir_path == NULL) {
+        return 0;
+    }
+    dir = opendir(dir_path);
+    if (dir == NULL) {
+        return 0;
+    }
+    while ((ent = readdir(dir)) != NULL) {
+        size_t need;
+        char *full;
+        struct stat st;
+        if (ent->d_name[0] == '.' || !has_zip_ext(ent->d_name)) {
+            continue;
+        }
+        need = strlen(dir_path) + 1u + strlen(ent->d_name) + 1u;
+        full = malloc(need);
+        if (full == NULL) {
+            continue;
+        }
+        snprintf(full, need, "%s/%s", dir_path, ent->d_name);
+        if (stat(full, &st) != 0 || !S_ISREG(st.st_mode)) {
+            free(full);
+            continue;
+        }
+        if (count == cap) {
+            u32 ncap = cap ? cap * 2u : 8u;
+            char **grown = realloc(paths, ncap * sizeof(*grown));
+            if (grown == NULL) {
+                free(full);
+                continue;
+            }
+            paths = grown;
+            cap = ncap;
+        }
+        paths[count++] = full;
+    }
+    closedir(dir);
+    if (count > 1) {
+        qsort(paths, count, sizeof(*paths), cmp_str_ptr);
+    }
+    for (i = 0; i < count; i++) {
+        if (rs64_hd_pack_mount(paths[i])) {
+            mounted++;
+        }
+        free(paths[i]);
+    }
+    free(paths);
+    return mounted;
+}
+
 void rs64_hd_pack_close(void) {
     u32 i;
-    if (g_pack.fp != NULL) {
-        fclose(g_pack.fp);
-        g_pack.fp = NULL;
+    for (i = 0; i < g_pack_count; i++) {
+        free_pack(&g_packs[i]);
     }
-    for (i = 0; i < g_pack.zip_count; i++) {
-        free(g_pack.zip_files[i].name);
-    }
-    free(g_pack.zip_files);
-    g_pack.zip_files = NULL;
-    g_pack.zip_count = 0;
-    for (i = 0; i < g_pack.entry_count; i++) {
-        free(g_pack.entries[i].key);
-        free(g_pack.entries[i].ktx2_path);
-    }
-    free(g_pack.entries);
-    g_pack.entries = NULL;
-    g_pack.entry_count = 0;
+    free(g_packs);
+    g_packs = NULL;
+    g_pack_count = 0;
 }
 
 int rs64_hd_pack_is_open(void) {
-    return g_pack.fp != NULL;
+    return g_pack_count > 0;
 }
 
 u32 rs64_hd_pack_entry_count(void) {
-    return g_pack.entry_count;
+    u32 i;
+    u32 total = 0;
+    for (i = 0; i < g_pack_count; i++) {
+        total += g_packs[i].entry_count;
+    }
+    return total;
 }
 
 int rs64_hd_pack_load(const char *key, u8 **out_ktx2, u32 *out_size, u16 *out_n64_w, u16 *out_n64_h) {
-    u32 i;
-    if (key == NULL || g_pack.fp == NULL || out_ktx2 == NULL || out_size == NULL) {
+    u32 p;
+    u32 h;
+    if (key == NULL || g_pack_count == 0 || out_ktx2 == NULL || out_size == NULL) {
         return 0;
     }
-    for (i = 0; i < g_pack.entry_count; i++) {
-        if (strcmp(g_pack.entries[i].key, key) == 0) {
-            if (!read_zip_entry_bytes(g_pack.entries[i].zip_index, out_ktx2, out_size)) {
-                return 0;
+    h = hash_key_str(key);
+    for (p = g_pack_count; p > 0; p--) {
+        Rs64HdPack *pk = &g_packs[p - 1u];
+        u32 mask;
+        u32 slot;
+        if (pk->hash_cap == 0 || pk->hash_slots == NULL) {
+            continue;
+        }
+        mask = pk->hash_cap - 1u;
+        slot = h & mask;
+        while (pk->hash_slots[slot] >= 0) {
+            int idx = pk->hash_slots[slot];
+            if (strcmp(pk->entries[idx].key, key) == 0) {
+                if (!read_zip_entry_bytes(pk, pk->entries[idx].zip_index, out_ktx2, out_size)) {
+                    return 0;
+                }
+                if (out_n64_w != NULL) {
+                    *out_n64_w = pk->entries[idx].n64_w;
+                }
+                if (out_n64_h != NULL) {
+                    *out_n64_h = pk->entries[idx].n64_h;
+                }
+                return 1;
             }
-            if (out_n64_w != NULL) {
-                *out_n64_w = g_pack.entries[i].n64_w;
-            }
-            if (out_n64_h != NULL) {
-                *out_n64_h = g_pack.entries[i].n64_h;
-            }
-            return 1;
+            slot = (slot + 1u) & mask;
         }
     }
     return 0;

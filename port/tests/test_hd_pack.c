@@ -1,6 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <PR/ultratypes.h>
 #include <PR/mbi.h>
@@ -174,7 +176,43 @@ int main(void) {
 
     rs64_gfx_frame_reset(&frame);
     rs64_hd_pack_close();
-    free(ktx);
     remove(zip_path);
+
+    {
+        const char *dir = "/tmp/rs64_test_texture_packs";
+        const char *z1 = "/tmp/rs64_test_texture_packs/01_base.zip";
+        const char *z2 = "/tmp/rs64_test_texture_packs/02_over.zip";
+        const char *m2 =
+            "{\"version\":1,\"entries\":{\"data/pl_crafts/xwing_HMT/00_xnose\":"
+            "{\"ktx2\":\"data/pl_crafts/xwing_HMT/00_xnose.ktx2\",\"n64_width\":8,\"n64_height\":4}}}";
+        u32 k2_size = 0;
+        u8 *k2 = make_test_ktx2(32, 16, &k2_size);
+        MemZipEntry e2[2];
+        mkdir(dir, 0755);
+        memset(e2, 0, sizeof(e2));
+        strcpy(e2[0].name, "data/pl_crafts/xwing_HMT/00_xnose.ktx2");
+        e2[0].data = k2;
+        e2[0].size = k2_size;
+        strcpy(e2[1].name, "manifest.json");
+        e2[1].data = (u8 *)m2;
+        e2[1].size = (u32)strlen(m2);
+        check(write_zip_stored(z1, entries, 2), "write dir base zip");
+        free(ktx);
+        check(write_zip_stored(z2, e2, 2), "write dir override zip");
+        check(rs64_hd_pack_mount_dir(dir) == 2, "mount_dir mounted 2 packs");
+        check(rs64_hd_pack_entry_count() == 2, "combined entry count == 2");
+        loaded = NULL;
+        loaded_size = 0;
+        nw = 0;
+        nh = 0;
+        check(rs64_hd_pack_load("data/pl_crafts/xwing_HMT/00_xnose", &loaded, &loaded_size, &nw, &nh), "load overridden entry");
+        check(loaded_size == k2_size && nw == 8 && nh == 4, "override zip wins");
+        free(loaded);
+        rs64_hd_pack_close();
+        free(k2);
+        remove(z1);
+        remove(z2);
+        rmdir(dir);
+    }
     return failures != 0;
 }
