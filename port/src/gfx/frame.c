@@ -12,6 +12,7 @@ void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
         free(f->textures[i].ktx2);
         f->textures[i].ktx2 = NULL;
         f->textures[i].ktx2_size = 0;
+        f->textures[i].hd_key[0] = '\0';
     }
     rs64_gfx_texture_epoch_bump();
     f->vertex_count = 0;

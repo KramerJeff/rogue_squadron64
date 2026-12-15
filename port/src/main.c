@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -31,7 +32,7 @@ static u32 frames_at_milestone;
 static void usage(FILE *out) {
     fprintf(out,
             "usage: rs64 --rom <rogue_squadron.z64> [--save-dir <dir>] [--exit-at <milestone>[+<seconds>]] [--timeout <seconds>]\n"
-            "            [--headless | --window] [--screenshot <file.png>] [--audio] [--audio-dump <file.wav>]\n");
+            "            [--headless | --window] [--screenshot <file.png>] [--hd-pack <pack.zip|dir>] [--audio] [--audio-dump <file.wav>]\n");
 #ifndef __ANDROID__
     fprintf(out, "            [--input <script>]\n");
 #endif
@@ -221,7 +222,12 @@ int main(int argc, char **argv) {
             hd_pack = getenv("RS64_HD_PACK");
         }
         if (hd_pack != NULL && hd_pack[0] != '\0') {
-            if (rs64_hd_pack_mount_dir(hd_pack) == 0 && !rs64_hd_pack_mount(hd_pack)) {
+            struct stat st;
+            if (stat(hd_pack, &st) != 0) {
+                fprintf(stderr, "rs64: failed to open HD texture pack %s\n", hd_pack);
+            } else if (S_ISDIR(st.st_mode)) {
+                rs64_hd_pack_mount_dir(hd_pack);
+            } else if (!rs64_hd_pack_mount(hd_pack)) {
                 fprintf(stderr, "rs64: failed to open HD texture pack %s\n", hd_pack);
             }
         }

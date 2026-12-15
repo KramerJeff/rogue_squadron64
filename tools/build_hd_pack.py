@@ -101,31 +101,7 @@ def generate_mips(rgba):
     return out
 
 
-def build_dfd_astc_4x4():
-    """Khronos Basic DFD block for VK_FORMAT_ASTC_4x4_UNORM_BLOCK (44 bytes)."""
-    total_size = 48  # 4-byte totalSize + 44-byte basic block
-    # Basic header: vendorId=0, descType=0, version=2, descBlockSize=44
-    # colorModel=162 (ASTC), primaries=1 (BT709), transfer=2 (LINEAR), flags=0
-    # texelBlockDims = (3, 3, 0, 0) -> 4x4x1
-    # bytesPlane[0..7] = (16, 0, 0, 0, 0, 0, 0, 0)
-    # 1 sample: bitOffset=0, bitLength=127, channelType=0 (RGBA), samplePos=(0,0,0,0), lower=0, upper=0xFFFFFFFF
-    return struct.pack(
-        "<IIHHBBBBBBBB8BHHBBBBIIII",
-        total_size,
-        0,                  # vendorId (low17) | descriptorType (high15)
-        2,                  # versionNumber
-        44,                 # descriptorBlockSize
-        162, 1, 2, 0,       # model=ASTC, primaries=BT709, transfer=LINEAR, flags=0
-        3, 3, 0, 0,         # texelBlockDimension 4x4x1 (stored as dim-1)
-        16, 0, 0, 0, 0, 0, 0, 0,  # bytesPlane
-        0,                  # bitOffset
-        127,                # bitLength (128 bits - 1)
-        0,                  # channelType (0 = RGBA)
-        0, 0, 0, 0,         # samplePosition
-        0,                  # sampleLower
-        0xFFFFFFFF,         # sampleUpper
-        0,                  # pad? wait - check exact size!
-    ) if False else _pack_dfd_astc_4x4()
+KHR_DF_TRANSFER_LINEAR = 1
 
 
 def _pack_dfd_astc_4x4():
@@ -136,12 +112,17 @@ def _pack_dfd_astc_4x4():
         0,                  # vendorId=0, descriptorType=0
         2,                  # versionNumber=2
         40,                 # descriptorBlockSize = 24 + 16
-        162, 1, 2, 0,       # ASTC, BT709, LINEAR, flags=0
+        162, 1, KHR_DF_TRANSFER_LINEAR, 0,  # ASTC, BT709, LINEAR, flags=0
         3, 3, 0, 0,         # 4x4x1
         16, 0, 0, 0, 0, 0, 0, 0,
     )
     sample = struct.pack("<HBBBBBBII", 0, 127, 0, 0, 0, 0, 0, 0, 0xFFFFFFFF)
     return struct.pack("<I", total_size) + basic + sample
+
+
+def build_dfd_astc_4x4():
+    """Khronos Basic DFD block for VK_FORMAT_ASTC_4x4_UNORM_BLOCK (44 bytes)."""
+    return _pack_dfd_astc_4x4()
 
 
 def _pack_dfd_rgba8():
@@ -152,7 +133,7 @@ def _pack_dfd_rgba8():
         0,
         2,
         88,                 # 24 + 4*16
-        1, 1, 2, 0,         # RGBSDA, BT709, LINEAR, flags=0
+        1, 1, KHR_DF_TRANSFER_LINEAR, 0,    # RGBSDA, BT709, LINEAR, flags=0
         0, 0, 0, 0,         # 1x1x1
         4, 0, 0, 0, 0, 0, 0, 0,
     )
@@ -209,13 +190,18 @@ def verify_ktx2(data):
     if len(data) < KTX2_HEADER_STRUCT.size:
         raise PackBuildError("KTX2 truncated header")
     fields = KTX2_HEADER_STRUCT.unpack_from(data, 0)
-    magic, vk_format, _ts, w, h, depth, layers, faces, n_levels, supercomp = fields[:10]
+    magic, vk_format, _ts, w, h, depth, layers, faces, n_levels, supercomp, dfd_off, dfd_len = fields[:12]
     if magic != KTX2_MAGIC:
         raise PackBuildError("bad KTX2 magic")
     if depth != 0 or layers != 0 or faces != 1 or supercomp != 0:
         raise PackBuildError("unsupported KTX2 dimensions/supercompression")
     if n_levels < 1 or len(data) < KTX2_HEADER_STRUCT.size + n_levels * KTX2_LEVEL_STRUCT.size:
         raise PackBuildError("KTX2 truncated level index")
+    if dfd_len < 28 or dfd_off + dfd_len > len(data):
+        raise PackBuildError("KTX2 invalid DFD range")
+    dfd_transfer = data[dfd_off + 14]
+    if vk_format in (VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_ASTC_4x4_UNORM_BLOCK) and dfd_transfer != KHR_DF_TRANSFER_LINEAR:
+        raise PackBuildError(f"KTX2 UNORM format {vk_format} has non-linear DFD transferFunction {dfd_transfer}")
     levels = []
     for lvl in range(n_levels):
         off, blen, ulen = KTX2_LEVEL_STRUCT.unpack_from(data, KTX2_HEADER_STRUCT.size + lvl * KTX2_LEVEL_STRUCT.size)
@@ -302,7 +288,7 @@ def asset_key(png_rel):
 
 def cache_key(src_bytes, fmt, quality):
     h = hashlib.sha1(src_bytes)
-    h.update(f"|{fmt}|{quality if fmt == 'astc4x4' else '-'}|v1".encode())
+    h.update(f"|{fmt}|{quality if fmt == 'astc4x4' else '-'}|v2".encode())
     return h.hexdigest()
 
 
@@ -365,24 +351,29 @@ def build_pack(src_dir, out_zip, fmt="astc4x4", quality="medium", astcenc_bin=No
     os.makedirs(os.path.dirname(os.path.abspath(out_zip)), exist_ok=True)
     tmp_zip = out_zip + ".tmp"
     done_count = 0
-    with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_STORED) as zf:
-        with ThreadPoolExecutor(max_workers=n_workers) as pool:
-            for rel, ktx, entry in pool.map(process_one, items):
-                zf.writestr(entry["ktx2"], ktx)
-                entries[asset_key(rel)] = entry
-                done_count += 1
-                if done_count % 200 == 0:
-                    print(f"[{done_count}/{len(items)}] packed", flush=True)
-        pack_meta = {
-            "version": 1,
-            "format": fmt,
-            "gl_internalformat": GL_COMPRESSED_RGBA_ASTC_4x4_KHR if fmt == "astc4x4" else GL_RGBA8,
-            "vk_format": VK_FORMAT_ASTC_4x4_UNORM_BLOCK if fmt == "astc4x4" else VK_FORMAT_R8G8B8A8_UNORM,
-            "count": len(entries),
-            "entries": entries,
-        }
-        zf.writestr("manifest.json", json.dumps(pack_meta, indent=0, sort_keys=True) + "\n")
-    os.replace(tmp_zip, out_zip)
+    try:
+        with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_STORED) as zf:
+            with ThreadPoolExecutor(max_workers=n_workers) as pool:
+                for rel, ktx, entry in pool.map(process_one, items):
+                    zf.writestr(entry["ktx2"], ktx)
+                    entries[asset_key(rel)] = entry
+                    done_count += 1
+                    if done_count % 200 == 0:
+                        print(f"[{done_count}/{len(items)}] packed", flush=True)
+            pack_meta = {
+                "version": 1,
+                "format": fmt,
+                "gl_internalformat": GL_COMPRESSED_RGBA_ASTC_4x4_KHR if fmt == "astc4x4" else GL_RGBA8,
+                "vk_format": VK_FORMAT_ASTC_4x4_UNORM_BLOCK if fmt == "astc4x4" else VK_FORMAT_R8G8B8A8_UNORM,
+                "count": len(entries),
+                "entries": entries,
+            }
+            zf.writestr("manifest.json", json.dumps(pack_meta, indent=0, sort_keys=True) + "\n")
+        os.replace(tmp_zip, out_zip)
+    except BaseException:
+        if os.path.exists(tmp_zip):
+            os.remove(tmp_zip)
+        raise
     return pack_meta
 
 

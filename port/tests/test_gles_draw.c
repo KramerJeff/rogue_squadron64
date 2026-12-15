@@ -317,6 +317,56 @@ static void hd_ktx2_uv_scaling(void) {
     check(near_rgb(pixel(48, 48), 255, 0, 0, 0), "hd_ktx2: bottom-right quadrant red");
 }
 
+static void hd_ktx2_corrupt_mip_falls_back_cleanly(void) {
+    static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
+    /* Claim 2 levels (4x4 and 2x2) with a truncated level 1 byteLength; must fall back to clean 1x1 white, not black */
+    u32 body_off = 80 + 2 * 24 + 4;
+    u32 lvl0_len = 4 * 4 * 4;
+    u8 *ktx = calloc(1, body_off + lvl0_len + 8);
+    Rs64GfxDraw *d;
+
+    memcpy(ktx, magic, 12);
+    wr32(ktx + 12, RS64_VK_FORMAT_R8G8B8A8_UNORM);
+    wr32(ktx + 16, 1);
+    wr32(ktx + 20, 4);
+    wr32(ktx + 24, 4);
+    wr32(ktx + 36, 1);
+    wr32(ktx + 40, 2);
+    wr32(ktx + 48, 80 + 48);
+    wr32(ktx + 52, 4);
+    wr64(ktx + 80, body_off);
+    wr64(ktx + 88, lvl0_len);
+    wr64(ktx + 96, lvl0_len);
+    wr64(ktx + 104, body_off + lvl0_len);
+    wr64(ktx + 112, 4); /* too short for 2x2 RGBA8 (16 bytes) */
+    wr64(ktx + 120, 4);
+    wr32(ktx + 80 + 48, 4);
+
+    begin();
+    memset(&textures[0], 0, sizeof(textures[0]));
+    textures[0].width = 4;
+    textures[0].height = 4;
+    textures[0].n64_width = 4;
+    textures[0].n64_height = 4;
+    textures[0].clamp_s = textures[0].clamp_t = 1;
+    textures[0].ktx2 = ktx;
+    textures[0].ktx2_size = body_off + lvl0_len + 8;
+    textures[0].key = 0x999A;
+    frame.texture_count = 1;
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2,
+             (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    d->othermode_h = G_CYC_1CYCLE | G_TF_BILERP;
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->st_in_texels = 1;
+    screen_quad(0, 0, SIZE, SIZE, 4, 4, 200, 100, 50, 255);
+    render();
+    free(ktx);
+    textures[0].ktx2 = NULL;
+
+    check(near_rgb(pixel(32, 32), 200, 100, 50, 1), "hd_ktx2_corrupt_mip: falls back to white texel modulated by vertex colour");
+}
+
 int main(void) {
     int r = rs64_gles_offscreen_init(SIZE, SIZE);
 
@@ -337,5 +387,6 @@ int main(void) {
     framebuffer_stays_opaque();
     unknown_combine_falls_back();
     hd_ktx2_uv_scaling();
+    hd_ktx2_corrupt_mip_falls_back_cleanly();
     return failures != 0;
 }

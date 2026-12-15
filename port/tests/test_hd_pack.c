@@ -98,14 +98,16 @@ static int write_zip_stored(const char *path, MemZipEntry *entries, int count) {
     return 1;
 }
 
-static u8 *make_test_ktx2(u32 w, u32 h, u32 *out_size) {
+static u8 *make_test_ktx2_fmt(u32 vk_format, u32 w, u32 h, u32 *out_size) {
     static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
     u32 body_off = 80 + 24 + 4;
-    u32 body_len = w * h * 4;
+    u32 body_len = vk_format == RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK
+                       ? ((w + 3u) / 4u) * ((h + 3u) / 4u) * 16u
+                       : w * h * 4u;
     u8 *ktx = calloc(1, body_off + body_len);
 
     memcpy(ktx, magic, 12);
-    wr32(ktx + 12, RS64_VK_FORMAT_R8G8B8A8_UNORM);
+    wr32(ktx + 12, vk_format);
     wr32(ktx + 16, 1);
     wr32(ktx + 20, w);
     wr32(ktx + 24, h);
@@ -122,11 +124,133 @@ static u8 *make_test_ktx2(u32 w, u32 h, u32 *out_size) {
     return ktx;
 }
 
+static u8 *make_test_ktx2(u32 w, u32 h, u32 *out_size) {
+    return make_test_ktx2_fmt(RS64_VK_FORMAT_R8G8B8A8_UNORM, w, h, out_size);
+}
+
+static void test_ktx2_validation(void) {
+    u32 ktx_size = 0;
+    u8 *ktx = make_test_ktx2(16, 8, &ktx_size);
+    Rs64Ktx2Info info;
+    Rs64Ktx2Level lvl;
+
+    check(rs64_ktx2_parse(ktx, ktx_size, &info), "ktx2_val: valid rgba8 parses");
+    check(rs64_ktx2_level(ktx, ktx_size, &info, 0, &lvl) && lvl.length == 16u * 8u * 4u, "ktx2_val: valid level 0");
+
+    /* Truncate level 0 byteLength to less than 16*8*4 -> must be rejected to prevent OOB read */
+    wr64(ktx + 88, 32);
+    wr64(ktx + 96, 32);
+    check(!rs64_ktx2_level(ktx, ktx_size, &info, 0, &lvl), "ktx2_val: rejects short mip byteLength");
+
+    /* Oversized dimension > 16384 must be rejected */
+    wr32(ktx + 20, 65536u);
+    check(!rs64_ktx2_parse(ktx, ktx_size, &info), "ktx2_val: rejects width > 16384");
+    free(ktx);
+}
+
+static void test_arena_tagging_and_tmem_rules(void) {
+    u8 *base = rs64_rdram_base() + 0x440000;
+    Gfx *list = (Gfx *)(rs64_rdram_base() + 0x480000);
+    Gfx *p;
+    static Rs64GfxFrame frame;
+
+    rs64_gfx_clear_texture_tags();
+    memset(base, 0x77, 0x10000);
+
+    /* 1. Addresses spaced by exact 16 KiB (0x4000) must NOT evict each other */
+    rs64_gfx_tag_texture_addr_sized((u32)(uintptr_t)(base + 0x0000), "tex_a", 42, 42);
+    rs64_gfx_tag_texture_addr_sized((u32)(uintptr_t)(base + 0x4000), "tex_b", 32, 32);
+    rs64_gfx_tag_texture_addr_sized((u32)(uintptr_t)(base + 0x8000), "tex_c", 16, 16);
+
+    p = list + 1;
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, (u32)(uintptr_t)(base + 0x0000));
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 7, 0);
+    gSPEndDisplayList(p++);
+    rs64_gfx_frame_reset(&frame);
+    rs64_gfx_interpret((u32)(uintptr_t)list, &frame);
+    {
+        u16 tw = 0, th = 0;
+        const char *tag = rs64_gfx_tmem_tag_info(0, &tw, &th);
+        check(tag != NULL && strcmp(tag, "tex_a") == 0 && tw == 42 && th == 42,
+              "arena_tags: 16KiB-spaced addresses do not collide");
+    }
+
+    /* 2. Arena compaction: freeing [base+0x0000, base+0x4000) shifts tex_b down to base+0x0000 */
+    rs64_gfx_on_texture_arena_free((u32)(uintptr_t)(base + 0x0000), 0x4000u, (u32)(uintptr_t)(base + 0xC000));
+    p = list + 1;
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, (u32)(uintptr_t)(base + 0x0000));
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 7, 0);
+    gSPEndDisplayList(p++);
+    rs64_gfx_frame_reset(&frame);
+    rs64_gfx_interpret((u32)(uintptr_t)list, &frame);
+    {
+        const char *tag = rs64_gfx_tmem_tag(0);
+        check(tag != NULL && strcmp(tag, "tex_b") == 0, "arena_tags: compaction shifts surviving tag down");
+    }
+
+    /* 3. Committing with empty pending key clears stale tag at address */
+    rs64_gfx_set_pending_asset_key(NULL);
+    rs64_gfx_commit_pending_asset_tag((u32)(uintptr_t)(base + 0x0000), 16, 16);
+    p = list + 1;
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, (u32)(uintptr_t)(base + 0x0000));
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 7, 0);
+    gSPEndDisplayList(p++);
+    rs64_gfx_frame_reset(&frame);
+    rs64_gfx_interpret((u32)(uintptr_t)list, &frame);
+    check(rs64_gfx_tmem_tag(0) == NULL, "arena_tags: empty pending commit untags reused address");
+
+    /* 4. TMEM overwrite invalidation: loading untagged block at tmem 0 covering 0x80 clears tag at 0x80 */
+    rs64_gfx_tag_texture_addr((u32)(uintptr_t)(base + 0x1000), "sub_tex");
+    p = list + 1;
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, (u32)(uintptr_t)(base + 0x1000));
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0x80, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 7, 0);
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, (u32)(uintptr_t)(base + 0x2000));
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 1023, 0); /* 2048 bytes -> TMEM words 0..255, covering 0x80 */
+    gSPEndDisplayList(p++);
+    rs64_gfx_frame_reset(&frame);
+    rs64_gfx_interpret((u32)(uintptr_t)list, &frame);
+    check(rs64_gfx_tmem_tag(0x80) == NULL, "tmem_tags: large untagged load invalidates overwritten sub-offset tag");
+
+    /* 5. load_tile sub-rect (uls > 0) must not mis-tag as full image */
+    p = list + 1;
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 16, (u32)(uintptr_t)(base + 0x1000));
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 2, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadTile(p++, G_TX_LOADTILE, 4 << 2, 0, 7 << 2, 1 << 2);
+    gSPEndDisplayList(p++);
+    rs64_gfx_frame_reset(&frame);
+    rs64_gfx_interpret((u32)(uintptr_t)list, &frame);
+    check(rs64_gfx_tmem_tag(0) == NULL, "tmem_tags: load_tile sub-rect does not inherit full-sheet tag");
+
+    /* 6. HMT key sanitization helper matches convert_images.py */
+    rs64_gfx_set_pending_hmt_key("pl_crafts/xwing_HMT", 3, "a b/c");
+    rs64_gfx_commit_pending_asset_tag((u32)(uintptr_t)(base + 0x3000), 8, 8);
+    p = list + 1;
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, (u32)(uintptr_t)(base + 0x3000));
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 7, 0);
+    gSPEndDisplayList(p++);
+    rs64_gfx_frame_reset(&frame);
+    rs64_gfx_interpret((u32)(uintptr_t)list, &frame);
+    {
+        const char *tag = rs64_gfx_tmem_tag(0);
+        check(tag != NULL && strcmp(tag, "data/pl_crafts/xwing_HMT/03_a_b_c") == 0,
+              "hmt_key: sanitizes unsafe characters");
+    }
+
+    rs64_gfx_clear_texture_tags();
+}
+
 int main(void) {
     const char *zip_path = "/tmp/rs64_test_hd_pack.zip";
     const char *json =
-        "{\"version\":1,\"entries\":{\"data/pl_crafts/xwing_HMT/00_xnose\":"
-        "{\"ktx2\":\"data/pl_crafts/xwing_HMT/00_xnose.ktx2\",\"n64_width\":4,\"n64_height\":2}}}";
+        "{\"version\":1,\"vk_format\":37,\"entries\":{\"data\\/pl_crafts\\/xwing_HMT\\/00_xnose\":"
+        "{\"ktx2\":\"data\\/pl_crafts\\/xwing_HMT\\/00_xnose.ktx2\",\"n64_width\":4,\"n64_height\":2,"
+        "\"gpu_width\":16,\"gpu_height\":8}}}";
     u32 ktx_size = 0;
     u8 *ktx = make_test_ktx2(16, 8, &ktx_size);
     MemZipEntry entries[2];
@@ -139,6 +263,9 @@ int main(void) {
     static Rs64GfxFrame frame;
     int tidx;
 
+    test_ktx2_validation();
+    test_arena_tagging_and_tmem_rules();
+
     memset(entries, 0, sizeof(entries));
     strcpy(entries[0].name, "data/pl_crafts/xwing_HMT/00_xnose.ktx2");
     entries[0].data = ktx;
@@ -148,19 +275,20 @@ int main(void) {
     entries[1].size = (u32)strlen(json);
 
     check(write_zip_stored(zip_path, entries, 2), "write test zip");
-    check(rs64_hd_pack_open(zip_path), "open hd pack");
+    check(rs64_hd_pack_open(zip_path), "open hd pack (with escaped JSON slashes)");
     check(rs64_hd_pack_entry_count() == 1, "entry count == 1");
     check(rs64_hd_pack_load("data/pl_crafts/xwing_HMT/00_xnose", &loaded, &loaded_size, &nw, &nh), "load entry");
     check(loaded_size == ktx_size && nw == 4 && nh == 2 && memcmp(loaded, ktx, ktx_size) == 0, "ktx2 bytes & n64 dims");
     free(loaded);
 
-    memset(img, 0xFF, 16);
-    rs64_gfx_tag_texture_addr((u32)(uintptr_t)img, "data/pl_crafts/xwing_HMT/00_xnose");
-    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 4, (u32)(uintptr_t)img);
-    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
-    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 7, 0);
-    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, 0, G_TX_RENDERTILE, 0, 0, 0, 0, 0, 0, 0);
-    gDPSetTileSize(p++, G_TX_RENDERTILE, 0, 0, 3 << G_TEXTURE_IMAGE_FRAC, 1 << G_TEXTURE_IMAGE_FRAC);
+    /* Tile size is padded to 8x2 (stride), while logical n64 size is 4x2 */
+    memset(img, 0xFF, 32);
+    rs64_gfx_tag_texture_addr_sized((u32)(uintptr_t)img, "data/pl_crafts/xwing_HMT/00_xnose", 4, 2);
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 8, (u32)(uintptr_t)img);
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 2, 0, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 15, 0);
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 2, 0, G_TX_RENDERTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPSetTileSize(p++, G_TX_RENDERTILE, 0, 0, 7 << G_TEXTURE_IMAGE_FRAC, 1 << G_TEXTURE_IMAGE_FRAC);
     gSPEndDisplayList(p++);
 
     rs64_gfx_frame_reset(&frame);
@@ -169,14 +297,51 @@ int main(void) {
     check(tidx >= 0 && (u32)tidx < frame.texture_count, "resolved tagged texture");
     if (tidx >= 0 && (u32)tidx < frame.texture_count) {
         const Rs64GfxTexture *t = &frame.textures[tidx];
-        check(t->ktx2 != NULL && t->rgba == NULL, "attached ktx2 without cpu rgba decode");
+        check(t->hd_key[0] != '\0' && t->ktx2 == NULL && t->rgba == NULL,
+              "lazy hd_key attached without per-frame ktx2 read or cpu rgba decode");
         check(t->width == 16 && t->height == 8, "gpu size 16x8");
-        check(t->n64_width == 4 && t->n64_height == 2, "n64 size 4x2");
+        check(t->n64_width == 4 && t->n64_height == 2, "unpadded n64 size 4x2 overrides padded stride 8x2");
     }
 
     rs64_gfx_frame_reset(&frame);
     rs64_hd_pack_close();
     remove(zip_path);
+
+    /* Non-ASTC fallback: ASTC pack entry must fall back to CPU rgba decode when ASTC is unsupported */
+    {
+        const char *astc_zip = "/tmp/rs64_test_astc_fallback.zip";
+        const char *astc_json =
+            "{\"version\":1,\"vk_format\":157,\"entries\":{\"data/pl_crafts/xwing_HMT/00_xnose\":"
+            "{\"ktx2\":\"data/pl_crafts/xwing_HMT/00_xnose.ktx2\",\"n64_width\":4,\"n64_height\":2,"
+            "\"gpu_width\":16,\"gpu_height\":8}}}";
+        u32 ak_size = 0;
+        u8 *ak = make_test_ktx2_fmt(RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK, 16, 8, &ak_size);
+        MemZipEntry ae[2];
+        memset(ae, 0, sizeof(ae));
+        strcpy(ae[0].name, "data/pl_crafts/xwing_HMT/00_xnose.ktx2");
+        ae[0].data = ak;
+        ae[0].size = ak_size;
+        strcpy(ae[1].name, "manifest.json");
+        ae[1].data = (u8 *)astc_json;
+        ae[1].size = (u32)strlen(astc_json);
+        check(write_zip_stored(astc_zip, ae, 2), "write astc fallback zip");
+        check(rs64_hd_pack_open(astc_zip), "open astc fallback zip");
+        rs64_hd_pack_set_astc_supported(0);
+        rs64_gfx_frame_reset(&frame);
+        rs64_gfx_interpret((u32)(uintptr_t)list, &frame);
+        tidx = rs64_gfx_texture_for_tile(&frame, G_TX_RENDERTILE);
+        check(tidx >= 0 && (u32)tidx < frame.texture_count, "astc fallback resolved texture");
+        if (tidx >= 0 && (u32)tidx < frame.texture_count) {
+            const Rs64GfxTexture *t = &frame.textures[tidx];
+            check(t->rgba != NULL && t->hd_key[0] == '\0' && t->ktx2 == NULL,
+                  "non-ASTC driver falls back to CPU rgba decode");
+        }
+        rs64_hd_pack_set_astc_supported(1);
+        rs64_gfx_frame_reset(&frame);
+        rs64_hd_pack_close();
+        free(ak);
+        remove(astc_zip);
+    }
 
     {
         const char *dir = "/tmp/rs64_test_texture_packs";
@@ -189,6 +354,7 @@ int main(void) {
         u8 *k2 = make_test_ktx2(32, 16, &k2_size);
         MemZipEntry e2[2];
         mkdir(dir, 0755);
+        check(!rs64_hd_pack_mount(dir), "mount rejects directory path");
         memset(e2, 0, sizeof(e2));
         strcpy(e2[0].name, "data/pl_crafts/xwing_HMT/00_xnose.ktx2");
         e2[0].data = k2;

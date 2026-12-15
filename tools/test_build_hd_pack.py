@@ -64,6 +64,19 @@ class BuildHdPackTest(unittest.TestCase):
         with self.assertRaises(bp.PackBuildError):
             bp.verify_ktx2(bytes(bad))
 
+    def test_dfd_uses_linear_transfer_function_for_unorm(self):
+        bp = self.bp
+        for dfd in (bp.build_dfd_astc_4x4(), bp._pack_dfd_rgba8()):
+            # Offset 14 in DFD (4-byte totalSize + 10 bytes into basic block) is transferFunction
+            self.assertEqual(dfd[14], bp.KHR_DF_TRANSFER_LINEAR)
+        rgba = np.full((4, 4, 4), 128, np.uint8)
+        ktx, _ = bp.encode_ktx2_from_rgba(rgba, "rgba8")
+        dfd_off = bp.KTX2_HEADER_STRUCT.unpack_from(ktx, 0)[10]
+        bad = bytearray(ktx)
+        bad[dfd_off + 14] = 2  # KHR_DF_TRANSFER_SRGB mismatches UNORM vkFormat
+        with self.assertRaises(bp.PackBuildError):
+            bp.verify_ktx2(bytes(bad))
+
     def test_build_and_verify_zip_stored_pack_rgba8(self):
         bp = self.bp
         with tempfile.TemporaryDirectory() as d:

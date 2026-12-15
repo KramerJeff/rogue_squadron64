@@ -22,8 +22,19 @@ typedef struct {
     u64 length;
 } Rs64Ktx2Level;
 
+typedef struct {
+    u32 vk_format;
+    u16 gpu_width;
+    u16 gpu_height;
+    u16 n64_width;
+    u16 n64_height;
+} Rs64HdPackMeta;
+
 int rs64_ktx2_parse(const u8 *data, size_t size, Rs64Ktx2Info *info);
 int rs64_ktx2_level(const u8 *data, size_t size, const Rs64Ktx2Info *info, u32 level, Rs64Ktx2Level *out);
+
+void rs64_hd_pack_set_astc_supported(int supported);
+int rs64_hd_pack_format_supported(u32 vk_format);
 
 int rs64_hd_pack_open(const char *zip_path);
 int rs64_hd_pack_mount(const char *zip_path);
@@ -31,6 +42,7 @@ int rs64_hd_pack_mount_dir(const char *dir_path);
 void rs64_hd_pack_close(void);
 int rs64_hd_pack_is_open(void);
 u32 rs64_hd_pack_entry_count(void);
+int rs64_hd_pack_lookup(const char *key, Rs64HdPackMeta *out);
 int rs64_hd_pack_load(const char *key, u8 **out_ktx2, u32 *out_size, u16 *out_n64_w, u16 *out_n64_h);
 
 #endif
