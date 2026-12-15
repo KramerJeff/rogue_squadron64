@@ -209,6 +209,8 @@ add_test(NAME gen_stubs_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_stubs.py)
 add_test(NAME test_recomp_funcs
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_recomp_funcs.py)
+add_test(NAME compare_wav_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_compare_wav.py)
 add_test(NAME test_rsp_replay
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_rsp_replay.py)
 set_tests_properties(test_rsp_replay PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
@@ -237,3 +239,8 @@ add_test(NAME boot_title
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_title.cmake)
 set_tests_properties(boot_title PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 180)
+add_test(NAME boot_audio
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_WAV=${RS64_ROOT}/tools/port/compare_wav.py
+    -P ${RS64_ROOT}/port/tests/boot_audio.cmake)
+set_tests_properties(boot_audio PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 240)
