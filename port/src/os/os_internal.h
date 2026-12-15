@@ -1,0 +1,44 @@
+#ifndef RS64_OS_INTERNAL_H
+#define RS64_OS_INTERNAL_H
+
+#include "PR/ultratypes.h"
+#include <PR/os_thread.h>
+#include <PR/os_message.h>
+
+void rs64_os_run(void (*entry)(void));
+void rs64_os_post_mesg(OSMesgQueue *mq, OSMesg msg, int jam);
+void rs64_os_post_event(OSEvent e);
+void rs64_os_idle(void);
+void rs64_os_dump(void);
+void rs64_os_set_timeout_ms(long long ms);
+extern void (*rs64_os_timeout_hook)(void);
+void rs64_os_mark_progress(void);
+void rs64_ai_set_sink(void (*sink)(const u8 *bytes, u32 size, u32 rate));
+
+#include <stddef.h>
+#include <PR/sptask.h>
+
+void rs64_unimplemented(const char *name);
+void rs64_sha1(const void *data, size_t len, u8 out[20]);
+int rs64_rom_load(const char *path, char *err, size_t errlen);
+void rs64_rom_set_for_test(const u8 *data, size_t len);
+const u8 *rs64_rom_data(size_t *len);
+u32 rs64_vi_swap_count(void);
+extern void (*rs64_vi_swap_hook)(void *frame_buffer);
+void *rs64_vi_current_fb(void);
+extern void (*rs64_gfx_task_hook)(OSTask *task);
+extern void (*rs64_audio_task_hook)(OSTask *task);
+void rs64_eeprom_set_path(const char *path);
+
+typedef struct Rs64Thread Rs64Thread;
+
+void rs64_sched_lock(void);
+void rs64_sched_unlock(void);
+Rs64Thread *rs64_sched_self(void);
+void rs64_sched_enter(void);
+void rs64_sched_block_on(OSMesgQueue *mq, int sending);
+void rs64_sched_wake_one(OSMesgQueue *mq, int sending);
+void rs64_sched_preempt_check(void);
+void rs64_sched_host_progress(void);
+
+#endif

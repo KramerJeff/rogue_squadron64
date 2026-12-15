@@ -1,0 +1,11 @@
+--- a/src/mission_overlay/player_awing.c
++++ b/src/mission_overlay/player_awing.c
+@@ -537,7 +537,7 @@
+     switch (msg) {
+     case 1:
+         spawnArgs = (f32 *)arg;
+-        state = rs_malloc(0x4C, 0);
++        state = rs_malloc(sizeof(*state), 0);
+         self->ctx = state;
+         p = &gPlayers[(s32)*(f32 *)arg].inner;
+         p->object = instantiateHobObjectByName("awing");

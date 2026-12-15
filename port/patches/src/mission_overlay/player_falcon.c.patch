@@ -1,0 +1,20 @@
+--- a/src/mission_overlay/player_falcon.c
++++ b/src/mission_overlay/player_falcon.c
+@@ -36,7 +36,7 @@
+ #include "main/craft_npc_spawning.h"
+ #include "mission_overlay/player_xwing.h"
+ #include "mission_overlay/input_and_demo_playback.h"
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ 
+ typedef struct {
+@@ -426,7 +426,7 @@
+     switch (msg) {
+     case 1:
+         spawnArgs = (f32 *)msgData; /* the target keeps a second copy of msgData for the playerFalconInit call */
+-        state = rs_malloc(0xC4, 0);
++        state = rs_malloc(sizeof(*state), 0);
+         self->ctx = state;
+         p = &gPlayers[(s32)*(f32 *)msgData].inner;
+         p->object = instantiateHobObjectByName("falcon");

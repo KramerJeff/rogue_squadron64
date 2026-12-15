@@ -1,0 +1,11 @@
+--- a/src/mission_overlay/npc_train_car.c
++++ b/src/mission_overlay/npc_train_car.c
+@@ -1092,7 +1092,7 @@ void updateTrainCarTurretMatrices(struct AttachActor *actor, f32 dt UNUSED) {
+ 
+ extern u8 D_main_bss_80138058[];
+ 
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ s32 tickTrainCarFall(struct AttachActor *frame, f32 dt) {
+     AttVec3 target = { { 0.0f, 1.0f, 0.0f } };

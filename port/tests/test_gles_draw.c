@@ -1,0 +1,265 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <PR/ultratypes.h>
+#include <PR/mbi.h>
+
+#include "../src/gfx/gfx.h"
+#include "../src/gles/gles.h"
+
+#define SIZE 64
+
+static int failures;
+static Rs64GfxVertex vertices[64];
+static Rs64GfxDraw draws[8];
+static Rs64GfxTexture textures[2];
+static Rs64GfxFrame frame;
+static u8 pixels[SIZE * SIZE * 4];
+
+static void check(int ok, const char *what) {
+    if (!ok) {
+        fprintf(stderr, "FAIL %s\n", what);
+        failures++;
+    }
+}
+
+static void begin(void) {
+    memset(&frame, 0, sizeof(frame));
+    memset(draws, 0, sizeof(draws));
+    frame.vertices = vertices;
+    frame.draws = draws;
+    frame.textures = textures;
+    frame.width = SIZE;
+    frame.height = SIZE;
+}
+
+static void combine(Rs64GfxDraw *d, Gfx g) {
+    d->combine_hi = g.words.w0 & 0xFFFFFF;
+    d->combine_lo = g.words.w1;
+}
+
+static Rs64GfxDraw *draw(u32 cycle, u32 render_mode, Gfx cc) {
+    Rs64GfxDraw *d = &draws[frame.draw_count++];
+    d->othermode_h = cycle | G_TF_POINT;
+    d->othermode_l = render_mode;
+    combine(d, cc);
+    d->texture[0] = d->texture[1] = -1;
+    d->cimg = 0x200;
+    d->zimg = 0x100;
+    d->viewport_scale[0] = SIZE / 2;
+    d->viewport_scale[1] = SIZE / 2;
+    d->viewport_trans[0] = SIZE / 2;
+    d->viewport_trans[1] = SIZE / 2;
+    d->first_vertex = frame.vertex_count;
+    return d;
+}
+
+static void corner(float x, float y, float z, float s, float t, u8 r, u8 g, u8 b, u8 a) {
+    Rs64GfxVertex *v = &vertices[frame.vertex_count++];
+    v->x = x;
+    v->y = y;
+    v->z = z;
+    v->w = 1;
+    v->s = s;
+    v->t = t;
+    v->r = r;
+    v->g = g;
+    v->b = b;
+    v->a = a;
+    frame.draws[frame.draw_count - 1].vertex_count++;
+}
+
+static void screen_quad(float x0, float y0, float x1, float y1, float s1, float t1, u8 r, u8 g, u8 b, u8 a) {
+    frame.draws[frame.draw_count - 1].screen_space = 1;
+    corner(x0, y0, 0, 0, 0, r, g, b, a);
+    corner(x1, y0, 0, s1, 0, r, g, b, a);
+    corner(x1, y1, 0, s1, t1, r, g, b, a);
+    corner(x0, y0, 0, 0, 0, r, g, b, a);
+    corner(x1, y1, 0, s1, t1, r, g, b, a);
+    corner(x0, y1, 0, 0, t1, r, g, b, a);
+}
+
+static void clip_quad(float z, u8 r, u8 g, u8 b) {
+    corner(-1, -1, z, 0, 0, r, g, b, 255);
+    corner(1, -1, z, 0, 0, r, g, b, 255);
+    corner(1, 1, z, 0, 0, r, g, b, 255);
+    corner(-1, -1, z, 0, 0, r, g, b, 255);
+    corner(1, 1, z, 0, 0, r, g, b, 255);
+    corner(-1, 1, z, 0, 0, r, g, b, 255);
+}
+
+static void depth_clear(void) {
+    Gfx cc = gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE);
+    Rs64GfxDraw *d = draw(G_CYC_FILL, 0, cc);
+    d->cimg = 0x100;
+    d->fill_color = 0xFFFCFFFC;
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 255, 255, 255, 255);
+}
+
+static const u8 *pixel(int x, int y) {
+    return &pixels[(y * SIZE + x) * 4];
+}
+
+static int near_rgb(const u8 *p, int r, int g, int b, int tolerance) {
+    int ok = abs(p[0] - r) <= tolerance && abs(p[1] - g) <= tolerance && abs(p[2] - b) <= tolerance;
+    if (!ok) {
+        fprintf(stderr, "  pixel is %d,%d,%d, expected %d,%d,%d\n", p[0], p[1], p[2], r, g, b);
+    }
+    return ok;
+}
+
+static void render(void) {
+    rs64_gles_draw_frame(&frame);
+    rs64_gles_read_rgba(pixels);
+}
+
+static void clear_and_shade(void) {
+    begin();
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 0, 255, 0, 255);
+    render();
+    check(near_rgb(pixel(32, 32), 0, 255, 0, 0), "clear_and_shade: green at the centre");
+}
+
+static void texture_modulate(void) {
+    static u8 checker[2 * 2 * 4] = {255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255};
+    Rs64GfxDraw *d;
+
+    begin();
+    textures[0].width = 2;
+    textures[0].height = 2;
+    textures[0].clamp_s = textures[0].clamp_t = 1;
+    textures[0].rgba = (u32 *)checker;
+    textures[0].key = 0x1234;
+    frame.texture_count = 1;
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2,
+             (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->st_in_texels = 1;
+    screen_quad(0, 0, SIZE, SIZE, 2, 2, 255, 255, 255, 255);
+    render();
+    check(near_rgb(pixel(16, 16), 255, 255, 255, 0), "texture_modulate: top-left texel white");
+    check(near_rgb(pixel(48, 16), 0, 0, 0, 0), "texture_modulate: top-right texel black");
+    check(near_rgb(pixel(16, 48), 0, 0, 0, 0), "texture_modulate: bottom-left texel black");
+    check(near_rgb(pixel(48, 48), 255, 255, 255, 0), "texture_modulate: bottom-right texel white");
+}
+
+static void triangle_st_scaled(void) {
+    static u8 checker[2 * 2 * 4] = {255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255};
+    Rs64GfxDraw *d;
+
+    begin();
+    textures[0].width = 2;
+    textures[0].height = 2;
+    textures[0].clamp_s = textures[0].clamp_t = 1;
+    textures[0].rgba = (u32 *)checker;
+    textures[0].key = 0x5678;
+    frame.texture_count = 1;
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2,
+             (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->texture_scale_s = 0x8000;
+    d->texture_scale_t = 0x8000;
+    corner(-1, 1, 0, 0, 0, 255, 255, 255, 255);
+    corner(1, 1, 0, 128, 0, 255, 255, 255, 255);
+    corner(1, -1, 0, 128, 128, 255, 255, 255, 255);
+    corner(-1, 1, 0, 0, 0, 255, 255, 255, 255);
+    corner(1, -1, 0, 128, 128, 255, 255, 255, 255);
+    corner(-1, -1, 0, 0, 128, 255, 255, 255, 255);
+    render();
+    check(near_rgb(pixel(16, 16), 255, 255, 255, 0), "triangle_st_scaled: top-left texel white");
+    check(near_rgb(pixel(48, 16), 0, 0, 0, 0), "triangle_st_scaled: raw s times scale over 32 gives texels");
+}
+
+static void prim_combine(void) {
+    Rs64GfxDraw *d;
+
+    begin();
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_PRIMITIVE, G_CC_PRIMITIVE));
+    d->prim_color = 0x0000FFFF;
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 255, 0, 0, 255);
+    render();
+    check(near_rgb(pixel(32, 32), 0, 0, 255, 0), "prim_combine: blue");
+}
+
+static void alpha_blend(void) {
+    begin();
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 0, 255, 0, 255);
+    draw(G_CYC_1CYCLE, G_RM_XLU_SURF | G_RM_XLU_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 255, 0, 0, 128);
+    render();
+    check(near_rgb(pixel(32, 32), 128, 128, 0, 3), "alpha_blend: half red over green");
+}
+
+static void depth_test(void) {
+    Gfx cc = gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE);
+
+    begin();
+    depth_clear();
+    draw(G_CYC_1CYCLE, G_RM_ZB_OPA_SURF | G_RM_ZB_OPA_SURF2, cc);
+    clip_quad(0.5f, 255, 0, 0);
+    draw(G_CYC_1CYCLE, G_RM_ZB_OPA_SURF | G_RM_ZB_OPA_SURF2, cc);
+    clip_quad(-0.5f, 0, 255, 0);
+    render();
+    check(near_rgb(pixel(32, 32), 0, 255, 0, 0), "depth_test: nearer quad drawn second wins");
+
+    begin();
+    depth_clear();
+    draw(G_CYC_1CYCLE, G_RM_ZB_OPA_SURF | G_RM_ZB_OPA_SURF2, cc);
+    clip_quad(-0.5f, 0, 255, 0);
+    draw(G_CYC_1CYCLE, G_RM_ZB_OPA_SURF | G_RM_ZB_OPA_SURF2, cc);
+    clip_quad(0.5f, 255, 0, 0);
+    render();
+    check(near_rgb(pixel(32, 32), 0, 255, 0, 0), "depth_test: farther quad drawn second loses");
+}
+
+static void framebuffer_stays_opaque(void) {
+    begin();
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 10, 20, 30, 0);
+    draw(G_CYC_1CYCLE, G_RM_XLU_SURF | G_RM_XLU_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE / 2, SIZE, 0, 0, 200, 0, 0, 64);
+    render();
+    check(pixel(48, 32)[3] == 255, "framebuffer_stays_opaque: an alpha 0 draw leaves the screen opaque");
+    check(pixel(16, 32)[3] == 255, "framebuffer_stays_opaque: a blended draw leaves the screen opaque");
+    check(near_rgb(pixel(48, 32), 10, 20, 30, 0), "framebuffer_stays_opaque: colour still written");
+}
+
+static void unknown_combine_falls_back(void) {
+    Rs64GfxDraw *d;
+
+    begin();
+    rs64_gles_test_break_next_shader();
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2,
+             (Gfx)gsDPSetCombineLERP(0, 0, 0, ENVIRONMENT, 0, 0, 0, 1, 0, 0, 0, ENVIRONMENT, 0, 0, 0, 1));
+    d->env_color = 0x000000FF;
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 255, 0, 255, 255);
+    render();
+    check(near_rgb(pixel(32, 32), 255, 0, 255, 0), "unknown_combine_falls_back: drawn in vertex colour");
+}
+
+int main(void) {
+    int r = rs64_gles_offscreen_init(SIZE, SIZE);
+
+    if (r == 77) {
+        fprintf(stderr, "no EGL display; skipping\n");
+        return 77;
+    }
+    if (r != 0) {
+        fprintf(stderr, "FAIL offscreen init returned %d\n", r);
+        return 1;
+    }
+    clear_and_shade();
+    texture_modulate();
+    triangle_st_scaled();
+    prim_combine();
+    alpha_blend();
+    depth_test();
+    framebuffer_stays_opaque();
+    unknown_combine_falls_back();
+    return failures != 0;
+}

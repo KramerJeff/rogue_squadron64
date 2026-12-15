@@ -1,0 +1,242 @@
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <PR/ultratypes.h>
+#include <PR/mbi.h>
+
+#include "rs64_native.h"
+#include "../src/gfx/gfx.h"
+
+static int failures;
+
+static void check(int ok, const char *what) {
+    if (!ok) {
+        fprintf(stderr, "FAIL %s\n", what);
+        failures++;
+    }
+}
+
+static u32 addr32(void *p) {
+    return (u32)(uintptr_t)p;
+}
+
+static Gfx *arena_list(int slot) {
+    Gfx *g = (Gfx *)(rs64_rdram_base() + 0x100000 + slot * 0x1000);
+    memset(g, 0, 0x1000);
+    return g + 1;
+}
+
+static u32 list_addr(Gfx *commands) {
+    return addr32(commands - 1);
+}
+
+static Gfx image_list[4];
+
+static void walk_follows_call_and_branch(Rs64GfxFrame *f) {
+    Gfx *top = arena_list(0);
+    Gfx *sub = arena_list(1);
+    Gfx *tail = arena_list(2);
+    Gfx *p;
+
+    p = sub;
+    gDPSetPrimColor(p++, 0, 0, 0x11, 0x22, 0x33, 0x44);
+    gSPEndDisplayList(p++);
+    p = tail;
+    gDPSetEnvColor(p++, 0x55, 0x66, 0x77, 0x88);
+    gSPEndDisplayList(p++);
+    p = top;
+    gSPDisplayList(p++, list_addr(sub));
+    gSPBranchList(p++, list_addr(tail));
+    gDPSetPrimColor(p++, 0, 0, 0xEE, 0xEE, 0xEE, 0xEE);
+    gSPEndDisplayList(p++);
+
+    rs64_gfx_frame_reset(f);
+    rs64_gfx_interpret(list_addr(top), f);
+    check(rs64_gfx_debug_state()->draw.prim_color == 0x11223344, "call sets prim colour");
+    check(rs64_gfx_debug_state()->draw.env_color == 0x55667788, "branch sets env colour");
+    check(f->errors == 0, "call and branch have no errors");
+}
+
+static void segment_addresses_resolve(Rs64GfxFrame *f) {
+    Gfx *top = arena_list(3);
+    Gfx *seg = arena_list(4);
+    Gfx *p;
+
+    p = seg + 3;
+    gDPSetFogColor(p++, 1, 2, 3, 4);
+    gSPEndDisplayList(p++);
+    p = top;
+    gSPSegment(p++, 6, addr32(seg));
+    gSPDisplayList(p++, 0x06000010);
+    gSPEndDisplayList(p++);
+
+    rs64_gfx_frame_reset(f);
+    rs64_gfx_interpret(list_addr(top), f);
+    check(rs64_gfx_debug_state()->draw.fog_color == 0x01020304, "segment 6 list runs");
+    check(f->errors == 0, "segment call has no errors");
+}
+
+static void bad_address_is_reported_and_skipped(Rs64GfxFrame *f) {
+    Gfx *top = arena_list(5);
+    Gfx *p = top;
+
+    gSPSegment(p++, 0, 0);
+    gSPDisplayList(p++, 0x00F00000);
+    gDPSetBlendColor(p++, 9, 8, 7, 6);
+    gSPEndDisplayList(p++);
+
+    rs64_gfx_frame_reset(f);
+    rs64_gfx_interpret(list_addr(top), f);
+    check(f->errors == 1, "bad call counted once");
+    check(rs64_gfx_debug_state()->draw.blend_color == 0x09080706, "command after bad call runs");
+}
+
+static void endless_list_stops(Rs64GfxFrame *f) {
+    Gfx *top = arena_list(6);
+    Gfx *p = top;
+
+    gSPBranchList(p++, list_addr(top));
+
+    rs64_gfx_frame_reset(f);
+    rs64_gfx_interpret(list_addr(top), f);
+    check(f->errors == 1, "endless list stops with one error");
+}
+
+static void deep_calls_stop(Rs64GfxFrame *f) {
+    Gfx *top = arena_list(7);
+    Gfx *p = top;
+
+    gSPDisplayList(p++, list_addr(top));
+    gSPEndDisplayList(p++);
+
+    rs64_gfx_frame_reset(f);
+    rs64_gfx_interpret(list_addr(top), f);
+    check(f->errors == 1, "self call stops at the depth limit with one error");
+}
+
+static void image_window_address_resolves(Rs64GfxFrame *f) {
+    Gfx *p = image_list + 1;
+
+    gDPSetFillColor(p++, 0xCAFEF00D);
+    gSPEndDisplayList(p++);
+
+    check(rs64_gfx_image_window_ok(), "image fits one 4 GiB window");
+    rs64_gfx_frame_reset(f);
+    rs64_gfx_interpret(addr32(image_list), f);
+    check(rs64_gfx_debug_state()->draw.fill_color == 0xCAFEF00D, "list in the image runs");
+    check(f->errors == 0, "image list has no errors");
+}
+
+static void state_commands_apply(Rs64GfxFrame *f) {
+    Gfx *top = arena_list(8);
+    Gfx *p = top;
+    const Rs64GfxState *s;
+
+    gSPClearGeometryMode(p++, 0xFFFFFFFF);
+    gSPSetGeometryMode(p++, G_ZBUFFER | G_SHADE);
+    gDPSetCycleType(p++, G_CYC_2CYCLE);
+    gDPSetRenderMode(p++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2);
+    gSPTexture(p++, 0x8000, 0x4000, 2, 1, 1);
+    gDPSetCombineMode(p++, G_CC_MODULATERGBA, G_CC_MODULATERGBA);
+    gDPSetPrimDepth(p++, 0x1234, 0x0056);
+    gDPSetScissor(p++, G_SC_NON_INTERLACE, 0, 0, 320, 240);
+    gDPSetColorImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 320, 0x10200000);
+    gDPSetDepthImage(p++, 0x10300000);
+    gDPPipeSync(p++);
+    gDPFullSync(p++);
+    gSPNoOp(p++);
+    gSPEndDisplayList(p++);
+
+    rs64_gfx_frame_reset(f);
+    rs64_gfx_interpret(list_addr(top), f);
+    s = rs64_gfx_debug_state();
+    check(s->draw.geometry_mode == (G_ZBUFFER | G_SHADE), "geometry mode");
+    check((s->draw.othermode_h & (3 << G_MDSFT_CYCLETYPE)) == G_CYC_2CYCLE, "cycle type");
+    check(s->draw.othermode_l == (G_RM_AA_ZB_OPA_SURF | G_RM_AA_ZB_OPA_SURF2), "render mode");
+    check(s->texture_scale_s == 0x8000 && s->texture_scale_t == 0x4000, "texture scale");
+    check(s->texture_level == 2 && s->texture_tile == 1 && s->texture_on, "texture level, tile, on");
+    check(s->draw.combine_hi != 0 || s->draw.combine_lo != 0, "combine words");
+    check(s->draw.prim_z == 0x1234 && s->draw.prim_dz == 0x0056, "prim depth");
+    check(s->draw.scissor[2] == 320 * 4 && s->draw.scissor[3] == 240 * 4, "scissor");
+    check(s->cimg == 0x10200000 && s->cimg_width == 320 && s->cimg_siz == G_IM_SIZ_16b, "colour image");
+    check(f->cimg == 0x10200000 && f->width == 320, "frame colour image and width");
+    check(s->zimg == 0x10300000, "depth image");
+    check(f->errors == 0 && f->unknown == 0, "state commands are all known");
+}
+
+typedef struct TestChunk {
+    struct TestChunk *prev;
+    struct TestChunk *next;
+    Gfx list[0x20];
+} TestChunk;
+
+static void chunk_end_continues_in_next_chunk(Rs64GfxFrame *f) {
+    Gfx *top = arena_list(20);
+    TestChunk *a = (TestChunk *)(arena_list(21) - 1);
+    TestChunk *b = (TestChunk *)(arena_list(22) - 1);
+
+    a->next = b;
+    b->prev = a;
+    gDPSetEnvColor(&a->list[0], 0x0A, 0x0B, 0x0C, 0x0D);
+    gSPLine3D(&a->list[1], 0, 0, 0);
+    a->list[2].words.w0 = 0xB8000000;
+    gDPSetPrimColor(&b->list[0], 0, 0, 0x0E, 0x0F, 0x10, 0x11);
+    gSPEndDisplayList(&b->list[1]);
+    gSPDisplayList(&top[0], addr32(&a->next));
+    gDPSetFogColor(&top[1], 0x21, 0x22, 0x23, 0x24);
+    gSPEndDisplayList(&top[2]);
+
+    rs64_gfx_frame_reset(f);
+    rs64_gfx_interpret(list_addr(top), f);
+    check(f->errors == 0, "chunk: no errors");
+    check(rs64_gfx_debug_state()->draw.env_color == 0x0A0B0C0D, "chunk: first chunk runs");
+    check(rs64_gfx_debug_state()->draw.prim_color == 0x0E0F1011, "chunk: next chunk runs");
+    check(rs64_gfx_debug_state()->draw.fog_color == 0x21222324, "chunk: call returns after the last chunk");
+    check(f->unknown == 0, "chunk: headers are not commands");
+}
+
+static void link_command_branches_to_a_list(Rs64GfxFrame *f) {
+    Gfx *top = arena_list(23);
+    Gfx *next = arena_list(24);
+
+    gDPSetBlendColor(&next[0], 0x31, 0x32, 0x33, 0x34);
+    gSPEndDisplayList(&next[1]);
+    top[0].words.w0 = 0x07000000;
+    top[0].words.w1 = list_addr(next);
+    gDPSetBlendColor(&top[1], 0xEE, 0xEE, 0xEE, 0xEE);
+
+    rs64_gfx_frame_reset(f);
+    rs64_gfx_interpret(list_addr(top), f);
+    check(f->errors == 0, "link: no errors");
+    check(rs64_gfx_debug_state()->draw.blend_color == 0x31323334, "link: continues in the linked list");
+}
+
+static void list_at_memory_end_stops(Rs64GfxFrame *f) {
+    Gfx *last = (Gfx *)rs64_rdram_end() - 2;
+
+    memset(last, 0, 2 * sizeof(Gfx));
+    gDPSetFogColor(&last[1], 0x41, 0x42, 0x43, 0x44);
+
+    rs64_gfx_frame_reset(f);
+    rs64_gfx_interpret(addr32(last), f);
+    check(f->errors == 1, "memory end: one error");
+    check(rs64_gfx_debug_state()->draw.fog_color == 0x41424344, "memory end: last command runs");
+}
+
+int main(void) {
+    static Rs64GfxFrame frame;
+
+    check(sizeof(Gfx) == 8, "display list commands are 8 bytes");
+    walk_follows_call_and_branch(&frame);
+    segment_addresses_resolve(&frame);
+    bad_address_is_reported_and_skipped(&frame);
+    endless_list_stops(&frame);
+    deep_calls_stop(&frame);
+    image_window_address_resolves(&frame);
+    state_commands_apply(&frame);
+    chunk_end_continues_in_next_chunk(&frame);
+    link_command_branches_to_a_list(&frame);
+    list_at_memory_end_stops(&frame);
+    return failures != 0;
+}

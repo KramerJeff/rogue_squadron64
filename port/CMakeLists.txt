@@ -1,0 +1,301 @@
+cmake_minimum_required(VERSION 3.20)
+project(rs64_native C)
+
+set(RS64_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
+set(RS64_NATIVE_FLAGS
+    -std=gnu89
+    -g
+    -fasynchronous-unwind-tables
+    -DTARGET_NATIVE
+    -D_LANGUAGE_C
+    -DAVOID_UB
+    -ffreestanding
+    -fno-builtin
+    -fno-strict-aliasing
+    -fwrapv
+    -fcommon
+    -Wno-int-conversion
+    -Wno-incompatible-pointer-types
+    -Wno-incompatible-function-pointer-types
+    -Wno-implicit-function-declaration
+    -Wno-pointer-to-int-cast
+    -Wno-int-to-pointer-cast
+)
+
+set(RS64_HOST_FLAGS ${RS64_NATIVE_FLAGS})
+list(REMOVE_ITEM RS64_HOST_FLAGS -ffreestanding -fno-builtin)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+set(RS64_PATCHED ${CMAKE_BINARY_DIR}/patched)
+set(RS64_PATCH_TOOL ${RS64_ROOT}/tools/port/patches.py)
+
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} apply ${RS64_PATCHED}
+    RESULT_VARIABLE rs64_patch_result)
+if(NOT rs64_patch_result EQUAL 0)
+    message(FATAL_ERROR "port patches do not apply")
+endif()
+
+file(GLOB_RECURSE RS64_REPO_GAME_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/src/*.c)
+file(GLOB_RECURSE RS64_PATCH_FILES CONFIGURE_DEPENDS ${RS64_ROOT}/port/patches/*.patch)
+set(RS64_GAME_SOURCES "")
+foreach(source IN LISTS RS64_REPO_GAME_SOURCES)
+    file(RELATIVE_PATH rel ${RS64_ROOT} ${source})
+    list(APPEND RS64_GAME_SOURCES ${RS64_PATCHED}/${rel})
+endforeach()
+set_source_files_properties(${RS64_GAME_SOURCES} PROPERTIES GENERATED TRUE)
+
+add_custom_target(rs64_patched ALL
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} apply ${RS64_PATCHED}
+    BYPRODUCTS ${RS64_GAME_SOURCES}
+    COMMENT "Applying port patches"
+    VERBATIM)
+
+set(RS64_GBI_DIR ${CMAKE_BINARY_DIR}/port_include)
+file(READ ${RS64_ROOT}/ultralib/include/PR/gbi.h RS64_GBI)
+string(REPLACE "typedef long\tMtx_t[4][4];" "typedef int\tMtx_t[4][4];" RS64_GBI_NATIVE "${RS64_GBI}")
+if(RS64_GBI_NATIVE STREQUAL RS64_GBI)
+    message(FATAL_ERROR "ultralib PR/gbi.h no longer declares Mtx_t as long[4][4]")
+endif()
+set(RS64_GBI_BEFORE "${RS64_GBI_NATIVE}")
+string(REPLACE "\t\tunsigned long\tcolor;" "\t\tunsigned int\tcolor;" RS64_GBI_NATIVE "${RS64_GBI_NATIVE}")
+if(RS64_GBI_NATIVE STREQUAL RS64_GBI_BEFORE)
+    message(FATAL_ERROR "ultralib PR/gbi.h no longer declares Gsetcolor.color as unsigned long")
+endif()
+set(RS64_GBI_BEFORE "${RS64_GBI_NATIVE}")
+string(REGEX REPLACE "    unsigned long (w[0-3]);" "    unsigned int \\1;" RS64_GBI_NATIVE "${RS64_GBI_NATIVE}")
+if(RS64_GBI_NATIVE STREQUAL RS64_GBI_BEFORE)
+    message(FATAL_ERROR "ultralib PR/gbi.h no longer declares TexRect words as unsigned long")
+endif()
+file(CONFIGURE OUTPUT ${RS64_GBI_DIR}/PR/gbi.h CONTENT "${RS64_GBI_NATIVE}" @ONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${RS64_ROOT}/ultralib/include/PR/gbi.h)
+
+set(RS64_NATIVE_INCLUDES
+    ${RS64_ROOT}/port/include
+    ${RS64_GBI_DIR}
+    ${RS64_PATCHED}/include
+    ${RS64_ROOT}/ultralib/include
+)
+
+find_package(Threads REQUIRED)
+file(GLOB RS64_OS_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/os/*.c)
+add_library(rs64_os OBJECT ${RS64_OS_SOURCES})
+target_compile_options(rs64_os PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
+target_include_directories(rs64_os PRIVATE ${RS64_NATIVE_INCLUDES})
+target_link_libraries(rs64_os PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+
+file(GLOB RS64_GFX_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/gfx/*.c)
+add_library(rs64_gfx OBJECT ${RS64_GFX_SOURCES})
+target_compile_options(rs64_gfx PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
+target_include_directories(rs64_gfx PRIVATE ${RS64_NATIVE_INCLUDES})
+target_compile_definitions(rs64_gfx PRIVATE F3DEX_GBI)
+
+file(GLOB RS64_AUDIO_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/audio/*.c)
+add_library(rs64_audio OBJECT ${RS64_AUDIO_SOURCES})
+target_compile_options(rs64_audio PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter -ffp-contract=off)
+target_include_directories(rs64_audio PRIVATE ${RS64_NATIVE_INCLUDES})
+if(NOT ANDROID)
+    find_package(SDL2 CONFIG)
+endif()
+if(SDL2_FOUND)
+    target_compile_definitions(rs64_audio PRIVATE RS64_HAVE_SDL2)
+    target_include_directories(rs64_audio PRIVATE ${SDL2_INCLUDE_DIRS})
+endif()
+
+if(ANDROID)
+    set(RS64_GLES_LIBS EGL GLESv3)
+else()
+    set(RS64_GLES_LIBS EGL GLESv2)
+endif()
+file(GLOB RS64_GLES_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/gles/*.c)
+add_library(rs64_gles OBJECT ${RS64_GLES_SOURCES})
+target_compile_options(rs64_gles PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
+target_include_directories(rs64_gles PRIVATE ${RS64_NATIVE_INCLUDES})
+target_compile_definitions(rs64_gles PRIVATE F3DEX_GBI)
+target_link_libraries(rs64_gles PUBLIC ${RS64_GLES_LIBS})
+
+if(NOT ANDROID)
+    find_package(SDL2 CONFIG)
+endif()
+
+enable_testing()
+add_subdirectory(tests)
+
+add_library(rs64_game OBJECT ${RS64_GAME_SOURCES})
+add_dependencies(rs64_game rs64_patched)
+target_compile_options(rs64_game PRIVATE ${RS64_NATIVE_FLAGS})
+target_include_directories(rs64_game PRIVATE ${RS64_NATIVE_INCLUDES})
+
+if(NOT ANDROID)
+    add_executable(test_game_tlut ${RS64_ROOT}/port/tests/test_game_tlut.c ${RS64_PATCHED}/src/main/texture_loader.c
+        ${RS64_ROOT}/port/src/byteswap.c)
+    add_dependencies(test_game_tlut rs64_patched)
+    set_source_files_properties(${RS64_PATCHED}/src/main/texture_loader.c PROPERTIES GENERATED TRUE)
+    target_compile_options(test_game_tlut PRIVATE ${RS64_NATIVE_FLAGS})
+    target_include_directories(test_game_tlut PRIVATE ${RS64_NATIVE_INCLUDES})
+    target_link_options(test_game_tlut PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
+    add_test(NAME test_game_tlut COMMAND test_game_tlut)
+    add_executable(test_game_jfif ${RS64_ROOT}/port/tests/test_game_jfif.c ${RS64_ROOT}/port/src/byteswap.c)
+    add_dependencies(test_game_jfif rs64_patched)
+    target_compile_options(test_game_jfif PRIVATE ${RS64_NATIVE_FLAGS})
+    target_include_directories(test_game_jfif PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_PATCHED}/src)
+    target_link_options(test_game_jfif PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
+    add_test(NAME test_game_jfif COMMAND test_game_jfif)
+    add_executable(test_game_musyx_views ${RS64_ROOT}/port/tests/test_game_musyx_views.c)
+    add_dependencies(test_game_musyx_views rs64_patched)
+    target_compile_options(test_game_musyx_views PRIVATE ${RS64_NATIVE_FLAGS})
+    target_include_directories(test_game_musyx_views PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_PATCHED}/src)
+    target_link_options(test_game_musyx_views PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
+    add_test(NAME test_game_musyx_views COMMAND test_game_musyx_views)
+    function(rs64_add_game_test name)
+        add_executable(${name} ${RS64_ROOT}/port/tests/${name}.c ${ARGN})
+        add_dependencies(${name} rs64_patched)
+        target_compile_options(${name} PRIVATE ${RS64_NATIVE_FLAGS})
+        target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_PATCHED}/src)
+        target_link_options(${name} PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
+        target_link_libraries(${name} PRIVATE m)
+        add_test(NAME ${name} COMMAND ${name})
+    endfunction()
+    rs64_add_game_test(test_game_screen_wipe)
+    rs64_add_game_test(test_game_save_slots)
+    rs64_add_game_test(test_game_format_text)
+    rs64_add_game_test(test_game_letter_wheel)
+    rs64_add_game_test(test_game_bridge)
+    rs64_add_game_test(test_game_hangar)
+    rs64_add_game_test(test_game_view_layouts)
+    rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
+    rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
+    rs64_add_game_test(test_game_save_readback ${RS64_ROOT}/port/src/byteswap.c ${RS64_PATCHED}/src/zlib/adler32.c)
+    set_tests_properties(test_game_save_readback PROPERTIES FIXTURES_REQUIRED menus_save
+        ENVIRONMENT RS64_SAVE=${CMAKE_CURRENT_BINARY_DIR}/menus_bridge_save/eeprom.bin)
+endif()
+
+file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
+    CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
+
+add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/rom_symbols.c
+    ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c
+    ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
+    ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
+    ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c
+    ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/png.c)
+target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/input.c)
+if(NOT ANDROID)
+    target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c)
+endif()
+target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
+target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
+target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c)
+set_source_files_properties(${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+if(SDL2_FOUND)
+    target_compile_definitions(rs64_port PRIVATE RS64_HAVE_SDL2)
+    target_include_directories(rs64_port PRIVATE ${SDL2_INCLUDE_DIRS})
+endif()
+
+file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_port_objects.txt
+    CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_port>;$<TARGET_OBJECTS:rs64_os>;$<TARGET_OBJECTS:rs64_gfx>;$<TARGET_OBJECTS:rs64_gles>;$<TARGET_OBJECTS:rs64_audio>,\n>\n")
+
+set(RS64_CC_COMMAND ${CMAKE_C_COMPILER})
+if(CMAKE_C_COMPILER_TARGET)
+    string(APPEND RS64_CC_COMMAND " --target=${CMAKE_C_COMPILER_TARGET}")
+endif()
+if(CMAKE_SYSROOT)
+    string(APPEND RS64_CC_COMMAND " --sysroot=${CMAKE_SYSROOT}")
+endif()
+
+set(RS64_STUBS ${CMAKE_CURRENT_BINARY_DIR}/generated/stubs.c)
+add_custom_command(OUTPUT ${RS64_STUBS}
+    COMMAND ${CMAKE_COMMAND} -E env "RS64_CC=${RS64_CC_COMMAND}" "RS64_NM=${CMAKE_NM}" "RS64_READELF=${CMAKE_READELF}"
+        ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/gen_stubs.py ${CMAKE_CURRENT_BINARY_DIR} ${RS64_STUBS}
+    DEPENDS $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_os> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_audio>
+        ${RS64_ROOT}/tools/port/gen_stubs.py ${RS64_ROOT}/port/src/data_symbols.tsv
+    COMMENT "Generating stubs for missing functions"
+    VERBATIM)
+
+add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS})
+target_include_directories(rs64 PRIVATE ${RS64_ROOT}/port/src)
+target_link_libraries(rs64 PRIVATE rs64_os ${RS64_GLES_LIBS} m)
+if(SDL2_FOUND)
+    target_link_libraries(rs64 PRIVATE SDL2::SDL2)
+endif()
+target_link_options(rs64 PRIVATE -Wl,--version-script=${RS64_ROOT}/port/rs64.map)
+set_property(TARGET rs64 APPEND PROPERTY LINK_DEPENDS ${RS64_ROOT}/port/rs64.map)
+add_test(NAME rs64_exports_nothing
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DNM=${CMAKE_NM}
+    -P ${RS64_ROOT}/port/tests/check_exports.cmake)
+
+add_test(NAME native_object_count
+    COMMAND ${CMAKE_COMMAND} -DRS64_ROOT=${RS64_PATCHED} -DOBJECT_LIST=${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
+    -P ${RS64_ROOT}/port/tests/check_object_count.cmake)
+
+add_test(NAME undefined_symbols_current
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/undefined_symbols.py --check ${CMAKE_CURRENT_BINARY_DIR})
+add_test(NAME undefined_symbols_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_undefined_symbols.py)
+add_test(NAME gen_data_symbols_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_data_symbols.py)
+add_test(NAME compare_png_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_compare_png.py)
+add_test(NAME gen_stubs_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_stubs.py)
+add_test(NAME test_recomp_funcs
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_recomp_funcs.py)
+add_test(NAME compare_wav_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_compare_wav.py)
+add_test(NAME test_rsp_replay
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_rsp_replay.py)
+set_tests_properties(test_rsp_replay PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+set_tests_properties(test_rsp_replay PROPERTIES RESOURCE_LOCK rsp_replay)
+add_test(NAME rs64_help COMMAND rs64 --help)
+add_test(NAME rs64_rejects_bad_rom
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/run_bad_rom.py $<TARGET_FILE:rs64>)
+add_test(NAME port_patches_apply
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} check)
+add_test(NAME port_patches_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_patches.py)
+add_test(NAME boot_screenshot
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_PNG=${RS64_ROOT}/tools/port/compare_png.py
+    -P ${RS64_ROOT}/port/tests/boot_screenshot.cmake)
+add_test(NAME boot_screenshot_delay
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_PNG=${RS64_ROOT}/tools/port/compare_png.py
+    -DEXIT_AT=title_screen+2 -DPNG_NAME=title_delay.png -P ${RS64_ROOT}/port/tests/boot_screenshot.cmake)
+add_test(NAME golden_title
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py
+    -P ${RS64_ROOT}/port/tests/golden_title.cmake)
+add_test(NAME golden_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_golden.py)
+add_test(NAME boot_headless
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_headless.cmake)
+set_tests_properties(boot_headless PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 90)
+add_test(NAME boot_title
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_title.cmake)
+set_tests_properties(boot_title PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 180)
+add_test(NAME title_rate
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/title_rate.cmake)
+set_tests_properties(title_rate PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 200)
+add_test(NAME boot_audio
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_WAV=${RS64_ROOT}/tools/port/compare_wav.py
+    -P ${RS64_ROOT}/port/tests/boot_audio.cmake)
+set_tests_properties(boot_audio PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 240)
+function(rs64_add_menus_test name script milestone)
+    add_test(NAME ${name}
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=${name} -DSCRIPT=${RS64_ROOT}/port/tests/scripts/${script}
+        -DMILESTONE=${milestone} -P ${RS64_ROOT}/port/tests/menus.cmake)
+    set_tests_properties(${name} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 360)
+endfunction()
+if(NOT ANDROID)
+    rs64_add_menus_test(menus_account to_account.txt account_select)
+    rs64_add_menus_test(menus_bridge to_bridge.txt bridge)
+    set_tests_properties(menus_bridge PROPERTIES FIXTURES_SETUP menus_save)
+    rs64_add_menus_test(menus_launch to_launch.txt hangar_launch)
+endif()

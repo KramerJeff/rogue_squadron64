@@ -1,0 +1,50 @@
+--- a/src/main/voice_pool.c
++++ b/src/main/voice_pool.c
+@@ -4,6 +4,7 @@
+ // (struct SpeechSlot: state, handle, samples played). serviceVoicePoolFrame runs from the SI callback.
+ // Entry points (speech_playback.c): initSpeechStreams, loadSpeechFile, allocAndConfigureNewVoice,
+ // isVoiceHandleActive, setVoiceMixByKey, getVoicePlaybackProgressByKey, stopVoiceByHandle, shutdownSpeechStreams.
++#include "rs64_native.h"
+ #include "common.h"
+ #include "PR/os.h"
+ 
+@@ -116,7 +117,7 @@
+             osCreateMesgQueue(&v->mesgQueue, v->mesgBuf, 2);
+             if (rate == 0) {
+                 rate = 0x3E80;
+-                if (!*(u8 *)&((u32 *)speechSampleOffsets)[sample]) {
++                if (!(((u32 *)speechSampleOffsets)[sample] >> 24)) {
+                     rate = 0x1F40;
+                 }
+             }
+@@ -339,11 +340,13 @@
+             header = rs_malloc(4, 8);
+             if (header != NULL) {
+                 setupAssetDma(id, NULL, (void *)file, 0, 4, header);
++                rs64_swap32(header, 1);
+                 numSpeechSamples = *header;
+                 rs_free(header);
+                 speechSampleOffsets = rs_malloc(numSpeechSamples * 4, 0);
+                 if (speechSampleOffsets != NULL) {
+                     setupAssetDma(id, NULL, (void *)file, 4, numSpeechSamples * 4, speechSampleOffsets);
++                    rs64_swap32(speechSampleOffsets, numSpeechSamples);
+                     speechSampleOffsetsAllocated = 1;
+                     goto ok;
+                 }
+@@ -433,6 +436,7 @@
+ 
+ void dmaVoiceSampleAndSignal(u8 *src, u8 *dst, s32 size, OSMesgQueue *queue) {
+     synchronousDmaTransfer(src, dst, size);
++    rs64_swap32(dst, (unsigned long)size >> 2);
+     osSendMesg(queue, NULL, 1);
+ }
+ 
+@@ -527,7 +531,7 @@
+         if (osRecvMesg(&v->dmaQueue, NULL, OS_MESG_NOBLOCK) >= 0) {
+             if (v->fetchByteOffset == 0) {
+                 v->bitPos = 0x60;
+-                v->framesLeft = *(u16 *)&v->bitRing[4];
++                v->framesLeft = (u16)(*(u32 *)&v->bitRing[4] >> 16);
+                 v->unk11A2 = *(u32 *)&v->bitRing[4];
+                 v->dmaWordsLeft = *(u32 *)&v->bitRing[8] & 0xFFFFFF;
+             }

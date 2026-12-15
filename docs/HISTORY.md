@@ -59,6 +59,9 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Declaration wave: medium class](#declaration-wave-medium-class-2026-12-06) (2026-12-06)
 - [Declaration wave: low class](#declaration-wave-low-class-2026-12-06) (2026-12-06)
 - [File renames](#file-renames-2026-12-06) (2026-12-06)
+- [Thor port milestone 1: native compile](#thor-port-milestone-1-native-compile-2026-12-13) (2026-12-13)
+- [Thor port: patches instead of shared edits](#thor-port-patches-instead-of-shared-edits-2026-12-13) (2026-12-13)
+- [Thor port milestone 2a: headless boot](#thor-port-milestone-2a-headless-boot-2026-12-13) (2026-12-13)
 
 ## Port pass from the build-check fork (2026-11-28)
 
@@ -1698,3 +1701,124 @@ reviews and added the last three image formats to `tools/convert_images.py`:
 - **Converter review items:** zero file offsets map to `None` (`NULL`), HMT `texture_offset == 0` returns `[]`, a
   broken extra layer no longer drops its main image, texture names stop at 16 bytes, stale outputs in `assets/png/`
   are pruned, and `image_files.md` / `hmp.md` document the two `parseImageFile` original-game quirks (`test_convert_images.py`: 42 tests).
+
+## Thor port milestone 1: native compile (2026-12-13)
+
+Branch `claude/ayn-thor-native-port-d5f197`. Design: `docs/superpowers/specs/2026-12-13-ayn-thor-native-port-design.md`;
+plan: `docs/superpowers/plans/2026-12-13-thor-port-m0-m1-native-compile.md`. Every game C file now compiles with
+clang 18 (`port/CMakeLists.txt`, object library `rs64_game`, 157 of 157), with the ROM hash and `check_all.sh`
+unchanged. The shared changes: `INCLUDE_ASM` / `INCLUDE_RODATA` expand to nothing under `TARGET_NATIVE`; the 49
+local copies of `fabsfAsm` / `sqrtfAsm` / `sqrtfAsmMovable` became one header, `include/fp_asm_helpers.h`; the
+15 rodata padding blocks and `video_scheduler.c`'s two microcode address initialisers sit in `#ifndef` /
+`#ifdef TARGET_NATIVE`. Port-only shims: `port/include/PR/ultratypes.h` (fixed-width types, static asserts) and
+`compiler/gcc/string.h` / `memory.h` (libultra's defined `size_t` as 32 bits).
+
+`tools/port/undefined_symbols.py` writes `docs/port/undefined_symbols.md`, the work list for milestone 2: 222
+symbols, of which 62 libultra, 49 hand-written assembly, 69 rodata still in assembly, 29 linker, 9 libc and 4
+other. CTest `undefined_symbols_current` fails when the list is stale.
+
+Milestone 0, the display probe, has not run: this machine has no Android SDK. Its verdict is still open.
+
+**Lessons.**
+
+- A fresh worktree's submodules check out with CRLF unless `core.autocrlf=false` is set in each submodule; IDO then
+  fails on `kdebugserver.c` with "Unknown control character \015".
+- ninja does not rebuild when a new `port/include` header starts shadowing one further down the include path; build
+  with `--clean-first` after adding one.
+- clang flags two places in `npc_actor_helpers.c` (lines 504 and 1229) that compare a `u32` with a pointer, a
+  real hazard on a 64-bit host for milestone 2.
+
+## Thor port: patches instead of shared edits (2026-12-13)
+
+Owner decision: port work never edits the decomp's `src/` or `include/`, so the native port cannot disturb the
+matching code. The native build copies both trees into `build/native/patched/` and applies `port/patches/`, one
+patch per changed file, with `tools/port/patches.py` (`apply`, `check`, `save`, `import`). The milestone 1 shared
+changes moved into 53 patches; `include/fp_asm_helpers.h` became the native-only `port/include/fp_asm_helpers.h`.
+`src/` and `include/` match `master` again; the ROM hash and `check_all.sh` are unchanged. CTest
+`port_patches_apply` fails when a decomp change stops a patch from applying.
+
+## Thor port milestone 2a: headless boot (2026-12-13)
+
+`build/native/rs64` boots the game on the desktop from the user's ROM through the main loop, its first 32 frames
+and the save-data load; `boot_headless` passed ten runs in a row. Port code in `port/src/os/` replaces libultra:
+one host thread per game thread under a cooperative priority scheduler with a 5 s watchdog, message queues and
+events, a 60 Hz VI thread, PI DMA from the ROM in memory, graphics and audio tasks that complete at once, one
+controller and a 512-byte EEPROM file. The ROM must be the USA 1.0 `.z64` (sha1 checked); ROM-backed rodata is
+copied from it at start through `port/src/data_symbols.tsv`, and nothing from the ROM is committed. `rs64` links
+generated stubs that exit with `unimplemented: <name>` for anything still missing.
+
+There are 63 patches. The boot needed 18 game-code fixes and 8 port additions, listed in `docs/port/boot_fixes.md`.
+86 symbols remain undefined: 4 libultra (libc maths and `strchr`, which glibc provides), 47 hand-written assembly,
+4 rodata in assembly, 20 linker, 9 libc, 2 other.
+
+Lessons:
+- Put the 8 MiB RDRAM arena at a fixed address below 2 GiB (`0x10000000`). The game keeps RDRAM addresses in `s32`
+  and `u32` through dozens of calls; with the arena low they survive unpatched, and the low-memory guard still makes
+  any other pointer cut to 32 bits fault. Most remaining boot crashes were addresses of globals passed as `s32`.
+- Structs that view another struct at fixed 32-bit offsets (`asset_load` over `AssetRequest`, `svc_request` over
+  `ServiceMessage`) break silently on 64-bit; check every overlay view of a struct that holds a pointer.
+- Byte reads at N64 offsets (`((u8 *)p)[0x13]`) give wrong values without crashing. The boot test cannot see them;
+  grep for byte casts on each new path.
+- WSL has no debugger: `rs64` prints its own backtrace, and the native flags carry `-g -fasynchronous-unwind-tables`
+  so it reaches game frames.
+- A test run must rebuild first; `native_object_count` caught boots run against a stale binary.
+- The final review found a thread-slot bug the boot never hit: destroying a worker and creating it again on the
+  same `OSThread` (the save service does this on every save) left the old host thread parked on the slot. Test
+  thread lifecycles with churn and address reuse, not only the boot path.
+- Patches apply with `--fuzz=0`; with fuzz, a hunk whose context changed could land in the wrong place.
+
+On the device (same day): the NDK r30 arm64 build of `rs64` booted headless through `save_loaded` three times out of
+three on an AYN Thor (Android 13, kernel 5.15, over wireless `adb`), and all nine port tests passed there. The fixed
+arena address is accepted. Android reserves regions of 1-4 GiB at start, so the guard warns that pointers in them,
+cut to 32 bits, would land in the arena: truncation bugs are less likely to fault on the device than on the desktop.
+
+## Thor port milestone 2c: the renderer up to the title screen (2026-12-14)
+
+`port/src/gfx/` runs the game's Factor 5 graphics microcode in C (command formats in `docs/port/f5_microcode.md`) and
+`port/src/gles/` draws each frame with OpenGL ES 3, in an SDL window or off screen through EGL. `rs64 --exit-at
+title_screen --screenshot` writes the title once it has faded in; it matches a real N64 capture by eye on the
+desktop, and `golden_title` compares it with a local reference in the ignored `build/golden/`. On the Thor the same
+build renders the title; 1.2% of its pixels differ from the desktop's (texel ties in the stretched photo), so the
+device comparison allows 2%. There are 95 patches; 53 symbols remain undefined (4 libultra, 21 hand-written assembly,
+0 rodata in assembly, 19 linker, 7 libc, 2 other). Calls no screen has confirmed are in `docs/port/open_guesses.md`;
+the TM mark on the title (guess 25) is deferred by owner decision.
+
+Lessons:
+- Get a real N64 capture of each screen before judging it. The title looked plausible with its photo's colours
+  scrambled; only the capture showed it.
+- Game code that writes 16- or 32-bit texture or palette data on the CPU writes host byte order, while the renderer
+  reads N64 order. Check every such store on a new screen (the photo decoder, the image parser and the palette
+  packer each needed a patch), and check a reader's input order as well as its output.
+- Draws must not write screen alpha: the screenshot came out 92% transparent.
+- `rs64` must export no symbols. With `ENABLE_EXPORTS` the executable exported its 4,358 names; the Adreno shader
+  compiler on the Thor then failed to link a shader and crashed. CTest `rs64_exports_nothing` guards it.
+- Tests that pass on the desktop can still fail on the device: Android has no `/tmp`, and the Thor oversleeps.
+  Run every test program on the Thor, not only `rs64`.
+
+## Thor port milestone 2b: audio (2026-12-14)
+
+The MusyX voice code and synth frame (`main/8F970`, `main/94A80`) run as C in `port/src/audio/`, each piece checked
+against N64Recomp output of the original MIPS on random inputs. The GSM speech decoder (`main/9E3D0`) is C too; its
+test also runs the original instructions in a small MIPS interpreter, since N64Recomp mistranslates that file. The
+sound files are converted to native byte order on load. Factor 5's audio microcode is described in
+`docs/port/f5_audio_microcode.md` and mixed in C (`mixer.c`) on each audio task; `audio_replay` compares it byte for
+byte with a local RSPRecomp replay of the original microcode (`tools/port/rsp_replay.py`) on recorded tasks
+(`RS64_AUDIO_CAPTURE`). The intro and title play from boot; the owner compared a recording with a real N64 by ear.
+There are 99 patches; 37 symbols remain undefined (4 libultra, 5 hand-written assembly, 0 rodata in assembly,
+19 linker, 7 libc, 2 other). The audio guesses still open (29-32, 36, 37, 39) need a real N64 to settle.
+
+Lessons:
+- Byte views of big-endian words are the audio version of the texture byte-order trap. The game reads a voice's
+  slot as byte 0x67 of the word at 0x64; natively that byte is 0, so every voice was set up as slot 0 and the music
+  played as scattered half-second bursts. A test that compiled the patched file and read every partial view of
+  the voice struct found five such fields. Check every struct that overlays another for byte and halfword views.
+- A mixer that is byte-exact with the original microcode proves nothing about its input. Listening found what 92
+  replay comparisons could not; log the inputs (bad addresses, idle voices) and ask for a listen early.
+- The RSP cuts DMA addresses to 24 bits, and the native heap sits at 0x10000000, so a replay of the original
+  microcode must map captures into one 16 MiB window.
+- The microcode ignores a block's record count; it mixes until the record that names an output buffer.
+- Writing capture files inside the audio task hook made each task 25 ms on WSL's `/mnt/c`, enough to hang the boot.
+  An audio task slower than about 16 ms deadlocks the game's retrace wait (`boot_fixes.md`, known gaps).
+- Two boots to the title give different audio (load timing shifts the intro), so the boot test checks only that
+  sound plays; exactness belongs to the replay comparison.
+- Delegated agents rewrote a shared scratch script; give each agent its own scripts and check shared ones after.

@@ -1,0 +1,20 @@
+--- a/src/mission_overlay/npc_probe_droid.c
++++ b/src/mission_overlay/npc_probe_droid.c
+@@ -79,7 +79,7 @@
+     ProbeVec3 unused;
+ } ProbeFrame;
+ 
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ s32 fireProbeDroidShot(void *self);
+ 
+@@ -314,7 +314,7 @@
+     switch (action) {
+     case 1:
+         rec = data;
+-        probe = rs_malloc(0x11C, 0);
++        probe = rs_malloc(sizeof(*probe), 0);
+         self->ctx = probe;
+         probe->rec = data;
+         probe->mesh = instantiateHobObjectByName("probe_droid");

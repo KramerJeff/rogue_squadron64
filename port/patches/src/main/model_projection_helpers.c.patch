@@ -1,0 +1,22 @@
+--- a/src/main/model_projection_helpers.c
++++ b/src/main/model_projection_helpers.c
+@@ -7,7 +7,7 @@
+ #include "main/model_projection_helpers.h"
+ #include "main/192E0.h"
+ 
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ typedef struct SplineVec3 {
+     f32 x;
+@@ -87,7 +87,9 @@
+ }
+ 
+ typedef struct BoundsView {
+-    u8 pad0[0x24];
++    void *pad0[4];
++    s32 pad10[4];
++    f32 fov;
+     f32 nearZ;
+ } BoundsView;
+ 

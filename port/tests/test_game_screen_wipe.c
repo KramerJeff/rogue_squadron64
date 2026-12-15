@@ -1,0 +1,180 @@
+#include "menu_overlay/menu_screens.c"
+
+#include <stdio.h>
+#include <string.h>
+
+#define ARENA_SIZE 0x10000
+#define GUARD 64
+
+static int failures;
+static u8 arena[ARENA_SIZE];
+static u32 arena_used;
+static u8 *allocs[8];
+static u32 alloc_sizes[8];
+static int alloc_count;
+
+void *rs_malloc(u32 size, u16 flags) {
+    u8 *p;
+    arena_used = (arena_used + 15) & ~15u;
+    p = arena + arena_used;
+    memset(p, 0xA5, size + GUARD);
+    arena_used += size + GUARD;
+    if (alloc_count < 8) {
+        allocs[alloc_count] = p;
+        alloc_sizes[alloc_count] = size;
+        alloc_count++;
+    }
+    return p;
+}
+
+void rs_memset(void *p, u8 v, u32 n) {
+    memset(p, v, n);
+}
+
+void setMat34Identity(Mat4x3 m) {
+    memset(m, 0, sizeof(Mat4x3));
+    m[0][0] = 1.0f;
+    m[1][1] = 1.0f;
+    m[2][2] = 1.0f;
+}
+
+u16 rand(void) {
+    return 0;
+}
+
+static void check(int ok, const char *what) {
+    if (!ok) {
+        fprintf(stderr, "FAIL %s\n", what);
+        failures++;
+    }
+}
+
+static int guard_intact(const u8 *p, u32 size) {
+    u32 i;
+    for (i = 0; i < GUARD; i++) {
+        if (p[size + i] != 0xA5) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int inside(const void *p, const void *base, u32 size) {
+    return (const u8 *)p >= (const u8 *)base && (const u8 *)p < (const u8 *)base + size;
+}
+
+#define COLS 4
+#define ROWS 2
+
+struct WipeImage {
+    struct TextureContext ctx;
+    struct ui_element elem;
+    u16 elemIds[COLS * ROWS];
+    u16 ctxIds[COLS * ROWS];
+};
+
+static void make_image(struct WipeImage *img, u16 base) {
+    int i;
+    memset(img, 0, sizeof(*img));
+    img->ctx.uiElement = &img->elem;
+    img->ctx.tileTextureIds = img->ctxIds;
+    img->elem.texture_count = COLS;
+    img->elem.tileRows = ROWS;
+    img->elem.texture_id_pointer = img->elemIds;
+    for (i = 0; i < COLS * ROWS; i++) {
+        img->elemIds[i] = base + i;
+        img->ctxIds[i] = base + 0x100 + i;
+    }
+}
+
+static void wipe_views_agree(void) {
+    check(offsetof(struct ScreenWipe, oldImage) == offsetof(struct ScreenWipeState, oldImage), "wipe_views_agree: oldImage");
+    check(offsetof(struct ScreenWipe, newImage) == offsetof(struct ScreenWipeState, newImage), "wipe_views_agree: newImage");
+    check(offsetof(struct ScreenWipe, direction) == offsetof(struct ScreenWipeState, direction), "wipe_views_agree: direction");
+    check(offsetof(struct ScreenWipe, lastColumn) == offsetof(struct ScreenWipeState, lastColumn), "wipe_views_agree: lastColumn");
+    check(offsetof(struct ScreenWipeGrid, tileCols) == offsetof(struct ui_element, texture_count), "wipe_views_agree: grid tileCols");
+    check(offsetof(struct ScreenWipeGrid, tileRows) == offsetof(struct ui_element, tileRows), "wipe_views_agree: grid tileRows");
+    check(offsetof(struct ScreenWipeGrid, tileTextureIds) == offsetof(struct ui_element, texture_id_pointer), "wipe_views_agree: grid ids");
+    check(offsetof(struct ScreenWipeImage, uiElement) == offsetof(struct TextureContext, uiElement), "wipe_views_agree: image uiElement");
+    check(offsetof(struct ScreenWipeImage, tileTextureIds) == offsetof(struct TextureContext, tileTextureIds), "wipe_views_agree: image ids");
+}
+
+static void wipe_swaps_the_first_column(void) {
+    static struct WipeImage oldImg;
+    static struct WipeImage newImg;
+    struct ScreenWipeHandle *h;
+    u8 *handle_mem;
+    u32 handle_size;
+    u8 *mesh_mem;
+    u32 mesh_size;
+    int r;
+
+    make_image(&oldImg, 0x10);
+    make_image(&newImg, 0x40);
+    alloc_count = 0;
+    h = allocScreenWipe();
+    check(alloc_count == 2, "wipe_swaps_the_first_column: two allocations");
+    handle_mem = allocs[0];
+    handle_size = alloc_sizes[0];
+    mesh_mem = allocs[1];
+    mesh_size = alloc_sizes[1];
+    check(handle_mem == (u8 *)h, "wipe_swaps_the_first_column: handle is the first allocation");
+    startScreenWipe((struct ScreenWipeState *)h, 0, (intptr_t)&oldImg.ctx, (intptr_t)&newImg.ctx);
+    for (r = 0; r < ROWS; r++) {
+        check(oldImg.elemIds[r * COLS] == 0x10 + r * COLS, "wipe_swaps_the_first_column: start swaps nothing");
+    }
+    stepScreenWipe((struct ScreenWipe *)h, 0.2f);
+    for (r = 0; r < ROWS; r++) {
+        check(oldImg.elemIds[r * COLS] == 0x40 + r * COLS, "wipe_swaps_the_first_column: element ids of column 0");
+        check(newImg.elemIds[r * COLS] == 0x10 + r * COLS, "wipe_swaps_the_first_column: new element ids of column 0");
+        check(oldImg.ctxIds[r * COLS] == 0x140 + r * COLS, "wipe_swaps_the_first_column: context ids of column 0");
+        check(oldImg.elemIds[r * COLS + 1] == 0x11 + r * COLS, "wipe_swaps_the_first_column: column 1 untouched");
+    }
+    check(h->mesh != NULL && h->mesh->quads[1].material == (u32)0x40 << 16, "wipe_swaps_the_first_column: quad 1 shows the new image's column 0");
+    check(h->mesh->group.face_count == ROWS * 3, "wipe_swaps_the_first_column: three quads per row");
+    check(h->mesh->mesh.vertex_counts[0] == ROWS * 3 * 4, "wipe_swaps_the_first_column: four vertices per quad");
+    check(guard_intact(handle_mem, handle_size), "wipe_swaps_the_first_column: handle guard");
+    check(guard_intact(mesh_mem, mesh_size), "wipe_swaps_the_first_column: mesh guard");
+}
+
+static void wipe_mesh_points_inside_itself(void) {
+    struct ScreenWipeHandle *h;
+    struct ScreenWipeMeshBlob *b;
+    u32 size;
+
+    alloc_count = 0;
+    h = allocScreenWipe();
+    b = h->mesh;
+    size = alloc_sizes[1];
+    check((u8 *)b == allocs[1], "wipe_mesh_points_inside_itself: mesh is the second allocation");
+    check(size == sizeof(*b), "wipe_mesh_points_inside_itself: allocation size");
+    check(b->node.meshdef1_pointer == &b->mesh, "wipe_mesh_points_inside_itself: node mesh");
+    check(b->node.next_meshdef0_pointer == NULL && b->node.prev_meshdef0_pointer == NULL, "wipe_mesh_points_inside_itself: node links");
+    check(b->node.mtx[0][0] == 1.0f && b->node.mtx[1][1] == 1.0f && b->node.mtx[2][2] == 1.0f, "wipe_mesh_points_inside_itself: identity");
+    check(b->mesh.flags == 0x08260001, "wipe_mesh_points_inside_itself: mesh flags");
+    check(b->mesh.vertex_counts[0] == 0xC0, "wipe_mesh_points_inside_itself: vertex count");
+    check(b->mesh.facegroup_pointer == &b->group, "wipe_mesh_points_inside_itself: face group");
+    check((void *)b->mesh.vertex_pointers[0] == (void *)b->verts, "wipe_mesh_points_inside_itself: vertices");
+    check(b->group.face_offset == (struct face *)b->quads, "wipe_mesh_points_inside_itself: faces");
+    check(b->group.face_count == 0x30, "wipe_mesh_points_inside_itself: face count");
+    check(inside(b->mesh.facegroup_pointer, b, size) && inside(b->mesh.vertex_pointers[0], b, size)
+          && inside(b->group.face_offset, b, size) && inside(b->node.meshdef1_pointer, b, size),
+          "wipe_mesh_points_inside_itself: every pointer inside");
+    check((u8 *)&b->verts[0xC0] == (u8 *)b + size, "wipe_mesh_points_inside_itself: vertices end the block");
+    check(b->quads[5].vert0 == 20 && b->quads[5].vert1 == 21 && b->quads[5].vert2 == 23 && b->quads[5].vert3 == 22,
+          "wipe_mesh_points_inside_itself: quad vertices");
+    check(b->quads[5].flags == 0x9E && b->quads[5].layout == 0x0D0C9005 && b->quads[5].texT2 == 0x1000,
+          "wipe_mesh_points_inside_itself: quad fields");
+    check(sizeof(struct ScreenWipeQuad) == 0x34, "wipe_mesh_points_inside_itself: quad size as in the HOB faces");
+}
+
+int main(void) {
+    wipe_views_agree();
+    wipe_mesh_points_inside_itself();
+    wipe_swaps_the_first_column();
+    if (failures != 0) {
+        return 1;
+    }
+    printf("test_game_screen_wipe: ok\n");
+    return 0;
+}

@@ -1,0 +1,20 @@
+--- a/src/mission_overlay/cockpit_model.c
++++ b/src/mission_overlay/cockpit_model.c
+@@ -243,7 +243,7 @@
+ extern f32 gStickNormalized[4][2];
+ 
+ 
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ s32 cockpitModelNpcHandler(struct NpcContext *self, u16 action, void *data) {
+     struct CockpitNpc *npc = (struct CockpitNpc *)self->ctx;
+@@ -261,7 +261,7 @@
+ 
+     switch (action) {
+     case 1:
+-        npc = rs_malloc(0x1E8, 0);
++        npc = rs_malloc(sizeof(*npc), 0);
+         self->ctx = (void *)npc;
+         npc->player = (s32)*(f32 *)data;
+         npc->obj = (struct CockpitModel *)instantiateHobObjectByName(playerCraftCockpitHobNames[getPlayerVehicleId(npc->player)]);

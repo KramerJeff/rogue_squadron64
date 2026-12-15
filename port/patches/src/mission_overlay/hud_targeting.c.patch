@@ -1,0 +1,11 @@
+--- a/src/mission_overlay/hud_targeting.c
++++ b/src/mission_overlay/hud_targeting.c
+@@ -788,7 +788,7 @@ u8 isTowCableDetached(void);
+ f32 cosf(f32);
+ f32 sinf(f32);
+ 
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ static inline void setCrosshairRingColor(struct rgba *c, u8 on, u8 bomb, u8 seeker, u8 fade, f32 alpha) {
+     if (on) {

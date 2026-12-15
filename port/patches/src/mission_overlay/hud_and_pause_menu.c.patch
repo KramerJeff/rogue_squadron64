@@ -1,0 +1,21 @@
+--- a/src/mission_overlay/hud_and_pause_menu.c
++++ b/src/mission_overlay/hud_and_pause_menu.c
+@@ -573,7 +573,7 @@
+         Mat4x3 *mtx;
+         s32 y;
+ 
+-        hud = rs_malloc(0xF80, 0);
++        hud = rs_malloc(sizeof(*hud), 0);
+         self->ctx = (UNIDENTIFIED_TYPE *)hud;
+         initHudElement(hud, 0, &hud->barTexIds[1], NULL, 0, 0, 1.0f, 0);
+         hud->elems[0].flags |= 0x2400003;
+@@ -1860,7 +1860,9 @@
+ INCLUDE_ASM("asm/nonmatchings/mission_overlay/hud_and_pause_menu", fake_func_800C41AC);
+ 
+ // Garbage words in the .rodata alignment padding after drawPauseMenu's last literal (1.3f).
++#ifndef TARGET_NATIVE
+ __asm__(".section .rodata\n"
+         ".word 0xA3C20000\n"
+         ".word 0x93C20000\n"
+         ".section .text\n");
++#endif

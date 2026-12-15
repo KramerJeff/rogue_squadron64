@@ -1,0 +1,42 @@
+--- a/src/mission_overlay/npc_at_at.c
++++ b/src/mission_overlay/npc_at_at.c
+@@ -3,6 +3,7 @@
+ // troops under its feet, and the destruction effects. Structs: AtAtActor (the context), AtAtTemplate (its DAT item).
+ // Also findNearestNpcWithinRange, the snowspeeder tow-cable search for the nearest AT-AT leg point
+ // (player_snow_speeder.c).
++#include <stdint.h>
+ #include "common.h"
+ #include "levels.h"
+ #include "main/npc_cues_emitters.h"
+@@ -613,7 +614,7 @@
+     u8 c[4];
+ } AtAtColor;
+ 
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ extern AtAtColor atAtExplosionColor;
+ extern char strAtAtHeadAttach[];
+@@ -732,8 +733,8 @@
+     f32 unk58;
+     s32 unk5C;
+     u8 pad60[4];
+-    void *spriteFrames;
+-    void *paletteFrames;
++    u32 spriteFrames;
++    u32 paletteFrames;
+     u8 spriteFrameCount;
+     u8 paletteFrameCount;
+     u8 pad6E[2];
+@@ -774,9 +775,9 @@
+     params.drag = 0.8f;
+     params.unk58 = 1.0f;
+     params.unk5C = 0;
+-    params.spriteFrames = gParticleSprites + 0x1C;
++    params.spriteFrames = (u32)(uintptr_t)(gParticleSprites + 0x1C);
+     params.spriteFrameCount = 1;
+-    params.paletteFrames = !isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) ? (u8 *)gSmokeColorRamp : (u8 *)gSmokeColorRampAlt;
++    params.paletteFrames = (u32)(uintptr_t)(!isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) ? (u8 *)gSmokeColorRamp : (u8 *)gSmokeColorRampAlt);
+     params.paletteFrameCount = 0x10;
+     params.scaleStart = (u32)(sx * 256.0f);
+     params.scaleEnd = (u32)(sy * 256.0f);

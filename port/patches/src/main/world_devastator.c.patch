@@ -1,0 +1,98 @@
+--- a/src/main/world_devastator.c
++++ b/src/main/world_devastator.c
+@@ -4,6 +4,8 @@
+ // gTurretTypeParams), the shield generator (npcShieldGeneratorUpdate) and four vortices (npcVortexUpdate).
+ // The turrets aim with aimOrientNpcTowardTarget and fire through the fireWdTurretTwinShot* handlers that
+ // initWdTurretActor installs.
++#include <stdint.h>
++#include "rs64_native.h"
+ #include "common.h"
+ #include "common_types.h"
+ 
+@@ -1031,8 +1033,8 @@
+     f32 unk58;
+     f32 unk5C;
+     s32 childHandler;
+-    u8 *spriteFrames;
+-    void *paletteFrames;
++    u32 spriteFrames;
++    u32 paletteFrames;
+     u8 spriteFrameCount;
+     u8 paletteFrameCount;
+     s16 unk6E;
+@@ -1076,14 +1078,14 @@
+     tmpl.drag = 0.8f;
+     tmpl.unk58 = 1.0f;
+     tmpl.unk5C = 0.0f;
+-    tmpl.spriteFrames = gParticleSprites + 0x1C;
++    tmpl.spriteFrames = (u32)(uintptr_t)(gParticleSprites + 0x1C);
+     tmpl.spriteFrameCount = 1;
+     if (isTerrainCellBlockedAtWorldXz(pos[0], pos[2], D_main_bss_80138058) == 0) {
+         pal = (u8 *)gSmokeColorRamp;
+     } else {
+         pal = (u8 *)gSmokeColorRampAlt;
+     }
+-    tmpl.paletteFrames = pal;
++    tmpl.paletteFrames = (u32)(uintptr_t)(pal);
+     tmpl.paletteFrameCount = 0x10;
+     tmpl.scaleStart = (u32)(a * 256.0f);
+     tmpl.scaleEnd = (u32)(b * 256.0f);
+@@ -1344,7 +1346,7 @@
+ };
+ 
+ f32 fabsf(f32);
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ void spawnWorldDevastatorVacuumDebris(struct WdVacuumCtx *wd) {
+     struct WdVecFrame tex;
+@@ -1431,16 +1433,16 @@
+         tmpl.drag = 0.8f;
+         tmpl.unk58 = 1.0f;
+         tmpl.unk5C = 0.0f;
+-        tmpl.spriteFrames = gParticleSprites + 0x1C;
++        tmpl.spriteFrames = (u32)(uintptr_t)(gParticleSprites + 0x1C);
+         tmpl.spriteFrameCount = 1;
+-        tmpl.paletteFrames = gParticlePalette;
++        tmpl.paletteFrames = (u32)(uintptr_t)(gParticlePalette);
+         tmpl.paletteFrameCount = 0x10;
+         tmpl.scaleStart = (u32)(a * 256.0f);
+         tmpl.scaleEnd = (u32)(b * 256.0f);
+         tmpl.particleLimit = (u32)tmpl.spawnRate;
+         tmpl.unk78 = 0x09000000;
+         tmpl.flags = 0x41;
+-        tmpl.childHandler = (s32)vacuumDebrisParticleHandler;
++        tmpl.childHandler = (s32)rs64_fn_handle((void *)vacuumDebrisParticleHandler);
+         slot = spawnParticleEmitter(&tmpl);
+         addEmitterForceField(slot, &wd->seg[0]);
+         addEmitterForceField(slot, &wd->seg[1]);
+@@ -1473,9 +1475,9 @@
+         tmpl.drag = 0.8f;
+         tmpl.unk58 = 1.0f;
+         tmpl.unk5C = 0.0f;
+-        tmpl.spriteFrames = gParticleSprites + 0x1C;
++        tmpl.spriteFrames = (u32)(uintptr_t)(gParticleSprites + 0x1C);
+         tmpl.spriteFrameCount = one;
+-        tmpl.paletteFrames = gParticlePalette;
++        tmpl.paletteFrames = (u32)(uintptr_t)(gParticlePalette);
+         tmpl.paletteFrameCount = 0x10;
+         tmpl.scaleStart = (u32)(a * 256.0f);
+         tmpl.scaleEnd = (u32)(b * 256.0f);
+@@ -1670,7 +1672,7 @@
+     switch (msg) {
+     case 1:
+         tmpl = arg;
+-        ctx = rs_malloc(0x2F4, 0);
++        ctx = rs_malloc(sizeof(*ctx), 0);
+         self->ctx = ctx;
+         self->flags |= 0x100;
+         ctx->tmpl = tmpl;
+@@ -2557,7 +2559,7 @@
+     switch (msg) {
+         case 1:
+             v = arg;
+-            s = rs_malloc(0xA0, 0);
++            s = rs_malloc(sizeof(*s), 0);
+             self->ctx = s;
+             self->flags |= 0x100;
+             s->mesh = (struct WdVortexMesh *)instantiateHobObjectByName("vortex");

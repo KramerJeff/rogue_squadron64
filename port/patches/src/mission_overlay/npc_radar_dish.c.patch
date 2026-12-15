@@ -1,0 +1,20 @@
+--- a/src/mission_overlay/npc_radar_dish.c
++++ b/src/mission_overlay/npc_radar_dish.c
+@@ -168,7 +168,7 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
+     }
+ }
+ 
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ struct UnkMinimalNpcOwner;
+ void initRadarDishObject(struct UnkMinimalNpcOwner *);
+@@ -449,6 +449,8 @@ void initRadarDishObject(struct UnkMinimalNpcOwner *owner) {
+ INCLUDE_ASM("asm/nonmatchings/mission_overlay/npc_radar_dish", fake_func_800DD2C4);
+ 
+ /* Garbage words in the rodata alignment padding after the last literal. */
++#ifndef TARGET_NATIVE
+ __asm__(".section .rodata\n"
+         ".word 0x3C018005, 0xC422FE50, 0x46020003\n"
+         ".section .text\n");
++#endif

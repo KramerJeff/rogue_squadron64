@@ -1,0 +1,37 @@
+--- a/src/main/shield_ripple_npcs.c
++++ b/src/main/shield_ripple_npcs.c
+@@ -27,7 +27,7 @@
+ #include "level_objectives.h"
+ #include "npc_common.h"
+ 
+-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
++#include "fp_asm_helpers.h"
+ 
+ void allocateNpcMeshVertexBuffer(u8 *state, u8 *meshInst)
+ {
+@@ -334,7 +334,6 @@
+ void *gShieldPalette;
+ 
+ struct MeshInstance *instantiateHobObjectByName(char *);
+-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+ 
+ static inline HaSlot *findFreeRipple(HaMeshState *ms) {
+     s32 i;
+@@ -384,7 +383,7 @@
+     case 1: {
+         item = arg;
+ 
+-        d = rs_malloc(0x180, 0);
++        d = rs_malloc(sizeof(*d), 0);
+         npc->ctx = d;
+         npc->frame = d->frame;
+         d->item = item;
+@@ -648,7 +647,7 @@
+         f32 inv;
+         f32 (*parentFrame)[3];
+ 
+-        d = rs_malloc(0x180, 0);
++        d = rs_malloc(sizeof(*d), 0);
+         npc->ctx = d;
+         npc->frame = d->frame;
+         *(HaFrame *)d->frame = spawn->frame;
