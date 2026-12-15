@@ -114,6 +114,18 @@ struct hmp_tile {
 }; // size 0x1E
 ```
 
+## Terrain Textures (`lv_*_TEX` and `level/tex`)
+
+`hmp_tile.texmap_idx` is a slot index (`texmap_idx * 2` in `u16`s) into the level's `data/level/lv_<N>_TEX` file.
+Each 4-byte entry in `lv_<N>_TEX` is two big-endian `u16`s: `(tex_index, runtime_cache_slot)` (`0xFFFF` means no
+texture). `terrainTextureLoaderWorker` (`src/main/grid_cell_cache.c`) streams `tex_index` from `data/level/tex`, which
+holds 1,397 fixed-size `0x820`-byte records:
+
+- `0x000..0x7FF`: `64×64` CI4 texels (already TMEM-swizzled: odd rows have the 32-bit word swap `byte_offset ^ 4`).
+- `0x800..0x81F`: 16 big-endian `RGBA5551` (`R5G5B5A1`) palette entries copied straight into the TLUT slot.
+
+`python3 tools/convert_images.py` unswizzles all 1,397 tiles to `assets/png/data/level/tex/0000.png`..`1396.png`.
+
 ## Utility Programs
 
 I've made a couple utility functions for dealing with HMP files.

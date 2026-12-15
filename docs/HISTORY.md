@@ -1679,3 +1679,22 @@ Left from the review (none changes today's output): keyed I4 at odd widths is sk
 `w >> 1` bytes a row; `radardish_HMT` `sensor.0`), the type 3 keyed next-pixel bug is not in the doc table, a zero
 offset is read as a real one (the game treats it as NULL), an HMT texture offset of 0 is not handled, a bad layer
 drops its good main image, old outputs stay in `assets/png/`, and names keep 32 bytes where the game keeps 16.
+
+## Asset and image extraction completed (2026-12-14)
+
+Branch `claude/finish-asset-extraction`. Closed the remaining items from the asset extraction and image converter
+reviews and added the last three image formats to `tools/convert_images.py`:
+
+- **Asset packer and build:** `pack_assets.py` raises `PackError` (instead of a `KeyError` traceback) when an
+  unchanged file's `zz/` stream is missing while still allowing edited files to recompress without it, and exposes
+  `--deps` so the `Makefile` notices deleted `files/` or `zz/` entries. `data_blob.md` documents the 36,016 bytes
+  (`0x8CB0`) of `0xFF` free space at the end of the ROM, and `test_assets.py` covers nested directories, missing `zz/`
+  streams and `make` deleted-asset detection (22 tests).
+- **Partial-header images and raw backdrops (44 files):** `convert_images.py` decodes the 15 font glyph sheets and
+  icon/medal images in `data/fonts/`, the 28 raw backdrops in `data/backdrop/`, and `dbg_data/dbg_font` (paletted
+  partial-header files place their palette at `0x0C` before the pixels).
+- **Terrain textures (1,397 tiles):** `convert_images.py` unswizzles the `0x820`-byte `64×64` CI4 + `RGBA5551` TLUT
+  records in `data/level/tex` (`terrainTextureLoaderWorker`, `grid_cell_cache.c`) to `assets/png/data/level/tex/`.
+- **Converter review items:** zero file offsets map to `None` (`NULL`), HMT `texture_offset == 0` returns `[]`, a
+  broken extra layer no longer drops its main image, texture names stop at 16 bytes, stale outputs in `assets/png/`
+  are pruned, and `image_files.md` / `hmp.md` document the two `parseImageFile` original-game quirks (`test_convert_images.py`: 42 tests).
