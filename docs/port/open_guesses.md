@@ -57,6 +57,14 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 37 | Real hardware keeps DMEM between tasks, but the replay and the C mixer start each task from zeros plus the 0x320-byte table; a voice whose read position runs past its data reads leftover DMEM on hardware and zeros (or this task's data) here (Task 9) | Play a sound at an extreme pitch with a short loop on a real N64 and compare | Only voices with broken loop data |
 | 39 | Echo tap counts above 8 never happen (the setup caps them); the C mixer clamps to 8 and reports, where the original would take delays and levels from the DMEM after the 0x48-byte state (Task 9) | Log `setEchoConfig` tap counts while missions play | Echo |
 
+## Menus (milestone 3a)
+
+| # | Guess (task) | How to confirm | Shows on |
+|---|---|---|---|
+| 41 | SDL's game-controller calls are safe from the SI thread while the window thread pumps events, and `SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER)` on the main thread after the window thread started video is fine (3a Task 2) | Plug a pad in and out many times during a windowed run, on Linux and later the Thor | Crashes or a pad that stops reading |
+| 42 | A press held 3 SI polls (3 VI retraces, about 50 ms) is long enough for every menu once the game runs at its normal rate, since the game reads the pad once per game frame (3a Task 3) | Drive the title to the hangar with the default hold after Task 1's fix; lengthen holds if presses are lost outside fades | Scripted presses ignored |
+| 43 | The title runs at 30 frames a second on the N64, as natively once `minRetraces` is 1 (the game takes two retraces a frame on its own); the menu table's `u18` byte is that `minRetraces` (3a Task 1) | Count title frames in a real N64 capture | Title animation speed, `title_rate` |
+
 ## Confirmed
 
 | # | Guess (task) | Confirmed by |

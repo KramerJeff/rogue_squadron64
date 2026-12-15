@@ -160,8 +160,14 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c
     ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/png.c)
+target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/input.c)
+if(NOT ANDROID)
+    target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c)
+endif()
 target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
+target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c)
+set_source_files_properties(${RS64_ROOT}/port/src/spline.c PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 if(SDL2_FOUND)
     target_compile_definitions(rs64_port PRIVATE RS64_HAVE_SDL2)
     target_include_directories(rs64_port PRIVATE ${SDL2_INCLUDE_DIRS})
@@ -246,6 +252,10 @@ add_test(NAME boot_title
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_title.cmake)
 set_tests_properties(boot_title PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 180)
+add_test(NAME title_rate
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/title_rate.cmake)
+set_tests_properties(title_rate PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 200)
 add_test(NAME boot_audio
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_WAV=${RS64_ROOT}/tools/port/compare_wav.py

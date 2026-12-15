@@ -149,3 +149,31 @@ structs are larger than the N64's.
 ## Thor (Task 16)
 
 - `rs64` crashed in the Adreno driver while linking the first textured shader ("INTERNAL ERROR: no main() function!", then a jump to address 0). `rs64` exported every symbol, including game functions named like C library functions. With `port/rs64.map` making every symbol local, the boot runs to the title and writes the screenshot.
+
+## Milestone 3a: input and menus
+
+### The title's frame rate (Task 1)
+
+Once the title was up the game sent one graphics task about every 2.7 s (160 retraces), headless too. The main loop
+sat in `waitForPostSwapAck`, waking on every retrace: the retrace thread's `postSwapRdpReset` found no free
+framebuffer slot, because the frame on screen had to stay up for `gFbArbiter.minRetraces` = 160 retraces.
+`menuOverlayInit` set the menu's video mode through two views with N64 offsets into `gBootConfig`
+(`BootConfigView.u18` at 0x18, `.mixerParam` at 0x24, `BootConfigBytes.maxSfxVoices` at 0x22). On the N64
+`videoMode` starts at 0x10, so those are `videoMode.minRetraces`, `soundConfig.mixerParam` and
+`soundConfig.maxSfxVoices`. Natively the two function pointers at 0x04 and 0x08 are 8 bytes, so `videoMode` starts at
+0x1C: the title's `mixerParam` 0xA0 landed in `videoMode.minRetraces`, `maxSfxVoices` in the high byte of
+`videoMode.depth`, and the wanted `minRetraces` (1 on the title) in `periodicCallbackMs`. The intro was not hit
+because its entries have `mixerParam` 0, so `minRetraces` was 0 there.
+
+| File | Line | What | Why |
+|---|---|---|---|
+| `src/menu_overlay/menu_init_and_unlocks.c` | 52-64, 157-163 | the three stores write `gBootConfig.videoMode.minRetraces`, `soundConfig.maxSfxVoices` and `soundConfig.mixerParam`; the two views are gone | the views used N64 offsets of `struct game_config` |
+
+CTest `title_rate` boots to the title and counts frames for 10 s with `--exit-at title_screen+10`: 3 before the fix,
+301 after.
+
+Found on the way, not fixed: `getScreenWidth` / `getScreenHeight` (`src/main/level_config.c:453-458`) read
+`gBootConfig` at N64 offsets 0x12 and 0x14 (`videoMode.width` / `.height`); natively those bytes are inside
+`bootWorkerEntry`. Callers: `sky.c`, `effect_objects.c`, `voice_subtitles.c`, `hud_and_pause_menu.c`,
+`mission_flow.c`. `main_game_loop.c` passes `videoMode + 0x1C` and `+ 0xC` to `applyVideoConfig`, which happen to be
+right natively too.

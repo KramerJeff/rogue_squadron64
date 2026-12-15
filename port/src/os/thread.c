@@ -486,6 +486,9 @@ static void *watchdog_main(void *p) {
         entry = __atomic_load_n(&last_os_entry, __ATOMIC_RELAXED);
         if (deadline != 0 && now > deadline) {
             fprintf(stderr, "rs64: timed out\n");
+            if (rs64_os_timeout_hook != NULL) {
+                rs64_os_timeout_hook();
+            }
             rs64_os_dump();
             _exit(4);
         }
@@ -524,6 +527,8 @@ void rs64_os_run(void (*entry)(void)) {
     pthread_mutex_lock(&big);
     thread_exit(t);
 }
+
+void (*rs64_os_timeout_hook)(void);
 
 void rs64_os_set_timeout_ms(long long ms) {
     pthread_mutex_lock(&big);
