@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 import pathlib
 import struct
@@ -352,6 +353,20 @@ class ContainerTest(unittest.TestCase):
                              bytes([255, 255, 255, 255, 0, 0, 0, 255]))
             self.assertEqual(ci.read_png(os.path.join(dst, "data", "fonts", "m_gold.png"))[2],
                              bytes([0, 0, 255, 255]))
+
+    def test_manifest_records_kind_flags_and_size(self):
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
+            write(src, "data/a_HMT", make_hmt())
+            write(src, "data/level/tex", bytes(0x820))
+            write(src, "data/fonts/m_gold", struct.pack(">HBBHH4s", 0x8002, 0, 0, 1, 1, b"\0\0\0\0") + struct.pack(">H", 0x801F))
+            ci.convert_tree(src, dst)
+            with open(os.path.join(dst, "manifest.json")) as f:
+                m = json.load(f)
+            self.assertEqual(m["data/a_HMT/00_tex_a.png"], {"kind": "hmt_textures", "ft": 1, "width": 1, "height": 1})
+            self.assertEqual(m["data/level/tex/0000.png"]["kind"], "terrain_textures")
+            self.assertEqual((m["data/fonts/m_gold.png"]["kind"], m["data/fonts/m_gold.png"]["ft"]),
+                             ("partial_images", 0x8002))
+            self.assertNotIn("manifest.json", m)
 
     def test_bad_terrain_tex_skipped(self):
         with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
