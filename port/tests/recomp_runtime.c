@@ -95,6 +95,8 @@ static void unexpected(const char *what) {
 
 void cop0_status_write(recomp_context *ctx, gpr value) {
     ctx->status_reg = (uint32_t)value;
+    ctx->mips3_float_mode = (ctx->status_reg & 0x04000000u) != 0;
+    ctx->f_odd = ctx->mips3_float_mode ? &ctx->f1.u32l : &ctx->f0.u32h;
 }
 
 gpr cop0_status_read(recomp_context *ctx) {

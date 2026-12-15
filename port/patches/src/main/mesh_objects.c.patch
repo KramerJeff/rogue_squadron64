@@ -49,7 +49,21 @@
              if (flags & 2) {
                  downscaleImageHalfResBoxFilter((struct HalfImg *)&tex->ents[i]);
                  if (flags & 4) {
-@@ -219,50 +217,32 @@
+@@ -200,7 +198,13 @@
+         }
+         for (i = 0; i < hmt->material_count; i++) {
+             if (hmt->materials[i].material_type & 1) {
++                {
++                    u16 tidx = hmt->materials[i].texture_index;
++                    const char *tname = (tex != NULL && tidx < tex->count) ? tex->ents[tidx].texture_name_offset : NULL;
++                    rs64_gfx_set_pending_hmt_key(path, (unsigned)tidx, tname);
++                }
+                 remap[i] = registerHmtTextureInTable(&hmt->materials[i], &tex->ents[hmt->materials[i].texture_index], 0);
++                rs64_gfx_set_pending_asset_key(NULL);
+             } else {
+                 remap[i] = registerHmtTextureInTable(&hmt->materials[i], NULL, 0);
+             }
+@@ -219,50 +223,32 @@
          handle = (void *)findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
          setupAssetDma(gMainLoopWorkerId, NULL, handle, 0, size, hob);
          teardownAssetDma(gMainLoopWorkerId, handle);
@@ -111,7 +125,7 @@
                              if (lod > 0) {
                                  ((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k])->next_meshdef1_pointer = NULL;
                                  meshdef1_offset_convert((struct meshdef1 *)pre1->meshdef1_offsets_mostly[k], (u32)base, (u32)origBase, (u32)remap, (u32)excl);
-@@ -346,9 +326,6 @@
+@@ -346,9 +332,6 @@
                  hobObjectListItems[k].hob_file = NULL;
              }
          }
@@ -121,7 +135,7 @@
          rs_free(remap);
      }
  }
-@@ -389,7 +366,7 @@
+@@ -389,7 +372,7 @@
      struct meshdef1 *m;
      struct meshdef1 *prev;
      void *tmp;
@@ -130,7 +144,7 @@
      u32 flags;
      u8 *p;
      u8 *e;
-@@ -422,7 +399,7 @@
+@@ -422,7 +405,7 @@
              inst->flags = 4;
              gMeshInstancePoolUsedCount++;
          } else {
@@ -139,7 +153,7 @@
              inst->flags = 0;
          }
          hobObjectListItems[idx].object_entry->bshort++;
-@@ -521,7 +498,7 @@
+@@ -521,7 +504,7 @@
      }
      if (idx != 0xFFFF) {
          src = (struct meshdef1 *)hobObjectListItems[idx].object_entry->offs.hdr.meshdef1_prelude_offsets[0]->meshdef1_offsets_mostly[0];
@@ -148,7 +162,7 @@
          m = inst->meshdef1;
          zmemcpy(m, src, ((u32 *)src)[-1]);
          oe = hobObjectListItems[idx].object_entry;
-@@ -539,8 +516,8 @@
+@@ -539,8 +522,8 @@
          inst->meshdef1[0].next_meshdef1_pointer = NULL;
          inst->object_entry = oe;
          inst->meshdef1[0].flags &= ~8;
@@ -159,7 +173,7 @@
          resetMeshFrameStamp(m);
          return inst;
      }
-@@ -642,7 +619,7 @@
+@@ -642,7 +625,7 @@
          gVisibilityBucketOddCount--;
      }
      if (inst->flags & 4) {
@@ -168,7 +182,7 @@
          gMeshInstancePoolUsedCount--;
          return;
      }
-@@ -717,7 +694,7 @@
+@@ -717,7 +700,7 @@
  // a `pre` local, index/pointer-walk loops and a separate next pointer all stay at 23-34 (permuter: only count++/--).
  static inline void rebuildMeshInstanceNodesInline(struct MeshInstance *inst, s32 lod) {
      void *tmp;
@@ -177,7 +191,7 @@
      struct meshdef1 *m;
      struct meshdef1 *prev;
      struct meshdef0_inner *n;
-@@ -1077,54 +1054,22 @@
+@@ -1077,54 +1060,22 @@
  }
  
  void meshdef1_offset_convert(struct meshdef1 *mesh, u32 base, u32 origBase, u32 remapAddr, u32 exclAddr) {
@@ -239,7 +253,7 @@
          mesh = mesh->next_meshdef1_pointer;
      }
  }
-@@ -1132,20 +1077,7 @@
+@@ -1132,20 +1083,7 @@
  void meshdef0_offset_convert(struct meshdef0 *node, u32 base, u32 origBase, u32 remapAddr, u32 exclAddr) {
      if (node != NULL) {
          do {
@@ -260,7 +274,7 @@
                  meshdef1_offset_convert(node->inner.meshdef1_pointer, base, origBase, remapAddr, exclAddr);
              }
              if (node->inner.firstChild != 0) {
-@@ -1326,7 +1258,8 @@
+@@ -1326,7 +1264,8 @@
  };
  
  void *findMeshInstanceNodeByName(struct UnkHmtOwner *inst, char *name, s32 *outSrcNode) {
@@ -270,7 +284,7 @@
      s32 i;
  
      if (entry == NULL) {
-@@ -1339,9 +1272,9 @@
+@@ -1339,9 +1278,9 @@
              }
              if (entry->name[i] == 0) {
                  if (outSrcNode != NULL) {

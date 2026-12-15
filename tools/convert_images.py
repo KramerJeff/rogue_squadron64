@@ -35,6 +35,8 @@ def row_bytes(t, ft, w):
 
 
 def take(data, off, size, what):
+    if off is None:
+        raise ImageError(f"NULL {what} offset")
     if off < 0 or off + size > len(data):
         raise ImageError(f"{what} at 0x{off:X}+0x{size:X} runs past the file end 0x{len(data):X}")
     return data[off:off + size]
@@ -177,9 +179,15 @@ def read_png(path):
 
 
 ENTRY = struct.Struct(">8IIIHHBBH4s")
+PARTIAL = struct.Struct(">HBBHH4s")
+NAME_LEN = 16
 SAFE = set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-")
 JFIF_MAGIC = b"\xff\xd8\xff\xe0"
 MAX_SIDE = 1024
+MAX_PARTIAL_HEIGHT = 8192
+TERRAIN_TILE_BYTES = 0x820
+TERRAIN_PIX_BYTES = 0x800
+TERRAIN_SIDE = 64
 
 
 def safe_name(raw):
@@ -189,21 +197,24 @@ def safe_name(raw):
 
 
 def read_name(data, off):
-    if off <= 0 or off >= len(data):
+    if off is None or off <= 0 or off >= len(data):
         return "unnamed"
-    return safe_name(data[off:off + 32])
+    return safe_name(data[off:off + NAME_LEN])
 
 
 def parse_entry(data, pos, base):
     fields = ENTRY.unpack(take(data, pos, ENTRY.size, "texture entry"))
     offs, pal, name, w, h, levels, lod, ft, trans = list(fields[:8]), *fields[8:]
-    return {"name": read_name(data, base + name if base or name else 0), "width": w, "height": h, "ft": ft,
-            "levels": levels, "lod": lod, "trans": trans, "pixels": [base + o for o in offs],
-            "palette": base + pal if pal else 0}
+    return {"name": read_name(data, base + name if name else None), "width": w, "height": h, "ft": ft,
+            "levels": levels, "lod": lod, "trans": trans,
+            "pixels": [base + o if o else None for o in offs],
+            "palette": base + pal if pal else None}
 
 
 def parse_hmt(data):
     _materials, _pad, toff = struct.unpack(">HHI", take(data, 0, 8, "HMT header"))
+    if toff == 0:
+        return []
     count = struct.unpack(">H", take(data, toff, 2, "texture count"))[0]
     take(data, toff + 4, count * ENTRY.size, "texture table")
     return [parse_entry(data, toff + 4 + i * ENTRY.size, 0) for i in range(count)]
@@ -221,7 +232,7 @@ def chain_entry(data, pos):
         return None
     if img["ft"] & 0xF > 5 or not 1 <= img["levels"] <= 8:
         return None
-    if img["pixels"][0] < pos + 4 + ENTRY.size:
+    if img["pixels"][0] is None or img["pixels"][0] < pos + 4 + ENTRY.size:
         return None
     return size, img
 
@@ -239,6 +250,53 @@ def parse_full_chain(data):
     if not imgs or pos > len(data) + 3 or any(data[pos:]):
         return None
     return imgs
+
+
+def parse_partial(data):
+    if len(data) < PARTIAL.size:
+        return None
+    ft, zero, lod, w, h, trans = PARTIAL.unpack(data[:PARTIAL.size])
+    t = ft & 0xF
+    if t > 5 or zero != 0 or lod != 0 or (ft & ~(ALPHA | KEY | 0xF)) != 0:
+        return None
+    if not (0 < w <= MAX_SIDE and 0 < h <= MAX_PARTIAL_HEIGHT):
+        return None
+    if t == 0:
+        pal_bytes = 16 * (4 if ft & ALPHA else 3)
+    elif t == 1:
+        pal_bytes = 256 * (4 if ft & ALPHA else 3)
+    else:
+        pal_bytes = 0
+    if len(data) != PARTIAL.size + pal_bytes + row_bytes(t, ft, w) * h:
+        return None
+    return {"name": "unnamed", "width": w, "height": h, "ft": ft, "levels": 1, "lod": 0, "trans": trans,
+            "pixels": [PARTIAL.size + pal_bytes] + [None] * 7,
+            "palette": PARTIAL.size if pal_bytes else None}
+
+
+def decode_terrain_tile(tile):
+    if len(tile) != TERRAIN_TILE_BYTES:
+        raise ImageError(f"terrain tile is 0x{len(tile):X} bytes, expected 0x{TERRAIN_TILE_BYTES:X}")
+    pal = []
+    for c in struct.unpack(">16H", tile[TERRAIN_PIX_BYTES:TERRAIN_TILE_BYTES]):
+        r, g, b = (c >> 11) & 31, (c >> 6) & 31, (c >> 1) & 31
+        pal.append(bytes([w5(r), w5(g), w5(b), 255 if c & 1 else 0]))
+    out = bytearray()
+    for y in range(TERRAIN_SIDE):
+        base = y * 32
+        swap = 4 if y & 1 else 0
+        for x in range(32):
+            b = tile[base + (x ^ swap)]
+            out += pal[b >> 4] + pal[b & 0xF]
+    return bytes(out)
+
+
+def is_terrain_tex(rel):
+    return rel == "data/level/tex" or rel == "level/tex"
+
+
+def is_partial_image_path(rel):
+    return rel.startswith(("data/fonts/", "fonts/", "data/backdrop/", "backdrop/")) or rel in ("dbg_data/dbg_font", "dbg_font")
 
 
 NABOO_FILE = "koelsch_HMT"
@@ -301,26 +359,64 @@ def write_bytes(path, data):
         f.write(data)
 
 
-def convert_images(data, imgs, rel, dst, counts, key):
+def convert_images(data, imgs, rel, dst, counts, key, written):
     outdir = os.path.join(dst, *rel.split("/"))
     for i, img in enumerate(imgs):
         stem = os.path.join(outdir, f"{i:02d}_{img['name']}")
         try:
             rgba = decode_image(data, img)
-            layer = decode_image(data, img, layer=True) if img["ft"] & (LAYER_I4 | LAYER_I8) else None
         except ImageError as e:
             counts["skipped"].append(f"{rel} #{i}: {e}")
             continue
         os.makedirs(outdir, exist_ok=True)
-        write_png(stem + ".png", img["width"], img["height"], rgba)
+        out_path = stem + ".png"
+        write_png(out_path, img["width"], img["height"], rgba)
+        written.add(os.path.abspath(out_path))
         counts[key] += 1
-        if layer is not None:
-            write_png(stem + "_layer.png", img["width"] >> img["lod"], img["height"] >> img["lod"], layer)
+        if img["ft"] & (LAYER_I4 | LAYER_I8):
+            try:
+                layer = decode_image(data, img, layer=True)
+            except ImageError as e:
+                counts["skipped"].append(f"{rel} #{i} layer: {e}")
+                continue
+            layer_path = stem + "_layer.png"
+            write_png(layer_path, img["width"] >> img["lod"], img["height"] >> img["lod"], layer)
+            written.add(os.path.abspath(layer_path))
             counts["layers"] += 1
 
 
+def convert_terrain_tex(data, rel, dst, counts, written):
+    if len(data) == 0 or len(data) % TERRAIN_TILE_BYTES != 0:
+        counts["skipped"].append(f"{rel}: size 0x{len(data):X} is not a multiple of 0x{TERRAIN_TILE_BYTES:X}")
+        return
+    outdir = os.path.join(dst, *rel.split("/"))
+    os.makedirs(outdir, exist_ok=True)
+    for i in range(len(data) // TERRAIN_TILE_BYTES):
+        tile = data[i * TERRAIN_TILE_BYTES:(i + 1) * TERRAIN_TILE_BYTES]
+        out_path = os.path.join(outdir, f"{i:04d}.png")
+        write_png(out_path, TERRAIN_SIDE, TERRAIN_SIDE, decode_terrain_tile(tile))
+        written.add(os.path.abspath(out_path))
+        counts["terrain_textures"] += 1
+
+
+def prune_stale(dst, written):
+    root = os.path.abspath(dst)
+    for dirpath, _dirnames, filenames in os.walk(root, topdown=False):
+        for fn in filenames:
+            p = os.path.abspath(os.path.join(dirpath, fn))
+            if p not in written:
+                os.remove(p)
+        if dirpath != root and not os.listdir(dirpath):
+            os.rmdir(dirpath)
+
+
+COUNT_KEYS = ("hmt_textures", "full_images", "partial_images", "terrain_textures", "layers", "jfif")
+
+
 def convert_tree(src, dst):
-    counts = {"hmt_textures": 0, "full_images": 0, "layers": 0, "jfif": 0, "skipped": []}
+    counts = {k: 0 for k in COUNT_KEYS}
+    counts["skipped"] = []
+    written = set()
     for dirpath, dirnames, filenames in os.walk(src):
         dirnames.sort()
         for fn in sorted(filenames):
@@ -339,21 +435,38 @@ def convert_tree(src, dst):
                 except ImageError as e:
                     counts["skipped"].append(f"{rel}: not a readable HMT ({e})")
                     continue
-                convert_images(data, imgs, rel, dst, counts, "hmt_textures")
+                convert_images(data, imgs, rel, dst, counts, "hmt_textures", written)
+            elif is_terrain_tex(rel):
+                convert_terrain_tex(data, rel, dst, counts, written)
             elif data.startswith(JFIF_MAGIC):
-                write_bytes(os.path.join(dst, *rel.split("/")) + ".jpg", data)
+                out_path = os.path.join(dst, *rel.split("/")) + ".jpg"
+                write_bytes(out_path, data)
+                written.add(os.path.abspath(out_path))
                 counts["jfif"] += 1
             else:
                 imgs = parse_full_chain(data)
                 if imgs:
-                    convert_images(data, imgs, rel, dst, counts, "full_images")
+                    convert_images(data, imgs, rel, dst, counts, "full_images", written)
+                    continue
+                partial = parse_partial(data)
+                if partial is not None:
+                    out_path = os.path.join(dst, *rel.split("/")) + ".png"
+                    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+                    write_png(out_path, partial["width"], partial["height"], decode_image(data, partial))
+                    written.add(os.path.abspath(out_path))
+                    counts["partial_images"] += 1
                 elif chain_entry(data, 0) is not None:
                     counts["skipped"].append(f"{rel}: starts like an image chain but does not parse")
+                elif is_partial_image_path(rel):
+                    counts["skipped"].append(f"{rel}: not a readable partial-header image")
     os.makedirs(dst, exist_ok=True)
-    lines = [f"{k}: {counts[k]}" for k in ("hmt_textures", "full_images", "layers", "jfif")]
+    report_path = os.path.join(dst, "report.txt")
+    lines = [f"{k}: {counts[k]}" for k in COUNT_KEYS]
     lines += ["skipped:"] + ["  " + s for s in counts["skipped"]]
-    with open(os.path.join(dst, "report.txt"), "w", newline="\n") as f:
+    with open(report_path, "w", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
+    written.add(os.path.abspath(report_path))
+    prune_stale(dst, written)
     return counts
 
 
@@ -364,8 +477,10 @@ def main(argv):
         print(f"convert_images: {src} not found; run make first to unpack the blob", file=sys.stderr)
         return 1
     counts = convert_tree(src, dst)
-    print(f"{counts['hmt_textures']} HMT textures, {counts['full_images']} images, {counts['layers']} layers, "
-          f"{counts['jfif']} JPEGs, {len(counts['skipped'])} skipped; see {dst}/report.txt")
+    print(f"{counts['hmt_textures']} HMT textures, {counts['full_images']} images, "
+          f"{counts['partial_images']} partial images, {counts['terrain_textures']} terrain textures, "
+          f"{counts['layers']} layers, {counts['jfif']} JPEGs, "
+          f"{len(counts['skipped'])} skipped; see {dst}/report.txt")
     return 0
 
 

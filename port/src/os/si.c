@@ -1,10 +1,13 @@
 #include "os_internal.h"
+#include "si.h"
 #include <PR/os_cont.h>
 #include <PR/os_pfs.h>
 #include <PR/os_motor.h>
 
 #undef osMotorStart
 #undef osMotorStop
+
+void (*rs64_cont_read_hook)(OSContPad *pad);
 
 static void fill_status(OSContStatus *status) {
     int i;
@@ -43,6 +46,10 @@ void osContGetReadData(OSContPad *pad) {
         pad[i].stick_x = 0;
         pad[i].stick_y = 0;
         pad[i].errno = i == 0 ? 0 : CONT_NO_RESPONSE_ERROR;
+    }
+    if (rs64_cont_read_hook != NULL) {
+        rs64_cont_read_hook(&pad[0]);
+        pad[0].errno = 0;
     }
 }
 

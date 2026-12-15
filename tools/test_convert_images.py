@@ -243,25 +243,123 @@ class ContainerTest(unittest.TestCase):
         self.assertEqual(ci.safe_name(b"a/b\xff\0junk"), "a_b_")
         self.assertEqual(ci.safe_name(b"\0"), "unnamed")
 
-    def test_convert_tree(self):
+    def test_name_truncated_to_16_bytes(self):
+        raw = b"HMThdr00" + b"0123456789abcdefEXTRA\0"
+        self.assertEqual(ci.read_name(raw, 8), "0123456789abcdef")
+
+    def test_zero_offsets_are_null_in_hmt_and_chain(self):
+        # HMT with texture_offset == 0 has no texture section
+        self.assertEqual(ci.parse_hmt(struct.pack(">HHI", 2, 0, 0)), [])
+
+        # HMT entry with zero name, pixel, or palette offset
+        head = struct.pack(">HHI", 1, 0, 8) + struct.pack(">HH", 2, 0)
+        e_null_pix = entry([0], 0, 0, 1, 1, 3)
+        e_null_pal = entry([12 + 2 * 0x34], 0, 0, 1, 1, 1)
+        hmt = head + e_null_pix + e_null_pal + b"\x00\x00\x00\x00"
+        imgs = ci.parse_hmt(hmt)
+        self.assertEqual(imgs[0]["name"], "unnamed")
+        self.assertIsNone(imgs[0]["pixels"][0])
+        with self.assertRaisesRegex(ci.ImageError, "NULL pixels offset"):
+            ci.decode_image(hmt, imgs[0])
+        with self.assertRaisesRegex(ci.ImageError, "NULL palette offset"):
+            ci.decode_image(hmt, imgs[1])
+
+        # Chain image with name_offset == 0 does not read header bytes at base as its name
+        pix = 0x34
+        e = entry([pix], 0, 0, 1, 1, 3)
+        body = e + b"\x11\x22\x33\x00"
+        chain = struct.pack(">I", len(body)) + body + bytes(16)
+        cimgs = ci.parse_full_chain(chain)
+        self.assertEqual(cimgs[0]["name"], "unnamed")
+
+    def test_bad_layer_keeps_good_main_image(self):
+        head = struct.pack(">HHI", 1, 0, 8) + struct.pack(">HH", 1, 0)
+        base = 12 + 0x34
+        # Extra I8 layer flag (0x0400) with out-of-range layer offset 0x9999
+        hmt = head + entry([base + 4, 0x9999], 0, base, 1, 1, 3 | 0x0400) + b"ok\0\0" + bytes([10, 20, 30])
         with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
+            write(src, "data/l_HMT", hmt)
+            r = ci.convert_tree(src, dst)
+            self.assertEqual((r["hmt_textures"], r["layers"]), (1, 0))
+            self.assertTrue(os.path.isfile(os.path.join(dst, "data", "l_HMT", "00_ok.png")))
+            self.assertFalse(os.path.exists(os.path.join(dst, "data", "l_HMT", "00_ok_layer.png")))
+            self.assertEqual(len(r["skipped"]), 1)
+            self.assertIn("layer:", r["skipped"][0])
+
+    def test_partial_header_images(self):
+        # CI4 partial-header image: palette sits at 0x0C, pixels at 0x3C
+        pal = bytearray(16 * 3)
+        pal[2 * 3:2 * 3 + 3] = bytes([100, 150, 200])
+        ci4 = struct.pack(">HBBHH4s", 0, 0, 0, 2, 1, b"\0\0\0\0") + bytes(pal) + b"\x20"
+        p_ci4 = ci.parse_partial(ci4)
+        self.assertIsNotNone(p_ci4)
+        self.assertEqual(ci.decode_image(ci4, p_ci4), bytes([100, 150, 200, 255, 0, 0, 0, 255]))
+
+        # Tall I4 font glyph sheet (height > MAX_SIDE)
+        tall = struct.pack(">HBBHH4s", 4, 0, 0, 2, 2000, b"\0\0\0\0") + b"\xf0" * 2000
+        p_tall = ci.parse_partial(tall)
+        self.assertIsNotNone(p_tall)
+        self.assertEqual((p_tall["width"], p_tall["height"]), (2, 2000))
+
+        # Wrong length rejected
+        self.assertIsNone(ci.parse_partial(ci4 + b"\x00"))
+
+    def test_terrain_tex_unswizzles_odd_rows_and_rgba5551_tlut(self):
+        tile = bytearray(0x820)
+        # Palette entry 1 = red opaque (R=31,G=0,B=0,A=1 -> 0xF801), entry 2 = blue transparent (B=31,A=0 -> 0x003E)
+        struct.pack_into(">HH", tile, 0x800 + 2, 0xF801, 0x003E)
+        # Even row 0, byte 0: pixels (0, 0)=1, (1, 0)=2
+        tile[0] = 0x12
+        # Odd row 1, logical byte 0 lives at swizzled offset 32 + (0 ^ 4) = 36
+        tile[32 + 4] = 0x21
+        rgba = ci.decode_terrain_tile(bytes(tile))
+        self.assertEqual(rgba[0:8], bytes([255, 0, 0, 255, 0, 0, 255, 0]))
+        row1 = 64 * 4
+        self.assertEqual(rgba[row1:row1 + 8], bytes([0, 0, 255, 0, 255, 0, 0, 255]))
+
+    def test_convert_tree_and_prune_stale(self):
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
+            # Pre-seed stale outputs that must be pruned
+            write(dst, "stale_dir/old.png", b"stale")
+            write(dst, "data/a_HMT/99_old.png", b"stale")
+
             write(src, "data/a_HMT", make_hmt())
             write(src, "data/chain", chain_image(b"x") + chain_image(b"x"))
             write(src, "data/bad", chain_image(b"ok") + chain_image(b"no", pixel_off=0x400))
             write(src, "data/pic", b"\xff\xd8\xff\xe0\x00\x10JFIF\0rest")
+            write(src, "data/fonts/m_gold", struct.pack(">HBBHH4s", 0x8002, 0, 0, 1, 1, b"\0\0\0\0") + struct.pack(">H", 0x801F))
+            write(src, "data/fonts/bad_font", b"\x00\x04bad")
+            write(src, "data/level/tex", bytes(0x820))
             write(src, "data/other", b"not an image")
             write(src, "data/broken", chain_image(b"x") + b"\x05" * 40)
             r = ci.convert_tree(src, dst)
-            self.assertEqual((r["hmt_textures"], r["full_images"], r["jfif"]), (2, 3, 1))
+            self.assertEqual(
+                (r["hmt_textures"], r["full_images"], r["partial_images"], r["terrain_textures"], r["jfif"]),
+                (2, 3, 1, 1, 1),
+            )
             for rel in ["data/a_HMT/00_tex_a.png", "data/a_HMT/01_tex_b.png", "data/chain/00_x.png",
-                        "data/chain/01_x.png", "data/bad/00_ok.png", "data/pic.jpg", "report.txt"]:
+                        "data/chain/01_x.png", "data/bad/00_ok.png", "data/pic.jpg",
+                        "data/fonts/m_gold.png", "data/level/tex/0000.png", "report.txt"]:
                 self.assertTrue(os.path.isfile(os.path.join(dst, *rel.split("/"))), rel)
+            self.assertFalse(os.path.exists(os.path.join(dst, "stale_dir")))
+            self.assertFalse(os.path.exists(os.path.join(dst, "data", "a_HMT", "99_old.png")))
             self.assertFalse(os.path.exists(os.path.join(dst, "data", "bad", "01_no.png")))
             self.assertTrue(any(s.startswith("data/bad") for s in r["skipped"]))
             self.assertTrue(any(s.startswith("data/broken") for s in r["skipped"]))
+            self.assertTrue(any(s.startswith("data/fonts/bad_font") for s in r["skipped"]))
             self.assertFalse(any(s.startswith("data/other") for s in r["skipped"]))
             self.assertEqual(ci.read_png(os.path.join(dst, "data", "a_HMT", "01_tex_b.png"))[2],
                              bytes([255, 255, 255, 255, 0, 0, 0, 255]))
+            self.assertEqual(ci.read_png(os.path.join(dst, "data", "fonts", "m_gold.png"))[2],
+                             bytes([0, 0, 255, 255]))
+
+    def test_bad_terrain_tex_skipped(self):
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
+            write(src, "data/level/tex", b"\x00" * 100)
+            r = ci.convert_tree(src, dst)
+            self.assertEqual(r["terrain_textures"], 0)
+            self.assertEqual(len(r["skipped"]), 1)
+            self.assertIn("data/level/tex", r["skipped"][0])
 
     @unittest.skipUnless((REPO / "assets" / "blob" / "files").is_dir(), "assets/blob not extracted")
     def test_real_tree(self):
@@ -269,6 +367,8 @@ class ContainerTest(unittest.TestCase):
             r = ci.convert_tree(str(REPO / "assets" / "blob" / "files"), dst)
             self.assertEqual(r["hmt_textures"], 1789)
             self.assertEqual(r["full_images"], 251)
+            self.assertEqual(r["partial_images"], 44)
+            self.assertEqual(r["terrain_textures"], 1397)
             self.assertEqual(r["layers"], 54)
             self.assertEqual(r["jfif"], 61)
             self.assertEqual(r["skipped"], [])

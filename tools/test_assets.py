@@ -230,7 +230,89 @@ class PackTest(unittest.TestCase):
             r = run_cli(["tools/pack_assets.py", d, out])
             self.assertEqual(r.returncode, 1)
             self.assertIn("missing file: data/c_CFG", r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
             self.assertFalse(os.path.exists(out))
+
+    def test_missing_zz_refused_without_traceback(self):
+        blob = make_blob(a_stream=odd_stream())
+        with tempfile.TemporaryDirectory() as d:
+            ea.write_tree(d, *ea.parse_blob(blob))
+            os.remove(os.path.join(d, "zz", "data", "dir1", "a_HOB.zz"))
+            out = os.path.join(d, "blob.bin")
+            r = run_cli(["tools/pack_assets.py", d, out])
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("missing saved stream: data/dir1/a_HOB.zz", r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertFalse(os.path.exists(out))
+
+    def test_missing_zz_allowed_when_file_edited(self):
+        blob = make_blob(a_stream=odd_stream())
+        with tempfile.TemporaryDirectory() as d:
+            ea.write_tree(d, *ea.parse_blob(blob))
+            os.remove(os.path.join(d, "zz", "data", "dir1", "a_HOB.zz"))
+            pathlib.Path(d, "files", "data", "dir1", "a_HOB").write_bytes(b"edited!" * 20)
+            out = os.path.join(d, "blob.bin")
+            r = run_cli(["tools/pack_assets.py", d, out])
+            self.assertEqual(r.returncode, 0, r.stderr)
+            _, files2, _ = ea.parse_blob(pathlib.Path(out).read_bytes())
+            self.assertEqual(files2["data/dir1/a_HOB"], b"edited!" * 20)
+
+    def test_nested_directories_round_trip_and_edit(self):
+        def make_nested_blob(inner_bytes):
+            seg0 = block(0x8000, [
+                ("dir", "level", 5, 0),
+                ("raw", "lv_0_TEX", b"tex0", 4),
+                ("dir", "lv_0", 3, 0),
+                ("zlib", "dat", level9(inner_bytes), len(inner_bytes)),
+                ("raw", "hmp", b"hmpdata!", 8),
+            ])
+            seg1 = block(0, [("raw", "f", DBG_BYTES, len(DBG_BYTES))])
+            hdr = name16("data") + struct.pack(">IIII", 0, 0, 0, 0)
+            hdr += name16("dbg_data") + struct.pack(">IIII", 0, 0, 0, len(seg0))
+            b = hdr + seg0 + seg1
+            return b + b"\xff" * (BLOB_SIZE - len(b))
+
+        blob = make_nested_blob(HELLO)
+        layout, files, zz = ea.parse_blob(blob)
+        self.assertEqual(files["data/level/lv_0/dat"], HELLO)
+        self.assertEqual(files["data/level/lv_0/hmp"], b"hmpdata!")
+        self.assertEqual(pa.build_blob(layout, files, zz), blob)
+
+        grown = b"hello_nested!" * 30
+        files["data/level/lv_0/dat"] = grown
+        self.assertEqual(pa.build_blob(layout, files, zz), make_nested_blob(grown))
+
+    def test_deps_and_make_notices_deleted_asset(self):
+        blob = make_blob(a_stream=odd_stream())
+        with tempfile.TemporaryDirectory() as d:
+            blob_dir = os.path.join(d, "blob")
+            ea.write_tree(blob_dir, *ea.parse_blob(blob))
+            r = run_cli(["tools/pack_assets.py", "--deps", blob_dir])
+            self.assertEqual(r.returncode, 0, r.stderr)
+            deps = r.stdout.split()
+            self.assertIn(blob_dir + "/files/data/c_CFG", deps)
+            self.assertIn(blob_dir + "/zz/data/dir1/a_HOB.zz", deps)
+
+            out = os.path.join(d, "build", "assets", "the_data_blob.bin")
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            mk = os.path.join(d, "Makefile")
+            pathlib.Path(mk).write_text(
+                f"PYTHON := {sys.executable}\n"
+                f"TOOLSDIR := {TOOLS}\n"
+                f"BLOB_DIR := {blob_dir}\n"
+                "BLOB_FILES := $(shell $(PYTHON) $(TOOLSDIR)/pack_assets.py --deps $(BLOB_DIR))\n"
+                "ifneq ($(BLOB_FILES),)\n"
+                "$(BLOB_FILES):\n"
+                "endif\n"
+                f"{out}: $(BLOB_DIR)/layout.json $(TOOLSDIR)/pack_assets.py $(BLOB_FILES)\n"
+                "\t$(PYTHON) $(TOOLSDIR)/pack_assets.py $(BLOB_DIR) $@\n"
+            )
+            r_build = subprocess.run(["make", "-f", mk, out], capture_output=True, text=True)
+            self.assertEqual(r_build.returncode, 0, r_build.stderr)
+            os.remove(os.path.join(blob_dir, "files", "data", "c_CFG"))
+            r_del = subprocess.run(["make", "-f", mk, out], capture_output=True, text=True)
+            self.assertNotEqual(r_del.returncode, 0)
+            self.assertIn("missing file: data/c_CFG", r_del.stderr)
 
 
 if __name__ == "__main__":

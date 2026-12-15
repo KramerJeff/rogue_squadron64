@@ -6,13 +6,19 @@ if(NOT EXISTS "${rom}")
     message("SKIP: no ROM at ${rom}; set RS64_ROM")
     return()
 endif()
-set(save "${WORK}/boot_screenshot_save")
-set(png "${WORK}/title.png")
+if(NOT EXIT_AT)
+    set(EXIT_AT title_screen)
+endif()
+if(NOT PNG_NAME)
+    set(PNG_NAME title.png)
+endif()
+set(save "${WORK}/${PNG_NAME}_save")
+set(png "${WORK}/${PNG_NAME}")
 file(REMOVE_RECURSE "${save}")
 file(REMOVE "${png}")
 file(MAKE_DIRECTORY "${save}")
 execute_process(
-    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen --screenshot "${png}" --timeout 120
+    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at "${EXIT_AT}" --screenshot "${png}" --timeout 120
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out
     ERROR_VARIABLE err)

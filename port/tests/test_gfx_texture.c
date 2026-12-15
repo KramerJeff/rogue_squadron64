@@ -381,6 +381,41 @@ static void cache_hits_on_same_bytes(Rs64GfxFrame *f) {
     }
 }
 
+static void scoped_hash_ignores_unused_tmem(Rs64GfxFrame *f) {
+    static const u8 a[16] = {0xF8, 0x01, 0x07, 0xC1, 0x00, 0x3F, 0xFF, 0xFE,
+                             0x00, 0x01, 0x84, 0x21, 0xF8, 0x00, 0x07, 0xC0};
+    u8 *junk = rs64_rdram_base() + 0x610000;
+    u8 *img = arena(30);
+    Gfx *list1 = list_begin(31);
+    Gfx *list2 = list_begin(32);
+    Gfx *p;
+    u64 key1, key2;
+    const Rs64GfxTexture *t;
+
+    memcpy(img, a, sizeof(a));
+    memset(junk, 0x55, 0x1000);
+
+    p = load_rows(list1, img, G_IM_FMT_RGBA, G_IM_SIZ_16b, 4, 2, 1, 0);
+    gSPEndDisplayList(p++);
+    run(list1, f);
+    t = decode(f, G_TX_RENDERTILE);
+    check(t != NULL && t->n64_width == 4 && t->n64_height == 2, "scoped_hash: first decode");
+    key1 = t != NULL ? t->key : 0;
+
+    /* Fill TMEM offset 0x100..0x1FF with junk, then reload our 4x2 texture at TMEM 0 */
+    p = list2;
+    gDPSetTextureImage(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, addr32(junk));
+    gDPSetTile(p++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0x100, G_TX_LOADTILE, 0, 0, 0, 0, 0, 0, 0);
+    gDPLoadBlock(p++, G_TX_LOADTILE, 0, 0, 127, 0);
+    p = load_rows(p, img, G_IM_FMT_RGBA, G_IM_SIZ_16b, 4, 2, 1, 0);
+    gSPEndDisplayList(p++);
+    run(list2, f);
+    t = decode(f, G_TX_RENDERTILE);
+    check(t != NULL, "scoped_hash: second decode");
+    key2 = t != NULL ? t->key : 0;
+    check(key1 == key2 && key1 != 0, "scoped_hash: unused TMEM bytes do not change hash");
+}
+
 int main(void) {
     static Rs64GfxFrame frame;
 
@@ -397,5 +432,6 @@ int main(void) {
     loadtile_odd_row_swap(&frame);
     oversized_load_clamped(&frame);
     cache_hits_on_same_bytes(&frame);
+    scoped_hash_ignores_unused_tmem(&frame);
     return failures != 0;
 }

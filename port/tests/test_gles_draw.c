@@ -6,6 +6,7 @@
 #include <PR/mbi.h>
 
 #include "../src/gfx/gfx.h"
+#include "../src/gfx/hd_pack.h"
 #include "../src/gles/gles.h"
 
 #define SIZE 64
@@ -242,6 +243,130 @@ static void unknown_combine_falls_back(void) {
     check(near_rgb(pixel(32, 32), 255, 0, 255, 0), "unknown_combine_falls_back: drawn in vertex colour");
 }
 
+static void wr32(u8 *p, u32 v) {
+    p[0] = (u8)v;
+    p[1] = (u8)(v >> 8);
+    p[2] = (u8)(v >> 16);
+    p[3] = (u8)(v >> 24);
+}
+
+static void wr64(u8 *p, u64 v) {
+    wr32(p, (u32)v);
+    wr32(p + 4, (u32)(v >> 32));
+}
+
+static void hd_ktx2_uv_scaling(void) {
+    static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
+    /* 1-level 8x8 RGBA8 KTX2 representing a 4x upscaled 2x2 N64 texture */
+    u32 body_off = 80 + 24 + 4;
+    u32 body_len = 8 * 8 * 4;
+    u8 *ktx = calloc(1, body_off + body_len);
+    u8 *px = ktx + body_off;
+    int x, y;
+    Rs64GfxDraw *d;
+
+    memcpy(ktx, magic, 12);
+    wr32(ktx + 12, RS64_VK_FORMAT_R8G8B8A8_UNORM);
+    wr32(ktx + 16, 1);
+    wr32(ktx + 20, 8);
+    wr32(ktx + 24, 8);
+    wr32(ktx + 36, 1);
+    wr32(ktx + 40, 1);
+    wr32(ktx + 48, 80 + 24);
+    wr32(ktx + 52, 4);
+    wr64(ktx + 80, body_off);
+    wr64(ktx + 88, body_len);
+    wr64(ktx + 96, body_len);
+    wr32(ktx + 80 + 24, 4);
+
+    for (y = 0; y < 8; y++) {
+        for (x = 0; x < 8; x++) {
+            u8 *c = &px[(y * 8 + x) * 4];
+            int q = (y >= 4 ? 2 : 0) + (x >= 4 ? 1 : 0);
+            c[0] = (q == 0 || q == 3) ? 255 : 0;
+            c[1] = (q == 1) ? 255 : 0;
+            c[2] = (q == 2) ? 255 : 0;
+            c[3] = 255;
+        }
+    }
+
+    begin();
+    memset(&textures[0], 0, sizeof(textures[0]));
+    textures[0].width = 8;
+    textures[0].height = 8;
+    textures[0].n64_width = 2;
+    textures[0].n64_height = 2;
+    textures[0].clamp_s = textures[0].clamp_t = 1;
+    textures[0].ktx2 = ktx;
+    textures[0].ktx2_size = body_off + body_len;
+    textures[0].key = 0x9999;
+    frame.texture_count = 1;
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2,
+             (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->st_in_texels = 1;
+    screen_quad(0, 0, SIZE, SIZE, 2, 2, 255, 255, 255, 255);
+    render();
+    free(ktx);
+    textures[0].ktx2 = NULL;
+
+    check(near_rgb(pixel(16, 16), 255, 0, 0, 0), "hd_ktx2: top-left quadrant red");
+    check(near_rgb(pixel(48, 16), 0, 255, 0, 0), "hd_ktx2: top-right quadrant green");
+    check(near_rgb(pixel(16, 48), 0, 0, 255, 0), "hd_ktx2: bottom-left quadrant blue");
+    check(near_rgb(pixel(48, 48), 255, 0, 0, 0), "hd_ktx2: bottom-right quadrant red");
+}
+
+static void hd_ktx2_corrupt_mip_falls_back_cleanly(void) {
+    static const u8 magic[12] = {0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
+    /* Claim 2 levels (4x4 and 2x2) with a truncated level 1 byteLength; must fall back to clean 1x1 white, not black */
+    u32 body_off = 80 + 2 * 24 + 4;
+    u32 lvl0_len = 4 * 4 * 4;
+    u8 *ktx = calloc(1, body_off + lvl0_len + 8);
+    Rs64GfxDraw *d;
+
+    memcpy(ktx, magic, 12);
+    wr32(ktx + 12, RS64_VK_FORMAT_R8G8B8A8_UNORM);
+    wr32(ktx + 16, 1);
+    wr32(ktx + 20, 4);
+    wr32(ktx + 24, 4);
+    wr32(ktx + 36, 1);
+    wr32(ktx + 40, 2);
+    wr32(ktx + 48, 80 + 48);
+    wr32(ktx + 52, 4);
+    wr64(ktx + 80, body_off);
+    wr64(ktx + 88, lvl0_len);
+    wr64(ktx + 96, lvl0_len);
+    wr64(ktx + 104, body_off + lvl0_len);
+    wr64(ktx + 112, 4); /* too short for 2x2 RGBA8 (16 bytes) */
+    wr64(ktx + 120, 4);
+    wr32(ktx + 80 + 48, 4);
+
+    begin();
+    memset(&textures[0], 0, sizeof(textures[0]));
+    textures[0].width = 4;
+    textures[0].height = 4;
+    textures[0].n64_width = 4;
+    textures[0].n64_height = 4;
+    textures[0].clamp_s = textures[0].clamp_t = 1;
+    textures[0].ktx2 = ktx;
+    textures[0].ktx2_size = body_off + lvl0_len + 8;
+    textures[0].key = 0x999A;
+    frame.texture_count = 1;
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2,
+             (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    d->othermode_h = G_CYC_1CYCLE | G_TF_BILERP;
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->st_in_texels = 1;
+    screen_quad(0, 0, SIZE, SIZE, 4, 4, 200, 100, 50, 255);
+    render();
+    free(ktx);
+    textures[0].ktx2 = NULL;
+
+    check(near_rgb(pixel(32, 32), 200, 100, 50, 1), "hd_ktx2_corrupt_mip: falls back to white texel modulated by vertex colour");
+}
+
 int main(void) {
     int r = rs64_gles_offscreen_init(SIZE, SIZE);
 
@@ -261,5 +386,7 @@ int main(void) {
     depth_test();
     framebuffer_stays_opaque();
     unknown_combine_falls_back();
+    hd_ktx2_uv_scaling();
+    hd_ktx2_corrupt_mip_falls_back_cleanly();
     return failures != 0;
 }

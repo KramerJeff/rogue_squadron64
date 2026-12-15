@@ -287,6 +287,15 @@ static void case_timeout_dumps_and_exits_4(void) {
     osRecvMesg(&queue, NULL, OS_MESG_BLOCK);
 }
 
+static void says_still_waiting(void) {
+    fprintf(stderr, "timeout hook ran\n");
+}
+
+static void case_timeout_runs_hook(void) {
+    rs64_os_timeout_hook = says_still_waiting;
+    case_timeout_dumps_and_exits_4();
+}
+
 #ifdef RS64_TEST_UNNAMED
 #define WAITER_NAME "+0x"
 #else
@@ -316,6 +325,7 @@ static const struct test_case cases[] = {
     {"watchdog_reports_spin", case_watchdog_reports_spin, 1},
     {"watchdog_reports_lone_spin", case_watchdog_reports_lone_spin, 1, 0, "without an OS call", 16},
     {"timeout_dumps_and_exits_4", case_timeout_dumps_and_exits_4, 0, 4, WAITER_NAME, 4},
+    {"timeout_runs_hook", case_timeout_runs_hook, 0, 4, "timeout hook ran", 4},
     {"finished_threads_free_their_slots", case_finished_threads_free_their_slots, 0},
     {"destroy_then_recreate_retires_old_host_thread", case_destroy_then_recreate_retires_old_host_thread, 0},
 };

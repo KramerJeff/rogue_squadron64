@@ -36,5 +36,12 @@ unsigned int rs64_fn_handle(void *fn);
 void *rs64_fn_ptr(unsigned int handle);
 unsigned short rs64_jfif_width(void *state);
 unsigned short rs64_jfif_height(void *state);
+void rs64_gfx_tag_texture_addr(unsigned int rdram_addr, const char *asset_key);
+void rs64_gfx_tag_texture_addr_sized(unsigned int rdram_addr, const char *asset_key, unsigned short width, unsigned short height);
+void rs64_gfx_set_pending_asset_key(const char *asset_key);
+void rs64_gfx_set_pending_hmt_key(const char *hmt_path, unsigned int tex_index, const char *tex_name);
+void rs64_gfx_commit_pending_asset_tag(unsigned int rdram_addr, unsigned short width, unsigned short height);
+void rs64_gfx_on_texture_arena_free(unsigned int freed_addr, unsigned int freed_size, unsigned int arena_end);
+void rs64_gfx_clear_texture_tags(void);
 
 #endif

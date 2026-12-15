@@ -2,6 +2,7 @@
 asm/**
 assets/**
 build/**
+build_port/**
 data_blob/**
 expected/**
 m2c_output/**

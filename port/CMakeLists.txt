@@ -149,6 +149,27 @@ if(NOT ANDROID)
     target_include_directories(test_game_musyx_views PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_PATCHED}/src)
     target_link_options(test_game_musyx_views PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
     add_test(NAME test_game_musyx_views COMMAND test_game_musyx_views)
+    function(rs64_add_game_test name)
+        add_executable(${name} ${RS64_ROOT}/port/tests/${name}.c ${ARGN})
+        add_dependencies(${name} rs64_patched)
+        target_compile_options(${name} PRIVATE ${RS64_NATIVE_FLAGS})
+        target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES} ${RS64_PATCHED}/src)
+        target_link_options(${name} PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
+        target_link_libraries(${name} PRIVATE m)
+        add_test(NAME ${name} COMMAND ${name})
+    endfunction()
+    rs64_add_game_test(test_game_screen_wipe)
+    rs64_add_game_test(test_game_save_slots)
+    rs64_add_game_test(test_game_format_text)
+    rs64_add_game_test(test_game_letter_wheel)
+    rs64_add_game_test(test_game_bridge)
+    rs64_add_game_test(test_game_hangar)
+    rs64_add_game_test(test_game_view_layouts)
+    rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
+    rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
+    rs64_add_game_test(test_game_save_readback ${RS64_ROOT}/port/src/byteswap.c ${RS64_PATCHED}/src/zlib/adler32.c)
+    set_tests_properties(test_game_save_readback PROPERTIES FIXTURES_REQUIRED menus_save
+        ENVIRONMENT RS64_SAVE=${CMAKE_CURRENT_BINARY_DIR}/menus_bridge_save/eeprom.bin)
 endif()
 
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
@@ -160,8 +181,14 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c
     ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/png.c)
+target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/input.c)
+if(NOT ANDROID)
+    target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c)
+endif()
 target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
+target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c)
+set_source_files_properties(${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 if(SDL2_FOUND)
     target_compile_definitions(rs64_port PRIVATE RS64_HAVE_SDL2)
     target_include_directories(rs64_port PRIVATE ${SDL2_INCLUDE_DIRS})
@@ -232,6 +259,10 @@ add_test(NAME boot_screenshot
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_PNG=${RS64_ROOT}/tools/port/compare_png.py
     -P ${RS64_ROOT}/port/tests/boot_screenshot.cmake)
+add_test(NAME boot_screenshot_delay
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_PNG=${RS64_ROOT}/tools/port/compare_png.py
+    -DEXIT_AT=title_screen+2 -DPNG_NAME=title_delay.png -P ${RS64_ROOT}/port/tests/boot_screenshot.cmake)
 add_test(NAME golden_title
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py
@@ -246,8 +277,25 @@ add_test(NAME boot_title
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_title.cmake)
 set_tests_properties(boot_title PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 180)
+add_test(NAME title_rate
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/title_rate.cmake)
+set_tests_properties(title_rate PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 200)
 add_test(NAME boot_audio
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_WAV=${RS64_ROOT}/tools/port/compare_wav.py
     -P ${RS64_ROOT}/port/tests/boot_audio.cmake)
 set_tests_properties(boot_audio PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 240)
+function(rs64_add_menus_test name script milestone)
+    add_test(NAME ${name}
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=${name} -DSCRIPT=${RS64_ROOT}/port/tests/scripts/${script}
+        -DMILESTONE=${milestone} -P ${RS64_ROOT}/port/tests/menus.cmake)
+    set_tests_properties(${name} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 360)
+endfunction()
+if(NOT ANDROID)
+    rs64_add_menus_test(menus_account to_account.txt account_select)
+    rs64_add_menus_test(menus_bridge to_bridge.txt bridge)
+    set_tests_properties(menus_bridge PROPERTIES FIXTURES_SETUP menus_save)
+    rs64_add_menus_test(menus_launch to_launch.txt hangar_launch)
+endif()

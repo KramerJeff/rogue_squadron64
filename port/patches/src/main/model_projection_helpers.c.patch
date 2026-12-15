@@ -9,3 +9,14 @@
  
  typedef struct SplineVec3 {
      f32 x;
+@@ -87,7 +87,9 @@
+ }
+ 
+ typedef struct BoundsView {
+-    u8 pad0[0x24];
++    void *pad0[4];
++    s32 pad10[4];
++    f32 fov;
+     f32 nearZ;
+ } BoundsView;
+ 
