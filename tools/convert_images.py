@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import os
 import struct
 import sys
@@ -359,6 +360,11 @@ def write_bytes(path, data):
         f.write(data)
 
 
+def manifest_add(counts, dst, path, kind, ft, w, h):
+    rel = os.path.relpath(path, dst).replace(os.sep, "/")
+    counts["manifest"][rel] = {"kind": kind, "ft": ft, "width": w, "height": h}
+
+
 def convert_images(data, imgs, rel, dst, counts, key, written):
     outdir = os.path.join(dst, *rel.split("/"))
     for i, img in enumerate(imgs):
@@ -372,6 +378,7 @@ def convert_images(data, imgs, rel, dst, counts, key, written):
         out_path = stem + ".png"
         write_png(out_path, img["width"], img["height"], rgba)
         written.add(os.path.abspath(out_path))
+        manifest_add(counts, dst, out_path, key, img["ft"], img["width"], img["height"])
         counts[key] += 1
         if img["ft"] & (LAYER_I4 | LAYER_I8):
             try:
@@ -382,6 +389,7 @@ def convert_images(data, imgs, rel, dst, counts, key, written):
             layer_path = stem + "_layer.png"
             write_png(layer_path, img["width"] >> img["lod"], img["height"] >> img["lod"], layer)
             written.add(os.path.abspath(layer_path))
+            manifest_add(counts, dst, layer_path, "layer", 0, img["width"] >> img["lod"], img["height"] >> img["lod"])
             counts["layers"] += 1
 
 
@@ -396,6 +404,7 @@ def convert_terrain_tex(data, rel, dst, counts, written):
         out_path = os.path.join(outdir, f"{i:04d}.png")
         write_png(out_path, TERRAIN_SIDE, TERRAIN_SIDE, decode_terrain_tile(tile))
         written.add(os.path.abspath(out_path))
+        manifest_add(counts, dst, out_path, "terrain_textures", 0x20, TERRAIN_SIDE, TERRAIN_SIDE)
         counts["terrain_textures"] += 1
 
 
@@ -416,6 +425,7 @@ COUNT_KEYS = ("hmt_textures", "full_images", "partial_images", "terrain_textures
 def convert_tree(src, dst):
     counts = {k: 0 for k in COUNT_KEYS}
     counts["skipped"] = []
+    counts["manifest"] = {}
     written = set()
     for dirpath, dirnames, filenames in os.walk(src):
         dirnames.sort()
@@ -442,6 +452,7 @@ def convert_tree(src, dst):
                 out_path = os.path.join(dst, *rel.split("/")) + ".jpg"
                 write_bytes(out_path, data)
                 written.add(os.path.abspath(out_path))
+                manifest_add(counts, dst, out_path, "jfif", 0, 0, 0)
                 counts["jfif"] += 1
             else:
                 imgs = parse_full_chain(data)
@@ -454,6 +465,7 @@ def convert_tree(src, dst):
                     os.makedirs(os.path.dirname(out_path), exist_ok=True)
                     write_png(out_path, partial["width"], partial["height"], decode_image(data, partial))
                     written.add(os.path.abspath(out_path))
+                    manifest_add(counts, dst, out_path, "partial_images", partial["ft"], partial["width"], partial["height"])
                     counts["partial_images"] += 1
                 elif chain_entry(data, 0) is not None:
                     counts["skipped"].append(f"{rel}: starts like an image chain but does not parse")
@@ -466,6 +478,11 @@ def convert_tree(src, dst):
     with open(report_path, "w", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
     written.add(os.path.abspath(report_path))
+    manifest_path = os.path.join(dst, "manifest.json")
+    with open(manifest_path, "w", newline="\n") as f:
+        json.dump(counts["manifest"], f, indent=0, sort_keys=True)
+        f.write("\n")
+    written.add(os.path.abspath(manifest_path))
     prune_stale(dst, written)
     return counts
 
