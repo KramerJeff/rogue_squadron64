@@ -86,7 +86,9 @@ static void *exit_later(void *unused) {
     while (nanosleep(&wait, &wait) != 0) {
     }
     printf("frames: %u\n", rs64_vi_swap_count() - frames_at_milestone);
-    rs64_exit(0);
+    if (!rs64_present_exit_after_frames(3)) {
+        rs64_exit(0);
+    }
     return NULL;
 }
 

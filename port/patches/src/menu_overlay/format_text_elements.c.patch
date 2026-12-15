@@ -10,7 +10,15 @@
  
  #include "compiler/gcc/string.h"
  
-@@ -43,15 +45,17 @@
+@@ -25,6 +27,7 @@
+ #include "main/model_projection_helpers.h"
+ #include "menu_overlay/format_text_elements.h"
+ #include "menu_overlay/jfif_handling.h"
++#include "main/scene_slot_types.h"
+ 
+ char gAlphaAssetNameBuf[0x40];
+ u16 gGrad1TextureId;
+@@ -43,15 +46,17 @@
  };
  
  struct BackdropTextureView {
@@ -33,7 +41,7 @@
  
  struct FormatGlyphImage {
      u8 pad00[0x3C];
-@@ -71,7 +75,7 @@
+@@ -71,7 +76,7 @@
  };
  
  struct FormatMsgReq {
@@ -42,7 +50,7 @@
      struct TextureContext *ctx;
      char name[0x40];
      OSId replyTo;
-@@ -79,7 +83,7 @@
+@@ -79,7 +84,7 @@
  }; // size 0x60
  
  struct FormatMsgReply {
@@ -51,7 +59,7 @@
      u32 token;
  }; // size 0x18
  
-@@ -124,8 +128,8 @@
+@@ -124,8 +129,8 @@
      sprintf(path, "backdrop/%s", name);
      dec->image = (struct FormatGlyphImage *)loadJfifAsset(path, &params, err, dmaWorker);
      if (ctx->image->image_pixel_width == 0) {
@@ -62,7 +70,7 @@
          switch (ctx->image->flags_type.as_u16) {
              case 2:
                  ctx->nibblesPerPixel = 4;
-@@ -151,8 +155,8 @@
+@@ -151,8 +156,8 @@
          }
          elem = ctx->uiElement;
          elem->texture_id_pointer = rs_malloc(ctx->tileCount * 2, 0U);
@@ -73,7 +81,7 @@
          elem->width_scale = 1.0f;
          elem->height_scale = 1.0f;
          elem->rgba.r = 0xFF;
-@@ -289,6 +293,7 @@
+@@ -289,6 +294,7 @@
      rs_memset(ctx, 0U, sizeof(struct TextureContext));
      sprintf(path, "backdrop/%s", name);
      ctx->image = load_asset(path);
@@ -81,7 +89,7 @@
      ctx->flags = 0;
      ctx->width = tileWidth;
      ctx->height = tileHeight;
-@@ -374,6 +379,7 @@
+@@ -374,6 +380,7 @@
  
  
  struct TextureContext *allocBlankTextureContext(s16 width, s16 height) {
@@ -89,7 +97,7 @@
      struct material_entry mat = {
          .material_type = 1,
          .texture_index = 0,
-@@ -387,7 +393,7 @@
+@@ -387,7 +394,7 @@
      struct texture_entry tex = {
          .pixel_offsets       = {NULL},
          .plte_offset         = NULL,
@@ -98,7 +106,7 @@
          .width               = 0,
          .height              = 0,
          .one                 = 1,
-@@ -412,9 +418,9 @@
+@@ -412,9 +419,9 @@
      ctx->tileCount = tileCount;
      ctx->nibblesPerPixel = 1U;
      ctx->tileTextureIds = rs_malloc(tileCount * sizeof(u16), 0U);
@@ -110,7 +118,7 @@
      elem->texture_id_pointer = rs_malloc(ctx->tileCount * sizeof(u16), 0U);
      pixelBytes = (ctx->width * ctx->height * ctx->nibblesPerPixel) / 2;
      tex.width = ctx->width;
-@@ -461,7 +467,7 @@
+@@ -461,7 +468,7 @@
                  if (ctx->flags & 6) {
                      jfifReadTile((struct JfifState *)dec.alphaImage, (u8 *)dec.tex.pixel_offsets[1]);
                  }
@@ -119,7 +127,7 @@
                  *entry = (*entry == 0xFFFF) ? registerHmtTextureInTable(&dec.mat, &dec.tex, 0U)
                                              : reloadMaterialSlot(*entry, &dec.mat, &dec.tex, 0);
                  ctx->uiElement->texture_id_pointer[dec.nextTile] = ctx->tileTextureIds[dec.nextTile];
-@@ -563,8 +569,8 @@
+@@ -563,8 +570,8 @@
      openBackdropDecode(ctx, &dec, name, dmaWorker);
      decodeBackdropTiles((struct BackdropTextureView *)ctx, &dec, ((struct BackdropTextureView *)ctx)->tileCount);
      elem = ctx->uiElement;
@@ -130,7 +138,35 @@
      elem->width_scale = 1.0f;
      elem->height_scale = 1.0f;
      elem->rgba.r = 0xFF;
-@@ -801,12 +807,13 @@
+@@ -655,16 +662,11 @@
+     return msg->token;
+ }
+ 
+-struct BackdropDecodeReplyBytes {
+-    u8 pad00[0x17];
+-    u8 tokenLow;
+-};
+-
+ s32 pollBackdropDecodeReply(u8 *token) {
+-    struct BackdropDecodeReplyBytes *msg = tryRecvServiceMessage(gMainLoopWorkerId);
++    struct FormatMsgReply *msg = tryRecvServiceMessage(gMainLoopWorkerId);
+ 
+     if (msg != NULL) {
+-        *token = msg->tokenLow;
++        *token = (u8)msg->token;
+     }
+     return msg != NULL;
+ }
+@@ -674,7 +676,7 @@
+ }
+ 
+ struct TextOverlayDims {
+-    u8 pad00[0x10];
++    u8 pad00[offsetof(struct SceneViewCamera, width)];
+     s32 screenWidth;
+     s32 screenHeight;
+ };
+@@ -801,12 +803,13 @@
  };
  
  struct DropShadowTextureView {
@@ -146,7 +182,7 @@
  
  struct DropShadow;
  
-@@ -819,7 +826,7 @@
+@@ -819,7 +822,7 @@
  
  
  void updateDropShadow(struct UiLookupTable *ownerTable, struct UiLookupTable *shadowTable, u8 *ctx, f32 offset) {

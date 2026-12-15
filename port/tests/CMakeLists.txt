@@ -79,6 +79,7 @@ rs64_add_difftest(difftest_musyx_frame SOURCES difftest_musyx_frame.c ${RS64_ROO
 rs64_add_difftest(difftest_musyx_cpu_mix SOURCES difftest_musyx_cpu_mix.c ${RS64_ROOT}/port/src/audio/musyx_cpu_mix.c FUNCS decodeAdpcmSampleBlock expandBytesToPcm16ViaTable)
 rs64_add_difftest(difftest_gsm SOURCES difftest_gsm.c ${RS64_ROOT}/port/src/audio/gsm.c FUNCS decodeGsmRpe filterGsmLongTermSynthesis STUBS gsmSmallXmaxcExpMantTable gsmQlbTable)
 rs64_add_difftest(difftest_spline SOURCES difftest_spline.c ${RS64_ROOT}/port/src/spline.c FUNCS evalCubicSplineAtTime)
+rs64_add_difftest(difftest_lit_faces SOURCES difftest_lit_faces.c ${RS64_ROOT}/port/src/lit_faces.c FUNCS transformAndEmitFaceVertices fetchVertexPositionPrimary fetchIndexedVertexPosition normalizeVec3InPlace)
 if(RS64_DIFFTEST_OK)
     add_executable(test_recomp_fr test_recomp_fr.c recomp_runtime.c)
     target_compile_options(test_recomp_fr PRIVATE ${RS64_HOST_FLAGS} -std=gnu11)

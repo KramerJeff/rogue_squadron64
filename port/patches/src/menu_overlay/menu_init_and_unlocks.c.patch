@@ -1,6 +1,14 @@
 --- a/src/menu_overlay/menu_init_and_unlocks.c
 +++ b/src/menu_overlay/menu_init_and_unlocks.c
-@@ -49,19 +49,6 @@
+@@ -4,6 +4,7 @@
+ // Also: which crafts a level allows (getAvailablePlayerCraftFlags*), level and craft unlocks from medals,
+ // the secondary weapon of a craft, the level intro crawl ids, and advanceFrameAndGetDeltaTime (the menu frame dt).
+ #include "common.h"
++#include "rs64_native.h"
+ #include "common_variables.h"
+ 
+ #include "cheat_codes.h"
+@@ -49,19 +50,6 @@
  void registerSaveService(u8);
  void stopSaveServiceWorker(void);
  
@@ -20,7 +28,7 @@
  
  
  
-@@ -122,7 +109,7 @@
+@@ -122,7 +110,7 @@
  
  u16 gMenuOverlayScreen;
  u8 D_menu_overlay_800CFF58[8];
@@ -29,7 +37,7 @@
  
  void menuOverlayInit(struct GameSettings *settings, u8 startScreen, s32 screenArg) {
      u16 mixerParam;
-@@ -134,14 +121,14 @@
+@@ -134,14 +122,14 @@
      gMenuOverlayScreen = startScreen;
      gMenuOverlayActive = 1;
      modeTable = menuScreenBootConfigs; // needed to match: hoisted modeTable gives the t0 table register
@@ -46,7 +54,7 @@
          gBootConfig.videoMode.width = modeEntry->width;
          gBootConfig.videoMode.height = modeEntry->height;
          gBootConfig.videoMode.depth = 0x10;
-@@ -154,13 +141,13 @@
+@@ -154,13 +142,13 @@
          gBootConfig.memoryConfig.flags = modeEntry->flags;
          gBootConfig.soundConfig.voices = modeEntry->voices;
          gBootConfig.soundConfig.maxMusicVoices = modeEntry->maxMusicVoices;
@@ -63,7 +71,7 @@
          if (settings->expansionPakPresent == 1) {
              gBootConfig.memoryConfig.outBufSize = outBufKb << 11;
          }
-@@ -275,7 +262,7 @@
+@@ -275,7 +263,7 @@
          releaseOverlayGapHeap();
      } while ((u32)(gMenuOverlayScreen - 11) >= 2);
      settings->secondaryWeapon = getSecondaryWeaponForLevelAndCraft(settings->currentLevel, settings->vehicleId, 0);
@@ -72,3 +80,11 @@
      gMenuOverlayActive = 0;
  }
  
+@@ -639,6 +627,7 @@
+     } while (result == 0xFFFFFF);
+     gracefulMenuShutdown();
+     if (result != 0xFFFFFE) {
++        rs64_milestone("hangar_launch");
+         craftId = result;
+         settings->vehicleId = craftId;
+         return 1;

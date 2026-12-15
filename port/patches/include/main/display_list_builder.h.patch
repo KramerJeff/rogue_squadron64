@@ -8,6 +8,15 @@
  #include "PR/os.h"
  #include "PR/ultratypes.h"
  #include "PR/mbi.h"
+@@ -12,7 +13,7 @@
+ extern struct gMaterialSlots *gMaterialSlots;
+ 
+ extern struct FrameRenderState gFrameRenderState;
+-extern u8          gVideoThreadStack[0x2000]; // video thread stack
++extern u8          gVideoThreadStack[0x2000 / 4 * sizeof(void *)]; // video thread stack
+ extern s32         gVideoBufferAddresses[9];      // framebuffer partition addresses (partitionFramebufferMemory)
+ extern OSMesgQueue gSpSchedMesgQueue;
+ extern u8         *gTlutArenaLow;
 @@ -90,8 +91,8 @@
  s32  setFogColor(s32, s32, s32);
  void setViewAspectScale(f32);

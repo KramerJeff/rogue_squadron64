@@ -1,0 +1,205 @@
+#include "menu_overlay/menu_screens.c"
+
+#include <stdio.h>
+#include <string.h>
+#include <sys/mman.h>
+
+static int failures;
+static char requested[3][0x20];
+static int requests;
+static struct account_data *high_account;
+static struct ui_element dummy_element;
+static struct ui_element_mk2 dummy_text;
+
+static void check(int ok, const char *what) {
+    if (!ok) {
+        fprintf(stderr, "FAIL %s\n", what);
+        failures++;
+    }
+}
+
+char *rs_strcpy(char *d, char *s) {
+    return strcpy(d, s);
+}
+
+s32 rs_strcmp(char *a, char *b) {
+    return strcmp(a, b);
+}
+
+u8 requestBackdropDecode(struct TextureContext *ctx, char *name) {
+    if (requests < 3) {
+        strncpy(requested[requests], name, sizeof(requested[0]) - 1);
+    }
+    requests++;
+    return (u8)(0x40 + requests);
+}
+
+static u8 reply_token;
+
+s32 pollBackdropDecodeReply(u8 *token) {
+    *token = reply_token;
+    return 1;
+}
+
+struct ui_element *getTextureContextUiElement(struct TextureContext *ctx) {
+    return &dummy_element;
+}
+
+void setLookupEntryActive(struct UiLookupTable *t, void *e, u8 on) {
+}
+
+s32 getActiveAccountsBitmask(void) {
+    return 1;
+}
+
+s32 getLastSelectedAccount(void) {
+    return 0;
+}
+
+struct account_data *getAccountDataPtr(u8 i) {
+    return high_account;
+}
+
+void parseAccountDataBytes(struct account_data *a, u8 *medals) {
+    memset(medals, 0, 0x13);
+}
+
+struct ui_element *setFontText(u16 fontId, char *text, u16 slot, s16 x, s16 y) {
+    return &dummy_element;
+}
+
+void setLookupEntryPriority(struct UiLookupTable *t, struct ui_element_mk2 *e, u8 p) {
+}
+
+struct ui_element_mk2 *getFontTextElement(u16 font, u16 slot) {
+    return &dummy_text;
+}
+
+void setFontTextColor(u16 font, u16 slot, struct rgba *c) {
+}
+
+f32 scaleFontTextAboutCenter(u16 fontId, u16 slot, f32 scale) {
+    return 0.0f;
+}
+
+void setFontTextAlpha(u16 fontId, u16 slot, u8 alpha) {
+}
+
+void copyTextureContextTiles(struct TextureContext *a, struct TextureContext *b, u16 n) {
+}
+
+static void slot_images_are_requested_by_name(void) {
+    int i;
+    memset(gMenuSaveSlots, 0, sizeof(gMenuSaveSlots));
+    for (i = 0; i < 3; i++) {
+        gMenuSaveSlots[i].imageState = 3;
+    }
+    requests = 0;
+    gSelectedSaveSlot = 0;
+    queueSaveSlotImage(0, "empty");
+    queueSaveSlotImage(1, "level0");
+    queueSaveSlotImage(2, "level3");
+    updateSaveSlotImages(0, NULL, 0.1f);
+    check(requests == 3, "slot_images_are_requested_by_name: three requests");
+    check(strcmp(requested[0], "empty") == 0, "slot_images_are_requested_by_name: slot 0");
+    check(strcmp(requested[1], "level0") == 0, "slot_images_are_requested_by_name: slot 1");
+    check(strcmp(requested[2], "level3") == 0, "slot_images_are_requested_by_name: slot 2");
+}
+
+static void slot_reply_marks_the_empty_image(void) {
+    reply_token = gMenuSaveSlots[0].imageRequest;
+    gMenuSaveSlots[0].isEmpty = 0;
+    updateSaveSlotImages(0, NULL, 0.1f);
+    check(gMenuSaveSlots[0].imageReady == 1, "slot_reply_marks_the_empty_image: ready");
+    check(gMenuSaveSlots[0].isEmpty == 1, "slot_reply_marks_the_empty_image: empty");
+    reply_token = gMenuSaveSlots[1].imageRequest;
+    gMenuSaveSlots[1].isEmpty = 1;
+    updateSaveSlotImages(0, NULL, 0.1f);
+    check(gMenuSaveSlots[1].imageReady == 1, "slot_reply_marks_the_empty_image: level0 ready");
+    check(gMenuSaveSlots[1].isEmpty == 0, "slot_reply_marks_the_empty_image: level0 not empty");
+}
+
+static void account_above_4gb_is_read(void) {
+    void *page = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    check(page != MAP_FAILED && (uintptr_t)page > 0xFFFFFFFFu, "account_above_4gb_is_read: high page");
+    if (page == MAP_FAILED) {
+        return;
+    }
+    high_account = page;
+    memcpy(high_account->name, "AAA", 4);
+    high_account->playerRank = 5;
+    high_account->maxUnlockedLevel = 2;
+    memset(gMenuSaveSlots, 0, sizeof(gMenuSaveSlots));
+    requests = 0;
+    readAccountForSelectionScreen();
+    check((void *)gMenuSaveSlots[0].account == (void *)high_account, "account_above_4gb_is_read: pointer kept");
+    check(strcmp(gMenuSaveSlots[0].name, "AAA") == 0, "account_above_4gb_is_read: name");
+    check(gMenuSaveSlots[0].rank == 5, "account_above_4gb_is_read: rank");
+    check(strcmp(gMenuSaveSlots[0].pendingImage, "level2") == 0, "account_above_4gb_is_read: image");
+    check(gMenuSaveSlots[1].account == 0 && strcmp(gMenuSaveSlots[1].pendingImage, "empty") == 0, "account_above_4gb_is_read: empty slot");
+}
+
+void buildScaleMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
+    memset(m, 0, sizeof(Mat4x3));
+    m[0][0] = x;
+    m[1][1] = y;
+    m[2][2] = z;
+}
+
+void rotateMat34X(Mat4x3 m, f32 a) {
+}
+
+void rotateMat34Y(Mat4x3 m, f32 a) {
+}
+
+void rotateMat34Z(Mat4x3 m, f32 a) {
+}
+
+void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
+    m[3][0] += x;
+    m[3][1] += y;
+    m[3][2] += z;
+}
+
+f32 floatModulo(f32 a, f32 b) {
+    return 0.0f;
+}
+
+f32 quadraticEaseInOut(f32 t) {
+    return t;
+}
+
+static void slot_logo_matrix_goes_in_the_node(void) {
+    static struct MeshInstance inst;
+    struct meshdef1 *mesh = (struct meshdef1 *)&inst.meshdef1[0];
+    int i;
+
+    memset(&inst, 0, sizeof(inst));
+    inst.meshdef0[0].meshdef1_pointer = mesh;
+    memset(gMenuSaveSlots, 0, sizeof(gMenuSaveSlots));
+    for (i = 0; i < 3; i++) {
+        gRogueLogoModels[i] = (struct MenuModelObject *)&inst;
+    }
+    gMenuSaveSlots[0].isEmpty = 1;
+    gMenuSaveSlots[0].scale = 1.0f;
+    gMenuSaveSlots[0].imageFade = 1.0f;
+    gMenuSaveSlots[0].alpha = 1.0f;
+    gSaveSlotLogoRenderList = NULL;
+    drawSaveSlotLogos(NULL, 1.0f);
+    check(gSaveSlotLogoRenderList == (struct MenuRenderLink *)&inst.meshdef0[0], "slot_logo_matrix_goes_in_the_node: linked");
+    check(inst.meshdef0[0].meshdef1_pointer == mesh, "slot_logo_matrix_goes_in_the_node: mesh pointer kept");
+    check(inst.meshdef0[0].parent == NULL && inst.meshdef0[0].firstChild == NULL, "slot_logo_matrix_goes_in_the_node: tree pointers kept");
+    check(inst.meshdef0[0].mtx[0][0] == 0.4f && inst.meshdef0[0].mtx[3][2] == 15.0f, "slot_logo_matrix_goes_in_the_node: matrix");
+}
+
+int main(void) {
+    slot_images_are_requested_by_name();
+    slot_reply_marks_the_empty_image();
+    account_above_4gb_is_read();
+    slot_logo_matrix_goes_in_the_node();
+    if (failures != 0) {
+        return 1;
+    }
+    printf("test_game_save_slots: ok\n");
+    return 0;
+}

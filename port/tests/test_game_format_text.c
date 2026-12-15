@@ -1,0 +1,79 @@
+#include "menu_overlay/format_text_elements.c"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "main/scene_slot_types.h"
+
+static int failures;
+static struct FormatMsgReply reply;
+static int reply_ready;
+
+struct game_config gBootConfig;
+OSId gMainLoopWorkerId;
+
+static void check(int ok, const char *what) {
+    if (!ok) {
+        fprintf(stderr, "FAIL %s\n", what);
+        failures++;
+    }
+}
+
+OSMesg tryRecvServiceMessage(OSId id) {
+    if (!reply_ready) {
+        return NULL;
+    }
+    reply_ready = 0;
+    return &reply;
+}
+
+void insertLookupEntry(struct UiLookupTable *t, void *e, u8 p) {
+}
+
+void setLookupEntryActive(struct UiLookupTable *t, void *e, u8 on) {
+}
+
+s32 requestViFlagsClear(s32 flags) {
+    return 0;
+}
+
+static void reply_gives_the_low_byte_of_the_token(void) {
+    u8 token = 0;
+    memset(&reply, 0xEE, sizeof(reply));
+    reply.token = 0x12345607;
+    reply_ready = 1;
+    check(pollBackdropDecodeReply(&token) == 1, "reply_gives_the_low_byte_of_the_token: got a reply");
+    check(token == 0x07, "reply_gives_the_low_byte_of_the_token: token");
+    check(pollBackdropDecodeReply(&token) == 0, "reply_gives_the_low_byte_of_the_token: no second reply");
+}
+
+static void fade_covers_the_camera_viewport(void) {
+    static struct ui_element sprite;
+    static struct TextureContext ctx;
+    struct SceneViewCamera cam;
+
+    memset(&cam, 0, sizeof(cam));
+    cam.scene = (void *)0x1111111111111111ull;
+    cam.lights = (void *)0x2222222222222222ull;
+    cam.lateList = (void *)0x3333333333333333ull;
+    cam.earlyList = (void *)0x4444444444444444ull;
+    cam.width = 320;
+    cam.height = 240;
+    ctx.uiElement = &sprite;
+    gScreenFadeSprite = &ctx;
+    gScreenFadeActive = NULL;
+    startScreenFade(NULL, &cam, 16.0f);
+    check(sprite.width_scale == 320.0f / 64.0f, "fade_covers_the_camera_viewport: width");
+    check(sprite.height_scale == 240.0f / 16.0f, "fade_covers_the_camera_viewport: height");
+    check(sprite.xpos == -160.0f && sprite.ypos == -120.0f, "fade_covers_the_camera_viewport: corner");
+}
+
+int main(void) {
+    reply_gives_the_low_byte_of_the_token();
+    fade_covers_the_camera_viewport();
+    if (failures != 0) {
+        return 1;
+    }
+    printf("test_game_format_text: ok\n");
+    return 0;
+}

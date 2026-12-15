@@ -64,6 +64,10 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 41 | SDL's game-controller calls are safe from the SI thread while the window thread pumps events, and `SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER)` on the main thread after the window thread started video is fine (3a Task 2) | Plug a pad in and out many times during a windowed run, on Linux and later the Thor | Crashes or a pad that stops reading |
 | 42 | A press held 3 SI polls (3 VI retraces, about 50 ms) is long enough for every menu once the game runs at its normal rate, since the game reads the pad once per game frame (3a Task 3) | Drive the title to the hangar with the default hold after Task 1's fix; lengthen holds if presses are lost outside fades | Scripted presses ignored |
 | 43 | The title runs at 30 frames a second on the N64, as natively once `minRetraces` is 1 (the game takes two retraces a frame on its own); the menu table's `u18` byte is that `minRetraces` (3a Task 1) | Count title frames in a real N64 capture | Title animation speed, `title_rate` |
+| 44 | The game leaves the FCSR in round-to-nearest with denormals not flushed while it lights faces, so `lrintf` and host IEEE arithmetic give the N64's colour bytes (3a Task 5b) | Compare a lit menu mesh (the name wheel, the medals) pixel by pixel with a real N64 capture | Colour bytes off by one on lit meshes |
+| 45 | No one needs saves moved between a real cartridge and the port; the native EEPROM image keeps the game's words in host order (3a Task 5) | Ask the owner before adding save import or export | A cartridge save that will not load natively |
+| 46 | The red channel of specular lit faces really is the blue specular term on the N64 (my reading of `192E0.s:114`, which N64Recomp agrees with) (3a Task 5b) | A real N64 capture of a specular lit mesh (the hangar craft or the bridge) | Red tint wrong on shiny faces |
+| 47 | A point light whose distance equals its range exactly still lights the vertex (`<=`, as read from the assembly); the difftest never hits equality (3a Task 5b) | Read the branch again or add a difftest case with distance == range | One-pixel lighting edges |
 
 ## Confirmed
 

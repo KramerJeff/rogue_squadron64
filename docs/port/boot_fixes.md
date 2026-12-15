@@ -177,3 +177,67 @@ Found on the way, not fixed: `getScreenWidth` / `getScreenHeight` (`src/main/lev
 `bootWorkerEntry`. Callers: `sky.c`, `effect_objects.c`, `voice_subtitles.c`, `hud_and_pause_menu.c`,
 `mission_flow.c`. `main_game_loop.c` passes `videoMode + 0x1C` and `+ 0xC` to `applyVideoConfig`, which happen to be
 right natively too.
+
+### The title to account select (Task 4)
+
+`port/tests/scripts/to_account.txt` presses A on the title; CTest `menus_account` (`port/tests/menus.cmake`, one CTest
+per script through `rs64_add_menus_test`) runs it headless with a fresh save in `build/native/` and fails on a crash,
+a non-zero exit, `unimplemented:` or `input: still waiting`. Tests that compile a patched game file now go through
+`rs64_add_game_test` in `port/CMakeLists.txt`.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/menu_overlay/menu_screens.c` | the screen wipe's mesh is `struct ScreenWipeMeshBlob` (count, `meshdef0_inner`, `meshdef1`, `facegroup`, 48 quads, 192 vertices) built by name; the wipe handle and its three views (`ScreenWipeHandle`, `ScreenWipe`, `ScreenWipeState`) hold the images as pointers and the mesh as `struct ScreenWipeMeshBlob *`; `ScreenWipeGrid` / `ScreenWipeImage` pad to `ui_element` / `TextureContext` field offsets; the handle is allocated at its native size | `allocScreenWipeMesh` wrote 4-byte pointers at N64 offsets into a raw `0x137C`-byte block and `updateScreenWipeMesh` read `obj + 4` as an 8-byte pointer: the first A on the title crashed; the handle was allocated as 0x18 bytes | `test_game_screen_wipe` (crash, then 7 view mismatches and a handle overflow, before) |
+| `src/menu_overlay/menu_screens.c` | `MenuSaveSlot.account` is `intptr_t`; the slot image requests and the "empty" check use `gMenuSaveSlots[i].pendingImage` | the account pointer points into `gSaveDataBody`, inside the PIE image above 4 GiB, and was cut to `s32`; `pendingImage` was read at N64 offset `0x21 + i * 0x48`, so the decode worker got empty names and crashed in `jfifReadTile` | `test_game_save_slots` |
+| `src/menu_overlay/menu_screens.c` | `drawSaveSlotLogos` writes the logo matrix to `obj->mat` | it wrote at N64 offset 0x28, over the node's tree and mesh pointers; `processSceneNode` then crashed on a non-canonical pointer | `test_game_save_slots` |
+| `src/menu_overlay/format_text_elements.c` | `pollBackdropDecodeReply` reads `(u8)reply->token`; `startScreenFade` finds the viewport at `offsetof(struct SceneViewCamera, width)` | the token's low byte was read at N64 offset 0x17 (a byte view of a big-endian word), so slot images never became ready; the fade read width and height from the camera's pointer fields | `test_game_format_text` |
+| `src/menu_overlay/menu_screens.c` | milestone `account_select` once the account screen has faded in (input is read from then on) | the input scripts wait on it | `menus_account` |
+
+Found on the way, not fixed (not on the path to level 0): `drawControllerModel` (`menu_screens.c`, controller
+settings) links mesh nodes and copies their matrix at N64 offsets (`m + 0x1C`, `prev + 4`, `m + 4`).
+
+### Account select to the bridge (Task 5)
+
+`port/tests/scripts/to_bridge.txt` drives account select, three A presses on the name wheel ("AAA") and YES; CTest
+`menus_bridge` exits at the `bridge` milestone. Name entry first stopped on `unimplemented: transformAndEmitFaceVertices`
+(decisions.md, 3a Task 5); that routine and `applyMeshDLPatches` are now C (3a Task 5b). CTest
+`test_game_save_readback` then reads the save `menus_bridge` wrote (`build/native/menus_bridge_save/eeprom.bin`, a CTest
+fixture) back through the game's own `initSaveData` and `readSaveRecord` and checks that both copies hold account 0
+named "AAA" with the save marker (on an empty EEPROM image it fails 8 checks).
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/menu_overlay/menu_screens.c` | `LetterWheel`, `LetterWheelMesh` and `LetterWheelFaceGroup` pad to `meshdef0_inner`, `meshdef1` and `facegroup` field offsets; `placeLetterWheelGlyph` writes vertices, normals and the mesh flag by name | the wheel's scene nodes were laid out at N64 offsets, so the renderer read pointers out of floats and crashed on the first name entry frame | `test_game_letter_wheel` (8 failures before) |
+| `src/menu_overlay/bridge_level_select.c` | `bridgeCameraSetup` is sized and aligned for `struct BridgeRenderCtxFull`, whose `lights` and `early` are pointers, so its fields sit where `SceneViewCamera` has them; `MeshListObj` pads to `offsetof(struct MeshInstance, meshdef0)`; the bridge scene matrix is `scene->mesh->meshdef0[0].mtx`; `updateBridgeBlueLightHobs` keeps the stack array's address in a `uintptr_t` | the camera block was 0x5C bytes with `s32` pointer slots, so width, centre, far plane and matrix were read from the wrong place; `MeshListObj` and the scene matrix used N64 offsets; the blue lights cut a stack address to 32 bits and crashed on the first bridge frame | `test_game_bridge` (6 failures and a crash before) |
+| `src/main/display_list_builder.c` | `sortLitMeshFaces` adds face and vertex offsets to `uintptr_t` pointers | it cut the face and vertex pointers to 32 bits, so lit meshes outside the arena crashed | `test_game_lit_faces` (crash before) |
+| `port/src/lit_faces.c` (new) | `transformAndEmitFaceVertices` and `normalizeVec3InPlace` in C on native structs (`Rs64Light`, `Rs64LitMaterial`, `Rs64LitRenderCtx`), built with `-ffp-contract=off` | the hand-written routine (`asm/main/192E0.s:114`) was a stub; name entry is the first lit mesh | `difftest_lit_faces` against N64Recomp (228778 bytes differ with an empty body) |
+| `src/main/display_list_builder.c` | the lit-face render context travels as `intptr_t` (`renderLitTexturedMeshFaces`, `emitTexturedFaceDl`, `emitTexturedFaceGeometry`, four call sites); `struct SceneLight` has `prev` where it had `pad04[4]` | the context pointer was cut to `s32`, so a context above 4 GiB crashed; the light list layout differed from the one the lighting code walks | `test_game_lit_faces` (layout failures and a crash before) |
+| `src/menu_overlay/menu_screens.c` | `LetterWheelLight` and `MenuLight` hold the light type as a `u8` at offset 8 with the wheel at type 2 and the logo and medal lights at type 1 | the type was a `u32 flags` initialised `0x02000000` / `0x01000000`: a byte view of a big-endian word, so natively the type byte read 0 (ambient) | `test_game_letter_wheel` (3 failures before) |
+| `src/main/display_list_builder.c` | `recordDLPatch` stores `(cmd - rs64_rdram_base()) >> 3` with the tag in the top byte; `applyMeshDLPatches` turns it back into `rs64_rdram_base() + (w & 0xFFFFFF) * 8` | the patch words held `cmd >> 3` of a 64-bit address and were turned back into `0x80000000 \| offset`: the first bridge frame crashed in `applyMeshDLPatches` | `test_game_lit_faces` (crash before) |
+| `src/main/display_list_builder.c` | `gVideoThreadStack` (also the face and glyph bucket pool of three sorters) is `0x2000 / 4 * sizeof(void *)` bytes, in the header as well | the sorters treat it as 0x400 nodes of 8 bytes; natively a node is 16 bytes, so a big mesh ran past its end into `gPostSwapFlags` (the next symbol), wrote a pointer into `rdpResetPending`, and the game waited forever in `waitForPostSwapAck` after name entry | `test_game_lit_faces` (pool size checks failed before) |
+
+### The bridge and hangar to the launch (Task 7)
+
+`port/tests/scripts/to_launch.txt` continues `to_bridge.txt`: A on the bridge, A on the craft view, A in the hangar once
+the fly-in has finished. CTest `menus_launch` exits at the new `hangar_launch` milestone. The hangar camera routes were
+checked first: `findDatItemInTableByName` writes the anchor as the count, points and keys words `evalCubicSplineAtTime`
+reads, and key *i* maps to point *i* + 1 on both sides (`test_game_dat_route`), so neither side needed a fix.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/menu_overlay/hangar_scene.c` | `HangarBayDescriptor.name` is `char *`; the name-copy loop indexes the descriptor array instead of `i * 0x278 + (u32)array`; `addHangarBayToDrawList` passes 0 for `projectModelBoundsToScreen`'s unused last argument | the bay names (string literals above 4 GiB) were stored as `s32`, and the loop stepped by the N64 descriptor size: `hangarInitialize` crashed on the first `strlen` | `test_game_hangar` (1 failure before) |
+| `src/menu_overlay/hangar_scene.c` | `struct ShadowFace` and `struct ShadowHob` move above `HangarBayDescriptor`, whose `pad94` and `pad100` are sized from `ShadowHob` so `entries` sits on the shadow facegroup; `UnkByteList` pads by two pointers | each bay's shadow mesh is built in place over `node`, and the descriptor still had the N64 pads: `setByteAcrossEntryList` read the face list from the wrong place and crashed | `test_game_hangar` (4 failures before) |
+| `src/menu_overlay/hangar_scene.c`, `src/main/math_vec_trig.c`, `src/main/model_projection_helpers.c` | `HangarView.lights` / `.early` are pointers; `ViewCullCamera` and `BoundsView` start with four pointers | all three are views of the scene camera (`SceneViewCamera`), whose first four fields are pointers; `drawGlyphGrid` followed a list pointer built from `early` and `width` and crashed, and the frustum and bounds tests read width, fov, near plane and matrix 16 bytes early | `test_game_hangar`, `test_game_view_layouts` (8 failures before) |
+| `src/menu_overlay/hangar_scene.c` | `hangarShipShadowFaces` is a `struct ShadowFace[4]` initialiser (vertex indices as `u16 vtx[4]`) instead of 160 big-endian bytes | the template was a byte view of big-endian words copied raw into each shadow mesh: the face flags read `0x8E000000` and the index list offset pointed past the face, so `bindFaceVerticesToCache` indexed `gVtxCacheSlotOfVertex` with 0x1000 and wrote into `gFramePatchChunks` (the next symbol); the next `frameStartReset` crashed | `test_game_hangar` (28 failures before) |
+| `src/menu_overlay/hangar_scene.c`, `src/menu_overlay/menu_init_and_unlocks.c` | milestones `hangar` (the camera has settled and A is read) and `hangar_launch` (`runHangarMenuFromOverlay` returns a craft) | the input script waits on them | `menus_launch` |
+
+Found on the way, not fixed (not met on the path): `PauseLight` in `src/mission_overlay/hud_and_pause_menu.c` keeps
+the light type as `u32 flags = 0x01000000`, the same byte view the menu lights had; `HangarLight` declares `next` as
+`s32` but is only ever written 0, so it works. `getScreenWidth` / `getScreenHeight` (Task 1) and `drawControllerModel`
+(Task 4) were not reached by the path to `hangar_launch`.
+
+In the real run the hangar camera is sane at the `hangar` milestone: the eye (-9.2, 26.8, 8.7) looks at (-8.7, 29.3,
+17.1), next to the X-wing bay at (-8.6, 28.3, 15.1), and all six routes hold 5-13 keys with pointers inside the arena.
+The screenshot `build/golden/m3a_hangar.png` (`--exit-at hangar+2`) still shows the hangar black with one large blue
+shape under correct text, and `m3a_name_entry.png` shows the account photo with a jagged blue band where the letter
+wheel should be. Both are open; neither crashes.
