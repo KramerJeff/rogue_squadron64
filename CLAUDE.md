@@ -79,6 +79,16 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   ctest --test-dir build/native               # patches apply, object count, undefined-symbol list, port tests
   python3 tools/port/undefined_symbols.py build/native   # regenerate docs/port/undefined_symbols.md
   ```
+  Which native tests to run (owner decision, 2026-12-17). Every test carries one CTest label: `unit` (under about
+  2 s; the set runs in about 16 s), `slow` (long difftests and audio replays), `boot` (boot, title, audio, golden)
+  or `menus` (scripted menu runs); `test_labels` fails on a test without exactly one. The test helpers label `unit`
+  by default; a raw `add_test` needs its own label.
+  After a small fix (one game file's view patch, or one port module with its own unit tests), run
+  `ctest --test-dir build/native -L unit -j4` plus the boot or menu test nearest the change (`-R menus_bridge`).
+  Run the full `ctest --test-dir build/native -j4` and `cmake --build build/android` before every commit, at the
+  end of every plan task, and after any change to the OS layer, the renderer, memory or heap code, the audio
+  mixer, the boot path or how tests launch `rs64`. A failure seen only under `-j4` is a bug, not a flaky test.
+  Every port plan and agent brief cites this rule.
   Port work never edits `src/` or `include/` (owner decision, 2026-12-13). Port-only code goes in `port/`. To
   change game code natively, edit `build/native/patched/<path>` and run
   `python3 tools/port/patches.py save build/native/patched <path>` before the next build: the next apply

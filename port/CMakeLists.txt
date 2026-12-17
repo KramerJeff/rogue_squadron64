@@ -165,6 +165,7 @@ if(NOT ANDROID)
         target_link_options(${name} PRIVATE -no-pie -Wl,--unresolved-symbols=ignore-all)
         target_link_libraries(${name} PRIVATE m)
         add_test(NAME ${name} COMMAND ${name})
+        set_tests_properties(${name} PROPERTIES LABELS unit)
     endfunction()
     rs64_add_game_test(test_game_screen_wipe)
     rs64_add_game_test(test_game_save_slots)
@@ -302,7 +303,7 @@ function(rs64_add_menus_test name script milestone)
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
         -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=${name} -DSCRIPT=${RS64_ROOT}/port/tests/scripts/${script}
         -DMILESTONE=${milestone} -P ${RS64_ROOT}/port/tests/menus.cmake)
-    set_tests_properties(${name} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 360)
+    set_tests_properties(${name} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 360 LABELS menus)
 endfunction()
 if(NOT ANDROID)
     rs64_add_menus_test(menus_account to_account.txt account_select)
@@ -311,3 +312,18 @@ if(NOT ANDROID)
     rs64_add_menus_test(menus_launch to_launch.txt hangar_launch)
     rs64_add_menus_test(menus_back back_to_menu.txt bridge_craft)
 endif()
+set_tests_properties(rs64_exports_nothing native_object_count
+    undefined_symbols_current undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool
+    test_recomp_funcs compare_wav_tool rs64_help rs64_rejects_bad_rom port_patches_apply port_patches_tool golden_tool
+    PROPERTIES LABELS unit)
+set_tests_properties(test_rsp_replay PROPERTIES LABELS slow)
+set_tests_properties(boot_screenshot boot_screenshot_delay golden_title boot_headless boot_title title_rate boot_audio
+    PROPERTIES LABELS boot)
+if(NOT ANDROID)
+    set_tests_properties(test_game_tlut test_game_jfif test_game_musyx_views PROPERTIES LABELS unit)
+    set_tests_properties(test_game_save_readback PROPERTIES LABELS menus)
+endif()
+add_test(NAME test_labels
+    COMMAND ${CMAKE_COMMAND} -DCTEST=${CMAKE_CTEST_COMMAND} -DBIN=${CMAKE_BINARY_DIR}
+    -P ${RS64_ROOT}/port/tests/test_labels.cmake)
+set_tests_properties(test_labels PROPERTIES LABELS unit)

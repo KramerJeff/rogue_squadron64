@@ -239,6 +239,7 @@ hand-drawn in the game's style; the objective text is a placeholder.
 - Renderer: golden-image tests of single display lists captured from the running game, compared within a
   tolerance.
 - Patches: a test applies every patch to a fresh copy and fails when one does not apply cleanly.
+- Which tests run when (owner decision, 2026-12-17): the rule in CLAUDE.md's "Native build" paragraph ("Which native tests to run"). Every milestone plan's Global Constraints cite it.
 - The decomp's `src/` and `include/` are not changed by port work; a branch that changes them anyway runs the full
   matching build, the sha1 and `tools/check_all.sh`.
 

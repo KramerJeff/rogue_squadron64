@@ -14,6 +14,8 @@ research found. The owner's decisions (2026-12-14) are in the next section; the 
 - `--mission` and `--input` are in desktop builds only, never in the Android app.
 - Tests may start from a save the test builds at run time in ignored `build/`, with levels unlocked, to skip the
   intro and cutscenes; one slower test still runs from a fresh save. No save data is committed.
+- Tests run by the rule in CLAUDE.md's "Native build" paragraph ("Which native tests to run"): the quick check after a small fix, the full suite and Android build before every
+  commit and at the end of every task.
 - Rumble waits for milestone 5 (the Thor): `osMotorInit` keeps reporting no pak on the desktop (port's call).
 
 ## Intent

@@ -15,7 +15,7 @@
 - Port work never edits `src/` or `include/`; game changes are patches saved with `python3 tools/port/patches.py save build/native/patched <path>`.
 - Nothing generated from the ROM (N64Recomp output, captures, screenshots, saves holding game data) is committed; it lives under ignored `build/`. Tests that need the ROM skip (exit 77 or the `SKIP: no ROM` message) without it.
 - No code comments. LF line endings. Git on Windows through a Sonnet subagent. Build tools in WSL.
-- Test first for every change; each task ends with `ctest --test-dir build/native -j4` green and `cmake --build build/android` succeeding.
+- Test first for every change; tests run by the rule in CLAUDE.md's "Native build" paragraph ("Which native tests to run"): `-L unit` plus the nearest boot or menu test after a small fix; each task ends, and each commit follows, `ctest --test-dir build/native -j4` green and `cmake --build build/android` succeeding.
 - Every ruling goes to `docs/port/decisions.md` and the ledger; every guess no test confirms goes to `docs/port/open_guesses.md` under a new "Menus (milestone 3a)" heading; every fix the boot needed goes to `docs/port/boot_fixes.md`.
 - The matching ROM build is untouched (`git diff --stat master -- src include` stays empty).
 - Default controls (owner decision): gamepad left stick flies, A = A, B = B, left trigger = Z, right trigger = R, right stick = C buttons, Start = Start, Y not inverted; keyboard arrows fly, X = A, C = B, A = Z, S = R, I/J/K/L = C up/left/down/right, Enter = Start.
