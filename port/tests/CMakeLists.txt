@@ -38,6 +38,7 @@ rs64_add_test(test_rdram test_rdram.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os
 rs64_add_test(test_byteswap test_byteswap.c ${RS64_ROOT}/port/src/byteswap.c)
 rs64_add_test(test_fn_handle test_fn_handle.c ${RS64_ROOT}/port/src/fn_handle.c)
 rs64_add_test(test_collider test_collider.c ${RS64_ROOT}/port/src/collider.c)
+rs64_add_test(test_exit_at test_exit_at.c ${RS64_ROOT}/port/src/exit_at.c)
 rs64_add_test(test_gfx_walk test_gfx_walk.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os)
 target_compile_definitions(test_gfx_walk PRIVATE F3DEX_GBI)
 rs64_add_test(test_gfx_geometry test_gfx_geometry.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os)

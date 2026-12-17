@@ -1,6 +1,47 @@
 --- a/src/mission_overlay/music_zones.c
 +++ b/src/mission_overlay/music_zones.c
-@@ -364,8 +364,10 @@ void resetMusicZones(void) {
+@@ -28,14 +28,11 @@
+     f32 sizeX;          /* 0x28: box size along x */
+     u8 pad2C[4];
+     f32 sizeZ;          /* 0x30: box size along z */
+-    u8 pad34[0xA];
+-    u16 enterSong;      /* 0x3E: song selector sent on entering */
+-    u8 pad40[2];
+-    u16 h42;
+-    u8 pad44[2];
+-    u16 h46;
+-    u8 pad48[2];
+-    u16 exitSong;       /* 0x4A: song selector sent on leaving */
++    u8 pad34[8];
++    u32 enterSong;
++    u32 h42;
++    u32 h46;
++    u32 exitSong;
+     f32 innerScale;     /* 0x4C: the entry box is the box scaled by this, centred */
+     f32 f50;
+     f32 f54;
+@@ -46,15 +43,12 @@
+     s32 w68;
+     s32 exitsLeft;      /* 0x6C: when nonzero, the zone is destroyed on the exit that brings it to 0 */
+     f32 cooldown;       /* 0x70: seconds before the zone reacts again after an exit */
+-    u8 pad74[3];
+-    u8 b77;
++    u32 b77;
+     f32 f78;
+-    u8 pad7C[0x1B];
+-    u8 b97;
+-    u8 pad98[3];
+-    u8 b9B;
+-    u8 pad9C[3];
+-    u8 b9F;
++    u8 pad7C[0x18];
++    u32 b97;
++    u32 b9B;
++    u32 b9F;
+     s32 wA0;
+ } TcSrc;
+ 
+@@ -364,8 +358,10 @@
  INCLUDE_ASM("asm/nonmatchings/mission_overlay/music_zones", fake_func_800ECE04);
  
  /* garbage words in the rodata alignment padding after the last literal */

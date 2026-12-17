@@ -5,6 +5,10 @@
 
 #define MAX_SLOTS 32
 #define MAX_MODELVIEW 10
+#define OP_TRIGEN 0x05
+#define TRIGEN_SLOTS 5
+#define TRIGEN_MAX_SIDE 33
+#define TRIGEN_FLAT 0x200
 
 typedef struct {
     float x, y, z, w;
@@ -110,11 +114,21 @@ static void viewport(Rs64GfxState *s, const Gfx *cmd) {
     }
 }
 
+static void transform(float x, float y, float z, float out[4]) {
+    int k;
+    if (combined_dirty) {
+        mul(modelview, projection, combined);
+        combined_dirty = 0;
+    }
+    for (k = 0; k < 4; k++) {
+        out[k] = x * combined[0][k] + y * combined[1][k] + z * combined[2][k] + combined[3][k];
+    }
+}
+
 static void vertices(Rs64GfxFrame *f, u32 w0, u32 w1) {
     u32 count = (w0 >> 10) & 0x3F;
     const s16 *src;
     u32 i;
-    int k;
 
     if (count > MAX_SLOTS) {
         rs64_gfx_error(f, "too many vertices", 0x04, w1);
@@ -125,24 +139,13 @@ static void vertices(Rs64GfxFrame *f, u32 w0, u32 w1) {
         rs64_gfx_error(f, "vertices outside memory", 0x04, w1);
         count = 0;
     }
-    if (combined_dirty) {
-        mul(modelview, projection, combined);
-        combined_dirty = 0;
-    }
     for (i = 0; i < MAX_SLOTS; i++) {
-        float in[4];
         float out[4];
         if (i >= count) {
             slots[i].loaded = 0;
             continue;
         }
-        in[0] = src[i * 4 + 0];
-        in[1] = src[i * 4 + 1];
-        in[2] = src[i * 4 + 2];
-        in[3] = 1.0f;
-        for (k = 0; k < 4; k++) {
-            out[k] = in[0] * combined[0][k] + in[1] * combined[1][k] + in[2] * combined[2][k] + in[3] * combined[3][k];
-        }
+        transform(src[i * 4 + 0], src[i * 4 + 1], src[i * 4 + 2], out);
         slots[i].x = out[0];
         slots[i].y = out[1];
         slots[i].z = out[2];
@@ -194,6 +197,21 @@ static int slot_of(u32 ref) {
     return (int)slot;
 }
 
+static u8 fog_alpha(const Rs64GfxState *s, float z, float w) {
+    float a;
+    if (w <= 0.0f) {
+        return 0;
+    }
+    a = (z / w * (float)s->fog_multiplier + (float)s->fog_offset) / 256.0f;
+    if (a <= 0.0f) {
+        return 0;
+    }
+    if (a >= 255.0f) {
+        return 255;
+    }
+    return (u8)a;
+}
+
 static void emit(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 off[3], const u32 st[3], int textured) {
     Rs64GfxDraw *d;
     Rs64GfxVertex *v;
@@ -220,15 +238,15 @@ static void emit(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 o
             v[i].r = v[i].g = v[i].b = v[i].a = 0xFF;
             rs64_gfx_error(f, "vertex colour outside the colour block", 0xBF, off[i]);
         }
+        if (s->draw.geometry_mode & G_FOG) {
+            v[i].a = fog_alpha(s, p->z, p->w);
+        }
     }
     d->vertex_count += 3;
 }
 
-static int culled(const Rs64GfxState *s, int a, int b, int c) {
+static int culled_clip(const Rs64GfxState *s, const float *p, const float *q, const float *r) {
     u32 mode = s->draw.geometry_mode & G_CULL_BOTH;
-    const Slot *p = &slots[a];
-    const Slot *q = &slots[b];
-    const Slot *r = &slots[c];
     float det;
 
     if (mode == 0) {
@@ -237,8 +255,15 @@ static int culled(const Rs64GfxState *s, int a, int b, int c) {
     if (mode == G_CULL_BOTH) {
         return 1;
     }
-    det = p->x * (q->y * r->w - r->y * q->w) - p->y * (q->x * r->w - r->x * q->w) + p->w * (q->x * r->y - r->x * q->y);
+    det = p[0] * (q[1] * r[3] - r[1] * q[3]) - p[1] * (q[0] * r[3] - r[0] * q[3]) + p[3] * (q[0] * r[1] - r[0] * q[1]);
     return mode == G_CULL_BACK ? det > 0.0f : det < 0.0f;
+}
+
+static int culled(const Rs64GfxState *s, int a, int b, int c) {
+    float p[4] = {slots[a].x, slots[a].y, slots[a].z, slots[a].w};
+    float q[4] = {slots[b].x, slots[b].y, slots[b].z, slots[b].w};
+    float r[4] = {slots[c].x, slots[c].y, slots[c].z, slots[c].w};
+    return culled_clip(s, p, q, r);
 }
 
 static int triangles(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd, u32 op) {
@@ -288,6 +313,240 @@ static int triangles(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd, u32 op) {
         }
     }
     return textured ? 4 : 2;
+}
+
+typedef struct {
+    float clip[4];
+    float s, t;
+    u8 rgba[4];
+} GridVertex;
+
+typedef struct {
+    u32 side, level, shift, colour_side;
+    u8 edge_level[4];
+    float blend[5];
+    const s8 *heights;
+} Grid;
+
+static GridVertex grid_vertices[TRIGEN_MAX_SIDE * TRIGEN_MAX_SIDE];
+
+static u32 word(const Gfx *cmd, int k) {
+    return (k & 1) ? cmd[k / 2].words.w1 : cmd[k / 2].words.w0;
+}
+
+static float grid_height(const Grid *g, u32 x, u32 z) {
+    return g->heights[z * g->side + x];
+}
+
+static float lerp(float a, float b, float k) {
+    return a + (b - a) * k;
+}
+
+static float coarse_height(const Grid *g, u32 x, u32 z, u32 step) {
+    int odd_x = (x / step) & 1;
+    int odd_z = (z / step) & 1;
+    if (odd_x && odd_z) {
+        return (grid_height(g, x - step, z - step) + grid_height(g, x + step, z + step)) / 2.0f;
+    }
+    if (odd_x) {
+        return (grid_height(g, x - step, z) + grid_height(g, x + step, z)) / 2.0f;
+    }
+    return (grid_height(g, x, z - step) + grid_height(g, x, z + step)) / 2.0f;
+}
+
+static float morphed_height(const Grid *g, u32 x, u32 z, u32 level, float blend) {
+    u32 step = 1u << level;
+    float h = grid_height(g, x, z);
+    if ((x / step) % 2 == 0 && (z / step) % 2 == 0) {
+        return h;
+    }
+    if (2 * step > g->side - 1 || blend == 0.0f) {
+        return h;
+    }
+    return lerp(h, coarse_height(g, x, z, step), blend);
+}
+
+static int grid_edge(const Grid *g, u32 x, u32 z, u32 *along) {
+    u32 last = g->side - 1;
+    if (x == 0 || x == last) {
+        *along = z;
+        return x == 0 ? 0 : 1;
+    }
+    if (z == 0 || z == last) {
+        *along = x;
+        return z == 0 ? 2 : 3;
+    }
+    return -1;
+}
+
+static float vertex_height(const Grid *g, u32 x, u32 z) {
+    u32 along = 0;
+    int edge = grid_edge(g, x, z, &along);
+    u32 level;
+    u32 step;
+    u32 lo;
+
+    if (edge < 0) {
+        return morphed_height(g, x, z, g->level, g->blend[0]);
+    }
+    if (along == 0 || along == g->side - 1) {
+        return grid_height(g, x, z);
+    }
+    level = g->edge_level[edge] > g->level ? g->edge_level[edge] : g->level;
+    step = 1u << level;
+    if (step > g->side - 1) {
+        step = g->side - 1;
+    }
+    if (along % step == 0) {
+        return morphed_height(g, x, z, level, g->blend[edge + 1]);
+    }
+    lo = along / step * step;
+    if (edge < 2) {
+        return lerp(grid_height(g, x, lo), grid_height(g, x, lo + step), (float)(along - lo) / step);
+    }
+    return lerp(grid_height(g, lo, z), grid_height(g, lo + step, z), (float)(along - lo) / step);
+}
+
+static void grid_triangle(Rs64GfxFrame *f, Rs64GfxState *s, const GridVertex *a, const GridVertex *b,
+                          const GridVertex *c) {
+    const GridVertex *in[3] = {a, b, c};
+    Rs64GfxDraw proto;
+    Rs64GfxDraw *d;
+    Rs64GfxVertex *v;
+    int i;
+
+    if (culled_clip(s, a->clip, b->clip, c->clip)) {
+        return;
+    }
+    rs64_gfx_bind_textures(f, s);
+    proto = s->draw;
+    proto.st_in_texels = 1;
+    d = rs64_gfx_open_draw(f, &proto);
+    v = rs64_gfx_frame_add_vertices(f, 3);
+    for (i = 0; i < 3; i++) {
+        v[i].x = in[i]->clip[0];
+        v[i].y = in[i]->clip[1];
+        v[i].z = in[i]->clip[2];
+        v[i].w = in[i]->clip[3];
+        v[i].s = in[i]->s;
+        v[i].t = in[i]->t;
+        v[i].r = in[i]->rgba[0];
+        v[i].g = in[i]->rgba[1];
+        v[i].b = in[i]->rgba[2];
+        v[i].a = (s->draw.geometry_mode & G_FOG) ? fog_alpha(s, in[i]->clip[2], in[i]->clip[3]) : in[i]->rgba[3];
+    }
+    d->vertex_count += 3;
+}
+
+static void grid_draw(Rs64GfxFrame *f, Rs64GfxState *s, u32 count) {
+    u32 i;
+    u32 j;
+    for (j = 0; j + 1 < count; j++) {
+        for (i = 0; i + 1 < count; i++) {
+            const GridVertex *a = &grid_vertices[j * count + i];
+            const GridVertex *b = &grid_vertices[j * count + i + 1];
+            const GridVertex *c = &grid_vertices[(j + 1) * count + i + 1];
+            const GridVertex *e = &grid_vertices[(j + 1) * count + i];
+            grid_triangle(f, s, a, c, b);
+            grid_triangle(f, s, a, e, c);
+        }
+    }
+}
+
+static void put_rgba(u8 out[4], u32 w) {
+    out[0] = (u8)(w >> 24);
+    out[1] = (u8)(w >> 16);
+    out[2] = (u8)(w >> 8);
+    out[3] = (u8)w;
+}
+
+static void trigen_flat(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
+    float x = (s16)(word(cmd, 8) >> 16);
+    float y = (s16)(word(cmd, 8) & 0xFFFF);
+    float z = (s16)(word(cmd, 9) >> 16);
+    float size = (s16)(word(cmd, 9) & 0xFFFF);
+    float texels = (word(cmd, 7) & 0xFFFF) / 32.0f;
+    int k;
+
+    for (k = 0; k < 4; k++) {
+        GridVertex *v = &grid_vertices[k];
+        u32 hw = word(cmd, 1 + k / 2);
+        s16 h = (s16)((k & 1) ? (hw & 0xFFFF) : (hw >> 16));
+        int i = k & 1;
+        int j = k >> 1;
+        transform(x + i * size, y + h, z + j * size, v->clip);
+        v->s = i * texels;
+        v->t = j * texels;
+        put_rgba(v->rgba, word(cmd, 3 + k));
+    }
+    grid_draw(f, s, 2);
+}
+
+static void trigen_grid(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
+    u32 w0 = word(cmd, 0);
+    float x = (s16)(word(cmd, 8) >> 16);
+    float y = (s16)(word(cmd, 8) & 0xFFFF);
+    float z = (s16)(word(cmd, 9) >> 16);
+    float step = (s16)(word(cmd, 9) & 0xFFFF);
+    float texels = (word(cmd, 7) & 0xFFFF) / 32.0f;
+    const u8 *colours;
+    Grid g;
+    u32 count;
+    u32 i;
+    u32 j;
+    int k;
+
+    g.side = (w0 >> 16) & 0xFF;
+    g.shift = (w0 >> 12) & 0xF;
+    g.level = w0 & 0xFF;
+    for (k = 0; k < 4; k++) {
+        g.edge_level[k] = (u8)(word(cmd, 1) >> (24 - 8 * k));
+    }
+    for (k = 0; k < 5; k++) {
+        u32 w = word(cmd, 5 + k / 2);
+        g.blend[k] = ((k & 1) ? (w & 0xFFFF) : (w >> 16)) / 65536.0f;
+    }
+    if (g.side < 2) {
+        return;
+    }
+    if (g.side > TRIGEN_MAX_SIDE || g.level > 8) {
+        rs64_gfx_error(f, "triangle generator grid too large", OP_TRIGEN, w0);
+        return;
+    }
+    g.colour_side = ((g.side - 1) >> g.shift) + 1;
+    g.heights = rs64_gfx_resolve_range(word(cmd, 2), g.side * g.side);
+    if (g.heights == NULL) {
+        rs64_gfx_error(f, "triangle generator heights outside memory", OP_TRIGEN, word(cmd, 2));
+        return;
+    }
+    colours = rs64_gfx_resolve_range(word(cmd, 3), g.colour_side * g.colour_side * 4);
+    if (colours == NULL) {
+        rs64_gfx_error(f, "triangle generator colours outside memory", OP_TRIGEN, word(cmd, 3));
+        return;
+    }
+    count = ((g.side - 1) >> g.level) + 1;
+    for (j = 0; j < count; j++) {
+        for (i = 0; i < count; i++) {
+            GridVertex *v = &grid_vertices[j * count + i];
+            u32 gx = i << g.level;
+            u32 gz = j << g.level;
+            const u8 *c = &colours[((gz >> g.shift) * g.colour_side + (gx >> g.shift)) * 4];
+            transform(x + i * step, y + 16.0f * vertex_height(&g, gx, gz), z + j * step, v->clip);
+            v->s = i * texels;
+            v->t = j * texels;
+            memcpy(v->rgba, c, 4);
+        }
+    }
+    grid_draw(f, s, count);
+}
+
+static int trigen(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
+    if (cmd->words.w0 & TRIGEN_FLAT) {
+        trigen_flat(f, s, cmd);
+    } else {
+        trigen_grid(f, s, cmd);
+    }
+    return TRIGEN_SLOTS;
 }
 
 static int inline_fits(Rs64GfxFrame *f, const Gfx *cmd, u32 slots, u32 op) {
@@ -340,6 +599,11 @@ int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
         case 0x04:
             vertices(f, w0, w1);
             return 1;
+        case OP_TRIGEN:
+            if (!inline_fits(f, cmd, TRIGEN_SLOTS, op)) {
+                return 1;
+            }
+            return trigen(f, s, cmd);
         case 0xBE:
             if (!inline_fits(f, cmd, 2, op)) {
                 return 1;

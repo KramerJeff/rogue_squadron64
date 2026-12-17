@@ -20,17 +20,16 @@
 #include "rdram.h"
 #include "rom_symbols.h"
 #include "overlay_state.h"
+#include "exit_at.h"
 
 void rs_main(void);
 
-static const char *exit_at;
-static size_t exit_at_len;
-static double exit_after;
+static struct Rs64ExitAt exit_at;
 static u32 frames_at_milestone;
 
 static void usage(FILE *out) {
     fprintf(out,
-            "usage: rs64 --rom <rogue_squadron.z64> [--save-dir <dir>] [--exit-at <milestone>[+<seconds>]] [--timeout <seconds>]\n"
+            "usage: rs64 --rom <rogue_squadron.z64> [--save-dir <dir>] [--exit-at <milestone>[#<count>][+<seconds>]] [--timeout <seconds>]\n"
             "            [--headless | --window] [--screenshot <file.png>] [--audio] [--audio-dump <file.wav>]\n");
 #ifndef __ANDROID__
     fprintf(out, "            [--input <script>]\n");
@@ -43,8 +42,8 @@ static void input_timed_out(void) {
     const char *milestone = rs64_script_waiting(&line);
     if (milestone != NULL) {
         fprintf(stderr, "input: still waiting for %s (line %d)\n", milestone, line);
-    } else if (rs64_script_done() && exit_at != NULL) {
-        fprintf(stderr, "input: script done, still waiting for %.*s\n", (int)exit_at_len, exit_at);
+    } else if (rs64_script_done() && exit_at.name != NULL) {
+        fprintf(stderr, "input: script done, still waiting for %.*s\n", (int)exit_at.len, exit_at.name);
     }
 }
 
@@ -85,8 +84,8 @@ static int load_input(const char *path) {
 
 static void *exit_later(void *unused) {
     struct timespec wait;
-    wait.tv_sec = (time_t)exit_after;
-    wait.tv_nsec = (long)((exit_after - (double)wait.tv_sec) * 1e9);
+    wait.tv_sec = (time_t)exit_at.seconds;
+    wait.tv_nsec = (long)((exit_at.seconds - (double)wait.tv_sec) * 1e9);
     while (nanosleep(&wait, &wait) != 0) {
     }
     printf("frames: %u\n", rs64_vi_swap_count() - frames_at_milestone);
@@ -103,12 +102,12 @@ void rs64_milestone(const char *name) {
 #ifndef __ANDROID__
     rs64_script_milestone(name);
 #endif
-    if (exit_at == NULL || strlen(name) != exit_at_len || strncmp(exit_at, name, exit_at_len) != 0) {
+    if (!rs64_exit_at_hit(&exit_at, name)) {
         return;
     }
-    if (exit_at[exit_at_len] == '+') {
+    if (exit_at.seconds > 0) {
         frames_at_milestone = rs64_vi_swap_count();
-        exit_at = NULL;
+        exit_at.name = NULL;
         if (pthread_create(&t, NULL, exit_later, NULL) == 0) {
             pthread_detach(t);
         }
@@ -117,16 +116,9 @@ void rs64_milestone(const char *name) {
     }
 }
 
-static int parse_exit_at(const char *arg) {
-    const char *plus = strchr(arg, '+');
-    char *end;
-    exit_at = arg;
-    exit_at_len = plus != NULL ? (size_t)(plus - arg) : strlen(arg);
-    if (plus == NULL) {
-        return 1;
-    }
-    exit_after = strtod(plus + 1, &end);
-    return plus[1] != '\0' && *end == '\0' && exit_after > 0;
+void rs64_frame_note(int frame, const float *pos) {
+    printf("frame %d pos %.6g %.6g %.6g\n", frame, pos[0], pos[1], pos[2]);
+    fflush(stdout);
 }
 
 static void swapped(void *frame_buffer) {
@@ -160,7 +152,7 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--save-dir") == 0 && i + 1 < argc) {
             save_dir = argv[++i];
         } else if (strcmp(argv[i], "--exit-at") == 0 && i + 1 < argc) {
-            if (!parse_exit_at(argv[++i])) {
+            if (!rs64_exit_at_parse(&exit_at, argv[++i])) {
                 usage(stderr);
                 return 1;
             }

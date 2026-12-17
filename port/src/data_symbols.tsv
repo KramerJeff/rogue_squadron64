@@ -18,15 +18,11 @@ cinematic_overlay_BSS_SIZE	zero	1	0x0	256
 cinematic_overlay_BSS_START	zero	1	0x0	256
 cinematic_overlay_ROM_SIZE	zero	1	0x0	256
 cinematic_overlay_VRAM	zero	1	0x0	256
-curSeqIdByte	zero	1	0x0	256
 dataBlockHeaderSize	zero	1	0x0	256
-gGridNormalBlockCountLow	zero	1	0x0	256
-gPlayerCraftMatrices	zero	1	0x0	256
 gS3dEmitterFadeLimit	rom	4	0x3EAE0	4
 gSullustBurstColor	rom	1	0x3DE20	4
 gSullustSplashColor	rom	1	0x3DE24	4
 gSullustWakeBurstColor	rom	1	0x3DED4	4
-gTerrainTexCacheSizeLow	zero	1	0x0	256
 gTurretMuzzleAttachPoint	rom	1	0x3E29C	4
 gWaterCraftExplosionColor	rom	1	0xA8F04	4
 jpeg_natural_order	rom	1	0x10E880	80

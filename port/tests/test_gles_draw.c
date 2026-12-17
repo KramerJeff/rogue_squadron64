@@ -242,6 +242,30 @@ static void unknown_combine_falls_back(void) {
     check(near_rgb(pixel(32, 32), 255, 0, 255, 0), "unknown_combine_falls_back: drawn in vertex colour");
 }
 
+static void fog_by_shade_alpha(void) {
+    Rs64GfxDraw *d;
+
+    begin();
+    d = draw(G_CYC_2CYCLE, GBL_c1(G_BL_CLR_FOG, G_BL_A_SHADE, G_BL_CLR_IN, G_BL_1MA) | G_RM_OPA_SURF2,
+             (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_PASS2));
+    d->fog_color = 0x0000FFFF;
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 255, 0, 0, 64);
+    render();
+    check(near_rgb(pixel(32, 32), 191, 0, 64, 2), "fog_by_shade_alpha: a quarter of the way to the fog colour");
+}
+
+static void fog_by_fog_alpha(void) {
+    Rs64GfxDraw *d;
+
+    begin();
+    d = draw(G_CYC_2CYCLE, GBL_c1(G_BL_CLR_FOG, G_BL_A_FOG, G_BL_CLR_IN, G_BL_1MA) | G_RM_OPA_SURF2,
+             (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_PASS2));
+    d->fog_color = 0x0000FF40;
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 255, 0, 0, 255);
+    render();
+    check(near_rgb(pixel(32, 32), 191, 0, 64, 2), "fog_by_fog_alpha: the fog colour's own alpha picks the mix");
+}
+
 int main(void) {
     int r = rs64_gles_offscreen_init(SIZE, SIZE);
 
@@ -261,5 +285,7 @@ int main(void) {
     depth_test();
     framebuffer_stays_opaque();
     unknown_combine_falls_back();
+    fog_by_shade_alpha();
+    fog_by_fog_alpha();
     return failures != 0;
 }

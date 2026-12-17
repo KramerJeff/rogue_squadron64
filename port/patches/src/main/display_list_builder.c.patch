@@ -385,6 +385,15 @@
                      node = node->next;
                  } while (node != NULL);
              }
+@@ -2416,7 +2448,7 @@
+ // Material record walked in step with the patch slots of an unlit mesh.
+ struct UnlitMat {
+     struct UnlitMat *next; /* 0x00 */
+-    u8 pad04[4];
++    void *pad04;
+     u16 u08;               /* 0x08 */
+     u16 u0A;               /* 0x0A */
+     u16 u0C;               /* 0x0C */
 @@ -2459,7 +2491,7 @@
          node->faces = NULL;
          node->e = NULL;
@@ -394,6 +403,15 @@
          node->flags2 |= 0xC0000000;
          node->flags |= 0x10;
      } else {
+@@ -2491,7 +2523,7 @@
+             gSPLine3D(gDisplayListHead, 0, 0, 0);
+             gDisplayListHead = allocateDisplayListBuffer();
+         }
+-        if (m->b10 == 2 && m->u16_ == 0 && (*(u32 *)&m->b10 & 0xFFFFFF) == 0x20202 && m->b14 == m->b10 &&
++        if (m->b10 == 2 && m->u16_ == 0 && m->b11 == 2 && m->b12 == 2 && m->b13 == 2 && m->b14 == m->b10 &&
+             (m->u18 | m->u1A | m->u1C | m->u1E) == 0) {
+             s8 *st = m->p24;
+             s32 b = (u8)m->u20;
 @@ -2533,15 +2565,20 @@
  }
  
@@ -419,6 +437,15 @@
  
  s32 renderUnlitMeshFaces(s32 world UNUSED, s32 inv UNUSED, struct UnlitMesh *mesh) {
      struct DisplayListBuffer *chunk;
+@@ -2575,7 +2612,7 @@
+                         }
+                         last = m->matIdx;
+                     }
+-                    if (m->b10 == 2 && m->u16_ == 0 && (*(u32 *)&m->b10 & 0xFFFFFF) == 0x20202 &&
++                    if (m->b10 == 2 && m->u16_ == 0 && m->b11 == 2 && m->b12 == 2 && m->b13 == 2 &&
+                         m->b14 == m->b10 && m->u18 == 0 && m->u1A == 0 && m->u1C == 0 && m->u1E == 0) {
+                         s8 *st = m->p24;
+                         s32 b = (u8)m->u20;
 @@ -2710,7 +2747,7 @@
  
  // A single camera-facing quad (billboard) as buildOrientedFaceGeometry reads it.

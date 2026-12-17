@@ -191,12 +191,20 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_overlay_switch ${RS64_PATCHED}/src/main/overlay_loading.c
         ${RS64_PATCHED}/src/menu_overlay/format_text_elements.c ${RS64_ROOT}/port/src/overlay_state.c)
     target_link_libraries(test_game_overlay_switch PRIVATE rs64_os)
+    rs64_add_game_test(test_game_craft ${RS64_ROOT}/port/tests/game_craft_anim_view.c)
+    rs64_add_game_test(test_game_scene ${RS64_PATCHED}/src/main/level_config.c)
+    rs64_add_game_test(test_game_sound ${RS64_PATCHED}/src/main/speech_playback.c
+        ${RS64_PATCHED}/src/main/streamed_voices_3d_audio.c ${RS64_ROOT}/port/tests/game_music_view.c)
+    rs64_add_game_test(test_game_npc ${RS64_ROOT}/port/tests/game_debris_view.c ${RS64_ROOT}/port/tests/game_dat_setup_view.c)
+    rs64_add_game_test(test_game_hud)
+    rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
+        ${RS64_ROOT}/port/tests/game_grid_raster_view.c ${RS64_ROOT}/port/tests/game_grid_dl_view.c)
 endif()
 
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
-add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/rom_symbols.c
+add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/rom_symbols.c
     ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
@@ -310,6 +318,10 @@ add_test(NAME boot_audio
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_WAV=${RS64_ROOT}/tools/port/compare_wav.py
     -P ${RS64_ROOT}/port/tests/boot_audio.cmake)
 set_tests_properties(boot_audio PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 240)
+add_test(NAME boot_demo
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DFRAMES=300 -P ${RS64_ROOT}/port/tests/boot_demo.cmake)
+set_tests_properties(boot_demo PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 900 LABELS boot WILL_FAIL TRUE)
 function(rs64_add_menus_test name script milestone)
     add_test(NAME ${name}
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64

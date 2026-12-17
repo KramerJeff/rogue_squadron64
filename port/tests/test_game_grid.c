@@ -1,0 +1,71 @@
+#include "main/grid_cell_cache.c"
+
+#include <stddef.h>
+#include <stdio.h>
+
+static int failures;
+
+static void check(int ok, const char *what) {
+    if (!ok) {
+        fprintf(stderr, "FAIL %s\n", what);
+        failures++;
+    }
+}
+
+void rs64t_grid_mesh_view(size_t *o);
+void rs64t_grid_layer_view(size_t *o);
+void rs64t_grid_raster_view(size_t *o);
+void rs64t_grid_dl_view(size_t *o);
+u32 rs64t_unlit_first_word(const u8 *lods);
+
+#define CELL(f) offsetof(struct GridCellNode, f)
+#define FACE(f) (CELL(f) - CELL(faceLinks))
+
+static void grid_cell_views_line_up(void) {
+    size_t mesh[6], layer[6], raster[4], dl[8];
+    rs64t_grid_mesh_view(mesh);
+    rs64t_grid_layer_view(layer);
+    rs64t_grid_raster_view(raster);
+    rs64t_grid_dl_view(dl);
+    check(mesh[0] == CELL(unk30), "GridCell lod");
+    check(mesh[1] == CELL(heights), "GridCell heights");
+    check(mesh[2] == CELL(colors), "GridCell colours");
+    check(mesh[3] == CELL(litColors), "GridCell lit colours");
+    check(mesh[4] == sizeof(struct GridCellNode), "GridCell size");
+    check(mesh[5] == CELL(u.s.flags), "GridCell flags");
+    check(layer[0] == CELL(unk30), "water cell lod");
+    check(layer[1] == CELL(heights), "water cell heights");
+    check(layer[2] == CELL(litColors), "water cell colours");
+    check(layer[3] == CELL(u.s.flags), "water cell flags");
+    check(layer[4] == CELL(litColors), "LblCell colours");
+    check(layer[5] == CELL(u.s.flags), "LblCell flags");
+    check(raster[0] == CELL(facePos), "GridFace position");
+    check(raster[1] == CELL(unk30), "GridFace lod");
+    check(raster[2] == CELL(unk36), "GridFace blend");
+    check(raster[3] == CELL(u.s.flags), "GridMesh flags");
+    check(dl[0] == FACE(facePos), "UnlitMat position");
+    check(dl[1] == FACE(unk30), "UnlitMat lod");
+    check(dl[2] == FACE(unk36), "UnlitMat blend");
+    check(dl[3] == FACE(unk40), "UnlitMat size");
+    check(dl[4] == FACE(heights), "UnlitMat heights");
+    check(dl[5] == FACE(colors), "UnlitMat colours");
+    check(dl[6] == FACE(materialId), "UnlitMat material");
+    check(dl[7] == FACE(unk4E), "UnlitMat flags");
+}
+
+static void flat_form_needs_the_four_corner_levels(void) {
+    static const u8 flat[5] = {2, 2, 2, 2, 2};
+    static const u8 lastDiffers[5] = {2, 2, 2, 3, 2};
+    check((rs64t_unlit_first_word(flat) & 0xFF00) == 0x200, "all corners at level 2 use the flat form");
+    check((rs64t_unlit_first_word(lastDiffers) & 0xFF) == 2, "a fourth corner at level 3 uses the full form");
+}
+
+int main(void) {
+    grid_cell_views_line_up();
+    flat_form_needs_the_four_corner_levels();
+    if (failures != 0) {
+        return 1;
+    }
+    printf("test_game_grid: ok\n");
+    return 0;
+}

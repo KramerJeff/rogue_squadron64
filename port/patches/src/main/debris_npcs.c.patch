@@ -145,6 +145,15 @@
      struct UnkMultiEventTemplate tmpl;
      struct NpcContext *ctx;
  
+@@ -1538,7 +1544,7 @@
+     return 0xFFFF;
+ }
+ 
+-u16 spawnAttachPointTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, s32 attachName, u8 attachIdx, s32 color, u8 directTarget) {
++u16 spawnAttachPointTrailNpc(u16 npc, f32 halfWidth, s32 lifetime, char *attachName, u8 attachIdx, void *color, u8 directTarget) {
+     struct UnkMultiEventTemplate tmpl;
+     u8 mtx[0x30];
+     struct NpcContext *ctx;
 @@ -1612,8 +1618,10 @@
  INCLUDE_ASM("asm/nonmatchings/main/debris_npcs", fake_func_80072CE8);
  

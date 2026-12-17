@@ -39,3 +39,22 @@
                              default:
                              case 0:
                                  name = "wmxwng";
+@@ -464,7 +464,7 @@
+ 
+     switch (*(u16 *)item) {
+     case 20:
+-        slot = spawnNpcOfType(updateDestructionDebrisNpc, item, (((3 - *(u16 *)(item + 0x8A)) << 6) | 1) & 0xFFC1, 0x28);
++        slot = spawnNpcOfType(updateDestructionDebrisNpc, item, (((3 - (u16)*(s32 *)(item + 0x88)) << 6) | 1) & 0xFFC1, 0x28);
+         break;
+     case 12: case 18: case 19: case 41: case 67:
+         slot = spawnNpcOfType((npc_update)npcTieVariantUpdate, item, 2, 0x55);
+@@ -705,8 +705,7 @@
+     s32 countIdx;
+     s32 delta;
+     s32 boolIdx;
+-    u8 pad0C[3];
+-    u8 value;
++    u32 value;
+ } DatTriggerEffect;
+ 
+ void applyDatObjectiveTriggerEffect(void *datItem, u8 which) {

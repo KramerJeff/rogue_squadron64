@@ -12,6 +12,8 @@
 #define OP_CHUNK_END 0xB5
 #define CHUNK_HEADER_SLOT 1
 #define OP(x) ((u32)(u8)(x))
+#define MW_FOG_MULTIPLIER 0x08
+#define MW_FOG_OFFSET 0x0A
 
 typedef struct {
     const Gfx *start;
@@ -55,6 +57,10 @@ static void moveword(u32 w0, u32 w1) {
     u32 offset = bits(w0, 8, 16);
     if (index == G_MW_SEGMENT) {
         rs64_gfx_segment_set((int)(offset / 4), w1);
+    } else if (index == MW_FOG_MULTIPLIER) {
+        state.fog_multiplier = (s32)w1;
+    } else if (index == MW_FOG_OFFSET) {
+        state.fog_offset = (s32)w1;
     }
 }
 

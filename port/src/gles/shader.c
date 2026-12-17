@@ -6,6 +6,9 @@
 #include "gles.h"
 
 #define CACHE_SIZE 1024
+#define FOG_NONE 0
+#define FOG_BY_SHADE 1
+#define FOG_BY_FOG 2
 
 typedef struct {
     u32 combine_hi, combine_lo;
@@ -122,8 +125,10 @@ static void fragment_source(char *out, size_t size, const Key *k) {
     } else if (k->alpha_compare == G_AC_DITHER) {
         at += snprintf(out + at, size - at, "    if (c.a < 0.5) discard;\n");
     }
-    if (k->fog) {
+    if (k->fog == FOG_BY_SHADE) {
         at += snprintf(out + at, size - at, "    c.rgb = mix(c.rgb, u_fog.rgb, shade.a);\n");
+    } else if (k->fog == FOG_BY_FOG) {
+        at += snprintf(out + at, size - at, "    c.rgb = mix(c.rgb, u_fog.rgb, u_fog.a);\n");
     }
     at += snprintf(out + at, size - at, "    o = c;\n}\n");
     if (break_next) {
@@ -206,7 +211,13 @@ static void locate(Rs64GlesProgram *out, GLuint p) {
 }
 
 static int fog_on(const Rs64GfxDraw *d) {
-    return field(d->othermode_l, 30, 2) == G_BL_CLR_FOG && field(d->othermode_l, 26, 2) == G_BL_A_SHADE;
+    if (field(d->othermode_l, 30, 2) != G_BL_CLR_FOG) {
+        return FOG_NONE;
+    }
+    if (field(d->othermode_l, 26, 2) == G_BL_A_SHADE) {
+        return FOG_BY_SHADE;
+    }
+    return field(d->othermode_l, 26, 2) == G_BL_A_FOG ? FOG_BY_FOG : FOG_NONE;
 }
 
 static u32 hash(const Key *k) {

@@ -1,6 +1,27 @@
 --- a/src/mission_overlay/hud_and_pause_menu.c
 +++ b/src/mission_overlay/hud_and_pause_menu.c
-@@ -573,7 +573,7 @@
+@@ -63,7 +63,8 @@
+ struct PauseLightNode {
+     struct PauseLightNode *next;
+     struct PauseLightNode *prev;
+-    u32 flags;
++    u8 type;
++    u8 pad09[3];
+     u32 pad0C[3];
+     Vec3f dir;
+     Vec3f color;
+@@ -207,8 +208,8 @@
+     { 0xFFFF, 0, 0 },
+ };
+ struct PauseLight gPauseMedalLights = {
+-    { &gPauseMedalLights.second, 0, 0x01000000, { 0, 0, 0 }, { 0.0f, 0.0f, 1.0f }, { 0.25f, 0.25f, 0.25f }, 0.0f, { 0 } },
+-    { 0, &gPauseMedalLights.first, 0x01000000, { 0, 0, 0 }, { -0.5f, 0.5f, 4.0f }, { 1.0f, 1.0f, 1.0f }, 10.0f, { 0 } },
++    { &gPauseMedalLights.second, 0, 1, { 0 }, { 0, 0, 0 }, { 0.0f, 0.0f, 1.0f }, { 0.25f, 0.25f, 0.25f }, 0.0f, { 0 } },
++    { 0, &gPauseMedalLights.first, 1, { 0 }, { 0, 0, 0 }, { -0.5f, 0.5f, 4.0f }, { 1.0f, 1.0f, 1.0f }, 10.0f, { 0 } },
+ };
+ u32 D_mission_overlay_80109FD4[3] = { 0x00403021, 0x0C008DB5, 0x00000000 };
+ 
+@@ -573,7 +574,7 @@
          Mat4x3 *mtx;
          s32 y;
  
@@ -9,7 +30,7 @@
          self->ctx = (UNIDENTIFIED_TYPE *)hud;
          initHudElement(hud, 0, &hud->barTexIds[1], NULL, 0, 0, 1.0f, 0);
          hud->elems[0].flags |= 0x2400003;
-@@ -1860,7 +1860,9 @@
+@@ -1860,7 +1861,9 @@
  INCLUDE_ASM("asm/nonmatchings/mission_overlay/hud_and_pause_menu", fake_func_800C41AC);
  
  // Garbage words in the .rodata alignment padding after drawPauseMenu's last literal (1.3f).

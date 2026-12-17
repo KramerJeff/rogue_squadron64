@@ -8,6 +8,15 @@
  #include "common.h"
  #include "PR/ultratypes.h"
  
+@@ -128,7 +129,7 @@
+     f32 rot[3];                    /* 0x1C */
+     f32 scale[3];                  /* 0x28 */
+     u8 pad34[0x5C - 0x34];
+-    char *name;                    /* 0x5C */
++    u32 name;
+     u8 pad60[0x6C - 0x60];
+     union {
+         s32 health[4];             /* 0x6C: per difficulty */
 @@ -227,14 +228,18 @@
      s32 i;
  
@@ -30,6 +39,15 @@
              hdr->ent.flags_type |= 0x2000;
              mat.material_type = 1;
              mat.material_name[0] = 0;
+@@ -669,7 +674,7 @@
+     releaseMeshInstance(state->mesh);
+     switch (state->params->variant) {
+         default:
+-            name = state->params->name;
++            name = (char *)(uintptr_t)state->params->name;
+             break;
+         case 1:
+             name = "bld_a_dst";
 @@ -714,8 +719,7 @@
      linkNpcIntoChain(gNpcCategoryHeads[10], self);
      return 1;
@@ -40,6 +58,24 @@
  
  extern s32 gMissionDifficulty;
  extern u32 gMissionMode;
+@@ -757,7 +761,7 @@
+             ctx->outOfRange = 0;
+             ctx->destroyed = 0;
+             ctx->frame[3][0] = ctx->frame[3][1] = ctx->frame[3][2] = 0.0f;
+-            ctx->mesh = instantiateHobObjectByName(arg->tmpl.name);
++            ctx->mesh = instantiateHobObjectByName((char *)(uintptr_t)arg->tmpl.name);
+             if (ctx->params->scale[1] > ctx->params->scale[0]) {
+                 if (ctx->params->scale[2] < ctx->params->scale[1]) {
+                     ctx->mesh->flags |= 0x400;
+@@ -774,7 +778,7 @@
+             }
+             ctx->radius = ctx->mesh->object_entry->afloat_list[2] * maxScale;
+             if (gCinematicActive != 0) {
+-                alreadyDestroyed = getCutsceneDestroyedModel(arg->tmpl.name, NULL, (s32)arg->tmpl.pos, ctx->params->variant);
++                alreadyDestroyed = getCutsceneDestroyedModel((char *)(uintptr_t)arg->tmpl.name, NULL, (s32)arg->tmpl.pos, ctx->params->variant);
+             } else {
+                 alreadyDestroyed = *(gMissionDifficulty + ctx->params->u6C.health) <= 0;
+             }
 @@ -1017,9 +1021,11 @@
  }
  

@@ -71,6 +71,7 @@ typedef struct {
     u16 cimg_width;
     u8 cimg_fmt, cimg_siz;
     u32 zimg;
+    s32 fog_multiplier, fog_offset;
 } Rs64GfxState;
 
 void rs64_gfx_run_task(OSTask *task);

@@ -1,6 +1,31 @@
 --- a/src/mission_overlay/player_craft_physics.c
 +++ b/src/mission_overlay/player_craft_physics.c
-@@ -234,7 +234,7 @@ struct UnkPlayerMtx {
+@@ -182,13 +182,13 @@
+     if (gMissionMode != 0) {
+         return;
+     }
+-    if (patternId < craft->rumblePatternId && isRumbleSlotActive(((u8 *)&craft->playerIndex)[3])) {
++    if (patternId < craft->rumblePatternId && isRumbleSlotActive((u8)craft->playerIndex)) {
+         return;
+     }
+     if (craft->rumbleHandle != -1) {
+         stopRumbleEffect(craft->rumbleHandle);
+     }
+-    craft->rumbleHandle = startRumbleEffect(((u8 *)&craft->playerIndex)[3], (UNIDENTIFIED_TYPE *)gRumblePatterns[patternId]);
++    craft->rumbleHandle = startRumbleEffect((u8)craft->playerIndex, (UNIDENTIFIED_TYPE *)gRumblePatterns[patternId]);
+     if (craft->rumbleHandle != -1) {
+         craft->rumblePatternId = patternId;
+     }
+@@ -202,7 +202,7 @@
+     f32 offTime;
+ 
+     stopAllRumbleEffects();
+-    clearControllerPakPresence(((u8 *)&craft->playerIndex)[3]);
++    clearControllerPakPresence((u8)craft->playerIndex);
+     craft->rumblePatternId = 0;
+     craft->rumbleHandle = -1;
+     for (i = 0; i < 13; i++) {
+@@ -234,7 +234,7 @@
  extern Vec3f gLevelCenter;
  void normalizeVec3IfNonZero(Vec3f);
  
@@ -9,3 +34,46 @@
  
  void steerCraftBackInsideFlightBounds(struct inner_player_struct *craft, f32 dt) {
      Vec3f a;
+@@ -1156,7 +1156,7 @@
+     if (craft->stateTimer <= 0.0f) {
+         flags = craft->stateFlags.flags | 0x100;
+         craft->stateFlags.flags = flags;
+-        if (*(u16 *)((u8 *)&gPlayerCraftMatrices[craft->playerIndex] - 0xD0) & 0x20) {
++        if (gPlayers[craft->playerIndex].inner.stateFlags.flags & 0x20) {
+             return;
+         }
+         craft->stateFlags.flags = (flags & 0xFFE6) | 0x20;
+@@ -1168,7 +1168,7 @@
+             craft->frame.v.pos[1] = ground[1] - 0.125f;
+         }
+         if (gMissionMode == 0) {
+-            gDyingPlayerIndex = ((u8 *)&craft->playerIndex)[3];
++            gDyingPlayerIndex = (u8)craft->playerIndex;
+             gMissionEventRequests |= 2;
+         }
+         return;
+@@ -1434,7 +1434,7 @@
+     if (gDebugFreeCameraActive != 0 && (gSceneViewSlots[craft->playerIndex].camera->flags & 0x80)) {
+         return;
+     }
+-    flags = *(u16 *)((u8 *)&gPlayerCraftMatrices[craft->playerIndex] - 0xD0);
++    flags = gPlayers[craft->playerIndex].inner.stateFlags.flags;
+     if (flags & 8) {
+         updateCraftDeathSpiral(craft, dt);
+         return;
+@@ -2035,13 +2035,13 @@
+     if (gMissionMode != 0) {
+         return;
+     }
+-    if (patternId < craft->rumblePatternId && isRumbleSlotActive(((u8 *)&craft->playerIndex)[3])) {
++    if (patternId < craft->rumblePatternId && isRumbleSlotActive((u8)craft->playerIndex)) {
+         return;
+     }
+     if (craft->rumbleHandle != -1) {
+         stopRumbleEffect(craft->rumbleHandle);
+     }
+-    craft->rumbleHandle = startRumbleEffect(((u8 *)&craft->playerIndex)[3], (UNIDENTIFIED_TYPE *)gRumblePatterns[patternId]);
++    craft->rumbleHandle = startRumbleEffect((u8)craft->playerIndex, (UNIDENTIFIED_TYPE *)gRumblePatterns[patternId]);
+     if (craft->rumbleHandle != -1) {
+         craft->rumblePatternId = patternId;
+     }

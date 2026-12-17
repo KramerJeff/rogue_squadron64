@@ -11,6 +11,7 @@ unsigned char *rs64_rdram_base(void);
 unsigned char *rs64_rdram_end(void);
 void *rs64_low_alloc(unsigned int size);
 void rs64_milestone(const char *name);
+void rs64_frame_note(int frame, const float *pos);
 void rs64_overlay_restore(int overlay);
 void rs64_cont_consumed(void);
 void rs64_exit(int code);

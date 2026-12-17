@@ -178,6 +178,119 @@ static void test_bad_offset(void) {
     check(rs64_dat_swap(f, FILE_SIZE) != 0, "bucket without an end");
 }
 
+#define ONE_LIST 0x48
+#define ONE_ITEM 0x4C
+#define ONE_MAX 0x200
+
+static void one(u8 *f, int type, u16 sub, u32 size) {
+    memset(f, 0, ONE_MAX);
+    put32(f + type * 8, 1);
+    put32(f + type * 8 + 4, ONE_LIST);
+    put32(f + ONE_LIST, ONE_ITEM - ONE_LIST);
+    put16(f + ONE_ITEM, sub);
+    f[ONE_ITEM + 2] = (u8)type;
+    put32(f + ONE_ITEM + 8, size);
+}
+
+static int one_swap(u8 *f, u32 size) {
+    return rs64_dat_swap(f, ONE_ITEM + size);
+}
+
+static void test_unknown_item_type(void) {
+    u8 f[ONE_MAX];
+    one(f, 0, 0x50, 0x60);
+    check(one_swap(f, 0x60) != 0, "type 0 item 0x50 is unknown");
+    one(f, 7, 0x03, 0x60);
+    check(one_swap(f, 0x60) != 0, "a spline in the type 7 list is unknown");
+    one(f, 6, 0x10, 0xB0);
+    check(one_swap(f, 0xB0) == 0, "a music zone is known");
+}
+
+static void test_zone_list_halfwords(void) {
+    static const u16 subs[] = {0x0E, 0x13, 0x14, 0x27, 0x3B, 0x3D, 0x46, 0x4B, 0x01, 0x02, 0x26};
+    u8 f[ONE_MAX];
+    u32 k;
+    int i;
+    for (k = 0; k < sizeof(subs) / sizeof(subs[0]); k++) {
+        one(f, 0, subs[k], 0xA0);
+        for (i = 0; i < 12; i++) {
+            put16(f + ONE_ITEM + 0x34 + i * 2, (u16)(0x100 * i + 1));
+        }
+        put32(f + ONE_ITEM + 0x4C, 2);
+        check(one_swap(f, 0xA0) == 0, "zone list item");
+        check(rd16(f + ONE_ITEM + 0x34) == 1 && rd16(f + ONE_ITEM + 0x36) == 0x101, "zone list starts in order");
+        check(rd16(f + ONE_ITEM + 0x4A) == 0xB01, "zone list ends in order");
+        check(rd32(f + ONE_ITEM + 0x4C) == 2, "flags after the zone list");
+    }
+}
+
+static void test_hangar_floats(void) {
+    u8 f[ONE_MAX];
+    one(f, 0, 0x07, 0x60);
+    putf(f + ONE_ITEM + 0x40, 2.5f);
+    putf(f + ONE_ITEM + 0x44, -4.0f);
+    check(one_swap(f, 0x60) == 0, "hangar item");
+    check(rdf(f + ONE_ITEM + 0x40) == 2.5f && rdf(f + ONE_ITEM + 0x44) == -4.0f, "hangar floats stay words");
+}
+
+static void test_phased_variant(void) {
+    u8 f[ONE_MAX];
+    one(f, 0, 0x46, 0xA8);
+    put16(f + ONE_ITEM + 0x8E, 3);
+    put32(f + ONE_ITEM + 0x90, 0x98);
+    memcpy(f + ONE_ITEM + 0x98, "phase_ab", 9);
+    check(one_swap(f, 0xA8) == 0, "phased item");
+    check(rd16(f + ONE_ITEM + 0x8E) == 3, "phased variant halfword");
+    check(rd32(f + ONE_ITEM + 0x90) == 0x98 && strcmp((char *)f + ONE_ITEM + 0x98, "phase_ab") == 0, "phased name kept");
+}
+
+static void check_string_field(int type, u16 sub, u32 size, u32 field, const char *what) {
+    u8 f[ONE_MAX];
+    one(f, type, sub, size);
+    put32(f + ONE_ITEM + 0x4C, 2);
+    put32(f + ONE_ITEM + field, size - 0x10);
+    memcpy(f + ONE_ITEM + size - 0x10, "\x01" "ab|cd_ef", 9);
+    check(one_swap(f, size) == 0, what);
+    check(rd32(f + ONE_ITEM + field) == size - 0x10, what);
+    check(memcmp(f + ONE_ITEM + size - 0x10, "\x01" "ab|cd_ef", 9) == 0, what);
+}
+
+static void test_string_fields(void) {
+    check_string_field(0, 0x0E, 0xB0, 0x8C, "probe droid name");
+    check_string_field(0, 0x13, 0xB0, 0x8C, "TIE bomber name");
+    check_string_field(0, 0x3B, 0xB0, 0x8C, "trooper name");
+    check_string_field(0, 0x3D, 0xB0, 0x8C, "civilian name");
+    check_string_field(0, 0x27, 0xB0, 0x94, "wingman name");
+    check_string_field(0, 0x26, 0xB0, 0x64, "camera target");
+    check_string_field(0, 0x26, 0xB0, 0x68, "camera name");
+    check_string_field(0, 0x01, 0xB0, 0x90, "player start script");
+    check_string_field(7, 0x19, 0xD0, 0x78, "spawner names");
+    check_string_field(7, 0x20, 0x70, 0x4C, "forced target name");
+    check_string_field(7, 0x3A, 0x60, 0x2C, "radar marker item");
+}
+
+static void test_spline_events(void) {
+    u8 f[ONE_MAX];
+    one(f, 3, 0x03, 0x1A0);
+    put32(f + ONE_ITEM + 0x28, 2);
+    put32(f + ONE_ITEM + 0x2C, 0x180);
+    put32(f + ONE_ITEM + 0xD8, 8);
+    put16(f + ONE_ITEM + 0xDC, 7);
+    put16(f + ONE_ITEM + 0xDE, 0x1D);
+    put16(f + ONE_ITEM + 0xE0, 7);
+    put16(f + ONE_ITEM + 0xE2, 0x1F);
+    putf(f + ONE_ITEM + 0x180, 0.25f);
+    put16(f + ONE_ITEM + 0x186, 1);
+    putf(f + ONE_ITEM + 0x188, 0.75f);
+    put16(f + ONE_ITEM + 0x18E, 0);
+    check(one_swap(f, 0x1A0) == 0, "spline item");
+    check(rdf(f + ONE_ITEM + 0x180) == 0.25f && rd16(f + ONE_ITEM + 0x184) == 0 && rd16(f + ONE_ITEM + 0x186) == 1,
+          "first event");
+    check(rdf(f + ONE_ITEM + 0x188) == 0.75f && rd16(f + ONE_ITEM + 0x18E) == 0, "second event");
+    check(rd16(f + ONE_ITEM + 0xDC) == 7 && rd16(f + ONE_ITEM + 0xDE) == 0x1D, "first command");
+    check(rd16(f + ONE_ITEM + 0xE0) == 7 && rd16(f + ONE_ITEM + 0xE2) == 0x1F, "second command");
+}
+
 static void test_arena_string(void) {
     char src[] = "tie_fighter";
     char *copy = rs64_arena_string(src);
@@ -193,5 +306,11 @@ int main(void) {
     test_data_after_strings();
     test_hash();
     test_bad_offset();
+    test_unknown_item_type();
+    test_zone_list_halfwords();
+    test_hangar_floats();
+    test_phased_variant();
+    test_string_fields();
+    test_spline_events();
     return failures != 0;
 }

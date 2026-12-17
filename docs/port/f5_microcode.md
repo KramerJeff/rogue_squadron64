@@ -112,6 +112,77 @@ the scale, over 65536, gives S10.5 texels from 0 to width - 1. Built by the mate
 right after `gSPTexture` with a zero scale; the renderer stores it as the G_TEXTURE scale. Before this was handled
 the third slot was read as a command, which showed up as opcodes 0x0e to 0x7e.
 
+## 0x05: triangle generator (terrain tiles)
+
+Five slots, ten words `g[0]`-`g[9]`, built by `renderFlatMeshFaceGroup` (and rewritten in place by
+`renderUnlitMeshFaces`). It is not a face list: each command draws one terrain tile, a square grid of heights.
+The record it reads (`struct UnlitMat`) is the `GridFace` at offset 0x20 of a terrain grid cell (`struct GridCellNode`
+in `grid_cell_cache.c`): `u08`/`u0A`/`u0C` are `posX`/`posY`/`posZ`, `b10`-`b14` are `lod[5]`, `b15` is the cell's
+`unk35`, `u16_`-`u1E` are `blend[5]`, `u20` is the side (`unk40`, always 5), `s22` the vertex spacing (`unk42`, always
+0x80), `p24` the tile's 25 `height_values`, `p28` its 25 RGBA colours and `flags` is `unk4E`. The level of detail
+and blends come from `buildGridCellMeshForFace` (`terrain_grid_raster.c`). Grid index `z * side + x`: x grows with
+the column (index 4 is one tile step along x), z with the row (index 20).
+
+General form (bit 9 of `w0` clear):
+
+| Word | Bits | Meaning |
+|---|---|---|
+| `g[0]` | 23-16 | side n, vertices per row (5) |
+| | 15-12 | colour shift `sh`; the colour block is `((n - 1) >> sh) + 1` colours a side |
+| | 8 | `flags & 1`; meaning unknown (open guess 57) |
+| | 7-0 | interior level L: draw every `2^L`-th vertex (0: 5 by 5, 1: 3 by 3, 2: corners) |
+| `g[1]` | 31-24, 23-16, 15-8, 7-0 | edge levels: the x = 0 edge (column - 1 neighbour), x = n - 1, z = 0 (row - 1), z = n - 1 |
+| `g[2]` | | address of `n * n` signed height bytes |
+| `g[3]` | | address of the RGBA colours, 4 bytes each, red first |
+| `g[4]` | 31-16, 15-0 | the two block sizes in bytes: `n * n`, and colours times 4 |
+| `g[5]`, `g[6]`, `g[7]` hi | | blends 0-4 (interior, then the four edges as in `g[1]`), 0 to 65535 |
+| `g[7]` | 15-0 | texture step per drawn vertex, S10.5 texels: `((width - 1) << (L + 5)) / (n - 1)` |
+| `g[8]` | 31-16, 15-0 | x and y of the tile's corner, signed, position units |
+| `g[9]` | 31-16, 15-0 | z of the corner; spacing between drawn vertices, `s22 << L` |
+
+Flat form (bit 9 set, bits 15-12 and 7-0 zero): built when all five levels are 2 and all blends 0, so only the four
+corners matter. `g[1]` holds the corner heights (0, 0) and (n - 1, 0), `g[2]` (0, n - 1) and (n - 1, n - 1), each
+already times 16 as a signed half; `g[3]`-`g[6]` the four corner colours as RGBA words (red in the top byte), in the
+same order; `g[7]` low the step `(width - 1) << 5` across the whole tile; `g[8]` as above; `g[9]` the z of the
+corner and the spacing `s22 * 4`, the whole tile.
+
+What the renderer draws (the format above is read from the encoder; the drawing below rests on open guesses 54-57):
+
+- Drawn vertex (i, j) is grid vertex (`i << L`, `j << L`) at x + i * spacing, y + 16 * height, z + j * spacing,
+  transformed by the current matrices. The 16 matches the flat form's pre-scaled heights and the terrain matrix's y
+  scale of `heightScale / 16` (`terrainRenderNpcHandler`), which together give the `heightScale` units the collision
+  code uses (`terrain_sampling.c`).
+- Its texture coordinate is (i, j) times the step, in texels; its colour is colour (`gx >> sh`, `gz >> sh`).
+- Each quad (A = (i, j), B = (i + 1, j), C = (i + 1, j + 1), D = (i, j + 1)) is drawn as A-C-B, then A-D-C, quads row
+  by row. The diagonal A-C is the one `sampleTerrainHeightAtWorldXz` splits on.
+- An edge coarser than the interior takes its in-between heights on the straight line between the edge's own
+  vertices, so it meets its neighbour without cracks.
+- A vertex that the next coarser level drops moves toward the height that level would give it (the middle of its
+  coarse edge, or of the coarse A-C diagonal) by its blend over 65536: interior vertices by blend 0, edge vertices by
+  their edge's blend. Corners never move.
+- n below 2 draws nothing. Heights and colours are read only as far as the two block sizes (worked out from n and sh, the
+  same values `g[4]` carries); a block that runs past
+  memory is reported and the tile is not drawn. n above 33 is reported.
+
+## 0xBC move-words 8 and 0xA: fog
+
+`G_MOVEWORD` (F3D's 0xBC) with index 8 sets the fog multiplier and index 0xA the fog offset; the offset field is
+0 and `w1` is a signed 16.16 number. `setupCameraMatrices` builds them from the fog range turned into window depth
+(`(z / w + 1) / 2` through the game's own projection terms `gProjZScale` and `gProjZOffset`): with `near` and `far`
+in window depth and `range = far - near`, the multiplier is `0.5 / range * 65536` and the offset
+`(0.5 - near) / range * 65536`. So `(z / w * multiplier + offset) / 65536` is 0 at the fog's start and 1 at its
+end, read straight from the encoder. This is not F3D's `G_MW_FOG` layout (two 16-bit halves in one word).
+
+The renderer gives each vertex of a 0xBF, 0xB4 or 0x05 triangle drawn with `G_FOG` (0x10000) in the geometry mode
+the shade alpha `(z / w * multiplier + offset) / 256`, from the clip-space z and w after the matrices, cut to a
+whole number and clamped to 0..255 (1.0 maps to 256, so it saturates just before 1); a vertex with w at or below 0
+gets 0 (open guess 58). Without `G_FOG` the alpha from the colour block is kept. The game sets `G_FOG` per
+material (`appendRdpStateDl`) when the mesh does not opt out and `fogEnabled` is set, and then moves the face's
+own alpha into the primitive colour and combines with alpha from primitive (`0xFFFFFF 0xFFFE7638`), leaving shade
+alpha to the fog. The blender's first cycle mixes in the fog colour: `G_BL_CLR_FOG` with `G_BL_A_SHADE` (render
+modes `0xC8000000`) by shade alpha, with `G_BL_A_FOG` (`0xC4000000`) by the fog colour's own alpha, which the game
+sets to 0xFF. Sprites (0xBD) carry their own fog colour and are not fogged here.
+
 ## 0xBE: other mode low through a mask
 
 Two slots: `0xBE000000 <bits>`, then `<mask> 0`. The renderer keeps the other-mode-low bits the mask has set and

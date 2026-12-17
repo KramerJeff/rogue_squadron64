@@ -302,3 +302,87 @@ continues `to_bridge.txt`: B on the bridge, A on the title, A on account select,
 | `src/menu_overlay/bridge_level_select.c` | the `bridge` milestone also waits for the hologram fade and the screen fade | headless, B sent at the old milestone was dropped by `handleLevelSelectBackButton`, the bridge idled into the demo, and the demo's level cutscene crashed in `instantiateHobObjectByName` (cutscene levels are 3b) | `menus_back` |
 | `src/menu_overlay/menu_screens.c` | `title_screen` fires on each entry to the title | it fired once per run, so a script could not wait for the title after B | `menus_back` |
 | `src/menu_overlay/menu_screens.c` | `cycleAccountLabelText` keeps the slot's account pointer in an `intptr_t` | it copied `MenuSaveSlot.account` into an `s32`, and `parseAccountDataBytes` crashed on the sign-extended half pointer the first time account select came back after the bridge | `test_game_save_slots` (an account above 4 GiB), `menus_back` |
+
+## Milestone 3b: the demo mission
+
+### The demo harness (Task 1)
+
+`--exit-at` takes `name[#count][+seconds]` (`port/src/exit_at.c`, `test_exit_at`). New milestones: `demo_start`
+(the bridge idles into the attract demo, `menu_screens.c`), `level_cutscene` (a level's opening cutscene starts,
+`cutscene_player.c`), `mission_start` (end of `initMission`) and `mission_frame` (every 60th mission frame, after
+`rs64_frame_note` prints `frame N pos x y z` with the player's position; `mission_flow.c`). CTest `boot_demo` runs to
+`mission_frame#(FRAMES / 60)`; with `-DREPEAT=1` it runs twice and compares the last frame lines. It is `WILL_FAIL`
+until the mission runs (decisions, 3b Task 1). Before Task 3 it stops after `level_cutscene`: `instantiateHobObjectByName`
+← `updateDestructionDebrisNpc` ← `spawnNpcOfType` ← `setupNpcUpdateFunctions` ← `updateActiveGridCellState` ←
+`cinematicLoopBody`, because `struct DebrisParams` reads its `char *name` 4 bytes past the u32 the DAT loader keeps
+at item + 0x5C (Task 3).
+
+### Mission code views (Task 2)
+
+The sweep looked for byte and halfword views of big-endian words, raw N64 offsets into structs that hold pointers,
+pointers kept in 32-bit integers, and the zero stand-ins `data_symbols.tsv` gives N64 linker aliases. Fixed, each
+patched by field name; the four stand-ins they replace are gone from `data_symbols.tsv`:
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `include/main/scene_slots.h`, `include/main/scene_slot_types.h` | `gPlayerCraftMatrices` is `&gPlayers[0].inner.craftMatrix`, its slot padded to `sizeof(struct player_struct)` | on the N64 it is the alias `gPlayers + 0x254`; natively it was a 256-byte zero stand-in, so every craft matrix write went nowhere | `test_game_craft` |
+| `include/player.h` | `PlayerFlagWord` puts `flagsLow` first | the `flags` halfword is the high half of `word`, which `mission_flow.c` masks with `0x380000`; little-endian put it in the low half | `test_game_craft` |
+| `src/mission_overlay/player_craft_physics.c` | `(u8)craft->playerIndex` and `gPlayers[i].inner.stateFlags.flags` | it read byte 3 of the big-endian `playerIndex` and a halfword at `craftMatrix - 0xD0` | `test_game_craft` (crash handling, rumble port) |
+| `src/main/grid_cell_cache.c` | `(u16)gGridNormalBlockCount`, `(u16)gTerrainTexCacheSize` | the `...Low` names were N64 aliases `X + 2` (the low halfword) with zero stand-ins natively | `test_game_scene` |
+| `src/main/level_config.c` | screen width and height read `gBootConfig.videoMode` by name | halfword views of the config | `test_game_scene` |
+| `src/main/grid_cell_mesh.c` | light colour bytes are shifts of `frames` | byte views of a big-endian word | `test_game_scene` (build), `boot_demo` |
+| `src/main/song_sequencer.c` | `curSeqIdByte` is `(u8)curSeqId`; pitch and modulation lanes read `(u8)value` | alias `curSeqId + 3` and byte 1 of halfwords | `test_game_sound` |
+| `src/main/speech_playback.c` | `(u8)gSpeechRingIndex` | byte 1 of a halfword | `test_game_sound` |
+| `src/main/streamed_voices_3d_audio.c` | `SndEmitterVoiceView` starts with `void *link[2]` | `u8 pad00[8]` put the voice id 8 bytes early | `test_game_sound` |
+| `src/mission_overlay/npc_static_structure.c` | cull radius from `object_entry->afloat_list[2]` | raw `+ 0x44` into a struct with pointers | `test_game_npc` |
+| `src/mission_overlay/hud_and_pause_menu.c` | `PauseLightNode` has `u8 type` where it had `u32 flags = 0x01000000` | the light type is the first byte of the word | `test_game_hud` |
+| `src/main/grid_cell_cache.c`, `grid_cell_mesh.c`, `grid_layer.c` | `GridCellNode`, `GridCell`, `GridVariantSrc` and `LblCell` start the face view at 0x20 with `void *faceLinks[2]; s16 facePos[3]` | the `GridFace` / `UnlitMat` views of a cell (two links, then the position) were 0x10 bytes of padding; natively they ran into the level bytes | `test_game_grid` |
+| `src/main/display_list_builder.c` | `UnlitMat` pads with a pointer; the flat-form test reads `b11`, `b12`, `b13` | its fields lined up with the cell only with 4-byte pointers; `*(u32 *)&b10 & 0xFFFFFF` is bytes 1-3 only on the N64 | `test_game_grid` (field offsets; flat form chosen only when the four corners match) |
+| `src/mission_overlay/craft_animation_slots.c` | the craft is read as `struct inner_player_struct` (`craftType`, `npcSlot`, `flightParams[7]`, `frame.v.up`); glow nodes and meshes are laid out with pointers; trail colours are `struct Color4b`; face offsets come from `stuffed_data` | raw offsets `0xB4`, `0xB6`, `0xE8`, `0x1C`; byte views of big-endian colour words and face words | `test_game_craft` (X-wing glow quads, thrust trail) |
+| `include/main/debris_npcs.h`, `src/main/debris_npcs.c` | `spawnAttachPointTrailNpc` takes `char *` and `void *` | the attach name and colour were passed as `s32`, cutting global addresses above 4 GiB | `test_game_craft` |
+
+Found and not fixed (not on the attract demo's X-wing path, or left to Task 3):
+
+- DAT item views (`DebrisParams`, `*(char **)(data + 0x5C)` in `npc_static_structure.c`, the halfword at item + 0x8A in
+  `dat_npc_setup.c`, payload bytes 0x8F and 0x94 in `npc_wingman.c`): Task 3.
+- `npc_wingman.c`: about 107 raw offsets into its own context, with 8-byte pointer reads at 0x30, 0x34 and 0x38.
+- Raw offsets in `npc_probe_droid.c` (20), `npc_ground_troops.c` (10), `npc_tank_droid.c`, `npc_turret.c`, the HUD (18)
+  and `dat_event_triggers.c`.
+- `player_snow_speeder.c`: `SPEEDER_PLAYER_ADDR` keeps `&gPlayers` in an `s32`.
+- Left as they are, since arena addresses fit in 32 bits: `dat_event_triggers.c` 143-148, `self->mesh = (u32)ctx->mesh`
+  in the NPC files, `npc_ground_transport.c` 766, `(u32)gHangarBayDescriptorArrayPtr`. The hangar `ShadowFace` pairs are
+  menu code.
+
+### DAT item bodies by item type (Task 3)
+
+`rs64_dat_swap` (`port/src/assets/dat.c`) now looks each item up by list type and subtype in a table of the 75 pairs
+found in the 24 DATs of the data blob, and fails the load with `dat: unknown item type 0x.. in list N` for any other.
+Per pair the table names the words that hold string offsets (left byte for byte) and the halfword ranges; every other
+body word is still swapped whole. Tested by `test_asset_dat` (unknown types, the zone list, hangar floats, the 0x46
+variant, eleven string fields, spline events and commands). Fixed views of DAT items, each by name:
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `port/src/assets/dat.c` | type 0 zone list 0x34-0x4B as halfwords (not 0x06/0x07, whose 0x40 and 0x44 are floats); 0x46 halfwords at 0x8C; type 3 event entries (`u16` pair at +4) and command table (`u16` pairs, as many as the highest event command + 1); string offsets at 0x8C, 0x90, 0x94, 0x64/0x68, 0xE4-0xF4 (type 0), 0x58, 0x68/0x78/0x80, 0x4C, 0x2C, 0x44 (type 7) | whole-word swaps reversed each halfword pair and turned strings into garbage | `test_asset_dat` |
+| `src/main/craft_npc_spawning.c` | `DebrisParams.name` is a `u32` read through `uintptr_t` | an 8-byte `char *` at 0x5C read the u32 arena address plus the next word, and moved every later field 4 bytes (the boot_demo crash in `instantiateHobObjectByName`) | `test_game_npc` (offsets) |
+| `src/mission_overlay/npc_static_structure.c` | the mesh name is the `u32` at 0x5C | same 8-byte read | `test_game_npc` |
+| `src/main/dat_npc_setup.c` | a building's detail level is `(u16)` of the `s32` at 0x88; `DatTriggerEffect.value` is the whole word at +0xC | halfword and byte views of big-endian words | `test_game_npc` |
+| `src/mission_overlay/music_zones.c` | `TcSrc` song selectors and the bytes at 0x77, 0x97, 0x9B, 0x9F are whole words | halfword and byte views of words that `song_slots_cues.c` also reads whole | `test_game_sound` |
+
+Found and not fixed, for Task 6:
+
+- `npc_wingman.c`: `wm->type` reads byte 0x8F of the word at 0x8C (natively byte 0x8C), and `weaponMode` byte 3 of a
+  copied type-7 parameter.
+- `dat_event_triggers.c`: `parseDatEventTriggers(u8 **datItems, ...)` walks the u32 type-7 list as 8-byte pointers;
+  `DatObjectList.objs` (header 0x3C) is an 8-byte pointer view of a u32.
+- Other 8-byte pointer views of DAT words: `UnkType1Src.unk20` and `.events` (type 3, `scripted_actor_effects.c`),
+  `UnkRegisteredObject.linkedItem` (7/0x3A, `radar_display.c`, which also writes a pointer into the item), and the
+  header views `SceneObjectList.items` (`player_craft_physics.c`), `TrainDat.ptrs` (`npc_train_car.c`), `CmTable.refs`
+  (`music_zones.c`), `SceneDat.items` (`song_slots_cues.c`) and `UnkType1LevelDat.cmds` (`scripted_actor_effects.c`).
+- `music_zones.c` reads a `u16` at item + `refOff` + 0xA6; what `refOff` points at is not known.
+- `dat_npc_setup.c` reads `**(u16 **)(item + 0xC)` on a native `DatSpawnParams` whose `target` is at 0x18.
+
+With these, `boot_demo` passes `updateDestructionDebrisNpc` and stops in the level cutscene's first draw:
+`addSkyHorizonScreenRects` (sky.c:787) ← `skyNpcHandler` ← `slotDispatcherIter` ← `terrainRenderNpcHandler` ←
+`renderCutsceneNpcs` ← `cinematicLoopBody`. `struct SkyDrawCtx` views the render message (an array of pointers) with
+`u8 pad04[0x10]`, so natively `clip` is read from the wrong slot.

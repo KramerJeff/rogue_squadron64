@@ -26,6 +26,11 @@ class FindTest(unittest.TestCase):
         for name in ("title_screen", "account_select", "bridge", "hangar_launch"):
             self.assertIn(name, names)
 
+    def test_real_tree_has_the_demo_milestones(self):
+        names = gen_milestones.find_milestones(REPO)
+        for name in ("demo_start", "level_cutscene", "mission_start", "mission_frame"):
+            self.assertIn(name, names)
+
     def test_literal_and_variable_calls(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)

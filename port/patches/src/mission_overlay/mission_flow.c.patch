@@ -1,0 +1,30 @@
+--- a/src/mission_overlay/mission_flow.c
++++ b/src/mission_overlay/mission_flow.c
+@@ -5,6 +5,8 @@
+ // 3 complete, 4 failed, 5 paused, 6 exit fade, 7 cutscene camera. Then NPC updates, cameras and rendering.
+ #include "common.h"
+ #include "PR/ultratypes.h"
++#include "rs64_native.h"
++#include "main/craft_npc_spawning.h"
+ 
+ extern u32 gMissionEventRequests;
+ extern f32 gObjectiveElapsedTime;
+@@ -232,6 +234,7 @@
+     if (gCurrentLevel != 10) {
+         loadLevelTextureCache(0x1000);
+     }
++    rs64_milestone("mission_start");
+ }
+ 
+ struct CamDispatchArgs {
+@@ -365,6 +368,10 @@
+         startLevelBackgroundMusic(dt);
+         lookupActivePlayerCraftGridCell();
+         gMissionLoopFrameCount++;
++        if (gMissionLoopFrameCount % 60 == 0) {
++            rs64_frame_note(gMissionLoopFrameCount, getPlayerPosition(0));
++            rs64_milestone("mission_frame");
++        }
+         waitForPrevFrameDone();
+         frameStartReset();
+         clearSceneViewLists();

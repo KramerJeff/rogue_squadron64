@@ -1,0 +1,11 @@
+--- a/src/main/streamed_voices_3d_audio.c
++++ b/src/main/streamed_voices_3d_audio.c
+@@ -465,7 +465,7 @@
+ }
+ 
+ struct SndEmitterVoiceView {
+-    u8 pad00[8];
++    void *link[2];
+     u32 flags;
+     u8 pad0C[0x28];
+     s32 vid;
