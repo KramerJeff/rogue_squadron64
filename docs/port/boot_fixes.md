@@ -240,9 +240,9 @@ In the real run the hangar camera is sane at the `hangar` milestone: the eye (-9
 17.1), next to the X-wing bay at (-8.6, 28.3, 15.1), and all six routes hold 5-13 keys with pointers inside the arena.
 The screenshot `build/golden/m3a_hangar.png` (`--exit-at hangar+2`) still shows the hangar black with one large blue
 shape under correct text, and `m3a_name_entry.png` shows the account photo with a jagged blue band where the letter
-wheel should be. Task 8 fixes both.
+wheel should be. Task 7b fixes both.
 
-### The hangar and the letter wheel drawn (Task 8)
+### The hangar and the letter wheel drawn (Task 7b)
 
 | File | What | Why | Test |
 |---|---|---|---|
@@ -288,3 +288,16 @@ memory` lines appeared, with the audio task's `data_size` holding a host pointer
 the block was handed to the menu text code; both wrote it every frame, and with drawing off the scheduler thread the
 menu now wrote between the submit and the mixer. The task now comes from `rs64_low_alloc`, like the original's bss
 `aspTask`. Tested by the `menus_*` CTests, which fail on that message.
+
+### Overlays restart from their initial data (Task 8)
+
+Each overlay's data and bss now sit in their own sections; `loadOverlay` restores the data and zeroes the bss on each
+real switch, as the N64's DMA does (`port/src/overlay_state.c`, decisions 3a Task 8). `port/tests/scripts/back_to_menu.txt`
+continues `to_bridge.txt`: B on the bridge, A on the title, A on account select, A on the bridge again. CTest
+`menus_back` exits at `bridge_craft`, which only the re-entered bridge reaches. The path met three faults:
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/menu_overlay/bridge_level_select.c` | the `bridge` milestone also waits for the hologram fade and the screen fade | headless, B sent at the old milestone was dropped by `handleLevelSelectBackButton`, the bridge idled into the demo, and the demo's level cutscene crashed in `instantiateHobObjectByName` (cutscene levels are 3b) | `menus_back` |
+| `src/menu_overlay/menu_screens.c` | `title_screen` fires on each entry to the title | it fired once per run, so a script could not wait for the title after B | `menus_back` |
+| `src/menu_overlay/menu_screens.c` | `cycleAccountLabelText` keeps the slot's account pointer in an `intptr_t` | it copied `MenuSaveSlot.account` into an `s32`, and `parseAccountDataBytes` crashed on the sign-extended half pointer the first time account select came back after the bridge | `test_game_save_slots` (an account above 4 GiB), `menus_back` |

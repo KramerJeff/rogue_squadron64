@@ -46,6 +46,14 @@ foreach(source IN LISTS RS64_REPO_GAME_SOURCES)
     list(APPEND RS64_GAME_SOURCES ${RS64_PATCHED}/${rel})
 endforeach()
 set_source_files_properties(${RS64_GAME_SOURCES} PROPERTIES GENERATED TRUE)
+foreach(overlay IN ITEMS mission menu cinematic)
+    set(overlay_sources ${RS64_GAME_SOURCES})
+    list(FILTER overlay_sources INCLUDE REGEX "/src/${overlay}_overlay/")
+    set_property(SOURCE ${overlay_sources} APPEND PROPERTY COMPILE_OPTIONS
+        -include ${RS64_ROOT}/port/src/overlay_sections/${overlay}.h -fno-common)
+    set_property(SOURCE ${overlay_sources} APPEND PROPERTY OBJECT_DEPENDS
+        ${RS64_ROOT}/port/src/overlay_sections/${overlay}.h)
+endforeach()
 
 add_custom_target(rs64_patched ALL
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} apply ${RS64_PATCHED}
@@ -170,6 +178,9 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_save_readback ${RS64_ROOT}/port/src/byteswap.c ${RS64_PATCHED}/src/zlib/adler32.c)
     set_tests_properties(test_game_save_readback PROPERTIES FIXTURES_REQUIRED menus_save
         ENVIRONMENT RS64_SAVE=${CMAKE_CURRENT_BINARY_DIR}/menus_bridge_save/eeprom.bin)
+    rs64_add_game_test(test_game_overlay_switch ${RS64_PATCHED}/src/main/overlay_loading.c
+        ${RS64_PATCHED}/src/menu_overlay/format_text_elements.c ${RS64_ROOT}/port/src/overlay_state.c)
+    target_link_libraries(test_game_overlay_switch PRIVATE rs64_os)
 endif()
 
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
@@ -180,7 +191,7 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c
-    ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/png.c)
+    ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c)
 target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/input.c)
 if(NOT ANDROID)
     target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c)
@@ -298,4 +309,5 @@ if(NOT ANDROID)
     rs64_add_menus_test(menus_bridge to_bridge.txt bridge)
     set_tests_properties(menus_bridge PROPERTIES FIXTURES_SETUP menus_save)
     rs64_add_menus_test(menus_launch to_launch.txt hangar_launch)
+    rs64_add_menus_test(menus_back back_to_menu.txt bridge_craft)
 endif()

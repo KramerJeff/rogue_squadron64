@@ -49,6 +49,12 @@ static void wait_rcp_idle_locked(void) {
     }
 }
 
+void rs64_sp_wait_idle(void) {
+    pthread_mutex_lock(&rcp_lock);
+    wait_rcp_idle_locked();
+    pthread_mutex_unlock(&rcp_lock);
+}
+
 static void start_gfx(OSTask *tp) {
     pthread_mutex_lock(&rcp_lock);
     wait_rcp_idle_locked();

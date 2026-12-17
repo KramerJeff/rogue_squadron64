@@ -19,6 +19,7 @@
 #include "audio/sink.h"
 #include "rdram.h"
 #include "rom_symbols.h"
+#include "overlay_state.h"
 
 void rs_main(void);
 
@@ -221,6 +222,7 @@ int main(int argc, char **argv) {
         rs64_input_start();
     }
     rs64_cont_read_hook = rs64_input_read;
+    rs64_overlay_snapshot();
     rs64_os_run(rs_main);
     return 0;
 }

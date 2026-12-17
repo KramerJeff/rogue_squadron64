@@ -26,6 +26,8 @@ add_test(NAME test_os_thread_unnamed COMMAND test_os_thread_unnamed timeout_dump
 rs64_add_test(test_rom test_rom.c LIBS rs64_os)
 rs64_add_test(test_os_services test_os_services.c LIBS rs64_os)
 rs64_add_test(test_os_sp test_os_sp.c LIBS rs64_os)
+rs64_add_test(test_overlay_state test_overlay_state.c ${RS64_ROOT}/port/src/overlay_state.c LIBS rs64_os)
+target_compile_options(test_overlay_state PRIVATE -fno-common)
 rs64_add_test(test_os_ai test_os_ai.c LIBS rs64_os)
 rs64_add_test(test_asset_snd test_asset_snd.c ${RS64_ROOT}/port/src/assets/snd.c)
 rs64_add_test(test_audio_wav test_audio_wav.c ${RS64_ROOT}/port/src/audio/wav.c)

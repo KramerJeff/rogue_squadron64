@@ -8,6 +8,7 @@
 void rs64_os_run(void (*entry)(void));
 void rs64_os_post_mesg(OSMesgQueue *mq, OSMesg msg, int jam);
 void rs64_os_post_event(OSEvent e);
+void rs64_sp_wait_idle(void);
 void rs64_os_idle(void);
 void rs64_os_dump(void);
 void rs64_os_set_timeout_ms(long long ms);

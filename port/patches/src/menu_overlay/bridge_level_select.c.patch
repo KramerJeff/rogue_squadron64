@@ -53,7 +53,7 @@
          setMeshInstanceFlags(scene->mesh, NULL, 0x14800000, 0);
          dat = getDatItemByName(bridgeDatFilePointer, scene->name + 1);
          scene->dat = dat;
-@@ -456,6 +459,30 @@
+@@ -456,6 +459,31 @@
  
  f32 sinf(f32);
  
@@ -65,7 +65,8 @@
 +    switch (bridgeMenuState) {
 +    case 2:
 +        name = "bridge";
-+        ready = bridgeTransitionState == 0 && !isTextCrossFadeActive(bridgePromptText);
++        ready = bridgeTransitionState == 0 && bridgeHologramFadeDir == 0 && !isScreenFadeActive() &&
++                !isTextCrossFadeActive(bridgePromptText);
 +        break;
 +    case 3:
 +        name = "bridge_craft";
@@ -84,7 +85,7 @@
  void handleLevelSelectInput(void) {
      Mat4x3 mtx;
      u8 msg[8];
-@@ -674,6 +701,7 @@
+@@ -674,6 +702,7 @@
          case 4:
              break;
      }
@@ -92,7 +93,7 @@
      setMat34Identity(mtx);
      rotateMat34X(mtx, bridgeCameraPitch);
      translateMat34(mtx, 0.0f, bridgeCameraY,
-@@ -705,7 +733,7 @@
+@@ -705,7 +734,7 @@
      Vec3f axis;
      Vec4f quat;
      u8 i;
@@ -101,7 +102,7 @@
      f32 *src;
  
      buildScaleMat34(bridgeBlueLightHobs[0].mini_meshdef0.mtx, quadraticEaseInOut(bridgeHologramVisibility) * 11.0f + 1.0f, 4.0f, 8.0f);
-@@ -729,7 +757,7 @@
+@@ -729,7 +758,7 @@
      /* The target hoists the address of positions[-4] as a loop invariant and adds i * 12 for the negation
       * (positions[i - 4] does not match). It is kept as an integer address so that no pointer outside the
       * array is ever formed; the pointer made from it is always &positions[i - 4]. Assumes 32-bit pointers. */
@@ -110,7 +111,7 @@
          buildScaleMat34(bridgeBlueLightHobs[i].mini_meshdef0.mtx, bridgeHologramVisibility * 8.0f + 0.1f,
                                  bridgeHologramVisibility * 8.0f + 0.1f, bridgeHologramVisibility * 8.0f + 0.1f);
          rotateMat34Y(bridgeBlueLightHobs[i].mini_meshdef0.mtx, angles[i - 4]);
-@@ -1056,14 +1084,13 @@
+@@ -1056,14 +1085,13 @@
  
      for (i = 0; i < 9; i++) {
          sprintf(path, "blueprints/%s", bridgeShipBlueprintNames[i]);

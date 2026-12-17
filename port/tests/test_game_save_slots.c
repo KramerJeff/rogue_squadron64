@@ -60,8 +60,16 @@ struct account_data *getAccountDataPtr(u8 i) {
     return high_account;
 }
 
+static struct account_data *last_parsed;
+static char label_text[] = "RANK";
+
 void parseAccountDataBytes(struct account_data *a, u8 *medals) {
+    last_parsed = a;
     memset(medals, 0, 0x13);
+}
+
+char *getGameOrFrontText(s32 textId) {
+    return label_text;
 }
 
 struct ui_element *setFontText(u16 fontId, char *text, u16 slot, s16 x, s16 y) {
@@ -169,6 +177,22 @@ f32 quadraticEaseInOut(f32 t) {
     return t;
 }
 
+static void account_label_reads_a_high_account(void) {
+    struct MenuView view;
+    void *page = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    check(page != MAP_FAILED && (uintptr_t)page > 0xFFFFFFFFu, "account_label_reads_a_high_account: high page");
+    if (page == MAP_FAILED) {
+        return;
+    }
+    memset(&view, 0, sizeof(view));
+    memset(gMenuSaveSlots, 0, sizeof(gMenuSaveSlots));
+    gSaveCarouselIndex = 0;
+    gMenuSaveSlots[0].account = (intptr_t)page;
+    last_parsed = NULL;
+    cycleAccountLabelText(&view);
+    check((void *)last_parsed == page, "account_label_reads_a_high_account: pointer kept");
+}
+
 static void slot_logo_matrix_goes_in_the_node(void) {
     static struct MeshInstance inst;
     struct meshdef1 *mesh = (struct meshdef1 *)&inst.meshdef1[0];
@@ -196,6 +220,7 @@ int main(void) {
     slot_images_are_requested_by_name();
     slot_reply_marks_the_empty_image();
     account_above_4gb_is_read();
+    account_label_reads_a_high_account();
     slot_logo_matrix_goes_in_the_node();
     if (failures != 0) {
         return 1;
