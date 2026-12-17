@@ -14,6 +14,7 @@
 #include "musyx_frame.h"
 #include "capture.h"
 #include "mixer.h"
+#include "../rdram.h"
 
 void *rs_malloc(u32 size, u16 flags);
 void rs_free(void *ptr);
@@ -419,8 +420,8 @@ static void initN64RspMixer(s32 *mixFrq, u16 voices, u16 echoMs, u8 mode) {
     cb_unregister = unregisterSiCallback;
     cb_trans_addr = getAssetRomAddress;
     if (asp_task == NULL) {
-        asp_task = rs_malloc(sizeof(OSTask), 0);
-        rs_memset(asp_task, 0, sizeof(OSTask));
+        asp_task = rs64_low_alloc(sizeof(OSTask));
+        memset(asp_task, 0, sizeof(OSTask));
     }
     rs64_synth.taskRunning = 0;
     allocateSongChannelArray(voices, (u32)*mixFrq);

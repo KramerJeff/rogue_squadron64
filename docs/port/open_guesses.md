@@ -70,6 +70,7 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 48 | The name-entry letter ring sits above the account photo, the near letters lit blue and the far letters showing their black backs, as the native screenshot now draws it; whether the near letters read upright could not be told from the screenshot (3a Task 8) | A real N64 capture of name entry | Letter wheel |
 | 49 | Culling on clip-space (x, y, w) without clipping first is safe for triangles that cross the camera plane (one or two vertices with w < 0); the microcode's own order of culling and clipping was not read (3a Task 8) | A real N64 capture of a scene where a culled mesh passes through the camera (the hangar fly-in, a cockpit view) | Triangles that vanish or appear near the camera |
 | 50 | The hangar X-wing really is seen from below against the roof grid once the camera settles; natively it draws flat white with no texture, which is probably wrong (3a Task 8) | A real N64 capture of the hangar at the craft select | Hangar craft |
+| 51 | No game thread writes the display lists, matrices, vertices or textures of a graphics task while the render thread is drawing it, because the game double-buffers them for the real RDP and waits for the DP event before reusing a buffer (3a Task 3c) | Run the menus and a mission under load and watch for flicker or torn geometry; a thread sanitizer run of `rs64` would name the racing stores | Flicker, torn or garbage geometry, rare crashes in `port/src/gfx/` |
 
 ## Confirmed
 

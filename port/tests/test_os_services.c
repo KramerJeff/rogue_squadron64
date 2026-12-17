@@ -153,13 +153,15 @@ static void case_sp_events(void) {
     task.t.type = M_GFXTASK;
     osSpTaskLoad(&task);
     osSpTaskStartGo(&task);
-    if (sp.validCount != 1 || dp.validCount != 1 || hook_calls != 1) {
+    osRecvMesg(&sp, NULL, OS_MESG_BLOCK);
+    osRecvMesg(&dp, NULL, OS_MESG_BLOCK);
+    if (hook_calls != 1) {
         fail("gfx task events");
     }
     task.t.type = M_AUDTASK;
     osSpTaskLoad(&task);
     osSpTaskStartGo(&task);
-    if (sp.validCount != 2 || dp.validCount != 1 || hook_calls != 1) {
+    if (sp.validCount != 1 || dp.validCount != 0 || hook_calls != 1) {
         fail("audio task events");
     }
     exit(0);
@@ -193,7 +195,9 @@ static void case_audio_task_runs_hook_then_signals(void) {
     task.t.type = M_GFXTASK;
     osSpTaskLoad(&task);
     osSpTaskStartGo(&task);
-    if (audio_calls != 1 || hook_calls != 1 || sp.validCount != 2) {
+    osRecvMesg(&sp, NULL, OS_MESG_BLOCK);
+    osRecvMesg(&sp, NULL, OS_MESG_BLOCK);
+    if (audio_calls != 1 || hook_calls != 1) {
         fail("graphics task after an audio task");
     }
     exit(0);

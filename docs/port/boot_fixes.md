@@ -273,3 +273,18 @@ a dump). `rs64_install_crash_handler` now calls `rs64_stop_core_dumps()` (`prctl
 printing the backtrace and before the signal is re-raised, and `test_os_thread`'s deliberate-abort children switch
 dumps off the same way. A crashing hangar run and a full `test_rdram` / `test_os_thread` pass left no new file there.
 Tested by `test_rdram` ("core dumps can be switched off").
+
+Under CPU load the title stopped after A: the menu loop kept running, but `runBackdropDecodeWorker` (priority 5)
+never ran, so the transition waited forever in `pollBackdropDecodeReply`. Graphics tasks were drawn synchronously
+inside `osSpTaskStartGo` on the priority-122 scheduler thread, so the time the N64 CPU spends idle while the RDP draws
+was busy time natively; once frames ran longer than their retraces, the game thread never waited and nothing below it
+ran. Graphics tasks now run on a host render thread (`port/src/os/sp.c`) and post SP and DP when they finish. With six
+busy loops on the same CPU from the title on, the `to_account.txt` script now reaches `account_select`. Tested by
+`test_os_sp` (a priority-5 thread runs while a task draws; events after the task; one task in flight).
+
+The render thread then exposed an older fault: from the title's transition on, `audio mixer: task data outside
+memory` lines appeared, with the audio task's `data_size` holding a host pointer and "font" in its padding.
+`musyx_hw.c` took the task from `rs_malloc` once and kept the pointer, but the heap is rebuilt on screen changes, so
+the block was handed to the menu text code; both wrote it every frame, and with drawing off the scheduler thread the
+menu now wrote between the submit and the mixer. The task now comes from `rs64_low_alloc`, like the original's bss
+`aspTask`. Tested by the `menus_*` CTests, which fail on that message.
