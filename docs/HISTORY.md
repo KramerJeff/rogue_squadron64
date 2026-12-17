@@ -62,6 +62,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Thor port milestone 1: native compile](#thor-port-milestone-1-native-compile-2026-12-13) (2026-12-13)
 - [Thor port: patches instead of shared edits](#thor-port-patches-instead-of-shared-edits-2026-12-13) (2026-12-13)
 - [Thor port milestone 2a: headless boot](#thor-port-milestone-2a-headless-boot-2026-12-13) (2026-12-13)
+- [Thor port milestone 3a: input and menus](#thor-port-milestone-3a-input-and-menus-2026-12-17) (2026-12-17)
 
 ## Port pass from the build-check fork (2026-11-28)
 
@@ -1803,3 +1804,39 @@ Lessons:
 - Two boots to the title give different audio (load timing shifts the intro), so the boot test checks only that
   sound plays; exactness belongs to the replay comparison.
 - Delegated agents rewrote a shared scratch script; give each agent its own scripts and check shared ones after.
+
+## Thor port milestone 3a: input and menus (2026-12-17)
+
+A gamepad or keyboard drives the game through `osContGetReadData` (`port/src/input/`), with the owner's default
+mapping. On the desktop, `--input <script>` replaces the pad with scripted presses keyed to screen milestones the
+patches emit. Each press is held until the game has read it, and a `wait` on an unknown milestone fails at load.
+From a fresh save, the `menus_*` tests go from the title through account select, name entry ("AAA", read back from
+the save), the bridge and the hangar to the launch of level 0, and back out with B. Three hand-written routines
+are now C, each difftested against N64Recomp: `evalCubicSplineAtTime` (the test runtime gained the FPU FR bit),
+`transformAndEmitFaceVertices` with `normalizeVec3InPlace` (CPU lighting), and `applyMeshDLPatches` now holds arena
+offsets. Other changes:
+- Graphics tasks draw on a host render thread, so game threads of any priority run meanwhile, as on the N64.
+- The renderer culls back faces.
+- Each overlay's data and bss live in their own sections, restored on every real overlay switch.
+- A crashed run no longer writes a WSL core dump.
+- Every native test carries a tier label (`unit`, `slow`, `boot`, `menus`), and CLAUDE.md says which tiers run when.
+
+There are 100 patches; 35 symbols remain undefined (4 libultra, 3 hand-written assembly, 0 rodata in assembly,
+19 linker, 7 libc, 2 other). The hangar craft draws untextured white; guesses 48-50 wait for real N64 captures of
+the menu screens.
+
+Lessons:
+- Every menu bug was a layout leftover: a raw blob with N64 offsets, 4-byte pointer slots or padding, a pointer cut
+  to `s32`, or a byte view of a big-endian word. Each showed as a crash or a wrong value far from the cause: a
+  frame held for 160 retraces, a pool overflowing into `gPostSwapFlags`, a flag write landing on a scene pointer.
+  For each struct a screen touches, test it by compiling the patched file and checking its fields by name.
+- Game code that builds 16-bit pairs on the CPU for a word the renderer reads must store them in the order the word
+  reads natively (t first for texture coordinates); the letter wheel, wipe tiles and shadow faces all had s and t
+  crossed.
+- Drawing on the game's highest-priority thread starved low-priority threads once frames ran long. The bug showed
+  only in the full parallel suite, so treat a failure seen only under `-j4` as a bug, not a flaky test.
+- A heap block taken once and kept (the MusyX audio task) is reused after a screen change rebuilds the heap.
+  Anything the original kept in bss belongs in the low block.
+- WSL ignores `ulimit -c 0` and writes about 550 MB per crash to `%LOCALAPPDATA%\Temp\wsl-crashes`; turn dumps
+  off in the crash handler instead. A debugging session filled the disk.
+- Screenshots must wait until a screen is still: `--exit-at <milestone>+<seconds>` with `--screenshot`.
