@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <ucontext.h>
 #include <unistd.h>
 
@@ -134,6 +135,10 @@ static char *put_hex(char *out, uintptr_t v) {
     return out;
 }
 
+void rs64_stop_core_dumps(void) {
+    prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
+}
+
 static void on_crash(int sig, siginfo_t *info, void *ctx) {
     char msg[160];
     char *out = msg;
@@ -160,6 +165,7 @@ static void on_crash(int sig, siginfo_t *info, void *ctx) {
     }
     n = backtrace(frames, 64);
     backtrace_symbols_fd(frames, n, 2);
+    rs64_stop_core_dumps();
 }
 
 void rs64_install_crash_handler(void) {

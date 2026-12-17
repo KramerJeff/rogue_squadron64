@@ -224,6 +224,23 @@ static void emit(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 o
     d->vertex_count += 3;
 }
 
+static int culled(const Rs64GfxState *s, int a, int b, int c) {
+    u32 mode = s->draw.geometry_mode & G_CULL_BOTH;
+    const Slot *p = &slots[a];
+    const Slot *q = &slots[b];
+    const Slot *r = &slots[c];
+    float det;
+
+    if (mode == 0) {
+        return 0;
+    }
+    if (mode == G_CULL_BOTH) {
+        return 1;
+    }
+    det = p->x * (q->y * r->w - r->y * q->w) - p->y * (q->x * r->w - r->x * q->w) + p->w * (q->x * r->y - r->x * q->y);
+    return mode == G_CULL_BACK ? det > 0.0f : det < 0.0f;
+}
+
 static int triangles(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd, u32 op) {
     u32 w0 = cmd[0].words.w0;
     u32 w1 = cmd[0].words.w1;
@@ -258,13 +275,17 @@ static int triangles(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd, u32 op) {
         int a[3] = {slot[0], slot[1], slot[2]};
         u32 o[3] = {off[0], off[1], off[2]};
         u32 t[3] = {st[0], st[1], st[2]};
-        emit(f, s, a, o, t, textured);
+        if (!culled(s, a[0], a[1], a[2])) {
+            emit(f, s, a, o, t, textured);
+        }
     }
     if (quad) {
         int a[3] = {slot[0], slot[2], slot[3]};
         u32 o[3] = {off[0], off[2], off[3]};
         u32 t[3] = {st[0], st[2], st[3]};
-        emit(f, s, a, o, t, textured);
+        if (!culled(s, a[0], a[1], a[2])) {
+            emit(f, s, a, o, t, textured);
+        }
     }
     return textured ? 4 : 2;
 }

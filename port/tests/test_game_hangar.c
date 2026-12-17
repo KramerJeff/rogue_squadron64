@@ -92,7 +92,109 @@ static void shadow_faces_read_in_native_order(void) {
     }
 }
 
+static f32 *bounds_min;
+static f32 *bounds_max;
+
+u8 projectModelBoundsToScreen(struct BoundsView *view, void *mtx, f32 *min, f32 *max, u8 mode, s32 unused) {
+    bounds_min = min;
+    bounds_max = max;
+    return 0;
+}
+
+static void bay_bounds_come_from_the_object_entry(void) {
+    static struct HangarBayDescriptor bays[1];
+    static struct object_entry entry;
+    static union {
+        struct MeshInstance inst;
+        u8 bytes[0x200];
+    } model;
+
+    __builtin_memset(bays, 0, sizeof(bays));
+    ((struct HangarModel *)&model)->objectEntry = (void *)&entry;
+    bays[0].model = (struct HangarModel *)&model;
+    gHangarBayDescriptorArrayPtr = bays;
+    bounds_min = bounds_max = NULL;
+    addHangarBayToDrawList(0);
+    check(bounds_min == &entry.bfloat_list[0], "bay bounds: the minimum is bfloat_list[0..2]");
+    check(bounds_max == &entry.bfloat_list[3], "bay bounds: the maximum is bfloat_list[3..5]");
+}
+
+static f32 scale_x;
+static f32 scale_z;
+
+void buildScaleMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
+    scale_x = x;
+    scale_z = z;
+}
+
+void rotateMat34X(Mat4x3 m, f32 a) {
+}
+
+void rotateMat34Y(Mat4x3 m, f32 a) {
+}
+
+void rotateMat34Z(Mat4x3 m, f32 a) {
+}
+
+void translateMat34(Mat4x3 m, f32 x, f32 y, f32 z) {
+}
+
+u8 isSphereInViewFrustum(void *view, void *a, void *pos, f32 r, f32 *out) {
+    return 0;
+}
+
+static void ground_shadow_size_comes_from_the_object_bounds(void) {
+    static struct HangarBayDescriptor bays[9];
+    static struct object_entry entry;
+    static union {
+        struct MeshInstance inst;
+        u8 bytes[0x200];
+    } model;
+    static const f32 bounds[6] = {1.0f, 2.0f, 3.0f, 5.0f, 7.0f, 11.0f};
+
+    __builtin_memset(bays, 0, sizeof(bays));
+    __builtin_memcpy(entry.bfloat_list, bounds, sizeof(bounds));
+    ((struct HangarModel *)&model)->objectEntry = (void *)&entry;
+    bays[0].model = (struct HangarModel *)&model;
+    bays[0].flags.h = 0x40;
+    gHangarBayDescriptorArrayPtr = bays;
+    gHangarBayCount = 1;
+    scale_x = scale_z = 0.0f;
+    updateHangarShadows();
+    check(scale_x == 4.0f, "ground shadow: width from the bounds");
+    check(scale_z == 8.0f, "ground shadow: depth from the bounds");
+    check(bounds_min == &entry.bfloat_list[0] && bounds_max == &entry.bfloat_list[3], "ground shadow: bounds test");
+}
+
+static void bay_flag_halfword_is_the_high_half_of_the_word(void) {
+    struct HangarBayDescriptor bay;
+
+    __builtin_memset(&bay, 0, sizeof(bay));
+    bay.flags.h = 0x0804;
+    check(bay.flags.w == 0x08040000, "bay flags: the halfword is the word's high half, as on the N64");
+}
+
+static void sound_blocks_hold_the_native_sound_structs(void) {
+    size_t audio = offsetof(struct HangarBayDescriptor, audio);
+
+    check(sizeof(struct SndListener) >= 2 * sizeof(void *) + 0x80, "listener: room for the native SndListener");
+    check(_Alignof(struct SndListener) >= _Alignof(void *), "listener: pointer aligned");
+    check(audio % _Alignof(struct SndEmitter) == 0, "bay emitter: aligned");
+    check(offsetof(struct HangarBayDescriptor, soundId) - audio >= sizeof(struct SndEmitter), "bay emitter: room for the native SndEmitter");
+    check(offsetof(struct HangarBayDescriptor, hasEmitter) - audio == offsetof(struct SndEmitter, flags), "bay emitter: hasEmitter is the emitter flags");
+}
+
+static void wing_meshes_follow_the_node_and_source_mesh(void) {
+    check(offsetof(struct HangarMaterial, link) == offsetof(struct meshdef0_inner, meshdef1_pointer), "material link is the node's meshdef1 pointer");
+    check(offsetof(struct HangarMaterialLink, meshdef1) == offsetof(struct meshdef1, sourceMesh), "link meshdef1 is the mesh's source mesh");
+}
+
 int main(void) {
+    wing_meshes_follow_the_node_and_source_mesh();
+    sound_blocks_hold_the_native_sound_structs();
+    bay_flag_halfword_is_the_high_half_of_the_word();
+    ground_shadow_size_comes_from_the_object_bounds();
+    bay_bounds_come_from_the_object_entry();
     bay_names_keep_pointers_above_4gb();
     bay_shadow_overlays_the_shadow_hob();
     hangar_view_reads_as_a_scene_camera();

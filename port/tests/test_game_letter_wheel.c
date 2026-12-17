@@ -125,6 +125,28 @@ static void glyphs_place_vertices_and_normals_by_name(void) {
     check(fabsf(w->normals[5][0] + cosf(angle)) < 1e-4f, "glyphs_place_vertices_and_normals_by_name: normal points in");
 }
 
+static u32 face_uv_word(const void *face, int k) {
+    u32 layout;
+    u32 w;
+    memcpy(&layout, (const u8 *)face + 4, 4);
+    memcpy(&w, (const u8 *)face + (layout & 0x3F) * 4 + k * 4, 4);
+    return w;
+}
+
+static void glyph_texture_coordinates_read_as_words(void) {
+    struct LetterWheel *w = allocLetterWheel();
+    static const u32 front[4] = {0x00000000, 0x00001000, 0x10001000, 0x10000000};
+    static const u32 back[4] = {0x00000000, 0x10000000, 0x10001000, 0x00001000};
+    int k;
+
+    if (w == NULL) {
+        return;
+    }
+    for (k = 0; k < 4; k++) {
+        check(face_uv_word(&w->front[7], k) == front[k], "glyph_texture_coordinates_read_as_words: front s high, t low");
+        check(face_uv_word(&w->back[7], k) == back[k], "glyph_texture_coordinates_read_as_words: back s high, t low");
+    }
+}
 
 static void menu_lights_read_as_scene_lights(void) {
     struct Rs64Light *wheel = (struct Rs64Light *)&gLetterWheelLight;
@@ -146,6 +168,7 @@ static void menu_lights_read_as_scene_lights(void) {
 int main(void) {
     wheel_nodes_read_as_scene_nodes();
     glyphs_place_vertices_and_normals_by_name();
+    glyph_texture_coordinates_read_as_words();
     menu_lights_read_as_scene_lights();
     if (failures != 0) {
         return 1;

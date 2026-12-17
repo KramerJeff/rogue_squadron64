@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -106,6 +107,11 @@ int main(void) {
         int st;
         child_report(overflow_stack, big_err, sizeof(big_err), &st);
         check(strstr(big_err, "crash: signal 11") != NULL, "stack overflow reported");
+    }
+    {
+        int before = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);
+        rs64_stop_core_dumps();
+        check(before == 1 && prctl(PR_GET_DUMPABLE, 0, 0, 0, 0) == 0, "core dumps can be switched off");
     }
     {
         u8 *a = rs64_low_alloc(0x28);

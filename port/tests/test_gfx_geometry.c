@@ -341,8 +341,74 @@ static void sprite_inline_data_is_skipped(Rs64GfxFrame *f) {
     check(rs64_gfx_debug_state()->draw.env_color == 0x05060708, "sprite: command after it runs");
 }
 
+static TestVtx *square(int slot) {
+    TestVtx *v = (TestVtx *)arena(slot);
+    v[1].x = 100;
+    v[2].y = 100;
+    v[3].x = 100;
+    v[3].y = 100;
+    return v;
+}
+
+static void cull_list(Rs64GfxFrame *f, u32 mode) {
+    Gfx *list, *p;
+
+    begin(&p, 26, &list);
+    colours(&p, four_colours(27), 4);
+    vertices(&p, square(28), 4);
+    gSPClearGeometryMode(p++, G_CULL_BOTH);
+    gSPSetGeometryMode(p++, mode);
+    tri(&p, 0, 1, 2, 0);
+    tri(&p, 0, 2, 1, 0);
+    gSPEndDisplayList(p++);
+    run(list, f);
+}
+
+static void back_faces_are_culled(Rs64GfxFrame *f) {
+    cull_list(f, G_CULL_BACK);
+    check(f->errors == 0, "cull back: no errors");
+    check(f->vertex_count == 3, "cull back: only the clockwise triangle is drawn");
+    if (f->vertex_count == 3) {
+        check(near(f->vertices[1].y, 100) && near(f->vertices[2].x, 100), "cull back: the drawn one is 0-2-1");
+    }
+}
+
+static void front_faces_are_culled(Rs64GfxFrame *f) {
+    cull_list(f, G_CULL_FRONT);
+    check(f->vertex_count == 3, "cull front: only the counter-clockwise triangle is drawn");
+    if (f->vertex_count == 3) {
+        check(near(f->vertices[1].x, 100) && near(f->vertices[2].y, 100), "cull front: the drawn one is 0-1-2");
+    }
+}
+
+static void no_cull_draws_both(Rs64GfxFrame *f) {
+    cull_list(f, 0);
+    check(f->vertex_count == 6, "no cull: both triangles are drawn");
+}
+
+static void quads_cull_each_half(Rs64GfxFrame *f) {
+    Gfx *list, *p;
+
+    begin(&p, 29, &list);
+    colours(&p, four_colours(30), 4);
+    vertices(&p, square(31), 4);
+    gSPSetGeometryMode(p++, G_CULL_BACK);
+    cmd(&p, 0xB4000004, (2 * 5 << 24) | (0 << 16) | (1 * 5 << 8) | (3 * 5));
+    cmd(&p, 0, 0);
+    cmd(&p, 0xB4000004, (1 * 5 << 24) | (0 << 16) | (2 * 5 << 8) | (3 * 5));
+    cmd(&p, 0, 0);
+    gSPEndDisplayList(p++);
+    run(list, f);
+
+    check(f->vertex_count == 6, "cull quad: the clockwise quad is drawn and the counter-clockwise one is not");
+    if (f->vertex_count == 6) {
+        check(near(f->vertices[1].y, 100) && near(f->vertices[5].x, 100), "cull quad: the drawn one is 0-2-3-1");
+    }
+}
+
 int main(void) {
     static Rs64GfxFrame frame;
+
 
     identity_triangle_passes_through(&frame);
     matrix_mul_then_load(&frame);
@@ -354,5 +420,9 @@ int main(void) {
     unloaded_slot_is_reported(&frame);
     blocks_past_memory_end_are_rejected(&frame);
     sprite_inline_data_is_skipped(&frame);
+    back_faces_are_culled(&frame);
+    front_faces_are_culled(&frame);
+    no_cull_draws_both(&frame);
+    quads_cull_each_half(&frame);
     return failures != 0;
 }

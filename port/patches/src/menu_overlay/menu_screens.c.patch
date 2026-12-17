@@ -55,6 +55,22 @@
      s32 width;
      s32 height;
      s32 centerX;
+@@ -187,12 +189,12 @@
+     s16 vert2;
+     s16 vert3;
+     u8 pad14[4];
+-    s16 texS1;
+     s16 texT1;
+-    s16 texS2;
++    s16 texS1;
+     s16 texT2;
+-    s16 texS3;
++    s16 texS2;
+     s16 texT3;
++    s16 texS3;
+     struct rgba color0;
+     struct rgba color1;
+     struct rgba color2;
 @@ -207,34 +209,34 @@
  };
  

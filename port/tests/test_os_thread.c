@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <dirent.h>
+#include <sys/prctl.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -345,6 +346,7 @@ static int run_case(const struct test_case *c) {
     if (pid == 0) {
         close(fds[0]);
         dup2(fds[1], 2);
+        prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
         alarm(c->alarm_s != 0 ? c->alarm_s : c->expect_abort ? 9 : 5);
         rs64_os_run(c->entry);
         _exit(5);

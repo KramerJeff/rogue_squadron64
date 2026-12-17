@@ -240,4 +240,36 @@ In the real run the hangar camera is sane at the `hangar` milestone: the eye (-9
 17.1), next to the X-wing bay at (-8.6, 28.3, 15.1), and all six routes hold 5-13 keys with pointers inside the arena.
 The screenshot `build/golden/m3a_hangar.png` (`--exit-at hangar+2`) still shows the hangar black with one large blue
 shape under correct text, and `m3a_name_entry.png` shows the account photo with a jagged blue band where the letter
-wheel should be. Both are open; neither crashes.
+wheel should be. Task 8 fixes both.
+
+### The hangar and the letter wheel drawn (Task 8)
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/menu_overlay/menu_screens.c` | `LetterWheelFace` stores each texture coordinate pair t first, then s | HOB faces keep a pair as one 32-bit word (s high, t low), which the loader swaps as a word and the renderer copies raw; the wheel builds its faces on the CPU as two 16-bit fields, so natively the word read t high and every glyph was sampled crossways | `test_game_letter_wheel` (4 failures before) |
+| `port/src/gfx/geometry.c` | triangles are culled by the sign of the screen-space area (x, y and w of the three clip-space vertices) when the geometry mode asks for front or back culling | the renderer drew every face, so the far side of the letter wheel covered the near side | `test_gfx_geometry` (back, front, none and quad cases) |
+| `src/main/model_projection_helpers.c` | `projectModelBoundsToScreen` reads the view matrix as `SceneViewCamera.mtx` | it read `view + 0x2C`, the N64 offset, so every hangar model failed the bounds test and the hangar stayed black | `test_game_view_layouts` (2 failures before) |
+| `src/menu_overlay/hangar_scene.c` | `HangarModel.objectEntry` is a `struct object_entry *`; bounds and the ground shadow size come from `bfloat_list[0..5]` | the code read the corners at N64 offsets `+0x5C` / `+0x68` (`+0x64` / `+0x70` for the shadow) | `test_game_hangar` (5 failures before) |
+| `src/menu_overlay/hangar_scene.c` | the 16-bit half of `HangarBayDescriptor.flags` is the high half of the word | the game tests the word with masks such as `0x08040000`, which on the N64 hit that 16-bit field; natively it was the low half, so the craft bays were never added to the draw list | `test_game_hangar` (1 failure before) |
+| `src/menu_overlay/hangar_scene.c` | the audio listener is `void *link[2]; u8 bytes[0x80]`; the bay emitter area is a union of `struct SndEmitter` with the old `audio` / `hasEmitter` names, `hasEmitter` on the emitter flags | the N64 sizes (0x88 and 0x44) are smaller than the native structs (0x90 and 0x50): audio setup zeroed `gHangarTransport2BayIndex`, bay 0 joined the draw list twice, the list looped and the ordered-draw array overran into `gMtxBufferHead` | `test_game_hangar` (5 failures before) |
+| `src/menu_overlay/hangar_scene.c` | `HangarMaterial` pads by four pointers and `HangarMaterialLink` by two, so `link` is the node's `meshdef1_pointer` and `link->meshdef1` the mesh's `sourceMesh` | with byte pads `link` read the node's `parent` and the flag write for the X-wing's wings (`setMeshdef1ListFlags`, clear 0x10000000, set 0x20000000) landed on another node's `firstChild`, which became `0x2007e7e8`; the next draw pass crashed in `traverseSceneGraphRecursive` | `test_game_hangar` (2 failures before) |
+
+Now `m3a_hangar.png` shows the hangar with the X-wing under SELECT YOUR CRAFT and the X-WING name, and
+`m3a_name_entry.png` shows the letter ring above the account photo, near letters lit blue and far letters showing
+their black backs (open guess 48). The X-wing draws flat white and is seen from below, against the roof grid; the
+picture is the same 90 s later, so the camera has settled. Without a real N64 capture it is not known whether that is
+right (the craft should probably be textured).
+
+Found on the way, not fixed: `sndEmitterVoiceID` (`src/main/streamed_voices_3d_audio.c`) reads the emitter at N64
+offsets (flags at 8, voice id at 0x34; natively 0x10 and 0x3C), so the hangar engine pitch bend uses a wrong voice
+id. The hangar's `ShadowFace` keeps texture coordinates as 16-bit pairs, the same byte-order problem as the letter
+wheel, so the ground shadows will sample with s and t swapped. `updateHangarShadows` and `updateHangarBayScene` still
+cut the descriptor pointer to 32 bits with `(u32)gHangarBayDescriptorArrayPtr`; harmless while the arena sits below
+4 GiB.
+
+A crash used to leave a 550 MB dump in `%LOCALAPPDATA%\Temp\wsl-crashes` per run: WSL's `core_pattern` pipes every
+core to `/wsl-capture-crash`, which ignores `ulimit -c 0` (a test program that faults under `ulimit -c 0` still left
+a dump). `rs64_install_crash_handler` now calls `rs64_stop_core_dumps()` (`prctl(PR_SET_DUMPABLE, 0)`) after
+printing the backtrace and before the signal is re-raised, and `test_os_thread`'s deliberate-abort children switch
+dumps off the same way. A crashing hangar run and a full `test_rdram` / `test_os_thread` pass left no new file there.
+Tested by `test_rdram` ("core dumps can be switched off").
