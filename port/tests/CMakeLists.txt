@@ -110,8 +110,12 @@ set_tests_properties(audio_replay PROPERTIES SKIP_RETURN_CODE 77 SKIP_REGULAR_EX
 if(ANDROID)
     rs64_add_test(test_input_map test_input_map.c ${RS64_ROOT}/port/src/input/input.c LIBS rs64_os)
 else()
-    rs64_add_test(test_input_map test_input_map.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/input/script.c LIBS rs64_os)
-    rs64_add_test(test_input_script test_input_script.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/input/script.c)
+    rs64_add_test(test_input_map test_input_map.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/input/script.c
+        ${RS64_MILESTONES} LIBS rs64_os)
+    rs64_add_test(test_input_script test_input_script.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/input/script.c
+        ${RS64_MILESTONES})
+    add_dependencies(test_input_map rs64_milestones)
+    add_dependencies(test_input_script rs64_milestones)
 endif()
 set_tests_properties(check_object_count_cases test_os_thread_unnamed test_recomp_fr PROPERTIES LABELS unit)
 set_tests_properties(difftest_musyx_frame difftest_gsm audio_replay PROPERTIES LABELS slow)

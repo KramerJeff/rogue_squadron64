@@ -38,8 +38,10 @@ void setMat34Identity(Mat4x3 m) {
     m[2][2] = 1.0f;
 }
 
+static u16 next_rand;
+
 u16 rand(void) {
-    return 0;
+    return next_rand;
 }
 
 static void check(int ok, const char *what) {
@@ -168,8 +170,66 @@ static void wipe_mesh_points_inside_itself(void) {
     check(sizeof(struct ScreenWipeQuad) == 0x34, "wipe_mesh_points_inside_itself: quad size as in the HOB faces");
 }
 
+static void wipe_direction_1_uses_its_own_coordinates(void) {
+    static struct WipeImage oldImg;
+    static struct WipeImage newImg;
+    struct ScreenWipeHandle *h;
+    struct ScreenWipeQuad *q;
+
+    make_image(&oldImg, 0x10);
+    make_image(&newImg, 0x40);
+    alloc_count = 0;
+    h = allocScreenWipe();
+    next_rand = 1;
+    startScreenWipe((struct ScreenWipeState *)h, 0, (intptr_t)&oldImg.ctx, (intptr_t)&newImg.ctx);
+    next_rand = 0;
+    check(h->direction == 1, "wipe_direction_1_uses_its_own_coordinates: direction 1");
+    h->progress = 0.25f;
+    updateScreenWipeMesh((struct ScreenWipeState *)h);
+    q = &h->mesh->quads[0];
+    check(q->texS0 == 0 && q->texS1 == 0x1000 - 0x400 && q->texS2 == 0x1000 - 0x400 && q->texS3 == 0,
+          "wipe_direction_1_uses_its_own_coordinates: quad 0 s from case 1");
+    check(q->color0.a == 63 && q->color1.a == 0xFF && q->color2.a == 0xFF && q->color3.a == 63,
+          "wipe_direction_1_uses_its_own_coordinates: quad 0 alpha from case 1");
+    q = &h->mesh->quads[1];
+    check(q->texS0 == 0x1000 - 0x400 && q->texS1 == 0x1000 && q->texS2 == 0x1000 && q->texS3 == 0x1000 - 0x400,
+          "wipe_direction_1_uses_its_own_coordinates: quad 1 s from case 1");
+    check(q->color0.a == 0 && q->color1.a == 63 && q->color2.a == 63 && q->color3.a == 0,
+          "wipe_direction_1_uses_its_own_coordinates: quad 1 alpha from case 1");
+}
+
+static u32 face_word(const struct ScreenWipeQuad *q, u32 offset) {
+    u32 w;
+    memcpy(&w, (const u8 *)q + offset, sizeof(w));
+    return w;
+}
+
+static void wipe_texture_pairs_read_s_high(void) {
+    static struct WipeImage oldImg;
+    static struct WipeImage newImg;
+    struct ScreenWipeHandle *h;
+    struct ScreenWipeQuad *q;
+
+    make_image(&oldImg, 0x10);
+    make_image(&newImg, 0x40);
+    alloc_count = 0;
+    h = allocScreenWipe();
+    next_rand = 1;
+    startScreenWipe((struct ScreenWipeState *)h, 0, (intptr_t)&oldImg.ctx, (intptr_t)&newImg.ctx);
+    next_rand = 0;
+    h->progress = 0.25f;
+    updateScreenWipeMesh((struct ScreenWipeState *)h);
+    q = &h->mesh->quads[1];
+    check(face_word(q, 0x14) == 0x0C000000u, "wipe_texture_pairs_read_s_high: pair 0");
+    check(face_word(q, 0x18) == 0x10000000u, "wipe_texture_pairs_read_s_high: pair 1");
+    check(face_word(q, 0x1C) == 0x10001000u, "wipe_texture_pairs_read_s_high: pair 2");
+    check(face_word(q, 0x20) == 0x0C001000u, "wipe_texture_pairs_read_s_high: pair 3");
+}
+
 int main(void) {
     wipe_views_agree();
+    wipe_texture_pairs_read_s_high();
+    wipe_direction_1_uses_its_own_coordinates();
     wipe_mesh_points_inside_itself();
     wipe_swaps_the_first_column();
     if (failures != 0) {

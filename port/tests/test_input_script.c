@@ -156,6 +156,7 @@ static void bad_scripts(void) {
     load_fails("wait\n", "line 1: wait needs a milestone");
     load_fails("idle 3 4\n", "line 1: too many arguments");
     load_fails("press A+\n", "line 1: unknown button ''");
+    load_fails("idle 1\nwait titel_screen\n", "line 2: unknown milestone 'titel_screen'");
 }
 
 static void bad_load_leaves_no_script(void) {
@@ -168,11 +169,11 @@ static void bad_load_leaves_no_script(void) {
 static void wait_that_never_comes(void) {
     int line = 0;
     const char *m;
-    load_ok("idle 1\nwait results\npress A\n");
+    load_ok("idle 1\nwait hangar_launch\npress A\n");
     expect_polls(200, 0, 0, 0, "neutral while the milestone never comes");
     check(!rs64_script_done(), "not done while waiting");
     m = rs64_script_waiting(&line);
-    check(m != NULL && strcmp(m, "results") == 0 && line == 2, "waiting names the milestone and line 2");
+    check(m != NULL && strcmp(m, "hangar_launch") == 0 && line == 2, "waiting names the milestone and line 2");
 }
 
 static void not_waiting_when_pressing(void) {

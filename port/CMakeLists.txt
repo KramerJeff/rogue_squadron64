@@ -129,6 +129,15 @@ if(NOT ANDROID)
 endif()
 
 enable_testing()
+if(NOT ANDROID)
+    set(RS64_MILESTONES ${CMAKE_BINARY_DIR}/generated/milestones.c)
+    add_custom_target(rs64_milestones
+        COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/gen_milestones.py ${RS64_ROOT} ${RS64_MILESTONES}
+        BYPRODUCTS ${RS64_MILESTONES}
+        COMMENT "Listing milestone names"
+        VERBATIM)
+endif()
+
 add_subdirectory(tests)
 
 add_library(rs64_game OBJECT ${RS64_GAME_SOURCES})
@@ -177,7 +186,7 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
     rs64_add_game_test(test_game_save_readback ${RS64_ROOT}/port/src/byteswap.c ${RS64_PATCHED}/src/zlib/adler32.c)
-    set_tests_properties(test_game_save_readback PROPERTIES FIXTURES_REQUIRED menus_save
+    set_tests_properties(test_game_save_readback PROPERTIES FIXTURES_REQUIRED menus_save SKIP_RETURN_CODE 77
         ENVIRONMENT RS64_SAVE=${CMAKE_CURRENT_BINARY_DIR}/menus_bridge_save/eeprom.bin)
     rs64_add_game_test(test_game_overlay_switch ${RS64_PATCHED}/src/main/overlay_loading.c
         ${RS64_PATCHED}/src/menu_overlay/format_text_elements.c ${RS64_ROOT}/port/src/overlay_state.c)
@@ -195,7 +204,8 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c)
 target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/input.c)
 if(NOT ANDROID)
-    target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c)
+    target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c ${RS64_MILESTONES})
+    add_dependencies(rs64_port rs64_milestones)
 endif()
 target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
@@ -250,6 +260,8 @@ add_test(NAME gen_data_symbols_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_data_symbols.py)
 add_test(NAME compare_png_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_compare_png.py)
+add_test(NAME gen_milestones_tool
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_milestones.py)
 add_test(NAME gen_stubs_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_gen_stubs.py)
 add_test(NAME test_recomp_funcs
@@ -313,7 +325,7 @@ if(NOT ANDROID)
     rs64_add_menus_test(menus_back back_to_menu.txt bridge_craft)
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
-    undefined_symbols_current undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool
+    undefined_symbols_current undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool
     test_recomp_funcs compare_wav_tool rs64_help rs64_rejects_bad_rom port_patches_apply port_patches_tool golden_tool
     PROPERTIES LABELS unit)
 set_tests_properties(test_rsp_replay PROPERTIES LABELS slow)

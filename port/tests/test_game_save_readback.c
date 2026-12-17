@@ -60,8 +60,8 @@ int main(void) {
     FILE *f;
 
     if (path == NULL || (f = fopen(path, "rb")) == NULL) {
-        fprintf(stderr, "FAIL no save file\n");
-        return 1;
+        fprintf(stderr, "SKIP no save file; menus_bridge writes it from the ROM\n");
+        return 77;
     }
     check(fread(eeprom, 1, sizeof(eeprom), f) == sizeof(eeprom), "save file holds 512 bytes");
     fclose(f);

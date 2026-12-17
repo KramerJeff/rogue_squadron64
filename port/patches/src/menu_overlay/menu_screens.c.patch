@@ -123,7 +123,7 @@
 +    s32 flags;
 +    s32 layout;
 +    s32 material;
-+    s16 vert0, vert1, vert2, vert3, texS0, texT0, texS1, texT1, texS2, texT2, texS3, texT3;
++    s16 vert0, vert1, vert2, vert3, texT0, texS0, texT1, texS1, texT2, texS2, texT3, texS3;
 +    struct rgba color0, color1, color2, color3;
 +};
 +
@@ -566,7 +566,7 @@
      u32 n;
      s32 vi;
      s32 mode;
-@@ -3640,38 +3690,38 @@
+@@ -3640,40 +3690,40 @@
      rowY = 0.0f;
      step = 0;
      count = 0;
@@ -617,14 +617,17 @@
 +    mesh->mesh.vertex_counts[0] = count * 4;
 +    mesh->group.face_count = count;
      if (count != 0) {
-         u8 *rec;
+-        u8 *rec;
++        struct ScreenWipeQuad *rec;
          do {
+             u32 idx = start;
+             u32 q = n / 3;
 @@ -3684,16 +3734,16 @@
              s16 x;
              u8 y;
  
 -            rec = (u8 *)mesh + (n * 0x34 + 0xBC);
-+            rec = (u8 *)&mesh->quads[n];
++            rec = &mesh->quads[n];
              if (n % 3 == 1) {
                  idx += step;
              }
@@ -635,10 +638,145 @@
              }
              idx += q * w;
 -            *(s32 *)(rec + 8) = (*(u16 *)(*(u8 **)(src + 0xC) + idx * 2)) << 16;
-+            ((struct ScreenWipeQuad *)rec)->material = src->texture_id_pointer[idx] << 16;
++            rec->material = src->texture_id_pointer[idx] << 16;
              for (i = 0; i < 2; i++) {
                  for (k = 0; k < 2; k++) {
                      mesh->verts[vi + k + i * 2].y = rowY + (f32)i;
+@@ -3707,7 +3757,7 @@
+                 k = (s32)(colX + 1.0f);
+             }
+             fr = (colX - (f32)k) + 1.0f;
+-            switch (((u8 *)state)[0xC]) {
++            switch (obj->direction) {
+             case 0:
+                 x = (u32)(fr * 4096.0f);
+                 y = (u32)(fr * 255.0f);
+@@ -3717,38 +3767,38 @@
+                     mesh->verts[vi + 2].x = (f32)(k - 1);
+                     mesh->verts[vi + 1].x -= 1.0f;
+                     mesh->verts[vi + 3].x -= 1.0f;
+-                    *(s16 *)(rec + 0x14) = 0;
+-                    *(s16 *)(rec + 0x18) = x;
+-                    *(s16 *)(rec + 0x1C) = x;
+-                    *(s16 *)(rec + 0x20) = 0;
+-                    rec[0x33] = 0xFF;
+-                    rec[0x2F] = 0xFF;
+-                    rec[0x2B] = 0xFF;
+-                    rec[0x27] = 0xFF;
++                    rec->texS0 = 0;
++                    rec->texS1 = x;
++                    rec->texS2 = x;
++                    rec->texS3 = 0;
++                    rec->color3.a = 0xFF;
++                    rec->color2.a = 0xFF;
++                    rec->color1.a = 0xFF;
++                    rec->color0.a = 0xFF;
+                     break;
+                 case 0:
+                     mesh->verts[vi + 1].x = (f32)k;
+                     mesh->verts[vi + 3].x = (f32)k;
+-                    *(s16 *)(rec + 0x14) = x;
+-                    *(s16 *)(rec + 0x18) = 0x1000;
+-                    *(s16 *)(rec + 0x1C) = 0x1000;
+-                    *(s16 *)(rec + 0x20) = x;
+-                    rec[0x27] = 0xFF;
+-                    rec[0x2B] = y;
+-                    rec[0x2F] = y;
+-                    rec[0x33] = 0xFF;
++                    rec->texS0 = x;
++                    rec->texS1 = 0x1000;
++                    rec->texS2 = 0x1000;
++                    rec->texS3 = x;
++                    rec->color0.a = 0xFF;
++                    rec->color1.a = y;
++                    rec->color2.a = y;
++                    rec->color3.a = 0xFF;
+                     break;
+                 case 1:
+                     mesh->verts[vi].x = (f32)k;
+                     mesh->verts[vi + 2].x = (f32)k;
+-                    *(s16 *)(rec + 0x14) = 0;
+-                    *(s16 *)(rec + 0x18) = x;
+-                    *(s16 *)(rec + 0x1C) = x;
+-                    *(s16 *)(rec + 0x20) = 0;
+-                    rec[0x27] = y;
+-                    rec[0x2B] = 0;
+-                    rec[0x2F] = 0;
+-                    rec[0x33] = y;
++                    rec->texS0 = 0;
++                    rec->texS1 = x;
++                    rec->texS2 = x;
++                    rec->texS3 = 0;
++                    rec->color0.a = y;
++                    rec->color1.a = 0;
++                    rec->color2.a = 0;
++                    rec->color3.a = y;
+                     break;
+                 }
+                 break;
+@@ -3761,38 +3811,38 @@
+                     mesh->verts[vi + 3].x = (f32)(k + 1);
+                     mesh->verts[vi].x += 1.0f;
+                     mesh->verts[vi + 2].x += 1.0f;
+-                    *(s16 *)(rec + 0x14) = 0x1000 - x;
+-                    *(s16 *)(rec + 0x18) = 0x1000;
+-                    *(s16 *)(rec + 0x1C) = 0x1000;
+-                    *(s16 *)(rec + 0x20) = 0x1000 - x;
+-                    rec[0x33] = 0xFF;
+-                    rec[0x2F] = 0xFF;
+-                    rec[0x2B] = 0xFF;
+-                    rec[0x27] = 0xFF;
++                    rec->texS0 = 0x1000 - x;
++                    rec->texS1 = 0x1000;
++                    rec->texS2 = 0x1000;
++                    rec->texS3 = 0x1000 - x;
++                    rec->color3.a = 0xFF;
++                    rec->color2.a = 0xFF;
++                    rec->color1.a = 0xFF;
++                    rec->color0.a = 0xFF;
+                     break;
+                 case 0:
+                     mesh->verts[vi].x = (f32)k;
+                     mesh->verts[vi + 2].x = (f32)k;
+-                    *(s16 *)(rec + 0x14) = 0;
+-                    *(s16 *)(rec + 0x18) = 0x1000 - x;
+-                    *(s16 *)(rec + 0x1C) = 0x1000 - x;
+-                    *(s16 *)(rec + 0x20) = 0;
+-                    rec[0x27] = y;
+-                    rec[0x2B] = 0xFF;
+-                    rec[0x2F] = 0xFF;
+-                    rec[0x33] = y;
++                    rec->texS0 = 0;
++                    rec->texS1 = 0x1000 - x;
++                    rec->texS2 = 0x1000 - x;
++                    rec->texS3 = 0;
++                    rec->color0.a = y;
++                    rec->color1.a = 0xFF;
++                    rec->color2.a = 0xFF;
++                    rec->color3.a = y;
+                     break;
+                 case 1:
+                     mesh->verts[vi + 1].x = (f32)k;
+                     mesh->verts[vi + 3].x = (f32)k;
+-                    *(s16 *)(rec + 0x14) = 0x1000 - x;
+-                    *(s16 *)(rec + 0x18) = 0x1000;
+-                    *(s16 *)(rec + 0x1C) = 0x1000;
+-                    *(s16 *)(rec + 0x20) = 0x1000 - x;
+-                    rec[0x27] = 0;
+-                    rec[0x2B] = y;
+-                    rec[0x2F] = y;
+-                    rec[0x33] = 0;
++                    rec->texS0 = 0x1000 - x;
++                    rec->texS1 = 0x1000;
++                    rec->texS2 = 0x1000;
++                    rec->texS3 = 0x1000 - x;
++                    rec->color0.a = 0;
++                    rec->color1.a = y;
++                    rec->color2.a = y;
++                    rec->color3.a = 0;
+                     break;
+                 }
+                 break;
 @@ -4108,8 +4158,8 @@
      s32 i;
      s32 key;

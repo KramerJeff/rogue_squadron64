@@ -1,3 +1,5 @@
+set(save "${WORK}/${NAME}_save")
+file(REMOVE_RECURSE "${save}")
 set(rom "$ENV{RS64_ROM}")
 if(NOT rom)
     set(rom "${DEFAULT_ROM}")
@@ -6,8 +8,6 @@ if(NOT EXISTS "${rom}")
     message("SKIP: no ROM at ${rom}; set RS64_ROM")
     return()
 endif()
-set(save "${WORK}/${NAME}_save")
-file(REMOVE_RECURSE "${save}")
 file(MAKE_DIRECTORY "${save}")
 execute_process(
     COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --input "${SCRIPT}" --exit-at "${MILESTONE}" --headless --timeout 300

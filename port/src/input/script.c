@@ -36,6 +36,8 @@ static const struct {
     {"DL", L_JPAD},      {"DR", R_JPAD},
 };
 
+extern const char *const rs64_milestone_names[];
+
 static Op *ops;
 static int op_count;
 static int op_index;
@@ -58,6 +60,16 @@ static int fail(char *err, int errlen, int line, const char *what, const char *a
         snprintf(err, (size_t)errlen, "line %d: %s", line, what);
     }
     return -1;
+}
+
+static int known_milestone(const char *name) {
+    int i;
+    for (i = 0; rs64_milestone_names[i] != NULL; i++) {
+        if (strcmp(rs64_milestone_names[i], name) == 0) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static int parse_int(const char *s, long lo, long hi, long *out) {
@@ -153,6 +165,9 @@ static int parse_line(char *text, int line, Op *op, char *err, int errlen) {
         }
         if (strlen(tok[1]) >= NAME_MAX_LEN) {
             return fail(err, errlen, line, "milestone name too long", tok[1]);
+        }
+        if (!known_milestone(tok[1])) {
+            return fail(err, errlen, line, "unknown milestone", tok[1]);
         }
         op->kind = OP_WAIT;
         strcpy(op->name, tok[1]);
