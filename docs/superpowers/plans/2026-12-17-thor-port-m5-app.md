@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-17-thor-port-m5-app-design.md` (owner-approved 2026-12-17). Parent: `docs/superpowers/specs/2026-12-13-ayn-thor-native-port-design.md`.
 
+**Execution:** subagent-driven (owner, 2026-12-17): a fresh implementer per task and a reviewer before the next.
+
 **When:** after milestones 3 and 4 close. Task 1 needs the owner's Thor and may run earlier if the owner asks.
 
 ## Global Constraints
