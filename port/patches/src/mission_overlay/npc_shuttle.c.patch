@@ -1,6 +1,23 @@
 --- a/src/mission_overlay/npc_shuttle.c
 +++ b/src/mission_overlay/npc_shuttle.c
-@@ -355,7 +355,7 @@ s32 fireShuttleSecondary(struct NpcContext *self) {
+@@ -4,6 +4,7 @@
+ // the fireShuttleGunsA / fireShuttleGunsB / fireShuttleSecondary callbacks (only with the wings open; the secondary
+ // shot sends message 0xA, a ShuttleSlotEvent, to home on the target) and crashes or explodes the craft through
+ // npcShuttleHandleDestruction.
++#include <stddef.h>
+ #include "common.h"
+ #include "main/streamed_voices_3d_audio.h"
+ #include "main/192E0.h"
+@@ -174,7 +175,7 @@
+ 
+ /* The pooled object at ShuttleCtx.object (opaque here; the callees each take their own view of it). */
+ struct ShuttleObject {
+-    u8 pad000[0x198];
++    u8 pad000[offsetof(struct ActorObject, npcSlot)];
+     u16 ownerSlot;                      /* 0x198: owner NPC slot (createAndInitObject copies self->slot) */
+ };
+ 
+@@ -355,7 +356,7 @@
  }
  
  
@@ -9,7 +26,7 @@
  
  void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 projectileSlot UNUSED, s32 shooterSlot UNUSED, s32 damageType) {
      f32 velocity[4];
-@@ -970,7 +970,9 @@ s32 npcShuttleUpdate(struct NpcContext *self, u16 msg, void *payload) {
+@@ -970,7 +971,9 @@
  INCLUDE_ASM("asm/nonmatchings/mission_overlay/npc_shuttle", fake_func_800D4EC4);
  
  /* Garbage words in the alignment padding after the last literal. */

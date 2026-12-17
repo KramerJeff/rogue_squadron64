@@ -177,6 +177,11 @@ if(NOT ANDROID)
         set_tests_properties(${name} PROPERTIES LABELS unit)
     endfunction()
     rs64_add_game_test(test_game_screen_wipe)
+    rs64_add_game_test(test_game_pool)
+    set_tests_properties(test_game_pool PROPERTIES TIMEOUT 30)
+    rs64_add_game_test(test_game_actor ${RS64_ROOT}/port/tests/game_actor_at_at_view.c ${RS64_ROOT}/port/tests/game_actor_at_st_view.c
+        ${RS64_ROOT}/port/tests/game_actor_shuttle_view.c ${RS64_ROOT}/port/tests/game_actor_wd_view.c
+        ${RS64_ROOT}/port/tests/game_actor_pg_view.c)
     rs64_add_game_test(test_game_save_slots)
     rs64_add_game_test(test_game_format_text)
     rs64_add_game_test(test_game_letter_wheel)
@@ -194,9 +199,21 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_craft ${RS64_ROOT}/port/tests/game_craft_anim_view.c)
     rs64_add_game_test(test_game_scene ${RS64_PATCHED}/src/main/level_config.c)
     rs64_add_game_test(test_game_sound ${RS64_PATCHED}/src/main/speech_playback.c
-        ${RS64_PATCHED}/src/main/streamed_voices_3d_audio.c ${RS64_ROOT}/port/tests/game_music_view.c)
+        ${RS64_PATCHED}/src/main/streamed_voices_3d_audio.c ${RS64_ROOT}/port/tests/game_music_view.c
+        ${RS64_ROOT}/port/tests/game_song_cues_view.c)
     rs64_add_game_test(test_game_npc ${RS64_ROOT}/port/tests/game_debris_view.c ${RS64_ROOT}/port/tests/game_dat_setup_view.c)
-    rs64_add_game_test(test_game_hud)
+    rs64_add_game_test(test_game_wingman ${RS64_ROOT}/port/tests/game_probe_view.c ${RS64_ROOT}/port/tests/game_troop_view.c
+        ${RS64_ROOT}/port/tests/game_phased_view.c
+        ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_PATCHED}/src/main/matrix_frame_math.c
+        ${RS64_ROOT}/port/src/hand_asm.c)
+    rs64_add_game_test(test_game_hud ${RS64_ROOT}/port/tests/game_radar_view.c ${RS64_ROOT}/port/tests/game_dat_triggers_view.c
+        ${RS64_ROOT}/port/tests/game_spline_view.c ${RS64_ROOT}/port/tests/game_cockpit_view.c
+        ${RS64_PATCHED}/src/main/math_vec_trig.c)
+    rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
+        ${RS64_ROOT}/port/tests/game_camera_subtitle_view.c ${RS64_ROOT}/port/tests/game_camera_mesh_view.c
+        ${RS64_ROOT}/port/tests/game_env_map_view.c
+        ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_PATCHED}/src/main/matrix_frame_math.c
+        ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
         ${RS64_ROOT}/port/tests/game_grid_raster_view.c ${RS64_ROOT}/port/tests/game_grid_dl_view.c)
 endif()
@@ -208,7 +225,7 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
-    ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c
+    ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c
     ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c)
 target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/input.c)
 if(NOT ANDROID)

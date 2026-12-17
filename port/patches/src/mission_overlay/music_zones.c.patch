@@ -41,7 +41,49 @@
      s32 wA0;
  } TcSrc;
  
-@@ -364,8 +358,10 @@
+@@ -284,16 +278,18 @@
+ } CmData;
+ 
+ typedef struct CmNpc {
+-    u8 pad0[4];
++    npc_update update;
+     CmData *data;
+     void *self;
+-    u8 pad[0xA];
++    u32 mesh;
++    u32 object;
++    u16 flags;
+     u16 slot;
+ } CmNpc;
+ 
+ typedef struct CmTable {
+     u8 pad[0x34];
+-    CmRef **refs;
++    u32 refs;
+ } CmTable;
+ 
+ 
+@@ -305,7 +301,7 @@
+     switch (msg) {
+     case 1: {
+         CmSrc *src;
+-        ((CmNpc *)self)->self = (void *)((u8 *)zone + 8);
++        ((CmNpc *)self)->self = (void *)&zone->x;
+         zone->src = (CmSrc *)arg;
+         zone->x = ((CmSrc *)arg)->x;
+         zone->y = ((CmSrc *)arg)->y;
+@@ -316,8 +312,8 @@
+         zone->f0 = 0;
+         src = zone->src;
+         if (src->hasRef != 0) {
+-            s32 refIdx = *(u16 *)(src->refOff + (s32)src + 0xA6);
+-            CmRef *ref = ((CmTable *)gLevelDat.file)->refs[refIdx];
++            s32 refIdx = (u16)*(u32 *)((u8 *)src + src->refOff + 0xA4);
++            CmRef *ref = (CmRef *)RS64_DAT_ITEM(((CmTable *)gLevelDat.file)->refs, refIdx);
+             zone->boxMinX = ref->x;
+             zone->boxMinZ = ref->z;
+             zone->boxMaxX = zone->boxMinX + ref->dx;
+@@ -364,8 +360,10 @@
  INCLUDE_ASM("asm/nonmatchings/mission_overlay/music_zones", fake_func_800ECE04);
  
  /* garbage words in the rodata alignment padding after the last literal */

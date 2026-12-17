@@ -17,7 +17,37 @@
  #include "main/scene_slots.h"
  #include "main/string_utils.h"
  
-@@ -283,22 +286,22 @@
+@@ -34,18 +37,20 @@
+ u32 D_main_8009EC04[3] = { 0x8FC500D0, 0x0C00A49C, 0x00000000 };
+ 
+ struct OverlayFaceMesh {
+-    u8 pad00[0x8];
+-    u32 *faces;       /* 0x08 */
+-    s32 faceCount;    /* 0x0C */
++    void *pad00[2];
++    u32 *faces;
++    s32 faceCount;
+ };
+ 
+ struct OverlayMeshModel {
+-    u8 pad00[0xC];
+-    u32 flags;                    /* 0x0C */
+-    u8 pad10[0x10];
+-    struct OverlayFaceMesh *mesh; /* 0x20 */
+-    s16 (*positions)[4];          /* 0x24 */
+-    s16 (*normals)[4];            /* 0x28 */
++    void *pad00[3];
++    u32 flags;
++    uintptr_t pad10;
++    u32 pad14[2];
++    f32 pad1C;
++    struct OverlayFaceMesh *mesh;
++    s16 (*positions)[4];
++    s16 (*normals)[4];
+ };
+ 
+ u16 gEnvMapNormalCacheIds[16];
+@@ -283,22 +288,22 @@
      }
      frames = (u32)(t * 1024.0f + 1.0f);
      if (self->canopyNode != NULL) {
@@ -49,7 +79,7 @@
          }
      }
      if (gFrameCounter & 1) {
-@@ -334,7 +337,7 @@
+@@ -334,7 +339,7 @@
  
  
  
@@ -58,7 +88,7 @@
  
  s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *payload) {
      f32 eye[3];
-@@ -354,7 +357,7 @@
+@@ -354,12 +359,12 @@
              return 1;
          }
          setupCraftEnvMapAndEngineNodes((s32)model, (struct AnimTexState *)state, *state);
@@ -67,7 +97,13 @@
          linkNpcIntoChain(gNpcCategoryHeads[0x1A], self);
          return 1;
      case 2:
-@@ -390,7 +393,7 @@
+         for (i = 0; i < 2; i++) {
+-            rs_free(((void **)((u8 *)state + 0x1C))[i]);
++            rs_free(((struct AnimTexState *)state)->engineRestPositions[i]);
+         }
+         return 1;
+     case 4:
+@@ -390,7 +395,7 @@
      handle = findAssetAcrossSegments(gMainLoopWorkerId, 0, gDataManifestSlot, name, 0);
      setupAssetDma(gMainLoopWorkerId, 0, (void *)handle, 0, size, image);
      teardownAssetDma(gMainLoopWorkerId, (void *)handle);
@@ -76,7 +112,7 @@
      mat.material_type = 1;
      mat.zero = 0;
      mat.alwaysa = 1;
-@@ -403,7 +406,7 @@
+@@ -403,7 +408,7 @@
  }
  
  void *allocAndSetupModelInstance(void *model) {
@@ -85,7 +121,7 @@
  
      if (inst != NULL) {
          setupCraftEnvMapAndEngineNodes((s32)model, (struct AnimTexState *)inst, 0xFFFF);
-@@ -426,7 +429,7 @@
+@@ -426,7 +431,7 @@
  }
  
  struct UnkListEntryOwner {

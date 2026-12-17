@@ -1,6 +1,14 @@
 --- a/src/mission_overlay/npc_at_st.c
 +++ b/src/mission_overlay/npc_at_st.c
-@@ -344,11 +344,7 @@ s32 tickAtStCannonFireEffect(struct AtStOwner *owner, s32 barrel) {
+@@ -3,6 +3,7 @@
+ // chin guns (tickAtStCannonFireEffect), and on death swaps to "atstdest" or is removed. The player AT-ST
+ // (AtStPlayer) swaps its own camera table into gXWingCameraDefs while driven. Entry points: npcAtStUpdate and
+ // playerAtStUpdate (NPC message handlers).
++#include <stddef.h>
+ #include "common.h"
+ #include "main/matrix_frame_math.h"
+ #include "main/192E0.h"
+@@ -344,11 +345,7 @@
  }
  
  
@@ -13,7 +21,16 @@
  
  #define AV(v) ((f32 *)&(v))
  
-@@ -1737,6 +1733,8 @@ void updatePlayerAtStCameraFollow(s32 unused UNUSED, f32 dt) {
+@@ -498,7 +495,7 @@
+ } AtStColor;
+ 
+ struct AtStObj198 {
+-    u8 pad000[0x198];
++    u8 pad000[offsetof(struct ActorObject, npcSlot)];
+     u16 npcSlot;
+ };
+ 
+@@ -1737,6 +1734,8 @@
  INCLUDE_ASM("asm/nonmatchings/mission_overlay/npc_at_st", fake_func_800D2C98);
  
  // Garbage word in the .rodata alignment padding after updatePlayerAtStCameraFollow's 1.0f.

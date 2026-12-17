@@ -117,15 +117,19 @@
  
  struct TerrainRenderArg {
      u8 *camera;
-@@ -1142,7 +1157,7 @@
+@@ -1142,10 +1157,10 @@
                  farthest = NULL;
                  gTerrainViewDistance = 22.0f;
              } else {
 -                farthest = (void *) buildVisibleTerrainGridAroundCamera(origin, (s32) &terrain->nearFaceList, *(f32 *) (drawArg->camera + 0x20));
-+                farthest = (void *) buildVisibleTerrainGridAroundCamera(origin, (s32) (intptr_t) &terrain->nearFaceList, *(f32 *) (drawArg->camera + 0x20));
++                farthest = (void *) buildVisibleTerrainGridAroundCamera(origin, (s32) (intptr_t) &terrain->nearFaceList, ((struct SceneViewCamera *) drawArg->camera)->fov);
              }
              updateTerrainViewDistance(drawArg->camera);
-             far = *(f32 *) (drawArg->camera + 0x28);
+-            far = *(f32 *) (drawArg->camera + 0x28);
++            far = ((struct SceneViewCamera *) drawArg->camera)->farPlane;
+             near = far * gFogStartFraction;
+             setFogParams(gLevelClearColor.r, gLevelClearColor.g, gLevelClearColor.b, near, 32.0f / (far - near));
+             setFogEnabled(1);
 @@ -1366,7 +1381,7 @@
      hmpFile = NULL;
      if (gCurrentLevel != 10) {
@@ -135,3 +139,12 @@
      }
      ((s32 (*)(s32, char *, char *)) load_level_hmp)(0, gLevelDirPath, gLevelDirPath);
      loadDatFile(gLevelDirPath);
+@@ -1425,7 +1440,7 @@
+         gTerrainNearListDistSq = fogDist;
+         gTerrainNearListDistSq = fogDist * fogDist * gTerrainViewDistance * gTerrainViewDistance;
+     }
+-    *(f32 *) (camera + 0x28) = 2.0f * ((gTerrainViewDistance - (gTerrainViewDistance * 0.25f)) + 1.0f);
++    ((struct SceneViewCamera *) camera)->farPlane = 2.0f * ((gTerrainViewDistance - (gTerrainViewDistance * 0.25f)) + 1.0f);
+ }
+ 
+ void rs_free(void *);

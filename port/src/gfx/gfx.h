@@ -1,6 +1,7 @@
 #ifndef RS64_GFX_H
 #define RS64_GFX_H
 
+#include <stdint.h>
 #include <PR/ultratypes.h>
 #include <PR/sptask.h>
 #include <PR/mbi.h>
@@ -102,5 +103,8 @@ void rs64_gfx_segments_reset(void);
 void *rs64_gfx_resolve(u32 addr);
 void *rs64_gfx_resolve_range(u32 addr, u32 size);
 int rs64_gfx_image_window_ok(void);
+int rs64_gfx_window_aliases_arena(uintptr_t first, uintptr_t last);
+int rs64_gfx_image_aliases_arena(void);
+int rs64_gfx_reexec_if_aliased(char **argv);
 
 #endif

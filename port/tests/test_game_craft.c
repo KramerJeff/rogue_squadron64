@@ -209,8 +209,14 @@ static void rumble_setup_names_the_player_port(void) {
     check(lastPakPort == 2, "rumble setup clears the player's own port");
 }
 
+static void scene_objects_read_the_dat_header_by_name(void) {
+    check(offsetof(struct SceneObjectList, items) == offsetof(struct dat_file_header, type0_ptrs), "scene objects are the type-0 list");
+    check(sizeof(((struct SceneObjectList *)0)->items) == 4, "scene object list is a word");
+}
+
 int main(void) {
     craft_matrices_are_the_players_craft_matrices();
+    scene_objects_read_the_dat_header_by_name();
     state_flags_half_is_the_word_high_half();
     crashed_craft_reads_its_own_flags();
     rumble_setup_names_the_player_port();

@@ -168,7 +168,20 @@
          gMeshInstancePoolUsedCount--;
          return;
      }
-@@ -717,7 +694,7 @@
+@@ -700,8 +677,10 @@
+ 
+ struct UnkRenderCtx {
+     struct meshdef0_inner *head; /* 0x00 */
+-    u8 pad04[0x24];
+-    f32 farDistance;                   /* 0x28 */
++    void *pad08[3];
++    s32 pad20[4];
++    f32 pad30[2];
++    f32 farDistance;
+ };
+ 
+ 
+@@ -717,7 +696,7 @@
  // a `pre` local, index/pointer-walk loops and a separate next pointer all stay at 23-34 (permuter: only count++/--).
  static inline void rebuildMeshInstanceNodesInline(struct MeshInstance *inst, s32 lod) {
      void *tmp;
@@ -177,7 +190,7 @@
      struct meshdef1 *m;
      struct meshdef1 *prev;
      struct meshdef0_inner *n;
-@@ -1077,54 +1054,22 @@
+@@ -1077,54 +1056,22 @@
  }
  
  void meshdef1_offset_convert(struct meshdef1 *mesh, u32 base, u32 origBase, u32 remapAddr, u32 exclAddr) {
@@ -239,7 +252,7 @@
          mesh = mesh->next_meshdef1_pointer;
      }
  }
-@@ -1132,20 +1077,7 @@
+@@ -1132,20 +1079,7 @@
  void meshdef0_offset_convert(struct meshdef0 *node, u32 base, u32 origBase, u32 remapAddr, u32 exclAddr) {
      if (node != NULL) {
          do {
@@ -260,7 +273,7 @@
                  meshdef1_offset_convert(node->inner.meshdef1_pointer, base, origBase, remapAddr, exclAddr);
              }
              if (node->inner.firstChild != 0) {
-@@ -1326,7 +1258,8 @@
+@@ -1326,7 +1260,8 @@
  };
  
  void *findMeshInstanceNodeByName(struct UnkHmtOwner *inst, char *name, s32 *outSrcNode) {
@@ -270,7 +283,7 @@
      s32 i;
  
      if (entry == NULL) {
-@@ -1339,9 +1272,9 @@
+@@ -1339,9 +1274,9 @@
              }
              if (entry->name[i] == 0) {
                  if (outSrcNode != NULL) {
@@ -282,3 +295,12 @@
              }
          }
      }
+@@ -1363,7 +1298,7 @@
+ };
+ 
+ struct UnkModelChildOwnerInner {
+-    u8 pad00[0x2C];
++    u8 pad00[offsetof(struct object_entry, offs.hdr.namedEntryTables[1])];
+     struct UnkModelChildNode *namedMeshes;
+ };
+ 

@@ -30,6 +30,15 @@
  };
  
  /* Type 6 dat item (boxes: LOD regions, music). */
+@@ -139,7 +140,7 @@
+ extern s32 gMissionDifficulty;
+ 
+ int sprintf(char *, const char *, ...);
+-void parseDatEventTriggers(u8 **, s32);                         /* mission_overlay/dat_event_triggers */
++void parseDatEventTriggers(u32 *, s32);                          /* mission_overlay/dat_event_triggers */
+ struct MeshInstance *instantiateHobObjectByName(char *name);    /* main/mesh_objects */
+ 
+ struct dat_file_header *loadDatFile(char *levelDir) {
 @@ -152,6 +153,9 @@
  
      sprintf(path, "%s/dat", levelDir);
@@ -273,7 +282,7 @@
  
      if (gCinematicActive == 0) {
 -        parseDatEventTriggers((u8 **)dat->type7_ptrs, dat->type7_count);
-+        parseDatEventTriggers((u8 **)RS64_P32(dat->type7_ptrs), dat->type7_count);
++        parseDatEventTriggers((u32 *)RS64_P32(dat->type7_ptrs), dat->type7_count);
      }
      load_dat_file_assets();
  

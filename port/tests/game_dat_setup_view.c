@@ -19,3 +19,20 @@ u8 rs64t_trigger_sets_boolean(u8 *item, u8 which, s32 idx) {
     applyDatObjectiveTriggerEffect(item, which);
     return gObjectiveBooleans[idx - 1];
 }
+
+static void *lastSubtypeArg;
+
+u16 spawnNpcWithSubtype(npc_update handler, void *arg, u32 flags, u8 priority) {
+    lastSubtypeArg = arg;
+    return 0x21;
+}
+
+s32 slotDispatcherIter(u16 slot, s32 action, void *arg) {
+    return 0;
+}
+
+u16 rs64t_structure_spawn(void **params, void **spawnedArg) {
+    u16 slot = spawnDatStructureNpcByType(params);
+    *spawnedArg = lastSubtypeArg;
+    return slot;
+}

@@ -1,4 +1,7 @@
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
 
 #include "rs64_native.h"
 #include "gfx.h"
@@ -65,4 +68,39 @@ void *rs64_gfx_resolve_range(u32 addr, u32 size) {
         return NULL;
     }
     return p;
+}
+
+int rs64_gfx_window_aliases_arena(uintptr_t first, uintptr_t last) {
+    uintptr_t base = (uintptr_t)rs64_rdram_base();
+    uintptr_t end = (uintptr_t)rs64_rdram_end();
+    uintptr_t lo = first & 0xFFFFFFFFu;
+    uintptr_t hi = last & 0xFFFFFFFFu;
+
+    if (last < first || (first >> 16 >> 16) != (last >> 16 >> 16)) {
+        return 1;
+    }
+    return lo < end && hi >= base;
+}
+
+int rs64_gfx_image_aliases_arena(void) {
+    return rs64_gfx_window_aliases_arena((uintptr_t)__executable_start, (uintptr_t)_end - 1);
+}
+
+int rs64_gfx_reexec_if_aliased(char **argv) {
+    const char *tries;
+    char count[16];
+    int n;
+
+    if (!rs64_gfx_image_aliases_arena()) {
+        return 0;
+    }
+    tries = getenv("RS64_IMAGE_TRIES");
+    n = tries != NULL ? atoi(tries) : 0;
+    if (n >= 8) {
+        return -1;
+    }
+    snprintf(count, sizeof(count), "%d", n + 1);
+    setenv("RS64_IMAGE_TRIES", count, 1);
+    execv("/proc/self/exe", argv);
+    return -1;
 }

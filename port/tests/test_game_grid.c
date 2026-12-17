@@ -17,6 +17,7 @@ void rs64t_grid_layer_view(size_t *o);
 void rs64t_grid_raster_view(size_t *o);
 void rs64t_grid_dl_view(size_t *o);
 u32 rs64t_unlit_first_word(const u8 *lods);
+void rs64t_point_light_colour(u32 word, f32 *out);
 
 #define CELL(f) offsetof(struct GridCellNode, f)
 #define FACE(f) (CELL(f) - CELL(faceLinks))
@@ -60,9 +61,16 @@ static void flat_form_needs_the_four_corner_levels(void) {
     check((rs64t_unlit_first_word(lastDiffers) & 0xFF) == 2, "a fourth corner at level 3 uses the full form");
 }
 
+static void point_light_colour_is_the_word_s_top_three_bytes(void) {
+    f32 c[3];
+    rs64t_point_light_colour(0x11223344u, c);
+    check(c[0] == 0x11 && c[1] == 0x22 && c[2] == 0x33, "point light colour from the word's first three bytes");
+}
+
 int main(void) {
     grid_cell_views_line_up();
     flat_form_needs_the_four_corner_levels();
+    point_light_colour_is_the_word_s_top_three_bytes();
     if (failures != 0) {
         return 1;
     }

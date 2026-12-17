@@ -1,15 +1,25 @@
 --- a/src/main/world_devastator.c
 +++ b/src/main/world_devastator.c
-@@ -4,6 +4,8 @@
+@@ -4,6 +4,9 @@
  // gTurretTypeParams), the shield generator (npcShieldGeneratorUpdate) and four vortices (npcVortexUpdate).
  // The turrets aim with aimOrientNpcTowardTarget and fire through the fireWdTurretTwinShot* handlers that
  // initWdTurretActor installs.
 +#include <stdint.h>
 +#include "rs64_native.h"
++#include <stddef.h>
  #include "common.h"
  #include "common_types.h"
  
-@@ -1031,8 +1033,8 @@
+@@ -481,7 +484,7 @@
+ }
+ 
+ struct WdActorObject {
+-    u8 pad000[0x198];
++    u8 pad000[offsetof(struct ActorObject, npcSlot)];
+     u16 ownerSlot;
+ };
+ 
+@@ -1031,8 +1034,8 @@
      f32 unk58;
      f32 unk5C;
      s32 childHandler;
@@ -20,7 +30,7 @@
      u8 spriteFrameCount;
      u8 paletteFrameCount;
      s16 unk6E;
-@@ -1076,14 +1078,14 @@
+@@ -1076,14 +1079,14 @@
      tmpl.drag = 0.8f;
      tmpl.unk58 = 1.0f;
      tmpl.unk5C = 0.0f;
@@ -37,7 +47,7 @@
      tmpl.paletteFrameCount = 0x10;
      tmpl.scaleStart = (u32)(a * 256.0f);
      tmpl.scaleEnd = (u32)(b * 256.0f);
-@@ -1344,7 +1346,7 @@
+@@ -1344,7 +1347,7 @@
  };
  
  f32 fabsf(f32);
@@ -46,7 +56,7 @@
  
  void spawnWorldDevastatorVacuumDebris(struct WdVacuumCtx *wd) {
      struct WdVecFrame tex;
-@@ -1431,16 +1433,16 @@
+@@ -1431,16 +1434,16 @@
          tmpl.drag = 0.8f;
          tmpl.unk58 = 1.0f;
          tmpl.unk5C = 0.0f;
@@ -66,7 +76,7 @@
          slot = spawnParticleEmitter(&tmpl);
          addEmitterForceField(slot, &wd->seg[0]);
          addEmitterForceField(slot, &wd->seg[1]);
-@@ -1473,9 +1475,9 @@
+@@ -1473,9 +1476,9 @@
          tmpl.drag = 0.8f;
          tmpl.unk58 = 1.0f;
          tmpl.unk5C = 0.0f;
@@ -78,7 +88,25 @@
          tmpl.paletteFrameCount = 0x10;
          tmpl.scaleStart = (u32)(a * 256.0f);
          tmpl.scaleEnd = (u32)(b * 256.0f);
-@@ -1670,7 +1672,7 @@
+@@ -1490,7 +1493,7 @@
+ 
+ /* The actor object (ctx->obj); only its movement type at 0x112 is read here (0: not on a scripted path). */
+ struct WdActorMoveView {
+-    u8 pad000[0x112];
++    u8 pad000[offsetof(struct ActorObject, moveType)];
+     u8 moveType;
+ };
+ 
+@@ -1517,7 +1520,7 @@
+ struct WdHitSrc {
+     f32 pos[3];
+     u8 pad0C[0x24 - 0xC];
+-    char *part;
++    u32 part;
+ };
+ 
+ /* Message 5. */
+@@ -1670,7 +1673,7 @@
      switch (msg) {
      case 1:
          tmpl = arg;
@@ -87,7 +115,16 @@
          self->ctx = ctx;
          self->flags |= 0x100;
          ctx->tmpl = tmpl;
-@@ -2557,7 +2559,7 @@
+@@ -1850,7 +1853,7 @@
+                     sndAddEmitter(NULL, (void *)ctx->frame.m[0], (void *)ctx->frame.m[3], 24.0f, 0.3f, 0, 0x35, 0x7F, 0x46);
+                 }
+                 if (ctx->state < 3) {
+-                    char *name = hit->src->part;
++                    char *name = (char *)(uintptr_t)hit->src->part;
+ 
+                     if (name != NULL && name[0] == 'f' && name[1] == '_' && ctx->shieldUp == 0) {
+                         s32 idx = name[3] - '1';
+@@ -2557,7 +2560,7 @@
      switch (msg) {
          case 1:
              v = arg;

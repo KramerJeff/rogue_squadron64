@@ -6,6 +6,7 @@
 
 #include "main/streamed_voices_3d_audio.h"
 #include "factor5_list.h"
+#include "dat.h"
 
 static int failures;
 
@@ -33,6 +34,10 @@ void inpSetMidiCtrl(u8 ctrl, u8 midi, u8 seq, u8 value) {
 u8 enqueueSpeechClip(u32 clip, u8 vol);
 
 extern s16 gSpeechRingIndex;
+extern s32 gSpeechVoiceHandles[8];
+void stopNewestSpeechSlot(void);
+static s32 stopped[4];
+static int stopCount;
 u8 gMusyXActiveFlag;
 
 void hwDisableIrq(void) {
@@ -42,10 +47,14 @@ void hwEnableIrq(void) {
 }
 
 u8 isVoiceHandleActive(s32 handle) {
-    return 0;
+    return handle >= 100;
 }
 
 s32 stopVoiceByHandle(s32 handle) {
+    if (stopCount < 4) {
+        stopped[stopCount] = handle;
+    }
+    stopCount++;
     return 0;
 }
 
@@ -73,6 +82,21 @@ static void modulation_lane_sends_the_sequence_and_low_bits(void) {
 static void speech_clip_handle_is_the_ring_slot(void) {
     gSpeechRingIndex = 2;
     check(enqueueSpeechClip(0, 0x40) == 4, "speech handle is ring slot + 1");
+}
+
+static void speech_stops_the_voice_in_its_ring_slot(void) {
+    int i;
+    for (i = 0; i < 8; i++) {
+        gSpeechVoiceHandles[i] = 100 + i;
+    }
+    gSpeechRingIndex = 3;
+    stopCount = 0;
+    stopNewestSpeechSlot();
+    check(stopCount == 1 && stopped[0] == 103, "the newest slot stops its own voice");
+    gSpeechRingIndex = 4;
+    stopCount = 0;
+    enqueueSpeechClip(0, 0x40);
+    check(stopCount == 1 && stopped[0] == 105, "a new clip stops the voice in the next ring slot");
 }
 
 static void emitter_voice_id_reads_the_emitter(void) {
@@ -105,10 +129,49 @@ static void music_zone_reads_its_song_words(void) {
     }
 }
 
+int rs64t_music_zone_box(u32 *item, u32 *list, u32 *file, f32 *box, void **frame);
+
+static void music_zone_box_is_its_listed_reference(void) {
+    static u32 item[0x30];
+    static u32 ref[0x10];
+    static u32 other[0x10];
+    static u32 file[0x20];
+    static u32 list[2];
+    f32 box[4];
+    f32 v;
+    void *frame;
+    int framed;
+    v = 1.0f; __builtin_memcpy(&ref[0x10 / 4], &v, 4);
+    v = 2.0f; __builtin_memcpy(&ref[0x18 / 4], &v, 4);
+    v = 3.0f; __builtin_memcpy(&ref[0x28 / 4], &v, 4);
+    v = 4.0f; __builtin_memcpy(&ref[0x30 / 4], &v, 4);
+    list[0] = (u32)(uintptr_t)other;
+    list[1] = (u32)(uintptr_t)ref;
+    item[0xA4 / 4] = 1;
+    item[0xA8 / 4] = 8;
+    item[0xAC / 4] = 0x00060001;
+    framed = rs64t_music_zone_box(item, list, file, box, &frame);
+    check(box[0] == 1.0f && box[1] == 2.0f, "music zone box corner is the referenced item's");
+    check(box[2] == 4.0f && box[3] == 6.0f, "music zone box far corner adds the referenced size");
+    check(framed, "music zone frame is its position");
+}
+
+void rs64t_song_cues_view(size_t *o);
+
+static void scene_songs_read_the_dat_header_by_name(void) {
+    size_t o[3];
+    rs64t_song_cues_view(o);
+    check(o[0] == offsetof(struct dat_file_header, type6_count), "scene song item count is the type-6 count");
+    check(o[1] == offsetof(struct dat_file_header, type6_ptrs) && o[2] == 4, "scene song items are the type-6 list word");
+}
+
 int main(void) {
     music_zone_reads_its_song_words();
+    music_zone_box_is_its_listed_reference();
+    scene_songs_read_the_dat_header_by_name();
     modulation_lane_sends_the_sequence_and_low_bits();
     speech_clip_handle_is_the_ring_slot();
+    speech_stops_the_voice_in_its_ring_slot();
     emitter_voice_id_reads_the_emitter();
     if (failures != 0) {
         return 1;

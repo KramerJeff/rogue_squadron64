@@ -214,6 +214,15 @@
      u8 pad60[0x70 - 0x60];
      struct ObjectiveCallArgs objective;  /* 0x70: on destruction */
      s32 destroyOutOfRange;              /* 0x88 */
+@@ -2277,7 +2278,7 @@
+ struct PgHitSrc {
+     f32 pos[3];
+     u8 pad0C[0x24 - 0xC];
+-    char *part;
++    u32 part;
+ };
+ 
+ struct PgHitMsg {
 @@ -2348,11 +2349,11 @@
              f32 inv;
              s32 i;
@@ -228,3 +237,12 @@
              ctx->beam = (struct MeshInstance *)instantiateHobObjectByName("engybeam");
              setMeshInstanceFlags(ctx->beam, 0, 0x10000, 0);
              ctx->frame[0][0] = tmpl->pos[0];
+@@ -2582,7 +2583,7 @@
+                 u8 c1;
+ 
+                 spawnNpcHitImpactEffects(hit);
+-                if (hit->src != NULL && (name = hit->src->part) != NULL && (c0 = name[0]) == 'c' &&
++                if (hit->src != NULL && (name = (char *)(uintptr_t)hit->src->part) != NULL && (c0 = name[0]) == 'c' &&
+                     (c1 = name[1]) == 'b' && name[2] == '_') {
+                     u8 c7 = name[7];
+                     idx = c7 - '1';

@@ -46,7 +46,33 @@
  struct CinematicDispatchLink gCutsceneClearRectList;
  u8 D_cinematic_overlay_800B09D8[8];
  u8 gCutsceneClearRects[0x20];
-@@ -423,7 +428,7 @@
+@@ -408,9 +413,24 @@
+ 
+ // The cutscene's per-frame context on cinematicLoopBody's stack: the scene list head first, then the
+ // view setup, render context and dispatch state the callees read through their own views of it.
++struct CinematicViewSetup {
++    void *scene;
++    void *lights;
++    void *lateSubtitles;
++    void *earlySubtitles;
++    s32 width;
++    s32 height;
++    s32 centerX;
++    s32 centerY;
++    f32 fov;
++    f32 nearZ;
++    f32 farZ;
++    Mat4x3 mtx;
++};
++
+ struct CinematicLoopCtx {
+     struct CutsceneSceneNode *head; /* 0x00 */
+-    u8 pad04[0x5C];
++    u8 pad04[sizeof(struct CinematicViewSetup) - sizeof(void *)];
+ }; // size = 0x60
+ 
+ extern s32 gMissionDifficulty;
+@@ -423,7 +443,7 @@
  s32 advanceCutsceneFadeOut(void *overlayList, void *ctx, f32 dt);
  void startCutsceneFadeOut(struct UiLookupTable *overlayList, struct CinematicViewport *viewport, f32 fadeTime);
  u8 spawnCutsceneEffectsAndCues(struct cuts_file_constant *file, u32 frame, u8 cue, f32 t, u8 silent);
@@ -55,7 +81,7 @@
  void buildCutsceneSceneGraph(struct CutsceneSceneNode **head, struct cuts_file_constant *cutscene, f32 t, f32 dt);
  void tickCutsceneEffectSlots(struct CutsceneSceneNode **head, f32 dt);
  void updateCutsceneAudio(struct cuts_file_constant *cutscene, Mat4x3 camera, f32 dt);
-@@ -454,6 +459,9 @@
+@@ -454,6 +474,9 @@
      if (!shouldShowCutsceneForLevelStage(level, type)) {
          return;
      }
@@ -65,7 +91,7 @@
      savedFlag = gGameSettings.unlockAndSettingsFlags[1] & 1;
      savedMusic = gGameSettings.musicVolume;
      savedSfx = gGameSettings.soundFxVolume;
-@@ -594,7 +602,7 @@
+@@ -594,7 +617,7 @@
          cue = spawnCutsceneEffectsAndCues(gCurrentCutsceneFile, gCutsceneFrame, cue, t, 0);
          slots = updateCutsceneCamera((u8 *)&ctx, gCurrentCutsceneFile, cue, gCutsceneCamera.mtx.m, t);
          gCutsceneCameraPosPtr = (Vec3f *)slots;
@@ -74,7 +100,7 @@
          buildCutsceneSceneGraph(&ctx.head, gCurrentCutsceneFile, t, dt);
          tickCutsceneWingMoves(t);
          tickCutsceneEffectSlots(&ctx.head, dt);
-@@ -670,6 +678,10 @@
+@@ -670,6 +693,10 @@
  
      sprintf(path, "cuts/id%d_%s", level_id, cutsceneTypeStrings[cutscene_type]);
      file = load_asset_with_malloc_flags(path, 0x10U);
@@ -85,7 +111,7 @@
      processCutsceneActions(file, gGameSettings.vehicleId);
      gCutsceneNextEvent = 0;
      if (level_id == LEVEL_LOGO) {
-@@ -690,9 +702,9 @@
+@@ -690,9 +717,9 @@
          end = strlen(file->entries[i].name) - 1;
          gCutsceneEntries[i].nameEnd = end;
          if (rs_strcmp(file->entries[i].name, "pl_crafts/t16") == 0) continue;
@@ -97,7 +123,7 @@
              end--;
          }
          gCutsceneEntries[i].nameEnd = end;
-@@ -833,10 +845,10 @@
+@@ -833,10 +860,10 @@
  
  extern u16 gTerrainRenderNpcSlot;
  
@@ -110,7 +136,25 @@
      for (i = 0; i < 4; i++) {
          gCutsceneRenderLists[i] = 0;
      }
-@@ -1043,7 +1055,7 @@
+@@ -1003,7 +1030,7 @@
+     f32 ratio;
+     struct cuts_file_tracks *file = (struct cuts_file_tracks *)cutscene;
+ 
+-    sampleCutsceneTrack(&file->keys[file->cameras[camera][7]], (f32 *)(ctx + 0x20), t, 8.0f, 1);
++    sampleCutsceneTrack(&file->keys[file->cameras[camera][7]], &((struct CinematicViewSetup *)ctx)->fov, t, 8.0f, 1);
+     sampleCutsceneTrack(&file->keys[file->cameras[camera][0]], &gCutsceneCameraPos.x, t, 8.0f, 0);
+     sampleCutsceneTrack(&file->keys[file->cameras[camera][1]], &gCutsceneCameraPos.y, t, 8.0f, 0);
+     sampleCutsceneTrack(&file->keys[file->cameras[camera][2]], &gCutsceneCameraPos.z, t, 8.0f, 0);
+@@ -1021,7 +1048,7 @@
+     translateMat34(matrix, gCutsceneCameraPos.x, gCutsceneCameraPos.y, gCutsceneCameraPos.z);
+     gSceneViewSlots[0].camera = &gCutsceneCamera;
+     *(struct CinematicVec3 *)&gCutsceneCamera.pos = gCutsceneCameraPos;
+-    mat3x3InverseInto((f32 (*)[3])(ctx + 0x2C), matrix);
++    mat3x3InverseInto(((struct CinematicViewSetup *)ctx)->mtx, matrix);
+     placeYwingCockpit((f32 *)&gCutsceneCameraPos, quat);
+     return &gCutsceneCameraPos;
+ }
+@@ -1043,7 +1070,7 @@
      struct CutsceneObjectDef *e;
  
      e = &cutscene->entries[index];
@@ -119,7 +163,7 @@
          sampleCutsceneTrack(SLOT_TRACK(e, 0), &gCutsceneEntryPos.x, time, 6.0f, 0);
          sampleCutsceneTrack(SLOT_TRACK(e, 1), &gCutsceneEntryPos.y, time, 6.0f, 0);
          sampleCutsceneTrack(SLOT_TRACK(e, 2), &gCutsceneEntryPos.z, time, 6.0f, 0);
-@@ -1074,7 +1086,7 @@
+@@ -1074,7 +1101,7 @@
      off[0] *= 0.25f;
      off[1] *= 0.25f;
      off[2] *= 0.25f;
@@ -128,7 +172,7 @@
          if (!(u8)bytesDiffer((u8 *)e->name, strCutsceneNamePrefixL, 2)) {
              scale = gCutsceneAssetPaths[gCutsceneEntries[index].assetIndex].scale;
          } else {
-@@ -1109,31 +1121,32 @@
+@@ -1109,31 +1136,32 @@
  }
  
  struct CutsceneMeshLeaf {
@@ -169,7 +213,7 @@
  };
  
  struct CutsceneShadowView {
-@@ -1143,7 +1156,7 @@
+@@ -1143,7 +1171,7 @@
  };
  
  
@@ -178,7 +222,7 @@
  
  static inline s32 bytesDifferInline(u8 *a, u8 *b, u32 n) {
      u16 i;
-@@ -1257,8 +1270,12 @@
+@@ -1257,8 +1285,12 @@
          ENTRY_U32(i, 0x58) = 0xFFFF;
          if (gCutsceneAssetPaths[assetIdx].anim[0] != 0) {
              if (gCutsceneAssetAnims[assetIdx] == NULL) {
@@ -193,7 +237,7 @@
              }
              ENTRY_U32(i, 0x58) = flattenAnimTreeAndAllocateSlot((struct UnkAnimHandleNode *)((struct CutsceneHobView *)gCutsceneEntries[i].hob)->firstChild,
                                                                  gCutsceneAssetAnims[assetIdx]);
-@@ -1284,8 +1301,8 @@
+@@ -1284,8 +1316,8 @@
  
  
  #define ENTRY_NODE(i) ((struct CutsceneSceneNode *)&gCutsceneEntries[i].nodeNext)
@@ -204,7 +248,7 @@
  
  #define LIST_PUSH(head, n)                                \
      do {                                                  \
-@@ -1372,7 +1389,7 @@
+@@ -1372,7 +1404,7 @@
      for (i = 0; i < cutscene->entryCount; i++) {
          bits = ENTRY_FLAGS(cutscene, i) & 0x80;
          if (bits == 0x80) {
@@ -213,7 +257,7 @@
          } else {
              updateCutsceneEntryTransform(cutscene, i, gCutsceneEntries[i].matrix, t);
          }
-@@ -1380,9 +1397,9 @@
+@@ -1380,9 +1412,9 @@
      initCutsceneScene(cutscene);
      for (i = 0; i < cutscene->entryCount; i++) {
          if ((hob = gCutsceneEntries[i].hob) != NULL) {
@@ -226,7 +270,7 @@
          } else {
              gCutsceneEntries[i].nodeChild = 0;
              gCutsceneEntries[i].nodePrev = 0;
-@@ -1686,8 +1703,8 @@
+@@ -1686,8 +1718,8 @@
      union {
          u32 w;
          struct {
@@ -236,7 +280,7 @@
          } h;
      } param0;     /* 0x08 */
      u32 param1;   /* 0x0C */
-@@ -1784,10 +1801,11 @@
+@@ -1784,10 +1816,11 @@
  } Mat4x3Box;
  
  struct CutsceneHobNode {
@@ -252,7 +296,7 @@
  };
  
  void initCutsceneScene(struct cuts_file_constant *cutscene) {
-@@ -1806,7 +1824,7 @@
+@@ -1806,7 +1839,7 @@
              gCutsceneEntries[i].pos[2] = 0.0f;
              setMat34Identity(gCutsceneEntries[i].worldMatrix);
          } else {
@@ -261,7 +305,7 @@
              n = 0;
              chain[0] = node->mtx;
              p = chain;
-@@ -1814,7 +1832,7 @@
+@@ -1814,7 +1847,7 @@
                  node = node->next;
                  n++;
                  /* integer arithmetic through p keeps loop.c from hoisting &chain[0] */
@@ -270,7 +314,27 @@
              }
              setMat34Identity(gCutsceneEntries[i].worldMatrix);
              for (k = n; k >= 0; k--) {
-@@ -1856,7 +1874,7 @@
+@@ -1828,19 +1861,6 @@
+     }
+ }
+ 
+-struct CinematicViewSetup {
+-    s32 scene; /* 0x00 */
+-    s32 lights; /* 0x04 */
+-    s32 lateSubtitles; /* 0x08 */
+-    s32 earlySubtitles; /* 0x0C */
+-    s32 width;   /* 0x10 */
+-    s32 height;  /* 0x14 */
+-    s32 centerX; /* 0x18 */
+-    s32 centerY; /* 0x1C */
+-    f32 fov;     /* 0x20: degrees */
+-    f32 nearZ;   /* 0x24 */
+-    f32 farZ;    /* 0x28 */
+-};
+ 
+ extern s32 gDataManifestSlot;
+ s32 loadDataBlockManifest(char *);
+@@ -1856,7 +1876,7 @@
      u32 height;
      u8 *table;
  
@@ -279,7 +343,7 @@
      gCutsceneViewWidth = 0x280;
      gCutsceneViewHeight = 0xAA;
      gCutsceneLetterboxHeight = 0x23;
-@@ -2286,8 +2304,7 @@
+@@ -2286,8 +2306,7 @@
  };
  
  
@@ -289,7 +353,7 @@
  
  /* This inline keeps the two slot-chain results unmasked in a register (the masking is at each use), so its original
     saw them returning s32 rather than the u16 that npc_slots.h declares. */
-@@ -2784,8 +2801,8 @@
+@@ -2784,8 +2803,8 @@
      f32 unk58;  /* 0x58 */
      f32 unk5C;  /* 0x5C */
      s32 childHandler;  /* 0x60 */
@@ -300,7 +364,7 @@
      u8 spriteCount;   /* 0x6C */
      u8 paletteCount;   /* 0x6D */
      s16 animRate;  /* 0x6E */
-@@ -2821,9 +2838,9 @@
+@@ -2821,9 +2840,9 @@
      initEmitterTemplate((struct NpcCtxInit *)&t, (u8 *)m, 0);
      switch (type) {
          case 0:
@@ -312,7 +376,7 @@
              t.spriteCount = 2;
              t.drag = 0.95f;
              t.paletteCount = 0x10;
-@@ -2842,8 +2859,8 @@
+@@ -2842,8 +2861,8 @@
              break;
          case 1:
              t.spriteCount = 2;
@@ -323,7 +387,7 @@
              t.paletteCount = 0x10;
              t.startSize = 0xC;
              t.unk58 = 1.0f;
-@@ -2864,7 +2881,7 @@
+@@ -2864,7 +2883,7 @@
              t.velY *= 3.5f;
              break;
          case 2:
@@ -332,7 +396,7 @@
              t.velX = 0.0f;
              t.velY = 0.0f;
              t.spriteCount = 11;
-@@ -2872,7 +2889,7 @@
+@@ -2872,7 +2891,7 @@
              t.paletteCount = 0x10;
              t.startSize = 0x40;
              t.velZ = 0.0f;
@@ -341,7 +405,7 @@
              t.spreadAngleA = 0;
              t.flags |= 0x18;
              t.unk58 = 1.0f;
-@@ -2892,7 +2909,7 @@
+@@ -2892,7 +2911,7 @@
              t.velZ *= 1.75f;
              break;
          case 4:
@@ -350,7 +414,7 @@
              t.velX = 0.0f;
              t.velY = 0.0f;
              t.spriteCount = 11;
-@@ -2900,7 +2917,7 @@
+@@ -2900,7 +2919,7 @@
              t.paletteCount = 0x10;
              t.startSize = 0x2C0;
              t.velZ = 0.0f;
@@ -359,7 +423,7 @@
              t.spreadAngleA = 0;
              t.flags |= 0x18;
              t.unk58 = 1.0f;
-@@ -2920,7 +2937,7 @@
+@@ -2920,7 +2939,7 @@
              t.velZ *= 1.75f;
              break;
          case 5:
@@ -368,7 +432,7 @@
              t.velX = 0.0f;
              t.velY = 0.0f;
              t.spriteCount = 11;
-@@ -2928,7 +2945,7 @@
+@@ -2928,7 +2947,7 @@
              t.paletteCount = 0x10;
              t.startSize = 0x230;
              t.velZ = 0.0f;
@@ -377,7 +441,7 @@
              t.spreadAngleA = 0;
              t.flags |= 0x18;
              t.unk58 = 1.0f;
-@@ -2948,7 +2965,7 @@
+@@ -2948,7 +2967,7 @@
              t.velZ *= 2.25f;
              break;
          case 3:
@@ -386,7 +450,7 @@
              t.spriteCount = 20;
              t.startSize = 0x40;
              t.animRate = 0;
-@@ -2978,9 +2995,9 @@
+@@ -2978,9 +2997,9 @@
              break;
          case 6:
              t.spriteCount = 1;
@@ -398,7 +462,7 @@
              t.paletteCount = 0x20;
              t.flags |= 8;
              t.endSize = 1;
-@@ -3191,7 +3208,7 @@
+@@ -3191,7 +3210,7 @@
              eye[0] = cosf(gCutsceneTime * 30.0f * 1.1f * 3.1415927f / 180.0f) * 50.0f;
              eye[1] = sinf(gCutsceneTime * 30.0f * 1.2f * 3.1415927f / 180.0f) * 50.0f;
              eye[2] = sinf(gCutsceneTime * 30.0f * 1.3f * 3.1415927f / 180.0f) * 10.0f;
@@ -407,7 +471,7 @@
                                                     gCutsceneEntries[27].worldMatrix, eye, 0.9f);
          }
      }
-@@ -3205,7 +3222,7 @@
+@@ -3205,7 +3224,7 @@
  };
  
  struct EnvMapMesh {
@@ -416,7 +480,7 @@
      struct EnvMapGroupList *list; /* 0x20 */
      s16 *verts;                   /* 0x24 */
      s16 *normals;                 /* 0x28 */
-@@ -3326,6 +3343,7 @@
+@@ -3326,6 +3345,7 @@
      rs_memset(obj, 0, sizeof(struct CinematicBackdrop));
      sprintf(path, "backdrop/%s", name);
      obj->asset = load_asset(path);
@@ -424,7 +488,7 @@
      obj->unk1C = 0;
      obj->tileW = tileW;
      obj->tileH = tileH;
-@@ -3348,9 +3366,9 @@
+@@ -3348,9 +3368,9 @@
      for (i = 0; i < obj->count; i++) {
          obj->ids[i] = 0xFFFF;
      }
@@ -436,7 +500,7 @@
      obj->elem->texture_id_pointer = rs_malloc(obj->count * 2, 0x10);
      memcpy(matName, "P____", sizeof(matName));
      memcpy(texName, "Q_____", sizeof(texName));
-@@ -3407,7 +3425,8 @@
+@@ -3407,7 +3427,8 @@
  
  struct CinematicBackdropView *createSolidBackdrop(s16 width, s16 height) {
      struct material_entry mat = { 1, 0, 1.0f, 1.0f, 0, 0, { 0 }, "P____" };
@@ -446,7 +510,7 @@
      struct CinematicBackdrop *obj;
      struct ui_element_mk2 *elem;
      s32 size;
-@@ -3422,9 +3441,9 @@
+@@ -3422,9 +3443,9 @@
      obj->count = (width + obj->tileW - 1) / obj->tileW;
      obj->count *= (height + obj->tileH - 1) / obj->tileH;
      obj->ids = rs_malloc(obj->count * 2, 0x10);
@@ -458,7 +522,7 @@
      elem->texture_id_pointer = rs_malloc(obj->count * 2, 0x10);
      size = obj->tileW * obj->tileH * obj->depth / 2;
      tex.width = obj->tileW;
-@@ -3569,7 +3588,7 @@
+@@ -3569,7 +3590,7 @@
  void freeCutsceneResources(void) {
      freeTxtFile();
      freeManifestSegmentAssets(gDataManifestSlot);
@@ -467,7 +531,7 @@
  }
  
  void applyInitialWingAngles(void);
-@@ -3775,7 +3794,7 @@
+@@ -3775,7 +3796,7 @@
  }
  
  struct KeywordHolder {
@@ -476,3 +540,12 @@
      u8 *keywords; /* 0x30: entries of {name[6], ?, priority} each followed by priority * 0x24 bytes */
  };
  
+@@ -3832,7 +3853,7 @@
+ };
+ 
+ struct CinematicViewport {
+-    u8 pad00[0x10];
++    void *pad00[4];
+     s32 width;  /* 0x10 */
+     s32 height; /* 0x14 */
+ };

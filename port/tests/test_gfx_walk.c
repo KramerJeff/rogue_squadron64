@@ -128,6 +128,17 @@ static void image_window_address_resolves(Rs64GfxFrame *f) {
     check(f->errors == 0, "image list has no errors");
 }
 
+static void image_window_aliasing_the_arena_is_found(void) {
+    check(rs64_gfx_window_aliases_arena(0x7f0010000000ull, 0x7f0010000fffull), "a window whose low word is in the arena aliases");
+    check(rs64_gfx_window_aliases_arena(0x7f000ff00000ull, 0x7f0010000100ull), "a window reaching into the arena aliases");
+    check(rs64_gfx_window_aliases_arena(0x7f0011ffff00ull, 0x7f0012000100ull), "a window over the arena's end aliases");
+    check(rs64_gfx_window_aliases_arena(0x7f000f000000ull, 0x7f0013000000ull), "a window around the arena aliases");
+    check(!rs64_gfx_window_aliases_arena(0x7f0012000000ull, 0x7f0012100000ull), "a window just past the arena does not alias");
+    check(!rs64_gfx_window_aliases_arena(0x7f000e000000ull, 0x7f000fffffffull), "a window just below the arena does not alias");
+    check(!rs64_gfx_window_aliases_arena(0x00400000ull, 0x00800000ull), "a window below 4 GiB clear of the arena does not alias");
+    check(!rs64_gfx_image_aliases_arena(), "this run's image does not alias the arena");
+}
+
 static void state_commands_apply(Rs64GfxFrame *f) {
     Gfx *top = arena_list(8);
     Gfx *p = top;
@@ -224,8 +235,13 @@ static void list_at_memory_end_stops(Rs64GfxFrame *f) {
     check(rs64_gfx_debug_state()->draw.fog_color == 0x41424344, "memory end: last command runs");
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     static Rs64GfxFrame frame;
+
+    if (argc > 0 && rs64_gfx_reexec_if_aliased(argv) != 0) {
+        fprintf(stderr, "FAIL the image still aliases the arena after re-running\n");
+        return 1;
+    }
 
     check(sizeof(Gfx) == 8, "display list commands are 8 bytes");
     walk_follows_call_and_branch(&frame);
@@ -234,6 +250,7 @@ int main(void) {
     endless_list_stops(&frame);
     deep_calls_stop(&frame);
     image_window_address_resolves(&frame);
+    image_window_aliasing_the_arena_is_found();
     state_commands_apply(&frame);
     chunk_end_continues_in_next_chunk(&frame);
     link_command_branches_to_a_list(&frame);

@@ -48,7 +48,39 @@
          break;
      case 12: case 18: case 19: case 41: case 67:
          slot = spawnNpcOfType((npc_update)npcTieVariantUpdate, item, 2, 0x55);
-@@ -705,8 +705,7 @@
+@@ -552,6 +552,13 @@
+     return id;
+ }
+ 
++struct DatStructureSpawn {
++    char *name;
++    void *item;
++    void *pos;
++    u16 *target;
++};
++
+ u16 spawnDatStructureNpcByType(void *datItem) {
+     u8 *item = datItem;
+     u16 slot;
+@@ -559,7 +566,7 @@
+     f32 dt;
+ 
+     slot = 0xFFFF;
+-    switch (**(u16 **)(item + 0xC)) {
++    switch (*((struct DatStructureSpawn *)item)->target) {
+         case 0xC:
+         case 0x12:
+         case 0x13:
+@@ -589,7 +596,7 @@
+     id = slot;
+     dt = 1.0f / 30.0f;
+     if (id != 0xFFFF) {
+-        (*(s16 **)(item + 0xC))[3] = slot;
++        ((struct DatStructureSpawn *)item)->target[3] = slot;
+         slotDispatcherIter(id, 3, &dt);
+     }
+     return id;
+@@ -705,8 +712,7 @@
      s32 countIdx;
      s32 delta;
      s32 boolIdx;

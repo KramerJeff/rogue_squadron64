@@ -34,6 +34,24 @@
  
  void steerCraftBackInsideFlightBounds(struct inner_player_struct *craft, f32 dt) {
      Vec3f a;
+@@ -739,7 +739,7 @@
+ 
+ struct SceneObjectList {
+     u32 count;
+-    struct SceneObjectEntry **items;
++    u32 items;
+ };
+ 
+ extern s32 gObjectiveCounts[0x80];
+@@ -756,7 +756,7 @@
+     bestDist = 1e7f;
+     best = NULL;
+     for (i = 0; i < ((struct SceneObjectList *)gLevelDat.file)->count; i++) {
+-        obj = ((struct SceneObjectList *)gLevelDat.file)->items[i];
++        obj = (struct SceneObjectEntry *)RS64_DAT_ITEM(((struct SceneObjectList *)gLevelDat.file)->items, i);
+         if (obj->type != 2) {
+             continue;
+         }
 @@ -1156,7 +1156,7 @@
      if (craft->stateTimer <= 0.0f) {
          flags = craft->stateFlags.flags | 0x100;

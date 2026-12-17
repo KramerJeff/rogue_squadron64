@@ -1,14 +1,24 @@
 --- a/src/mission_overlay/npc_at_at.c
 +++ b/src/mission_overlay/npc_at_at.c
-@@ -3,6 +3,7 @@
+@@ -3,6 +3,8 @@
  // troops under its feet, and the destruction effects. Structs: AtAtActor (the context), AtAtTemplate (its DAT item).
  // Also findNearestNpcWithinRange, the snowspeeder tow-cable search for the nearest AT-AT leg point
  // (player_snow_speeder.c).
 +#include <stdint.h>
++#include <stddef.h>
  #include "common.h"
  #include "levels.h"
  #include "main/npc_cues_emitters.h"
-@@ -613,7 +614,7 @@
+@@ -267,7 +269,7 @@
+ };
+ 
+ struct AtAtObject {
+-    u8 pad000[0x198];
++    u8 pad000[offsetof(struct ActorObject, npcSlot)];
+     u16 npcSlot;
+ };
+ 
+@@ -613,7 +615,7 @@
      u8 c[4];
  } AtAtColor;
  
@@ -17,7 +27,7 @@
  
  extern AtAtColor atAtExplosionColor;
  extern char strAtAtHeadAttach[];
-@@ -732,8 +733,8 @@
+@@ -732,8 +734,8 @@
      f32 unk58;
      s32 unk5C;
      u8 pad60[4];
@@ -28,7 +38,7 @@
      u8 spriteFrameCount;
      u8 paletteFrameCount;
      u8 pad6E[2];
-@@ -774,9 +775,9 @@
+@@ -774,9 +776,9 @@
      params.drag = 0.8f;
      params.unk58 = 1.0f;
      params.unk5C = 0;
@@ -40,3 +50,27 @@
      params.paletteFrameCount = 0x10;
      params.scaleStart = (u32)(sx * 256.0f);
      params.scaleEnd = (u32)(sy * 256.0f);
+@@ -839,7 +841,7 @@
+ /* What a hit came from: the part name. */
+ struct AtAtHitPart {
+     u8 pad00[0x24];
+-    char *name;                  /* 0x24 */
++    u32 name;
+ };
+ 
+ /* Message 5 (hit). */
+@@ -1326,11 +1328,11 @@
+         sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
+         if (getNpcCurrentHealth(ctx->obj) > 0) {
+             weakSpot = 0;
+-            if (hit->part != NULL && hit->part->name != NULL && rs_strcmp(hit->part->name, "body") != 0) {
+-                if (rs_strcmp(hit->part->name, "head") == 0) {
++            if (hit->part != NULL && hit->part->name != 0 && rs_strcmp((char *)(uintptr_t)hit->part->name, "body") != 0) {
++                if (rs_strcmp((char *)(uintptr_t)hit->part->name, "head") == 0) {
+                     damageScale = 0.6f;
+                     weakSpot = 1;
+-                } else if (rs_strcmp(hit->part->name, "neck") == 0) {
++                } else if (rs_strcmp((char *)(uintptr_t)hit->part->name, "neck") == 0) {
+                     damageScale = 1.0f;
+                     weakSpot = 1;
+                 } else {

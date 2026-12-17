@@ -291,6 +291,23 @@ static void test_spline_events(void) {
     check(rd16(f + ONE_ITEM + 0xE0) == 7 && rd16(f + ONE_ITEM + 0xE2) == 0x1F, "second command");
 }
 
+static void test_spline_tokens(void) {
+    u8 f[ONE_MAX];
+    one(f, 3, 0x08, 0x1A0);
+    put32(f + ONE_ITEM + 0x54, 5);
+    putf(f + ONE_ITEM + 0x58, 1.5f);
+    put32(f + ONE_ITEM + 0x60, 0x150);
+    put32(f + ONE_ITEM + 0x64, 7);
+    put32(f + ONE_ITEM + 0x70, 0x160);
+    memcpy(f + ONE_ITEM + 0x150, "path_b|path_c", 14);
+    memcpy(f + ONE_ITEM + 0x160, "wait_d", 7);
+    check(one_swap(f, 0x1A0) == 0, "spline with name tokens");
+    check(rd32(f + ONE_ITEM + 0x54) == 5 && rdf(f + ONE_ITEM + 0x58) == 1.5f && rd32(f + ONE_ITEM + 0x60) == 0x150,
+          "spline token fields are words");
+    check(strcmp((char *)f + ONE_ITEM + 0x150, "path_b|path_c") == 0, "spline token name kept");
+    check(strcmp((char *)f + ONE_ITEM + 0x160, "wait_d") == 0, "second spline token name kept");
+}
+
 static void test_arena_string(void) {
     char src[] = "tie_fighter";
     char *copy = rs64_arena_string(src);
@@ -312,5 +329,6 @@ int main(void) {
     test_phased_variant();
     test_string_fields();
     test_spline_events();
+    test_spline_tokens();
     return failures != 0;
 }

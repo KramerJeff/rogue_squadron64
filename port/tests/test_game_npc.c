@@ -102,11 +102,23 @@ static void trigger_sphere_sets_the_objective_boolean(void) {
     check(rs64t_trigger_sets_boolean(item, 0, 6) == 3, "leaving a 0x19 sphere sets its boolean to the word at 0x64");
 }
 
+u16 rs64t_structure_spawn(void **params, void **spawnedArg);
+
+static void structure_spawn_reads_its_target_by_name(void) {
+    static u16 target[4] = { 0x3B, 0, 0, 0 };
+    void *params[6] = { "name", NULL, NULL, target, NULL, NULL };
+    void *arg = NULL;
+    u16 slot = rs64t_structure_spawn(params, &arg);
+    check(slot == 0x21 && arg == (void *)params, "structure spawn picks the handler from its target's type");
+    check(target[3] == 0x21, "structure spawn writes the slot into its target");
+}
+
 int main(void) {
     static_structure_cull_radius_uses_the_object_size();
     debris_item_keeps_n64_offsets();
     building_detail_level_sets_the_spawn_flags();
     trigger_sphere_sets_the_objective_boolean();
+    structure_spawn_reads_its_target_by_name();
     if (failures != 0) {
         return 1;
     }

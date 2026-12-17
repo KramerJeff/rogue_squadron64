@@ -137,12 +137,16 @@ int main(int argc, char **argv) {
     int mode;
     char err[256];
     int i;
-    rs64_guard_low_memory();
-    rs64_install_crash_handler();
     if (!rs64_gfx_image_window_ok()) {
         fprintf(stderr, "rs64: the program image crosses a 4 GiB boundary, so display lists in it cannot be addressed\n");
         return 2;
     }
+    if (rs64_gfx_reexec_if_aliased(argv) != 0) {
+        fprintf(stderr, "rs64: the program image's low 32 bits keep landing on the RDRAM arena, so its display lists cannot be told apart\n");
+        return 2;
+    }
+    rs64_guard_low_memory();
+    rs64_install_crash_handler();
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0) {
             usage(stdout);

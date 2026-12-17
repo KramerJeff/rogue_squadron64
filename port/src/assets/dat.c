@@ -120,6 +120,15 @@ static void mark_spline_events(u8 *mask, const u8 *it, u32 size) {
     }
 }
 
+static void mark_spline_tokens(u8 *mask, const u8 *it, u32 size) {
+    u32 i;
+    for (i = 0; i < 8 && 0x54 + i * 16 + 16 <= size; i++) {
+        if (be32(it + 0x54 + i * 16) != 0) {
+            mark_string(mask, it, be32(it + 0x54 + i * 16 + 12), size);
+        }
+    }
+}
+
 static int item(u8 *it, u32 room, int type) {
     static u8 mask[MAX_ITEM];
     const struct ItemLayout *layout;
@@ -157,6 +166,7 @@ static int item(u8 *it, u32 room, int type) {
     }
     if (type == 3) {
         mark_spline_events(mask, it, size);
+        mark_spline_tokens(mask, it, size);
     }
     swap16(it);
     swap16(it + 4);

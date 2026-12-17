@@ -31,6 +31,7 @@ rs64_add_test(test_overlay_state test_overlay_state.c ${RS64_ROOT}/port/src/over
 target_compile_options(test_overlay_state PRIVATE -fno-common)
 rs64_add_test(test_os_ai test_os_ai.c LIBS rs64_os)
 rs64_add_test(test_asset_snd test_asset_snd.c ${RS64_ROOT}/port/src/assets/snd.c)
+rs64_add_test(test_asset_demo test_asset_demo.c ${RS64_ROOT}/port/src/assets/demo.c)
 rs64_add_test(test_audio_wav test_audio_wav.c ${RS64_ROOT}/port/src/audio/wav.c)
 rs64_add_test(test_audio_sink test_audio_sink.c ${RS64_ROOT}/port/src/audio/sink.c ${RS64_ROOT}/port/src/audio/wav.c LIBS rs64_os)
 rs64_add_test(test_rom_symbols test_rom_symbols.c ${RS64_ROOT}/port/src/rom_symbols.c LIBS rs64_os)
