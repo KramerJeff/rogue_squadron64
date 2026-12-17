@@ -42,6 +42,8 @@ static void input_timed_out(void) {
     const char *milestone = rs64_script_waiting(&line);
     if (milestone != NULL) {
         fprintf(stderr, "input: still waiting for %s (line %d)\n", milestone, line);
+    } else if (rs64_script_done() && exit_at != NULL) {
+        fprintf(stderr, "input: script done, still waiting for %.*s\n", (int)exit_at_len, exit_at);
     }
 }
 
@@ -74,6 +76,7 @@ static int load_input(const char *path) {
         return -1;
     }
     rs64_script_echo(stdout);
+    rs64_cont_consume_hook = rs64_script_consumed;
     rs64_os_timeout_hook = input_timed_out;
     return 0;
 }

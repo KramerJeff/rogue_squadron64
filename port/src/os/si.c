@@ -8,6 +8,13 @@
 #undef osMotorStop
 
 void (*rs64_cont_read_hook)(OSContPad *pad);
+void (*rs64_cont_consume_hook)(void);
+
+void rs64_cont_consumed(void) {
+    if (rs64_cont_consume_hook != NULL) {
+        rs64_cont_consume_hook();
+    }
+}
 
 static void fill_status(OSContStatus *status) {
     int i;

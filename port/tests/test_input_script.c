@@ -43,6 +43,14 @@ static void expect_polls(int n, u16 button, s8 x, s8 y, const char *what) {
     }
 }
 
+static void expect_frames(int n, u16 button, const char *what) {
+    int i;
+    for (i = 0; i < n; i++) {
+        expect_polls(1, button, 0, 0, what);
+        rs64_script_consumed();
+    }
+}
+
 static void press_after_milestone(void) {
     load_ok("wait title_screen\npress A\npress START 5\n");
     expect_polls(10, 0, 0, 0, "neutral before the milestone");
@@ -50,12 +58,12 @@ static void press_after_milestone(void) {
     rs64_script_milestone("save_loaded");
     expect_polls(2, 0, 0, 0, "another milestone does not end the wait");
     rs64_script_milestone("title_screen");
-    expect_polls(3, A_BUTTON, 0, 0, "A held 3 polls");
-    expect_polls(3, 0, 0, 0, "A released 3 polls");
-    expect_polls(5, START_BUTTON, 0, 0, "START held 5 polls");
-    expect_polls(2, 0, 0, 0, "START released");
+    expect_frames(3, A_BUTTON, "A held 3 game reads");
+    expect_frames(3, 0, "A released 3 game reads");
+    expect_frames(5, START_BUTTON, "START held 5 game reads");
+    expect_frames(2, 0, "START released");
     check(!rs64_script_done(), "not done before the last release");
-    expect_polls(1, 0, 0, 0, "START released, last poll");
+    expect_frames(1, 0, "START released, last game read");
     check(rs64_script_done(), "done after the last line");
     {
         OSContPad pad;
@@ -67,8 +75,8 @@ static void stick_and_idle(void) {
     load_ok("# comment\n\nstick 80 -80 4\n   \nidle 2\npress A+B 1\n");
     expect_polls(4, 0, 80, -80, "stick held");
     expect_polls(2, 0, 0, 0, "idle");
-    expect_polls(1, A_BUTTON | B_BUTTON, 0, 0, "A and B together");
-    expect_polls(3, 0, 0, 0, "released");
+    expect_frames(1, A_BUTTON | B_BUTTON, "A and B together");
+    expect_frames(3, 0, "released");
     check(rs64_script_done(), "done after stick, idle and press");
 }
 
@@ -109,6 +117,36 @@ static void load_fails(const char *text, const char *want) {
     }
 }
 
+static void press_lasts_until_the_game_reads_it(void) {
+    load_ok("press A\n");
+    expect_polls(20, A_BUTTON, 0, 0, "A held while the game reads nothing");
+    expect_frames(2, A_BUTTON, "A held over two game reads");
+    expect_polls(5, A_BUTTON, 0, 0, "A still held before the third read");
+    rs64_script_consumed();
+    expect_polls(20, 0, 0, 0, "released while the game reads nothing");
+    check(!rs64_script_done(), "not done before the release is read");
+    expect_frames(3, 0, "released over three game reads");
+    check(rs64_script_done(), "done once the release was read 3 times");
+}
+
+static void a_read_before_the_press_does_not_count(void) {
+    load_ok("idle 1\npress A 1\n");
+    expect_polls(1, 0, 0, 0, "idle");
+    rs64_script_consumed();
+    rs64_script_consumed();
+    expect_polls(3, A_BUTTON, 0, 0, "reads of the idle poll do not shorten the press");
+    rs64_script_consumed();
+    expect_polls(1, 0, 0, 0, "one read of the press releases it");
+}
+
+static void a_read_while_waiting_does_not_count(void) {
+    load_ok("wait title_screen\npress A 1\n");
+    expect_polls(1, 0, 0, 0, "waiting");
+    rs64_script_milestone("title_screen");
+    rs64_script_consumed();
+    expect_polls(2, A_BUTTON, 0, 0, "a read of the waiting poll does not count");
+}
+
 static void bad_scripts(void) {
     load_fails("idle 3\npress Q\n", "line 2: unknown button 'Q'");
     load_fails("idle 3\n\nidle x\n", "line 3: bad number 'x'");
@@ -145,14 +183,16 @@ static void not_waiting_when_pressing(void) {
 
 static void read_prefers_the_script(void) {
     OSContPad pad;
+    int i;
     load_ok("press A 2\n");
     memset(&pad, 0x55, sizeof(pad));
     rs64_input_read(&pad);
     check(pad.button == A_BUTTON && pad.errno == 0, "the read hook uses the script while it runs");
-    rs64_input_read(&pad);
-    rs64_input_read(&pad);
-    rs64_input_read(&pad);
-    rs64_input_read(&pad);
+    rs64_script_consumed();
+    for (i = 0; i < 4; i++) {
+        rs64_input_read(&pad);
+        rs64_script_consumed();
+    }
     memset(&pad, 0x55, sizeof(pad));
     rs64_input_read(&pad);
     check(rs64_script_done() && pad.button == 0 && pad.errno == 0, "after the script the live pad (neutral here)");
@@ -170,6 +210,7 @@ static void echo_names_each_line_as_it_starts(void) {
     rs64_script_milestone("title_screen");
     for (i = 0; i < 6; i++) {
         rs64_script_poll(&pad);
+        rs64_script_consumed();
     }
     rs64_script_echo(NULL);
     rewind(f);
@@ -190,6 +231,9 @@ int main(void) {
     every_button_name();
     milestone_before_wait_counts();
     stale_milestone_is_dropped();
+    press_lasts_until_the_game_reads_it();
+    a_read_before_the_press_does_not_count();
+    a_read_while_waiting_does_not_count();
     bad_scripts();
     bad_load_leaves_no_script();
     wait_that_never_comes();

@@ -9,7 +9,7 @@
 #define NAME_MAX_LEN 32
 #define MAX_TOKENS 5
 #define MAX_PENDING 32
-#define RELEASE_POLLS 3
+#define RELEASE_READS 3
 #define DEFAULT_HOLD 3
 #define TEXT_LEN 64
 
@@ -40,6 +40,10 @@ static Op *ops;
 static int op_count;
 static int op_index;
 static int tick;
+static int releasing;
+static int reads;
+static int polled_op = -1;
+static int polled_releasing;
 static int active;
 static int done;
 static char pending[MAX_PENDING][NAME_MAX_LEN];
@@ -214,6 +218,9 @@ static void reset(void) {
     op_count = 0;
     op_index = 0;
     tick = 0;
+    releasing = 0;
+    reads = 0;
+    polled_op = -1;
     active = 0;
     done = 0;
     pending_count = 0;
@@ -300,6 +307,19 @@ static int consume(const char *name) {
 static void advance(void) {
     op_index++;
     tick = 0;
+    releasing = 0;
+    reads = 0;
+}
+
+static void finish_if_done(void) {
+    if (active && op_index >= op_count) {
+        active = 0;
+        done = 1;
+        if (echo != NULL) {
+            fprintf(echo, "input: done\n");
+            fflush(echo);
+        }
+    }
 }
 
 int rs64_script_poll(OSContPad *out) {
@@ -326,28 +346,41 @@ int rs64_script_poll(OSContPad *out) {
             advance();
             continue;
         }
-        if (op->kind == OP_PRESS && tick < op->polls) {
-            out->button = op->buttons;
+        if (op->kind == OP_PRESS) {
+            if (!releasing) {
+                out->button = op->buttons;
+            }
+            polled_op = op_index;
+            polled_releasing = releasing;
+            break;
         }
         if (op->kind == OP_STICK) {
             out->stick_x = op->x;
             out->stick_y = op->y;
         }
         tick++;
-        if (tick >= op->polls + (op->kind == OP_PRESS ? RELEASE_POLLS : 0)) {
+        if (tick >= op->polls) {
             advance();
         }
         break;
     }
-    if (op_index >= op_count) {
-        active = 0;
-        done = 1;
-        if (echo != NULL) {
-            fprintf(echo, "input: done\n");
-            fflush(echo);
-        }
-    }
+    finish_if_done();
     return 1;
+}
+
+void rs64_script_consumed(void) {
+    if (!active || op_index >= op_count || ops[op_index].kind != OP_PRESS || polled_op != op_index ||
+        polled_releasing != releasing) {
+        return;
+    }
+    reads++;
+    if (!releasing && reads >= ops[op_index].polls) {
+        releasing = 1;
+        reads = 0;
+    } else if (releasing && reads >= RELEASE_READS) {
+        advance();
+        finish_if_done();
+    }
 }
 
 int rs64_script_done(void) {

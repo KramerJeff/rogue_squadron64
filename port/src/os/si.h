@@ -8,5 +8,7 @@
 #pragma pop_macro("errno")
 
 extern void (*rs64_cont_read_hook)(OSContPad *pad);
+extern void (*rs64_cont_consume_hook)(void);
+void rs64_cont_consumed(void);
 
 #endif

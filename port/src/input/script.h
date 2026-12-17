@@ -14,5 +14,6 @@ int rs64_script_poll(OSContPad *out);
 int rs64_script_done(void);
 const char *rs64_script_waiting(int *line);
 void rs64_script_echo(FILE *f);
+void rs64_script_consumed(void);
 
 #endif
