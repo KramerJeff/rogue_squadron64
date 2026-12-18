@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 #include "gfx.h"
+#include "../os/os_internal.h"
 #include "../present.h"
 
 static int stats = -1;
@@ -32,6 +33,14 @@ void rs64_gfx_run_task(OSTask *task) {
     rs64_gfx_task_begin();
     rs64_gfx_frame_reset(&frame);
     rs64_gfx_interpret(list, &frame);
+    {
+        OSViMode mode;
+        u32 features;
+        frame.vi.valid = 0;
+        if (rs64_vi_mode(&mode, &features)) {
+            rs64_vi_place(&mode, frame.width, &frame.vi);
+        }
+    }
     if (stats) {
         fprintf(stderr, "gfx: task %lu list 0x%08x commands %lu unknown %lu errors %lu\n", task_count, (unsigned)list,
                 (unsigned long)frame.commands, (unsigned long)frame.unknown, (unsigned long)frame.errors);

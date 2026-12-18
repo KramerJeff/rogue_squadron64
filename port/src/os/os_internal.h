@@ -4,6 +4,7 @@
 #include "PR/ultratypes.h"
 #include <PR/os_thread.h>
 #include <PR/os_message.h>
+#include <PR/os_vi.h>
 
 void rs64_os_run(void (*entry)(void));
 void rs64_os_post_mesg(OSMesgQueue *mq, OSMesg msg, int jam);
@@ -27,6 +28,7 @@ const u8 *rs64_rom_data(size_t *len);
 u32 rs64_vi_swap_count(void);
 extern void (*rs64_vi_swap_hook)(void *frame_buffer);
 void *rs64_vi_current_fb(void);
+int rs64_vi_mode(OSViMode *mode, u32 *special_features);
 extern void (*rs64_gfx_task_hook)(OSTask *task);
 extern void (*rs64_audio_task_hook)(OSTask *task);
 void rs64_eeprom_set_path(const char *path);

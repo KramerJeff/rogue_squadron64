@@ -209,3 +209,13 @@ words 0, so textures are point sampled until a material sets the filter.
 `emitTexturedFaceDl` filled the colour-offset word as four bytes in an array and stored that array as the word, and
 in its float path stored s and t as two 16-bit halves. On the N64 that gives the layouts above; on a little-endian
 host it reverses them. The patch builds both with shifts, so the interpreter decodes every inline word the same way.
+
+## Where the frame lands on screen
+
+The microcode draws into the colour image; the VI decides which of its rows reach the TV. The renderer places each
+frame from the mode the game last passed to `osViSetMode` (`port/src/gfx/vi_place.c`, decisions.md 3c Task 1b):
+the picture starts `(vStart first - 37) / 2` lines down (35 for field 0 of an interlaced mode) and is
+`(last - first) / 2` lines tall; each line shows `yScale / 1024 x VI width / colour image width` rows, starting at
+the row field 0's origin points to; everything else is black. The title (512x448, interlaced, one shared buffer)
+shows rows 1 to 442 on lines 8 to 228; a low-res mission (320x224) shows rows 1 to 221 on the same lines, and a hi-res one (512x448) about 1.93 rows a line on lines 4 to 232. Width fills the
+output.

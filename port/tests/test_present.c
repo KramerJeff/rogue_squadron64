@@ -91,6 +91,39 @@ static int submit_then_read(void) {
         check(p[0] == 0 && p[1] == 255 && p[2] == 0, "submit_then_read: the screenshot is green");
     }
     free(rgba);
+    rgba = NULL;
+    green_frame(&frame);
+    frame.width = 512;
+    frame.height = 448;
+    {
+        OSViMode m;
+        Rs64GfxVertex *v = frame.vertices;
+        int i;
+        memset(&m, 0, sizeof(m));
+        m.comRegs.ctrl = 0x3056;
+        m.comRegs.width = 1024;
+        m.fldRegs[0].origin = 1024;
+        m.fldRegs[0].yScale = 0x400;
+        m.fldRegs[0].vStart = (51u << 16) | 493;
+        check(rs64_vi_place(&m, 512, &frame.vi) == 1, "vi_placed: title mode placed");
+        for (i = 0; i < 6; i++) {
+            v[i].x = v[i].x * 512 / 320;
+            v[i].y = v[i].y * 448 / 240;
+        }
+    }
+    rs64_present_submit(&frame);
+    rs64_present_show(0x10100000);
+    check(rs64_present_write_screenshot(path) == 0, "vi_placed: screenshot written");
+    check(rs64_png_read(path, &rgba, &w, &h) == 0 && w == 320 && h == 240, "vi_placed: 320x240 PNG");
+    if (rgba != NULL) {
+        check(rgba[(4 * 320 + 160) * 4 + 1] == 0, "vi_placed: black above the picture");
+        check(rgba[(7 * 320 + 160) * 4 + 1] == 0, "vi_placed: row 7 still black");
+        check(rgba[(8 * 320 + 160) * 4 + 1] == 255, "vi_placed: picture starts on row 8");
+        check(rgba[(228 * 320 + 160) * 4 + 1] == 255, "vi_placed: picture ends on row 228");
+        check(rgba[(229 * 320 + 160) * 4 + 1] == 0, "vi_placed: black from row 229");
+        check(rgba[(236 * 320 + 160) * 4 + 1] == 0, "vi_placed: black below the picture");
+    }
+    free(rgba);
     unlink(path);
     return 0;
 }

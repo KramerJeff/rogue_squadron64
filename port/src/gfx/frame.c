@@ -21,6 +21,7 @@ void rs64_gfx_frame_reset(Rs64GfxFrame *f) {
     f->unknown = 0;
     f->errors = 0;
     f->lit_reported = 0;
+    f->vi.valid = 0;
 }
 
 static void *grow(void *p, u32 *cap, u32 need, size_t size) {

@@ -89,9 +89,10 @@ set(RS64_NATIVE_INCLUDES
 
 find_package(Threads REQUIRED)
 file(GLOB RS64_OS_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/os/*.c)
-add_library(rs64_os OBJECT ${RS64_OS_SOURCES})
+add_library(rs64_os OBJECT ${RS64_OS_SOURCES} ${RS64_ROOT}/ultralib/src/io/vitbl.c)
 target_compile_options(rs64_os PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_os PRIVATE ${RS64_NATIVE_INCLUDES})
+set_source_files_properties(${RS64_ROOT}/ultralib/src/io/vitbl.c PROPERTIES COMPILE_DEFINITIONS BUILD_VERSION=VERSION_I COMPILE_OPTIONS -Wno-incompatible-library-redeclaration)
 target_link_libraries(rs64_os PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 
 file(GLOB RS64_GFX_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/gfx/*.c)
@@ -177,6 +178,7 @@ if(NOT ANDROID)
         set_tests_properties(${name} PROPERTIES LABELS unit)
     endfunction()
     rs64_add_game_test(test_game_screen_wipe)
+    rs64_add_game_test(test_game_video ${RS64_ROOT}/ultralib/src/io/vitbl.c)
     rs64_add_game_test(test_game_pool)
     set_tests_properties(test_game_pool PROPERTIES TIMEOUT 30)
     rs64_add_game_test(test_game_actor ${RS64_ROOT}/port/tests/game_actor_at_at_view.c ${RS64_ROOT}/port/tests/game_actor_at_st_view.c

@@ -4,8 +4,6 @@
 #include "os_internal.h"
 #include <PR/os_vi.h>
 
-OSViMode osViModeTable[56];
-
 static pthread_mutex_t vi_lock = PTHREAD_MUTEX_INITIALIZER;
 static int started;
 static OSMesgQueue *vi_mq;
@@ -13,7 +11,9 @@ static OSMesg vi_msg;
 static u32 vi_retrace = 1;
 static u32 swap_count;
 static void *current_fb;
-static OSViMode *current_mode;
+static OSViMode current_mode;
+static int mode_set;
+static u32 features;
 static u8 black;
 
 void (*rs64_vi_swap_hook)(void *frame_buffer);
@@ -65,8 +65,12 @@ void osViSetEvent(OSMesgQueue *mq, OSMesg msg, u32 retraceCount) {
 }
 
 void osViSetMode(OSViMode *mode) {
-    current_mode = mode;
+    pthread_mutex_lock(&vi_lock);
+    current_mode = *mode;
+    mode_set = 1;
+    features = 0;
     black = 0;
+    pthread_mutex_unlock(&vi_lock);
 }
 
 void osViBlack(u8 active) {
@@ -74,6 +78,35 @@ void osViBlack(u8 active) {
 }
 
 void osViSetSpecialFeatures(u32 func) {
+    static const u32 pairs[4][2] = {{OS_VI_GAMMA_ON, OS_VI_GAMMA_OFF},
+                                    {OS_VI_GAMMA_DITHER_ON, OS_VI_GAMMA_DITHER_OFF},
+                                    {OS_VI_DIVOT_ON, OS_VI_DIVOT_OFF},
+                                    {OS_VI_DITHER_FILTER_ON, OS_VI_DITHER_FILTER_OFF}};
+    int i;
+
+    pthread_mutex_lock(&vi_lock);
+    for (i = 0; i < 4; i++) {
+        if (func & pairs[i][0]) {
+            features = (features & ~pairs[i][1]) | pairs[i][0];
+        }
+        if (func & pairs[i][1]) {
+            features = (features & ~pairs[i][0]) | pairs[i][1];
+        }
+    }
+    pthread_mutex_unlock(&vi_lock);
+}
+
+int rs64_vi_mode(OSViMode *mode, u32 *special_features) {
+    int set;
+
+    pthread_mutex_lock(&vi_lock);
+    set = mode_set;
+    if (set) {
+        *mode = current_mode;
+    }
+    *special_features = features;
+    pthread_mutex_unlock(&vi_lock);
+    return set;
 }
 
 void osViSwapBuffer(void *frameBufPtr) {

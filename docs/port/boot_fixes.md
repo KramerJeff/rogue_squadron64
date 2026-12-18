@@ -507,3 +507,14 @@ Stops found, left to Tasks 3 and 4:
 | File | What | Status |
 |---|---|---|
 | `src/menu_overlay/intro_crawl.c` | `buildIntroCrawlTextMesh` (line 624) crashes on the first launch from the hangar: it casts `gIntroCrawlGlyphFaces` and `&work` to 32-bit integers to index them, so natively the address loses its top 32 bits | deferred to Task 3 (a view fix needs its own test); `menus_mission_start` is `WILL_FAIL` until then |
+
+### The picture placed as the N64 VI does (Task 1b)
+
+The owner's title capture showed the port's picture 7% too tall and about 8 lines too high: the port stretched each
+frame's rows over the whole output. Frames are now placed from the VI mode the game sets (decisions.md, 3c Task 1b).
+
+| File | What | Status |
+|---|---|---|
+| `port/src/os/vi.c` | `osViModeTable` was 56 zeroed modes, so every mode the game built from it was empty, and `osViSetMode` kept only the pointer | fixed: ultralib's `vitbl.c` (2.0I, 42 modes) is compiled in; `osViSetMode` keeps a copy, `osViSetSpecialFeatures` records its flags (`test_vi_modes`) |
+| `src/main/video_scheduler.c` | `initVideoSubsystem`, `swapBufferWithViMode` and `selectAndApplyViMode` write `vStart` by 16-bit halves; natively the halves are swapped, so the title's lines 51-493 came out as 19-525 | fixed by name: `VI_VSTART_FIRST`/`VI_VSTART_LAST` and swapped `VI_VSTART*_HI`/`_LO` in the `video_types.h` patch (`test_game_video`) |
+| `port/src/gles/draw.c`, `shader.c` | frames stretched to the output by the last scissor's height | fixed: `vi_place.c` turns the mode into a top, a height and rows per line; the vertex shader maps y through `u_ymap`, scissors are clipped to the picture and the rest is cleared black (`test_vi_place`, `test_present`) |

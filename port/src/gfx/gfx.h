@@ -5,6 +5,7 @@
 #include <PR/ultratypes.h>
 #include <PR/sptask.h>
 #include <PR/mbi.h>
+#include <PR/os_vi.h>
 
 typedef struct {
     float x, y, z, w;
@@ -49,6 +50,17 @@ typedef struct Rs64GfxDraw {
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
 
+typedef struct {
+    int valid;
+    float top, height;
+    float first_row, lines_per_row;
+} Rs64ViPlace;
+
+typedef struct {
+    float offset, scale;
+    float top, bottom;
+} Rs64ViOutput;
+
 typedef struct Rs64GfxFrame {
     Rs64GfxVertex *vertices;
     u32 vertex_count, vertex_cap;
@@ -62,6 +74,7 @@ typedef struct Rs64GfxFrame {
     u32 unknown;
     u32 errors;
     u32 lit_reported;
+    Rs64ViPlace vi;
 } Rs64GfxFrame;
 
 typedef struct {
@@ -97,6 +110,8 @@ u8 rs64_gfx_fog_alpha(const Rs64GfxState *s, float z, float w);
 int rs64_gfx_rect_command(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd);
 void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f);
 u32 rs64_gfx_op_count(u32 op);
+int rs64_vi_place(const OSViMode *m, u32 fb_width, Rs64ViPlace *p);
+void rs64_vi_place_output(const Rs64ViPlace *p, int out_h, Rs64ViOutput *o);
 int rs64_gfx_op_handled(u32 op);
 const Rs64GfxState *rs64_gfx_debug_state(void);
 void rs64_gfx_segment_set(int segment, u32 base);

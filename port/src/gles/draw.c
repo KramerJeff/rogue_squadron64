@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -187,21 +188,59 @@ static void depth_state(const Rs64GfxDraw *d, u32 cycle) {
     }
 }
 
-static void scissor(const Rs64GfxDraw *d, float sx, float sy, int out_h) {
-    if (d->scissor[2] <= d->scissor[0] || d->scissor[3] <= d->scissor[1]) {
-        glDisable(GL_SCISSOR_TEST);
-        return;
+typedef struct {
+    float sx;
+    float out_h;
+    Rs64ViOutput y;
+} Placement;
+
+static void clip_rows(const Placement *pl, float x0, float x1, float top, float bottom) {
+    GLint t;
+    GLint b;
+
+    top = top > pl->y.top ? top : pl->y.top;
+    bottom = bottom < pl->y.bottom ? bottom : pl->y.bottom;
+    t = (GLint)lroundf(top);
+    b = (GLint)lroundf(bottom);
+    if (b < t) {
+        b = t;
     }
     glEnable(GL_SCISSOR_TEST);
-    glScissor((GLint)(d->scissor[0] / 4.0f * sx), (GLint)(out_h - d->scissor[3] / 4.0f * sy),
-              (GLsizei)((d->scissor[2] - d->scissor[0]) / 4.0f * sx), (GLsizei)((d->scissor[3] - d->scissor[1]) / 4.0f * sy));
+    glScissor((GLint)(x0 * pl->sx), (GLint)pl->out_h - b, (GLsizei)((x1 - x0) * pl->sx), b - t);
+}
+
+static void scissor(const Rs64GfxDraw *d, const Placement *pl, float fb_w) {
+    if (d->scissor[2] <= d->scissor[0] || d->scissor[3] <= d->scissor[1]) {
+        clip_rows(pl, 0, fb_w, pl->y.top, pl->y.bottom);
+        return;
+    }
+    clip_rows(pl, d->scissor[0] / 4.0f, d->scissor[2] / 4.0f, pl->y.offset + d->scissor[1] / 4.0f * pl->y.scale,
+              pl->y.offset + d->scissor[3] / 4.0f * pl->y.scale);
+}
+
+static void black_bands(const Placement *pl, int out_w) {
+    GLint t = (GLint)lroundf(pl->y.top);
+    GLint b = (GLint)lroundf(pl->y.bottom);
+    GLint h = (GLint)pl->out_h;
+
+    glEnable(GL_SCISSOR_TEST);
+    glClearColor(0, 0, 0, 1);
+    if (t > 0) {
+        glScissor(0, h - t, out_w, t);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    if (b < h) {
+        glScissor(0, 0, out_w, h - b);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    glDisable(GL_SCISSOR_TEST);
 }
 
 static int is_depth_fill(const Rs64GfxDraw *d) {
     return d->screen_space && d->texture_count == 0 && d->zimg != 0 && d->cimg == d->zimg;
 }
 
-static void depth_fill(const Rs64GfxFrame *f, const Rs64GfxDraw *d, float sx, float sy, int out_h) {
+static void depth_fill(const Rs64GfxFrame *f, const Rs64GfxDraw *d, const Placement *pl) {
     float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
     u32 i;
 
@@ -215,8 +254,7 @@ static void depth_fill(const Rs64GfxFrame *f, const Rs64GfxDraw *d, float sx, fl
     if (x1 <= x0 || y1 <= y0) {
         return;
     }
-    glEnable(GL_SCISSOR_TEST);
-    glScissor((GLint)(x0 * sx), (GLint)(out_h - y1 * sy), (GLsizei)((x1 - x0) * sx), (GLsizei)((y1 - y0) * sy));
+    clip_rows(pl, x0, x1, pl->y.offset + y0 * pl->y.scale, pl->y.offset + y1 * pl->y.scale);
     glDepthMask(GL_TRUE);
     glClearDepthf(1.0f);
     glClear(GL_DEPTH_BUFFER_BIT);
@@ -227,17 +265,26 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
     int out_h;
     float fb_w = f->width != 0 ? (float)f->width : DEFAULT_WIDTH;
     float fb_h = f->height != 0 ? (float)f->height : DEFAULT_HEIGHT;
-    float sx;
-    float sy;
+    Placement pl;
     u32 i;
 
     setup();
     frame_number++;
     rs64_gles_size(&out_w, &out_h);
-    sx = out_w / fb_w;
-    sy = out_h / fb_h;
+    pl.sx = out_w / fb_w;
+    pl.out_h = (float)out_h;
+    if (f->vi.valid) {
+        rs64_vi_place_output(&f->vi, out_h, &pl.y);
+    } else {
+        pl.y.offset = 0;
+        pl.y.scale = out_h / fb_h;
+        pl.y.top = 0;
+        pl.y.bottom = (float)out_h;
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, rs64_gles_framebuffer());
     glViewport(0, 0, out_w, out_h);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    black_bands(&pl, out_w);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
@@ -253,7 +300,7 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
             continue;
         }
         if (is_depth_fill(d)) {
-            depth_fill(f, d, sx, sy, out_h);
+            depth_fill(f, d, &pl);
             continue;
         }
         p = rs64_gles_program(d);
@@ -277,10 +324,13 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
         if (p->fb >= 0) {
             glUniform2f(p->fb, fb_w, fb_h);
         }
+        if (p->ymap >= 0) {
+            glUniform2f(p->ymap, pl.y.scale / out_h, pl.y.offset / out_h);
+        }
         bind_textures(f, d, p);
         blend_state(d, cycle);
         depth_state(d, cycle);
-        scissor(d, sx, sy, out_h);
+        scissor(d, &pl, fb_w);
         glDrawArrays(GL_TRIANGLES, (GLint)d->first_vertex, (GLsizei)d->vertex_count);
     }
     glDisable(GL_SCISSOR_TEST);
