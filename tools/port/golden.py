@@ -12,6 +12,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 COMPARE = HERE / "compare_png.py"
 NO_EGL = 77
+NO_REFERENCE = 77
+TARGETS = {
+    "demo": ["--demo", "0", "--exit-at", "mission_frame#5"],
+}
 
 
 def golden_dir():
@@ -27,7 +31,8 @@ def check(rs64, rom, name, timeout):
         new.unlink()
     save = tempfile.mkdtemp(prefix="rs64_golden_")
     try:
-        run = subprocess.run([rs64, "--rom", rom, "--save-dir", save, "--exit-at", name, "--screenshot", str(new),
+        target = TARGETS.get(name, ["--exit-at", name])
+        run = subprocess.run([rs64, "--rom", rom, "--save-dir", save, *target, "--screenshot", str(new),
                               "--timeout", str(timeout)], capture_output=True, text=True)
     finally:
         shutil.rmtree(save, ignore_errors=True)
@@ -42,7 +47,7 @@ def check(rs64, rom, name, timeout):
     print(f"wrote {new}")
     if not reference.exists():
         print(f"SKIP: no reference at {reference}; look at the new image, then run: golden.py accept {name}")
-        return 0
+        return NO_REFERENCE
     result = subprocess.run([sys.executable, "-I", str(COMPARE), str(reference), str(new)], capture_output=True,
                             text=True)
     sys.stdout.write(result.stdout)

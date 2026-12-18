@@ -341,8 +341,15 @@ add_test(NAME boot_screenshot_delay
     -DEXIT_AT=title_screen+2 -DPNG_NAME=title_delay.png -P ${RS64_ROOT}/port/tests/boot_screenshot.cmake)
 add_test(NAME golden_title
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
-    -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py
-    -P ${RS64_ROOT}/port/tests/golden_title.cmake)
+    -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DNAME=title_screen -DTIMEOUT=120
+    -P ${RS64_ROOT}/port/tests/golden.cmake)
+set_tests_properties(golden_title PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM;SKIP: no reference")
+add_test(NAME golden_demo
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DNAME=demo -DTIMEOUT=900
+    -P ${RS64_ROOT}/port/tests/golden.cmake)
+set_tests_properties(golden_demo PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM;SKIP: no reference" TIMEOUT 1200
+    LABELS boot)
 add_test(NAME golden_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_golden.py)
 add_test(NAME boot_headless

@@ -17,6 +17,8 @@ TOOL = HERE / "golden.py"
 FAKE_RS64 = """#!/usr/bin/env python3
 import os, shutil, sys
 args = sys.argv[1:]
+if "FAKE_ARGS" in os.environ:
+    open(os.environ["FAKE_ARGS"], "w").write(" ".join(args))
 out = args[args.index("--screenshot") + 1]
 shutil.copyfile(os.environ["FAKE_PNG"], out)
 """
@@ -54,16 +56,20 @@ class Golden(unittest.TestCase):
     def run_tool(self, *args, png=None):
         env = dict(os.environ)
         env["RS64_GOLDEN_DIR"] = str(self.golden)
+        env["FAKE_ARGS"] = str(self.dir / "args.txt")
         if png is not None:
             env["FAKE_PNG"] = str(png)
         return subprocess.run([sys.executable, "-I", str(TOOL), *args], capture_output=True, text=True, env=env)
 
-    def check(self, png):
-        return self.run_tool("check", str(self.fake), str(self.rom), "title_screen", png=png)
+    def check(self, png, name="title_screen"):
+        return self.run_tool("check", str(self.fake), str(self.rom), name, png=png)
+
+    def args(self):
+        return (self.dir / "args.txt").read_text().split()
 
     def test_check_without_reference_skips(self):
         out = self.check(self.red)
-        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(out.returncode, 77, out.stdout + out.stderr)
         self.assertIn("SKIP: no reference", out.stdout)
         self.assertTrue((self.golden / "title_screen.new.png").exists())
 
@@ -81,6 +87,29 @@ class Golden(unittest.TestCase):
         self.check(self.red)
         self.run_tool("accept", "title_screen")
         out = self.check(self.blue)
+        self.assertNotEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_title_screen_exits_at_its_milestone(self):
+        self.check(self.red)
+        args = self.args()
+        self.assertEqual(args[args.index("--exit-at") + 1], "title_screen")
+        self.assertNotIn("--demo", args)
+
+    def test_demo_runs_the_first_demo_to_mission_frame_300(self):
+        out = self.check(self.red, "demo")
+        self.assertEqual(out.returncode, 77, out.stdout + out.stderr)
+        self.assertIn("SKIP: no reference", out.stdout)
+        args = self.args()
+        self.assertEqual(args[args.index("--demo") + 1], "0")
+        self.assertEqual(args[args.index("--exit-at") + 1], "mission_frame#5")
+        self.assertTrue((self.golden / "demo.new.png").exists())
+
+    def test_demo_passes_against_its_reference(self):
+        self.check(self.red, "demo")
+        self.run_tool("accept", "demo")
+        out = self.check(self.red, "demo")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        out = self.check(self.blue, "demo")
         self.assertNotEqual(out.returncode, 0, out.stdout + out.stderr)
 
     def test_accept_without_new_image_fails(self):

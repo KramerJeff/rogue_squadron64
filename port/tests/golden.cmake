@@ -7,11 +7,14 @@ if(NOT EXISTS "${rom}")
     return()
 endif()
 execute_process(
-    COMMAND "${PYTHON}" -B "${GOLDEN}" check "${RS64}" "${rom}" title_screen
+    COMMAND "${PYTHON}" -B "${GOLDEN}" check "${RS64}" "${rom}" "${NAME}" --timeout "${TIMEOUT}"
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out
     ERROR_VARIABLE err)
 message("${out}${err}")
+if(result EQUAL 77)
+    return()
+endif()
 if(NOT result EQUAL 0)
-    message(FATAL_ERROR "the title screen does not match its golden image")
+    message(FATAL_ERROR "${NAME} does not match its golden image")
 endif()
