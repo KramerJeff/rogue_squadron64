@@ -487,3 +487,6 @@ causes:
 | `include/hob.h` | the face material pair is `unk0A`, `material_index` natively | `meshdef1_offset_convert` read the word's low half, always 0, so every HOB face took its file's first material: the sky drew a 2x2 texture and the X-wing lost its markings | `test_asset_hob` |
 | `src/mission_overlay/hud_and_pause_menu.c` | `PauseRenderCtx` pads with two pointers | its `u8 pad04[8]` put the radar in the world list (third camera list) instead of the overlay list (fourth), so it was drawn in world space behind the camera | `test_game_hud` (2 failures before) |
 | `src/mission_overlay/radar_display.c` | `RadarFaceView` keeps each s/t pair t first | the renderer reads a pair as one word with s high, as `LetterWheelFace` does | `test_game_hud` |
+| `port/src/assets/hob.c` | an unlit face's colours stay bytes when its normal offset equals its colour offset | the halfword swap of the normals region reordered the colour bytes: homesteads drew pale blue, other models yellow or olive | `test_asset_hob` |
+| `port/src/gfx/geometry.c` | 0xBE writes other mode high | it wrote the low word, so no draw was ever bilinear and the render mode gained stray bits | `test_gfx_f5` |
+| `port/src/gles/draw.c` | bilinear 3D draws sample half a texel on | GL puts texel centres at n + 0.5, the RDP at n; wrapped sky tiles showed seams | `test_gles_draw` |

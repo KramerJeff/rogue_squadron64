@@ -194,11 +194,15 @@ alpha to the fog. The blender's first cycle mixes in the fog colour: `G_BL_CLR_F
 modes `0xC8000000`) by shade alpha, with `G_BL_A_FOG` (`0xC4000000`) by the fog colour's own alpha, which the game
 sets to 0xFF. Sprites (0xBD) carry their own fog colour and are not fogged here.
 
-## 0xBE: other mode low through a mask
+## 0xBE: other mode high through a mask
 
-Two slots: `0xBE000000 <bits>`, then `<mask> 0`. The renderer keeps the other-mode-low bits the mask has set and
-ORs in the new bits: `othermode_l = (othermode_l & mask) | bits`. The game sends mask `0xFFF7CF0F` with the
-material's render-mode bits. Built by the material setup in `display_list_builder.c`.
+Two slots: `0xBE000000 <bits>`, then `<mask> 0`. The renderer keeps the other-mode-high bits the mask has set and
+ORs in the new bits: `othermode_h = (othermode_h & mask) | bits`. The game sends mask `0xFFF7CF0F` with
+`G_TF_BILERP` (unless the material sets 0x8000), `G_TP_PERSP` (unless 0x200000) and the dither presets. Built by
+`appendRdpStateDl` in `display_list_builder.c`. The microcode's immediate table (DMEM 0x80038DD8 on, descending
+from 0xBF) sends 0xBE to IMEM 0x12E4, which works on the DMEM other-mode-high word (0x10C), and 0xB3 to 0x12EC, the
+same masked write on the low word (0x110); the game does not send 0xB3. The microcode starts each task with both
+words 0, so textures are point sampled until a material sets the filter.
 
 ## Byte order
 

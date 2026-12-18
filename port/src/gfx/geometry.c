@@ -603,7 +603,7 @@ int rs64_gfx_geometry(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
             if (!inline_fits(f, cmd, 2, op)) {
                 return 1;
             }
-            s->draw.othermode_l = (s->draw.othermode_l & cmd[1].words.w0) | w1;
+            s->draw.othermode_h = (s->draw.othermode_h & cmd[1].words.w0) | w1;
             return 2;
         case 0xBF:
         case 0xB4:

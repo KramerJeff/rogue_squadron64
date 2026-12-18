@@ -71,7 +71,15 @@
          if (settings->expansionPakPresent == 1) {
              gBootConfig.memoryConfig.outBufSize = outBufKb << 11;
          }
-@@ -275,7 +263,7 @@
+@@ -210,6 +198,7 @@
+             } else {
+                 flags = gGameSettings.unlockAndSettingsFlags[1];
+                 if (flags & 0x20) {
++                    gGameSettings.demoId = rs64_first_demo(gGameSettings.demoId);
+                     gGameSettings.currentLevel = dLevelByDemoId[gGameSettings.demoId];
+                     gGameSettings.vehicleId = dDefaultCraftForLevel[gGameSettings.currentLevel];
+                     gGameSettings.difficulty = 0;
+@@ -275,7 +264,7 @@
          releaseOverlayGapHeap();
      } while ((u32)(gMenuOverlayScreen - 11) >= 2);
      settings->secondaryWeapon = getSecondaryWeaponForLevelAndCraft(settings->currentLevel, settings->vehicleId, 0);
@@ -80,7 +88,7 @@
      gMenuOverlayActive = 0;
  }
  
-@@ -639,6 +627,7 @@
+@@ -639,6 +628,7 @@
      } while (result == 0xFFFFFF);
      gracefulMenuShutdown();
      if (result != 0xFFFFFE) {

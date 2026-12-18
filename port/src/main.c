@@ -21,6 +21,7 @@
 #include "rom_symbols.h"
 #include "overlay_state.h"
 #include "exit_at.h"
+#include "first_demo.h"
 
 void rs_main(void);
 
@@ -30,7 +31,7 @@ static u32 frames_at_milestone;
 static void usage(FILE *out) {
     fprintf(out,
             "usage: rs64 --rom <rogue_squadron.z64> [--save-dir <dir>] [--exit-at <milestone>[#<count>][+<seconds>]] [--timeout <seconds>]\n"
-            "            [--headless | --window] [--screenshot <file.png>] [--audio] [--audio-dump <file.wav>]\n");
+            "            [--headless | --window] [--screenshot <file.png>] [--audio] [--audio-dump <file.wav>] [--demo <0-5>]\n");
 #ifndef __ANDROID__
     fprintf(out, "            [--input <script>]\n");
 #endif
@@ -168,6 +169,11 @@ int main(int argc, char **argv) {
             window = 1;
         } else if (strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
             screenshot = argv[++i];
+        } else if (strcmp(argv[i], "--demo") == 0 && i + 1 < argc) {
+            if (!rs64_first_demo_parse(argv[++i])) {
+                usage(stderr);
+                return 1;
+            }
         } else if (strcmp(argv[i], "--audio") == 0) {
             audio = 1;
         } else if (strcmp(argv[i], "--audio-dump") == 0 && i + 1 < argc) {

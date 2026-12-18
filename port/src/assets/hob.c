@@ -200,7 +200,8 @@ static void face_bytes(Pack *p, u32 dst, u32 fo, u32 len) {
     r[n].at = ((sd >> 12) & 0x3F) * 4;
     r[n++].kind = 1;
     r[n].at = ((sd >> 6) & 0x3F) * 4;
-    r[n++].kind = 2;
+    r[n].kind = (be32(p->file + fo) & 0x40) == 0 && r[n].at == r[1].at ? 1 : 2;
+    n++;
     r[n].at = (sd & 0x3F) * 4;
     r[n++].kind = 4;
     for (i = 0; i < n; i++) {

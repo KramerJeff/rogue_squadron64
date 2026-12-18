@@ -284,6 +284,34 @@ static void fog_by_fog_alpha(void) {
     check(near_rgb(pixel(32, 32), 191, 0, 64, 2), "fog_by_fog_alpha: the fog colour's own alpha picks the mix");
 }
 
+static void bilerp_texel_centres_on_integers(void) {
+    static u8 stripe[2 * 4] = {255, 255, 255, 255, 0, 0, 0, 255};
+    Rs64GfxDraw *d;
+
+    begin();
+    textures[0].width = 2;
+    textures[0].height = 1;
+    textures[0].rgba = (u32 *)stripe;
+    textures[0].key = 0x9ABC;
+    textures[0].clamp_s = textures[0].clamp_t = 0;
+    frame.texture_count = 1;
+    d = draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2,
+             (Gfx)gsDPSetCombineMode(G_CC_MODULATERGBA, G_CC_MODULATERGBA));
+    d->othermode_h = G_CYC_1CYCLE | G_TF_BILERP;
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->st_in_texels = 1;
+    corner(-1, -1, 0, 0, 0, 255, 255, 255, 255);
+    corner(1, -1, 0, 1, 0, 255, 255, 255, 255);
+    corner(1, 1, 0, 1, 1, 255, 255, 255, 255);
+    corner(-1, -1, 0, 0, 0, 255, 255, 255, 255);
+    corner(1, 1, 0, 1, 1, 255, 255, 255, 255);
+    corner(-1, 1, 0, 0, 1, 255, 255, 255, 255);
+    render();
+    check(near_rgb(pixel(0, 32), 253, 253, 253, 4), "bilerp: s = 0 samples texel 0 alone");
+    check(near_rgb(pixel(32, 32), 125, 125, 125, 4), "bilerp: s = 0.5 is halfway to texel 1");
+}
+
 int main(void) {
     int r = rs64_gles_offscreen_init(SIZE, SIZE);
 
@@ -306,5 +334,6 @@ int main(void) {
     unknown_combine_falls_back();
     fog_by_shade_alpha();
     fog_by_fog_alpha();
+    bilerp_texel_centres_on_integers();
     return failures != 0;
 }

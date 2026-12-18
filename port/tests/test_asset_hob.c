@@ -194,8 +194,50 @@ static void test_bad_offset(void) {
     free(f);
 }
 
+static void test_unlit_colours_share_normal_offset(void) {
+    u8 *f = build();
+    struct Rs64HobFile *h;
+    struct meshdef1 *m;
+    u8 *p;
+    put32(f + FACE2 + 4, (9u << 24) | (3u << 18) | (5u << 12) | (5u << 6));
+    h = rs64_hob_load(f, FILE_SIZE, 0);
+    check(h != NULL, "hob_shared_loaded");
+    if (h == NULL) {
+        free(f);
+        return;
+    }
+    m = h->objects[0].meshdef0->inner.meshdef1_pointer;
+    p = (u8 *)m->facegroup_pointer->face_offset + 32;
+    check(p[20] == 0x10 && p[21] == 0x11 && p[22] == 0x12 && p[23] == 0x13 && p[35] == 0x1F,
+          "hob_unlit_colours_keep_byte_order");
+    free(h);
+    free(f);
+}
+
+static void test_lit_normals_share_colour_offset(void) {
+    u8 *f = build();
+    struct Rs64HobFile *h;
+    struct meshdef1 *m;
+    u8 *p;
+    put32(f + FACE2, 0x58);
+    put32(f + FACE2 + 4, (9u << 24) | (3u << 18) | (5u << 12) | (5u << 6));
+    h = rs64_hob_load(f, FILE_SIZE, 0);
+    check(h != NULL, "hob_lit_shared_loaded");
+    if (h == NULL) {
+        free(f);
+        return;
+    }
+    m = h->objects[0].meshdef0->inner.meshdef1_pointer;
+    p = (u8 *)m->facegroup_pointer->face_offset + 32;
+    check(*(u16 *)(p + 20) == 0x1011, "hob_lit_normals_are_halfwords");
+    free(h);
+    free(f);
+}
+
 int main(void) {
     test_hob();
     test_bad_offset();
+    test_unlit_colours_share_normal_offset();
+    test_lit_normals_share_colour_offset();
     return failures != 0;
 }

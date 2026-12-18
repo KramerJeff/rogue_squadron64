@@ -138,7 +138,8 @@ static void bind_textures(const Rs64GfxFrame *f, const Rs64GfxDraw *d, const Rs6
         if (p->tc[i] >= 0) {
             float ms = to_texel_s * shift_scale(tile->shifts);
             float mt = to_texel_t * shift_scale(tile->shiftt);
-            glUniform4f(p->tc[i], ms / w, mt / h, -(tile->uls / 4.0f) / w, -(tile->ult / 4.0f) / h);
+            float centre = filter == GL_LINEAR && !d->screen_space ? 0.5f : 0.0f;
+            glUniform4f(p->tc[i], ms / w, mt / h, (centre - tile->uls / 4.0f) / w, (centre - tile->ult / 4.0f) / h);
         }
     }
     glActiveTexture(GL_TEXTURE0);

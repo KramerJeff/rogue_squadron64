@@ -100,19 +100,21 @@ static void large_texture_size_keeps_high_half(void) {
           "texture size: sizes over 128 keep the high half");
 }
 
-static void othermode_l_masked(void) {
+static void othermode_h_masked(void) {
     Gfx *list = begin(3);
     Gfx *p = list;
 
-    cmd(&p, 0xB9000020, 0xFFFFFFFF);
-    cmd(&p, 0xBE000000, 0x000020F0);
+    cmd(&p, 0xBA000020, 0xFFFFFFFF);
+    cmd(&p, 0xB9000020, 0x12345678);
+    cmd(&p, 0xBE000000, 0x000820F0);
     cmd(&p, 0xFFF7CF0F, 0);
     cmd(&p, 0xFB000000, 0x55667788);
     cmd(&p, 0xB8000000, 0);
     run(list);
     check(frame.unknown == 0 && frame.errors == 0, "othermode mask: no unknown commands");
-    check(rs64_gfx_debug_state()->draw.othermode_l == ((0xFFFFFFFFu & 0xFFF7CF0Fu) | 0x000020F0u),
-          "othermode mask: keeps the masked bits and sets the new ones");
+    check(rs64_gfx_debug_state()->draw.othermode_h == ((0xFFFFFFFFu & 0xFFF7CF0Fu) | 0x000820F0u),
+          "othermode mask: keeps the masked high bits and sets the new ones");
+    check(rs64_gfx_debug_state()->draw.othermode_l == 0x12345678, "othermode mask: leaves other mode low alone");
     check(rs64_gfx_debug_state()->draw.env_color == 0x55667788, "othermode mask: the next command runs");
 }
 
@@ -120,6 +122,6 @@ int main(void) {
     op_stats_count_and_flag_unknown();
     texture_size_sets_texture_scale();
     large_texture_size_keeps_high_half();
-    othermode_l_masked();
+    othermode_h_masked();
     return failures != 0;
 }
