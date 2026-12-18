@@ -206,6 +206,9 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_save_readback ${RS64_ROOT}/port/src/byteswap.c ${RS64_PATCHED}/src/zlib/adler32.c)
     set_tests_properties(test_game_save_readback PROPERTIES FIXTURES_REQUIRED menus_save SKIP_RETURN_CODE 77
         ENVIRONMENT RS64_SAVE=${CMAKE_CURRENT_BINARY_DIR}/menus_bridge_save/eeprom.bin)
+    rs64_add_game_test(test_game_pause_save ${RS64_ROOT}/port/src/byteswap.c ${RS64_PATCHED}/src/zlib/adler32.c)
+    set_tests_properties(test_game_pause_save PROPERTIES FIXTURES_REQUIRED mission_roundtrip_save SKIP_RETURN_CODE 77
+        ENVIRONMENT RS64_SAVE=${CMAKE_CURRENT_BINARY_DIR}/mission_roundtrip_save/eeprom.bin)
     rs64_add_game_test(test_game_overlay_switch ${RS64_PATCHED}/src/main/overlay_loading.c
         ${RS64_PATCHED}/src/menu_overlay/format_text_elements.c ${RS64_ROOT}/port/src/overlay_state.c)
     target_link_libraries(test_game_overlay_switch PRIVATE rs64_os)
@@ -417,6 +420,9 @@ if(NOT ANDROID)
     rs64_add_mission_test(mission_demo_complete demo_complete.txt results_screen ARGS --demo 0 --complete-mission 120
         EXPECT "mission result 1" "milestone: mission_end" "milestone: extro_cutscene")
     rs64_add_mission_test(mission_fly fly_level0.txt "mission_frame#60" TIMEOUT 1800 EXPECT "milestone: mission_start")
+    rs64_add_mission_test(mission_roundtrip pause_quit.txt "bridge#2" EXPECT "mission result 0")
+    set_tests_properties(mission_roundtrip PROPERTIES FIXTURES_SETUP mission_roundtrip_save)
+    rs64_add_mission_test(mission_game_over game_over.txt "bridge#2" EXPECT "mission result 3")
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool
@@ -427,7 +433,7 @@ set_tests_properties(boot_screenshot boot_screenshot_delay golden_title boot_hea
     PROPERTIES LABELS boot)
 if(NOT ANDROID)
     set_tests_properties(test_game_tlut test_game_jfif test_game_musyx_views PROPERTIES LABELS unit)
-    set_tests_properties(test_game_save_readback PROPERTIES LABELS menus)
+    set_tests_properties(test_game_save_readback test_game_pause_save PROPERTIES LABELS menus)
 endif()
 add_test(NAME test_labels
     COMMAND ${CMAKE_COMMAND} -DCTEST=${CMAKE_CTEST_COMMAND} -DBIN=${CMAKE_BINARY_DIR}

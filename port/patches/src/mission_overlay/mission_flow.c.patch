@@ -31,7 +31,15 @@
          waitForPrevFrameDone();
          frameStartReset();
          clearSceneViewLists();
-@@ -594,9 +604,10 @@
+@@ -583,6 +593,7 @@
+         } else {
+             stageSoundCueRequestByIdAndParam(0x1D, 0x37, 0, 1);
+             gMissionMode = 1;
++            rs64_milestone("player_down");
+         }
+     }
+     gMissionModeStep = 0;
+@@ -594,9 +605,10 @@
      f32 v[3];
  };
  struct PrimaryViewSetupView {
@@ -44,7 +52,7 @@
      f32 fov;    /* SceneViewCamera.fov */
  };
  
-@@ -859,6 +870,7 @@
+@@ -859,6 +871,7 @@
              resetSpeechSubsystem();
              clearSpeechActiveFlags();
              gMissionMode = 0;

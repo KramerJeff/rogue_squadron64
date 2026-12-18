@@ -193,6 +193,15 @@ static void account_label_reads_a_high_account(void) {
     check((void *)last_parsed == page, "account_label_reads_a_high_account: pointer kept");
 }
 
+static void elite_rogues_reset_hands_back_the_state(void) {
+    gEliteRoguesState.state = 3;
+    gEliteRoguesState.start = 5;
+    gEliteRoguesState.timer = 7;
+    check(resetEliteRoguesState() == &gEliteRoguesState, "resetEliteRoguesState returns the state, as v0 holds it on the N64");
+    check(gEliteRoguesState.state == 0 && gEliteRoguesState.start == 0 && gEliteRoguesState.timer == 0,
+          "resetEliteRoguesState clears the state");
+}
+
 static void slot_logo_matrix_goes_in_the_node(void) {
     static struct MeshInstance inst;
     struct meshdef1 *mesh = (struct meshdef1 *)&inst.meshdef1[0];
@@ -231,6 +240,7 @@ int main(void) {
     account_above_4gb_is_read();
     account_label_reads_a_high_account();
     slot_logo_matrix_goes_in_the_node();
+    elite_rogues_reset_hands_back_the_state();
     if (failures != 0) {
         return 1;
     }

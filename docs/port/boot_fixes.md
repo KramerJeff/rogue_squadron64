@@ -583,3 +583,17 @@ passed; the screenshot runs then hung, and 5 of the 7 runs that got past frame 9
 | File | What | Status |
 |---|---|---|
 | `src/mission_overlay/object_orientation_steering.c`, `src/main/npc_cues_emitters.c` | the craft collision probe (`findProbeNpcHit`) and the weapon cue owner query send message 11 with a 4-byte query (`ProbeQueryMsg`, `CueTypeQuery`), and a destructible building answers with an s32 health at offset 4 (`DebrisInfoMsg`, `craft_npc_spawning.c`). On the N64 that word is a dead stack slot (the source notes it as an original bug); natively it overwrote the probe's chain iterator, so `deflectCraftFromCollisions` looped forever once the player flew near such a building and the watchdog aborted after 5 s (mission frames 900 to 2600, varying with the host clock) | fixed: both queries get the `health` field natively, so the answer lands inside them (`test_game_hit_msg`); after it, all 8 runs that passed frame 900 reached their exit frame (1800 or 3600), against 2 of 7 before |
+
+### The pause menu, quitting and game over (Task 5)
+
+`mission_roundtrip` (`pause_quit.txt`) launches level 0 from a fresh save, presses Start during the opening
+cinematic, twice at `mission_start` and once during the dim-out after resuming, toggles auto roll (flag 4) and
+subtitles (flag 8) in the pause menu, quits from the abort page and goes through the results screen to the bridge.
+`test_game_pause_save` reads its save back through the game's loader and checks both bits in both copies.
+`mission_game_over` (`game_over.txt`) dives into the ground three times, pressing Start during the first respawn,
+and goes through the game-over results screen, the Elite Rogues table and account select to the bridge
+(decisions.md, 3c Task 5). The pause menu, the quit, the respawns and both results screens needed no fix.
+
+| File | What | Status |
+|---|---|---|
+| `src/menu_overlay/menu_screens.c` | `runMainMenu` reads `resetEliteRoguesState`'s return value as the Elite Rogues state (an original bug that works on the N64 because the function leaves `&gEliteRoguesState` in `v0`); natively the void function returned garbage, so the table shown after a game over crashed in `eliteRoguesMenuHandler` at address 0x4 | fixed: `resetEliteRoguesState` returns `&gEliteRoguesState` natively (`test_game_save_slots`) |
