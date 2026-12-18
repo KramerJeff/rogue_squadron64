@@ -180,7 +180,7 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_screen_wipe)
     rs64_add_game_test(test_game_video ${RS64_ROOT}/ultralib/src/io/vitbl.c)
     rs64_add_game_test(test_game_pool)
-    set_tests_properties(test_game_pool PROPERTIES TIMEOUT 30)
+    set_tests_properties(test_game_pool PROPERTIES TIMEOUT 30 LABELS slow)
     rs64_add_game_test(test_game_actor ${RS64_ROOT}/port/tests/game_actor_at_at_view.c ${RS64_ROOT}/port/tests/game_actor_at_st_view.c
         ${RS64_ROOT}/port/tests/game_actor_shuttle_view.c ${RS64_ROOT}/port/tests/game_actor_wd_view.c
         ${RS64_ROOT}/port/tests/game_actor_pg_view.c
@@ -265,7 +265,7 @@ endif()
 target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
 target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c)
-set_source_files_properties(${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c ${RS64_ROOT}/port/src/n64_libm.c PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+set_source_files_properties(${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/hand_asm.c PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 if(SDL2_FOUND)
     target_compile_definitions(rs64_port PRIVATE RS64_HAVE_SDL2)
     target_include_directories(rs64_port PRIVATE ${SDL2_INCLUDE_DIRS})

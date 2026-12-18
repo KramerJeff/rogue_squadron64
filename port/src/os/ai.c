@@ -35,12 +35,32 @@ static void add_seconds(struct timespec *t, double s) {
     }
 }
 
+static void real_now(struct timespec *t) {
+    clock_gettime(CLOCK_MONOTONIC, t);
+}
+
+static void real_sleep_until(const struct timespec *t) {
+    clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, t, NULL);
+}
+
+static void (*ai_now)(struct timespec *t) = real_now;
+static void (*ai_sleep_until)(const struct timespec *t) = real_sleep_until;
+
+void rs64_ai_set_clock(void (*now)(struct timespec *t), void (*sleep_until)(const struct timespec *t)) {
+    pthread_mutex_lock(&ai_lock);
+    ai_now = now != NULL ? now : real_now;
+    ai_sleep_until = sleep_until != NULL ? sleep_until : real_sleep_until;
+    pthread_mutex_unlock(&ai_lock);
+}
+
 static void *ai_main(void *unused) {
     for (;;) {
         AiBuffer b;
         u32 r;
         void (*sink)(const u8 *, u32, u32);
+        void (*sleep_until)(const struct timespec *);
         struct timespec now;
+        struct timespec end;
 
         pthread_mutex_lock(&ai_lock);
         while (count == 0) {
@@ -49,18 +69,20 @@ static void *ai_main(void *unused) {
         b = queued[0];
         r = rate != 0 ? rate : 1;
         sink = ai_sink;
-        clock_gettime(CLOCK_MONOTONIC, &now);
+        sleep_until = ai_sleep_until;
+        ai_now(&now);
         play_start = idle ? now : play_end;
         idle = 0;
         play_end = play_start;
         add_seconds(&play_end, (double)(b.size / 4) / (double)r);
+        end = play_end;
         pthread_mutex_unlock(&ai_lock);
 
         if (sink != NULL) {
             sink(b.bytes, b.size, r);
         }
         rs64_os_post_event(OS_EVENT_AI);
-        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &play_end, NULL);
+        sleep_until(&end);
 
         pthread_mutex_lock(&ai_lock);
         queued[0] = queued[1];
@@ -113,7 +135,7 @@ u32 osAiGetLength(void) {
         pthread_mutex_unlock(&ai_lock);
         return 0;
     }
-    clock_gettime(CLOCK_MONOTONIC, &now);
+    ai_now(&now);
     left = seconds(&play_end) - (seconds(&now) > seconds(&play_start) ? seconds(&now) : seconds(&play_start));
     bytes = left > 0 ? (u32)(left * rate) * 4 : 0;
     if (bytes > queued[0].size) {

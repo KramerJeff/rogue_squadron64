@@ -518,3 +518,16 @@ frame's rows over the whole output. Frames are now placed from the VI mode the g
 | `port/src/os/vi.c` | `osViModeTable` was 56 zeroed modes, so every mode the game built from it was empty, and `osViSetMode` kept only the pointer | fixed: ultralib's `vitbl.c` (2.0I, 42 modes) is compiled in; `osViSetMode` keeps a copy, `osViSetSpecialFeatures` records its flags (`test_vi_modes`) |
 | `src/main/video_scheduler.c` | `initVideoSubsystem`, `swapBufferWithViMode` and `selectAndApplyViMode` write `vStart` by 16-bit halves; natively the halves are swapped, so the title's lines 51-493 came out as 19-525 | fixed by name: `VI_VSTART_FIRST`/`VI_VSTART_LAST` and swapped `VI_VSTART*_HI`/`_LO` in the `video_types.h` patch (`test_game_video`) |
 | `port/src/gles/draw.c`, `shader.c` | frames stretched to the output by the last scissor's height | fixed: `vi_place.c` turns the mode into a top, a height and rows per line; the vertex shader maps y through `u_ymap`, scissors are clipped to the picture and the rest is cleared black (`test_vi_place`, `test_present`) |
+| `port/src/hand_asm.c` | `floatToInt` (`asm/main/080E0.s`, the one `trunc.w.s`) was hand-written assembly with no native body; its only caller is `updateRumbleMotors` | fixed: written in C, truncation toward zero, `0x7FFFFFFF` for NaN and values outside the s32 range (`difftest_float_to_int`) |
+
+### The audio clock under load
+
+`test_os_ai` failed once in a full `ctest -j4` run. Under load (24 busy loops on 12 cores: 50 of 50 runs failed; 12
+loops: 47 of 50; 6 loops: 4 of 50; the boot, menu and slow tests at `-j4` alongside: 7 of 50) its timing cases ran
+long. The device was right: it chains each buffer's end from the last one, so late wakeups do not add up. The extra
+time was the test's own thread refilling late, which empties the FIFO and restarts the clock as on the N64, plus
+one late final wakeup (decisions.md, 3c audio clock).
+
+| File | What | Status |
+|---|---|---|
+| `port/tests/test_os_ai.c` | the buffer-rate, drift, event and length cases checked wall-clock windows a few ms wide, narrower than scheduler delays under load | fixed: `rs64_ai_set_clock` (`port/src/os/ai.c`) lets the test drive a fake clock; the deadlines must chain exactly when every wakeup is 5 ms late, an underrun must restart from the time the buffer is queued, and one real-clock case only checks that 6 long buffers never finish early or take twice as long; 0 of 50 failures under each load above |

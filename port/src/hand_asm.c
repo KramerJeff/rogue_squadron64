@@ -87,3 +87,10 @@ void convertMat3x4ToN64Mtx(void *out, f32 (*m)[3]) {
 f32 sqrtf_recomp(f32 x) {
     return sqrtf(x);
 }
+
+s32 floatToInt(f32 x) {
+    if (!(x < 2147483648.0f && x >= -2147483648.0f)) {
+        return 0x7FFFFFFF;
+    }
+    return (s32)x;
+}

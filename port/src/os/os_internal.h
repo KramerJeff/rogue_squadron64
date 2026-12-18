@@ -16,6 +16,8 @@ void rs64_os_set_timeout_ms(long long ms);
 extern void (*rs64_os_timeout_hook)(void);
 void rs64_os_mark_progress(void);
 void rs64_ai_set_sink(void (*sink)(const u8 *bytes, u32 size, u32 rate));
+struct timespec;
+void rs64_ai_set_clock(void (*now)(struct timespec *t), void (*sleep_until)(const struct timespec *t));
 
 #include <stddef.h>
 #include <PR/sptask.h>

@@ -100,6 +100,7 @@ rs64_add_difftest(difftest_gsm SOURCES difftest_gsm.c ${RS64_ROOT}/port/src/audi
 rs64_add_difftest(difftest_spline SOURCES difftest_spline.c ${RS64_ROOT}/port/src/spline.c FUNCS evalCubicSplineAtTime)
 rs64_add_difftest(difftest_lit_faces SOURCES difftest_lit_faces.c ${RS64_ROOT}/port/src/lit_faces.c FUNCS transformAndEmitFaceVertices fetchVertexPositionPrimary fetchIndexedVertexPosition normalizeVec3InPlace)
 rs64_add_difftest(difftest_libm SOURCES difftest_libm.c ${RS64_ROOT}/port/src/n64_libm.c FUNCS __sinf __cosf)
+rs64_add_difftest(difftest_float_to_int SOURCES difftest_float_to_int.c ${RS64_ROOT}/port/src/hand_asm.c FUNCS floatToInt)
 if(RS64_DIFFTEST_OK)
     add_executable(test_recomp_fr test_recomp_fr.c recomp_runtime.c)
     target_compile_options(test_recomp_fr PRIVATE ${RS64_HOST_FLAGS} -std=gnu11)
