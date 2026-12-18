@@ -14,8 +14,8 @@
          struct {
 -            u16 material_index;      /* 0x08 */
 -            u16 unk0A;               /* 0x0A */
-+            u16 material_index;
 +            u16 unk0A;
++            u16 material_index;
          } as_pair;
          u32 as_word;                 /* 0x08 */
      } material;                      /* 0x08 */

@@ -165,8 +165,8 @@ static void test_hob(void) {
     }
     f1 = fg->face_offset;
     check(f1 != NULL && f1->flags == 4 && f1->stuffed_data == ((8u << 24) | (3u << 18) | 5u), "hob_face1_header");
-    check(f1 != NULL && f1->material.as_word == 0x00010000 && f1->material.as_pair.material_index == 0 &&
-              f1->material.as_pair.unk0A == 1,
+    check(f1 != NULL && f1->material.as_word == 0x00010000 && f1->material.as_pair.material_index == 1 &&
+              f1->material.as_pair.unk0A == 0,
           "hob_face1_material");
     p = (u8 *)f1;
     check(p != NULL && ((u16 *)(p + 12))[1] == 1 && ((u16 *)(p + 12))[2] == 2, "hob_face1_indices");

@@ -160,7 +160,20 @@ static void health_indicator_writes_the_hud_colours(void) {
     check(hud.playerHealthPercentage == 1.0f && hud.damageFlashTimer == 0.0f, "health indicator state in the hud");
 }
 
+u32 rs64t_radar_centre_st_word(void);
+
+static void radar_map_st_pairs_read_as_words(void) {
+    check(rs64t_radar_centre_st_word() == ((0x1020u << 16) | 0x1000u), "radar map s/t pair is one word, s high");
+}
+
+static void hud_render_payload_is_the_camera_pointer_list(void) {
+    check(offsetof(struct PauseRenderCtx, meshList) == 3 * sizeof(void *), "hud payload: mesh list is the fourth pointer");
+    check(offsetof(struct PauseRenderCtx, overlayList) == 4 * sizeof(void *), "hud payload: overlay list is the fifth pointer");
+}
+
 int main(void) {
+    hud_render_payload_is_the_camera_pointer_list();
+    radar_map_st_pairs_read_as_words();
     pause_lights_read_as_scene_lights();
     radar_marker_reads_dat_words();
     radar_marker_links_its_named_item();

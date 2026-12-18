@@ -163,12 +163,12 @@ static void triangle_st_scaled(void) {
     d->texture[0] = 0;
     d->texture_scale_s = 0x8000;
     d->texture_scale_t = 0x8000;
-    corner(-1, 1, 0, 0, 0, 255, 255, 255, 255);
-    corner(1, 1, 0, 128, 0, 255, 255, 255, 255);
-    corner(1, -1, 0, 128, 128, 255, 255, 255, 255);
-    corner(-1, 1, 0, 0, 0, 255, 255, 255, 255);
-    corner(1, -1, 0, 128, 128, 255, 255, 255, 255);
-    corner(-1, -1, 0, 0, 128, 255, 255, 255, 255);
+    corner(-1, -1, 0, 0, 0, 255, 255, 255, 255);
+    corner(1, -1, 0, 128, 0, 255, 255, 255, 255);
+    corner(1, 1, 0, 128, 128, 255, 255, 255, 255);
+    corner(-1, -1, 0, 0, 0, 255, 255, 255, 255);
+    corner(1, 1, 0, 128, 128, 255, 255, 255, 255);
+    corner(-1, 1, 0, 0, 128, 255, 255, 255, 255);
     render();
     check(near_rgb(pixel(16, 16), 255, 255, 255, 0), "triangle_st_scaled: top-left texel white");
     check(near_rgb(pixel(48, 16), 0, 0, 0, 0), "triangle_st_scaled: raw s times scale over 32 gives texels");
@@ -215,6 +215,24 @@ static void depth_test(void) {
     clip_quad(0.5f, 255, 0, 0);
     render();
     check(near_rgb(pixel(32, 32), 0, 255, 0, 0), "depth_test: farther quad drawn second loses");
+}
+
+static void clip_y_grows_down(void) {
+    Gfx cc = gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE);
+
+    begin();
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, cc);
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 0, 0, 255, 255);
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, cc);
+    corner(-1, 0, 0, 0, 0, 255, 0, 0, 255);
+    corner(1, 0, 0, 0, 0, 255, 0, 0, 255);
+    corner(1, 1, 0, 0, 0, 255, 0, 0, 255);
+    corner(-1, 0, 0, 0, 0, 255, 0, 0, 255);
+    corner(1, 1, 0, 0, 0, 255, 0, 0, 255);
+    corner(-1, 1, 0, 0, 0, 255, 0, 0, 255);
+    render();
+    check(near_rgb(pixel(32, 48), 255, 0, 0, 0), "clip_y_grows_down: positive clip y is the lower half");
+    check(near_rgb(pixel(32, 16), 0, 0, 255, 0), "clip_y_grows_down: the upper half is untouched");
 }
 
 static void framebuffer_stays_opaque(void) {
@@ -283,6 +301,7 @@ int main(void) {
     prim_combine();
     alpha_blend();
     depth_test();
+    clip_y_grows_down();
     framebuffer_stays_opaque();
     unknown_combine_falls_back();
     fog_by_shade_alpha();

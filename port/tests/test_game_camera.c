@@ -130,6 +130,83 @@ static void terrain_view_distance_sets_the_far_plane(void) {
     check(cam.centerX == 160 && cam.centerY == 120, "centre left alone");
 }
 
+void *rs64t_terrain_cell(int i);
+
+static struct hmp_tile terrainTiles[1];
+static u16 terrainIndices[64];
+static struct GridNode terrainNodes[64];
+static struct CameraObject terrainCamera;
+static void *terrainNearList;
+
+static void terrain_setup(void) {
+    int i;
+
+    __builtin_memset(&terrainCamera, 0, sizeof(terrainCamera));
+    for (i = 0; i < 3; i++) {
+        terrainCamera.mtx.m[i][i] = 1.0f;
+    }
+    terrainCamera.mtx.m[3][0] = 8.0f;
+    terrainCamera.mtx.m[3][1] = -2.0f;
+    terrainCamera.mtx.m[3][2] = 2.0f;
+    gSceneViewSlots[0].camera = &terrainCamera;
+    terrainTiles[0].min_height = -128;
+    terrainTiles[0].max_height = 127;
+    gLevelTerrain.tiles = terrainTiles;
+    gLevelTerrain.tile_indices = terrainIndices;
+    gLevelTerrain.width = 8;
+    gLevelTerrain.height = 8;
+    gLevelTerrain.heightScale = 16.0f;
+    gTerrainGridNodePool = terrainNodes;
+    gMaxVisibleTerrainCells = 64;
+    gTerrainViewDistanceScale = 1.0f;
+    gTerrainViewDistance = 6.0f;
+    gTerrainNearListDistSq = 0.0f;
+    gCurrentLevel = 0;
+}
+
+static int is_terrain_face(void *p) {
+    int i;
+    for (i = 0; i < 64; i++) {
+        if (p == &((struct GridMesh *)rs64t_terrain_cell(i))->face) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void terrain_far_list_starts_at_the_farthest_face(void) {
+    Vec3f origin;
+    s32 head;
+
+    terrain_setup();
+    head = buildVisibleTerrainGridAroundCamera(origin, (s32)(uintptr_t)&terrainNearList, 60.0f);
+    check(head != 0 && is_terrain_face((void *)(uintptr_t)(u32)head), "terrain far list is a cell's face");
+}
+
+static void terrain_draw_links_the_far_list_by_name(void) {
+    struct SceneViewCamera cam;
+    static struct TerrainRenderNode node;
+    struct TerrainRenderNode *head = NULL;
+    struct TerrainRenderArg arg;
+    struct NpcContext *ctx[2];
+
+    terrain_setup();
+    __builtin_memset(&cam, 0, sizeof(cam));
+    __builtin_memset(&node, 0, sizeof(node));
+    cam.fov = 60.0f;
+    cam.farPlane = 20.0f;
+    node.meshFlags = 0x12345678;
+    node.childNpc = 0xFFFF;
+    ctx[0] = NULL;
+    ctx[1] = (struct NpcContext *)&node;
+    arg.camera = (u8 *)&cam;
+    arg.sceneListHead = &head;
+    terrainRenderNpcHandler((struct NpcContext *)ctx, 4, &arg);
+    check(head == &node, "terrain node linked into the scene");
+    check(is_terrain_face(node.faceList), "terrain far face list stored in faceList");
+    check(node.meshFlags == 0x12345678, "terrain far list leaves the mesh flags alone");
+}
+
 int main(void) {
     sky_reads_the_camera_by_name();
     cutscene_view_is_a_scene_camera();
@@ -140,6 +217,8 @@ int main(void) {
     named_child_node_is_found_in_the_object_table();
     env_map_model_is_a_mesh_by_name();
     terrain_view_distance_sets_the_far_plane();
+    terrain_far_list_starts_at_the_farthest_face();
+    terrain_draw_links_the_far_list_by_name();
     if (failures != 0) {
         return 1;
     }

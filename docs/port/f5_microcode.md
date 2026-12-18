@@ -56,6 +56,10 @@ first in the high half: scale x, scale y, scale z, 0, then translate x, translat
 quarter pixels (`width * 4 / 2`, `centerX * 4`); z is `0x1FF` for both. Built in `setupCameraMatrices`. This replaces
 F3D's `G_MOVEMEM` with a pointer.
 
+The y scale is not negated as in F3D: clip y grows down the screen. The game's own CPU projection of the same camera
+(`addSkyHorizonScreenRects`, `y = centre + half_height * clip_y`) does the same, and with the F3D sign every mission
+frame showed the terrain above the camera.
+
 ## 0x04: vertices
 
 `w0` bits 15-10 are the vertex count (at most 32), bits 9-0 the byte length rounded up to 16, minus 1. `w1` is the
@@ -69,6 +73,11 @@ Built by `closeFaceVtxLoad` and `flushOrientedFaceVerts`.
 `w0` is `0xBF000000` or `0xB4000004`, with bit 1 set when the face is textured. `w1` holds four vertex references,
 each a slot number times 5: bits 23-16 the first vertex, 15-8 the second, 7-0 the third, 31-24 the fourth (for 0xBF
 it repeats the first). The quad is drawn as triangles 1-2-3 and 1-3-4.
+
+Culling: with `G_CULL_BACK` (0x2000) set, a triangle whose clip-space (x, y, w) determinant is positive is dropped.
+`G_CULL_FRONT` (0x1000) does not cull. The game sets it from mesh flag 0x200000 (`appendRdpStateDl`) on the sky
+(`0x3D0008`), the radar and the save-slot logos, and those draw on the N64: the sky with 0x3000, the radar and the
+sky's horizon bands with 0x1000 alone. What the bit does instead is not known.
 
 Inline slot 1: `w0` holds four colour offsets into the 0x02 block, in the same positions as the vertex references
 (bits 23-16 for the first vertex, 31-24 for the fourth). A flat face gives all four the same offset. `w1` is unused.
@@ -153,8 +162,10 @@ What the renderer draws (the format above is read from the encoder; the drawing 
   scale of `heightScale / 16` (`terrainRenderNpcHandler`), which together give the `heightScale` units the collision
   code uses (`terrain_sampling.c`).
 - Its texture coordinate is (i, j) times the step, in texels; its colour is colour (`gx >> sh`, `gz >> sh`).
-- Each quad (A = (i, j), B = (i + 1, j), C = (i + 1, j + 1), D = (i, j + 1)) is drawn as A-C-B, then A-D-C, quads row
-  by row. The diagonal A-C is the one `sampleTerrainHeightAtWorldXz` splits on.
+- Each quad (A = (i, j), B = (i + 1, j), C = (i + 1, j + 1), D = (i, j + 1)) is drawn as A-B-C, then A-C-D, quads row
+  by row. The diagonal A-C is the one `sampleTerrainHeightAtWorldXz` splits on. The world is y down (a craft above
+  the ground has a smaller y than the terrain under it), so from above this order is the front side and survives the
+  terrain list's `G_CULL_BACK`; A-C-B hid almost every tile.
 - An edge coarser than the interior takes its in-between heights on the straight line between the edge's own
   vertices, so it meets its neighbour without cracks.
 - A vertex that the next coarser level drops moves toward the height that level would give it (the middle of its

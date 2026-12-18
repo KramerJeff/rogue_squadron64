@@ -217,9 +217,9 @@ static void f5_texrect_from_vertex(Rs64GfxFrame *f) {
     check(near(x1 - x0, 512) && near(y1 - y0, 256), "sprite: width and height as given");
     v = &f->vertices[d->first_vertex];
     check(v->r == 0xFF && v->g == 0x80 && v->b == 0x40 && v->a == 0xFF, "sprite: colour from the command");
-    v = corner(f, d, 100 - 256, 50 + 128);
+    v = corner(f, d, 100 - 256, 50 - 128);
     check(v != NULL && near(v->s, 0) && near(v->t, 0), "sprite: top-left is texel 0");
-    v = corner(f, d, 100 + 256, 50 - 128);
+    v = corner(f, d, 100 + 256, 50 + 128);
     check(v != NULL && near(v->s, 32) && near(v->t, 16), "sprite: bottom-right is the texture size");
 }
 

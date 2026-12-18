@@ -373,12 +373,17 @@ static void back_faces_are_culled(Rs64GfxFrame *f) {
     }
 }
 
-static void front_faces_are_culled(Rs64GfxFrame *f) {
-    cull_list(f, G_CULL_FRONT);
-    check(f->vertex_count == 3, "cull front: only the counter-clockwise triangle is drawn");
+static void front_bit_leaves_back_culling_alone(Rs64GfxFrame *f) {
+    cull_list(f, G_CULL_BOTH);
+    check(f->vertex_count == 3, "cull both bits: only the clockwise triangle is drawn");
     if (f->vertex_count == 3) {
-        check(near(f->vertices[1].x, 100) && near(f->vertices[2].y, 100), "cull front: the drawn one is 0-1-2");
+        check(near(f->vertices[1].y, 100) && near(f->vertices[2].x, 100), "cull both bits: the drawn one is 0-2-1");
     }
+}
+
+static void front_bit_alone_culls_nothing(Rs64GfxFrame *f) {
+    cull_list(f, G_CULL_FRONT);
+    check(f->vertex_count == 6, "cull front bit alone: both triangles are drawn");
 }
 
 static void no_cull_draws_both(Rs64GfxFrame *f) {
@@ -536,13 +541,13 @@ static void trigen_full_detail_draws_every_quad(Rs64GfxFrame *f) {
     o = f->vertices;
     check(f->draws[f->draw_count - 1].st_in_texels == 1, "trigen full: texture coordinates are texels");
     check(is_grid_vertex(&o[0], 0, 0, 3 + 16 * height_at(0), 0, 0, 0), "trigen full: first corner");
-    check(is_grid_vertex(&o[1], 1, 1, 3 + 16 * height_at(6), 7.75f, 7.75f, 6), "trigen full: diagonal corner");
-    check(is_grid_vertex(&o[2], 1, 0, 3 + 16 * height_at(1), 7.75f, 0, 1), "trigen full: third corner");
+    check(is_grid_vertex(&o[1], 1, 0, 3 + 16 * height_at(1), 7.75f, 0, 1), "trigen full: second corner along x");
+    check(is_grid_vertex(&o[2], 1, 1, 3 + 16 * height_at(6), 7.75f, 7.75f, 6), "trigen full: diagonal corner");
     check(is_grid_vertex(&o[3], 0, 0, 3 + 16 * height_at(0), 0, 0, 0), "trigen full: second triangle first corner");
-    check(is_grid_vertex(&o[4], 0, 1, 3 + 16 * height_at(5), 0, 7.75f, 5), "trigen full: second triangle second corner");
-    check(is_grid_vertex(&o[5], 1, 1, 3 + 16 * height_at(6), 7.75f, 7.75f, 6), "trigen full: second triangle third corner");
+    check(is_grid_vertex(&o[4], 1, 1, 3 + 16 * height_at(6), 7.75f, 7.75f, 6), "trigen full: second triangle second corner");
+    check(is_grid_vertex(&o[5], 0, 1, 3 + 16 * height_at(5), 0, 7.75f, 5), "trigen full: second triangle third corner");
     check(is_grid_vertex(&o[6], 1, 0, 3 + 16 * height_at(1), 7.75f, 0, 1), "trigen full: next quad along x");
-    check(is_grid_vertex(&o[95], 4, 4, 3 + 16 * height_at(24), 31, 31, 24), "trigen full: last corner");
+    check(is_grid_vertex(&o[95], 3, 4, 3 + 16 * height_at(23), 23.25f, 31, 23), "trigen full: last corner");
 }
 
 static void trigen_coarsest_draws_one_quad(Rs64GfxFrame *f) {
@@ -558,9 +563,9 @@ static void trigen_coarsest_draws_one_quad(Rs64GfxFrame *f) {
     }
     o = f->vertices;
     check(is_grid_vertex(&o[0], 0, 0, 3 + 16 * height_at(0), 0, 0, 0), "trigen coarse: first corner");
-    check(is_grid_vertex(&o[1], 4, 4, 3 + 16 * height_at(24), 31, 31, 24), "trigen coarse: far corner");
-    check(is_grid_vertex(&o[2], 4, 0, 3 + 16 * height_at(4), 31, 0, 4), "trigen coarse: x corner");
-    check(is_grid_vertex(&o[4], 0, 4, 3 + 16 * height_at(20), 0, 31, 20), "trigen coarse: z corner");
+    check(is_grid_vertex(&o[1], 4, 0, 3 + 16 * height_at(4), 31, 0, 4), "trigen coarse: x corner");
+    check(is_grid_vertex(&o[2], 4, 4, 3 + 16 * height_at(24), 31, 31, 24), "trigen coarse: far corner");
+    check(is_grid_vertex(&o[5], 0, 4, 3 + 16 * height_at(20), 0, 31, 20), "trigen coarse: z corner");
 }
 
 static void trigen_flat_form_matches_coarsest(Rs64GfxFrame *f) {
@@ -576,9 +581,9 @@ static void trigen_flat_form_matches_coarsest(Rs64GfxFrame *f) {
     }
     o = f->vertices;
     check(is_grid_vertex(&o[0], 0, 0, 3 + 16 * height_at(0), 0, 0, 0), "trigen flat: first corner");
-    check(is_grid_vertex(&o[1], 4, 4, 3 + 16 * height_at(24), 31, 31, 24), "trigen flat: far corner");
-    check(is_grid_vertex(&o[2], 4, 0, 3 + 16 * height_at(4), 31, 0, 4), "trigen flat: x corner");
-    check(is_grid_vertex(&o[4], 0, 4, 3 + 16 * height_at(20), 0, 31, 20), "trigen flat: z corner");
+    check(is_grid_vertex(&o[1], 4, 0, 3 + 16 * height_at(4), 31, 0, 4), "trigen flat: x corner");
+    check(is_grid_vertex(&o[2], 4, 4, 3 + 16 * height_at(24), 31, 31, 24), "trigen flat: far corner");
+    check(is_grid_vertex(&o[5], 0, 4, 3 + 16 * height_at(20), 0, 31, 20), "trigen flat: z corner");
 }
 
 static void trigen_coarse_edge_follows_its_neighbour(Rs64GfxFrame *f) {
@@ -620,6 +625,25 @@ static void trigen_blend_morphs_toward_the_coarser_level(Rs64GfxFrame *f) {
     check(v != NULL && near(v->y, 3 + 16 * height_at(10)), "trigen blend: an edge with no blend keeps its height");
     v = vertex_at(f, 1512, 2512);
     check(v != NULL && near(v->y, 3 + 16 * height_at(24)), "trigen blend: corners never move");
+}
+
+static void trigen_faces_up_in_a_y_down_world(Rs64GfxFrame *f) {
+    float down[4][4] = {{1, 0, 0, 0}, {0, 0, 1, 1}, {0, -1, 0, 0}, {0, 0, 0, 1000}};
+    TestCell m = cell(grid_heights(73), grid_colours(74), 0);
+    u32 *view = (u32 *)arena(75);
+    Gfx *list, *p;
+
+    memset(m.heights, 0, 25);
+    encode_mtx(view, down);
+    begin(&p, 76, &list);
+    gSPClearGeometryMode(p++, 0xFFFFFFFF);
+    gSPSetGeometryMode(p++, G_CULL_BACK);
+    matrix(&p, identity(77), G_MTX_PROJECTION | G_MTX_LOAD);
+    matrix(&p, view, G_MTX_LOAD);
+    trigen(&p, &m, 32);
+    gSPEndDisplayList(p++);
+    run(list, f);
+    check(f->errors == 0 && f->vertex_count == 96, "trigen cull: a tile seen from above, y down, keeps every triangle");
 }
 
 static void trigen_empty_grid_draws_nothing(Rs64GfxFrame *f) {
@@ -782,7 +806,8 @@ int main(void) {
     blocks_past_memory_end_are_rejected(&frame);
     sprite_inline_data_is_skipped(&frame);
     back_faces_are_culled(&frame);
-    front_faces_are_culled(&frame);
+    front_bit_leaves_back_culling_alone(&frame);
+    front_bit_alone_culls_nothing(&frame);
     no_cull_draws_both(&frame);
     quads_cull_each_half(&frame);
     trigen_full_detail_draws_every_quad(&frame);
@@ -790,6 +815,7 @@ int main(void) {
     trigen_flat_form_matches_coarsest(&frame);
     trigen_coarse_edge_follows_its_neighbour(&frame);
     trigen_blend_morphs_toward_the_coarser_level(&frame);
+    trigen_faces_up_in_a_y_down_world(&frame);
     trigen_empty_grid_draws_nothing(&frame);
     trigen_reads_no_further_than_its_blocks(&frame);
     trigen_colour_shift_samples_every_other_vertex(&frame);

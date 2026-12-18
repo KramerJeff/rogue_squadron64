@@ -246,17 +246,12 @@ static void emit(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 o
 }
 
 static int culled_clip(const Rs64GfxState *s, const float *p, const float *q, const float *r) {
-    u32 mode = s->draw.geometry_mode & G_CULL_BOTH;
     float det;
-
-    if (mode == 0) {
+    if (!(s->draw.geometry_mode & G_CULL_BACK)) {
         return 0;
     }
-    if (mode == G_CULL_BOTH) {
-        return 1;
-    }
     det = p[0] * (q[1] * r[3] - r[1] * q[3]) - p[1] * (q[0] * r[3] - r[0] * q[3]) + p[3] * (q[0] * r[1] - r[0] * q[1]);
-    return mode == G_CULL_BACK ? det > 0.0f : det < 0.0f;
+    return det > 0.0f;
 }
 
 static int culled(const Rs64GfxState *s, int a, int b, int c) {
@@ -447,8 +442,8 @@ static void grid_draw(Rs64GfxFrame *f, Rs64GfxState *s, u32 count) {
             const GridVertex *b = &grid_vertices[j * count + i + 1];
             const GridVertex *c = &grid_vertices[(j + 1) * count + i + 1];
             const GridVertex *e = &grid_vertices[(j + 1) * count + i];
-            grid_triangle(f, s, a, c, b);
-            grid_triangle(f, s, a, e, c);
+            grid_triangle(f, s, a, b, c);
+            grid_triangle(f, s, a, c, e);
         }
     }
 }

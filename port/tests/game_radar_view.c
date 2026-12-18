@@ -23,3 +23,11 @@ void *rs64t_radar_register(u32 *item) {
     registerRadarObjectiveMarker((struct UnkRegisteredObject *)item);
     return radarTarget;
 }
+
+u32 rs64t_radar_centre_st_word(void) {
+    static struct Radar radar;
+    f32 craft[3] = {0.5f, 0.0f, 0.0f};
+
+    updateRadarMapTexCoords(&radar, craft, 1.0f, 0.0f, 1.0f);
+    return *(u32 *)((u8 *)&((struct RadarFaceView *)radar.faces)[8] + offsetof(struct RadarFaceView, tc));
+}

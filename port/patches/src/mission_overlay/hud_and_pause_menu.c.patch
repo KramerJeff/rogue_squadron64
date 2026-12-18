@@ -163,6 +163,15 @@
  }
  
  
+@@ -420,7 +318,7 @@
+ 
+ struct PauseRenderCtx {
+     /* 0x00 */ struct PauseRenderTarget *ui;
+-    /* 0x04 */ u8 pad04[8];
++    void *pad04[2];
+     /* 0x0C */ struct meshdef0_inner **meshList;
+     /* 0x10 */ struct meshdef0_inner **overlayList;
+ };
 @@ -439,29 +337,108 @@
   * The HUD object (hud.h's struct HudContext, 0xF80 bytes), as handleHUD uses it. Several hud.h fields have
   * the wrong type or are buried in rest01/rest02, so this is a local view with hud.h's names where they agree.

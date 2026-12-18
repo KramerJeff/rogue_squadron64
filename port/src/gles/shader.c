@@ -46,7 +46,7 @@ static const char vertex_source[] =
     "        gl_Position = vec4(a_pos.x / u_fb.x * 2.0 - 1.0, 1.0 - a_pos.y / u_fb.y * 2.0, 0.0, 1.0);\n"
     "    } else {\n"
     "        float w = a_pos.w;\n"
-    "        vec2 sw = vec2(a_pos.x * u_vp_scale.x + u_vp_trans.x * w, -a_pos.y * u_vp_scale.y + u_vp_trans.y * w);\n"
+    "        vec2 sw = vec2(a_pos.x * u_vp_scale.x + u_vp_trans.x * w, a_pos.y * u_vp_scale.y + u_vp_trans.y * w);\n"
     "        gl_Position = vec4(sw.x / u_fb.x * 2.0 - w, w - sw.y / u_fb.y * 2.0, a_pos.z, w);\n"
     "    }\n"
     "}\n";

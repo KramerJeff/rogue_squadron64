@@ -179,10 +179,10 @@ static void sprite(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
     proto.st_in_texels = 1;
     {
         Corner q[4] = {
-            {c[0] - hw, c[1] + hh, c[2], c[3], 0, 0},
-            {c[0] + hw, c[1] + hh, c[2], c[3], smax, 0},
-            {c[0] + hw, c[1] - hh, c[2], c[3], smax, tmax},
-            {c[0] - hw, c[1] - hh, c[2], c[3], 0, tmax},
+            {c[0] - hw, c[1] - hh, c[2], c[3], 0, 0},
+            {c[0] + hw, c[1] - hh, c[2], c[3], smax, 0},
+            {c[0] + hw, c[1] + hh, c[2], c[3], smax, tmax},
+            {c[0] - hw, c[1] + hh, c[2], c[3], 0, tmax},
         };
         quad(f, &proto, q, rgba);
     }

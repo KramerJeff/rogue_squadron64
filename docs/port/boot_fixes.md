@@ -471,3 +471,19 @@ failed; a dump of one frame's draws showed two game views at fault:
 | `src/main/effect_objects.c` | `registerSceneNodeInline` and `setViewCameraAndInvertRotation` write the view matrix into `SceneViewCamera.mtx` by name | `camBlock + 0x2C` is the matrix only with 4-byte pointers; natively it is `centerY`, so each frame the inverse camera rotation overwrote `centerY`, `fov`, `nearPlane` and `farPlane`, the viewport centre went to y 2825 and the world was drawn below the screen | `test_game_camera_los` |
 | `src/main/display_list_builder.c` | `gDPSetDepthImage` takes `gDepthBuffer` itself | the game turns its KSEG0 address into a physical one by taking 0x80000000 off; natively the buffer's address has no such offset, so the depth image never matched the colour image of the depth clears, and the renderer drew the full-screen depth clear before the HUD (fill `0xFFFCFFFC`) as a near-white rectangle over the world | `test_game_grid` |
 | `src/mission_overlay/mission_flow.c` | `PrimaryViewSetupView` lines up with `SceneViewCamera` (four pointers first) | `pad0[0x14]` put the cutscene bars' `height` in the late list pointer and `fov` in `width` | `test_game_camera` |
+
+### Terrain, sky and radar (Task 6d)
+
+Demo 0's frame 300 showed the HUD, a few terrain tiles, the clear colour where the ground and sky should be, a black
+rectangle at the top right and an empty radar ring (open guesses 71-73). A dump of the frame's draws found these
+causes:
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/terrain_grid_raster.c` | `buildVisibleTerrainGridAroundCamera` returns the farthest cell's `&mesh->face`, and `terrainRenderNpcHandler` stores it in `faceList` by name | `farthest + 0x14` is the cell's mesh pointer only with 4-byte pointers; natively it is `col`, so the far face list started at garbage and most visible tiles never drew | `test_game_camera` (2 failures before) |
+| `port/src/gfx/geometry.c` | 0x05 quads are drawn A-B-C, A-C-D | the world is y down; A-C-B tiles faced down and `G_CULL_BACK` hid 411 of 428 | `test_gfx_geometry` (11 failures before) |
+| `port/src/gles/shader.c`, `port/src/gfx/rect.c` | clip y maps down the screen; the sprite's texel row 0 is at the smaller clip y | the Factor 5 viewport does not negate y, so every 3D frame was drawn upside down, the camera seemingly below the terrain | `test_gles_draw` (`clip_y_grows_down`), `test_gfx_rect` |
+| `port/src/gfx/geometry.c` | only `G_CULL_BACK` culls | the sky (0x3000) and radar (0x1000) were culled whole | `test_gfx_geometry` (2 failures before) |
+| `include/hob.h` | the face material pair is `unk0A`, `material_index` natively | `meshdef1_offset_convert` read the word's low half, always 0, so every HOB face took its file's first material: the sky drew a 2x2 texture and the X-wing lost its markings | `test_asset_hob` |
+| `src/mission_overlay/hud_and_pause_menu.c` | `PauseRenderCtx` pads with two pointers | its `u8 pad04[8]` put the radar in the world list (third camera list) instead of the overlay list (fourth), so it was drawn in world space behind the camera | `test_game_hud` (2 failures before) |
+| `src/mission_overlay/radar_display.c` | `RadarFaceView` keeps each s/t pair t first | the renderer reads a pair as one word with s high, as `LetterWheelFace` does | `test_game_hud` |
