@@ -28,3 +28,16 @@
          waitForPrevFrameDone();
          frameStartReset();
          clearSceneViewLists();
+@@ -594,9 +601,10 @@
+     f32 v[3];
+ };
+ struct PrimaryViewSetupView {
+-    u8 pad0[0x14];
++    void *pad0[4];
++    s32 width;
+     s32 height; /* SceneViewCamera.height */
+-    u8 pad18[0x8];
++    s32 pad18[2];
+     f32 fov;    /* SceneViewCamera.fov */
+ };
+ 

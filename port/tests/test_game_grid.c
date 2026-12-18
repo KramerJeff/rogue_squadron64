@@ -17,6 +17,7 @@ void rs64t_grid_layer_view(size_t *o);
 void rs64t_grid_raster_view(size_t *o);
 void rs64t_grid_dl_view(size_t *o);
 u32 rs64t_unlit_first_word(const u8 *lods);
+u32 rs64t_frame_clear_depth_image(u32 depth);
 void rs64t_point_light_colour(u32 word, f32 *out);
 
 #define CELL(f) offsetof(struct GridCellNode, f)
@@ -67,10 +68,16 @@ static void point_light_colour_is_the_word_s_top_three_bytes(void) {
     check(c[0] == 0x11 && c[1] == 0x22 && c[2] == 0x33, "point light colour from the word's first three bytes");
 }
 
+static void depth_image_is_the_depth_buffer_s_own_address(void) {
+    check(rs64t_frame_clear_depth_image(0x11F90000u) == 0x11F90000u,
+          "the depth image is the native depth buffer address, with no KSEG0 offset taken off");
+}
+
 int main(void) {
     grid_cell_views_line_up();
     flat_form_needs_the_four_corner_levels();
     point_light_colour_is_the_word_s_top_three_bytes();
+    depth_image_is_the_depth_buffer_s_own_address();
     if (failures != 0) {
         return 1;
     }

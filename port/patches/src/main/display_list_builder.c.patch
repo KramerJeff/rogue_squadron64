@@ -77,6 +77,15 @@
          switch (w >> 24) {
              case 0:
                  p->words.w1 = (u32)dlA->displayList;
+@@ -702,7 +713,7 @@
+     gDPSetRenderMode(gDisplayListHead++, G_RM_OPA_SURF, G_RM_OPA_SURF2);
+     gDPSetCycleType(gDisplayListHead++, G_CYC_FILL);
+     if (frameStateS32(&gDepthBuffer) != 0) {
+-        gDPSetDepthImage(gDisplayListHead++, frameStateS32(&gDepthBuffer) - 0x80000000);
++        gDPSetDepthImage(gDisplayListHead++, frameStateS32(&gDepthBuffer));
+     }
+     if (gClearRectList != NULL) {
+         list = gClearRectList;
 @@ -884,10 +895,17 @@
  }
  
@@ -565,6 +574,15 @@
      gNearPlane = cam->nearPlane;
      gFarPlane = cam->farPlane;
      gViewportX0 = cam->centerX - cam->width / 2;
+@@ -3794,7 +3832,7 @@
+     if (frameStateU8(&gFrameRenderState.clearEnabled) && (frameStateU32((u32 *)&gFrameRenderState) & 0xFFFF00)) {
+         emitFrameClearDl(gFrameRenderState.clearColorEnabled, gFrameRenderState.clearDepth);
+     } else {
+-        gDPSetDepthImage(gDisplayListHead++, frameStateS32(&gDepthBuffer) - 0x80000000);
++        gDPSetDepthImage(gDisplayListHead++, frameStateS32(&gDepthBuffer));
+         gColorImageCmds[gColorImageCmdCount++] = gDisplayListHead;
+         if (frameStateS16(&gFramebufferBpp) >= 0x18) {
+             gDPSetColorImage(gDisplayListHead++, G_IM_FMT_RGBA, G_IM_SIZ_32b, frameStateU32(&gScreenWidth), 0);
 @@ -3990,11 +4028,11 @@
      pc = &gFrameRenderState.bucketCount;
      *pc = (gFrameRenderState.nMats + 1) * 2;

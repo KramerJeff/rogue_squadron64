@@ -21,6 +21,7 @@ void rs64t_camera_sky_view(size_t *o);
 void rs64t_camera_cutscene_view(size_t *o);
 void rs64t_camera_subtitle_view(size_t *o);
 void rs64t_camera_mesh_view(size_t *o);
+void rs64t_camera_mission_view(size_t *o);
 int rs64t_sky_links_meshes(void);
 int rs64t_named_child_node(void);
 void rs64t_env_map_view(size_t *o);
@@ -70,6 +71,13 @@ static void subtitles_link_into_the_late_list(void) {
     check(o[0] == CAM(lateList), "subtitle owner list is the camera late list");
     check(o[1] == CAM(width), "subtitle owner width");
     check(o[2] == CAM(height), "subtitle owner height");
+}
+
+static void cutscene_bars_set_the_camera_by_name(void) {
+    size_t o[2];
+    rs64t_camera_mission_view(o);
+    check(o[0] == CAM(height), "mission cutscene view height");
+    check(o[1] == CAM(fov), "mission cutscene view fov");
 }
 
 static void mesh_lod_reads_the_far_plane(void) {
@@ -127,6 +135,7 @@ int main(void) {
     cutscene_view_is_a_scene_camera();
     subtitles_link_into_the_late_list();
     mesh_lod_reads_the_far_plane();
+    cutscene_bars_set_the_camera_by_name();
     sky_links_its_meshes_by_their_scene_nodes();
     named_child_node_is_found_in_the_object_table();
     env_map_model_is_a_mesh_by_name();

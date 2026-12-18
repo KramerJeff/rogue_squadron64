@@ -44,3 +44,30 @@ u32 rs64t_unlit_first_word(const u8 *lods) {
     renderUnlitMeshFaces(0, 0, &mesh);
     return cmd[0];
 }
+
+Gfx *gColorImageCmds[0x20];
+u16 gColorImageCmdCount;
+
+u32 rs64t_frame_clear_depth_image(u32 depth) {
+    static Gfx dl[64];
+    Gfx *g;
+
+    memset(dl, 0, sizeof(dl));
+    gDisplayListHead = dl;
+    gDLChunkEnd = &dl[63];
+    gClearRectList = NULL;
+    gColorImageCmdCount = 0;
+    gDepthBuffer = (s32)depth;
+    gScreenWidth = 320;
+    gViewportX0 = 0;
+    gViewportY0 = 0;
+    gViewportX1 = 319;
+    gViewportY1 = 239;
+    emitFrameClearDl(1, 1);
+    for (g = dl; g < gDisplayListHead; g++) {
+        if ((g->words.w0 >> 24) == (u8)G_SETZIMG) {
+            return g->words.w1;
+        }
+    }
+    return 0;
+}

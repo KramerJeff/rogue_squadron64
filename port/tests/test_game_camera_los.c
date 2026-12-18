@@ -19,6 +19,8 @@ u16 gNpcCategoryHeads[0x20];
 struct player_struct gPlayers[1];
 struct CameraObject gPlayerViewCameras[1][6];
 struct SceneViewSlot gSceneViewSlots[1];
+s32 gUseActiveViewSlot;
+struct SceneViewSlot *gActiveViewSlot;
 
 void transformVec3ByMat34(Mat4x3 m, Vec3f in, Vec3f out) {
     out[0] = in[0];
@@ -86,7 +88,40 @@ static void view_cameras_follow_the_craft_matrix(void) {
     check(anchored > 0, "some view camera follows the craft");
 }
 
+static void view_matrix_lands_in_the_camera_matrix(void) {
+    static struct CameraObject cam;
+    struct SceneViewSlot *slot = &gSceneViewSlots[0];
+    s32 i;
+
+    __builtin_memset(slot, 0, sizeof(*slot));
+    slot->cam.width = 512;
+    slot->cam.height = 448;
+    slot->cam.centerX = 256;
+    slot->cam.centerY = 224;
+    slot->cam.fov = 65.0f;
+    slot->cam.nearPlane = 0.1171875f;
+    slot->cam.farPlane = 93.75f;
+    slot->active = 1;
+    slot->camera = &cam;
+    cam.playerIndex = 0;
+    cam.mtx.m[0][1] = 1.0f;
+    cam.mtx.m[1][0] = -1.0f;
+    cam.mtx.m[2][2] = 1.0f;
+    for (i = 0; i < 2; i++) {
+        gUseActiveViewSlot = i;
+        gActiveViewSlot = slot;
+        slot->cam.mtx.m[0][1] = 0.0f;
+        setViewCameraAndInvertRotation((u8 *)&slot->cam.scene, (struct UnkSceneRegistrant *)&cam);
+        check(slot->cam.centerX == 256 && slot->cam.centerY == 224, "view matrix leaves the viewport centre alone");
+        check(slot->cam.fov == 65.0f && slot->cam.nearPlane == 0.1171875f && slot->cam.farPlane == 93.75f,
+              "view matrix leaves the field of view and clip planes alone");
+        check(slot->cam.mtx.m[0][1] == -1.0f && slot->cam.mtx.m[1][0] == 1.0f && slot->cam.mtx.m[2][2] == 1.0f,
+              "view matrix is the camera rotation's inverse");
+    }
+}
+
 int main(void) {
+    view_matrix_lands_in_the_camera_matrix();
     line_of_sight_takes_a_whole_segment_hit();
     view_cameras_follow_the_craft_matrix();
     if (failures != 0) {

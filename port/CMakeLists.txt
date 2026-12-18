@@ -233,6 +233,7 @@ if(NOT ANDROID)
     target_link_options(test_game_player_render PRIVATE -fsanitize=address)
     rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
         ${RS64_ROOT}/port/tests/game_camera_subtitle_view.c ${RS64_ROOT}/port/tests/game_camera_mesh_view.c
+        ${RS64_ROOT}/port/tests/game_camera_mission_view.c
         ${RS64_ROOT}/port/tests/game_env_map_view.c
         ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_PATCHED}/src/main/matrix_frame_math.c
         ${RS64_ROOT}/port/src/hand_asm.c)

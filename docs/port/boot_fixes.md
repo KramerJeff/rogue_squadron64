@@ -447,3 +447,14 @@ Found and not fixed (not reached by the six demos):
 - `npc_spawn_groups.c`: raw `s + 0x1C` views.
 - Harmless while the arena sits below 4 GB: `(s32)group` in `snd_file_parsing.c`, the Naboo starfighter's `s32` node
   slots (written and read only as `s32`), the hangar's `s32 modelInstance`.
+
+### The world draws in a mission frame (Task 6b)
+
+Mission frames showed only the HUD on a near-white field (open guess 69). Every opcode was handled and no command
+failed; a dump of one frame's draws showed two game views at fault:
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/effect_objects.c` | `registerSceneNodeInline` and `setViewCameraAndInvertRotation` write the view matrix into `SceneViewCamera.mtx` by name | `camBlock + 0x2C` is the matrix only with 4-byte pointers; natively it is `centerY`, so each frame the inverse camera rotation overwrote `centerY`, `fov`, `nearPlane` and `farPlane`, the viewport centre went to y 2825 and the world was drawn below the screen | `test_game_camera_los` |
+| `src/main/display_list_builder.c` | `gDPSetDepthImage` takes `gDepthBuffer` itself | the game turns its KSEG0 address into a physical one by taking 0x80000000 off; natively the buffer's address has no such offset, so the depth image never matched the colour image of the depth clears, and the renderer drew the full-screen depth clear before the HUD (fill `0xFFFCFFFC`) as a near-white rectangle over the world | `test_game_grid` |
+| `src/mission_overlay/mission_flow.c` | `PrimaryViewSetupView` lines up with `SceneViewCamera` (four pointers first) | `pad0[0x14]` put the cutscene bars' `height` in the late list pointer and `fov` in `width` | `test_game_camera` |

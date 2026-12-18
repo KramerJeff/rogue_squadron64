@@ -45,3 +45,21 @@
                  }
                  obj->anchorMtx = mtx;
                  obj->targetMtx = mtx;
+@@ -2538,7 +2538,7 @@
+     } else {
+         gSceneViewSlots[camera->playerIndex].camera = (struct CameraObject *)camera;
+     }
+-    mat3x3InverseInto((void *)(camBlock + 0x2C), (void *)camera->mtx);
++    mat3x3InverseInto((void *)&((struct SceneViewCamera *)camBlock)->mtx, (void *)camera->mtx);
+ }
+ 
+ void setViewCameraAndInvertRotation(u8 *camBlock, struct UnkSceneRegistrant *camera) {
+@@ -2547,7 +2547,7 @@
+     } else {
+         gSceneViewSlots[camera->playerIndex].camera = (struct CameraObject *)camera;
+     }
+-    mat3x3InverseInto((void *)(camBlock + 0x2C), (void *)camera->mtx);
++    mat3x3InverseInto((void *)&((struct SceneViewCamera *)camBlock)->mtx, (void *)camera->mtx);
+ }
+ 
+ void initTransformNodeFromVectors(struct UnkTransformNode *node, struct UnkSceneVec3Words *pos, struct UnkSceneVec3Words *angles) {
