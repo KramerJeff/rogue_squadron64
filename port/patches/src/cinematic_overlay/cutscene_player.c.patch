@@ -136,6 +136,15 @@
      for (i = 0; i < 4; i++) {
          gCutsceneRenderLists[i] = 0;
      }
+@@ -894,7 +921,7 @@
+ }
+ 
+ struct YwingMesh {
+-    u8 pad00[0xC];
++    u8 pad00[offsetof(struct MeshInstance, meshdef0)];
+     void *nodeNext; /* 0x0C */
+     void *nodePrev; /* 0x10 */
+ };
 @@ -1003,7 +1030,7 @@
      f32 ratio;
      struct cuts_file_tracks *file = (struct cuts_file_tracks *)cutscene;
@@ -353,6 +362,17 @@
  
  /* This inline keeps the two slot-chain results unmasked in a register (the masking is at each use), so its original
     saw them returning s32 rather than the u16 that npc_slots.h declares. */
+@@ -2560,8 +2579,8 @@
+ 
+ f32 sinf(f32);
+ 
+-#define MISSILE_HOB_NODE(s) ((struct CutsceneSceneNode *)((u8 *)(s)->missile + 0xC))
+-#define MISSILE_HOB_MTX(s) ((f32 (*)[3])((u8 *)(s)->missile + 0x28))
++#define MISSILE_HOB_NODE(s) ((struct CutsceneSceneNode *)&((struct MeshInstance *)(s)->missile)->meshdef0[0])
++#define MISSILE_HOB_MTX(s) (((struct MeshInstance *)(s)->missile)->meshdef0[0].mtx)
+ #define RAND_SPREAD() ((f32)(rand() & 0x7F) - 64.0f)
+ 
+ static inline void insertCutsceneSlotInline(struct CutsceneEffectSlot *slot) {
 @@ -2784,8 +2803,8 @@
      f32 unk58;  /* 0x58 */
      f32 unk5C;  /* 0x5C */
@@ -531,6 +551,33 @@
  }
  
  void applyInitialWingAngles(void);
+@@ -3600,7 +3621,7 @@
+ }
+ 
+ struct HmtNodeTransform {
+-    u8 pad00[0x4C];
++    u8 pad00[offsetof(struct meshdef0, flags)];
+     u32 flags;   /* 0x4C */
+     Vec3f pivot; /* 0x50 */
+     Vec3f scale; /* 0x5C */
+@@ -3617,7 +3638,7 @@
+         return;
+     }
+     for (i = 0; i < 2; i++) {
+-        mtx = (i == 0) ? (f32 (*)[3])(nodeA + 0x1C) : (f32 (*)[3])(nodeB + 0x1C);
++        mtx = (i == 0) ? ((struct meshdef0_inner *)nodeA)->mtx : ((struct meshdef0_inner *)nodeB)->mtx;
+         node = (i != 0) ? (struct HmtNodeTransform *)xformB : (struct HmtNodeTransform *)xformA;
+         setMat34Identity(mtx);
+         if (node->flags & 1) {
+@@ -3750,7 +3771,7 @@
+     f32 (*mtx)[3];
+ 
+     if (gCutsceneYwingCockpit != NULL) {
+-        mtx = (f32 (*)[3])(gCutsceneYwingCockpit + 0x28);
++        mtx = ((struct MeshInstance *)gCutsceneYwingCockpit)->meshdef0[0].mtx;
+         buildScaleMat34(mtx, 0.1f, 0.1f, 0.1f);
+         rotateMat34Z(mtx, sinf(gCutsceneTime * 1.2f) * 4.0f);
+         rotateMat34X(mtx, sinf(gCutsceneTime * 2.0f) * 1.5f);
 @@ -3775,7 +3796,7 @@
  }
  

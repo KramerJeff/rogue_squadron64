@@ -34,3 +34,30 @@ int rs64t_env_map_frees_rest_positions(void) {
     attachedMeshOverlayNpcHandler(&npc, 2, NULL);
     return freedCount == 2 && freed[0] == restA && freed[1] == restB;
 }
+
+#include <sys/mman.h>
+
+s32 rs_strcmp(char *a, char *b) {
+    while (*a != 0 && *a == *b) {
+        a++;
+        b++;
+    }
+    return (u8)*a - (u8)*b;
+}
+
+int rs64t_env_map_reads_a_high_model(void) {
+    static struct AnimTexState state;
+    u8 *page = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    struct MeshInstance *model = (struct MeshInstance *)page;
+    struct object_entry *entry = (struct object_entry *)(page + 256);
+
+    if (page == MAP_FAILED || (uintptr_t)page < 0x100000000ULL) {
+        return -1;
+    }
+    __builtin_memcpy(entry->object_name, "probe", 6);
+    model->object_entry = entry;
+    state.craftType = 0;
+    ((void (*)(void *, struct AnimTexState *, u16))setupCraftEnvMapAndEngineNodes)(model, &state, 0);
+    munmap(page, 4096);
+    return state.craftType == -1;
+}

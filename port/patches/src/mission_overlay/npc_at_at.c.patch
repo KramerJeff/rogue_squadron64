@@ -9,13 +9,42 @@
  #include "common.h"
  #include "levels.h"
  #include "main/npc_cues_emitters.h"
-@@ -267,7 +269,7 @@
+@@ -249,9 +251,9 @@
+ };
+ 
+ struct AtAtModelHdr {
+-    u8 pad00[0x34];
++    u8 pad00[offsetof(struct object_entry, afloat)];
+     f32 scale;                   /* 0x34: model scale */
+-    u8 pad38[0x44 - 0x38];
++    u8 pad38[offsetof(struct object_entry, afloat_list[2]) - offsetof(struct object_entry, afloat) - sizeof(f32)];
+     f32 radius;                   /* 0x44: radius */
+ };
+ 
+@@ -260,20 +262,20 @@
+     struct AtAtModelHdr *hdr;
+     f32 *lodDistances;                  /* 0x04: LOD distances */
+     u16 flags;                   /* 0x08: flags */
+-    u8 pad0A[0x18 - 0x0A];
+-    s32 animTree;                   /* 0x18: animation tree */
+-    u8 pad1C[0x28 - 0x1C];
++    u8 pad0A[offsetof(struct MeshInstance, meshdef0[0].firstChild) - offsetof(struct MeshInstance, flags) - sizeof(u16)];
++    void *animTree;                   /* 0x18: animation tree */
++    u8 pad1C[offsetof(struct MeshInstance, meshdef0[0].mtx) - offsetof(struct MeshInstance, meshdef0[0].firstChild) - sizeof(void *)];
+     Mat4x3 mtx;                /* 0x28: mesh matrix */
  };
  
  struct AtAtObject {
 -    u8 pad000[0x198];
 +    u8 pad000[offsetof(struct ActorObject, npcSlot)];
      u16 npcSlot;
+ };
+ 
+ /* What findMeshInstanceNodeByName returns (the joint_4 and head parts). */
+ struct AtAtHmtNode {
+-    u8 pad00[0x1C];
++    u8 pad00[offsetof(struct meshdef0_inner, mtx)];
+     Mat4x3 mtx;                  /* 0x1C */
  };
  
 @@ -613,7 +615,7 @@
@@ -59,6 +88,28 @@
  };
  
  /* Message 5 (hit). */
+@@ -954,8 +956,8 @@
+         self->mesh = (u32)ctx->mesh;
+         if (health > 0) {
+             ctx->slotCat14 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
+-            ctx->jointNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "joint_4", (s32 *)&ctx->jointPart);
+-            ctx->headNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "head", (s32 *)&ctx->headPart);
++            ctx->jointNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "joint_4", (ctx->jointPart = 0, (s32 *)&ctx->jointPart));
++            ctx->headNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "head", (ctx->headPart = 0, (s32 *)&ctx->headPart));
+             ctx->slotCat7 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
+             if (tmpl->linkSlotCat12 != 0) {
+                 ctx->slotCat12 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
+@@ -983,8 +985,8 @@
+         } else {
+             ctx->slotCat14 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
+             linkNpcIntoChain(gNpcCategoryHeads[10], self);
+-            ctx->jointNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "joint_4", (s32 *)&ctx->jointPart);
+-            ctx->headNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "head", (s32 *)&ctx->headPart);
++            ctx->jointNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "joint_4", (ctx->jointPart = 0, (s32 *)&ctx->jointPart));
++            ctx->headNode = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "head", (ctx->headPart = 0, (s32 *)&ctx->headPart));
+             ctx->bodyChild = 0xFFFF;
+             ctx->headChild = 0xFFFF;
+         }
 @@ -1326,11 +1328,11 @@
          sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.5f, 0, 0x2A, 0x78, 0x50);
          if (getNpcCurrentHealth(ctx->obj) > 0) {

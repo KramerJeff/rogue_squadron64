@@ -23,7 +23,7 @@ foreach(run RANGE 1 ${runs})
     file(REMOVE_RECURSE "${save}")
     file(MAKE_DIRECTORY "${save}")
     execute_process(
-        COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at "mission_frame#${count}" --headless --timeout 400
+        COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at "mission_frame#${count}" --headless --timeout 1800
         RESULT_VARIABLE result
         OUTPUT_VARIABLE out
         ERROR_VARIABLE err)

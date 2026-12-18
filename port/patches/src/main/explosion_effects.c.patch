@@ -178,6 +178,15 @@
              scale = 0.2f;
              len = distanceFromCameraToPointInline(obj->pos);
              if (len > 4.0f) {
+@@ -1741,7 +1742,7 @@
+     }
+ }
+ 
+-u16 spawnDirectionalDebrisBurstAnchored(u16 parent, f32 *pos, s32 offset, f32 size, f32 fallSpeed, s32 palette) {
++u16 spawnDirectionalDebrisBurstAnchored(u16 parent, f32 *pos, void *offset, f32 size, f32 fallSpeed, void *palette) {
+     struct UnkBurstVariantTemplate tmpl;
+     u16 idx;
+     f32 startSize;
 @@ -1770,7 +1771,7 @@
      tmpl.drag = 0.05f;
      tmpl.unk58 = 1.0f;
@@ -187,7 +196,7 @@
      tmpl.spriteCount = 1;
      startSize = size * 0.5f;
      endSize = size * 3.0f * 0.5f;
-@@ -1782,7 +1783,7 @@
+@@ -1782,10 +1783,10 @@
          } else {
              ramp = gParticlePalette + 0x80;
          }
@@ -195,7 +204,38 @@
 +        tmpl.palette = (u32)(uintptr_t)(ramp);
          tmpl.paletteCount = 0x10;
      } else {
-         tmpl.palette = (u8 *)palette; /* palette is an effect table pointer passed as s32 */
+-        tmpl.palette = (u8 *)palette; /* palette is an effect table pointer passed as s32 */
++        tmpl.palette = (u32)(uintptr_t)palette; /* palette is an effect table pointer passed as s32 */
+         tmpl.paletteCount = 0x10;
+     }
+     tmpl.startSize = (u32)(startSize * 256.0f + 1.0f);
+@@ -1806,7 +1807,7 @@
+ 
+ struct UnkTrailTemplate {
+     struct UnkTrailSource *source;
+-    s32 offset;
++    void *offset;
+     void *color;
+     void *palette;
+     f32 halfWidth;
+@@ -1870,7 +1871,7 @@
+             pos[1] = s->m0[0][1] + side[1] * r;
+             pos[2] = s->m0[0][2] + side[2] * r;
+             spawnDirectionalDebrisBurstAnchored(args->parent, pos, args->offset, args->size, args->fallSpeed,
+-                                                (s32)args->palette);
++                                                args->palette);
+             *(struct UnkVec3Struct *)s->unk60 = *(struct UnkVec3Struct *)s->m0[1];
+             *(struct UnkVec3Struct *)s->unk6C = *(struct UnkVec3Struct *)s->m0[2];
+             s->m0[0][0] -= side[0] * args->halfWidth;
+@@ -1953,7 +1954,7 @@
+ extern struct UnkColor4 gSullustWakeBurstColor;
+ 
+ void spawnGatedDistanceEffectPair(u16 parent, struct UnkTrailSource *source, f32 width, f32 roll, f32 yaw, f32 length,
+-                                  f32 duration, s32 offset, f32 size) {
++                                  f32 duration, void *offset, f32 size) {
+     struct UnkTrailTemplate tmpl;
+     struct UnkExplosionTemplate etmpl;
+     struct UnkColor4 color0;
 @@ -1973,7 +1974,7 @@
                  tmpl.color = tmpl.palette = (u8 *)gSmokeColorRamp;
              } else {
@@ -205,6 +245,15 @@
              }
              tmpl.source = source;
              tmpl.length = length;
+@@ -2162,7 +2163,7 @@
+ 
+ 
+ void spawnSpeedGatedTrailEffect(u16 parent, struct UnkTrailSource *source, f32 width, f32 roll, f32 yaw, f32 length,
+-                                f32 duration, s32 offset, f32 size) {
++                                f32 duration, void *offset, f32 size) {
+     if (gWaterSprayLoaded != 0 && length > 0.0f && vec3Length(source->velocity) > 0.0f) {
+         struct UnkTrailTemplate tmpl;
+ 
 @@ -2200,7 +2201,7 @@
      f32 rot[3];                         /* 0x1C */
      f32 scale[3];                       /* 0x28 */
@@ -237,6 +286,24 @@
              ctx->beam = (struct MeshInstance *)instantiateHobObjectByName("engybeam");
              setMeshInstanceFlags(ctx->beam, 0, 0x10000, 0);
              ctx->frame[0][0] = tmpl->pos[0];
+@@ -2370,13 +2371,13 @@
+             translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame[0][0], ctx->frame[0][1], ctx->frame[0][2]);
+             self->frame = (void *)ctx;
+             self->mesh = (u32)ctx->mesh;
+-            ctx->node[0] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "base", (s32 *)&ctx->joint[0]);
+-            ctx->node[1] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "maintrns", (s32 *)&ctx->joint[1]);
+-            ctx->node[2] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "top_top", (s32 *)&ctx->joint[2]);
++            ctx->node[0] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "base", (ctx->joint[0] = 0, (s32 *)&ctx->joint[0]));
++            ctx->node[1] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "maintrns", (ctx->joint[1] = 0, (s32 *)&ctx->joint[1]));
++            ctx->node[2] = (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "top_top", (ctx->joint[2] = 0, (s32 *)&ctx->joint[2]));
+             strcpy(name, "cb_trns1");
+             for (i = 0; i < 8; i++) {
+                 ctx->coilNode[i] =
+-                    (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, name, (s32 *)&ctx->coilJoint[i]);
++                    (struct meshdef0_inner *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, name, (ctx->coilJoint[i] = 0, (s32 *)&ctx->coilJoint[i]));
+                 name[7]++;
+             }
+             strcpy(name, "cb1");
 @@ -2582,7 +2583,7 @@
                  u8 c1;
  

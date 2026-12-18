@@ -181,10 +181,14 @@ if(NOT ANDROID)
     set_tests_properties(test_game_pool PROPERTIES TIMEOUT 30)
     rs64_add_game_test(test_game_actor ${RS64_ROOT}/port/tests/game_actor_at_at_view.c ${RS64_ROOT}/port/tests/game_actor_at_st_view.c
         ${RS64_ROOT}/port/tests/game_actor_shuttle_view.c ${RS64_ROOT}/port/tests/game_actor_wd_view.c
-        ${RS64_ROOT}/port/tests/game_actor_pg_view.c)
+        ${RS64_ROOT}/port/tests/game_actor_pg_view.c
+        ${RS64_ROOT}/port/tests/game_actor_debris_view.c ${RS64_ROOT}/port/tests/game_actor_radar_dish_view.c)
     rs64_add_game_test(test_game_save_slots)
     rs64_add_game_test(test_game_format_text)
     rs64_add_game_test(test_game_letter_wheel)
+    rs64_add_game_test(test_game_menu_models ${RS64_ROOT}/port/tests/game_menu_stubs.c ${RS64_PATCHED}/src/main/math_vec_trig.c)
+    target_compile_options(test_game_menu_models PRIVATE -fsanitize=address -fno-omit-frame-pointer)
+    target_link_options(test_game_menu_models PRIVATE -fsanitize=address)
     rs64_add_game_test(test_game_bridge)
     rs64_add_game_test(test_game_hangar)
     rs64_add_game_test(test_game_view_layouts ${RS64_ROOT}/port/src/hand_asm.c)
@@ -209,6 +213,24 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_hud ${RS64_ROOT}/port/tests/game_radar_view.c ${RS64_ROOT}/port/tests/game_dat_triggers_view.c
         ${RS64_ROOT}/port/tests/game_spline_view.c ${RS64_ROOT}/port/tests/game_cockpit_view.c
         ${RS64_PATCHED}/src/main/math_vec_trig.c)
+    rs64_add_game_test(test_game_water_craft)
+    rs64_add_game_test(test_game_wake ${RS64_ROOT}/port/tests/game_wake_stubs.c ${RS64_ROOT}/port/src/smoke_ramps.c ${RS64_ROOT}/port/src/rdram.c)
+    set_target_properties(test_game_wake PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_options(test_game_wake PRIVATE -pie)
+    rs64_add_game_test(test_game_ground_transport)
+    rs64_add_game_test(test_game_turret)
+    rs64_add_game_test(test_game_tank_droid)
+    rs64_add_game_test(test_game_shield)
+    rs64_add_game_test(test_game_camera_los ${RS64_ROOT}/port/tests/game_camera_los_stubs.c ${RS64_PATCHED}/src/main/math_vec_trig.c)
+    rs64_add_game_test(test_game_player_render ${RS64_ROOT}/port/tests/game_player_ywing_view.c ${RS64_ROOT}/port/tests/game_player_awing_view.c
+        ${RS64_ROOT}/port/tests/game_player_vwing_view.c ${RS64_ROOT}/port/tests/game_player_naboo_starfighter_view.c
+        ${RS64_ROOT}/port/tests/game_player_snow_speeder_view.c ${RS64_ROOT}/port/tests/game_player_falcon_view.c
+        ${RS64_ROOT}/port/tests/game_player_tie_interceptor_view.c ${RS64_ROOT}/port/tests/game_player_stubs.c
+        ${RS64_ROOT}/port/tests/game_player_xwing_view.c)
+    target_compile_options(test_game_camera_los PRIVATE -fsanitize=address -fno-omit-frame-pointer)
+    target_link_options(test_game_camera_los PRIVATE -fsanitize=address)
+    target_compile_options(test_game_player_render PRIVATE -fsanitize=address -fno-omit-frame-pointer)
+    target_link_options(test_game_player_render PRIVATE -fsanitize=address)
     rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
         ${RS64_ROOT}/port/tests/game_camera_subtitle_view.c ${RS64_ROOT}/port/tests/game_camera_mesh_view.c
         ${RS64_ROOT}/port/tests/game_env_map_view.c
@@ -222,7 +244,7 @@ file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
 add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/rom_symbols.c
-    ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c
+    ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/port/src/smoke_ramps.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c
@@ -337,8 +359,8 @@ add_test(NAME boot_audio
 set_tests_properties(boot_audio PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 240)
 add_test(NAME boot_demo
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
-    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DFRAMES=300 -P ${RS64_ROOT}/port/tests/boot_demo.cmake)
-set_tests_properties(boot_demo PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 900 LABELS boot WILL_FAIL TRUE)
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DFRAMES=3600 -P ${RS64_ROOT}/port/tests/boot_demo.cmake)
+set_tests_properties(boot_demo PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 2400 LABELS boot)
 function(rs64_add_menus_test name script milestone)
     add_test(NAME ${name}
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64

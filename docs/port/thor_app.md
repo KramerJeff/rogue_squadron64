@@ -53,3 +53,7 @@ It installs the APK, clears the log and starts the app. Then:
 | lid closed 10 s | |
 | lid open | |
 | close app | |
+
+## SDL2 source check
+
+`SDL2-2.30.12.tar.gz` (sha256 `ac356ea55e8b9dd0b2d1fa27da40ef7e238267ccf9324704850d5d47375b48ea`) carries a good signature from SDL maintainer Sam Lantinga's key `1528 635D 8053 A57F 77D1 E086 30A5 9377 A776 3BE6` (checked 2026-12-17 with `gpg --verify`, key fetched from keyserver.ubuntu.com into a throwaway keyring).

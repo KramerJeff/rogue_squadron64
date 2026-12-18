@@ -47,6 +47,20 @@
  };
  
  u16 gEnvMapNormalCacheIds[16];
+@@ -141,11 +146,11 @@
+ 
+ extern u8 gMenuOverlayActive;
+ 
+-void setupCraftEnvMapAndEngineNodes(s32, struct AnimTexState *, u16);
++void setupCraftEnvMapAndEngineNodes(void *, struct AnimTexState *, u16);
+ void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *, f32 *, f32);
+ 
+ 
+-void setupCraftEnvMapAndEngineNodes(s32 model, struct AnimTexState *self, u16 unused UNUSED) {
++void setupCraftEnvMapAndEngineNodes(void *model, struct AnimTexState *self, u16 unused UNUSED) {
+     char buf[16];
+     s16 type;
+     s32 i;
 @@ -283,22 +288,22 @@
      }
      frames = (u32)(t * 1024.0f + 1.0f);
@@ -88,11 +102,13 @@
  
  s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *payload) {
      f32 eye[3];
-@@ -354,12 +359,12 @@
+@@ -353,13 +358,13 @@
+             destroyNpcSlotByIndex(self->slot);
              return 1;
          }
-         setupCraftEnvMapAndEngineNodes((s32)model, (struct AnimTexState *)state, *state);
+-        setupCraftEnvMapAndEngineNodes((s32)model, (struct AnimTexState *)state, *state);
 -        *(char **)(model + 4) = (char *)D_main_8009EBD0;
++        setupCraftEnvMapAndEngineNodes(model, (struct AnimTexState *)state, *state);
 +        ((struct MeshInstance *)model)->lodDistances = (void *)D_main_8009EBD0;
          linkNpcIntoChain(gNpcCategoryHeads[0x1A], self);
          return 1;
@@ -112,7 +128,7 @@
      mat.material_type = 1;
      mat.zero = 0;
      mat.alwaysa = 1;
-@@ -403,7 +408,7 @@
+@@ -403,10 +408,10 @@
  }
  
  void *allocAndSetupModelInstance(void *model) {
@@ -120,7 +136,11 @@
 +    void *inst = rs_malloc(sizeof(struct AnimTexState), 0);
  
      if (inst != NULL) {
-         setupCraftEnvMapAndEngineNodes((s32)model, (struct AnimTexState *)inst, 0xFFFF);
+-        setupCraftEnvMapAndEngineNodes((s32)model, (struct AnimTexState *)inst, 0xFFFF);
++        setupCraftEnvMapAndEngineNodes(model, (struct AnimTexState *)inst, 0xFFFF);
+     }
+     return inst;
+ }
 @@ -426,7 +431,7 @@
  }
  

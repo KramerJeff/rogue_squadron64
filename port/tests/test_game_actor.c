@@ -5,6 +5,7 @@
 
 #include "mission_overlay/object_context_pool.h"
 #include "main/object_collision.h"
+#include "factor5_list.h"
 
 static int failures;
 
@@ -65,9 +66,46 @@ static void segment_hits_keep_their_n64_size(void) {
     check(rs64t_actor_at_at_hit_part() == 0x424, "AT-AT hit view part is a word at the segment hit part");
 }
 
+unsigned long rs64t_actor_debris_audio(void);
+int rs64t_actor_at_at_model(void);
+int rs64t_actor_at_st_model(void);
+int rs64t_actor_at_at_node(void);
+int rs64t_actor_wd_vortex_mesh(void);
+int rs64t_actor_radar_dish_init_view(void);
+int rs64t_actor_wd_turret_init_view(void);
+int rs64t_actor_debris_template(void);
+int rs64t_actor_debris_slot(void);
+unsigned long rs64t_actor_radar_dish_audio(void);
+unsigned long rs64t_actor_shuttle_audio(void);
+unsigned long rs64t_actor_wd_audio(void);
+int rs64t_actor_wd_turret_draw(void);
+int rs64t_actor_radar_dish_pose(void);
+
+static void audio_nodes_hold_an_emitter(void) {
+    check(rs64t_actor_debris_audio() >= sizeof(struct SndEmitter), "debris field audio node holds an emitter");
+    check(rs64t_actor_debris_template(), "debris field template keeps the DAT item layout");
+    check(rs64t_actor_debris_slot(), "debris field slot view reads the npc context flags");
+    check(rs64t_actor_at_at_model(), "at-at model view lines up with the mesh instance and its object entry");
+    check(rs64t_actor_at_st_model(), "at-st model and node views line up with the mesh instance, object entry and node");
+    check(rs64t_actor_at_at_node(), "at-at joint view puts the matrix where the node has it");
+    check(rs64t_actor_wd_vortex_mesh(), "devastator vortex mesh view lines up with the mesh instance and its object entry");
+    check(rs64t_actor_radar_dish_init_view(), "radar dish init view lines up with the dish context");
+    check(rs64t_actor_wd_turret_init_view(), "devastator turret init view lines up with the turret context");
+    check(rs64t_actor_radar_dish_audio() >= sizeof(struct SndEmitter), "radar dish audio node holds an emitter");
+    check(rs64t_actor_shuttle_audio() >= sizeof(struct SndEmitter), "shuttle audio node holds an emitter");
+    check(rs64t_actor_wd_audio() >= sizeof(struct SndEmitter), "devastator audio nodes hold an emitter");
+}
+
+static void devastator_turret_draws_through_its_context(void) {
+    check(rs64t_actor_wd_turret_draw(), "devastator turret poses its root and joint matrices by name");
+}
+
 int main(void) {
     actor_views_line_up_with_the_actor_object();
     segment_hits_keep_their_n64_size();
+    audio_nodes_hold_an_emitter();
+    devastator_turret_draws_through_its_context();
+    check(rs64t_actor_radar_dish_pose(), "radar dish poses its node matrices by name");
     if (failures != 0) {
         return 1;
     }

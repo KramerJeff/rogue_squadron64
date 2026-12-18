@@ -1,6 +1,7 @@
 #include "menu_overlay/hangar_scene.c"
 
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <sys/mman.h>
 
@@ -143,6 +144,25 @@ u8 isSphereInViewFrustum(void *view, void *a, void *pos, f32 r, f32 *out) {
     return 0;
 }
 
+void setMat34Identity(Mat4x3 m) {
+    __builtin_memset(m, 0, sizeof(Mat4x3));
+    m[0][0] = m[1][1] = m[2][2] = 1.0f;
+}
+
+static void wing_fold_poses_the_node_matrices(void) {
+    static struct meshdef0_inner nodes[2];
+    static struct meshdef0 defs[2];
+    struct meshdef1 *canary = (struct meshdef1 *)&defs[0];
+
+    check(offsetof(struct HmtNodeTransform, flags) == offsetof(struct meshdef0, flags), "wing transform flags");
+    check(offsetof(struct HmtNodeTransform, pos) == offsetof(struct meshdef0, somevector2), "wing transform position");
+    nodes[0].meshdef1_pointer = canary;
+    nodes[1].meshdef1_pointer = canary;
+    composeInterpolatedNodeMatrices((u8 *)&nodes[0], (u8 *)&nodes[1], (s32)(intptr_t)&defs[0], (s32)(intptr_t)&defs[1], 0.0f);
+    check(nodes[0].mtx[0][0] == 1.0f && nodes[1].mtx[2][2] == 1.0f, "wing fold writes each node matrix");
+    check(nodes[0].meshdef1_pointer == canary && nodes[1].meshdef1_pointer == canary, "wing fold leaves the node links alone");
+}
+
 static void ground_shadow_size_comes_from_the_object_bounds(void) {
     static struct HangarBayDescriptor bays[9];
     static struct object_entry entry;
@@ -190,6 +210,7 @@ static void wing_meshes_follow_the_node_and_source_mesh(void) {
 }
 
 int main(void) {
+    wing_fold_poses_the_node_matrices();
     wing_meshes_follow_the_node_and_source_mesh();
     sound_blocks_hold_the_native_sound_structs();
     bay_flag_halfword_is_the_high_half_of_the_word();

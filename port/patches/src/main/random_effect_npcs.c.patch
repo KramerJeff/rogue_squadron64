@@ -1,6 +1,6 @@
 --- a/src/main/random_effect_npcs.c
 +++ b/src/main/random_effect_npcs.c
-@@ -3,10 +3,12 @@
+@@ -3,16 +3,16 @@
  // message 4 links into the view's sprite bucket. Entry points: loadExplosionTextures (loads the explosion, ion and
  // smoke frames and builds the per-level smoke colour ramps), spawnExplosionSprite,
  // spawnRandomScaleColoredEffectFromCaller and spawnSmokePuff.
@@ -12,9 +12,15 @@
 -u8 gExplosionTextures[0x28];
 +u8 *gExplosionTextures;
  u16 gExplosionHiTextures[20];
- u8 gSmokeColorRampAlt[16][4];
+-u8 gSmokeColorRampAlt[16][4];
  u16 gIonExplosionTextures[6];
-@@ -33,7 +35,7 @@
+ u16 gSmokeExplosionTextures[2];
+ u16 gIonExplosion2Textures[8];
+-u8 gSmokeColorRamp[16][4];
+ 
+ #include "game_settings.h"
+ #include "PR/os.h"
+@@ -33,7 +33,7 @@
  #include "main/mesh_objects.h"
  #include "main/npc_cues_emitters.h"
  
@@ -23,7 +29,7 @@
  
  typedef struct {
      f32 x, y, z;
-@@ -77,14 +79,14 @@
+@@ -77,14 +77,14 @@
  } ColorFxParams;
  
  typedef struct {
@@ -41,7 +47,7 @@
          ColorFxCtx *head;
      } *bucket;
  } ColorFxUpdate;
-@@ -342,6 +344,9 @@
+@@ -342,6 +342,9 @@
      s32 i;
      u8 blue;
  

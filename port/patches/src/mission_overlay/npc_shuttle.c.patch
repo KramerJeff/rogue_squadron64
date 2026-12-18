@@ -1,14 +1,25 @@
 --- a/src/mission_overlay/npc_shuttle.c
 +++ b/src/mission_overlay/npc_shuttle.c
-@@ -4,6 +4,7 @@
+@@ -4,7 +4,9 @@
  // the fireShuttleGunsA / fireShuttleGunsB / fireShuttleSecondary callbacks (only with the wings open; the secondary
  // shot sends message 0xA, a ShuttleSlotEvent, to home on the target) and crashes or explodes the craft through
  // npcShuttleHandleDestruction.
 +#include <stddef.h>
  #include "common.h"
++#include "factor5_list.h"
  #include "main/streamed_voices_3d_audio.h"
  #include "main/192E0.h"
-@@ -174,7 +175,7 @@
+ 
+@@ -152,7 +154,7 @@
+     s32 outOfRange;                         /* 0x6C */
+     f32 spinAxis[3];                        /* 0x70 */
+     f32 spinSpeed;                          /* 0x7C */
+-    u8 audio[0x44];                         /* 0x80 */
++    u8 audio[sizeof(struct SndEmitter)] __attribute__((aligned(8)));
+     u8 audioOn;                             /* 0xC4 */
+     u8 type;                                /* 0xC5: 0 imp_shuttle, 1 v_hls_hi, 2 mshuttle, 3 raptor */
+     u8 padC6[2];
+@@ -174,7 +176,7 @@
  
  /* The pooled object at ShuttleCtx.object (opaque here; the callees each take their own view of it). */
  struct ShuttleObject {
@@ -17,7 +28,7 @@
      u16 ownerSlot;                      /* 0x198: owner NPC slot (createAndInitObject copies self->slot) */
  };
  
-@@ -355,7 +356,7 @@
+@@ -355,7 +357,7 @@
  }
  
  
@@ -26,7 +37,18 @@
  
  void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 projectileSlot UNUSED, s32 shooterSlot UNUSED, s32 damageType) {
      f32 velocity[4];
-@@ -970,7 +971,9 @@
+@@ -606,8 +608,8 @@
+         rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
+         translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);
+         if (ctx->type != 3) {
+-            ctx->wingA = (struct ShuttleHmNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_a", (s32 *)&ctx->boneA);
+-            ctx->wingB = (struct ShuttleHmNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_b", (s32 *)&ctx->boneB);
++            ctx->wingA = (struct ShuttleHmNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_a", (ctx->boneA = 0, (s32 *)&ctx->boneA));
++            ctx->wingB = (struct ShuttleHmNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "wngrot_b", (ctx->boneB = 0, (s32 *)&ctx->boneB));
+         }
+         self->frame = ctx;
+         self->mesh = (u32)ctx->mesh;
+@@ -970,7 +972,9 @@
  INCLUDE_ASM("asm/nonmatchings/mission_overlay/npc_shuttle", fake_func_800D4EC4);
  
  /* Garbage words in the alignment padding after the last literal. */

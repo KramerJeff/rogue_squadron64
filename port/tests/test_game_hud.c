@@ -125,6 +125,41 @@ static void trigger_zones_read_the_dat_header_by_name(void) {
     check(o[0] == offsetof(struct dat_file_header, type7_ptrs) && o[1] == 4, "trigger zones are the type-7 list word");
 }
 
+struct MissionState gMissionState;
+struct GameSettings gGameSettings;
+
+static void hud_views_share_one_layout(void) {
+    check(offsetof(struct PauseScreenHud, barTexId) == offsetof(struct HudState, barTexIds), "pause hud: bar texture");
+    check(offsetof(struct PauseScreenHud, player) == offsetof(struct HudState, player), "pause hud: player");
+    check(offsetof(struct PauseScreenHud, medal) == offsetof(struct HudState, medal), "pause hud: medal");
+    check(offsetof(struct PauseScreenHud, medalModel) == offsetof(struct HudState, medalModel), "pause hud: medal model");
+    check(offsetof(struct PauseScreenHud, dimState) == offsetof(struct HudState, dimState), "pause hud: dim state");
+    check(offsetof(struct PauseScreenHud, objective_highlight_countdown) + sizeof(f32) <= offsetof(struct HudState, cockpit),
+          "pause hud ends before the cockpit parts");
+    check(sizeof(struct HudState) <= 0x4000, "hud fits its npc data block");
+}
+
+static void secondary_weapon_info_lands_in_the_hud(void) {
+    static struct HudState hud;
+    __builtin_memset(&hud, 0, sizeof(hud));
+    gMissionState.secondaryWeapon = SECONDARY_WEAPON_BOMBS;
+    setHudSecondaryWeaponInfo((struct HudContext *)&hud);
+    check(hud.secondaryWeaponType == SECONDARY_WEAPON_TYPE_BOMB, "secondary weapon type in the hud");
+}
+
+static void health_indicator_writes_the_hud_colours(void) {
+    static struct HudState hud;
+    __builtin_memset(&hud, 0, sizeof(hud));
+    hud.player = 0;
+    hud.playerHealthPercentage = 1.0f;
+    gPlayers[0].inner.currentHealth = 1.0f;
+    gPlayers[0].inner.maxHealth = 1.0f;
+    gPlayers[0].inner.advancedShieldTimer = 0.0f;
+    updateHudHealthIndicator((struct HudContext *)&hud, 0.0f);
+    check(hud.colors[2].a == 0xB9 && hud.colors[3].a == 0x5C, "health indicator colours in the hud");
+    check(hud.playerHealthPercentage == 1.0f && hud.damageFlashTimer == 0.0f, "health indicator state in the hud");
+}
+
 int main(void) {
     pause_lights_read_as_scene_lights();
     radar_marker_reads_dat_words();
@@ -135,6 +170,9 @@ int main(void) {
     cockpit_views_its_mesh_and_messages_by_name();
     cockpit_nudge_moves_the_sway();
     trigger_zones_read_the_dat_header_by_name();
+    hud_views_share_one_layout();
+    secondary_weapon_info_lands_in_the_hud();
+    health_indicator_writes_the_hud_colours();
     if (failures != 0) {
         return 1;
     }

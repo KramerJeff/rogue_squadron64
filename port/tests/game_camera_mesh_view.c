@@ -23,3 +23,11 @@ int rs64t_named_child_node(void) {
     inst.object_entry = &entry;
     return (void *)findModelChildNodeByName(&inst, (u8 *)"glw_b") == (void *)&table[1];
 }
+
+int rs64t_mesh_entry_scale(void) {
+    static struct object_entry entry;
+    struct object_entry *p = &entry;
+
+    entry.afloat = 2.5f;
+    return getNpcContextFloatAt34((struct UnkFloatAt34 **)&p) == 2.5f;
+}

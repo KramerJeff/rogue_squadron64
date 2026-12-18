@@ -9,7 +9,18 @@
  
  struct AtPtVec3 {
      f32 x, y, z;
-@@ -876,7 +876,9 @@ void resetAtPtHitSpeechCooldown(void) {
+@@ -525,8 +525,8 @@
+         self->mesh = (u32)ctx->mesh;
+         ctx->slotCat14 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
+         ctx->slotCat22 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0x17 : 0x16], self);
+-        ctx->gunMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "rohr_tra", (s32 *)&ctx->gunPart);
+-        ctx->barrelMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "barrel_t", (s32 *)&ctx->barrelPart);
++        ctx->gunMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "rohr_tra", (ctx->gunPart = 0, (s32 *)&ctx->gunPart));
++        ctx->barrelMat = findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "barrel_t", (ctx->barrelPart = 0, (s32 *)&ctx->barrelPart));
+         ctx->slotCat7 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
+         if (tmpl->linkSlotCat12 != 0) {
+             ctx->slotCat12 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
+@@ -876,7 +876,9 @@
  }
  
  /* Garbage words in the alignment padding after the last literal. */

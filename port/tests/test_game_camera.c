@@ -25,6 +25,11 @@ int rs64t_sky_links_meshes(void);
 int rs64t_named_child_node(void);
 void rs64t_env_map_view(size_t *o);
 int rs64t_env_map_frees_rest_positions(void);
+int rs64t_env_map_reads_a_high_model(void);
+int rs64t_cutscene_wing_fold(void);
+int rs64t_cutscene_cockpit_list(void);
+int rs64t_cutscene_cockpit_pose(void);
+int rs64t_mesh_entry_scale(void);
 
 #define CAM(f) offsetof(struct SceneViewCamera, f)
 
@@ -83,6 +88,11 @@ static void env_map_model_is_a_mesh_by_name(void) {
     check(o[4] == offsetof(struct facegroup, face_offset), "env map face list");
     check(o[5] == offsetof(struct facegroup, face_count), "env map face count");
     check(rs64t_env_map_frees_rest_positions(), "env map frees each engine's rest positions");
+    check(rs64t_env_map_reads_a_high_model() == 1, "env map setup keeps the whole model pointer");
+    check(rs64t_cutscene_wing_fold(), "cutscene wing fold poses the node matrices and leaves the node links alone");
+    check(rs64t_cutscene_cockpit_list(), "cutscene cockpit draw list starts at the instance's first node");
+    check(rs64t_cutscene_cockpit_pose(), "cutscene cockpit and missile pose the first node's matrix");
+    check(rs64t_mesh_entry_scale(), "npc context scale reads the object entry's float by name");
 }
 
 static void named_child_node_is_found_in_the_object_table(void) {

@@ -8,6 +8,37 @@
  #include "common.h"
  #include "main/matrix_frame_math.h"
  #include "main/192E0.h"
+@@ -93,24 +94,24 @@
+ };
+ 
+ struct AtStModelHdr {
+-    u8 pad00[0x34];
++    u8 pad00[offsetof(struct object_entry, afloat)];
+     f32 size;                    /* 0x34: scale is template scale / size */
+-    u8 pad38[0x44 - 0x38];
++    u8 pad38[offsetof(struct object_entry, afloat_list[2]) - offsetof(struct object_entry, afloat) - sizeof(f32)];
+     f32 radius;                  /* 0x44 */
+ };
+ 
+ struct AtStModel {
+     struct AtStModelHdr *hdr;
+     f32 *lodDistances;                   /* 0x04 */
+-    u8 pad08[0x18 - 0x08];
+-    s32 animTree;                        /* 0x18 */
+-    u8 pad1C[0x28 - 0x1C];
++    u8 pad08[offsetof(struct MeshInstance, meshdef0[0].firstChild) - offsetof(struct MeshInstance, flags)];
++    void *animTree;                        /* 0x18 */
++    u8 pad1C[offsetof(struct MeshInstance, meshdef0[0].mtx) - offsetof(struct MeshInstance, meshdef0[0].firstChild) - sizeof(void *)];
+     Mat4x3 mtx;                          /* 0x28 */
+ };
+ 
+ /* What findMeshInstanceNodeByName returns (the head and chin parts). */
+ struct AtStHmtNode {
+-    u8 pad00[0x1C];
++    u8 pad00[offsetof(struct meshdef0_inner, mtx)];
+     Mat4x3 mtx;                  /* 0x1C */
+ };
+ 
 @@ -344,11 +345,7 @@
  }
  
@@ -30,6 +61,28 @@
      u16 npcSlot;
  };
  
+@@ -737,8 +734,8 @@
+         if (health > 0) {
+             ctx->slot70 = linkNpcIntoChain(gNpcCategoryHeads[14], self);
+             ctx->slot72 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0x17 : 0x16], self);
+-            ctx->head = (struct AtStHmtNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "atst_hed", (s32 *)&ctx->headPart);
+-            ctx->chin = (struct AtStHmtNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "atst_chn", (s32 *)&ctx->chinPart);
++            ctx->head = (struct AtStHmtNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "atst_hed", (ctx->headPart = 0, (s32 *)&ctx->headPart));
++            ctx->chin = (struct AtStHmtNode *)findMeshInstanceNodeByName((struct UnkHmtOwner *)ctx->mesh, "atst_chn", (ctx->chinPart = 0, (s32 *)&ctx->chinPart));
+             ctx->slot76 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 7 : 9], self);
+             if (tmpl->wantsFourthSlot != 0) {
+                 ctx->slot78 = linkNpcIntoChain(gNpcCategoryHeads[tmpl->detailLevel == 1 ? 0xD : 0xC], self);
+@@ -1519,8 +1516,8 @@
+         path->forwardOffset = -0.08f;
+         path->alphaScale = 0.5f;
+         ps->craftShadow = path;
+-        pl->head = findMeshInstanceNodeByName((struct UnkHmtOwner *)pl->mesh, "atst_hed", (s32 *)&pl->headPart);
+-        pl->chin = findMeshInstanceNodeByName((struct UnkHmtOwner *)pl->mesh, "atst_chn", (s32 *)&pl->chinPart);
++        pl->head = findMeshInstanceNodeByName((struct UnkHmtOwner *)pl->mesh, "atst_hed", (pl->headPart = 0, (s32 *)&pl->headPart));
++        pl->chin = findMeshInstanceNodeByName((struct UnkHmtOwner *)pl->mesh, "atst_chn", (pl->chinPart = 0, (s32 *)&pl->chinPart));
+         pl->headYaw = 0.0f;
+         pl->headPitch = 0.0f;
+         pl->speed = 0.1f;
 @@ -1737,6 +1734,8 @@
  INCLUDE_ASM("asm/nonmatchings/mission_overlay/npc_at_st", fake_func_800D2C98);
  

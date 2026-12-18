@@ -34,6 +34,24 @@
  
  void steerCraftBackInsideFlightBounds(struct inner_player_struct *craft, f32 dt) {
      Vec3f a;
+@@ -493,7 +493,7 @@
+             effectScaleB = 0.2f;
+             if (heightAboveGround < groundEffectHeight) {
+                 if (((struct CameraViewModeView *)gSceneViewSlots[0].camera)->viewMode != 3) {
+-                    spawnGatedDistanceEffectPair(craft->npcSlot, (struct UnkTrailSource *)craft->frame.v.pos, effectScaleA, 4.0f, -85.0f, 0.05f, 0.2f, (s32)buf, effectScaleB);
++                    spawnGatedDistanceEffectPair(craft->npcSlot, (struct UnkTrailSource *)craft->frame.v.pos, effectScaleA, 4.0f, -85.0f, 0.05f, 0.2f, buf, effectScaleB);
+                 }
+                 startCraftGroundWashSound(craft);
+             } else if (craft->groundSoundActive != 0) {
+@@ -522,7 +522,7 @@
+     }
+     if (heightAboveGround < groundEffectHeight) {
+         if (((struct CameraViewModeView *)gSceneViewSlots[0].camera)->viewMode != 3) {
+-            spawnGatedDistanceEffectPair(craft->npcSlot, (struct UnkTrailSource *)craft->frame.v.pos, effectScaleA, 10.0f, 60.0f, 0.2f, 0.5f, (s32)buf, effectScaleB);
++            spawnGatedDistanceEffectPair(craft->npcSlot, (struct UnkTrailSource *)craft->frame.v.pos, effectScaleA, 10.0f, 60.0f, 0.2f, 0.5f, buf, effectScaleB);
+         }
+         startCraftGroundWashSound(craft);
+     } else if (craft->groundSoundActive != 0) {
 @@ -739,7 +739,7 @@
  
  struct SceneObjectList {

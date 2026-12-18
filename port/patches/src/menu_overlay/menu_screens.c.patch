@@ -417,6 +417,60 @@
      u8 *medalPtr;
  
      front = (3 - gSaveCarouselIndex) % 3;
+@@ -2590,13 +2660,13 @@
+             sprintf(buf, strMenuLayerFmt, 1 - (i & 0xFF));
+             m = (u8 *)findMeshInstanceNodeByName(gHelmetModel, buf, NULL);
+             do {
+-                *((struct MenuMatCopy *)(m + 0x1C)) = mat;
++                *((struct MenuMatCopy *)((struct meshdef0_inner *)m)->mtx) = mat;
+                 prev = *list;
+-                *((u8 **)m) = prev;
++                ((struct meshdef0_inner *)m)->next_meshdef0_pointer = (struct meshdef0 *)prev;
+                 if (prev != 0) {
+-                    *((u8 **)(prev + 4)) = m;
++                    ((struct meshdef0_inner *)prev)->prev_meshdef0_pointer = (struct meshdef0 *)m;
+                 }
+-                *((s32 *)(m + 4)) = 0;
++                ((struct meshdef0_inner *)m)->prev_meshdef0_pointer = NULL;
+                 *list = m;
+             } while (0);
+             i += 1;
+@@ -2609,13 +2679,13 @@
+             sprintf(buf, strMenuLayerFmt, 3 - (i & 0xFF));
+             m = (u8 *)findMeshInstanceNodeByName(gHelmetModel, buf, NULL);
+             do {
+-                *((struct MenuMatCopy *)(m + 0x1C)) = mat;
++                *((struct MenuMatCopy *)((struct meshdef0_inner *)m)->mtx) = mat;
+                 prev = *list;
+-                *((u8 **)m) = prev;
++                ((struct meshdef0_inner *)m)->next_meshdef0_pointer = (struct meshdef0 *)prev;
+                 if (prev != 0) {
+-                    *((u8 **)(prev + 4)) = m;
++                    ((struct meshdef0_inner *)prev)->prev_meshdef0_pointer = (struct meshdef0 *)m;
+                 }
+-                *((s32 *)(m + 4)) = 0;
++                ((struct meshdef0_inner *)m)->prev_meshdef0_pointer = NULL;
+                 *list = m;
+             } while (0);
+             i += 1;
+@@ -2651,13 +2721,13 @@
+             sprintf(buf, strMenuLayerFmt, 4 - (i & 0xFF));
+             m = (u8 *)findMeshInstanceNodeByName(gControllerModel, buf, NULL);
+             do {
+-                *((struct MenuMatCopy *)(m + 0x1C)) = mat;
++                *((struct MenuMatCopy *)((struct meshdef0_inner *)m)->mtx) = mat;
+                 prev = *list;
+-                *((u8 **)m) = prev;
++                ((struct meshdef0_inner *)m)->next_meshdef0_pointer = (struct meshdef0 *)prev;
+                 if (prev != 0) {
+-                    *((u8 **)(prev + 4)) = m;
++                    ((struct meshdef0_inner *)prev)->prev_meshdef0_pointer = (struct meshdef0 *)m;
+                 }
+-                *((s32 *)(m + 4)) = 0;
++                ((struct meshdef0_inner *)m)->prev_meshdef0_pointer = NULL;
+                 *list = m;
+             } while (0);
+             i += 1;
 @@ -2671,9 +2741,9 @@
  };
  
@@ -856,6 +910,33 @@
              gMenuCameraSetup.early = 0;
              gMenuCameraSetup.scene = saved;
              setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
+@@ -4942,7 +4994,7 @@
+     loadRogueLogoModels(0, 1);
+ }
+ 
+-#define MEDAL_MAT ((f32 (*)[3])((u8 *)gMedalModel + 0x28))
++#define MEDAL_MAT (((struct MeshInstance *)gMedalModel)->meshdef0[0].mtx)
+ struct EnvMapMesh;
+ void computeScaledEnvMapUvs(struct EnvMapMesh *, Mat4x3, Vec3f, f32);
+ 
+@@ -4991,13 +5043,13 @@
+             sprintf(buf, strMenuLayerFmt, 2 - (i & 0xFF));
+             m = (u8 *)findMeshInstanceNodeByName(gMedalModel, buf, NULL);
+             do {
+-                *((struct MenuMatCopy *)(m + 0x1C)) = mat;
++                *((struct MenuMatCopy *)((struct meshdef0_inner *)m)->mtx) = mat;
+                 prev = *list;
+-                *((u8 **)m) = prev;
++                ((struct meshdef0_inner *)m)->next_meshdef0_pointer = (struct meshdef0 *)prev;
+                 if (prev != 0) {
+-                    *((u8 **)(prev + 4)) = m;
++                    ((struct meshdef0_inner *)prev)->prev_meshdef0_pointer = (struct meshdef0 *)m;
+                 }
+-                *((s32 *)(m + 4)) = 0;
++                ((struct meshdef0_inner *)m)->prev_meshdef0_pointer = NULL;
+                 *list = m;
+             } while (0);
+             i += 1;
 @@ -5389,10 +5441,10 @@
          }
          waitForPrevFrameDone();

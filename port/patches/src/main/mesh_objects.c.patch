@@ -295,6 +295,15 @@
              }
          }
      }
+@@ -1349,7 +1284,7 @@
+ }
+ 
+ struct UnkFloatAt34 {
+-    u8 pad00[0x34];
++    u8 pad00[offsetof(struct object_entry, afloat)];
+     f32 afloat;
+ };
+ 
 @@ -1363,7 +1298,7 @@
  };
  

@@ -345,6 +345,24 @@
  
  void zmemcpy(void *, void *, u32);
  
+@@ -1812,7 +1833,7 @@
+ }
+ 
+ struct HmtNodeTransform {
+-    u8 pad00[0x4C];
++    u8 pad00[offsetof(struct meshdef0, flags)];
+     u32 flags;   /* 0x4C */
+     Vec3f pivot; /* 0x50 */
+     Vec3f scale; /* 0x5C */
+@@ -1830,7 +1851,7 @@
+         return;
+     }
+     for (i = 0; i < 2; i++) {
+-        mtx = (i == 0) ? (f32 (*)[3])(nodeA + 0x1C) : (f32 (*)[3])(nodeB + 0x1C);
++        mtx = (i == 0) ? ((struct meshdef0_inner *)nodeA)->mtx : ((struct meshdef0_inner *)nodeB)->mtx;
+         node = (i != 0) ? (struct HmtNodeTransform *)xformB : (struct HmtNodeTransform *)xformA;
+         setMat34Identity(mtx);
+         if (node->flags & 1) {
 @@ -1862,14 +1883,18 @@
      s32 i;
      s32 j;

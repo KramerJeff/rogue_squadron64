@@ -386,3 +386,64 @@ With these, `boot_demo` passes `updateDestructionDebrisNpc` and stops in the lev
 `addSkyHorizonScreenRects` (sky.c:787) ← `skyNpcHandler` ← `slotDispatcherIter` ← `terrainRenderNpcHandler` ←
 `renderCutsceneNpcs` ← `cinematicLoopBody`. `struct SkyDrawCtx` views the render message (an array of pointers) with
 `u8 pad04[0x10]`, so natively `clip` is read from the wrong slot.
+
+### The demo reaches a stable mission frame (Task 6)
+
+The attract demo cycles `gGameSettings.demoId` 0 to 5, so a 3600-frame `boot_demo` plays several demo missions in a
+row. Each was run on its own until it played through; every stop below was fixed by name, with a test seen failing
+first. The pattern behind almost all of them: a game view written for 4-byte pointers (a raw offset, a `u8 pad[N]`, an
+`s32` holding an address) that natively lands on the wrong field.
+
+Stops before the frame-300 checkpoint (in the order hit):
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/sky.c` | `SkyDrawCtx` and the sky `MeshInstance` read by name | `u8 pad04[0x10]` and raw mesh offsets put `clip` and the matrix in the wrong slots (the Task 3 stop) | `test_game_camera` |
+| `port/src/gfx/addr.c` | `rs64_gfx_reexec_if_aliased` re-executes `rs64` when the image is loaded where its addresses alias the arena window | a segment address could fall inside the executable and be drawn from code | boot tests |
+| `src/main/subtitles.c`, `src/main/mesh_objects.c` | the subtitle light loop and `findModelChildNodeByName` by name | raw node offsets | `test_game_camera` |
+| `src/mission_overlay/music_zones.c` | the music-zone reference is the low halfword of the word at item + `refOff` + 0xA4 | a halfword view of a big-endian word | `test_game_sound` |
+| `src/main/resource_tracking.c` | `OverlayMeshModel` copied with `zmemcpy` of its native size; `model` is `void *` | the N64 size cut the copy; `(s32)model` cut the address | `test_game_actor` |
+| `src/main/cockpit*.c` | cockpit views and `nudgeCockpitSway` by name | raw offsets | `test_game_camera` |
+| `src/main/song_slots_cues.c`, `src/mission_overlay/dat_event_triggers.c`, `player_craft_physics.c` | `SceneDat.items`, `DatObjectList.objs`, `SceneObjectList.items` are `u32` | 8-byte pointer views of 32-bit DAT words | `test_game_npc`, `test_game_sound` |
+| `src/mission_overlay/object_context_pool.c` and actor views | actor pool slots are 2 x 0x1AC, the block header and the sub view at 0x10 are native, `unk006[0x10E]`, sub-view pointers `u32` | the N64 slot size could not hold the native actor; sub views landed 4 bytes early | `test_game_pool`, `test_game_actor` |
+| `src/mission_overlay/npc_ground_troops.c`, phased and structure-spawn views | by name | raw offsets | `test_game_actor` |
+| `port/src/assets/demo.c` | `rs64_demo_swap` byte-swaps the demo's recorded timesteps on load | they were read big-endian, so the demo ran on garbage frame times | `test_asset_demo` |
+| `src/main/effect_objects.c` | `SegmentSphereHit.part` is `u32`; the hit buffer is `f32 hit[sizeof(struct SegmentSphereHit) / sizeof(f32)]` | the writer fills 0x28 bytes into a 4-float buffer: on the N64 the overflow lands in unused locals, natively it overwrote others | `test_game_camera_los` (ASan) |
+| `port/src/assets/dat.c` | spline token strings kept (`mark_spline_tokens`) | the shipped data has string offsets in type 3 tokens (open guess 63) | `test_asset_dat` |
+
+Stops after the checkpoint (frames 300 to 3600, demos 0 to 5):
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/mission_overlay/hud_and_pause_menu.c` | the HUD's shared head by name | raw offsets | `test_game_hud` |
+| `src/mission_overlay/npc_ground_transport.c` | the transport payload by name | raw offsets | `test_game_ground_transport` |
+| `npc_debris_field.c`, `npc_radar_dish.c`, `npc_shuttle.c`, `world_devastator.c` | emitter storage sized `sizeof(struct SndEmitter)` | the N64 size was too small, so emitter writes ran into the next field (a `CalcEmitter` hang) | `test_game_actor` |
+| 16 files | every `findMeshInstanceNodeByName` out variable is zeroed before the call: `(X = 0, (s32 *)&X)` | the finder writes 4 bytes, so the top half of an 8-byte pointer kept stack garbage (`turretBoneBegin`) | `test_game_turret`, `test_game_player_render` |
+| `npc_water_craft.c`, `npc_turret.c`, `npc_tank_droid.c` | turret and hull nodes by name; `(s32)model` truncations removed | raw `mesh + 0x28` and node offsets | `test_game_water_craft`, `test_game_turret`, `test_game_tank_droid` |
+| `src/main/shield_ripple_npcs.c` | shield views by name | raw offsets | `test_game_shield` |
+| `src/main/world_devastator.c` | the turret handler reads `NpcContext`, the mesh matrix, the object entry and the joint nodes by name; the turret init, vortex mesh and turret owner views take their offsets from the real structs | raw offsets | `test_game_actor` |
+| `src/cinematic_overlay/cutscene_player.c` | the Y-wing cockpit and the missile mesh use `meshdef0[0]` by name | `pad[0xC]` and `+ 0x1C` put the node in the mesh header (demo 2's level cutscene crashed in `processSceneNode`) | `test_game_camera` |
+| `player_ywing.c`, `player_awing.c`, `player_vwing.c`, `player_naboo_starfighter.c` | the render message read as `struct NpcRenderMsg` | `arg[0]` / `arg[2]` as `u32` read halves of pointers (demo 2) | `test_game_player_render` |
+| `player_awing.c`, `player_falcon.c`, `player_tie_interceptor.c`, `player_vwing.c` | the craft state is allocated with `sizeof` of its type | `rs_malloc(sizeof(*state))` on an `s32 *` allocated 4 bytes, so state writes overwrote heap block headers (demo 3: the next `rs_malloc` failed and a DMA went to NULL) | `test_game_player_render` |
+| `player_awing.c`, `player_vwing.c`, `player_xwing.c`, `player_ywing.c`, `player_snow_speeder.c`, `npc_radar_dish.c` | node matrices through `struct meshdef0_inner`; A-wing and V-wing state by field name; the speeder's player flags by name | `+ 0x1C` and raw state offsets | `test_game_player_render`, `test_game_actor` |
+| `src/menu_overlay/menu_screens.c` | helmet, controller and medal models linked and posed by name | raw node offsets | `test_game_menu_models` (ASan) |
+| `src/mission_overlay/npc_debris_field.c` | `NpcDebrisTemplate.meshName` is a `u32`; the slot view reads `NpcContext.ctx` and `.flags` by name | an 8-byte `char *` over a DAT word (demo 3, `instantiateHobObjectByName`); `flags` at 0x14 read half of `frame`, so the parent path ran on a NULL parent | `test_game_actor` |
+| `npc_at_at.c`, `npc_at_st.c`, `src/main/mesh_objects.c` | AT-AT and AT-ST model, header and joint views take their offsets from `MeshInstance`, `object_entry` and `meshdef0_inner` | `animTree` at 0x18 read the mesh header (demo 4, `flattenAnimTreeAndAllocateSlot` on NULL) | `test_game_actor`, `test_game_camera` |
+| `include/main/explosion_effects.h`, `explosion_effects.c`, `player_craft_physics.c`, `npc_water_craft.c` | the wake's trail offset and palette are `void *` | they went through `s32`, cutting stack addresses (demo 4, `attachEmitterToNpc`) | `test_game_wake` (built as PIE) |
+| `include/main/random_effect_npcs.h`, `random_effect_npcs.c`, `port/src/smoke_ramps.c` | `gSmokeColorRamp` and `gSmokeColorRampAlt` live in the low block (`rs64_smoke_ramp`) | emitters keep their palette in a 32-bit word; a bss address above 4 GB faulted when the particles were drawn (demo 4, `spawnEmitterParticle`) | `test_game_wake` |
+| `src/main/effect_objects.c`, `src/main/player_struct_init.c` | the view cameras anchor on `gPlayers[i].inner.craftMatrix` and read `inner.craftAngles` by name | `gPlayers + 0x254` / `+ 0x284` are the N64 offsets; natively they pointed into the middle of the player, so a chase camera's matrix held NaN and `raycastTerrain` indexed `tile_indices` by `(s32)NaN` (demo 0's second play) | `test_game_camera_los` |
+
+With these, `boot_demo` runs to `mission_frame#60` (FRAMES 3600, `WILL_FAIL` removed; per-run timeout 1800 s, CTest
+timeout 2400 s): the attract cycle plays demos 0, 1, 2 (back to the title at frame 720), 3, 4 (back at frame 180) and
+0 again, and a 3600-frame run takes about 650 s on this machine. Demo 5 plays only every fifth cycle
+(`cycleIdleDemoId`). With `-DREPEAT=1` both runs end on the same line (`frame 180 pos 43.0059 -4.38742 36.1346`), and
+two traces of every mission frame's timestep and player position to frame 300 were identical. Demo 0's mission is lost
+at frame 298 (open guess 64), demos 2 and 4 end early (guess 68), and mission screenshots show only the HUD (guess 69).
+
+Found and not fixed (not reached by the six demos):
+
+- `menu_screens.c`: `allocControllerLabelLines` / `drawControllerLabelLines` build a node, mesh and faces by hand at
+  raw offsets (label + 0x38 node, + 0x48 / 0x84 meshdef1, + 0x54 matrix, faces at 0xE0 / 0xF0, stride 0x1B8).
+- `npc_spawn_groups.c`: raw `s + 0x1C` views.
+- Harmless while the arena sits below 4 GB: `(s32)group` in `snd_file_parsing.c`, the Naboo starfighter's `s32` node
+  slots (written and read only as `s32`), the hangar's `s32 modelInstance`.
