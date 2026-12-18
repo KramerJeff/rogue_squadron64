@@ -7,14 +7,53 @@
 #define MAX_SIDE 1024
 #define TLUT_BASE 0x800
 
+#define CACHE_SETS 128
+#define CACHE_WAYS 4
+#define CACHE_MAX_TEXELS (128 * 128)
+
+typedef struct {
+    u64 key;
+    u32 *rgba;
+    u32 texels;
+    u32 used;
+} DecodedTexture;
+
+static DecodedTexture decoded[CACHE_SETS][CACHE_WAYS];
+static u32 decoded_clock;
+static u32 decode_count;
+
+u32 rs64_gfx_texture_decode_count(void) {
+    return decode_count;
+}
+
+static u64 mix64(u64 h) {
+    h ^= h >> 33;
+    h *= 0xFF51AFD7ED558CCDull;
+    h ^= h >> 33;
+    h *= 0xC4CEB9FE1A85EC53ull;
+    h ^= h >> 33;
+    return h;
+}
+
 static u64 hash_bytes(u64 h, const void *p, size_t n) {
     const u8 *b = p;
-    size_t i;
-    for (i = 0; i < n; i++) {
+    u64 lane[4] = {h, h ^ 0x9E3779B97F4A7C15ull, h ^ 0xBF58476D1CE4E5B9ull, h ^ 0x94D049BB133111EBull};
+    size_t i = 0;
+    int k;
+    for (; i + 32 <= n; i += 32) {
+        for (k = 0; k < 4; k++) {
+            u64 w;
+            memcpy(&w, b + i + k * 8, 8);
+            lane[k] = (lane[k] ^ w) * 0x100000001B3ull;
+            lane[k] ^= lane[k] >> 29;
+        }
+    }
+    h = mix64(lane[0]) ^ mix64(lane[1] + 1) ^ mix64(lane[2] + 2) ^ mix64(lane[3] + 3) ^ n;
+    for (; i < n; i++) {
         h ^= b[i];
         h *= 0x100000001B3ull;
     }
-    return h;
+    return mix64(h);
 }
 
 static u32 side(u16 lo, u16 hi) {
@@ -112,6 +151,44 @@ static Rs64GfxTexture *add_texture(Rs64GfxFrame *f) {
     return &f->textures[f->texture_count++];
 }
 
+static int cached_texels(u64 key, u32 *out, u32 texels) {
+    DecodedTexture *set = decoded[key % CACHE_SETS];
+    int i;
+    for (i = 0; i < CACHE_WAYS; i++) {
+        if (set[i].rgba != NULL && set[i].key == key && set[i].texels == texels) {
+            set[i].used = ++decoded_clock;
+            memcpy(out, set[i].rgba, texels * sizeof(u32));
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void remember_texels(u64 key, const u32 *rgba, u32 texels) {
+    DecodedTexture *set = decoded[key % CACHE_SETS];
+    DecodedTexture *slot = &set[0];
+    int i;
+    if (texels > CACHE_MAX_TEXELS) {
+        return;
+    }
+    for (i = 1; i < CACHE_WAYS; i++) {
+        if (set[i].rgba == NULL || (slot->rgba != NULL && set[i].used < slot->used)) {
+            slot = &set[i];
+        }
+    }
+    if (slot->texels != texels) {
+        u32 *p = realloc(slot->rgba, texels * sizeof(u32));
+        if (p == NULL) {
+            return;
+        }
+        slot->rgba = p;
+        slot->texels = texels;
+    }
+    memcpy(slot->rgba, rgba, texels * sizeof(u32));
+    slot->key = key;
+    slot->used = ++decoded_clock;
+}
+
 int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
     const Rs64GfxTile *t = rs64_gfx_tile(tile);
     const u8 *tmem = rs64_gfx_tmem();
@@ -145,10 +222,14 @@ int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
         fprintf(stderr, "rs64: out of memory for a %ux%u texture\n", (unsigned)w, (unsigned)h);
         abort();
     }
-    for (y = 0; y < h; y++) {
-        for (x = 0; x < w; x++) {
-            tex->rgba[y * w + x] = fetch(t, tmem, x, y, tt);
+    if (!cached_texels(key, tex->rgba, w * h)) {
+        decode_count++;
+        for (y = 0; y < h; y++) {
+            for (x = 0; x < w; x++) {
+                tex->rgba[y * w + x] = fetch(t, tmem, x, y, tt);
+            }
         }
+        remember_texels(key, tex->rgba, w * h);
     }
     return (int)(tex - f->textures);
 }

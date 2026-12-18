@@ -102,6 +102,7 @@ int rs64_gfx_tmem_guard_intact(void);
 u32 rs64_gfx_texture_epoch(void);
 void rs64_gfx_texture_epoch_bump(void);
 int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile);
+u32 rs64_gfx_texture_decode_count(void);
 void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s);
 Rs64GfxDraw *rs64_gfx_open_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto);
 int rs64_gfx_slot_clip(int slot, float out[4]);

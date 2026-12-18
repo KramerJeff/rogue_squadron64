@@ -381,6 +381,30 @@ static void cache_hits_on_same_bytes(Rs64GfxFrame *f) {
     }
 }
 
+static void decode_reused_across_frames(Rs64GfxFrame *f) {
+    static const u8 b[16] = {0x12, 0x35, 0x56, 0x79, 0x9A, 0xBD, 0xDE, 0xF1,
+                             0x0F, 0xED, 0xCB, 0xA9, 0x87, 0x65, 0x43, 0x21};
+    static const u8 c[16] = {0x21, 0x43, 0x65, 0x87, 0xA9, 0xCB, 0xED, 0x0F,
+                             0xF1, 0xDE, 0xBD, 0x9A, 0x79, 0x56, 0x35, 0x12};
+    u32 first[8];
+    u32 before;
+    const Rs64GfxTexture *t = load_and_decode(f, 30, b, sizeof(b), G_IM_FMT_RGBA, G_IM_SIZ_16b, 1);
+
+    check(t != NULL && t->width == 4 && t->height == 2, "reuse: first frame decodes 4x2");
+    if (t == NULL) {
+        return;
+    }
+    memcpy(first, t->rgba, sizeof(first));
+    before = rs64_gfx_texture_decode_count();
+    t = load_and_decode(f, 30, b, sizeof(b), G_IM_FMT_RGBA, G_IM_SIZ_16b, 1);
+    check(rs64_gfx_texture_decode_count() == before, "reuse: the next frame does not decode the same texture again");
+    check(t != NULL && t->width == 4 && t->height == 2 && memcmp(t->rgba, first, sizeof(first)) == 0,
+          "reuse: the next frame gets the same texels");
+    t = load_and_decode(f, 30, c, sizeof(c), G_IM_FMT_RGBA, G_IM_SIZ_16b, 1);
+    check(rs64_gfx_texture_decode_count() == before + 1, "reuse: different bytes decode");
+    check(t != NULL && memcmp(t->rgba, first, sizeof(first)) != 0, "reuse: different bytes give different texels");
+}
+
 int main(void) {
     static Rs64GfxFrame frame;
 
@@ -397,5 +421,6 @@ int main(void) {
     loadtile_odd_row_swap(&frame);
     oversized_load_clamped(&frame);
     cache_hits_on_same_bytes(&frame);
+    decode_reused_across_frames(&frame);
     return failures != 0;
 }

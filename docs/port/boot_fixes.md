@@ -597,3 +597,16 @@ and goes through the game-over results screen, the Elite Rogues table and accoun
 | File | What | Status |
 |---|---|---|
 | `src/menu_overlay/menu_screens.c` | `runMainMenu` reads `resetEliteRoguesState`'s return value as the Elite Rogues state (an original bug that works on the N64 because the function leaves `&gEliteRoguesState` in `v0`); natively the void function returned garbage, so the table shown after a game over crashed in `eliteRoguesMenuHandler` at address 0x4 | fixed: `resetEliteRoguesState` returns `&gEliteRoguesState` natively (`test_game_save_slots`) |
+
+### The title frame rate under load
+
+`title_rate` (at least 200 frames in the 10 s after the title) got about 300 frames alone but 139 in a full
+`ctest -j4` run. With 12 busy loops on the 12 cores it got 98-136 frames, and two of six runs timed out before the
+title. The cause was not the thread hand-off (each switch waited 40-190 µs) but the render thread's CPU time: 17 ms a
+title frame, run at a third of its speed once every core was shared (decisions.md, 3c side: thread hand-off). Since the
+fix, the title runs at 600 frames in 10 s alone, 477-552 with 12 busy loops and 499-532 with 24 (94 before).
+
+| File | What | Status |
+|---|---|---|
+| `port/src/gfx/texture.c` | every frame decoded each texture again, and each texture lookup hashed 4 KiB of TMEM a byte at a time | fixed: decoded textures are kept across frames by key and copied into the frame; the hash reads 8 bytes at a time (`test_gfx_texture` `decode_reused_across_frames`, seen failing first) |
+| `port/src/gfx/tmem.c` | LoadBlock copied each byte into TMEM through two function calls | fixed: whole words are copied as two 4-byte halves, swapped on odd rows (`loadtile_odd_row_swap`, `oversized_load_clamped`) |

@@ -116,7 +116,15 @@ static void load_block(Rs64GfxFrame *f, u32 w0, u32 w1) {
     if (timg_siz == G_IM_SIZ_32b) {
         base &= TMEM_HALF - 1;
     }
-    for (i = 0; i < size; i += timg_siz == G_IM_SIZ_32b ? 4 : 1) {
+    i = 0;
+    if (timg_siz != G_IM_SIZ_32b && (base & 7) == 0) {
+        for (; i + 8 <= size && base + i + 8 <= TMEM_SIZE; i += 8) {
+            int odd = dxt != 0 && (((i / 8) * dxt) >> 11) & 1;
+            memcpy(&tmem.bytes[base + i + (odd ? 4 : 0)], src + i, 4);
+            memcpy(&tmem.bytes[base + i + (odd ? 0 : 4)], src + i + 4, 4);
+        }
+    }
+    for (; i < size; i += timg_siz == G_IM_SIZ_32b ? 4 : 1) {
         u32 word = (timg_siz == G_IM_SIZ_32b ? i / 2 : i) / 8;
         int odd = dxt != 0 && ((word * dxt) >> 11) & 1;
         put_texel(base, i, timg_siz, src + i, odd);
