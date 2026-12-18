@@ -27,11 +27,15 @@ desktop). Milestone 5 is the first time the game draws, plays sound and reads bu
   is only the viewport, so nothing is thrown away.
 - **Controls:** the desktop gamepad mapping (milestone 3 owner decisions), since the Thor's built-in controls are a
   standard Android gamepad: left stick flies; A = A; B = B; left trigger = Z; right trigger = R; right stick = C
-  buttons; Start = Start; Y not inverted. *My call:* d-pad = N64 d-pad, left shoulder = L. X, Y, right shoulder and
-  Select do nothing.
+  buttons; Start = Start; Y not inverted. *My call:* d-pad = N64 d-pad, left shoulder = L. X, Y and right shoulder do
+  nothing in the game; Select shows or hides the frame-time display (owner addition, 2026-12-18).
 - **Rumble:** on. The Thor's vibration motor stands in for the Rumble Pak.
 - **Saves:** the EEPROM file lives in app storage and survives app updates (`adb install -r`). Uninstalling deletes
   it.
+- **Crash log** (owner addition, 2026-12-18): every run's messages, and a crash report if it crashes, are kept in app
+  storage and read later over `adb`. See [Crash log and frame-time display](#crash-log-and-frame-time-display).
+- **Frame-time display** (owner addition, 2026-12-18): Select shows or hides frame rate and frame times in the black
+  bar beside the picture.
 
 ## Goals, non-goals, anti-goals
 
@@ -156,6 +160,29 @@ results go in `docs/port/thor_app.md`. The rest of the plan follows from what it
   rate (*builder's call:* asking Android for 60 Hz through `Surface.setFrameRate` if 120 Hz shows uneven pacing).
 - Sound goes through SDL's Android audio (AAudio) at the game's output rate, with the desktop sink's buffering.
 
+## Crash log and frame-time display
+
+Added by the owner on 2026-12-18 from the enhancement list (`docs/port/enhancements.md`). Neither changes the game.
+Suspend and resume, the third item picked, was already in this design ([Pause and resume](#pause-and-resume)).
+
+- **Crash log.** On Android, standard error goes nowhere, so the port's crash report (signal, address, pc and a
+  backtrace, written by `rs64_install_crash_handler` in `port/src/rdram.c`) is lost today. At start-up on Android,
+  before anything else, the port points standard error at `files/logs/last_run.log`, after renaming the previous one
+  to `previous_run.log`, so the run that crashed is still there after the owner reopens the app. Every message the
+  port already prints there (`unimplemented:`, rejected files, crash reports) is kept with no new code paths. The
+  crash report also prints the load address of `librs64.so`, so its frames resolve with
+  `addr2line -e build/android/librs64.so <pc - base>`. The owner reads the logs with
+  `adb shell run-as rs64.app cat files/logs/previous_run.log` (the debug build is debuggable, so `run-as` works);
+  `docs/port/thor_app.md` gives the command. No upload, no screen, no internet permission. *My call:* two files,
+  never more, so storage stays bounded.
+- **Frame-time display.** Select (unused in the owner's mapping) shows or hides it; on the desktop, F3 does the same
+  and `RS64_FRAME_STATS=1` starts with it on. It shows, refreshed once a second: game frames per second, average and
+  worst frame time in milliseconds, and how much of the frame the renderer took. It is drawn by the port with its own
+  small built-in digit font (no game art), in the black bar to the right of the 4:3 picture, so it never covers the
+  game; on a screen with no bar it sits in the top-right corner over the picture. While it is on, the same numbers go
+  to the log once a second, so a run can be measured without screenshots. *My call:* it starts off and is not
+  remembered between launches, since the app has no settings.
+
 ## Testing
 
 The CLAUDE.md test rule applies ("Which native tests to run", owner decision 2026-12-17): every task runs
@@ -166,14 +193,18 @@ task. Every plan and agent brief cites it.
 - **Desktop tests (CTest):** the pause and resume path (a `boot` test that pauses on the title for several seconds,
   resumes, and checks the game's clock moved by only the time it ran and that audio and frames carry on); the
   rumble mapping (a `unit` test that `osMotorStart` / `osMotorStop` reach the rumble call); the ROM-start arguments
-  (a `unit` test of the argument parsing the app relies on).
+  (a `unit` test of the argument parsing the app relies on); the crash log (a `unit` test that crashes a child
+  process and finds the report and the library base in the log, and that a second start keeps exactly the previous
+  log); the frame-time display (`unit` tests of the numbers from known frame times and of where the panel sits for
+  2400×1080, 1920×1080 and 1080×1080).
 - **Build tests:** the APK builds from a clean `build/`; its `lib/arm64-v8a/` holds exactly `librs64.so` and
   `libSDL2.so`; `librs64.so` exports only the allowed symbols (a `unit` test reads its dynamic symbol table); the APK
   contains no ROM bytes (a test searches it for a few known ROM byte runs, skipping without the ROM).
 - **On the Thor (the owner, with the steps written in `docs/port/thor_app.md`):** first launch with a wrong file,
   then the right one; title screen with sound; controls from the title to a mission; rumble when hit; close the lid
   mid-mission for a minute and resume; close the app and reopen it (fresh start, save kept); `adb install -r` an
-  update (save kept). Milestone 5 closes when the owner has done all of these.
+  update (save kept); Select shows and hides the frame-time display; after a run, `previous_run.log` reads back over
+  `adb`. Milestone 5 closes when the owner has done all of these.
 
 ## Left to the builder
 

@@ -41,8 +41,8 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 
 - ⚑ **Save states**: quick save and load anywhere. Much easier once fibers put the whole game in one place in
   memory.
-- **Suspend and resume.** Close the lid or switch apps and come back mid-mission. Android needs it anyway, so it
-  fits milestone 5.
+- **Suspend and resume.** Close the lid or switch apps and come back mid-mission. Already in milestone 5
+  (owner confirmed 2026-12-18).
 - ⚑ **Button remapping, stick dead zone and response curve.** Milestone 5 has no settings screen by design.
 - **Frame pacing for the Thor's 120 Hz panel**, so motion looks even.
 
@@ -57,9 +57,9 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 
 ### Development and safety
 
-- **Crash log in app storage** on the Thor, readable later without the desktop.
+- **Crash log in app storage** on the Thor, readable later without the desktop. Added to milestone 5 (Task 7), 2026-12-18.
 - **Input recorder**: record a hand-flown run and replay it as a test. The input-script player already exists.
-- **Frame-time overlay**, to measure the Thor before deciding on parallel drawing or 60 fps.
+- **Frame-time overlay**, to measure the Thor before deciding on parallel drawing or 60 fps. Added to milestone 5 (Task 7), 2026-12-18.
 - **Automatic builds on GitHub** running the tests that need no ROM.
 
 ## Recommended first

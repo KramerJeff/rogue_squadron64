@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** an APK built from source with one command that, on the Thor, asks for the ROM once, then boots straight into the game with picture, sound, controls, rumble, saves, and pause on lid close.
+**Goal:** an APK built from source with one command that, on the Thor, asks for the ROM once, then boots straight into the game with picture, sound, controls, rumble, saves, pause on lid close, a run log kept in app storage, and a frame-time display on Select.
 
 **Architecture:** the game and port code build as `librs64.so`, loaded by SDL2's Android activity through a subclass of ours (`rs64.app.GameActivity`). Pause and resume is built and tested on the desktop first, then wired to Android's lifecycle. The APK is packed by a PowerShell script with the SDK's command-line tools, as milestone 0's probe was; no Gradle.
 
@@ -22,7 +22,7 @@
 - Tests (CLAUDE.md "Which native tests to run", owner decision 2026-12-17): after a small fix run `ctest --test-dir build/native -L unit -j4` plus the nearest boot or menu test; run the full `ctest --test-dir build/native -j4` and `cmake --build build/android` before every commit, at the end of every task, and after any change to the OS layer, the renderer, memory or heap code, the audio mixer, the boot path or how tests launch `rs64`. Every new test carries exactly one label (`unit`, `slow`, `boot`, `menus`). A failure seen only under `-j4` is a bug.
 - Downloading SDL2's source needs the owner's yes first (file, source, size). It goes in ignored `build/`, with its sha256 pinned in the script.
 - Package `rs64.app`, label "Rogue Squadron 64", `minSdkVersion` and `targetSdkVersion` 33, landscape, full screen, `VIBRATE` permission, no internet permission, arm64-v8a only.
-- `--mission`, `--input`, `--exit-at`, `--pause-at`, `--resume-after` and the other test flags stay desktop-only.
+- `--mission`, `--input`, `--exit-at`, `--pause-at`, `--resume-after`, `--log-dir` and the other test flags stay desktop-only.
 - `librs64.so` exports only `SDL_main` and `Java_rs64_app_*` symbols (the Adreno shader compiler crashed with symbols exported).
 - Rulings go in `docs/port/decisions.md` as `- **5 Task N:** <decision> — <why> — cost if wrong: <...>`; guesses in `docs/port/open_guesses.md` under "## Thor app (milestone 5)"; device findings in `docs/port/thor_app.md`.
 
@@ -32,7 +32,7 @@
 2. Pausing while a graphics or audio task is in flight, and resuming many times in a row: no deadlock, no lost frame, and the game clock advances only by running time. Test in Task 2.
 3. A second controller or a Bluetooth pad connected alongside the Thor's built-in controls: port 0 must stay the built-in controls unless they are absent. Test in Task 4.
 4. A game save in progress when the app is closed or killed: the EEPROM file must never be left half-written. Test in Task 2.
-5. `adb install -r` over an older build: the save and the ROM copy survive, and a ROM copy from a changed sha1 rule is not trusted blindly. Test in Task 5 and the owner check in Task 7.
+5. `adb install -r` over an older build: the save and the ROM copy survive, and a ROM copy from a changed sha1 rule is not trusted blindly. Test in Task 5 and the owner check in Task 8.
 
 ---
 
@@ -141,12 +141,35 @@
 - [ ] **Step 2:** In `sdl_main.c`, on the Task 1 trigger call `rs64_game_pause` and `rs64_present_surface_lost`; on the return trigger call `rs64_present_surface_restored` (which calls `rs64_gles_context_lost` when `eglGetCurrentContext` no longer matches) then `rs64_game_resume`. Set `SDL_HINT_ANDROID_BLOCK_ON_PAUSE` to "1" and `SDL_HINT_ANDROID_BLOCK_ON_PAUSE_PAUSEAUDIO` to "1".
 - [ ] **Step 3:** Full suite and Android build; build the APK; commit; ledger.
 
-### Task 7: The owner's checks on the Thor, and records
+### Task 7: Crash log and frame-time display
+
+Added 2026-12-18 by the owner (spec section "Crash log and frame-time display").
+
+**Files:**
+- Create: `port/src/run_log.c`, `port/src/run_log.h`, `port/src/frame_stats.c`, `port/src/frame_stats.h`, `port/src/gles/overlay.c`, `port/src/gles/overlay.h` (the built-in digit font as a small bitmap table)
+- Modify: `port/src/rdram.c` (the crash report prints the image base from `rs64_image_bounds`), `port/src/main.c`, `port/src/android/sdl_main.c`, `port/src/present.c`, `port/src/input/input.c`, `port/src/input/input.h`
+- Test: `port/tests/test_run_log.c` (unit), `port/tests/test_frame_stats.c` (unit), `port/tests/test_overlay_layout.c` (unit), `port/tests/test_input_map.c` (extend)
+
+**Interfaces:**
+- Consumes: `rs64_image_bounds` (Task 3), `rs64_viewport_4_3` (Task 4), the input map (Task 4).
+- Produces (`run_log.h`): `int rs64_run_log_open(const char *dir);` (renames `last_run.log` to `previous_run.log`, opens a new `last_run.log`, points fd 2 at it; 0 on success). Called first in `SDL_main` with `<filesDir>/logs`; never on the desktop unless `--log-dir <dir>` is given (desktop-only flag, for the tests).
+- Produces (`frame_stats.h`): `typedef struct { int fps; double avg_ms; double worst_ms; double render_ms; } Rs64FrameStats;` `void rs64_frame_stats_add(long long frame_ns, long long render_ns);` `int rs64_frame_stats_take(long long now_ns, Rs64FrameStats *out);` (1 once a second with the last second's numbers, else 0).
+- Produces (`overlay.h`): `void rs64_overlay_place(int w, int h, int *x, int *y, int *pw, int *ph);` `void rs64_overlay_draw(const Rs64FrameStats *s);` `void rs64_overlay_toggle(void);` `int rs64_overlay_on(void);`
+- Produces (`input.h`): `RS64_PAD_BACK` (Select) sets no N64 button and calls `rs64_overlay_toggle` on its press edge.
+
+- [ ] **Step 1:** Write `test_run_log.c`: `test_second_open_keeps_previous` (open twice in a temp dir, writing "one" then "two" to fd 2: `previous_run.log` holds "one", `last_run.log` holds "two", no third file); `test_crash_report_lands_in_log` (fork; the child opens the log, installs the crash handler and raises `SIGSEGV`; the parent finds `crash: signal 11`, a `base 0x` line and at least one backtrace line in `last_run.log`). Run; FAIL; implement `run_log.c` and the base line in `rdram.c`'s handler (async-signal-safe, like the rest of it); PASS.
+- [ ] **Step 2:** Write `test_frame_stats.c`: 60 frames of 16.7 ms with render 5 ms in one second give `fps` 60, `avg_ms` 16.7 ±0.1, `worst_ms` 16.7, `render_ms` 5.0; one 50 ms frame among them makes `worst_ms` 50; `take` returns 0 before a second has passed and 1 after. Run; FAIL; implement; PASS.
+- [ ] **Step 3:** Write `test_overlay_layout.c`: 2400×1080 puts the panel inside the right bar (x ≥ 1860); 1920×1080 inside the right bar (x ≥ 1680); 1080×1080 (no side bar) in the top-right corner inside the screen. Run; FAIL; implement `rs64_overlay_place`; PASS.
+- [ ] **Step 4:** Extend `test_input_map.c`: `test_select_toggles_overlay` (a press edge of `RS64_PAD_BACK` flips `rs64_overlay_on()`, holding it does not flip again, and `button` stays 0). Run; FAIL; implement; PASS. Desktop: F3 toggles, `RS64_FRAME_STATS=1` starts it on.
+- [ ] **Step 5:** Wire it: `present.c` feeds `rs64_frame_stats_add` each presented frame, draws `rs64_overlay_draw` after the game image when on, and while on prints `frames: <fps> fps avg <a> ms worst <w> ms render <r> ms` to stderr once a second. Take a desktop `--screenshot` with `RS64_FRAME_STATS=1` on the title, look at it, and check the panel sits beside the picture.
+- [ ] **Step 6:** Full suite and Android build; commit; ledger.
+
+### Task 8: The owner's checks on the Thor, and records
 
 **Files:**
 - Modify: `docs/port/thor_app.md` (the owner's steps and results), `docs/HISTORY.md`, `docs/ROADMAP.md`, `docs/port/undefined_symbols.md`, `CLAUDE.md` (the "Native build" paragraph gains how to build and install the APK)
 
-- [ ] **Step 1:** Write the owner's steps in `thor_app.md`: install with `port/android/app/build.ps1 -Install`; first launch with a wrong file, then the right ROM; title screen with sound; controls from the title through a mission start, every mapped button once; rumble when hit; lid closed mid-mission for 60 s, opened (same moment, no jump, sound back); Back closes the app, relaunch starts fresh with the save kept; `build.ps1 -Install` again (`adb install -r`), save and ROM kept.
+- [ ] **Step 1:** Write the owner's steps in `thor_app.md`: install with `port/android/app/build.ps1 -Install`; first launch with a wrong file, then the right ROM; title screen with sound; controls from the title through a mission start, every mapped button once; rumble when hit; lid closed mid-mission for 60 s, opened (same moment, no jump, sound back); Back closes the app, relaunch starts fresh with the save kept; `build.ps1 -Install` again (`adb install -r`), save and ROM kept; Select shows and hides the frame-time display in the right-hand bar, and its numbers are noted; after closing the app, `adb shell run-as rs64.app cat files/logs/previous_run.log` prints that run's log.
 - [ ] **Step 2:** The owner runs them; record each result. A failure becomes a fix with a test, as in earlier tasks.
 - [ ] **Step 3:** Records: HISTORY section with lessons, ROADMAP line, regenerate `undefined_symbols.md`, the CLAUDE.md paragraph.
 - [ ] **Step 4:** Full suite and Android build; commit.
