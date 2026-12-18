@@ -198,6 +198,7 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_view_layouts ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
     rs64_add_game_test(test_game_dat_route ${RS64_ROOT}/port/src/spline.c)
+    rs64_add_game_test(test_game_demo ${RS64_ROOT}/port/src/assets/demo.c)
     rs64_add_game_test(test_game_save_readback ${RS64_ROOT}/port/src/byteswap.c ${RS64_PATCHED}/src/zlib/adler32.c)
     set_tests_properties(test_game_save_readback PROPERTIES FIXTURES_REQUIRED menus_save SKIP_RETURN_CODE 77
         ENVIRONMENT RS64_SAVE=${CMAKE_CURRENT_BINARY_DIR}/menus_bridge_save/eeprom.bin)
@@ -343,12 +344,12 @@ add_test(NAME golden_title
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DNAME=title_screen -DTIMEOUT=120
     -P ${RS64_ROOT}/port/tests/golden.cmake)
-set_tests_properties(golden_title PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM;SKIP: no reference")
+set_tests_properties(golden_title PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM;SKIP: no reference;SKIP: no EGL display")
 add_test(NAME golden_demo
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DNAME=demo -DTIMEOUT=900
     -P ${RS64_ROOT}/port/tests/golden.cmake)
-set_tests_properties(golden_demo PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM;SKIP: no reference" TIMEOUT 1200
+set_tests_properties(golden_demo PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM;SKIP: no reference;SKIP: no EGL display" TIMEOUT 1200
     LABELS boot)
 add_test(NAME golden_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_golden.py)
@@ -373,6 +374,11 @@ add_test(NAME boot_demo
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DFRAMES=3600 -P ${RS64_ROOT}/port/tests/boot_demo.cmake)
 set_tests_properties(boot_demo PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 2400 LABELS boot)
+add_test(NAME boot_demo_repeat
+    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/boot_demo_repeat -DFRAMES=300 -DREPEAT=1 -DDEMO=0
+    -P ${RS64_ROOT}/port/tests/boot_demo.cmake)
+set_tests_properties(boot_demo_repeat PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 900 LABELS boot)
 function(rs64_add_menus_test name script milestone)
     add_test(NAME ${name}
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64

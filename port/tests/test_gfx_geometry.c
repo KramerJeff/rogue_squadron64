@@ -684,6 +684,33 @@ static void trigen_reads_no_further_than_its_blocks(Rs64GfxFrame *f) {
     check(f->errors == 0 && f->vertex_count == 96, "trigen end: a shift reads a smaller colour block");
 }
 
+static void trigen_rejects_a_side_that_does_not_halve(Rs64GfxFrame *f) {
+    u8 *end = rs64_rdram_end();
+    s8 *h = (s8 *)(end - 49);
+    u8 *c = end - 49 * 4 - 49;
+    TestCell m;
+    int k;
+
+    for (k = 0; k < 49; k++) {
+        h[k] = (s8)height_at(k);
+    }
+    m = cell(h, c, 0);
+    m.n = 7;
+    m.lod[1] = 2;
+    m.lod[2] = 2;
+    m.lod[3] = 2;
+    m.lod[4] = 2;
+    trigen_list(f, &m, 54);
+    check(f->errors == 1 && f->vertex_count == 0, "trigen side: side 7 at the end of memory is reported and skipped");
+    m.n = 8;
+    m.heights = (s8 *)(end - 64);
+    m.colours = end - 64 * 4 - 64;
+    memset(m.lod, 0, sizeof(m.lod));
+    m.blend[0] = 0x8000;
+    trigen_list(f, &m, 54);
+    check(f->errors == 1 && f->vertex_count == 0, "trigen side: side 8 is reported and skipped");
+}
+
 static void trigen_colour_shift_samples_every_other_vertex(Rs64GfxFrame *f) {
     TestCell m = cell(grid_heights(51), grid_colours(52), 0);
     const Rs64GfxVertex *v;
@@ -761,6 +788,20 @@ static void fog_behind_the_camera_is_clear(Rs64GfxFrame *f) {
     }
 }
 
+static void fog_of_nan_is_clear(Rs64GfxFrame *f) {
+    Rs64GfxState s;
+    volatile float zero = 0.0f;
+    float nan = zero / zero;
+
+    (void)f;
+    memset(&s, 0, sizeof(s));
+    s.fog_multiplier = 256;
+    s.fog_offset = 0x8000;
+    check(rs64_gfx_fog_alpha(&s, nan, 1.0f) == 0, "fog nan: a NaN depth gets no fog");
+    check(rs64_gfx_fog_alpha(&s, 1.0f, nan) == 0, "fog nan: a NaN w gets no fog");
+    check(rs64_gfx_fog_alpha(&s, 0.0f, 1.0f) == 128, "fog nan: a finite depth still fogs");
+}
+
 static void fog_off_keeps_vertex_alpha(Rs64GfxFrame *f) {
     fog_list(f, 0, depth_vertices(68, 1000, -1000, 0), NULL, 69);
     check(f->vertex_count == 3, "fog off: one triangle");
@@ -818,10 +859,12 @@ int main(void) {
     trigen_faces_up_in_a_y_down_world(&frame);
     trigen_empty_grid_draws_nothing(&frame);
     trigen_reads_no_further_than_its_blocks(&frame);
+    trigen_rejects_a_side_that_does_not_halve(&frame);
     trigen_colour_shift_samples_every_other_vertex(&frame);
     fog_alpha_follows_depth(&frame);
     fog_alpha_clamps(&frame);
     fog_behind_the_camera_is_clear(&frame);
+    fog_of_nan_is_clear(&frame);
     fog_off_keeps_vertex_alpha(&frame);
     fog_reaches_the_triangle_generator(&frame);
     return failures != 0;

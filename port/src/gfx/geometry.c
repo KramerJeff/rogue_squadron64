@@ -197,16 +197,16 @@ static int slot_of(u32 ref) {
     return (int)slot;
 }
 
-static u8 fog_alpha(const Rs64GfxState *s, float z, float w) {
+u8 rs64_gfx_fog_alpha(const Rs64GfxState *s, float z, float w) {
     float a;
-    if (w <= 0.0f) {
+    if (!(w > 0.0f)) {
         return 0;
     }
     a = (z / w * (float)s->fog_multiplier + (float)s->fog_offset) / 256.0f;
-    if (a <= 0.0f) {
+    if (!(a > 0.0f)) {
         return 0;
     }
-    if (a >= 255.0f) {
+    if (!(a < 255.0f)) {
         return 255;
     }
     return (u8)a;
@@ -239,7 +239,7 @@ static void emit(Rs64GfxFrame *f, Rs64GfxState *s, const int idx[3], const u32 o
             rs64_gfx_error(f, "vertex colour outside the colour block", 0xBF, off[i]);
         }
         if (s->draw.geometry_mode & G_FOG) {
-            v[i].a = fog_alpha(s, p->z, p->w);
+            v[i].a = rs64_gfx_fog_alpha(s, p->z, p->w);
         }
     }
     d->vertex_count += 3;
@@ -428,7 +428,8 @@ static void grid_triangle(Rs64GfxFrame *f, Rs64GfxState *s, const GridVertex *a,
         v[i].r = in[i]->rgba[0];
         v[i].g = in[i]->rgba[1];
         v[i].b = in[i]->rgba[2];
-        v[i].a = (s->draw.geometry_mode & G_FOG) ? fog_alpha(s, in[i]->clip[2], in[i]->clip[3]) : in[i]->rgba[3];
+        v[i].a = (s->draw.geometry_mode & G_FOG) ? rs64_gfx_fog_alpha(s, in[i]->clip[2], in[i]->clip[3])
+                                                 : in[i]->rgba[3];
     }
     d->vertex_count += 3;
 }
@@ -506,6 +507,10 @@ static void trigen_grid(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
     }
     if (g.side > TRIGEN_MAX_SIDE || g.level > 8) {
         rs64_gfx_error(f, "triangle generator grid too large", OP_TRIGEN, w0);
+        return;
+    }
+    if (((g.side - 1) & (g.side - 2)) != 0) {
+        rs64_gfx_error(f, "triangle generator side is not a power of two plus one", OP_TRIGEN, w0);
         return;
     }
     g.colour_side = ((g.side - 1) >> g.shift) + 1;

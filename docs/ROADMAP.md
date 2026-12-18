@@ -94,6 +94,11 @@ In rough order of value.
    input; the menus from the title to the hangar launch; the lighting, spline and display-list routines in C; a
    render thread; overlay restores. 100 patches; 35 symbols remain (4 libultra, 3 hand-written assembly, 0 rodata in
    assembly, 19 linker, 7 libc, 2 other). Next: 3b, the attract demo's mission draws.
+   Milestone 3b is done (2026-12-18, `HISTORY.md`, "Thor port milestone 3b"): the attract demos play through the
+   level cutscene into the mission and draw terrain, sky, models, fog, the radar and the HUD; the recorded input
+   replays the same way each run. 123 patches; 29 symbols remain (2 libultra, 3 hand-written assembly, 0 rodata in
+   assembly, 15 linker, 7 libc, 2 other). The demo golden image waits for the owner's N64 capture. Next: 3c, a
+   mission flown by hand (ask the owner for a hand-flown mission frame and the results screen before its goldens).
 
 ## Naming and documentation plan
 

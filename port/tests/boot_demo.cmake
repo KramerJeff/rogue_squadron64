@@ -13,6 +13,10 @@ math(EXPR count "${FRAMES} / 60")
 if(count LESS 1)
     set(count 1)
 endif()
+set(demo_args "")
+if(DEFINED DEMO)
+    set(demo_args --demo "${DEMO}")
+endif()
 set(runs 1)
 if(REPEAT)
     set(runs 2)
@@ -24,6 +28,7 @@ foreach(run RANGE 1 ${runs})
     file(MAKE_DIRECTORY "${save}")
     execute_process(
         COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at "mission_frame#${count}" --headless --timeout 1800
+            ${demo_args}
         RESULT_VARIABLE result
         OUTPUT_VARIABLE out
         ERROR_VARIABLE err)

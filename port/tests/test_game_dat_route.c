@@ -1,6 +1,7 @@
 #include "main/dat_file_loading.c"
 
 #include <math.h>
+#include <setjmp.h>
 #include <stdio.h>
 #include <sys/mman.h>
 
@@ -90,8 +91,39 @@ static void route_anchor_feeds_the_spline(void) {
           "route_anchor_feeds_the_spline: halfway along a straight route");
 }
 
+s32 gDataManifestSlot;
+static jmp_buf exit_jump;
+static int exit_code = -1;
+static u8 dat_buffer[0x100];
+
+void rs64_exit(int code) {
+    exit_code = code;
+    longjmp(exit_jump, 1);
+}
+
+void *load_asset(char *path) {
+    return dat_buffer;
+}
+
+s32 get_asset_size_extra(s32 slot, char *path) {
+    return sizeof(dat_buffer);
+}
+
+int rs64_dat_swap(unsigned char *file, unsigned int size) {
+    return -1;
+}
+
+static void unconvertible_dat_stops_the_game(void) {
+    exit_code = -1;
+    if (setjmp(exit_jump) == 0) {
+        loadDatFile("levels/test");
+    }
+    check(exit_code == 1, "unconvertible_dat_stops_the_game: a dat the converter rejects exits with 1");
+}
+
 int main(void) {
     route_anchor_feeds_the_spline();
+    unconvertible_dat_stops_the_game();
     if (failures != 0) {
         return 1;
     }

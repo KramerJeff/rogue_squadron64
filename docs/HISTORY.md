@@ -63,6 +63,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Thor port: patches instead of shared edits](#thor-port-patches-instead-of-shared-edits-2026-12-13) (2026-12-13)
 - [Thor port milestone 2a: headless boot](#thor-port-milestone-2a-headless-boot-2026-12-13) (2026-12-13)
 - [Thor port milestone 3a: input and menus](#thor-port-milestone-3a-input-and-menus-2026-12-17) (2026-12-17)
+- [Thor port milestone 3b: the demo mission draws](#thor-port-milestone-3b-the-demo-mission-draws-2026-12-18) (2026-12-18)
 
 ## Port pass from the build-check fork (2026-11-28)
 
@@ -1840,3 +1841,38 @@ Lessons:
 - WSL ignores `ulimit -c 0` and writes about 550 MB per crash to `%LOCALAPPDATA%\Temp\wsl-crashes`; turn dumps
   off in the crash handler instead. A debugging session filled the disk.
 - Screenshots must wait until a screen is still: `--exit-at <milestone>+<seconds>` with `--screenshot`.
+
+## Thor port milestone 3b: the demo mission draws (2026-12-18)
+
+Left idle on the title, the game now plays its attract demos through the level cutscene into the mission and draws
+the world: textured terrain, the sky, models with their materials and colours, fog, the radar map and the HUD.
+`boot_demo` plays the first demo for 3,600 mission frames (a minute of flight) with no crash, and
+`boot_demo_repeat` plays demo 0 (Mos Eisley) twice to frame 300 and checks both runs reach the same craft position,
+so the recorded input replays the same way each run. `rs64 --demo <0-5>` picks the first demo. Other changes:
+- A sweep of mission code patched every byte, halfword and offset view of big-endian data by name, each with a test
+  that compiles the patched file (`test_game_*`).
+- DAT item bodies are converted by (list type, subtype) from a table of every pair in the blob's 24 DATs; a DAT the
+  converter rejects stops the game, naming the reason.
+- The renderer draws Factor 5's 0x05 terrain-tile generator on the CPU and fogs vertices by depth (move-words 8 and
+  0xA); 0xBE writes other mode high, so textures are filtered.
+- Game code links libultra's `sinf` and `cosf` from `port/src/n64_libm.c` (checked bit for bit by `difftest_libm`),
+  since glibc's differ often enough to make a replayed demo drift.
+- `weapon_info` and the demo input are swapped on load; every self-built hit message gets a real pointer field.
+- `golden_demo` checks demo 0 at mission frame 300, and golden tests skip rather than pass when there is no EGL.
+
+There are 123 patches; 29 symbols remain undefined (2 libultra, 3 hand-written assembly, 0 rodata in assembly,
+15 linker, 7 libc, 2 other). The demo golden image waits for the owner's N64 capture of the same frame; the
+arm64 fused multiply-add question (open guess 70) waits for a run on the Thor.
+
+Lessons:
+- N64 views of big-endian data were again the main class of bug: a byte or halfword read of a word, a pointer cut to
+  `s32`, a struct padded to N64 offsets, an N64 alias given a zero stand-in at link. They showed as a 256-times
+  damage table (players killed in two demos), a view matrix written over the camera's `fov`, the depth clear drawn
+  as a white fill, and every face of a model taking its file's first material. Sweep for the class first, then fix
+  by name with a test that compiles the patched file.
+- 0xBE is the other-mode-high write (microcode IMEM 0x12E4), not low: the renderer had put the texture filter bits
+  into the render mode, so every texture was point sampled. Read the microcode's handler before trusting an F3D name.
+- The owner's captures settled guesses no test could: the blue Mos Eisley sky, the radar's orange wedge, the Y-wing
+  chase view and the smooth title. Ask for a capture as soon as a ruling rests on how a screen looks.
+- A host libm differs from libultra's in the last bit often enough to move a replayed flight; anything a demo
+  replays through must be bit for bit.
