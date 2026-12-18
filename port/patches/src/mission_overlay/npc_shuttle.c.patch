@@ -37,6 +37,15 @@
  
  void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 projectileSlot UNUSED, s32 shooterSlot UNUSED, s32 damageType) {
      f32 velocity[4];
+@@ -479,7 +481,7 @@
+     u16 shooterSlot;
+     u16 damageType;
+     u16 damage;
+-    s32 hitPosVel;
++    f32 *hitPosVel;
+ };
+ 
+ extern u8 gCinematicActive;
 @@ -606,8 +608,8 @@
          rotateMat34Z(ctx->mesh->meshdef0[0].mtx, tmpl->rot[2]);
          translateMat34(ctx->mesh->meshdef0[0].mtx, ctx->frame.m[0][0], ctx->frame.m[0][1], ctx->frame.m[0][2]);

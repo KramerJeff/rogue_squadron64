@@ -434,11 +434,9 @@ Stops after the checkpoint (frames 300 to 3600, demos 0 to 5):
 | `src/main/effect_objects.c`, `src/main/player_struct_init.c` | the view cameras anchor on `gPlayers[i].inner.craftMatrix` and read `inner.craftAngles` by name | `gPlayers + 0x254` / `+ 0x284` are the N64 offsets; natively they pointed into the middle of the player, so a chase camera's matrix held NaN and `raycastTerrain` indexed `tile_indices` by `(s32)NaN` (demo 0's second play) | `test_game_camera_los` |
 
 With these, `boot_demo` runs to `mission_frame#60` (FRAMES 3600, `WILL_FAIL` removed; per-run timeout 1800 s, CTest
-timeout 2400 s): the attract cycle plays demos 0, 1, 2 (back to the title at frame 720), 3, 4 (back at frame 180) and
-0 again, and a 3600-frame run takes about 650 s on this machine. Demo 5 plays only every fifth cycle
-(`cycleIdleDemoId`). With `-DREPEAT=1` both runs end on the same line (`frame 180 pos 43.0059 -4.38742 36.1346`), and
-two traces of every mission frame's timestep and player position to frame 300 were identical. Demo 0's mission is lost
-at frame 298 (open guess 64), demos 2 and 4 end early (guess 68), and mission screenshots show only the HUD (guess 69).
+timeout 2400 s), about 650 s on this machine. Demo 5 plays only every fifth cycle (`cycleIdleDemoId`). Since 3b Task 6c
+every demo plays its 840 recorded steps, so the 3600-frame run plays demos 0 to 3 in full and ends in the fifth
+mission, demo 4, at its frame 240 (`frame 240 pos 76.2497 3.95165 45.3529`).
 
 Found and not fixed (not reached by the six demos):
 
@@ -447,6 +445,21 @@ Found and not fixed (not reached by the six demos):
 - `npc_spawn_groups.c`: raw `s + 0x1C` views.
 - Harmless while the arena sits below 4 GB: `(s32)group` in `snd_file_parsing.c`, the Naboo starfighter's `s32` node
   slots (written and read only as `s32`), the hangar's `s32 modelInstance`.
+
+### The attract demos play through (Task 6c)
+
+Each demo was run on its own (a probe set `gGameSettings.demoId`) with a per-frame trace of the player and of every
+hit on a destructible structure. Before the fixes, after 3b Task 6b: demo 0 was failed at frame 298, demo 1 crashed at
+frame 379, demo 2's player died at frame 771 and demo 4's at frame 480; demos 3 and 5 played through. Every enemy hit
+did 3200 damage. After them every demo stays in the playing state for all 840 steps, ends with the demo's own end
+(step 840, result 4) and the player alive. Recorded game time: demo 0 42.2 s, 1 44.8 s, 2 36.8 s, 3 31.5 s,
+4 42.3 s, 5 48.6 s (840 frames; about 28 s at 30 frames a second).
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `port/src/assets/weapon_info.c`, `src/main/npc_cues_emitters.c` | `weapon_info` is swapped as halfwords after `load_asset` | the game reads it as a `u16` table per difficulty; read big-endian, the enemy blaster's 10 became 2560 (x 1.25 = 3200), so one shot destroyed any homestead and enemies killed the player in seconds (guesses 64, 68) | `test_asset_weapon_info` |
+| `objective_tracking.c`, `slot_action_dispatch.c`, `npc_cues_emitters.c`, `scripted_actor_effects.c`, `npc_probe_droid.c`, `npc_shuttle.c`, `world_devastator.c`, `npc_wingman.c` | the hit pointer at 0x08 of each self-built message 5 is a pointer (`void *`, `f32 *`), stored as NULL | the field was `s32` or `f32`; receivers read 8 bytes there, so a zero became a garbage pointer (demo 1: a wingman's crash into an AT-PT sent `spawnNpcAnchoredEffectSlot`'s message, and `spawnNpcHitImpactEffects` faulted at `0xa00000000`) | `test_game_hit_msg` |
+| `port/src/n64_libm.c` | game code links libultra's `sinf` and `cosf` | the host's differ in the last bit and for large or non-finite arguments, so a replayed demo drifts from the N64 flight | `difftest_libm` |
 
 ### The world draws in a mission frame (Task 6b)
 

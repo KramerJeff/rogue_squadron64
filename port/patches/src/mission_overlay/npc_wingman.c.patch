@@ -996,8 +996,12 @@
      }
  }
  
-@@ -1470,36 +1526,6 @@
-     f32 unk08;
+@@ -1467,39 +1523,9 @@
+ typedef struct {
+     u16 projectileSlot, shooterSlot;
+     u16 damageType, damage;
+-    f32 unk08;
++    void *unk08;
  } TvMsg;
  
 -typedef struct {
@@ -1120,11 +1124,13 @@
              if (tie->audioOn != 0) {
                  sndUpdateEmitter(&tie->audio, (struct SndFVector *)tie->frame.v.pos, (struct SndFVector *)tie->frame.v.vel, 0x7F);
              }
-@@ -1840,7 +1866,7 @@
+@@ -1839,8 +1865,8 @@
+             scratch.m.shooterSlot = 0xFFFF;
              scratch.m.damageType = 7;
              scratch.m.damage = *(u16 *)(setMsg + 2);
-             scratch.m.unk08 = 0.0f;
+-            scratch.m.unk08 = 0.0f;
 -            slotDispatcherIter(*(u16 *)(((u8 *)self) + 0x16), 5, &scratch);
++            scratch.m.unk08 = NULL;
 +            slotDispatcherIter(self->slot, 5, &scratch);
              return 1;
          case 7:

@@ -26,6 +26,15 @@
              break;
          }
          createMeshInstanceFromSource(gWeaponHobObjects[t->type], &s->mesh);
+@@ -677,7 +678,7 @@
+     u16 owner;
+     u16 kind;
+     u16 damage;
+-    s32 hit;
++    void *hit;
+ };
+ 
+ 
 @@ -767,13 +768,13 @@
  };
  
@@ -51,3 +60,19 @@
          s->seg0.unk10 = 0x300;
          s->seg0.r = 0xFF;
          s->seg0.g = 0xFF;
+@@ -1119,6 +1120,7 @@
+ 
+ extern char tieBombSpriteName[];
+ extern s32 gDataManifestSlot;
++void rs64_weapon_info_swap(void *info, u32 size);
+ extern OSId gMainLoopWorkerId;
+ void *rs_malloc(u32, u16);
+ void initGuidedSoundFreeList(void);
+@@ -1153,6 +1155,7 @@
+     gCueAudioFreeCount = i;
+     initGuidedSoundFreeList();
+     gWeaponInfo = load_asset("weapon_info");
++    rs64_weapon_info_swap(gWeaponInfo, get_asset_size_extra(gDataManifestSlot, "weapon_info"));
+     gCueCollisionPhase = 0;
+     gHomingShotMaxSpeed = 0.5f;
+ }

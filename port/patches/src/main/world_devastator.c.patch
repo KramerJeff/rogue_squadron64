@@ -96,6 +96,15 @@
      tmpl.paletteFrameCount = 0x10;
      tmpl.scaleStart = (u32)(a * 256.0f);
      tmpl.scaleEnd = (u32)(b * 256.0f);
+@@ -1150,7 +1163,7 @@
+     u16 owner;
+     u16 weaponType;
+     u16 strength;
+-    s32 hit;
++    void *hit;
+ };
+ 
+ 
 @@ -1344,7 +1357,7 @@
  };
  

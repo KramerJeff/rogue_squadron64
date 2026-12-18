@@ -190,6 +190,10 @@ if(NOT ANDROID)
     target_compile_options(test_game_menu_models PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_game_menu_models PRIVATE -fsanitize=address)
     rs64_add_game_test(test_game_bridge)
+    rs64_add_game_test(test_game_hit_msg ${RS64_ROOT}/port/tests/game_hit_objective_view.c ${RS64_ROOT}/port/tests/game_hit_slot_action_view.c
+        ${RS64_ROOT}/port/tests/game_hit_radius_view.c ${RS64_ROOT}/port/tests/game_hit_anchored_view.c
+        ${RS64_ROOT}/port/tests/game_hit_probe_view.c ${RS64_ROOT}/port/tests/game_hit_shuttle_view.c
+        ${RS64_ROOT}/port/tests/game_hit_devastator_view.c ${RS64_ROOT}/port/tests/game_hit_wingman_view.c)
     rs64_add_game_test(test_game_hangar)
     rs64_add_game_test(test_game_view_layouts ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
@@ -246,9 +250,9 @@ file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
 
 add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/rom_symbols.c
     ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/port/src/smoke_ramps.c
-    ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
+    ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
-    ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c
+    ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c
     ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c)
 target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/input.c)
 if(NOT ANDROID)
@@ -258,7 +262,7 @@ endif()
 target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
 target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c)
-set_source_files_properties(${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+set_source_files_properties(${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c ${RS64_ROOT}/port/src/n64_libm.c PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 if(SDL2_FOUND)
     target_compile_definitions(rs64_port PRIVATE RS64_HAVE_SDL2)
     target_include_directories(rs64_port PRIVATE ${SDL2_INCLUDE_DIRS})

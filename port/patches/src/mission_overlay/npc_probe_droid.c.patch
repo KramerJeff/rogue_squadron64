@@ -33,6 +33,15 @@
      targetPos = getObjectMeshTransformOrLocal(probe->obj, mtx);
      dir[0] = targetPos[0] - probe->pos.v[0];
      dir[1] = targetPos[1] - probe->pos.v[1];
+@@ -289,7 +290,7 @@
+ typedef struct {
+     u16 a, b;
+     u16 c, d;
+-    f32 e;
++    void *e;
+ } SlotMsg;
+ 
+ s32 npcProbeDroid(struct NpcContext *self, u16 action, void *data) {
 @@ -314,7 +315,7 @@
      switch (action) {
      case 1:
@@ -94,3 +103,12 @@
                      if (h[0x6C / 4] > 0) {
                          u8 *r;
                          h[0x6C / 4] = 0;
+@@ -557,7 +558,7 @@
+                 scratch.msg.a = 0xFFFF;
+                 scratch.msg.b = 0xFFFF;
+                 scratch.msg.d = 0x32;
+-                scratch.msg.e = 0.0f;
++                scratch.msg.e = NULL;
+                 scratch.msg.c = 7;
+                 slotDispatcherIter(*(u16 *)pushMsg, 5, &scratch);
+             }

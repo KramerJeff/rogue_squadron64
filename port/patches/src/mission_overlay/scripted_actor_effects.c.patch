@@ -173,7 +173,14 @@
      f32 paramRate;
      f32 splineT;
      s32 nodesPassed;
-@@ -758,7 +765,7 @@
+@@ -752,13 +759,13 @@
+     u16 owner;
+     u16 damageKind;
+     u16 amount;
+-    s32 hit;
++    void *hit;
+ };
+ 
  /* The level DAT header: +0x3C is the type-7 entry table (effect commands). */
  struct UnkType1LevelDat {
      u8 pad00[0x3C];
