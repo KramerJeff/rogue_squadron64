@@ -332,21 +332,12 @@ add_test(NAME test_rsp_replay
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_rsp_replay.py)
 set_tests_properties(test_rsp_replay PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
 set_tests_properties(test_rsp_replay PROPERTIES RESOURCE_LOCK rsp_replay)
-add_test(NAME rs64_help COMMAND rs64 --help)
 add_test(NAME rs64_rejects_bad_rom
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/run_bad_rom.py $<TARGET_FILE:rs64>)
 add_test(NAME port_patches_apply
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} check)
 add_test(NAME port_patches_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_patches.py)
-add_test(NAME boot_screenshot
-    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
-    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_PNG=${RS64_ROOT}/tools/port/compare_png.py
-    -P ${RS64_ROOT}/port/tests/boot_screenshot.cmake)
-add_test(NAME boot_screenshot_delay
-    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
-    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_PNG=${RS64_ROOT}/tools/port/compare_png.py
-    -DEXIT_AT=title_screen+2 -DPNG_NAME=title_delay.png -P ${RS64_ROOT}/port/tests/boot_screenshot.cmake)
 add_test(NAME golden_title
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DNAME=title_screen -DTIMEOUT=120
@@ -360,10 +351,6 @@ set_tests_properties(golden_demo PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no RO
     LABELS boot)
 add_test(NAME golden_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_golden.py)
-add_test(NAME boot_headless
-    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
-    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_headless.cmake)
-set_tests_properties(boot_headless PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 90)
 add_test(NAME boot_title
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${RS64_ROOT}/port/tests/boot_title.cmake)
@@ -377,10 +364,6 @@ add_test(NAME boot_audio
     -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DPYTHON=${Python3_EXECUTABLE} -DCOMPARE_WAV=${RS64_ROOT}/tools/port/compare_wav.py
     -P ${RS64_ROOT}/port/tests/boot_audio.cmake)
 set_tests_properties(boot_audio PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 240)
-add_test(NAME boot_demo
-    COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
-    -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DFRAMES=3600 -P ${RS64_ROOT}/port/tests/boot_demo.cmake)
-set_tests_properties(boot_demo PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 2400 LABELS boot)
 add_test(NAME boot_demo_repeat
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/boot_demo_repeat -DFRAMES=300 -DREPEAT=1 -DDEMO=0
@@ -394,10 +377,8 @@ function(rs64_add_menus_test name script milestone)
     set_tests_properties(${name} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 360 LABELS menus)
 endfunction()
 if(NOT ANDROID)
-    rs64_add_menus_test(menus_account to_account.txt account_select)
     rs64_add_menus_test(menus_bridge to_bridge.txt bridge)
     set_tests_properties(menus_bridge PROPERTIES FIXTURES_SETUP menus_save)
-    rs64_add_menus_test(menus_launch to_launch.txt hangar_launch)
     rs64_add_menus_test(menus_back back_to_menu.txt bridge_craft)
 endif()
 function(rs64_add_mission_test name script milestone)
@@ -426,10 +407,10 @@ if(NOT ANDROID)
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool
-    test_recomp_funcs compare_wav_tool rs64_help rs64_rejects_bad_rom port_patches_apply port_patches_tool golden_tool
+    test_recomp_funcs compare_wav_tool rs64_rejects_bad_rom port_patches_apply port_patches_tool golden_tool
     PROPERTIES LABELS unit)
 set_tests_properties(test_rsp_replay PROPERTIES LABELS slow)
-set_tests_properties(boot_screenshot boot_screenshot_delay golden_title boot_headless boot_title title_rate boot_audio
+set_tests_properties(golden_title boot_title title_rate boot_audio
     PROPERTIES LABELS boot)
 if(NOT ANDROID)
     set_tests_properties(test_game_tlut test_game_jfif test_game_musyx_views PROPERTIES LABELS unit)

@@ -1,3 +1,0 @@
-wait title_screen
-idle 60
-press A

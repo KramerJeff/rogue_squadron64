@@ -110,8 +110,8 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   real N64 capture. `build/golden/` is ignored: never commit game screenshots. CTest `golden_title` runs the check; `golden_demo` does the same for demo 0's mission frame 300 (`golden.py check ... demo`). A missing reference exits 77 and skips.
   Game code that writes 16- or 32-bit texture or palette data on the CPU writes PC byte order natively; the renderer
   reads N64 order, so each such store needs a patch (`jfif_handling.c`, `texture_loader.c` so far). `RS64_OS_TRACE=1` prints every thread switch. A crash
-  prints the signal, address, pc and a backtrace; resolve frames with `addr2line -f -i -e build/native/rs64`. CTest
-  `boot_headless` needs `rogue_squadron.z64` at the root and skips without it. Each fix the boot needed is listed in
+  prints the signal, address, pc and a backtrace; resolve frames with `addr2line -f -i -e build/native/rs64`. CTests
+  that boot the game need `rogue_squadron.z64` at the root and skip without it. Each fix the boot needed is listed in
   `docs/port/boot_fixes.md`; add new ones there.
   An arm64 Android build uses the Linux NDK in WSL (`~/android/android-ndk-r30`):
   `cmake -S port -B build/android -G Ninja -DCMAKE_TOOLCHAIN_FILE=$HOME/android/android-ndk-r30/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-33 && cmake --build build/android`.

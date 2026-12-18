@@ -249,7 +249,7 @@ Port code in `port/src/` stands in for libultra (threads, message queues, timers
 EEPROM). The build links `build/native/rs64`, which boots the game headless through its first frames and the
 save-data load: `build/native/rs64 --rom rogue_squadron.z64 --exit-at save_loaded`. It reads game data from your
 own ROM at run time; nothing from the ROM is stored in the repo. `RS64_OS_TRACE=1` prints every thread switch. The
-`boot_headless` test needs the ROM at the root and skips without it. `docs/port/boot_fixes.md` lists each change
+boot tests need the ROM at the root and skip without it. `docs/port/boot_fixes.md` lists each change
 the boot needed.
 
 ---
