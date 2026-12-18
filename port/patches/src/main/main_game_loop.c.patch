@@ -16,3 +16,21 @@
      gMainLoopWorkerId = *self;
      setProfilerBarsEnabled(0);
      bindControllerPadBuffer(1, gPolledControllerPads);
+@@ -160,6 +162,8 @@
+             gDataManifestSlot = loadDataBlockManifest("data");
+             initMission();
+             runMissionLoop();
++            rs64_mission_result_note(ms->missionResult);
++            rs64_milestone("mission_end");
+             endMissionCleanup();
+             freeManifestSegmentAssets(gDataManifestSlot);
+             ms->pilotLoaded = 0;
+@@ -183,6 +187,8 @@
+             gDataManifestSlot = loadDataBlockManifest("data");
+             initMission();
+             runMissionLoop();
++            rs64_mission_result_note(ms->missionResult);
++            rs64_milestone("mission_end");
+             endMissionCleanup();
+             freeManifestSegmentAssets(gDataManifestSlot);
+             if (ms->missionResult != 4 && ms->missionResult != 5 && ms->missionResult != 1) {

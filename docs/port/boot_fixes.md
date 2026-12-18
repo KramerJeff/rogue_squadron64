@@ -490,3 +490,20 @@ causes:
 | `port/src/assets/hob.c` | an unlit face's colours stay bytes when its normal offset equals its colour offset | the halfword swap of the normals region reordered the colour bytes: homesteads drew pale blue, other models yellow or olive | `test_asset_hob` |
 | `port/src/gfx/geometry.c` | 0xBE writes other mode high | it wrote the low word, so no draw was ever bilinear and the render mode gained stray bits | `test_gfx_f5` |
 | `port/src/gles/draw.c` | bilinear 3D draws sample half a texel on | GL puts texel centres at n + 0.5, the RDP at n; wrapped sky tiles showed seams | `test_gles_draw` |
+
+## Milestone 3c: level 0 by hand
+
+### The live-mission harness (Task 1)
+
+`--complete-mission N` (desktop only, `port/src/mission_hooks.c`, `test_mission_hooks`) calls the game's own
+`requestMissionComplete()` on the first mission frame at or after N in play mode (`mission_flow.c` patch). New
+milestones: `pause_menu`, `player_respawn`, `mission_end` (after `mission result N`), `extro_cutscene` and
+`results_screen` (decisions.md, 3c Task 1). `port/tests/mission.cmake` and `rs64_add_mission_test` add extra
+arguments, a timeout and expected lines to the menu test script (`mission_cmake_cases`). `mission_demo_complete`
+completes attract demo 0 at frame 120 and reaches the extro and the results screen with no fix needed.
+
+Stops found, left to Tasks 3 and 4:
+
+| File | What | Status |
+|---|---|---|
+| `src/menu_overlay/intro_crawl.c` | `buildIntroCrawlTextMesh` (line 624) crashes on the first launch from the hangar: it casts `gIntroCrawlGlyphFaces` and `&work` to 32-bit integers to index them, so natively the address loses its top 32 bits | deferred to Task 3 (a view fix needs its own test); `menus_mission_start` is `WILL_FAIL` until then |

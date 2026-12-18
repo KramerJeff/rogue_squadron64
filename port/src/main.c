@@ -22,6 +22,7 @@
 #include "overlay_state.h"
 #include "exit_at.h"
 #include "first_demo.h"
+#include "mission_hooks.h"
 
 void rs_main(void);
 
@@ -33,7 +34,7 @@ static void usage(FILE *out) {
             "usage: rs64 --rom <rogue_squadron.z64> [--save-dir <dir>] [--exit-at <milestone>[#<count>][+<seconds>]] [--timeout <seconds>]\n"
             "            [--headless | --window] [--screenshot <file.png>] [--audio] [--audio-dump <file.wav>] [--demo <0-5>]\n");
 #ifndef __ANDROID__
-    fprintf(out, "            [--input <script>]\n");
+    fprintf(out, "            [--input <script>] [--complete-mission <mission frame>]\n");
 #endif
 }
 
@@ -122,6 +123,11 @@ void rs64_frame_note(int frame, const float *pos) {
     fflush(stdout);
 }
 
+void rs64_mission_result_note(int result) {
+    printf("mission result %d\n", result);
+    fflush(stdout);
+}
+
 static void swapped(void *frame_buffer) {
     rs64_present_show((u32)(uintptr_t)frame_buffer);
 }
@@ -181,6 +187,11 @@ int main(int argc, char **argv) {
 #ifndef __ANDROID__
         } else if (strcmp(argv[i], "--input") == 0 && i + 1 < argc) {
             if (load_input(argv[++i]) != 0) {
+                return 1;
+            }
+        } else if (strcmp(argv[i], "--complete-mission") == 0 && i + 1 < argc) {
+            if (!rs64_complete_mission_parse(argv[++i])) {
+                usage(stderr);
                 return 1;
             }
 #endif

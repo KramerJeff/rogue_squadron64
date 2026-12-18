@@ -896,7 +896,15 @@
  }
  
  u8 updateLetterWheel(void **list, struct LetterWheel *ctx, u8 pad, f32 fade, f32 dt, u8 inputOn, u16 craft,
-@@ -4904,11 +4956,11 @@
+@@ -4814,6 +4866,7 @@
+                 gMissionResultBanner->rgba.a = fadeIn * 255.0f;
+                 if (fadeIn == 1.0f) {
+                     state = 1;
++                    rs64_milestone("results_screen");
+                 }
+             }
+             break;
+@@ -4904,11 +4957,11 @@
              s32 saved = gMenuCameraSetup.scene;
  
              gMenuCameraSetup.scene = 0;
@@ -910,7 +918,7 @@
              gMenuCameraSetup.early = 0;
              gMenuCameraSetup.scene = saved;
              setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
-@@ -4942,7 +4994,7 @@
+@@ -4942,7 +4995,7 @@
      loadRogueLogoModels(0, 1);
  }
  
@@ -919,7 +927,7 @@
  struct EnvMapMesh;
  void computeScaledEnvMapUvs(struct EnvMapMesh *, Mat4x3, Vec3f, f32);
  
-@@ -4991,13 +5043,13 @@
+@@ -4991,13 +5044,13 @@
              sprintf(buf, strMenuLayerFmt, 2 - (i & 0xFF));
              m = (u8 *)findMeshInstanceNodeByName(gMedalModel, buf, NULL);
              do {
@@ -937,7 +945,7 @@
                  *list = m;
              } while (0);
              i += 1;
-@@ -5389,10 +5441,10 @@
+@@ -5389,10 +5442,10 @@
          }
          waitForPrevFrameDone();
          frameStartReset();
@@ -950,7 +958,7 @@
          setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
          drawFrameProfilerBars();
          submitGfxFrame();
-@@ -5981,7 +6033,7 @@
+@@ -5981,7 +6034,7 @@
                              head->prev = node;
                          }
                          obj->link.prev = NULL;
@@ -959,7 +967,7 @@
                      } while (0);
                  }
              }
-@@ -5991,7 +6043,7 @@
+@@ -5991,7 +6044,7 @@
          }
          waitForPrevFrameDone();
          frameStartReset();
@@ -968,7 +976,7 @@
          gMenuCameraSetup.early = 0;
          setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
          drawFrameProfilerBars();
-@@ -6056,7 +6108,7 @@
+@@ -6056,7 +6109,7 @@
  }
  
  struct SongLoadRequest {
@@ -977,7 +985,7 @@
      s32 bank;
      s32 song;
      OSId replyTo;
-@@ -6335,7 +6387,7 @@
+@@ -6335,7 +6388,7 @@
                  }
                  freeLoadedSongFile(-1);
                  sndPopGroup();
@@ -986,7 +994,7 @@
                  rs_memset(req, 0, 0x20);
                  req->bank = bank;
                  req->song = song;
-@@ -6398,7 +6450,7 @@
+@@ -6398,7 +6451,7 @@
                      gConcertHallGlowNode.next->prev = &gConcertHallGlowNode;
                  }
                  gConcertHallGlowNode.prev = NULL;
@@ -995,7 +1003,7 @@
              } while (0);
          }
          if (done == 1) {
-@@ -6410,11 +6462,11 @@
+@@ -6410,11 +6463,11 @@
              s32 saved = gMenuCameraSetup.scene;
  
              gMenuCameraSetup.scene = 0;
@@ -1009,7 +1017,7 @@
              gMenuCameraSetup.early = 0;
              gMenuCameraSetup.scene = saved;
              setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
-@@ -6755,10 +6807,10 @@
+@@ -6755,10 +6808,10 @@
      }
  }
  
@@ -1022,7 +1030,7 @@
  
      obj->mesh = allocScreenWipeMesh();
      return obj;
-@@ -6766,8 +6818,8 @@
+@@ -6766,8 +6819,8 @@
  
  struct ScreenWipeState {
      s32 progress;
@@ -1033,7 +1041,7 @@
      u8 direction;
      u8 pad0D[3];
      s32 lastColumn;
-@@ -6775,7 +6827,7 @@
+@@ -6775,7 +6828,7 @@
  
  void updateScreenWipeMesh(struct ScreenWipeState *);
  
@@ -1042,7 +1050,7 @@
      wipe->direction = rand() & 1;
      wipe->progress = 0;
      wipe->oldImage = oldImage;
-@@ -6829,20 +6881,36 @@
+@@ -6829,20 +6882,36 @@
  
  u8 *createUiSpriteAt(struct TextureContext *, s32, s32);
  
@@ -1084,7 +1092,7 @@
      src = getTextureContextUiElement(tex);
      back = &bar[1];
      bar->xpos = back->xpos = (s16)x;
-@@ -6891,7 +6959,7 @@
+@@ -6891,7 +6960,7 @@
          show = 0;
      }
      setLookupEntryActive(table, back, show);
@@ -1093,7 +1101,7 @@
  }
  
  void setResultsTextAlpha(f32 fade, f32 dt UNUSED) { // callers pass the frame step too; it is unused
-@@ -7023,10 +7091,10 @@
+@@ -7023,10 +7092,10 @@
  void initWaterSprayEffectAndSfx(void);
  
  struct BackdropCraftState *initMenuBackdropAndPickRandom(void) {
@@ -1106,7 +1114,7 @@
      for (i = 0; i < 18; i++) {
          load_hmt_and_hob(concertHallBackdropCrafts[i].path, NULL, 0, 0);
      }
-@@ -7052,7 +7120,7 @@
+@@ -7052,7 +7121,7 @@
  
  void tickSongAssetLoadWorker(OSId *self) {
      struct SongLoadRequest *req;

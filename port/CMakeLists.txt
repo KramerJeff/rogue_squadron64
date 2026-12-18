@@ -249,7 +249,7 @@ endif()
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
-add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/rom_symbols.c
+add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/port/src/rom_symbols.c
     ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/port/src/smoke_ramps.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
@@ -392,6 +392,27 @@ if(NOT ANDROID)
     set_tests_properties(menus_bridge PROPERTIES FIXTURES_SETUP menus_save)
     rs64_add_menus_test(menus_launch to_launch.txt hangar_launch)
     rs64_add_menus_test(menus_back back_to_menu.txt bridge_craft)
+endif()
+function(rs64_add_mission_test name script milestone)
+    cmake_parse_arguments(ARG "" "TIMEOUT" "ARGS;EXPECT" ${ARGN})
+    if(NOT ARG_TIMEOUT)
+        set(ARG_TIMEOUT 900)
+    endif()
+    string(REPLACE ";" "@@" args "${ARG_ARGS}")
+    string(REPLACE ";" "@@" expect "${ARG_EXPECT}")
+    math(EXPR ctest_timeout "${ARG_TIMEOUT} + 60")
+    add_test(NAME ${name}
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=${name} -DSCRIPT=${RS64_ROOT}/port/tests/scripts/${script}
+        -DMILESTONE=${milestone} -DTIMEOUT=${ARG_TIMEOUT} "-DARGS=${args}" "-DEXPECT=${expect}"
+        -P ${RS64_ROOT}/port/tests/mission.cmake)
+    set_tests_properties(${name} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT ${ctest_timeout} LABELS menus)
+endfunction()
+if(NOT ANDROID)
+    rs64_add_mission_test(menus_mission_start to_mission.txt "mission_frame#1" EXPECT "milestone: level_cutscene")
+    set_tests_properties(menus_mission_start PROPERTIES WILL_FAIL ON)
+    rs64_add_mission_test(mission_demo_complete demo_complete.txt results_screen ARGS --demo 0 --complete-mission 120
+        EXPECT "mission result 1" "milestone: mission_end" "milestone: extro_cutscene")
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool

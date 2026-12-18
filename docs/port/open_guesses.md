@@ -103,6 +103,12 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 76 | With bilinear filtering the RDP puts texel centres on whole texel coordinates, so 3D draws add half a texel before GL samples (3b Task 6e); screen-space draws (texture rectangles, sprites) add nothing, on the guess that the RDP samples them at the pixel's corner, which cancels the half texel at 1:1 scale. Without the shift the Taloraan sky showed bright seams where its tiles wrap | Compare a stretched texture rectangle (the title photo) with a real N64 capture | Texture filtering |
 | 77 | The HUD sits about 3% taller natively than in `mos eisley.png` (radar top to DEMO text 207 lines natively, 201 in the capture scaled to 240 lines; the radar 2 lines higher and the text 3 to 4 lines lower), taken as the capture device's vertical scaling, since fonts, colours and horizontal places match (3b Task 7) | An N64 capture with known scaling, or one of the title screen taken with the same device, measured against `title_screen.png` | HUD layout |
 
+## Mission by hand (milestone 3c)
+
+| # | Guess (task) | How to confirm | Shows on |
+|---|---|---|---|
+| 78 | A mission completed by `--complete-mission` reaches the same extro, results and save as one completed by its objectives: the hook calls only `requestMissionComplete()`, while level 0's own `lv0_checkComplexObjectives` first sets objective complete flags 3 and 4 (`activateObjectiveCompleteFlag`), so the results screen's objective lines or medal may differ (3c Task 1) | Task 7: compare the owner's hand-flown results screen with `mission_results`' (Task 6); if they differ, have the hook also set what the level's own completion sets | the results screen after `--complete-mission` |
+
 ## Confirmed
 
 | # | Guess (task) | Confirmed by |

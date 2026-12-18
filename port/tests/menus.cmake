@@ -8,9 +8,15 @@ if(NOT EXISTS "${rom}")
     message("SKIP: no ROM at ${rom}; set RS64_ROM")
     return()
 endif()
+string(REPLACE "@@" ";" ARGS "${ARGS}")
+string(REPLACE "@@" ";" EXPECT "${EXPECT}")
+if(NOT TIMEOUT)
+    set(TIMEOUT 300)
+endif()
 file(MAKE_DIRECTORY "${save}")
 execute_process(
-    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --input "${SCRIPT}" --exit-at "${MILESTONE}" --headless --timeout 300
+    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --input "${SCRIPT}" --exit-at "${MILESTONE}" --headless --timeout "${TIMEOUT}"
+        ${ARGS}
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out
     ERROR_VARIABLE err)
@@ -27,6 +33,13 @@ endif()
 if("${err}" MATCHES "unimplemented:")
     message(FATAL_ERROR "rs64 reached an unimplemented function")
 endif()
-if(NOT "${out}" MATCHES "milestone: ${MILESTONE}")
+string(REGEX REPLACE "#.*" "" milestone_name "${MILESTONE}")
+string(REGEX REPLACE "\\+.*" "" milestone_name "${milestone_name}")
+if(NOT "${out}" MATCHES "milestone: ${milestone_name}")
     message(FATAL_ERROR "${MILESTONE} milestone missing")
 endif()
+foreach(line IN LISTS EXPECT)
+    if(NOT "${out}" MATCHES "${line}")
+        message(FATAL_ERROR "expected line missing: ${line}")
+    endif()
+endforeach()

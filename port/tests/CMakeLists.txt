@@ -42,6 +42,7 @@ rs64_add_test(test_fn_handle test_fn_handle.c ${RS64_ROOT}/port/src/fn_handle.c)
 rs64_add_test(test_collider test_collider.c ${RS64_ROOT}/port/src/collider.c)
 rs64_add_test(test_exit_at test_exit_at.c ${RS64_ROOT}/port/src/exit_at.c)
 rs64_add_test(test_first_demo test_first_demo.c ${RS64_ROOT}/port/src/first_demo.c)
+rs64_add_test(test_mission_hooks test_mission_hooks.c ${RS64_ROOT}/port/src/mission_hooks.c)
 rs64_add_test(test_gfx_walk test_gfx_walk.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os)
 target_compile_definitions(test_gfx_walk PRIVATE F3DEX_GBI)
 rs64_add_test(test_gfx_geometry test_gfx_geometry.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os)
@@ -54,6 +55,10 @@ rs64_add_test(test_gfx_texture test_gfx_texture.c ${RS64_ROOT}/port/src/gfx/inte
 target_compile_definitions(test_gfx_texture PRIVATE F3DEX_GBI)
 rs64_add_test(test_gfx_rect test_gfx_rect.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os)
 target_compile_definitions(test_gfx_rect PRIVATE F3DEX_GBI)
+add_test(NAME mission_cmake_cases
+    COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DMISSION_SCRIPT=${RS64_ROOT}/port/tests/mission.cmake
+    -P ${RS64_ROOT}/port/tests/test_mission_cmake.cmake)
+set_tests_properties(mission_cmake_cases PROPERTIES LABELS unit)
 rs64_add_test(test_hand_asm test_hand_asm.c ${RS64_ROOT}/port/src/hand_asm.c)
 rs64_add_test(test_gu test_gu.c LIBS rs64_os)
 rs64_add_test(test_os_libc test_os_libc.c LIBS rs64_os)

@@ -1,7 +1,10 @@
 --- a/src/mission_overlay/hud_and_pause_menu.c
 +++ b/src/mission_overlay/hud_and_pause_menu.c
-@@ -6,6 +6,8 @@
+@@ -4,8 +4,11 @@
+ // and the pause screen. Messages: 1 build, 2 free, 3 update (updatePauseMenu runs the pause state machine and
+ // input), 4 link into the render lists (drawPauseMenu lays out the menu and the rotating medal), 5 start the fade
  // (startHudScreenFade), 12 reset the lives display (resetHudLivesAndRadar).
++#include "rs64_native.h"
  #include "common.h"
  
 +#include <stddef.h>
@@ -9,7 +12,7 @@
  #include "PR/gu.h"
  
  #include "game_settings.h"
-@@ -63,7 +65,8 @@
+@@ -63,7 +66,8 @@
  struct PauseLightNode {
      struct PauseLightNode *next;
      struct PauseLightNode *prev;
@@ -19,7 +22,7 @@
      u32 pad0C[3];
      Vec3f dir;
      Vec3f color;
-@@ -207,116 +210,11 @@
+@@ -207,116 +211,11 @@
      { 0xFFFF, 0, 0 },
  };
  struct PauseLight gPauseMedalLights = {
@@ -138,7 +141,7 @@
  
  typedef struct {
      s16 x;
-@@ -331,12 +229,12 @@
+@@ -331,12 +230,12 @@
      u32 i;
      s32 flags;
  
@@ -154,7 +157,7 @@
  
      corner = 0;
      for (i = 1; i < 4; i++) {
-@@ -382,7 +280,7 @@
+@@ -382,7 +281,7 @@
      if (flag & 0xFF) {
          *(s32 *)(part + 0x20) = flags | 0x182;
      }
@@ -163,7 +166,7 @@
  }
  
  
-@@ -420,7 +318,7 @@
+@@ -420,7 +319,7 @@
  
  struct PauseRenderCtx {
      /* 0x00 */ struct PauseRenderTarget *ui;
@@ -172,7 +175,7 @@
      /* 0x0C */ struct meshdef0_inner **meshList;
      /* 0x10 */ struct meshdef0_inner **overlayList;
  };
-@@ -439,29 +337,108 @@
+@@ -439,29 +338,108 @@
   * The HUD object (hud.h's struct HudContext, 0xF80 bytes), as handleHUD uses it. Several hud.h fields have
   * the wrong type or are buried in rest01/rest02, so this is a local view with hud.h's names where they agree.
   */
@@ -302,7 +305,7 @@
      /* 0xD84 */ struct CockpitPartView cockpit[7];
      /* 0xF7C */ u8 hasCockpit;
      /* 0xF7D */ u8 secondaryWeaponType;
-@@ -470,6 +447,114 @@
+@@ -470,6 +448,114 @@
  }; // size = 0xF80
  
  
@@ -417,7 +420,7 @@
  extern s16 gHudHighResVariant;
  // gNpcCategoryHeads[11] (the NPC slot pool, see symbol_files). Read as an array element: as a plain scalar the
  // load is scheduled above the preceding texture-id store.
-@@ -573,7 +658,7 @@
+@@ -573,7 +659,7 @@
          Mat4x3 *mtx;
          s32 y;
  
@@ -426,7 +429,7 @@
          self->ctx = (UNIDENTIFIED_TYPE *)hud;
          initHudElement(hud, 0, &hud->barTexIds[1], NULL, 0, 0, 1.0f, 0);
          hud->elems[0].flags |= 0x2400003;
-@@ -968,76 +1053,6 @@
+@@ -968,76 +1054,6 @@
   * of the same object, with the hud.h names where they agree.
   */
  
@@ -503,7 +506,15 @@
  
  extern u8 gPauseRaisedMissionFlag100;
  extern s32 gSceneViSetFlags;
-@@ -1860,7 +1875,9 @@
+@@ -1143,6 +1159,7 @@
+         if (f >= 1.0f) {
+             s->dimState = 3;
+             s->dimFade = 1.0f;
++            rs64_milestone("pause_menu");
+         }
+         return;
+     }
+@@ -1860,7 +1877,9 @@
  INCLUDE_ASM("asm/nonmatchings/mission_overlay/hud_and_pause_menu", fake_func_800C41AC);
  
  // Garbage words in the .rodata alignment padding after drawPauseMenu's last literal (1.3f).
