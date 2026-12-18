@@ -61,3 +61,56 @@ int rs64t_cutscene_cockpit_pose(void) {
     ok = ok && (void *)MISSILE_HOB_NODE(&slot) == (void *)&inst.meshdef0[0];
     return ok;
 }
+
+static u32 envFace[10];
+static s16 envVerts[1][4];
+static s16 envNormals[1][4] = { { 0, 100, 0, 0 } };
+
+static void build_env_face(void) {
+    __builtin_memset(envFace, 0, sizeof(envFace));
+    envFace[0] = 4;
+    envFace[1] = (40u << 22) | (12u << 16) | 0x140 | 7;
+    envVerts[0][0] = envVerts[0][1] = envVerts[0][2] = 0;
+}
+
+static int env_uv_ok(u32 w, f32 scale) {
+    u32 u = w >> 16;
+    u32 v = w & 0xFFFF;
+    return u > (u32)(scale * 0.55f * 4096.0f) && u < (u32)(scale * 0.56f * 4096.0f) && v > (u32)(scale * 0.10f * 4096.0f) &&
+           v < (u32)(scale * 0.11f * 4096.0f);
+}
+
+int rs64t_cutscene_env_map_uv_words(void) {
+    static struct meshdef1 mesh;
+    static struct facegroup group;
+    Mat4x3 mtx = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 }, { 0, 0, 0 } };
+    f32 eye[3] = { -0.5f, 0.0f, -1.0f };
+    build_env_face();
+    group.face_offset = (struct face *)envFace;
+    group.face_count = 1;
+    mesh.facegroup_pointer = &group;
+    mesh.vertex_pointers[0] = (struct vertex *)envVerts;
+    mesh.vertex_pointers[1] = (struct vertex *)envNormals;
+    computeEnvMapReflectionUvs((struct EnvMapMesh *)&mesh, mtx, eye, 1.0f);
+    return env_uv_ok(envFace[7], 1.0f) && env_uv_ok(envFace[9], 1.0f);
+}
+
+int rs64t_cutscene_views_by_name(void) {
+    static struct MeshInstance inst;
+    static struct object_entry entry;
+    struct cuts_0058_alt ev;
+    static struct CinematicViewSetup view;
+    int ok = 1;
+    entry.afloat_list[2] = 2.5f;
+    inst.object_entry = &entry;
+    static struct CutsceneEntry entries[1];
+    gCutsceneEntries = entries;
+    gCutsceneEntries[0].hob = (void *)&inst;
+    ok = ok && CUTSCENE_ENTRY_RADIUS(0) == 2.5f;
+    ok = ok && (void *)CUTSCENE_VIEW_MTX(&view) == (void *)view.mtx;
+    __builtin_memset(&ev, 0, sizeof(ev));
+    *(u32 *)((u8 *)&ev + offsetof(struct cuts_0058_alt, frame) + 4) = 5;
+    ok = ok && ev.param0Lo == 5;
+    ok = ok && offsetof(struct CinematicBackdropElem, alpha) == offsetof(struct ui_element_mk2, rgba.a);
+    return ok;
+}

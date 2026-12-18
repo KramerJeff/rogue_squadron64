@@ -61,3 +61,36 @@ int rs64t_env_map_reads_a_high_model(void) {
     munmap(page, 4096);
     return state.craftType == -1;
 }
+
+static u32 envFace[10];
+static s16 envVerts[1][4];
+static s16 envNormals[1][4] = { { 0, 100, 0, 0 } };
+
+static void build_env_face(void) {
+    __builtin_memset(envFace, 0, sizeof(envFace));
+    envFace[0] = 4;
+    envFace[1] = (40u << 22) | (12u << 16) | 0x140 | 7;
+    envVerts[0][0] = envVerts[0][1] = envVerts[0][2] = 0;
+}
+
+static int env_uv_ok(u32 w, f32 scale) {
+    u32 u = w >> 16;
+    u32 v = w & 0xFFFF;
+    return u > (u32)(scale * 0.55f * 4096.0f) && u < (u32)(scale * 0.56f * 4096.0f) && v > (u32)(scale * 0.10f * 4096.0f) &&
+           v < (u32)(scale * 0.11f * 4096.0f);
+}
+
+int rs64t_env_map_uv_words(void) {
+    static struct OverlayFaceMesh mesh;
+    static struct OverlayMeshModel model;
+    Mat4x3 mtx = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 }, { 0, 0, 0 } };
+    f32 eye[3] = { -0.5f, 0.0f, -1.0f };
+    build_env_face();
+    mesh.faces = envFace;
+    mesh.faceCount = 1;
+    model.mesh = &mesh;
+    model.positions = envVerts;
+    model.normals = envNormals;
+    computeEnvMapUvs(&model, &mtx[0][0], eye);
+    return env_uv_ok(envFace[7], 4.0f) && env_uv_ok(envFace[9], 4.0f);
+}

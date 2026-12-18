@@ -10,6 +10,15 @@
  #include "common.h"
  #include "PR/ultratypes.h"
  #include "hmp.h"
+@@ -16,7 +19,7 @@
+ 
+ struct UnkScriptCursor {
+     u8 *name;
+-    u8 pad04[0x14];
++    u8 pad04[0x18 - sizeof(u8 *)];
+     u8 kind;
+ };
+ 
 @@ -42,7 +45,7 @@
  #include "main/craft_npc_spawning.h"
  #include "main/matrix_frame_math.h"
@@ -173,7 +182,7 @@
      f32 paramRate;
      f32 splineT;
      s32 nodesPassed;
-@@ -752,13 +759,13 @@
+@@ -752,18 +759,20 @@
      u16 owner;
      u16 damageKind;
      u16 amount;
@@ -189,7 +198,23 @@
  };
  
  void placeOnSplineWithOrientation(void *, void *, void *, void *, f32, f32, f32);
-@@ -812,7 +819,7 @@
+ f32 sinf(f32);
+ 
++#define TYPE1_WAITING(s) ((s)->waitBooleanIdx | (s)->waitCountIdx)
++
+ s32 executeActorType1Effect(struct UnkType1Actor *actor, f32 dt) {
+     Mat4x3 rm;
+     struct UnkVec3f prev;
+@@ -780,7 +789,7 @@
+     prev = s->splinePos;
+     fired = 0;
+     t = s->waitTime;
+-    if (t != 0.0f || (*(s32 *)&s->waitBooleanIdx & 0xFF00FF00) != 0) { /* waitBooleanIdx and waitCountIdx tested as one word */
++    if (t != 0.0f || TYPE1_WAITING(s) != 0) { /* waitBooleanIdx and waitCountIdx tested as one word */
+         if (t > 0.0f) {
+             t -= dt;
+             s->waitTime = t;
+@@ -812,7 +821,7 @@
          } else {
              s->pathSpeed = s->rampStartSpeed + sinf(s->rampProgress * 3.1415927f * 0.5f) * s->rampDelta;
          }
@@ -198,7 +223,7 @@
          if (actor->flags & 1) {
              msg.kind = 2;
              msg.u0.f = s->pathSpeed;
-@@ -825,7 +832,7 @@
+@@ -825,7 +834,7 @@
          struct UnkType1Src *nx;
          f32 saved;
          s->nodesPassed++;
@@ -207,7 +232,7 @@
          if (cur->addCountIdx != 0) {
              gObjectiveCounts[cur->addCountIdx - 1] += cur->addCountAmount;
          }
-@@ -837,30 +844,30 @@
+@@ -837,30 +846,30 @@
              actor->finished = 1;
              return 0;
          }
@@ -247,7 +272,7 @@
      m->vel.v[0] = (s->splinePos.v[0] - prev.v[0]) / dt;
      m->vel.v[1] = (s->splinePos.v[1] - prev.v[1]) / dt;
      m->vel.v[2] = (s->splinePos.v[2] - prev.v[2]) / dt;
-@@ -890,16 +897,16 @@
+@@ -890,16 +899,16 @@
          m->fwd = up;
      }
      if (s->splineT >= s->nextEventTime) {
@@ -268,7 +293,7 @@
          } else {
              s->nextEventTime = 10.0f;
          }
-@@ -969,7 +976,7 @@
+@@ -969,7 +978,7 @@
          }
          ax = w;
          vec3Cross(ax, m->up.v, m->fwd.v);
@@ -277,7 +302,7 @@
              quatFromAxisAngle(q, ax, acosfApprox(cosf(s->tilt * 3.1415927f)) * 57.29578f * 0.5f);
          } else {
              quatFromAxisAngle(q, ax, -acosfApprox(cosf(s->tilt * 3.1415927f)) * 57.29578f * 0.5f);
-@@ -1065,7 +1072,7 @@
+@@ -1065,7 +1074,7 @@
      f32 wanderInterval;
      f32 wanderIntervalRange;
      f32 wanderTurnRate;
@@ -286,7 +311,7 @@
      u8 turning;
      u8 turnDone;
  };
-@@ -1086,11 +1093,11 @@
+@@ -1086,11 +1095,11 @@
  
      ctx = getNpcFrame(actor->npcSlot);
      t = ctx->vel.v[0]; // needed to match: vel loaded first, pos+vel in f0
@@ -301,7 +326,7 @@
      len = vec3Length(d);
      if (len == 0.0f) {
          len = 1.0f;
-@@ -1100,7 +1107,7 @@
+@@ -1100,7 +1109,7 @@
      dir.v[2] = d[2] / len;
      ang = acosfApprox(vec3Dot(dir.v, ctx->fwd.v)) * 57.29578f;
      len = vec3Length(d);
@@ -310,7 +335,7 @@
          if (s->turning == 0) {
              if (s->turnDone == 0) {
                  quatFromAxisAngle(q, dir.v, 180.0f);
-@@ -1119,7 +1126,7 @@
+@@ -1119,7 +1128,7 @@
                  s->turnDone = 0;
                  s->turnRate = s->returnTurnRate;
              }
@@ -319,7 +344,7 @@
              s->turning = 0;
              s->turnDone = 0;
          }
-@@ -1193,24 +1200,24 @@
+@@ -1193,24 +1202,24 @@
  
      ctx = getNpcFrame(actor->npcSlot);
      t = ctx->vel.v[0]; // needed to match: vel loaded first, pos+vel in f0
@@ -352,7 +377,7 @@
          code |= 8;
      }
      if (code != 0) {
-@@ -1269,8 +1276,8 @@
+@@ -1269,8 +1278,8 @@
                  s->turnDone = 0;
                  s->turnRate = s->returnTurnRate;
              }
@@ -363,7 +388,7 @@
              goto turn;
          }
      } else {
-@@ -1728,11 +1735,11 @@
+@@ -1728,11 +1737,11 @@
  };
  
  struct UnkProcEffectActor {
@@ -377,7 +402,7 @@
      u16 npcSlot;
  };
  
-@@ -1766,7 +1773,7 @@
+@@ -1766,7 +1775,7 @@
  
      init = 0;
      p = &actor->sub;
@@ -386,7 +411,7 @@
      ctx = getNpcFrame(actor->npcSlot);
      fr = &f;
      *fr = *ctx;
-@@ -2477,11 +2484,11 @@
+@@ -2477,11 +2486,11 @@
      struct UnkVec3f *pos;
  
      actor->moveType = 1;
@@ -400,7 +425,7 @@
      s->rotZ = 0.0f;
      s->rotY = 0.0f;
      s->rotX = 0.0f;
-@@ -2500,7 +2507,7 @@
+@@ -2500,7 +2509,7 @@
          s->splineT = 0.0f;
      }
      if (node->eventCount != 0) {
@@ -409,7 +434,7 @@
      } else {
          s->nextEventTime = 10.0f;
      }
-@@ -2544,11 +2551,11 @@
+@@ -2544,11 +2553,11 @@
      struct UnkType1Anim *s = (struct UnkType1Anim *)&actor->sub;
  
      actor->moveType = 1;
@@ -423,7 +448,7 @@
      s->rotZ = 0.0f;
      s->rotY = 0.0f;
      s->rotX = 0.0f;
-@@ -2567,7 +2574,7 @@
+@@ -2567,7 +2576,7 @@
          s->splineT = 0.0f;
      }
      if (node->eventCount != 0) {
@@ -432,7 +457,7 @@
      } else {
          s->nextEventTime = 10.0f;
      }
-@@ -2744,7 +2751,7 @@
+@@ -2744,7 +2753,7 @@
                  return;
              }
              ramp->pathSpeed = ramp->targetSpeed;
@@ -441,7 +466,7 @@
          }
      }
  }
-@@ -2855,10 +2862,13 @@
+@@ -2855,10 +2864,13 @@
      }
  
      rs_strcpy(gModelAnimationCache[freeSlot].name, (char *)name);
@@ -457,7 +482,7 @@
      return *slot;
  }
  s32 resetModelAnimSlotTable(void);
-@@ -2974,7 +2984,9 @@
+@@ -2974,7 +2986,9 @@
  INCLUDE_ASM("asm/nonmatchings/mission_overlay/scripted_actor_effects", fake_func_800FA248);
  
  /* Trailing .rodata padding words that followed D_mission_overlay_800A8F64 (0.5f, now a C literal). */

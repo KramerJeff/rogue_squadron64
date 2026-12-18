@@ -259,7 +259,17 @@
  
  #define LIST_PUSH(head, n)                                \
      do {                                                  \
-@@ -1372,7 +1406,7 @@
+@@ -1359,6 +1393,9 @@
+     u32 tracks[11];
+ }; // size = 0x4C
+ 
++#define CUTSCENE_VIEW_MTX(head) (((struct CinematicViewSetup *)(head))->mtx)
++#define CUTSCENE_ENTRY_RADIUS(i) (((struct MeshInstance *)gCutsceneEntries[i].hob)->object_entry->afloat_list[2])
++
+ void buildCutsceneSceneGraph(struct CutsceneSceneNode **head, struct cuts_file_constant *cutscene, f32 t, f32 dt) {
+     Mat4x3 frame;
+     struct GlowNode *dat;
+@@ -1372,7 +1409,7 @@
      for (i = 0; i < cutscene->entryCount; i++) {
          bits = ENTRY_FLAGS(cutscene, i) & 0x80;
          if (bits == 0x80) {
@@ -268,7 +278,7 @@
          } else {
              updateCutsceneEntryTransform(cutscene, i, gCutsceneEntries[i].matrix, t);
          }
-@@ -1380,9 +1414,9 @@
+@@ -1380,9 +1417,9 @@
      initCutsceneScene(cutscene);
      for (i = 0; i < cutscene->entryCount; i++) {
          if ((hob = gCutsceneEntries[i].hob) != NULL) {
@@ -281,7 +291,18 @@
          } else {
              gCutsceneEntries[i].nodeChild = 0;
              gCutsceneEntries[i].nodePrev = 0;
-@@ -1686,8 +1720,8 @@
+@@ -1416,8 +1453,8 @@
+         if (!(ENTRY_FLAGS(cutscene, i) & 0x80)) {
+             continue;
+         }
+-        scale = (*(f32 **)gCutsceneEntries[i].hob)[0x11] * gCutsceneEntries[i].scale;
+-        if (!isSphereInViewFrustum(head, (u8 *)head + 0x2C, gCutsceneEntries[i].pos, scale,
++        scale = CUTSCENE_ENTRY_RADIUS(i) * gCutsceneEntries[i].scale;
++        if (!isSphereInViewFrustum(head, CUTSCENE_VIEW_MTX(head), gCutsceneEntries[i].pos, scale,
+                                               &dist) ||
+             gCutsceneEntries[i].disabled != 0) {
+             cutsceneNodeUnlink(head, HOB_NODE(i));
+@@ -1686,8 +1723,8 @@
      union {
          u32 w;
          struct {
@@ -291,7 +312,7 @@
          } h;
      } param0;     /* 0x08 */
      u32 param1;   /* 0x0C */
-@@ -1784,10 +1818,11 @@
+@@ -1784,10 +1821,11 @@
  } Mat4x3Box;
  
  struct CutsceneHobNode {
@@ -307,7 +328,7 @@
  };
  
  void initCutsceneScene(struct cuts_file_constant *cutscene) {
-@@ -1806,7 +1841,7 @@
+@@ -1806,7 +1844,7 @@
              gCutsceneEntries[i].pos[2] = 0.0f;
              setMat34Identity(gCutsceneEntries[i].worldMatrix);
          } else {
@@ -316,7 +337,7 @@
              n = 0;
              chain[0] = node->mtx;
              p = chain;
-@@ -1814,7 +1849,7 @@
+@@ -1814,7 +1852,7 @@
                  node = node->next;
                  n++;
                  /* integer arithmetic through p keeps loop.c from hoisting &chain[0] */
@@ -325,7 +346,7 @@
              }
              setMat34Identity(gCutsceneEntries[i].worldMatrix);
              for (k = n; k >= 0; k--) {
-@@ -1828,19 +1863,6 @@
+@@ -1828,19 +1866,6 @@
      }
  }
  
@@ -345,7 +366,7 @@
  
  extern s32 gDataManifestSlot;
  s32 loadDataBlockManifest(char *);
-@@ -1856,7 +1878,7 @@
+@@ -1856,7 +1881,7 @@
      u32 height;
      u8 *table;
  
@@ -354,7 +375,17 @@
      gCutsceneViewWidth = 0x280;
      gCutsceneViewHeight = 0xAA;
      gCutsceneLetterboxHeight = 0x23;
-@@ -2286,8 +2308,7 @@
+@@ -2066,8 +2091,8 @@
+ struct cuts_0058_alt {
+     u32 sub_type; /* 0x00 */
+     u32 frame;    /* 0x04 */
+-    u16 param0Hi; /* 0x08 */
+     u16 param0Lo; /* 0x0A: the entry index */
++    u16 param0Hi; /* 0x08 */
+     u32 param1;   /* 0x0C */
+     u32 param2;   /* 0x10 */
+     u32 param3;   /* 0x14 */
+@@ -2286,8 +2311,7 @@
  };
  
  
@@ -364,7 +395,7 @@
  
  /* This inline keeps the two slot-chain results unmasked in a register (the masking is at each use), so its original
     saw them returning s32 rather than the u16 that npc_slots.h declares. */
-@@ -2560,8 +2581,8 @@
+@@ -2560,8 +2584,8 @@
  
  f32 sinf(f32);
  
@@ -375,7 +406,7 @@
  #define RAND_SPREAD() ((f32)(rand() & 0x7F) - 64.0f)
  
  static inline void insertCutsceneSlotInline(struct CutsceneEffectSlot *slot) {
-@@ -2784,8 +2805,8 @@
+@@ -2784,8 +2808,8 @@
      f32 unk58;  /* 0x58 */
      f32 unk5C;  /* 0x5C */
      s32 childHandler;  /* 0x60 */
@@ -386,7 +417,7 @@
      u8 spriteCount;   /* 0x6C */
      u8 paletteCount;   /* 0x6D */
      s16 animRate;  /* 0x6E */
-@@ -2821,9 +2842,9 @@
+@@ -2821,9 +2845,9 @@
      initEmitterTemplate((struct NpcCtxInit *)&t, (u8 *)m, 0);
      switch (type) {
          case 0:
@@ -398,7 +429,7 @@
              t.spriteCount = 2;
              t.drag = 0.95f;
              t.paletteCount = 0x10;
-@@ -2842,8 +2863,8 @@
+@@ -2842,8 +2866,8 @@
              break;
          case 1:
              t.spriteCount = 2;
@@ -409,7 +440,7 @@
              t.paletteCount = 0x10;
              t.startSize = 0xC;
              t.unk58 = 1.0f;
-@@ -2864,7 +2885,7 @@
+@@ -2864,7 +2888,7 @@
              t.velY *= 3.5f;
              break;
          case 2:
@@ -418,7 +449,7 @@
              t.velX = 0.0f;
              t.velY = 0.0f;
              t.spriteCount = 11;
-@@ -2872,7 +2893,7 @@
+@@ -2872,7 +2896,7 @@
              t.paletteCount = 0x10;
              t.startSize = 0x40;
              t.velZ = 0.0f;
@@ -427,7 +458,7 @@
              t.spreadAngleA = 0;
              t.flags |= 0x18;
              t.unk58 = 1.0f;
-@@ -2892,7 +2913,7 @@
+@@ -2892,7 +2916,7 @@
              t.velZ *= 1.75f;
              break;
          case 4:
@@ -436,7 +467,7 @@
              t.velX = 0.0f;
              t.velY = 0.0f;
              t.spriteCount = 11;
-@@ -2900,7 +2921,7 @@
+@@ -2900,7 +2924,7 @@
              t.paletteCount = 0x10;
              t.startSize = 0x2C0;
              t.velZ = 0.0f;
@@ -445,7 +476,7 @@
              t.spreadAngleA = 0;
              t.flags |= 0x18;
              t.unk58 = 1.0f;
-@@ -2920,7 +2941,7 @@
+@@ -2920,7 +2944,7 @@
              t.velZ *= 1.75f;
              break;
          case 5:
@@ -454,7 +485,7 @@
              t.velX = 0.0f;
              t.velY = 0.0f;
              t.spriteCount = 11;
-@@ -2928,7 +2949,7 @@
+@@ -2928,7 +2952,7 @@
              t.paletteCount = 0x10;
              t.startSize = 0x230;
              t.velZ = 0.0f;
@@ -463,7 +494,7 @@
              t.spreadAngleA = 0;
              t.flags |= 0x18;
              t.unk58 = 1.0f;
-@@ -2948,7 +2969,7 @@
+@@ -2948,7 +2972,7 @@
              t.velZ *= 2.25f;
              break;
          case 3:
@@ -472,7 +503,7 @@
              t.spriteCount = 20;
              t.startSize = 0x40;
              t.animRate = 0;
-@@ -2978,9 +2999,9 @@
+@@ -2978,9 +3002,9 @@
              break;
          case 6:
              t.spriteCount = 1;
@@ -484,7 +515,7 @@
              t.paletteCount = 0x20;
              t.flags |= 8;
              t.endSize = 1;
-@@ -3191,7 +3212,7 @@
+@@ -3191,7 +3215,7 @@
              eye[0] = cosf(gCutsceneTime * 30.0f * 1.1f * 3.1415927f / 180.0f) * 50.0f;
              eye[1] = sinf(gCutsceneTime * 30.0f * 1.2f * 3.1415927f / 180.0f) * 50.0f;
              eye[2] = sinf(gCutsceneTime * 30.0f * 1.3f * 3.1415927f / 180.0f) * 10.0f;
@@ -493,7 +524,14 @@
                                                     gCutsceneEntries[27].worldMatrix, eye, 0.9f);
          }
      }
-@@ -3205,7 +3226,7 @@
+@@ -3199,13 +3223,13 @@
+ }
+ 
+ struct EnvMapGroupList {
+-    u8 pad00[0x8];
++    u8 pad00[offsetof(struct facegroup, face_offset)];
+     u8 *groups; /* 0x08 */
+     s32 count;  /* 0x0C */
  };
  
  struct EnvMapMesh {
@@ -502,7 +540,18 @@
      struct EnvMapGroupList *list; /* 0x20 */
      s16 *verts;                   /* 0x24 */
      s16 *normals;                 /* 0x28 */
-@@ -3326,6 +3347,7 @@
+@@ -3269,8 +3293,8 @@
+                 dir[1] -= d * nrm[1];
+                 dir[2] -= d * nrm[2];
+                 verts++;
+-                uvs[0] = scale * (1.0f - dir[0]) * 4096.0f;
+-                uvs[1] = scale * (1.0f - dir[2]) * 4096.0f;
++                *(u32 *)uvs = ((u32)(u16)(s32)(scale * (1.0f - dir[0]) * 4096.0f) << 16) |
++                              (u16)(s32)(scale * (1.0f - dir[2]) * 4096.0f);
+                 uvs += 2;
+             }
+         }
+@@ -3326,6 +3350,7 @@
      rs_memset(obj, 0, sizeof(struct CinematicBackdrop));
      sprintf(path, "backdrop/%s", name);
      obj->asset = load_asset(path);
@@ -510,7 +559,7 @@
      obj->unk1C = 0;
      obj->tileW = tileW;
      obj->tileH = tileH;
-@@ -3348,9 +3370,9 @@
+@@ -3348,9 +3373,9 @@
      for (i = 0; i < obj->count; i++) {
          obj->ids[i] = 0xFFFF;
      }
@@ -522,7 +571,7 @@
      obj->elem->texture_id_pointer = rs_malloc(obj->count * 2, 0x10);
      memcpy(matName, "P____", sizeof(matName));
      memcpy(texName, "Q_____", sizeof(texName));
-@@ -3407,7 +3429,8 @@
+@@ -3407,7 +3432,8 @@
  
  struct CinematicBackdropView *createSolidBackdrop(s16 width, s16 height) {
      struct material_entry mat = { 1, 0, 1.0f, 1.0f, 0, 0, { 0 }, "P____" };
@@ -532,7 +581,7 @@
      struct CinematicBackdrop *obj;
      struct ui_element_mk2 *elem;
      s32 size;
-@@ -3422,9 +3445,9 @@
+@@ -3422,9 +3448,9 @@
      obj->count = (width + obj->tileW - 1) / obj->tileW;
      obj->count *= (height + obj->tileH - 1) / obj->tileH;
      obj->ids = rs_malloc(obj->count * 2, 0x10);
@@ -544,7 +593,7 @@
      elem->texture_id_pointer = rs_malloc(obj->count * 2, 0x10);
      size = obj->tileW * obj->tileH * obj->depth / 2;
      tex.width = obj->tileW;
-@@ -3569,7 +3592,7 @@
+@@ -3569,7 +3595,7 @@
  void freeCutsceneResources(void) {
      freeTxtFile();
      freeManifestSegmentAssets(gDataManifestSlot);
@@ -553,7 +602,7 @@
  }
  
  void applyInitialWingAngles(void);
-@@ -3600,7 +3623,7 @@
+@@ -3600,7 +3626,7 @@
  }
  
  struct HmtNodeTransform {
@@ -562,7 +611,7 @@
      u32 flags;   /* 0x4C */
      Vec3f pivot; /* 0x50 */
      Vec3f scale; /* 0x5C */
-@@ -3617,7 +3640,7 @@
+@@ -3617,7 +3643,7 @@
          return;
      }
      for (i = 0; i < 2; i++) {
@@ -571,7 +620,7 @@
          node = (i != 0) ? (struct HmtNodeTransform *)xformB : (struct HmtNodeTransform *)xformA;
          setMat34Identity(mtx);
          if (node->flags & 1) {
-@@ -3750,7 +3773,7 @@
+@@ -3750,7 +3776,7 @@
      f32 (*mtx)[3];
  
      if (gCutsceneYwingCockpit != NULL) {
@@ -580,7 +629,7 @@
          buildScaleMat34(mtx, 0.1f, 0.1f, 0.1f);
          rotateMat34Z(mtx, sinf(gCutsceneTime * 1.2f) * 4.0f);
          rotateMat34X(mtx, sinf(gCutsceneTime * 2.0f) * 1.5f);
-@@ -3775,7 +3798,7 @@
+@@ -3775,7 +3801,7 @@
  }
  
  struct KeywordHolder {
@@ -589,7 +638,16 @@
      u8 *keywords; /* 0x30: entries of {name[6], ?, priority} each followed by priority * 0x24 bytes */
  };
  
-@@ -3832,7 +3855,7 @@
+@@ -3822,7 +3848,7 @@
+ }
+ 
+ struct CinematicBackdropElem {
+-    u8 pad00[0x2F];
++    u8 pad00[offsetof(struct ui_element_mk2, rgba.a)];
+     u8 alpha; /* 0x2F: the ui element's rgba.a */
+ };
+ 
+@@ -3832,7 +3858,7 @@
  };
  
  struct CinematicViewport {

@@ -171,7 +171,50 @@ static void hud_render_payload_is_the_camera_pointer_list(void) {
     check(offsetof(struct PauseRenderCtx, overlayList) == 4 * sizeof(void *), "hud payload: overlay list is the fifth pointer");
 }
 
+void rs64t_cockpit_accumulate(f32 *out);
+
+static void cockpit_offsets_follow_the_craft_frame(void) {
+    f32 out[3];
+    rs64t_cockpit_accumulate(out);
+    check(out[0] == 0.0f && out[1] == 2.0f && out[2] == 3.0f, "cockpit offsets turn with the craft's up and forward axes");
+}
+
+void rs64t_hud_cam_view(size_t *o);
+
+static void hud_frame_reads_the_scene_camera(void) {
+    size_t o[6];
+    rs64t_hud_cam_view(o);
+    check(o[0] == offsetof(struct SceneViewCamera, lateList), "HUD camera late list");
+    check(o[1] == offsetof(struct SceneViewCamera, width), "HUD camera width");
+    check(o[2] == offsetof(struct SceneViewCamera, height), "HUD camera height");
+    check(o[3] == offsetof(struct SceneViewCamera, fov), "HUD camera fov");
+    check(o[4] == offsetof(struct SceneViewCamera, farPlane), "HUD camera far plane");
+    check(o[5] == offsetof(struct SceneViewCamera, mtx), "HUD camera matrix");
+}
+
+static void pause_menu_views_name_their_fields(void) {
+    check(offsetof(struct PauseRenderTarget, unk04) == offsetof(struct SceneViewCamera, lights), "pause target lights");
+    check(offsetof(struct PauseRenderTarget, uiHead) == offsetof(struct SceneViewCamera, lateList), "pause target late list");
+    check(offsetof(struct PauseRenderTarget, width) == offsetof(struct SceneViewCamera, width), "pause target width");
+    check(offsetof(struct PauseRenderTarget, height) == offsetof(struct SceneViewCamera, height), "pause target height");
+    check(offsetof(struct PauseRenderTarget, depth) == offsetof(struct SceneViewCamera, nearPlane), "pause target depth is the near plane");
+    check(offsetof(struct PauseMedalObj, mesh) == offsetof(struct MeshInstance, meshdef0), "pause medal node");
+    check(offsetof(struct PauseMedalModel, light) == offsetof(struct meshdef1, unk10), "pause medal lights");
+}
+
+int rs64t_type1_waits(void);
+size_t rs64t_script_cursor_kind(void);
+
+static void scripted_actor_waits_and_name_message_by_name(void) {
+    check(rs64t_type1_waits(), "an actor waits on its boolean or count index, not on the value byte");
+    check(rs64t_script_cursor_kind() == 0x18, "the type-4 name message kind is at 0x18 as the wingman reads it");
+}
+
 int main(void) {
+    scripted_actor_waits_and_name_message_by_name();
+    pause_menu_views_name_their_fields();
+    cockpit_offsets_follow_the_craft_frame();
+    hud_frame_reads_the_scene_camera();
     hud_render_payload_is_the_camera_pointer_list();
     radar_map_st_pairs_read_as_words();
     pause_lights_read_as_scene_lights();

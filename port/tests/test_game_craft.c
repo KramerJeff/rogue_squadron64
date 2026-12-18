@@ -112,6 +112,147 @@ void rotateVec3ByQuat(Vec4f q, Vec3f in, Vec3f out) {
     out[2] = in[2];
 }
 
+struct GameSettings gGameSettings;
+u32 gMissionFlags;
+struct SceneViewSlot gSceneViewSlots[4];
+struct CameraObject gPlayerAuxCameras[4][4];
+static s32 hudResets;
+static s32 washStarts;
+
+void resetHudInstancesAndUnbindNpcs(void) {
+    hudResets++;
+}
+
+void releaseSnowSpeederTowCable(void) {
+}
+
+s32 allocateNpcSlot(struct NpcContext *ctx) {
+    return 0xFFFF;
+}
+
+void setObjectFlagBit4(struct NpcContext *ctx) {
+}
+
+struct NpcContext *getNpcContextByIndex(u16 slot) {
+    static struct NpcContext ctx;
+    return &ctx;
+}
+
+f32 vec3Length(Vec3f v) {
+    return 10.0f;
+}
+
+void startCrashOrbitCamera(struct inner_player_struct *player) {
+}
+
+s32 isTerrainCellBlockedAtWorldXz(f32 x, f32 z, void *unused) {
+    return 0;
+}
+
+u16 spawnEffectNpcWithRampedScale(void *pos, u16 npc, f32 a, f32 b, f32 c) {
+    return 0;
+}
+
+void spawnOrientedNpc(s32 type, void *pos, void *rot, void *color, f32 a, f32 b, f32 c, f32 d) {
+}
+
+void spawnExplosionSprite(void *pos, f32 scale) {
+}
+
+void randomDirectionInCone(Vec3f a, Vec3f b, f32 c, s32 d, s32 e, s32 f) {
+}
+
+void scaleVec3ByRandomRange(Vec3f v, f32 a, f32 b) {
+}
+
+void spawnDebris1Npc(void *pos, void *dir, f32 a, f32 b, f32 c) {
+}
+
+s32 stopRumbleEffect(s32 handle) {
+    return 0;
+}
+
+u32 startRumbleEffect(u8 port, UNIDENTIFIED_TYPE *pattern) {
+    return -1;
+}
+
+u8 isRumbleSlotActive(u8 port) {
+    return 0;
+}
+
+s32 sndRemoveEmitter(struct SndEmitter *e) {
+    return 0;
+}
+
+s32 sndAddEmitter(struct SndEmitter *e, struct SndFVector *p, struct SndFVector *v, f32 a, f32 b, s32 c, u16 d, u8 f,
+                  u8 g) {
+    washStarts++;
+    return 0;
+}
+
+static void crash_reads_the_players_state_flags(void) {
+    struct inner_player_struct *craft = &gPlayers[0].inner;
+    __builtin_memset(craft, 0, sizeof(*craft));
+    craft->playerIndex = 0;
+    craft->unk170[1] = 0.1f;
+    craft->stateFlags.flags = 0x10;
+    hudResets = 0;
+    crashPlayerCraft(craft, 0);
+    check(hudResets == 0, "a craft already crashing is not crashed again");
+}
+
+static void crash_zeroes_health_and_keeps_the_shadow(void) {
+    struct inner_player_struct *craft = &gPlayers[0].inner;
+    void *shadow = (void *)0x123456789ABCULL;
+    __builtin_memset(craft, 0, sizeof(*craft));
+    craft->playerIndex = 0;
+    craft->npcChain = 0xFFFF;
+    craft->craftShadow = shadow;
+    craft->currentHealth = 5.0f;
+    craft->frame.v.pos[1] = 50.0f;
+    gSceneViewSlots[0].camera = &gPlayerAuxCameras[0][1];
+    hudResets = 0;
+    crashPlayerCraft(craft, 0);
+    check(hudResets == 1, "a crash resets the HUD");
+    check(craft->currentHealth == 0.0f, "a crash sets the health to zero");
+    check(craft->craftShadow == shadow, "a crash keeps the shadow pointer");
+}
+
+static void ground_wash_reads_the_players_state_flags(void) {
+    struct inner_player_struct *craft = &gPlayers[0].inner;
+    __builtin_memset(craft, 0, sizeof(*craft));
+    craft->playerIndex = 0;
+    craft->stateFlags.flags = 1;
+    gMissionMode = 0;
+    washStarts = 0;
+    startCraftGroundWashSound(craft);
+    check(washStarts == 1 && craft->groundSoundActive == 1, "a craft near the ground starts its wash sound");
+}
+
+static void push_velocity_lands_in_the_player(void) {
+    struct UnkVec3Words v = { { 1, 2, 3 } };
+    __builtin_memset(&gPlayers[1], 0, sizeof(gPlayers[1]));
+    setPlayerCraftPushVelocity(1, &v);
+    check(((s32 *)gPlayers[1].inner.pushVelocity)[0] == 1 && ((s32 *)gPlayers[1].inner.pushVelocity)[2] == 3,
+          "push velocity is the player's pushVelocity");
+    check(gPlayers[1].inner.deathSpiralTimer == 0.0f, "push velocity leaves the death spiral timer");
+}
+
+static void ground_normals_and_health_views_name_their_fields(void) {
+    check(offsetof(struct PlayerNormalView, n) == offsetof(struct inner_player_struct, groundNormals), "ground normal view");
+    check(offsetof(struct PlayerHealthView, craftType) == offsetof(struct inner_player_struct, craftType), "health view craft type");
+    check(offsetof(struct PlayerHealthView, currentHealth) == offsetof(struct inner_player_struct, currentHealth), "health view health");
+    check(offsetof(struct PlayerHealthView, maxHealth) == offsetof(struct inner_player_struct, maxHealth), "health view max health");
+}
+
+static void rumble_patterns_are_whole_records(void) {
+    struct inner_player_struct *craft = &gPlayers[0].inner;
+    craft->playerIndex = 0;
+    initPlayerRumblePatterns(craft);
+    check(((struct PlayerRumblePattern *)gRumblePatterns[5])->onTimes == rumblePatternOnTimes[5], "pattern 5 on times");
+    check(((struct PlayerRumblePattern *)gRumblePatterns[12])->offTimes == rumblePatternOffTimes[12], "pattern 12 off times");
+}
+
 static void glow_views_follow_the_mesh(void) {
     size_t o[5];
     rs64t_craft_anim_view(o);
@@ -220,6 +361,12 @@ int main(void) {
     state_flags_half_is_the_word_high_half();
     crashed_craft_reads_its_own_flags();
     rumble_setup_names_the_player_port();
+    crash_reads_the_players_state_flags();
+    crash_zeroes_health_and_keeps_the_shadow();
+    ground_wash_reads_the_players_state_flags();
+    push_velocity_lands_in_the_player();
+    ground_normals_and_health_views_name_their_fields();
+    rumble_patterns_are_whole_records();
     glow_views_follow_the_mesh();
     engine_glow_and_trails_read_the_craft();
     if (failures != 0) {

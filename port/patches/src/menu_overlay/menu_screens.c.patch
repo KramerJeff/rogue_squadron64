@@ -958,6 +958,33 @@
          setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
          drawFrameProfilerBars();
          submitGfxFrame();
+@@ -5797,13 +5850,13 @@
+ }
+ 
+ struct EnvMapGroupList {
+-    u8 pad00[0x8];
++    u8 pad00[offsetof(struct facegroup, face_offset)];
+     u8 *groups; /* 0x08 */
+     s32 count;  /* 0x0C */
+ };
+ 
+ struct EnvMapMesh {
+-    u8 pad00[0x20];
++    u8 pad00[offsetof(struct meshdef1, facegroup_pointer)];
+     struct EnvMapGroupList *list; /* 0x20 */
+     s16 *verts;                   /* 0x24 */
+     s16 *normals;                 /* 0x28 */
+@@ -5865,8 +5918,8 @@
+                 dir[1] -= d * nrm[1];
+                 dir[2] -= d * nrm[2];
+                 verts++;
+-                uvs[0] = scale * (1.0f - dir[0]) * 4096.0f;
+-                uvs[1] = scale * (1.0f - dir[2]) * 4096.0f;
++                *(u32 *)uvs = ((u32)(u16)(s32)(scale * (1.0f - dir[0]) * 4096.0f) << 16) |
++                              (u16)(s32)(scale * (1.0f - dir[2]) * 4096.0f);
+                 uvs += 2;
+             }
+         }
 @@ -5981,7 +6034,7 @@
                              head->prev = node;
                          }

@@ -1088,6 +1088,15 @@
          {
              u8 *heads = (u8 *)gNpcCategoryHeads;
              s32 headOffset;
+@@ -1663,7 +1689,7 @@
+             *(f32 *)((u8 *)tie->ctx + 0x10) = 1.0f;
+         }
+         tie->outCount = 0;
+-        tie->radius = *(f32 *)(*(u8 **)tie->mesh + 0x44) * *(f32 *)(tie->def + 0x28);
++        tie->radius = tie->mesh->object_entry->afloat_list[2] * *(f32 *)(tie->def + 0x28);
+         }
+         break;
+     case 2:
 @@ -1712,7 +1738,7 @@
              sndAddEmitter(0, (struct SndFVector *)tie->frame.v.pos, (struct SndFVector *)tie->frame.v.vel, 24.0f, 0.8f, 0, 0x21, 0x7F, 0x50);
          case 5:

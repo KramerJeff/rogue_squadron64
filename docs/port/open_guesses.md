@@ -108,6 +108,7 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | # | Guess (task) | How to confirm | Shows on |
 |---|---|---|---|
 | 78 | A mission completed by `--complete-mission` reaches the same extro, results and save as one completed by its objectives: the hook calls only `requestMissionComplete()`, while level 0's own `lv0_checkComplexObjectives` first sets objective complete flags 3 and 4 (`activateObjectiveCompleteFlag`), so the results screen's objective lines or medal may differ (3c Task 1) | Task 7: compare the owner's hand-flown results screen with `mission_results`' (Task 6); if they differ, have the hook also set what the level's own completion sets | the results screen after `--complete-mission` |
+| 79 | Env-mapped surfaces (craft canopies and chrome, the pause and results medals) and the intro crawl glyphs now take u from the high half of each texture-coordinate word; before Task 3 u and v were swapped. No screen has confirmed which way round the reflections look (3c Task 3) | an owner capture of an X-wing canopy close up (cutscene or chase view) and of the results-screen medal, compared with the port | the X-wing canopy; the medal on the results and pause screens |
 
 ## Confirmed
 

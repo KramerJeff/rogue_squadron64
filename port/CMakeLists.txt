@@ -188,10 +188,11 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_save_slots)
     rs64_add_game_test(test_game_format_text)
     rs64_add_game_test(test_game_letter_wheel)
-    rs64_add_game_test(test_game_menu_models ${RS64_ROOT}/port/tests/game_menu_stubs.c ${RS64_PATCHED}/src/main/math_vec_trig.c)
+    rs64_add_game_test(test_game_menu_models ${RS64_ROOT}/port/tests/game_menu_stubs.c ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
     target_compile_options(test_game_menu_models PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_game_menu_models PRIVATE -fsanitize=address)
     rs64_add_game_test(test_game_bridge)
+    rs64_add_game_test(test_game_intro_crawl)
     rs64_add_game_test(test_game_hit_msg ${RS64_ROOT}/port/tests/game_hit_objective_view.c ${RS64_ROOT}/port/tests/game_hit_slot_action_view.c
         ${RS64_ROOT}/port/tests/game_hit_radius_view.c ${RS64_ROOT}/port/tests/game_hit_anchored_view.c
         ${RS64_ROOT}/port/tests/game_hit_probe_view.c ${RS64_ROOT}/port/tests/game_hit_shuttle_view.c
@@ -217,9 +218,9 @@ if(NOT ANDROID)
         ${RS64_ROOT}/port/tests/game_phased_view.c
         ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_PATCHED}/src/main/matrix_frame_math.c
         ${RS64_ROOT}/port/src/hand_asm.c)
-    rs64_add_game_test(test_game_hud ${RS64_ROOT}/port/tests/game_radar_view.c ${RS64_ROOT}/port/tests/game_dat_triggers_view.c
+    rs64_add_game_test(test_game_hud ${RS64_ROOT}/port/tests/game_radar_view.c ${RS64_ROOT}/port/tests/game_hud_targeting_view.c ${RS64_ROOT}/port/tests/game_dat_triggers_view.c
         ${RS64_ROOT}/port/tests/game_spline_view.c ${RS64_ROOT}/port/tests/game_cockpit_view.c
-        ${RS64_PATCHED}/src/main/math_vec_trig.c)
+        ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_water_craft)
     rs64_add_game_test(test_game_wake ${RS64_ROOT}/port/tests/game_wake_stubs.c ${RS64_ROOT}/port/src/smoke_ramps.c ${RS64_ROOT}/port/src/rdram.c)
     set_target_properties(test_game_wake PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -255,7 +256,7 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/port/src/smoke_ramps.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
-    ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c
+    ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
     ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c)
 target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/input.c)
 if(NOT ANDROID)
@@ -412,7 +413,6 @@ function(rs64_add_mission_test name script milestone)
 endfunction()
 if(NOT ANDROID)
     rs64_add_mission_test(menus_mission_start to_mission.txt "mission_frame#1" EXPECT "milestone: level_cutscene")
-    set_tests_properties(menus_mission_start PROPERTIES WILL_FAIL ON)
     rs64_add_mission_test(mission_demo_complete demo_complete.txt results_screen ARGS --demo 0 --complete-mission 120
         EXPECT "mission result 1" "milestone: mission_end" "milestone: extro_cutscene")
 endif()

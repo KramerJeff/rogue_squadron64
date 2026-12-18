@@ -94,3 +94,24 @@
      }
  }
  
+@@ -411,13 +415,15 @@
+ }
+ 
+ void accumulateVectorInObjectFrame(f32 *out, f32 *local, void *object) {
+-    f32 *frame = object;
++    struct inner_player_struct *craft = object;
++    f32 *fwd = craft->frame.v.fwd;
++    f32 *up = craft->frame.v.up;
+     Vec3f side;
+ 
+-    vec3Cross(side, frame + 7, frame + 4);
+-    out[0] = out[0] + (side[0] * local[0] + frame[7] * local[1] + frame[4] * local[2]);
+-    out[1] = out[1] + (side[1] * local[0] + frame[8] * local[1] + frame[5] * local[2]);
+-    out[2] = out[2] + (side[2] * local[0] + frame[9] * local[1] + frame[6] * local[2]);
++    vec3Cross(side, up, fwd);
++    out[0] = out[0] + (side[0] * local[0] + up[0] * local[1] + fwd[0] * local[2]);
++    out[1] = out[1] + (side[1] * local[0] + up[1] * local[1] + fwd[1] * local[2]);
++    out[2] = out[2] + (side[2] * local[0] + up[2] * local[1] + fwd[2] * local[2]);
+ }
+ 
+ 

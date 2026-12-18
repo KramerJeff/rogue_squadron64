@@ -122,6 +122,16 @@ int rs64t_tie_spawn(u32 *item, void **ctx, void **frame, u32 *mesh, void **lod) 
     return wingMesh.object_entry == &wingEntry;
 }
 
+f32 rs64t_tie_radius(u32 *item) {
+    static struct NpcContext npc;
+    static u8 block[0x200];
+    wingMesh.object_entry = &wingEntry;
+    npc.ctx = (void *)block;
+    npc.flags = 0;
+    npcTieVariantUpdate(&npc, 1, item);
+    return ((TvObj *)block)->radius;
+}
+
 int rs64t_tie_reset(u32 *item) {
     static struct NpcContext npc;
     static u8 block[0x200];
@@ -278,7 +288,21 @@ static void phased_craft_init_reads_its_context(void) {
     check(speed == 4.0f, "phased craft path speed from its item");
 }
 
+f32 rs64t_tie_radius(u32 *item);
+
+static void tie_radius_comes_from_the_object_bounds(void) {
+    static u32 item[0x40];
+    __builtin_memset(item, 0, sizeof(item));
+    ((u16 *)item)[0] = 0x0C;
+    item[0x8C / 4] = 0xC0;
+    ((char *)item)[0xC0] = '-';
+    *(f32 *)((u8 *)item + 0x28) = 3.0f;
+    wingEntry.afloat_list[2] = 2.0f;
+    check(rs64t_tie_radius(item) == 6.0f, "TIE radius is the object bound radius times the item scale");
+}
+
 int main(void) {
+    tie_radius_comes_from_the_object_bounds();
     wingman_spawn_reads_its_item_and_mesh_by_name();
     wingman_reset_opens_the_s_foils_from_its_item();
     tie_spawn_keeps_its_mesh_by_name();

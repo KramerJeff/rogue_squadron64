@@ -47,6 +47,17 @@
  };
  
  u16 gEnvMapNormalCacheIds[16];
+@@ -110,8 +115,8 @@
+                 out->z -= eye[2];
+                 normalize_vector((f32 *)out);
+             }
+-            uv[0] = (u32)((1.0f - out->x) * 4.0f * 4096.0f);
+-            uv[1] = (u32)((1.0f - out->z) * 4.0f * 4096.0f);
++            *(u32 *)uv = ((u32)(u16)(u32)((1.0f - out->x) * 4.0f * 4096.0f) << 16) |
++                         (u16)(u32)((1.0f - out->z) * 4.0f * 4096.0f);
+             uv += 2;
+         }
+         face = (u32 *)((u8 *)face + ((face[1] >> 22) & 0xFC));
 @@ -141,11 +146,11 @@
  
  extern u8 gMenuOverlayActive;

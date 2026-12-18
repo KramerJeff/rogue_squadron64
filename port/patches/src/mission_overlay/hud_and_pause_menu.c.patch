@@ -166,6 +166,19 @@
  }
  
  
+@@ -408,10 +307,10 @@
+ 
+ /* Render context handed to handleHUD (message 4) and on to the pause menu. */
+ struct PauseRenderTarget {
+-    /* 0x00 */ u8 pad00[4];
++    /* 0x00 */ void *pad00;
+     /* 0x04 */ void *unk04;
+     /* 0x08 */ struct PauseMenuElem *uiHead;
+-    /* 0x0C */ u8 pad0C[4];
++    /* 0x0C */ void *pad0C;
+     /* 0x10 */ s32 width;
+     /* 0x14 */ s32 height;
+     /* 0x18 */ u8 pad18[0xC];
 @@ -420,7 +319,7 @@
  
  struct PauseRenderCtx {
@@ -220,13 +233,13 @@
 +
 +/* The rotating medal model shown on the pause screen (HUD + 0x250). */
 +struct PauseMedalObj {
-+    /* 0x00 */ u8 pad00[0xC];
++    /* 0x00 */ u8 pad00[offsetof(struct MeshInstance, meshdef0)];
 +    /* 0x0C */ struct meshdef0_inner mesh;
 +};
 +
 +/* HUD + 0x254 points at this model's pointer; +0x10 is its light. */
 +struct PauseMedalModel {
-+    /* 0x00 */ u8 pad00[0x10];
++    /* 0x00 */ u8 pad00[offsetof(struct meshdef1, unk10)];
 +    /* 0x10 */ void *light;
 +};
 +

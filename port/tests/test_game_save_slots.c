@@ -216,7 +216,16 @@ static void slot_logo_matrix_goes_in_the_node(void) {
     check(inst.meshdef0[0].mtx[0][0] == 0.4f && inst.meshdef0[0].mtx[3][2] == 15.0f, "slot_logo_matrix_goes_in_the_node: matrix");
 }
 
+static void high_score_medal_counts_unpack(void) {
+    struct EliteRogueData d;
+    d.medals.as_short = (3 << 10) | (2 << 5) | 1;
+    check(d.medals.as_bit_field.golds == 3, "golds are bits 10-14");
+    check(d.medals.as_bit_field.silvers == 2, "silvers are bits 5-9");
+    check(d.medals.as_bit_field.bronzes == 1, "bronzes are bits 0-4");
+}
+
 int main(void) {
+    high_score_medal_counts_unpack();
     slot_images_are_requested_by_name();
     slot_reply_marks_the_empty_image();
     account_above_4gb_is_read();

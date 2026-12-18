@@ -34,3 +34,13 @@ int rs64t_cockpit_nudge(f32 *sway) {
     sway[1] = cockpit.swayY;
     return cockpit.player == 0x11;
 }
+
+void rs64t_cockpit_accumulate(f32 *out) {
+    f32 local[3] = {0.0f, 2.0f, 3.0f};
+    __builtin_memset(&gPlayers[0].inner, 0, sizeof(gPlayers[0].inner));
+    gPlayers[0].inner.frame.v.pos[2] = 100.0f;
+    gPlayers[0].inner.frame.v.fwd[2] = 1.0f;
+    gPlayers[0].inner.frame.v.up[1] = 1.0f;
+    out[0] = out[1] = out[2] = 0.0f;
+    accumulateVectorInObjectFrame(out, local, &gPlayers[0].inner);
+}

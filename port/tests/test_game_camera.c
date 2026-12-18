@@ -207,7 +207,18 @@ static void terrain_draw_links_the_far_list_by_name(void) {
     check(node.meshFlags == 0x12345678, "terrain far list leaves the mesh flags alone");
 }
 
+int rs64t_env_map_uv_words(void);
+int rs64t_cutscene_env_map_uv_words(void);
+int rs64t_cutscene_views_by_name(void);
+
+static void env_map_uvs_are_words_with_u_high(void) {
+    check(rs64t_env_map_uv_words(), "craft env map writes each uv as a word with u in the high half");
+    check(rs64t_cutscene_env_map_uv_words(), "cutscene env map reads the face group and writes uv words");
+    check(rs64t_cutscene_views_by_name(), "cutscene culling radius, view matrix, wing entry index and fade alpha by name");
+}
+
 int main(void) {
+    env_map_uvs_are_words_with_u_high();
     sky_reads_the_camera_by_name();
     cutscene_view_is_a_scene_camera();
     subtitles_link_into_the_late_list();

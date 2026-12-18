@@ -506,7 +506,7 @@ Stops found, left to Tasks 3 and 4:
 
 | File | What | Status |
 |---|---|---|
-| `src/menu_overlay/intro_crawl.c` | `buildIntroCrawlTextMesh` (line 624) crashes on the first launch from the hangar: it casts `gIntroCrawlGlyphFaces` and `&work` to 32-bit integers to index them, so natively the address loses its top 32 bits | deferred to Task 3 (a view fix needs its own test); `menus_mission_start` is `WILL_FAIL` until then |
+| `src/menu_overlay/intro_crawl.c` | `buildIntroCrawlTextMesh` (line 624) crashes on the first launch from the hangar: it casts `gIntroCrawlGlyphFaces` and `&work` to 32-bit integers to index them, so natively the address loses its top 32 bits | fixed in Task 3 (below) |
 
 ### The picture placed as the N64 VI does (Task 1b)
 
@@ -531,3 +531,43 @@ one late final wakeup (decisions.md, 3c audio clock).
 | File | What | Status |
 |---|---|---|
 | `port/tests/test_os_ai.c` | the buffer-rate, drift, event and length cases checked wall-clock windows a few ms wide, narrower than scheduler delays under load | fixed: `rs64_ai_set_clock` (`port/src/os/ai.c`) lets the test drive a fake clock; the deadlines must chain exactly when every wakeup is 5 ms late, an underrun must restart from the time the buffer is queued, and one real-clock case only checks that 6 long buffers never finish early or take twice as long; 0 of 50 failures under each load above |
+
+### Code first met when flying by hand (Task 3)
+
+The sweep read the code a hand flight reaches that the attract demo did not: live controls, the craft's crash and
+death paths, the cockpit view, weapons and the HUD frame, wingmen and scripted actors, the pause menu, the save and
+high scores, the results screen, the extro and the bridge. Each fix is patched by field name and has a test that
+failed against the old file.
+
+| File | What | Status |
+|---|---|---|
+| `src/menu_overlay/intro_crawl.c` | the crawl text indexed its glyph faces as `face * 0x38 + (u32)gIntroCrawlGlyphFaces` and its vertices as `vbytes + (s32)&work` (a stack address cut to 32 bits: the crash on the first launch); the camera block kept `lights`, `lateList` and `earlyList` as `s32`; the line, mesh and face-group list views padded to N64 offsets; glyph texture coordinates were written as 8 halfwords | fixed: `&gIntroCrawlGlyphFaces[face]`, `work.verts + vbytes`, pointer fields, pads by `offsetof` into `meshdef0_inner`, `meshdef1` and the text mesh, uv as 4 words with u in the high half (`test_game_intro_crawl`); `menus_mission_start` now reaches `mission_frame#1` and is no longer `WILL_FAIL` |
+| `src/mission_overlay/hud_targeting.c` | `struct HudCam` (the scene camera `updatePlayerHudFrame` draws into) had N64 offsets, so the crosshair and lock markers were linked into the camera's `lights` pointer; the first live mission frame then crashed in `transformLightByType` walking the light list | fixed: pointer-sized pads, fields line up with `SceneViewCamera` (`test_game_hud`) |
+| `src/mission_overlay/player_craft_physics.c` | `PlayerCraftFlagsView` read `stateFlags.flags` at the N64 offset 0x184 of `gPlayers` (natively the low half of `unk170[1]`): hits, the death spiral, crashes, respawn and the ground wash read the wrong bits; `crashPlayerCraft` wrote health through `craft + 0xC0` (natively the shadow pointer); `PlayerNormalView`, `UnkPlayerSlotPos` (`setPlayerCraftPushVelocity`) and `PlayerHealthView` used N64 offsets; the 13 rumble patterns (24 bytes natively) were written into a `u8[13][12]` array | fixed: pads by `offsetof(struct player_struct, inner.stateFlags.flags)` and friends with the native stride, `craft->currentHealth = 0.0f`, `gRumblePatterns[13][sizeof(struct PlayerRumblePattern)]` (`test_game_craft`) |
+| `src/mission_overlay/cockpit_model.c` | `accumulateVectorInObjectFrame` read the craft's forward and up axes as floats 4 and 7 of the player struct (natively inside `pos` and `fwd`): cockpit-view blaster muzzles of every craft and the Y-wing ion cannon | fixed: `craft->frame.v.fwd` and `.up` (`test_game_hud`) |
+| `src/mission_overlay/hud_and_pause_menu.c` | `PauseRenderTarget` put `width`, `height` and `depth` 4 bytes early (depth read `fov`, not `nearPlane`); `PauseMedalObj` took the medal node at 0xC of the mesh instance; `PauseMedalModel` set the medal's lights at 0x10 of the `meshdef1` (natively `sourceMesh`) | fixed by `offsetof` and pointer pads (`test_game_hud`) |
+| `src/mission_overlay/npc_wingman.c` | the TIE radius read `object_entry + 0x44` | fixed: `object_entry->afloat_list[2]` (`test_game_wingman`) |
+| `src/mission_overlay/scripted_actor_effects.c` | `executeActorType1Effect` tested `waitBooleanIdx` and `waitCountIdx` as one big-endian word with mask `0xFF00FF00`, which natively picks the value and pad bytes, so scripted actors skipped their objective waits; the type-4 name message put `kind` at 0x1C where the TIE reads 0x18 | fixed: `TYPE1_WAITING(s)` ORs the two index bytes; the cursor pads to 0x18 (`test_game_hud`) |
+| `include/save.h` | the high-score medal bitfield was laid out for big-endian allocation, so the high-score screen showed gold, silver and bronze counts from the wrong bits | fixed: fields listed from bit 0 (`test_game_save_slots`) |
+| `src/menu_overlay/medals_and_rank.c`, `port/src/assets/medal_info.c` | `medal_info` was read in N64 byte order: every medal threshold on the results screen and every medal award was wrong | fixed: `rs64_medal_info_swap` swaps each 12-byte record (a float and four halfwords) after `load_asset` (`test_asset_medal_info`) |
+| `src/menu_overlay/menu_screens.c`, `src/cinematic_overlay/cutscene_player.c`, `src/main/resource_tracking.c` | the env-map UV writers stored u and v as two halfwords where the HOB converter keeps each texture coordinate as one word with u in the high half, so u and v were swapped (craft canopies and chrome, the pause and results medals, the ending cutscene); the medal and cutscene face-group views padded to N64 offsets | fixed: one word per vertex, face-group and mesh views by `offsetof` (`test_game_camera`, `test_game_menu_models`) |
+| `src/cinematic_overlay/cutscene_player.c` | cutscene culling read the radius at `object_entry + 0x44` and the view matrix at `view + 0x2C`; `applyInitialWingAngles` read the entry index from the high half of `param0`; the fade overlay's alpha was byte 0x2F of the ui element | fixed: `CUTSCENE_ENTRY_RADIUS`, `CUTSCENE_VIEW_MTX`, `param0Lo` first, `offsetof(struct ui_element_mk2, rgba.a)` (`test_game_camera`) |
+
+Checked and not a view: `input_and_demo_playback.c` (control settings, `gPressOnlyButtonMask`, bindings); the pause
+menu table, `savedPressOnlyMasks` and the flag 4/8 toggles (whole `u32` unlock words); `objective_tracking.c` and
+`missionStats`; `endMissionCleanup`, `advanceRespawnSequence`, `calculateFriendliesSaved`; `syncMissionUnlockBitsToSettings`
+and the save write (host order, self-consistent); `(u8 *)&gMissionState + 0xC` (`medalPerLevel`, no pointers before it);
+`menuOverlayInit` screen 3; `bridge_level_select.c`; `menu_voice_lines.c`; `remapMeshFaceMaterial` (the native
+`as_pair` order already keeps `unk0A` in the low half).
+
+Left as they are: heap and DAT addresses kept in 32 bits (`loadFont((u32)table)`, `gMenuCameraSetup.scene` saved in
+an `s32`, `xformA`/`xformB` and `burstPos` in the cutscene player, `(u32)curFace`), since the arena sits below 2 GiB.
+
+Deferred, with why:
+
+- `cutscene_player.c` event 15 (`CutsceneDebrisMsg`, `CutsceneDebrisObj`): views of a building NPC's message and
+  context whose receiver is not found yet; only an extro with a debris field reaches it. Task 6 checks it if the
+  level 0 extro uses event 15.
+- `menu_init_and_unlocks.c` `DebugChooserCameraSetup`: the debug level chooser only.
+- `UnkPlayerMtx` in `player_craft_physics.c` strides `gPlayerCraftMatrices` by the N64 player size: right for player
+  0, the only player.
