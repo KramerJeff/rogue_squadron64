@@ -196,7 +196,8 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_hit_msg ${RS64_ROOT}/port/tests/game_hit_objective_view.c ${RS64_ROOT}/port/tests/game_hit_slot_action_view.c
         ${RS64_ROOT}/port/tests/game_hit_radius_view.c ${RS64_ROOT}/port/tests/game_hit_anchored_view.c
         ${RS64_ROOT}/port/tests/game_hit_probe_view.c ${RS64_ROOT}/port/tests/game_hit_shuttle_view.c
-        ${RS64_ROOT}/port/tests/game_hit_devastator_view.c ${RS64_ROOT}/port/tests/game_hit_wingman_view.c)
+        ${RS64_ROOT}/port/tests/game_hit_devastator_view.c ${RS64_ROOT}/port/tests/game_hit_wingman_view.c
+        ${RS64_ROOT}/port/tests/game_hit_query_view.c ${RS64_ROOT}/port/tests/game_hit_answer_view.c)
     rs64_add_game_test(test_game_hangar)
     rs64_add_game_test(test_game_view_layouts ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_lit_faces ${RS64_ROOT}/port/src/lit_faces.c)
@@ -415,6 +416,7 @@ if(NOT ANDROID)
     rs64_add_mission_test(menus_mission_start to_mission.txt "mission_frame#1" EXPECT "milestone: level_cutscene")
     rs64_add_mission_test(mission_demo_complete demo_complete.txt results_screen ARGS --demo 0 --complete-mission 120
         EXPECT "mission result 1" "milestone: mission_end" "milestone: extro_cutscene")
+    rs64_add_mission_test(mission_fly fly_level0.txt "mission_frame#60" TIMEOUT 1800 EXPECT "milestone: mission_start")
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool

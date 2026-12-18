@@ -17,7 +17,15 @@
  
  struct SprayHit {
      u8 pad00[0x18];
-@@ -335,7 +336,7 @@
+@@ -251,6 +252,7 @@
+ struct CueTypeQuery {
+     u16 unk0;
+     s16 type;
++    s32 health;
+ };
+ 
+ struct CueDrawMsg {
+@@ -335,7 +337,7 @@
          case 1:
          case 4:
          case 5:
@@ -26,7 +34,7 @@
              break;
          }
          createMeshInstanceFromSource(gWeaponHobObjects[t->type], &s->mesh);
-@@ -677,7 +678,7 @@
+@@ -677,7 +679,7 @@
      u16 owner;
      u16 kind;
      u16 damage;
@@ -35,7 +43,7 @@
  };
  
  
-@@ -767,13 +768,13 @@
+@@ -767,13 +769,13 @@
  };
  
  struct SprayListOwner {
@@ -51,7 +59,7 @@
      f32 cam[3];                  /* 0x18 */
      u8 pad24[0x48 - 0x24];
      struct SprayListOwner *list; /* 0x48 */
-@@ -820,7 +821,7 @@
+@@ -820,7 +822,7 @@
      case 1: {
          struct SprayInitMsg *msg = msgData;
  
@@ -60,7 +68,7 @@
          s->seg0.unk10 = 0x300;
          s->seg0.r = 0xFF;
          s->seg0.g = 0xFF;
-@@ -1119,6 +1120,7 @@
+@@ -1119,6 +1121,7 @@
  
  extern char tieBombSpriteName[];
  extern s32 gDataManifestSlot;
@@ -68,7 +76,7 @@
  extern OSId gMainLoopWorkerId;
  void *rs_malloc(u32, u16);
  void initGuidedSoundFreeList(void);
-@@ -1153,6 +1155,7 @@
+@@ -1153,6 +1156,7 @@
      gCueAudioFreeCount = i;
      initGuidedSoundFreeList();
      gWeaponInfo = load_asset("weapon_info");

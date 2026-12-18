@@ -571,3 +571,15 @@ Deferred, with why:
 - `menu_init_and_unlocks.c` `DebugChooserCameraSetup`: the debug level chooser only.
 - `UnkPlayerMtx` in `player_craft_physics.c` strides `gPlayerCraftMatrices` by the N64 player size: right for player
   0, the only player.
+
+### Live flight to a stable mission frame (Task 4)
+
+`mission_fly` (`fly_level0.txt`) launches level 0 from a fresh save and flies it live with the game's default
+controls (decisions.md, 3c Task 4): stick left, right, climb and dive (40 polls each), A (thrust) 90 polls, B
+(blasters) held 600 polls, C-left (torpedoes) pressed 14 times against 6 carried, Z and R held 30 polls, C-up,
+C-down and C-right (S-foils) once, then idle; it exits at `mission_frame#60` (mission frame 3600). The first run
+passed; the screenshot runs then hung, and 5 of the 7 runs that got past frame 900 hung.
+
+| File | What | Status |
+|---|---|---|
+| `src/mission_overlay/object_orientation_steering.c`, `src/main/npc_cues_emitters.c` | the craft collision probe (`findProbeNpcHit`) and the weapon cue owner query send message 11 with a 4-byte query (`ProbeQueryMsg`, `CueTypeQuery`), and a destructible building answers with an s32 health at offset 4 (`DebrisInfoMsg`, `craft_npc_spawning.c`). On the N64 that word is a dead stack slot (the source notes it as an original bug); natively it overwrote the probe's chain iterator, so `deflectCraftFromCollisions` looped forever once the player flew near such a building and the watchdog aborted after 5 s (mission frames 900 to 2600, varying with the host clock) | fixed: both queries get the `health` field natively, so the answer lands inside them (`test_game_hit_msg`); after it, all 8 runs that passed frame 900 reached their exit frame (1800 or 3600), against 2 of 7 before |
