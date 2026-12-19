@@ -8,7 +8,7 @@
  #include "common.h"
  
  #include "PR/os.h"
-@@ -56,10 +57,47 @@
+@@ -56,10 +57,55 @@
  #include "mission_overlay/input_and_demo_playback.h"
  #include "mission_overlay/mission_flow.h"
  #include "main/boot_threads.h"
@@ -23,8 +23,13 @@
 +    s32 i;
 +    u8 saveable;
 +
-+    for (i = 0; i < rs64_cheat_count(); i++) {
-+        applyCheatCodeFromInput((char *)rs64_cheat_code(i), 0, &saveable);
++    if (rs64_cheat_count() > 0) {
++        gDataManifestSlot = loadDataBlockManifest("data");
++        for (i = 0; i < rs64_cheat_count(); i++) {
++            applyCheatCodeFromInput((char *)rs64_cheat_code(i), 0, &saveable);
++        }
++        freeManifestSegmentAssets(gDataManifestSlot);
++        rs64_naboo_key_note(gGameSettings.nabooStarfighterCheatHash);
 +    }
 +    if (level < 0) {
 +        return;
@@ -33,6 +38,9 @@
 +    initializeNumLives();
 +    gGameSettings.currentLevel = level;
 +    gGameSettings.vehicleId = rs64_mission_craft(level < NUM_LEVELS ? dDefaultCraftForLevel[level] : 0);
++    if (!rs64_mission_craft_ready(gGameSettings.vehicleId, gGameSettings.nabooStarfighterCheatHash)) {
++        rs64_exit(1);
++    }
 +    if (rs64_cutscene()) {
 +        loadOverlay(2);
 +        cinematicLoopBody(level, 0, 0);
@@ -56,7 +64,7 @@
  void mainGameLoop(s32 *self) {
      u8 i;
      u8 prevMaxUnlockedLevel;
-@@ -72,6 +110,7 @@
+@@ -72,6 +118,7 @@
      s32 m20;
      s32 m800;
  
@@ -64,7 +72,7 @@
      gMainLoopWorkerId = *self;
      setProfilerBarsEnabled(0);
      bindControllerPadBuffer(1, gPolledControllerPads);
-@@ -80,6 +119,7 @@
+@@ -80,6 +127,7 @@
      loadOverlay(1);
      runIdleFramesAndLoadSaveData();
      gHighResTextureVariant = gHudHighResVariant = gGameSettings.unlockAndSettingsFlags[1] % 2;
@@ -72,7 +80,7 @@
      for (;;) {
          ms = &gMissionState;
          gs = &gGameSettings;
-@@ -160,6 +200,8 @@
+@@ -160,6 +208,8 @@
              gDataManifestSlot = loadDataBlockManifest("data");
              initMission();
              runMissionLoop();
@@ -81,7 +89,7 @@
              endMissionCleanup();
              freeManifestSegmentAssets(gDataManifestSlot);
              ms->pilotLoaded = 0;
-@@ -183,6 +225,8 @@
+@@ -183,6 +233,8 @@
              gDataManifestSlot = loadDataBlockManifest("data");
              initMission();
              runMissionLoop();

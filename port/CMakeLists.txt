@@ -442,7 +442,7 @@ if(NOT ANDROID)
         SKIP_REGULAR_EXPRESSION "SKIP: no ROM;SKIP: no reference;SKIP: no EGL display" TIMEOUT 1500 LABELS boot)
 endif()
 function(rs64_add_level_test name level)
-    cmake_parse_arguments(ARG "" "TIMEOUT;CRAFT" "ARGS" ${ARGN})
+    cmake_parse_arguments(ARG "" "TIMEOUT;CRAFT" "ARGS;EXPECT" ${ARGN})
     if(NOT ARG_TIMEOUT)
         set(ARG_TIMEOUT 300)
     endif()
@@ -451,17 +451,34 @@ function(rs64_add_level_test name level)
         list(APPEND args --craft ${ARG_CRAFT})
     endif()
     string(REPLACE ";" "@@" args "${args}")
+    set(expect "milestone: mission_start" "rs64: mission level ${level} craft " ${ARG_EXPECT})
+    string(REPLACE ";" "@@" expect "${expect}")
     math(EXPR ctest_timeout "${ARG_TIMEOUT} + 60")
     add_test(NAME ${name}
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
         -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=${name} "-DMILESTONE=mission_frame#1" -DTIMEOUT=${ARG_TIMEOUT}
         -DSTRICT=1 -DSCREENSHOT=${RS64_ROOT}/build/golden/m3d_${name}.png "-DARGS=${args}"
-        "-DEXPECT=milestone: mission_start@@rs64: mission level ${level} craft "
+        "-DEXPECT=${expect}"
         -P ${RS64_ROOT}/port/tests/mission.cmake)
     set_tests_properties(${name} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT ${ctest_timeout} LABELS boot)
 endfunction()
 if(NOT ANDROID)
     rs64_add_level_test(level_load_00 0)
+    rs64_add_level_test(level_load_naboo 0 CRAFT 8 ARGS --cheat HALIFAX? --cheat !YNGWIE!
+        EXPECT "rs64: mission level 0 craft 8" "rs64: Naboo Starfighter key set"
+        "rs64: Naboo Starfighter HMT loaded with [0-9]+ textures")
+    foreach(case "nokey@@--mission@@0@@--craft@@8" "wrongkey@@--mission@@0@@--craft@@8@@--cheat@@HALIFAX?@@--cheat@@AAAAAAAA")
+        string(REGEX REPLACE "@@.*" "" kind "${case}")
+        string(REGEX REPLACE "^[a-z]+@@" "" args "${case}")
+        add_test(NAME level_load_naboo_${kind}
+            COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=level_load_naboo_${kind} "-DMILESTONE=mission_frame#1" -DTIMEOUT=300
+            -DEXIT=1 "-DARGS=${args}" "-DEXPECT=rs64: --craft 8 needs the Naboo Starfighter cheat"
+            -P ${RS64_ROOT}/port/tests/mission.cmake)
+        set_tests_properties(level_load_naboo_${kind} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 360 LABELS boot)
+    endforeach()
+    rs64_add_mission_test(menus_hangar_naboo to_mission.txt hangar_launch ARGS --cheat HALIFAX? --cheat !YNGWIE!
+        EXPECT "rs64: Naboo Starfighter key set" "rs64: Naboo Starfighter HMT loaded with [0-9]+ textures")
     rs64_add_mission_test(level_load_then_menu "" title_screen ARGS --mission 1 --complete-mission 30
         EXPECT "rs64: mission level 1 craft " "mission result 1" "milestone: mission_end")
     set_tests_properties(level_load_then_menu PROPERTIES LABELS boot)

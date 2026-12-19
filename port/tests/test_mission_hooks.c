@@ -95,6 +95,10 @@ int main(void) {
     check(rs64_cheat_count() == 4, "four cheats kept");
     check(strcmp(rs64_cheat_code(0), "HALIFAX?") == 0, "first cheat kept in order");
     check(strcmp(rs64_cheat_code(3), "DDDDDDDD") == 0, "fourth cheat kept in order");
+    check(rs64_mission_craft_ready(0, 0), "a craft other than the Naboo needs no key");
+    check(rs64_mission_craft_ready(7, 0), "craft 7 needs no key");
+    check(rs64_mission_craft_ready(8, 0x1234), "the Naboo with a key is ready");
+    check(!rs64_mission_craft_ready(8, 0), "the Naboo without a key is refused");
     if (failures != 0) {
         return 1;
     }

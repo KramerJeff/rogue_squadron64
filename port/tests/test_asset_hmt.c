@@ -118,9 +118,105 @@ static void test_bad_offset(void) {
     free(f);
 }
 
+void decrypt_ns_hmt(u8 *buf, s32 size, u32 key);
+
+static void encrypt(u8 *buf, u32 size, u32 key) {
+    u32 i;
+    for (i = 0; i < size; i++) {
+        u8 c = buf[i] ^ (u8)key;
+        buf[i] = c;
+        key = ((key >> 8) | (key << 24)) + c;
+    }
+}
+
+static u8 *build_naboo(u32 count, u32 *size) {
+    u32 n = count == 0 ? 1 : count;
+    u32 data = 0x50 + n * 0x34 + 4;
+    u32 total = data + 0x10;
+    u8 *f = calloc(1, total);
+    u32 i;
+    put16(f, 0);
+    put32(f + 4, 0x50);
+    put16(f + 0x50, (u16)count);
+    for (i = 0; i < n; i++) {
+        u8 *t = f + 0x54 + i * 0x34;
+        put32(t + 0x00, data);
+        put32(t + 0x24, data + 8);
+    }
+    strcpy((char *)f + data + 8, "tex");
+    *size = total;
+    return f;
+}
+
+static void test_naboo_check(void) {
+    u32 size;
+    u8 *f = build(&size);
+    u8 *g;
+    u32 gsize;
+
+    check(rs64_hmt_naboo_check(f, size) == 1, "naboo_plain_passes");
+    encrypt(f, size, 0x12345678);
+    g = malloc(size);
+    memcpy(g, f, size);
+    decrypt_ns_hmt(f, (s32)size, 0x12345678);
+    check(rs64_hmt_naboo_check(f, size) == 1, "naboo_right_key_passes");
+    decrypt_ns_hmt(g, (s32)size, 0x12345679);
+    check(rs64_hmt_naboo_check(g, size) == 0, "naboo_wrong_key_fails");
+    free(g);
+    free(f);
+
+    f = build_naboo(40, &size);
+    check(rs64_hmt_naboo_check(f, size) == 1, "naboo_count_40_passes");
+    free(f);
+    f = build_naboo(41, &size);
+    check(rs64_hmt_naboo_check(f, size) == 0, "naboo_count_41_fails");
+    free(f);
+    f = build_naboo(0, &size);
+    check(rs64_hmt_naboo_check(f, size) == 1, "naboo_count_0_passes");
+    free(f);
+
+    f = build(&size);
+    put32(f + 4, 0x52);
+    check(rs64_hmt_naboo_check(f, size) == 0, "naboo_misaligned_offset_word_fails");
+    put32(f + 4, size + 4);
+    check(rs64_hmt_naboo_check(f, size) == 0, "naboo_offset_word_past_end_fails");
+    put32(f + 4, size);
+    check(rs64_hmt_naboo_check(f, size) == 0, "naboo_offset_word_at_end_reads_nothing");
+    free(f);
+
+    f = build(&size);
+    put32(f + 0x54 + 0x24, 0);
+    check(rs64_hmt_naboo_check(f, size) == 0, "naboo_zero_name_fails");
+    put32(f + 0x54 + 0x24, 0xA6);
+    check(rs64_hmt_naboo_check(f, size) == 0, "naboo_misaligned_name_fails");
+    put32(f + 0x54 + 0x24, size + 4);
+    check(rs64_hmt_naboo_check(f, size) == 0, "naboo_name_past_end_fails");
+    put32(f + 0x54 + 0x24, size);
+    check(rs64_hmt_naboo_check(f, size) == 1, "naboo_name_at_end_passes");
+    put32(f + 0x54, 0);
+    check(rs64_hmt_naboo_check(f, size) == 0, "naboo_zero_pixels_fails");
+    put32(f + 0x54, 0x8A);
+    check(rs64_hmt_naboo_check(f, size) == 0, "naboo_misaligned_pixels_fails");
+    put32(f + 0x54, size + 4);
+    check(rs64_hmt_naboo_check(f, size) == 0, "naboo_pixels_past_end_fails");
+    free(f);
+
+    f = build_naboo(1, &gsize);
+    put32(f + 0x54, 8);
+    put32(f + 0x54 + 0x24, 8);
+    put16(f + 0x50, 2);
+    check(rs64_hmt_naboo_check(f, 0x84) == 0, "naboo_entries_past_size_stop");
+    put16(f + 0x50, 1);
+    check(rs64_hmt_naboo_check(f, 0x84) == 1, "naboo_one_entry_fits");
+    check(rs64_hmt_naboo_check(f, 0x70) == 0, "naboo_entry_cut_by_size_reads_nothing");
+    check(rs64_hmt_naboo_check(f, 4) == 0, "naboo_too_small_fails");
+    free(f);
+}
+
 int main(void) {
     test_hmt();
     test_no_textures();
     test_bad_offset();
+    test_naboo_check();
     return failures != 0;
 }

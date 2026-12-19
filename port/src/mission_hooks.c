@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 
 #include "mission_hooks.h"
@@ -124,4 +125,16 @@ int rs64_cheat_count(void) {
 
 const char *rs64_cheat_code(int i) {
     return i >= 0 && i < cheat_count ? cheats[i] : NULL;
+}
+
+#define RS64_CRAFT_NABOO 8
+
+int rs64_mission_craft_ready(int craft, unsigned int naboo_key) {
+    if (craft != RS64_CRAFT_NABOO || naboo_key != 0) {
+        return 1;
+    }
+#ifndef __ANDROID__
+    fprintf(stderr, "rs64: --craft 8 needs the Naboo Starfighter cheat\n");
+#endif
+    return 0;
 }

@@ -687,3 +687,14 @@ other levels meet are Task 5's. One start-up fix came out of a full run:
 | File | What | Why | Test |
 |---|---|---|---|
 | `port/src/main.c`, `port/src/gfx/addr.c` | the 4 GiB crossing check runs through the re-exec (`rs64_gfx_image_placement`) instead of before it | about 1 start in 1000 loaded the image across a 4 GiB boundary and exited 2 at once, which failed a random test in a full run (`menus_mission_start` once) | `test_gfx_walk` `image_placement_retries_before_giving_up`; 3000 bare starts: 3 failures before, none after |
+
+### The Naboo Starfighter (Task 3)
+
+`--cheat HALIFAX? --cheat !YNGWIE!` sets the key and the encrypted `pl_crafts/koelsch` HMT loads, in the hangar and
+on level 0 with `--craft 8`. `--craft 8` without a key stops before loading.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/craft_npc_spawning.c` (`load_naboo_starfighter`) | the checks on the decrypted file go through `rs64_hmt_naboo_check` (`port/src/assets/hmt.c`), which reads the N64 layout big-endian and never past the file | the native reads took the big-endian offset and count words in host order, so every key was rejected; they also did `(u32)buf` pointer arithmetic | `test_asset_hmt` (`naboo_*` cases); `menus_hangar_naboo` |
+| `src/main/main_game_loop.c` (`--mission` hook) | the `--cheat` codes run with the `data` manifest loaded | the save loader frees its manifest before the hook, and `load_naboo_starfighter` reads the HMT through `gDataManifestSlot`; `level_load_naboo` crashed with SIGSEGV | `level_load_naboo` |
+| `src/main/main_game_loop.c` (`--mission` hook) | `--craft 8` with key 0 prints `rs64: --craft 8 needs the Naboo Starfighter cheat` and exits 1 (`rs64_mission_craft_ready`) | a zero key decrypts the HMT to garbage; the run would crash in the converter | `test_mission_hooks`; `level_load_naboo_nokey`, `level_load_naboo_wrongkey` |

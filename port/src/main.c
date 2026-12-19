@@ -129,6 +129,13 @@ void rs64_mission_note(int level, int craft) {
     fflush(stdout);
 }
 
+void rs64_naboo_key_note(unsigned int key) {
+    if (key != 0) {
+        printf("rs64: Naboo Starfighter key set\n");
+        fflush(stdout);
+    }
+}
+
 void rs64_mission_result_note(int result) {
     printf("mission result %d\n", result);
     fflush(stdout);

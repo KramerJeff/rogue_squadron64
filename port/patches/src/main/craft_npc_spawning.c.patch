@@ -39,7 +39,48 @@
              hdr->ent.flags_type |= 0x2000;
              mat.material_type = 1;
              mat.material_name[0] = 0;
-@@ -669,7 +674,7 @@
+@@ -595,10 +600,6 @@
+     u8 *buf;
+     s32 handle;
+     u32 ret;
+-    u32 off;
+-    u16 count;
+-    u16 i;
+-    struct texture_entry *tex;
+ 
+     size = get_asset_size_extra(gDataManifestSlot, "pl_crafts/koelsch_HMT");
+     buf = rs_malloc(size, 0);
+@@ -606,28 +607,7 @@
+     setupAssetDma(gMainLoopWorkerId, NULL, (void *)handle, 0, size, buf);
+     teardownAssetDma(gMainLoopWorkerId, (void *)handle);
+     decrypt_ns_hmt(buf, size, key);
+-    off = *(u32 *)(buf + 4);
+-    ret = 0;
+-    if (off <= size && !(off & 3)) {
+-        count = *(u16 *)(buf + off);
+-        if (count <= 40) {
+-            for (i = 0; i < count; i++, off += 0x34) {
+-                if (off >= size) {
+-                    break;
+-                }
+-                tex = &((struct full_image_header *)(off + (u32)buf))->ent;
+-                if (tex->pixel_offsets[0] == NULL || ((u32)tex->pixel_offsets[0] & 3) || (u32)tex->pixel_offsets[0] > size) {
+-                    break;
+-                }
+-                if (tex->texture_name_offset == NULL || ((u32)tex->texture_name_offset & 3) || (u32)tex->texture_name_offset > size) {
+-                    break;
+-                }
+-            }
+-            if (i == count) {
+-                ret = key;
+-            }
+-        }
+-    }
++    ret = rs64_hmt_naboo_check(buf, size) ? key : 0;
+     rs_free(buf);
+     return ret;
+ }
+@@ -669,7 +649,7 @@
      releaseMeshInstance(state->mesh);
      switch (state->params->variant) {
          default:
@@ -48,7 +89,7 @@
              break;
          case 1:
              name = "bld_a_dst";
-@@ -714,8 +719,7 @@
+@@ -714,8 +694,7 @@
      linkNpcIntoChain(gNpcCategoryHeads[10], self);
      return 1;
  }
@@ -58,7 +99,7 @@
  
  extern s32 gMissionDifficulty;
  extern u32 gMissionMode;
-@@ -757,7 +761,7 @@
+@@ -757,7 +736,7 @@
              ctx->outOfRange = 0;
              ctx->destroyed = 0;
              ctx->frame[3][0] = ctx->frame[3][1] = ctx->frame[3][2] = 0.0f;
@@ -67,7 +108,7 @@
              if (ctx->params->scale[1] > ctx->params->scale[0]) {
                  if (ctx->params->scale[2] < ctx->params->scale[1]) {
                      ctx->mesh->flags |= 0x400;
-@@ -774,7 +778,7 @@
+@@ -774,7 +753,7 @@
              }
              ctx->radius = ctx->mesh->object_entry->afloat_list[2] * maxScale;
              if (gCinematicActive != 0) {
@@ -76,7 +117,7 @@
              } else {
                  alreadyDestroyed = *(gMissionDifficulty + ctx->params->u6C.health) <= 0;
              }
-@@ -1017,9 +1021,11 @@
+@@ -1017,9 +996,11 @@
  }
  
  /* Garbage words in the alignment padding after the last literal. */

@@ -9,6 +9,10 @@ void *rs_malloc(u32 size, u16 flags);
 
 #define N64_MATERIAL 0x24
 #define N64_TEXTURE 0x34
+#define N64_IMAGE_HEADER 4
+#define N64_TEXTURE_PIXELS 0x00
+#define N64_TEXTURE_NAME 0x24
+#define NABOO_MAX_TEXTURES 40
 #define ALIGN8(x) (((x) + 7) & ~(size_t)7)
 
 static u32 be32(const u8 *p) {
@@ -120,4 +124,51 @@ struct Rs64HmtFile *rs64_hmt_load(const u8 *file, u32 size, u16 heap_flags) {
         fprintf(stderr, "asset: hmt size 0x%X materials %u textures %u\n", size, materials, tex_count);
     }
     return h;
+}
+
+static int naboo_offset_ok(const u8 *file, u32 size, u32 at) {
+    u32 v;
+    if ((u64)at + 4 > size) {
+        return 0;
+    }
+    v = be32(file + at);
+    return v != 0 && (v & 3) == 0 && v <= size;
+}
+
+int rs64_hmt_naboo_check(const u8 *file, u32 size) {
+    u32 off;
+    u32 count;
+    u32 i;
+    if (size < 8) {
+        return 0;
+    }
+    off = be32(file + 4);
+    if (off > size || (off & 3) != 0 || (u64)off + 2 > size) {
+        return 0;
+    }
+    count = be16(file + off);
+    if (count > NABOO_MAX_TEXTURES) {
+        return 0;
+    }
+    for (i = 0; i < count; i++, off += N64_TEXTURE) {
+        u32 entry = off + N64_IMAGE_HEADER;
+        if (off >= size) {
+            break;
+        }
+        if (!naboo_offset_ok(file, size, entry + N64_TEXTURE_PIXELS)) {
+            break;
+        }
+        if (!naboo_offset_ok(file, size, entry + N64_TEXTURE_NAME)) {
+            break;
+        }
+    }
+    return i == count;
+}
+
+void rs64_hmt_naboo_note(const void *hmt) {
+    const struct Rs64HmtFile *h = hmt;
+    if (h != NULL) {
+        printf("rs64: Naboo Starfighter HMT loaded with %u textures\n", h->textures != NULL ? h->textures->count : 0);
+        fflush(stdout);
+    }
 }
