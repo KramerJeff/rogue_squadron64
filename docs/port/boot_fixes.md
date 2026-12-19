@@ -598,6 +598,27 @@ and goes through the game-over results screen, the Elite Rogues table and accoun
 |---|---|---|
 | `src/menu_overlay/menu_screens.c` | `runMainMenu` reads `resetEliteRoguesState`'s return value as the Elite Rogues state (an original bug that works on the N64 because the function leaves `&gEliteRoguesState` in `v0`); natively the void function returned garbage, so the table shown after a game over crashed in `eliteRoguesMenuHandler` at address 0x4 | fixed: `resetEliteRoguesState` returns `&gEliteRoguesState` natively (`test_game_save_slots`) |
 
+### Mission complete, the extro and the results screen (Task 6)
+
+`mission_results` (`complete_level0.txt`) launches level 0 from a fresh save, turns and fires, has
+`--complete-mission 600` call `requestMissionComplete()`, then waits for `mission_end` (`mission result 1`), the
+extro on the cinematic overlay, the results screen on the restored menu overlay and the bridge, launches again (the
+bridge now offers level 1) and exits 10 s into that second mission. `test_game_results_save` reads its save back
+through the game's loader: both copies have level 1 unlocked, no medal for level 0 (the results screen says no new
+medal: 0:21, one kill, 0% accuracy against 5:00, 27 and 5% for bronze) and rank trainee. Against the
+`menus_bridge` and `mission_roundtrip` saves it fails, as it should (decisions.md, 3c Task 6).
+
+Nothing needed a fix: the exit fade, `endMissionCleanup`, the extro after the mission overlay, the results screen,
+the save write, the bridge and the second launch all ran on the first try. Checked on the way:
+
+- Level 0's extro runs cutscene event 15 three times, with `param0` 5, 6 and 7 (a probe build printed them). Those
+  cases only fill native effect slots and spawn debris and smoke; the deferred `CutsceneDebrisMsg` and
+  `CutsceneDebrisObj` views belong to cases 0 to 4 (named buildings in other levels), so they stay deferred.
+- The black disc that grows over the results text after the second A is the game's own iris-out (`gMedalShSprite`,
+  the soft `medal_sh` disc in black, scaled up in state 5), not a stray sprite.
+- The gold medal's env-map shine matches the owner's video; guess 79 is confirmed for the medal. The diffuse light
+  (guess 83) and the no-medal emblem's centre (guess 84) are open.
+
 ### The title frame rate under load
 
 `title_rate` (at least 200 frames in the 10 s after the title) got about 300 frames alone but 139 in a full
