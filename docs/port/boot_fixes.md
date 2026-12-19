@@ -611,6 +611,27 @@ fix, the title runs at 600 frames in 10 s alone, 477-552 with 12 busy loops and 
 | `port/src/gfx/texture.c` | every frame decoded each texture again, and each texture lookup hashed 4 KiB of TMEM a byte at a time | fixed: decoded textures are kept across frames by key and copied into the frame; the hash reads 8 bytes at a time (`test_gfx_texture` `decode_reused_across_frames`, seen failing first) |
 | `port/src/gfx/tmem.c` | LoadBlock copied each byte into TMEM through two function calls | fixed: whole words are copied as two 4-byte halves, swapped on odd rows (`loadtile_odd_row_swap`, `oversized_load_clamped`) |
 
+### The stall under load
+
+Under heavy CPU load, boot, menu and mission runs sometimes stopped until `--timeout`: before the title, in the level
+cutscene, in a mission or at the Elite Rogues table. With 12 unoptimised `mission_game_over` runs and 12 busy loops on
+the 12 cores, 11 of 12 stalled. Every dump showed `viRetraceHandlerThread` blocked sending to
+`gRetraceWaitMesgQueue` (1 of 1) with no thread receiving, and the game thread either spinning in
+`while (!sndIsIdle())` (the synth that would silence the voices runs as a retrace callback on that same blocked
+thread) or waiting for `gGfxTaskDoneMesgQueue`. The retrace handler sends to that queue while
+`gRetraceWaitActive` is set, and `waitOnVideoQueue` sets it, receives, then clears it. The handler blocks for good
+only if it runs two retraces between the game thread's receive and its clear, which a few instructions on the N64
+never allow. Natively it happened two ways: a retrace posted while the handler was still busy was queued and run
+straight after the first, and when the host starved the game thread for more than a frame, the next retrace ran the
+handler again before the game thread was back (decisions.md, 3c side: stall and mission speed). After the fix the same
+12-run test stalls 0 of 12.
+
+| File | What | Status |
+|---|---|---|
+| `port/src/os/vi.c`, `mesg.c`, `thread.c` | a retrace was queued whenever the VI queue had room, so a slow handler ran retraces back to back, and a starved game thread could miss the clear of `gRetraceWaitActive` | fixed: `rs64_vi_retrace` posts only when the handler waits on the queue and every lower thread that was ready when the handler started waiting has run since, unless a thread between them took the CPU (`test_os_thread` `retrace_dropped_while_handler_busy`, `retrace_held_until_preempted_thread_runs`, both seen failing first; `retrace_delivered_while_low_thread_starves` guards starved low threads) |
+| `port/src/os/mesg.c` | a non-blocking send or receive that failed returned without switching, so a thread polling a queue never let a higher thread run that a host event had made ready | fixed: the failure path switches as the success path does (`noblock_recv_runs_woken_higher`, `noblock_send_runs_woken_higher`, seen failing first) |
+| `port/src/os/thread.c` | the `--timeout` dump did not say what a waiting thread waits for | the dump names the queue (offset in `rs64`, for `nm`), the direction and its fill |
+
 ## Optimised build
 
 Game code (`rs64_game` and the game-file tests) moved from no `-O` flag to `-O2` with `-ffp-contract=off` and

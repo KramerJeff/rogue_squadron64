@@ -28,6 +28,7 @@ int rs64_rom_load(const char *path, char *err, size_t errlen);
 void rs64_rom_set_for_test(const u8 *data, size_t len);
 const u8 *rs64_rom_data(size_t *len);
 u32 rs64_vi_swap_count(void);
+void rs64_vi_retrace(void);
 extern void (*rs64_vi_swap_hook)(void *frame_buffer);
 void *rs64_vi_current_fb(void);
 int rs64_vi_mode(OSViMode *mode, u32 *special_features);
@@ -45,5 +46,7 @@ void rs64_sched_block_on(OSMesgQueue *mq, int sending);
 void rs64_sched_wake_one(OSMesgQueue *mq, int sending);
 void rs64_sched_preempt_check(void);
 void rs64_sched_host_progress(void);
+int rs64_sched_retrace_due(OSMesgQueue *mq);
+void rs64_os_post_retrace(OSMesgQueue *mq, OSMesg msg);
 
 #endif

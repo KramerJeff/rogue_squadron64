@@ -34,6 +34,9 @@ struct Rs64Thread {
     int has_pthread;
     int state;
     long long seq;
+    long long ready_stamp;
+    long long wait_stamp;
+    long long run_stamp;
     OSMesgQueue *wait_q;
     int wait_sending;
 };
@@ -44,6 +47,7 @@ static Rs64Thread *current;
 static __thread Rs64Thread *self_thread;
 static long long back_seq;
 static long long front_seq;
+static long long stamp;
 static long long last_os_entry;
 static long long last_host_progress;
 static long long deadline;
@@ -103,6 +107,7 @@ static Rs64Thread *find_or_add(OSThread *os) {
     for (i = 0; i < MAX_THREADS; i++) {
         if (table[i].state == ST_FREE) {
             table[i].os = os;
+            table[i].run_stamp = 0;
             if (!table[i].cv_ready) {
                 pthread_cond_init(&table[i].cv, NULL);
                 table[i].cv_ready = 1;
@@ -141,11 +146,13 @@ static Rs64Thread *pick_ready(void) {
 
 static void make_ready_back(Rs64Thread *t) {
     t->seq = ++back_seq;
+    t->ready_stamp = ++stamp;
     set_os_state(t, ST_READY);
 }
 
 static void make_ready_front(Rs64Thread *t) {
     t->seq = --front_seq;
+    t->ready_stamp = ++stamp;
     set_os_state(t, ST_READY);
 }
 
@@ -159,6 +166,7 @@ static void run(Rs64Thread *t) {
     }
     current = t;
     if (t != NULL) {
+        t->run_stamp = ++stamp;
         set_os_state(t, ST_RUNNING);
         pthread_cond_broadcast(&t->cv);
     }
@@ -251,6 +259,7 @@ void rs64_sched_block_on(OSMesgQueue *mq, int sending) {
     Rs64Thread *self = self_thread;
     self->wait_q = mq;
     self->wait_sending = sending;
+    self->wait_stamp = ++stamp;
     set_os_state(self, ST_WAITING);
     switch_away(self);
 }
@@ -275,6 +284,41 @@ void rs64_sched_wake_one(OSMesgQueue *mq, int sending) {
             last_host_progress = now_ns();
         }
     }
+}
+
+static int starved_since(Rs64Thread *t, Rs64Thread *waiter) {
+    int i;
+    for (i = 0; i < MAX_THREADS; i++) {
+        Rs64Thread *s = &table[i];
+        if (s != t && s->state != ST_FREE && s->os->priority >= t->os->priority &&
+            s->os->priority < waiter->os->priority && s->run_stamp > waiter->wait_stamp) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int rs64_sched_retrace_due(OSMesgQueue *mq) {
+    Rs64Thread *waiter = NULL;
+    int i;
+    for (i = 0; i < MAX_THREADS; i++) {
+        Rs64Thread *t = &table[i];
+        if (t->state == ST_WAITING && t->wait_q == mq && !t->wait_sending &&
+            (waiter == NULL || t->os->priority > waiter->os->priority)) {
+            waiter = t;
+        }
+    }
+    if (waiter == NULL) {
+        return 0;
+    }
+    for (i = 0; i < MAX_THREADS; i++) {
+        Rs64Thread *t = &table[i];
+        if (t->state == ST_READY && t->ready_stamp < waiter->wait_stamp &&
+            t->os->priority < waiter->os->priority && !starved_since(t, waiter)) {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 void rs64_sched_host_progress(void) {
@@ -456,6 +500,17 @@ void rs64_os_dump(void) {
     for (i = 0; i < MAX_THREADS; i++) {
         Rs64Thread *t = &table[i];
         if (t->state == ST_FREE) {
+            continue;
+        }
+        if (t->state == ST_WAITING && t->wait_q != NULL) {
+            Dl_info info;
+            unsigned long where = (unsigned long)t->wait_q;
+            if (dladdr(t->wait_q, &info) && info.dli_fbase != NULL) {
+                where -= (unsigned long)info.dli_fbase;
+            }
+            fprintf(stderr, "  thread %d %s pri %d %s to %s queue 0x%lx (%d of %d)\n", (int)t->os->id, entry_name(t),
+                    (int)t->os->priority, state_name(t->state), t->wait_sending ? "send to" : "receive from", where,
+                    (int)t->wait_q->validCount, (int)t->wait_q->msgCount);
             continue;
         }
         fprintf(stderr, "  thread %d %s pri %d %s\n", (int)t->os->id, entry_name(t), (int)t->os->priority,

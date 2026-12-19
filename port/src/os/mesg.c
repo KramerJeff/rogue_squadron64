@@ -31,6 +31,7 @@ static s32 send(OSMesgQueue *mq, OSMesg msg, s32 flag, int jam) {
     rs64_sched_enter();
     while (mq->validCount >= mq->msgCount) {
         if (flag == OS_MESG_NOBLOCK || rs64_sched_self() == NULL) {
+            rs64_sched_preempt_check();
             rs64_sched_unlock();
             return -1;
         }
@@ -56,6 +57,7 @@ s32 osRecvMesg(OSMesgQueue *mq, OSMesg *msg, s32 flag) {
     rs64_sched_enter();
     while (mq->validCount == 0) {
         if (flag == OS_MESG_NOBLOCK) {
+            rs64_sched_preempt_check();
             rs64_sched_unlock();
             return -1;
         }
@@ -103,4 +105,14 @@ void rs64_os_post_event(OSEvent e) {
     if (mq != NULL) {
         rs64_os_post_mesg(mq, msg, 0);
     }
+}
+
+void rs64_os_post_retrace(OSMesgQueue *mq, OSMesg msg) {
+    rs64_sched_lock();
+    if (mq->validCount < mq->msgCount && rs64_sched_retrace_due(mq)) {
+        put(mq, msg, 0);
+        rs64_sched_wake_one(mq, 0);
+        rs64_sched_preempt_check();
+    }
+    rs64_sched_unlock();
 }

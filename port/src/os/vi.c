@@ -18,29 +18,33 @@ static u8 black;
 
 void (*rs64_vi_swap_hook)(void *frame_buffer);
 
+void rs64_vi_retrace(void) {
+    static unsigned long tick;
+    OSMesgQueue *mq;
+    OSMesg msg;
+    u32 retrace;
+    pthread_mutex_lock(&vi_lock);
+    tick++;
+    mq = vi_mq;
+    msg = vi_msg;
+    retrace = vi_retrace;
+    pthread_mutex_unlock(&vi_lock);
+    if (mq != NULL && retrace != 0 && tick % retrace == 0) {
+        rs64_os_post_retrace(mq, msg);
+    }
+}
+
 static void *vi_main(void *p) {
     struct timespec next;
-    unsigned long tick = 0;
     clock_gettime(CLOCK_MONOTONIC, &next);
     for (;;) {
-        OSMesgQueue *mq;
-        OSMesg msg;
-        u32 retrace;
         next.tv_nsec += 1000000000L / 60;
         if (next.tv_nsec >= 1000000000L) {
             next.tv_nsec -= 1000000000L;
             next.tv_sec++;
         }
         clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
-        tick++;
-        pthread_mutex_lock(&vi_lock);
-        mq = vi_mq;
-        msg = vi_msg;
-        retrace = vi_retrace;
-        pthread_mutex_unlock(&vi_lock);
-        if (mq != NULL && retrace != 0 && tick % retrace == 0) {
-            rs64_os_post_mesg(mq, msg, 0);
-        }
+        rs64_vi_retrace();
     }
     return NULL;
 }

@@ -101,6 +101,143 @@ static void case_noblock_empty_and_full(void) {
     exit(0);
 }
 
+static volatile int host_posted;
+static OSMesgQueue empty_queue;
+static OSMesg empty_buf[1];
+
+static void *post_queue_now(void *arg) {
+    rs64_os_post_mesg(&queue, NULL, 0);
+    host_posted = 1;
+    return NULL;
+}
+
+static void noblock_after_host_post(int sending) {
+    pthread_t t;
+    osSetThreadPri(NULL, 10);
+    osCreateMesgQueue(&queue, queue_buf, 2);
+    osCreateMesgQueue(&empty_queue, empty_buf, 1);
+    if (sending) {
+        osSendMesg(&empty_queue, NULL, OS_MESG_NOBLOCK);
+    }
+    osCreateThread(&threads[0], 1, receiver_marks, NULL, NULL, 20);
+    osStartThread(&threads[0]);
+    pthread_create(&t, NULL, post_queue_now, NULL);
+    while (!host_posted) {
+    }
+    if (sending) {
+        osSendMesg(&empty_queue, NULL, OS_MESG_NOBLOCK);
+    } else {
+        osRecvMesg(&empty_queue, NULL, OS_MESG_NOBLOCK);
+    }
+    mark('m');
+    finish("Rm");
+}
+
+static void case_noblock_recv_runs_woken_higher(void) {
+    noblock_after_host_post(0);
+}
+
+static void case_noblock_send_runs_woken_higher(void) {
+    noblock_after_host_post(1);
+}
+
+static OSMesgQueue vi_queue;
+static OSMesg vi_buf[1];
+static OSMesgQueue busy_queue;
+static OSMesg busy_buf[1];
+
+static void retrace_handler(void *arg) {
+    osRecvMesg(&vi_queue, NULL, OS_MESG_BLOCK);
+    mark('1');
+    osRecvMesg(&busy_queue, NULL, OS_MESG_BLOCK);
+    mark(osRecvMesg(&vi_queue, NULL, OS_MESG_NOBLOCK) == 0 ? 'X' : 'n');
+}
+
+static void *retrace_now(void *arg) {
+    rs64_vi_retrace();
+    return NULL;
+}
+
+static void host_retrace(void) {
+    pthread_t t;
+    pthread_create(&t, NULL, retrace_now, NULL);
+    pthread_join(t, NULL);
+}
+
+static void case_retrace_dropped_while_handler_busy(void) {
+    osSetThreadPri(NULL, 10);
+    osCreateMesgQueue(&vi_queue, vi_buf, 1);
+    osCreateMesgQueue(&busy_queue, busy_buf, 1);
+    osViSetEvent(&vi_queue, NULL, 1);
+    osCreateThread(&threads[0], 1, retrace_handler, NULL, NULL, 20);
+    osStartThread(&threads[0]);
+    host_retrace();
+    osYieldThread();
+    host_retrace();
+    osSendMesg(&busy_queue, NULL, OS_MESG_NOBLOCK);
+    mark('m');
+    finish("1nm");
+}
+
+static OSMesgQueue wake_queue;
+static OSMesg wake_buf[1];
+static OSMesgQueue high_queue;
+static OSMesg high_buf[1];
+
+static void *post_high_now(void *arg) {
+    rs64_os_post_mesg(&high_queue, NULL, 0);
+    return NULL;
+}
+
+static void retrace_handler_wakes_high(void *arg) {
+    pthread_t t;
+    osRecvMesg(&wake_queue, NULL, OS_MESG_BLOCK);
+    pthread_create(&t, NULL, post_high_now, NULL);
+    pthread_join(t, NULL);
+    osRecvMesg(&vi_queue, NULL, OS_MESG_BLOCK);
+    mark('v');
+}
+
+static void high_ticks(void *arg) {
+    osRecvMesg(&high_queue, NULL, OS_MESG_BLOCK);
+    mark('s');
+    host_retrace();
+}
+
+static void case_retrace_held_until_preempted_thread_runs(void) {
+    osSetThreadPri(NULL, 10);
+    osCreateMesgQueue(&vi_queue, vi_buf, 1);
+    osCreateMesgQueue(&wake_queue, wake_buf, 1);
+    osCreateMesgQueue(&high_queue, high_buf, 1);
+    osViSetEvent(&vi_queue, NULL, 1);
+    osCreateThread(&threads[0], 1, retrace_handler_wakes_high, NULL, NULL, 117);
+    osStartThread(&threads[0]);
+    osCreateThread(&threads[1], 2, high_ticks, NULL, NULL, 122);
+    osStartThread(&threads[1]);
+    osSendMesg(&wake_queue, NULL, OS_MESG_NOBLOCK);
+    mark('m');
+    finish("sm");
+}
+
+static void retrace_once(void *arg) {
+    osRecvMesg(&vi_queue, NULL, OS_MESG_BLOCK);
+    mark('v');
+}
+
+static void case_retrace_delivered_while_low_thread_starves(void) {
+    osSetThreadPri(NULL, 10);
+    osCreateMesgQueue(&vi_queue, vi_buf, 1);
+    osViSetEvent(&vi_queue, NULL, 1);
+    osCreateThread(&threads[0], 1, high_marks, (void *)'L', NULL, 4);
+    osStartThread(&threads[0]);
+    osCreateThread(&threads[1], 2, retrace_once, NULL, NULL, 117);
+    osStartThread(&threads[1]);
+    host_retrace();
+    osYieldThread();
+    mark('m');
+    finish("vm");
+}
+
 static void case_jam_goes_first(void) {
     OSMesg m;
     static OSMesg buf[3];
@@ -317,6 +454,11 @@ static const struct test_case cases[] = {
     {"start_lower_waits", case_start_lower_waits, 0},
     {"send_switches_to_waiting_higher", case_send_switches_to_waiting_higher, 0},
     {"noblock_empty_and_full", case_noblock_empty_and_full, 0},
+    {"noblock_recv_runs_woken_higher", case_noblock_recv_runs_woken_higher, 0},
+    {"noblock_send_runs_woken_higher", case_noblock_send_runs_woken_higher, 0},
+    {"retrace_dropped_while_handler_busy", case_retrace_dropped_while_handler_busy, 0},
+    {"retrace_held_until_preempted_thread_runs", case_retrace_held_until_preempted_thread_runs, 0},
+    {"retrace_delivered_while_low_thread_starves", case_retrace_delivered_while_low_thread_starves, 0},
     {"jam_goes_first", case_jam_goes_first, 0},
     {"yield_rotates_equal_priority", case_yield_rotates_equal_priority, 0},
     {"event_from_host_thread", case_event_from_host_thread, 0},
