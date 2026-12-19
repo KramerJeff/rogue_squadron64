@@ -1,4 +1,6 @@
 #include <pthread.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "audio/sink.h"
 #include "lifecycle.h"
@@ -10,12 +12,14 @@ static pthread_cond_t request_changed = PTHREAD_COND_INITIALIZER;
 static int paused;
 static int wanted;
 static int worker_started;
+int (*rs64_lifecycle_thread_create)(pthread_t *thread, const pthread_attr_t *attr, void *(*start)(void *),
+                                    void *arg) = pthread_create;
 
 void rs64_game_pause(void) {
     pthread_mutex_lock(&lifecycle_lock);
     if (!paused) {
-        rs64_os_gate_close();
         rs64_vi_pause(1);
+        rs64_os_gate_close();
         rs64_sp_wait_idle();
         rs64_audio_sink_pause(1);
         rs64_clock_pause();
@@ -59,15 +63,25 @@ static void *request_main(void *unused) {
 }
 
 void rs64_game_request_pause(int pause) {
+    int run_here = 0;
     pthread_mutex_lock(&request_lock);
     wanted = pause != 0;
     pthread_cond_broadcast(&request_changed);
     if (!worker_started) {
         pthread_t t;
-        if (pthread_create(&t, NULL, request_main, NULL) == 0) {
+        int err = rs64_lifecycle_thread_create(&t, NULL, request_main, NULL);
+        if (err == 0) {
             pthread_detach(t);
             worker_started = 1;
+        } else {
+            fprintf(stderr, "rs64: could not start the pause thread: %s\n", strerror(err));
+            run_here = rs64_sched_self() == NULL;
         }
     }
     pthread_mutex_unlock(&request_lock);
+    if (run_here && pause) {
+        rs64_game_pause();
+    } else if (run_here) {
+        rs64_game_resume();
+    }
 }

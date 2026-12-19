@@ -610,10 +610,14 @@ void rs64_os_run(void (*entry)(void)) {
     t->pt = pthread_self();
     self_thread = t;
     last_os_entry = last_host_progress = now_ns();
+    make_ready_front(t);
     run(t);
     pthread_mutex_unlock(&big);
     pthread_create(&wd, NULL, watchdog_main, NULL);
     pthread_detach(wd);
+    pthread_mutex_lock(&big);
+    wait_turn(t);
+    pthread_mutex_unlock(&big);
     entry();
     pthread_mutex_lock(&big);
     thread_exit(t);

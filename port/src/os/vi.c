@@ -8,6 +8,7 @@ static pthread_mutex_t vi_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t vi_resumed = PTHREAD_COND_INITIALIZER;
 static int paused;
 static int started;
+static int posting;
 static OSMesgQueue *vi_mq;
 static OSMesg vi_msg;
 static u32 vi_retrace = 1;
@@ -20,8 +21,9 @@ static u8 black;
 
 void (*rs64_vi_swap_hook)(void *frame_buffer);
 
+static unsigned long tick;
+
 void rs64_vi_retrace(void) {
-    static unsigned long tick;
     OSMesgQueue *mq;
     OSMesg msg;
     u32 retrace;
@@ -34,17 +36,35 @@ void rs64_vi_retrace(void) {
     mq = vi_mq;
     msg = vi_msg;
     retrace = vi_retrace;
-    pthread_mutex_unlock(&vi_lock);
-    if (mq != NULL && retrace != 0 && tick % retrace == 0) {
-        rs64_os_post_retrace(mq, msg);
+    if (mq == NULL || retrace == 0 || tick % retrace != 0) {
+        pthread_mutex_unlock(&vi_lock);
+        return;
     }
+    posting++;
+    pthread_mutex_unlock(&vi_lock);
+    rs64_os_post_retrace(mq, msg);
+    pthread_mutex_lock(&vi_lock);
+    posting--;
+    pthread_cond_broadcast(&vi_resumed);
+    pthread_mutex_unlock(&vi_lock);
 }
 
 void rs64_vi_pause(int on) {
     pthread_mutex_lock(&vi_lock);
     paused = on;
     pthread_cond_broadcast(&vi_resumed);
+    while (on && posting > 0) {
+        pthread_cond_wait(&vi_resumed, &vi_lock);
+    }
     pthread_mutex_unlock(&vi_lock);
+}
+
+unsigned long rs64_vi_ticks(void) {
+    unsigned long n;
+    pthread_mutex_lock(&vi_lock);
+    n = tick;
+    pthread_mutex_unlock(&vi_lock);
+    return n;
 }
 
 static void *vi_main(void *p) {

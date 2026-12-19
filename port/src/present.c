@@ -95,6 +95,17 @@ static void window_present(void) {
     SDL_GL_SwapWindow(window);
 }
 
+void rs64_present_window_event(int event) {
+    if (event == SDL_WINDOWEVENT_MINIMIZED || event == SDL_WINDOWEVENT_HIDDEN) {
+        rs64_present_surface_lost();
+        rs64_game_request_pause(1);
+    } else if (event == SDL_WINDOWEVENT_RESTORED || event == SDL_WINDOWEVENT_SHOWN ||
+               event == SDL_WINDOWEVENT_MAXIMIZED) {
+        rs64_present_surface_restored();
+        rs64_game_request_pause(0);
+    }
+}
+
 static void window_events(void) {
     SDL_Event e;
 
@@ -104,12 +115,8 @@ static void window_events(void) {
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) {
             rs64_exit(0);
-        } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_MINIMIZED) {
-            rs64_present_surface_lost();
-            rs64_game_request_pause(1);
-        } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_RESTORED) {
-            rs64_present_surface_restored();
-            rs64_game_request_pause(0);
+        } else if (e.type == SDL_WINDOWEVENT) {
+            rs64_present_window_event(e.window.event);
         }
     }
 }

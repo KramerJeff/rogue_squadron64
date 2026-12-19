@@ -15,5 +15,6 @@ u32 rs64_present_presented(void);
 void rs64_present_surface_lost(void);
 void rs64_present_surface_restored(void);
 int rs64_present_surface_ok(void);
+void rs64_present_window_event(int event);
 
 #endif

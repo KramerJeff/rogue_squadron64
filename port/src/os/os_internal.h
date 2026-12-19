@@ -36,11 +36,13 @@ extern void (*rs64_gfx_task_hook)(OSTask *task);
 extern void (*rs64_audio_task_hook)(OSTask *task);
 void rs64_eeprom_set_path(const char *path);
 extern int (*rs64_eeprom_rename)(const char *from, const char *to);
+extern int (*rs64_eeprom_fsync)(int fd);
 void rs64_clock_pause(void);
 void rs64_clock_resume(void);
 long long rs64_clock_paused_ns(void);
 long long rs64_clock_now_ns(void);
 void rs64_vi_pause(int paused);
+unsigned long rs64_vi_ticks(void);
 void rs64_os_gate_close(void);
 void rs64_os_gate_open(void);
 

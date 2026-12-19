@@ -3,6 +3,7 @@
 #include <PR/os_message.h>
 #include <PR/os_time.h>
 #include <PR/mbi.h>
+#include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -240,6 +241,162 @@ static void case_watchdog_quiet_while_paused(void) {
     osRecvMesg(&never, NULL, OS_MESG_BLOCK);
 }
 
+static OSMesgQueue done_queue;
+static OSMesg done_buf[1];
+static OSMesgQueue big_vi_queue;
+static OSMesg big_vi_buf[16];
+static OSThread busy;
+static int resumed;
+static int holding;
+static int holding_seen;
+static int requests;
+static int last_request;
+
+static long long mono_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+}
+
+static void *resume_later(void *unused) {
+    sleep_ms(100);
+    __atomic_store_n(&resumed, 1, __ATOMIC_SEQ_CST);
+    rs64_game_resume();
+    return NULL;
+}
+
+static void run_paused_first(void (*entry)(void)) {
+    rs64_game_pause();
+    start_controller(resume_later);
+    rs64_os_run(entry);
+}
+
+static void signals_done(void *arg) {
+    osSendMesg(&done_queue, NULL, OS_MESG_BLOCK);
+}
+
+static void case_pause_before_os_run(void) {
+    if (!load(&resumed)) {
+        fail("the game started while paused");
+    }
+    osCreateMesgQueue(&done_queue, done_buf, 1);
+    osCreateThread(&waker, 2, signals_done, NULL, NULL, 20);
+    osStartThread(&waker);
+    osRecvMesg(&done_queue, NULL, OS_MESG_BLOCK);
+    exit(0);
+}
+
+static void *restart_controller(void *unused) {
+    unsigned long before;
+    long long start;
+    long long elapsed;
+    unsigned long allowed;
+    sleep_ms(50);
+    rs64_game_pause();
+    sleep_ms(300);
+    before = rs64_vi_ticks();
+    start = mono_ns();
+    rs64_game_resume();
+    sleep_ms(50);
+    elapsed = mono_ns() - start;
+    allowed = (unsigned long)(elapsed / 16666667LL) + 2;
+    if (rs64_vi_ticks() - before > allowed) {
+        fprintf(stderr, "%lu retraces in %lld ms after resume\n", rs64_vi_ticks() - before, elapsed / 1000000);
+        fail("a burst of retraces after resume");
+    }
+    exit(0);
+}
+
+static void case_vi_restarts_after_resume(void) {
+    osCreateMesgQueue(&big_vi_queue, big_vi_buf, 16);
+    osCreateViManager(OS_PRIORITY_VIMGR);
+    osViSetEvent(&big_vi_queue, NULL, 1);
+    start_controller(restart_controller);
+    for (;;) {
+        osRecvMesg(&big_vi_queue, NULL, OS_MESG_BLOCK);
+        __atomic_add_fetch(&retraces, 1, __ATOMIC_SEQ_CST);
+    }
+}
+
+static void *late_tick(void *unused) {
+    sleep_ms(150);
+    rs64_vi_retrace();
+    return NULL;
+}
+
+static void *stale_controller(void *unused) {
+    int i;
+    int before;
+    sleep_ms(50);
+    __atomic_store_n(&holding, 1, __ATOMIC_SEQ_CST);
+    for (i = 0; i < 1000 && !load(&holding_seen); i++) {
+        sleep_ms(1);
+    }
+    if (!load(&holding_seen)) {
+        fail("the busy thread did not start holding");
+    }
+    start_controller(late_tick);
+    rs64_game_pause();
+    before = load(&retraces);
+    rs64_game_resume();
+    sleep_ms(50);
+    if (load(&retraces) != before) {
+        fail("a retrace from the pause arrived at resume");
+    }
+    exit(0);
+}
+
+static void holds(void *arg) {
+    for (;;) {
+        if (load(&holding)) {
+            __atomic_store_n(&holding, 0, __ATOMIC_SEQ_CST);
+            __atomic_store_n(&holding_seen, 1, __ATOMIC_SEQ_CST);
+            sleep_ms(300);
+        }
+        osRecvMesg(&never, NULL, OS_MESG_NOBLOCK);
+    }
+}
+
+static void case_no_stale_retrace_at_resume(void) {
+    osCreateMesgQueue(&big_vi_queue, big_vi_buf, 16);
+    osCreateMesgQueue(&never, never_buf, 1);
+    osViSetEvent(&big_vi_queue, NULL, 1);
+    osCreateThread(&busy, 3, holds, NULL, NULL, 10);
+    osStartThread(&busy);
+    start_controller(stale_controller);
+    for (;;) {
+        osRecvMesg(&big_vi_queue, NULL, OS_MESG_BLOCK);
+        __atomic_add_fetch(&retraces, 1, __ATOMIC_SEQ_CST);
+    }
+}
+
+static int no_thread(pthread_t *t, const pthread_attr_t *attr, void *(*fn)(void *), void *arg) {
+    return EAGAIN;
+}
+
+static void case_request_without_worker_runs_inline(void) {
+    rs64_lifecycle_thread_create = no_thread;
+    rs64_game_request_pause(1);
+    if (!rs64_game_paused()) {
+        fail("a request with no worker thread did not pause");
+    }
+    rs64_game_request_pause(0);
+    if (rs64_game_paused()) {
+        fail("a request with no worker thread did not resume");
+    }
+    exit(0);
+}
+
+static void case_request_without_worker_on_game_thread(void) {
+    rs64_lifecycle_thread_create = no_thread;
+    rs64_game_request_pause(1);
+    sleep_ms(50);
+    if (rs64_game_paused()) {
+        fail("a game thread paused the game");
+    }
+    exit(0);
+}
+
 static void run_without_os(void (*entry)(void)) {
     entry();
 }
@@ -258,6 +415,11 @@ static const struct test_case cases[] = {
     {"pause_waits_for_audio_task", case_pause_waits_for_audio_task, 1},
     {"request_pause_from_a_game_thread", case_request_pause_from_a_game_thread, 1},
     {"watchdog_quiet_while_paused", case_watchdog_quiet_while_paused, 1, 1},
+    {"pause_before_os_run", case_pause_before_os_run, 2},
+    {"vi_restarts_after_resume", case_vi_restarts_after_resume, 1},
+    {"no_stale_retrace_at_resume", case_no_stale_retrace_at_resume, 1},
+    {"request_without_worker_runs_inline", case_request_without_worker_runs_inline, 0},
+    {"request_without_worker_on_game_thread", case_request_without_worker_on_game_thread, 1},
 };
 
 int main(int argc, char **argv) {
@@ -272,7 +434,9 @@ int main(int argc, char **argv) {
         pid = fork();
         if (pid == 0) {
             alarm(cases[i].slow ? 9 : 5);
-            if (cases[i].os) {
+            if (cases[i].os == 2) {
+                run_paused_first(cases[i].entry);
+            } else if (cases[i].os) {
                 rs64_os_run(cases[i].entry);
             } else {
                 run_without_os(cases[i].entry);

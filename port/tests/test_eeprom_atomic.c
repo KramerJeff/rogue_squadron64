@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -15,6 +16,8 @@ static char path[512];
 static char tmp[520];
 static int hook_saw_new;
 static int failures;
+static int renamed;
+static int dir_synced_after_rename;
 
 static void check(int ok, const char *what) {
     if (!ok) {
@@ -88,6 +91,71 @@ static void test_unwritable_temp_keeps_old_save(void) {
     rmdir(tmp);
 }
 
+static int rename_and_note(const char *from, const char *to) {
+    int r = rename(from, to);
+    renamed = r == 0;
+    return r;
+}
+
+static int fsync_and_note(int fd) {
+    struct stat st;
+    if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode) && renamed) {
+        dir_synced_after_rename = 1;
+    }
+    return fsync(fd);
+}
+
+static void test_directory_synced_after_rename(void) {
+    u8 block[8];
+    unlink(tmp);
+    write_old_save();
+    rs64_eeprom_set_path(path);
+    memset(block, 0x55, sizeof(block));
+    rs64_eeprom_rename = rename_and_note;
+    rs64_eeprom_fsync = fsync_and_note;
+    osEepromLongWrite(NULL, 0, block, 8);
+    rs64_eeprom_rename = rename;
+    rs64_eeprom_fsync = fsync;
+    check(renamed, "the save was renamed into place");
+    check(dir_synced_after_rename, "the save directory is synced after the rename");
+}
+
+static void test_failed_write_is_reported(void) {
+    u8 block[8];
+    char log[600];
+    char want[700];
+    char got[1024];
+    size_t n;
+    int saved;
+    int fd;
+    FILE *f;
+    unlink(tmp);
+    write_old_save();
+    rs64_eeprom_set_path(path);
+    mkdir(tmp, 0700);
+    snprintf(log, sizeof(log), "%s/stderr.txt", dir);
+    fflush(stderr);
+    saved = dup(2);
+    fd = open(log, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    dup2(fd, 2);
+    close(fd);
+    memset(block, 0x55, sizeof(block));
+    check(osEepromLongWrite(NULL, 0, block, 8) == 0, "a failed save still reports success to the game");
+    fflush(stderr);
+    dup2(saved, 2);
+    close(saved);
+    rmdir(tmp);
+    f = fopen(log, "rb");
+    n = f != NULL ? fread(got, 1, sizeof(got) - 1, f) : 0;
+    if (f != NULL) {
+        fclose(f);
+    }
+    got[n] = '\0';
+    unlink(log);
+    snprintf(want, sizeof(want), "rs64: could not save %s: Is a directory\n", path);
+    check(strstr(got, want) != NULL, "a failed save prints what failed");
+}
+
 int main(void) {
     snprintf(dir, sizeof(dir), "/tmp/rs64_eeprom_atomic_XXXXXX");
     if (mkdtemp(dir) == NULL) {
@@ -97,6 +165,8 @@ int main(void) {
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
     test_eeprom_write_is_atomic();
     test_unwritable_temp_keeps_old_save();
+    test_directory_synced_after_rename();
+    test_failed_write_is_reported();
     unlink(tmp);
     unlink(path);
     rmdir(dir);
