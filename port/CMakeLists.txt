@@ -102,7 +102,7 @@ set(RS64_NATIVE_INCLUDES
 
 find_package(Threads REQUIRED)
 file(GLOB RS64_OS_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/os/*.c)
-add_library(rs64_os OBJECT ${RS64_OS_SOURCES} ${RS64_ROOT}/ultralib/src/io/vitbl.c)
+add_library(rs64_os OBJECT ${RS64_OS_SOURCES} ${RS64_ROOT}/port/src/input/rumble.c ${RS64_ROOT}/ultralib/src/io/vitbl.c)
 target_compile_options(rs64_os PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_os PRIVATE ${RS64_NATIVE_INCLUDES})
 set_source_files_properties(${RS64_ROOT}/ultralib/src/io/vitbl.c PROPERTIES COMPILE_DEFINITIONS BUILD_VERSION=VERSION_I COMPILE_OPTIONS -Wno-incompatible-library-redeclaration)
@@ -115,15 +115,12 @@ target_include_directories(rs64_gfx PRIVATE ${RS64_NATIVE_INCLUDES})
 target_compile_definitions(rs64_gfx PRIVATE F3DEX_GBI)
 
 file(GLOB RS64_AUDIO_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/audio/*.c)
+list(REMOVE_ITEM RS64_AUDIO_SOURCES ${RS64_ROOT}/port/src/audio/sink.c)
 add_library(rs64_audio OBJECT ${RS64_AUDIO_SOURCES})
 target_compile_options(rs64_audio PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_audio PRIVATE ${RS64_NATIVE_INCLUDES})
 if(NOT ANDROID)
     find_package(SDL2 CONFIG)
-endif()
-if(SDL2_FOUND)
-    target_compile_definitions(rs64_audio PRIVATE RS64_HAVE_SDL2)
-    target_include_directories(rs64_audio PRIVATE ${SDL2_INCLUDE_DIRS})
 endif()
 
 if(ANDROID)
@@ -283,8 +280,7 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
-    ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c)
-target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/input.c)
+    ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c)
 if(NOT ANDROID)
     target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c ${RS64_MILESTONES})
     add_dependencies(rs64_port rs64_milestones)
@@ -292,13 +288,25 @@ endif()
 target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
 target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c)
+
+function(rs64_add_io name with_sdl)
+    add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/viewport.c
+        ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/audio/sink.c)
+    target_compile_options(${name} PRIVATE ${RS64_HOST_FLAGS})
+    target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES})
+    if(with_sdl)
+        target_compile_definitions(${name} PRIVATE RS64_HAVE_SDL2)
+        target_link_libraries(${name} PRIVATE SDL2::SDL2)
+    endif()
+endfunction()
 if(SDL2_FOUND)
-    target_compile_definitions(rs64_port PRIVATE RS64_HAVE_SDL2)
-    target_include_directories(rs64_port PRIVATE ${SDL2_INCLUDE_DIRS})
+    rs64_add_io(rs64_io ON)
+else()
+    rs64_add_io(rs64_io OFF)
 endif()
 
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_port_objects.txt
-    CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_port>;$<TARGET_OBJECTS:rs64_os>;$<TARGET_OBJECTS:rs64_gfx>;$<TARGET_OBJECTS:rs64_gles>;$<TARGET_OBJECTS:rs64_audio>,\n>\n")
+    CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_port>;$<TARGET_OBJECTS:rs64_io>;$<TARGET_OBJECTS:rs64_os>;$<TARGET_OBJECTS:rs64_gfx>;$<TARGET_OBJECTS:rs64_gles>;$<TARGET_OBJECTS:rs64_audio>,\n>\n")
 
 set(RS64_CC_COMMAND ${CMAKE_C_COMPILER})
 if(CMAKE_C_COMPILER_TARGET)
@@ -312,12 +320,12 @@ set(RS64_STUBS ${CMAKE_CURRENT_BINARY_DIR}/generated/stubs.c)
 add_custom_command(OUTPUT ${RS64_STUBS}
     COMMAND ${CMAKE_COMMAND} -E env "RS64_CC=${RS64_CC_COMMAND}" "RS64_NM=${CMAKE_NM}" "RS64_READELF=${CMAKE_READELF}"
         ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/gen_stubs.py ${CMAKE_CURRENT_BINARY_DIR} ${RS64_STUBS}
-    DEPENDS $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_os> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_audio>
+    DEPENDS $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io> $<TARGET_OBJECTS:rs64_os> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_audio>
         ${RS64_ROOT}/tools/port/gen_stubs.py ${RS64_ROOT}/port/src/data_symbols.tsv
     COMMENT "Generating stubs for missing functions"
     VERBATIM)
 
-add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS} ${RS64_ROOT}/port/src/main_exe.c)
+add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS} ${RS64_ROOT}/port/src/main_exe.c)
 target_include_directories(rs64 PRIVATE ${RS64_ROOT}/port/src)
 target_link_libraries(rs64 PRIVATE rs64_os ${RS64_GLES_LIBS} m)
 if(SDL2_FOUND)
@@ -333,7 +341,8 @@ if(ANDROID)
         set(SDL_TEST OFF CACHE BOOL "" FORCE)
         add_subdirectory(${RS64_SDL2_ANDROID_DIR} sdl2 EXCLUDE_FROM_ALL)
         target_compile_options(SDL2 PRIVATE -O2)
-        add_library(rs64_lib SHARED $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_gfx>
+        rs64_add_io(rs64_io_app ON)
+        add_library(rs64_lib SHARED $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io_app> $<TARGET_OBJECTS:rs64_gfx>
             $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS}
             ${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c)
         set_target_properties(rs64_lib PROPERTIES OUTPUT_NAME rs64)

@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include "../src/audio/sink.h"
+#include "../src/input/rumble.h"
 #include "../src/lifecycle.h"
 #include "../src/os/os_internal.h"
 
@@ -397,6 +398,29 @@ static void case_request_without_worker_on_game_thread(void) {
     exit(0);
 }
 
+static int motor_seen = -1;
+
+static void motor_sink(int on) {
+    motor_seen = on;
+}
+
+static void case_rumble_stops_while_paused(void) {
+    rs64_rumble_sink = motor_sink;
+    rs64_rumble_set(1);
+    if (motor_seen != 1) {
+        fail("the motor did not start");
+    }
+    rs64_game_pause();
+    if (motor_seen != 0) {
+        fail("a pause left the motor running");
+    }
+    rs64_game_resume();
+    if (motor_seen != 1) {
+        fail("a resume did not restart the motor the game left on");
+    }
+    exit(0);
+}
+
 static void run_without_os(void (*entry)(void)) {
     entry();
 }
@@ -420,6 +444,7 @@ static const struct test_case cases[] = {
     {"no_stale_retrace_at_resume", case_no_stale_retrace_at_resume, 1},
     {"request_without_worker_runs_inline", case_request_without_worker_runs_inline, 0},
     {"request_without_worker_on_game_thread", case_request_without_worker_on_game_thread, 1},
+    {"rumble_stops_while_paused", case_rumble_stops_while_paused, 0},
 };
 
 int main(int argc, char **argv) {

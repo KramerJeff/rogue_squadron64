@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "audio/sink.h"
+#include "input/rumble.h"
 #include "lifecycle.h"
 #include "os/os_internal.h"
 
@@ -22,6 +23,7 @@ void rs64_game_pause(void) {
         rs64_os_gate_close();
         rs64_sp_wait_idle();
         rs64_audio_sink_pause(1);
+        rs64_rumble_pause(1);
         rs64_clock_pause();
         __atomic_store_n(&paused, 1, __ATOMIC_SEQ_CST);
     }
@@ -32,6 +34,7 @@ void rs64_game_resume(void) {
     pthread_mutex_lock(&lifecycle_lock);
     if (paused) {
         rs64_clock_resume();
+        rs64_rumble_pause(0);
         rs64_audio_sink_pause(0);
         rs64_vi_pause(0);
         rs64_os_gate_open();

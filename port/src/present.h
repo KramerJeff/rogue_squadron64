@@ -16,5 +16,6 @@ void rs64_present_surface_lost(void);
 void rs64_present_surface_restored(void);
 int rs64_present_surface_ok(void);
 void rs64_present_window_event(int event);
+void rs64_viewport_4_3(int w, int h, int *x, int *y, int *vw, int *vh);
 
 #endif

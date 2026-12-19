@@ -7,6 +7,8 @@
 #include <PR/os_cont.h>
 #pragma pop_macro("errno")
 
+#include "pads.h"
+
 enum {
     RS64_PAD_A = 1 << 0,
     RS64_PAD_B = 1 << 1,

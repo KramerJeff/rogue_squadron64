@@ -65,15 +65,21 @@ static void pad_buttons(void) {
     pad_button(RS64_PAD_A, A_BUTTON, "A");
     pad_button(RS64_PAD_B, B_BUTTON, "B");
     pad_button(RS64_PAD_START, START_BUTTON, "START");
+}
+
+static void test_dpad_maps_to_n64_dpad(void) {
     pad_button(RS64_PAD_DPAD_UP, U_JPAD, "dpad up");
     pad_button(RS64_PAD_DPAD_DOWN, D_JPAD, "dpad down");
     pad_button(RS64_PAD_DPAD_LEFT, L_JPAD, "dpad left");
     pad_button(RS64_PAD_DPAD_RIGHT, R_JPAD, "dpad right");
-    pad_button(RS64_PAD_X, 0, "X");
-    pad_button(RS64_PAD_Y, 0, "Y");
-    pad_button(RS64_PAD_BACK, 0, "BACK");
-    pad_button(RS64_PAD_LB, 0, "LB");
-    pad_button(RS64_PAD_RB, 0, "RB");
+}
+
+static void test_lb_maps_to_l(void) {
+    pad_button(RS64_PAD_LB, L_TRIG, "LB");
+}
+
+static void test_unmapped_buttons_do_nothing(void) {
+    pad_button(RS64_PAD_X | RS64_PAD_Y | RS64_PAD_RB | RS64_PAD_BACK, 0, "X, Y, RB and BACK");
 }
 
 static void triggers(void) {
@@ -233,6 +239,9 @@ static void read_data_fills_port_0_from_the_hook(void) {
 int main(void) {
     neutral_gives_nothing();
     pad_buttons();
+    test_dpad_maps_to_n64_dpad();
+    test_lb_maps_to_l();
+    test_unmapped_buttons_do_nothing();
     triggers();
     right_stick();
     left_stick();

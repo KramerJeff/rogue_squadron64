@@ -319,6 +319,9 @@ int rs64_main(int argc, char **argv) {
     }
     mode = headless ? RS64_PRESENT_HEADLESS : screenshot != NULL && !window ? RS64_PRESENT_OFFSCREEN : RS64_PRESENT_WINDOW;
     mode = rs64_present_start(mode, 320, 240);
+    if (rs64_app_window_failed(app, mode == RS64_PRESENT_WINDOW) != 0) {
+        return 2;
+    }
     if (screenshot != NULL) {
         if (mode == RS64_PRESENT_HEADLESS) {
             fprintf(stderr, "rs64: no EGL display, so no screenshot can be taken\n");

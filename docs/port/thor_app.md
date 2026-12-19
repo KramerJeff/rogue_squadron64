@@ -76,6 +76,39 @@ library needs Task 5's `GameActivity` and APK. Three device checks wait for it:
   "Couldn't set up the game's memory; open the app again" (about 1 load in 100; Task 8, guess 96);
 - a ROM copy that the game rejects is deleted and the picker comes back on the next launch (Task 5).
 
+## Picture, sound, controls and rumble (Task 4)
+
+`librs64.so` now opens SDL's full-screen window, SDL audio and the game controller; the command-line `rs64` is built
+without SDL, as before. The picture is the 4:3 image at full height, centred, with black bars at the sides. Port 0
+is the built-in controls even with a Bluetooth pad connected (the first pad when there are no built-in controls).
+`osMotorInit` reports a Rumble Pak in port 0 in the app; the motor goes to the controller's own rumble through SDL,
+or to `GameActivity.vibrate` when SDL has none. Nothing has run on the Thor yet: it needs Task 5's APK, and the log
+lines below land in `last_run.log` once Task 7 points stderr there.
+
+### Owner check (with Task 8, once the APK runs)
+
+With the app installed (Task 5's `port/android/app/build.ps1 -Install`) and a ROM picked:
+
+1. On the title: the picture fills the screen's height, centred, with even black bars left and right and nothing
+   stretched; the title music plays.
+2. On the title and in the menus: the d-pad and the left stick move the cursor, A picks, B goes back, Start starts.
+   B does not close the app.
+3. In level 0 (fly it by hand, the milestone 3 owner check): the left stick flies with up as up (not inverted); A, B,
+   the left trigger (Z), the right trigger (R), LB (L) and the right stick (the four C buttons) do what those N64
+   buttons do; X, Y, RB and Select do nothing yet.
+4. Take a hit in level 0: the Thor vibrates while the game rumbles, and stops when it stops.
+5. Close the lid while it is vibrating, then open and unlock (needs Task 6): it does not vibrate while closed.
+6. Connect a Bluetooth pad, start the app, and play a moment with the built-in controls: they still control the
+   game and the Bluetooth pad does nothing.
+7. Pull the log (the APK is debuggable):
+
+   ```
+   adb shell run-as rs64.app cat files/logs/last_run.log > last_run.log
+   ```
+
+   and send the `rs64: built-in pad ...` and `rs64: port 0 is ... mapping ...` lines. If a control was wrong in step
+   2 or 3, say which; the mapping line decides whether `port/android/app/gamecontrollerdb.txt` is needed (guess 97).
+
 ## SDL2 source check
 
 `SDL2-2.30.12.tar.gz` (sha256 `ac356ea55e8b9dd0b2d1fa27da40ef7e238267ccf9324704850d5d47375b48ea`) carries a good signature from SDL maintainer Sam Lantinga's key `1528 635D 8053 A57F 77D1 E086 30A5 9377 A776 3BE6` (checked 2026-12-17 with `gpg --verify`, key fetched from keyserver.ubuntu.com into a throwaway keyring).

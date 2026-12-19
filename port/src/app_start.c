@@ -45,6 +45,14 @@ int rs64_app_rom_failed(const Rs64AppHooks *app, const char *message) {
     return 2;
 }
 
+int rs64_app_window_failed(const Rs64AppHooks *app, int have_window) {
+    if (app == NULL || have_window) {
+        return 0;
+    }
+    app->fatal(RS64_APP_WINDOW_MESSAGE);
+    return 2;
+}
+
 static void *beside_main(void *data) {
     BesideRun *run = data;
     int result = run->body(run->argc, run->argv);

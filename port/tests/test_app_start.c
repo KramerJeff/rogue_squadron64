@@ -96,6 +96,16 @@ static void test_rom_failure_goes_to_the_app(void) {
     check(rs64_app_rom_failed(NULL, "the ROM's sha1 is wrong") == 2, "without the app a rejected ROM still exits 2");
 }
 
+static void test_app_without_window_is_fatal(void) {
+    reset();
+    check(rs64_app_window_failed(&hooks, 0) == 2, "the app with no window exits 2");
+    check(fatals == 1 && strcmp(last_message, RS64_APP_WINDOW_MESSAGE) == 0, "the app shows the window message");
+    reset();
+    check(rs64_app_window_failed(&hooks, 1) == 0, "the app with a window goes on");
+    check(fatals == 0, "a window calls no hook");
+    check(rs64_app_window_failed(NULL, 0) == 0, "the command line goes on headless");
+}
+
 static pthread_t body_thread;
 static size_t body_stack;
 static int pumps;
@@ -137,6 +147,7 @@ int main(void) {
     test_alias_requests_relaunch();
     test_clear_image_starts();
     test_rom_failure_goes_to_the_app();
+    test_app_without_window_is_fatal();
     test_main_runs_beside_the_event_pump();
     if (failures == 0) {
         printf("ok\n");

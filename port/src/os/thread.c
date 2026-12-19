@@ -14,6 +14,7 @@
 #define WATCHDOG_NS (5LL * 1000 * 1000 * 1000)
 #define WATCHDOG_ALONE_NS (10LL * 1000 * 1000 * 1000)
 
+
 enum { ST_FREE, ST_STOPPED, ST_READY, ST_RUNNING, ST_WAITING, ST_IDLE, ST_DEAD };
 
 struct HostThread {
@@ -272,6 +273,13 @@ void rs64_os_gate_open(void) {
 
 void rs64_os_mark_progress(void) {
     __atomic_store_n(&last_os_entry, now_ns(), __ATOMIC_RELAXED);
+}
+
+static int host_waits;
+
+void rs64_os_host_wait(int waiting) {
+    __atomic_add_fetch(&host_waits, waiting ? 1 : -1, __ATOMIC_SEQ_CST);
+    rs64_os_mark_progress();
 }
 
 void rs64_sched_preempt_check(void) {
@@ -582,6 +590,9 @@ static void *watchdog_main(void *p) {
             }
             rs64_os_dump();
             _exit(4);
+        }
+        if (__atomic_load_n(&host_waits, __ATOMIC_SEQ_CST) > 0) {
+            entry = now;
         }
         if (current != NULL && pick_ready() != NULL && now - entry > WATCHDOG_NS) {
             dump_and_abort("a thread ran 5 s without an OS call while another was ready");

@@ -1,3 +1,5 @@
+#include <pthread.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "input.h"
@@ -49,6 +51,7 @@ void rs64_input_map(const RS64InputState *in, OSContPad *out) {
     if (p & RS64_PAD_A) b |= A_BUTTON;
     if (p & RS64_PAD_B) b |= B_BUTTON;
     if (p & RS64_PAD_START) b |= START_BUTTON;
+    if (p & RS64_PAD_LB) b |= L_TRIG;
     if (p & RS64_PAD_DPAD_UP) b |= U_JPAD;
     if (p & RS64_PAD_DPAD_DOWN) b |= D_JPAD;
     if (p & RS64_PAD_DPAD_LEFT) b |= L_JPAD;
@@ -81,27 +84,125 @@ void rs64_input_map(const RS64InputState *in, OSContPad *out) {
     out->errno = 0;
 }
 
+int (*rs64_input_internal_pads)(Rs64PadId *out, int max);
+
+int rs64_input_pick_port0(const int *is_builtin, int count) {
+    int i;
+    for (i = 0; i < count; i++) {
+        if (is_builtin[i]) {
+            return i;
+        }
+    }
+    return count > 0 ? 0 : -1;
+}
+
+int rs64_input_is_builtin(const Rs64PadId *pad, const Rs64PadId *internal, int count) {
+    int i;
+    for (i = 0; i < count; i++) {
+        if ((pad->vendor != 0 || pad->product != 0) && pad->vendor == internal[i].vendor &&
+            pad->product == internal[i].product) {
+            return 1;
+        }
+        if (pad->name[0] != '\0' && strcmp(pad->name, internal[i].name) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 #ifdef RS64_HAVE_SDL2
+#define MAX_PADS 16
+
+static pthread_mutex_t pad_lock = PTHREAD_MUTEX_INITIALIZER;
 static SDL_GameController *controller;
 static int sdl_started;
+static SDL_JoystickID seen[MAX_PADS];
+static int seen_count = -1;
+
+static int pads_changed(void) {
+    SDL_JoystickID now[MAX_PADS];
+    int n = SDL_NumJoysticks();
+    int i;
+
+    if (n < 0) {
+        n = 0;
+    }
+    if (n > MAX_PADS) {
+        n = MAX_PADS;
+    }
+    for (i = 0; i < n; i++) {
+        now[i] = SDL_JoystickGetDeviceInstanceID(i);
+    }
+    if (n == seen_count && memcmp(now, seen, sizeof(now[0]) * n) == 0) {
+        return 0;
+    }
+    memcpy(seen, now, sizeof(now[0]) * n);
+    seen_count = n;
+    return 1;
+}
 
 static void find_controller(void) {
+    Rs64PadId internal[MAX_PADS];
+    int index[MAX_PADS];
+    int builtin[MAX_PADS];
+    int internal_count = 0;
+    int count = 0;
+    int pick;
     int i;
-    if (controller != NULL && SDL_GameControllerGetAttached(controller)) {
+
+    if (!pads_changed() && (controller == NULL || SDL_GameControllerGetAttached(controller))) {
+        return;
+    }
+    if (rs64_input_internal_pads != NULL) {
+        internal_count = rs64_input_internal_pads(internal, MAX_PADS);
+    }
+    for (i = 0; i < SDL_NumJoysticks() && count < MAX_PADS; i++) {
+        Rs64PadId id;
+        const char *name;
+        if (!SDL_IsGameController(i)) {
+            continue;
+        }
+        memset(&id, 0, sizeof(id));
+        name = SDL_JoystickNameForIndex(i);
+        snprintf(id.name, sizeof(id.name), "%s", name != NULL ? name : "");
+        id.vendor = SDL_JoystickGetDeviceVendor(i);
+        id.product = SDL_JoystickGetDeviceProduct(i);
+        index[count] = i;
+        builtin[count] = rs64_input_is_builtin(&id, internal, internal_count);
+        count++;
+    }
+    pick = rs64_input_pick_port0(builtin, count);
+    if (controller != NULL && SDL_GameControllerGetAttached(controller) && pick >= 0 &&
+        SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) ==
+            SDL_JoystickGetDeviceInstanceID(index[pick])) {
         return;
     }
     if (controller != NULL) {
         SDL_GameControllerClose(controller);
         controller = NULL;
     }
-    for (i = 0; i < SDL_NumJoysticks(); i++) {
-        if (SDL_IsGameController(i)) {
-            controller = SDL_GameControllerOpen(i);
-            if (controller != NULL) {
-                return;
-            }
-        }
+    if (pick < 0) {
+        return;
     }
+    controller = SDL_GameControllerOpen(index[pick]);
+    if (controller != NULL) {
+        const char *mapping = SDL_GameControllerMapping(controller);
+        fprintf(stderr, "rs64: port 0 is %s (%s, %d pads), mapping %s\n", SDL_GameControllerName(controller),
+                builtin[pick] ? "built-in" : "external", count, mapping != NULL ? mapping : "none");
+        SDL_free((void *)mapping);
+    }
+}
+
+int rs64_input_rumble(int on) {
+    int r = -1;
+    Uint16 strength = on ? 0xFFFF : 0;
+
+    pthread_mutex_lock(&pad_lock);
+    if (sdl_started && controller != NULL) {
+        r = SDL_GameControllerRumble(controller, strength, strength, on ? 0xFFFF : 0);
+    }
+    pthread_mutex_unlock(&pad_lock);
+    return r;
 }
 
 static void read_controller(RS64InputState *s) {
@@ -191,12 +292,20 @@ void rs64_input_poll(OSContPad *out) {
     memset(&s, 0, sizeof(s));
 #ifdef RS64_HAVE_SDL2
     if (sdl_started) {
+        pthread_mutex_lock(&pad_lock);
         read_controller(&s);
+        pthread_mutex_unlock(&pad_lock);
         read_keyboard(&s);
     }
 #endif
     rs64_input_map(&s, out);
 }
+
+#ifndef RS64_HAVE_SDL2
+int rs64_input_rumble(int on) {
+    return -1;
+}
+#endif
 
 void rs64_input_read(OSContPad *out) {
 #ifndef __ANDROID__

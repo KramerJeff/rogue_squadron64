@@ -54,6 +54,12 @@ static int surface_lost;
 static SDL_Window *window;
 static SDL_GLContext window_context;
 
+#ifdef __ANDROID__
+#define WINDOW_FLAGS (SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_FULLSCREEN)
+#else
+#define WINDOW_FLAGS (SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE)
+#endif
+
 static int window_open(void) {
     SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
@@ -64,7 +70,7 @@ static int window_open(void) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
     window = SDL_CreateWindow("Rogue Squadron", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, WINDOW_WIDTH,
-                              WINDOW_HEIGHT, SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+                              WINDOW_HEIGHT, WINDOW_FLAGS);
     window_context = window != NULL ? SDL_GL_CreateContext(window) : NULL;
     if (window_context == NULL || SDL_GL_MakeCurrent(window, window_context) != 0) {
         fprintf(stderr, "rs64: no window: %s\n", SDL_GetError());
@@ -72,7 +78,7 @@ static int window_open(void) {
             SDL_DestroyWindow(window);
             window = NULL;
         }
-        SDL_Quit();
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
         return 0;
     }
     SDL_GL_SetSwapInterval(0);
@@ -82,16 +88,22 @@ static int window_open(void) {
 static void window_present(void) {
     int w;
     int h;
+    int x;
+    int y;
+    int vw;
+    int vh;
 
     if (window == NULL || !rs64_present_surface_ok()) {
         return;
     }
     SDL_GL_GetDrawableSize(window, &w, &h);
+    rs64_viewport_4_3(w, h, &x, &y, &vw, &vh);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, rs64_gles_framebuffer());
     rs64_gles_window_bind();
+    glDisable(GL_SCISSOR_TEST);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
-    glBlitFramebuffer(0, 0, frame_width, frame_height, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBlitFramebuffer(0, 0, frame_width, frame_height, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     SDL_GL_SwapWindow(window);
 }
 
@@ -107,6 +119,7 @@ void rs64_present_window_event(int event) {
 }
 
 static void window_events(void) {
+#ifndef __ANDROID__
     SDL_Event e;
 
     if (window == NULL) {
@@ -119,13 +132,18 @@ static void window_events(void) {
             rs64_present_window_event(e.window.event);
         }
     }
+#endif
 }
 #endif
 
 static int has_display(void) {
+#ifdef __ANDROID__
+    return 1;
+#else
     const char *x = getenv("DISPLAY");
     const char *wayland = getenv("WAYLAND_DISPLAY");
     return (x != NULL && x[0] != '\0') || (wayland != NULL && wayland[0] != '\0');
+#endif
 }
 
 static int open_context(int mode) {

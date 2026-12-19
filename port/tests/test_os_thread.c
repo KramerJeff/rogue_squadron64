@@ -1,6 +1,7 @@
 #include "PR/ultratypes.h"
 #include <PR/os_thread.h>
 #include <PR/os_message.h>
+#include <PR/os_eeprom.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -425,6 +426,30 @@ static void case_timeout_dumps_and_exits_4(void) {
     osRecvMesg(&queue, NULL, OS_MESG_BLOCK);
 }
 
+static int slow_fsync(int fd) {
+    struct timespec stall = {6, 0};
+    nanosleep(&stall, NULL);
+    return fsync(fd);
+}
+
+static void case_slow_save_is_not_a_spin(void) {
+    char dir[] = "/tmp/rs64_slow_save_XXXXXX";
+    char path[64];
+    u8 block[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    if (mkdtemp(dir) == NULL) {
+        exit(1);
+    }
+    snprintf(path, sizeof(path), "%s/eeprom.bin", dir);
+    rs64_eeprom_set_path(path);
+    rs64_eeprom_fsync = slow_fsync;
+    osCreateThread(&threads[1], 2, high_marks, (void *)'x', NULL, 10);
+    osStartThread(&threads[1]);
+    osEepromLongWrite(NULL, 0, block, sizeof(block));
+    unlink(path);
+    rmdir(dir);
+    exit(0);
+}
+
 static void says_still_waiting(void) {
     fprintf(stderr, "timeout hook ran\n");
 }
@@ -447,6 +472,7 @@ struct test_case {
     int exit_code;
     const char *text;
     unsigned alarm_s;
+    int slow;
 };
 
 static const struct test_case cases[] = {
@@ -471,6 +497,7 @@ static const struct test_case cases[] = {
     {"timeout_runs_hook", case_timeout_runs_hook, 0, 4, "timeout hook ran", 4},
     {"finished_threads_free_their_slots", case_finished_threads_free_their_slots, 0},
     {"destroy_then_recreate_retires_old_host_thread", case_destroy_then_recreate_retires_old_host_thread, 0},
+    {"slow_save_is_not_a_spin", case_slow_save_is_not_a_spin, 0, 0, NULL, 20, 1},
 };
 
 static int run_case(const struct test_case *c) {
@@ -520,7 +547,7 @@ int main(int argc, char **argv) {
     size_t i;
     int failures = 0;
     for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        if (argc > 1 && strcmp(argv[1], cases[i].name) != 0) {
+        if (argc > 1 ? strcmp(argv[1], cases[i].name) != 0 : cases[i].slow) {
             continue;
         }
         failures += run_case(&cases[i]);

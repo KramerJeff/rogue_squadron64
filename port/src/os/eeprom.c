@@ -103,7 +103,9 @@ s32 osEepromLongWrite(OSMesgQueue *mq, u8 address, u8 *buffer, int nbytes) {
     }
     memcpy(store + address * 8, buffer, (size_t)nbytes);
     if (save_path[0] != '\0') {
+        rs64_os_host_wait(1);
         save();
+        rs64_os_host_wait(0);
     }
     return 0;
 }

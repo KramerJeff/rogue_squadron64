@@ -1,5 +1,6 @@
 #include "os_internal.h"
 #include "si.h"
+#include "../input/rumble.h"
 #include <PR/os_cont.h>
 #include <PR/os_pfs.h>
 #include <PR/os_motor.h>
@@ -61,19 +62,23 @@ void osContGetReadData(OSContPad *pad) {
 }
 
 s32 osMotorInit(OSMesgQueue *mq, OSPfs *pfs, int channel) {
-    return PFS_ERR_NOPACK;
+    return rs64_rumble_sink != NULL && channel == 0 ? 0 : PFS_ERR_NOPACK;
 }
 
 s32 __osMotorAccess(OSPfs *pfs, s32 flag) {
-    return PFS_ERR_NOPACK;
+    if (rs64_rumble_sink == NULL) {
+        return PFS_ERR_NOPACK;
+    }
+    rs64_rumble_set(flag != 0);
+    return 0;
 }
 
 s32 osMotorStart(OSPfs *pfs) {
-    return PFS_ERR_NOPACK;
+    return __osMotorAccess(pfs, 1);
 }
 
 s32 osMotorStop(OSPfs *pfs) {
-    return PFS_ERR_NOPACK;
+    return __osMotorAccess(pfs, 0);
 }
 
 s32 osPfsInitPak(OSMesgQueue *mq, OSPfs *pfs, int channel) {
