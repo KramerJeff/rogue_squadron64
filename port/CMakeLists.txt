@@ -392,6 +392,19 @@ set_tests_properties(test_rsp_replay PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
 set_tests_properties(test_rsp_replay PROPERTIES RESOURCE_LOCK rsp_replay)
 add_test(NAME rs64_rejects_bad_rom
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/run_bad_rom.py $<TARGET_FILE:rs64>)
+if(NOT ANDROID)
+    add_test(NAME rom_store_java
+        COMMAND ${CMAKE_COMMAND} -DROOT=${RS64_ROOT} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/java/rom_store -DCLASS=RomStoreTest
+        "-DSOURCES=src/rs64/app/RomStore.java,test/RomStoreTest.java" -P ${RS64_ROOT}/port/tests/rom_store_java.cmake)
+    add_test(NAME relaunch_rule_java
+        COMMAND ${CMAKE_COMMAND} -DROOT=${RS64_ROOT} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/java/relaunch_rule -DCLASS=RelaunchRuleTest
+        "-DSOURCES=src/rs64/app/RelaunchRule.java,test/RelaunchRuleTest.java" -P ${RS64_ROOT}/port/tests/rom_store_java.cmake)
+    set_tests_properties(rom_store_java relaunch_rule_java PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no JDK" LABELS unit)
+    add_test(NAME apk_contents
+        COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_apk.py ${RS64_ROOT}/build/rs64_app/rs64.apk
+        ${RS64_ROOT}/rogue_squadron.z64)
+    set_tests_properties(apk_contents PROPERTIES SKIP_RETURN_CODE 77 LABELS unit)
+endif()
 add_test(NAME port_patches_apply
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_PATCH_TOOL} check)
 add_test(NAME port_patches_tool

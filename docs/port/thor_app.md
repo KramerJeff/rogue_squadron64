@@ -109,6 +109,76 @@ With the app installed (Task 5's `port/android/app/build.ps1 -Install`) and a RO
    and send the `rs64: built-in pad ...` and `rs64: port 0 is ... mapping ...` lines. If a control was wrong in step
    2 or 3, say which; the mapping line decides whether `port/android/app/gamecontrollerdb.txt` is needed (guess 97).
 
+## The app (Task 5)
+
+`port/android/app/` is the real app: package `rs64.app`, "Rogue Squadron 64" in the app drawer, the owner's helmet icon.
+`GameActivity` (a subclass of SDL's `SDLActivity`) asks for the ROM once, keeps its own copy in app storage
+(`files/rogue_squadron.z64`, checked by sha1), and then starts the game from `librs64.so` with
+`--rom files/rogue_squadron.z64 --save-dir files/save`. The APK holds no ROM bytes, assets, screenshots or sound
+(CTest `apk_contents` checks).
+
+### Build
+
+From PowerShell, in the worktree folder:
+
+```
+powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1
+```
+
+It builds `build/android` in WSL (configuring it the first time), strips `librs64.so` and `libSDL2.so` into
+`build/rs64_app/lib/arm64-v8a/`, compiles SDL's Java with ours, packs, aligns and signs, and prints
+`built ...\build\rs64_app\rs64.apk` (about 2.6 MB). `-SkipNative` reuses the last libraries. The signing key is
+`build/rs64_app/debug.keystore`, made on the first build: keep it. With a new key Android refuses to update the
+installed app until it is uninstalled, and uninstalling deletes the save and the ROM copy. If
+`build/local_icon/icon.png` exists (git-ignored), the build uses it as the launcher icon instead of the helmet icon
+and says so; an APK built with it is for the owner's Thor only and must not be shared.
+
+### Install and first run (owner)
+
+The ROM has to be on the Thor first, anywhere the system file picker can reach (it can be deleted after the app has
+copied it). In PowerShell:
+
+```
+cd C:\Users\jeffk\projects\rogue_squadron64\.claude\worktrees\ayn-thor-native-port-d5f197
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb connect <thor-ip>:<port>        # wireless only: the port from the Thor's Wireless debugging screen
+& $adb devices                         # the Thor may be listed twice over wireless adb
+$env:ANDROID_SERIAL = "<one of the Thor's lines from adb devices>"
+& $adb push rogue_squadron.z64 /sdcard/Download/rogue_squadron.z64
+powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1 -Install
+```
+
+`-Install` builds (with `build/local_icon/icon.png` as the icon when it is there: the build prints
+`using the local icon`), runs `adb install -r` (it prints `Success`) and starts the app on the Thor. `ANDROID_SERIAL` is
+what picks the device when two are listed; without it `adb` stops with "more than one device". If PowerShell refuses
+to run scripts, the `powershell -ExecutionPolicy Bypass -File ...` form above already gets round it.
+
+Then, on the Thor:
+
+1. The file picker opens. To check the wrong-file message, pick any other file first: the app says it isn't the
+   Rogue Squadron (USA 1.0) ROM, names the SHA-1 it wants and the one it got, and offers **Pick again**.
+2. Pick `rogue_squadron.z64` (in Downloads). "Copying the ROM" shows for a moment, then the game starts: the title
+   screen with music.
+3. Play: the controls checks in [Task 4's owner check](#owner-check-with-task-8-once-the-apk-runs) and the hand
+   flight of level 0 (milestone 3).
+4. Do not close the lid or press Home while the game runs: pausing and resuming come with Task 6. If it happens,
+   swipe the app away in the recent-apps list and open it again.
+5. Close the app with Back, then open "Rogue Squadron 64" from the app drawer: no picker this time, the game starts
+   fresh, and anything the game saved is still there.
+
+If something goes wrong, save Android's log before anything else and send it:
+
+```
+& $adb logcat -d > logcat.txt
+& $adb logcat -d -b crash > crash.txt
+```
+
+The game's own messages (standard error) are not kept until Task 7 adds `files/logs/last_run.log`; until then
+`logcat.txt` has SDL's lines and the app's (`rs64` tag).
+
+Of Task 4's owner check, steps 1 to 4 and 6 can be done in this first session. Step 5 (lid closed while vibrating)
+waits for Task 6 and step 7 (the log lines) for Task 7.
+
 ## SDL2 source check
 
 `SDL2-2.30.12.tar.gz` (sha256 `ac356ea55e8b9dd0b2d1fa27da40ef7e238267ccf9324704850d5d47375b48ea`) carries a good signature from SDL maintainer Sam Lantinga's key `1528 635D 8053 A57F 77D1 E086 30A5 9377 A776 3BE6` (checked 2026-12-17 with `gpg --verify`, key fetched from keyserver.ubuntu.com into a throwaway keyring).
