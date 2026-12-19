@@ -47,12 +47,23 @@ It installs the APK, clears the log and starts the app. Then:
 
 ### Results
 
+Run by the owner on 2026-12-19 over wireless `adb` (the Thor was listed twice, so `ANDROID_SERIAL` picked it).
+
 | Step | `CHECK:` lines |
 |---|---|
-| start | |
-| lid closed 10 s | |
-| lid open | |
-| close app | |
+| start | `onCreate`, displays 0 and 4 `ON`, `onStart`, `onResume`, `surfaceCreated`, `arena ok`, `lib at 0x6d0c409000 aliases arena no`, `SDL_JOYDEVICEADDED`, `SDL_CONTROLLERDEVICEADDED`, window `enter`, `focus_gained`, `resized` |
+| lid closed 10 s | `onPause` 0.45 s after the close, `surfaceDestroyed`, window `minimized`, `SDL_APP_WILLENTERBACKGROUND`, `SDL_APP_DIDENTERBACKGROUND`, `onStop`, then displays 4 and 0 `OFF` |
+| lid open | displays 0 and 4 back `ON`; the activity stays stopped until the owner had typed the device password on the lock screen, about 7 s later: `onStart`, `onResume`, `surfaceCreated`, `SDL_APP_WILLENTERFOREGROUND`, `SDL_APP_DIDENTERFOREGROUND`, window `restored`, `focus_gained` |
+| close app | window `focus_lost`, `onPause`, `surfaceDestroyed`; the log was saved before `onStop` or `onDestroy` arrived |
+
+What it settles:
+
+- The arena maps at its fixed addresses inside an app process, and the library does not alias it: the design stands.
+- Closing the lid sends `SDL_APP_WILLENTERBACKGROUND` (with `onPause`, `onStop` and the surface destroyed) before the
+  displays report `OFF`, so the pause trigger is SDL's background event; the display listener is not needed.
+- Opening the lid does not resume the app on its own: the lock screen comes first, and `SDL_APP_DIDENTERFOREGROUND`
+  arrives after unlocking. The surface is destroyed and recreated across the pause.
+- The built-in controls arrive as one joystick that SDL also opens as a game controller.
 
 ## SDL2 source check
 
