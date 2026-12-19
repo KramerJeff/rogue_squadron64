@@ -14,6 +14,11 @@ static void check(int ok, const char *what) {
 int main(void) {
     int i;
     int fired = 0;
+    check(!rs64_fixed_step(), "fixed step off by default");
+    rs64_fixed_step_set(1);
+    check(rs64_fixed_step(), "fixed step on after set");
+    rs64_fixed_step_set(0);
+    check(!rs64_fixed_step(), "fixed step off again");
     for (i = 0; i < 2000; i += 7) {
         fired |= rs64_complete_mission_due(i);
     }

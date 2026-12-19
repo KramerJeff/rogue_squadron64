@@ -419,6 +419,21 @@ if(NOT ANDROID)
     rs64_add_mission_test(mission_results complete_level0.txt "mission_start#2+10" ARGS --complete-mission 600 TIMEOUT 1800
         EXPECT "mission result 1" "milestone: extro_cutscene" "milestone: results_screen")
     set_tests_properties(mission_results PROPERTIES FIXTURES_SETUP mission_results_save)
+    add_test(NAME mission_fixed_repeat
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=mission_fixed_repeat -DSCRIPT=${RS64_ROOT}/port/tests/scripts/to_mission.txt
+        "-DMILESTONE=mission_frame#5" -DTIMEOUT=900 -DARGS=--fixed-step -P ${RS64_ROOT}/port/tests/mission_repeat.cmake)
+    set_tests_properties(mission_fixed_repeat PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 1900 LABELS boot)
+    add_test(NAME golden_mission
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DNAME=mission -DTIMEOUT=900
+        -P ${RS64_ROOT}/port/tests/golden.cmake)
+    add_test(NAME golden_results
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DNAME=results -DTIMEOUT=1200
+        -P ${RS64_ROOT}/port/tests/golden.cmake)
+    set_tests_properties(golden_mission golden_results PROPERTIES
+        SKIP_REGULAR_EXPRESSION "SKIP: no ROM;SKIP: no reference;SKIP: no EGL display" TIMEOUT 1500 LABELS boot)
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool

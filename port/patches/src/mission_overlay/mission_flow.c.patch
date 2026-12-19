@@ -17,7 +17,17 @@
  }
  
  struct CamDispatchArgs {
-@@ -365,6 +368,13 @@
+@@ -296,6 +299,9 @@
+         if (dt > 0.1f) {
+             dt = 0.1f;
+         }
++        if (rs64_fixed_step()) {
++            dt = 1.0f / 30.0f;
++        }
+         if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
+             dt = getDemoRecordedTimestep(dt);
+         }
+@@ -365,6 +371,13 @@
          startLevelBackgroundMusic(dt);
          lookupActivePlayerCraftGridCell();
          gMissionLoopFrameCount++;
@@ -31,7 +41,7 @@
          waitForPrevFrameDone();
          frameStartReset();
          clearSceneViewLists();
-@@ -583,6 +593,7 @@
+@@ -583,6 +596,7 @@
          } else {
              stageSoundCueRequestByIdAndParam(0x1D, 0x37, 0, 1);
              gMissionMode = 1;
@@ -39,7 +49,7 @@
          }
      }
      gMissionModeStep = 0;
-@@ -594,9 +605,10 @@
+@@ -594,9 +608,10 @@
      f32 v[3];
  };
  struct PrimaryViewSetupView {
@@ -52,7 +62,7 @@
      f32 fov;    /* SceneViewCamera.fov */
  };
  
-@@ -859,6 +871,7 @@
+@@ -859,6 +874,7 @@
              resetSpeechSubsystem();
              clearSpeechActiveFlags();
              gMissionMode = 0;

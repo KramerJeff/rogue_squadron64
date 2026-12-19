@@ -31,3 +31,13 @@ int rs64_complete_mission_due(int frame) {
     complete_at = 0;
     return 1;
 }
+
+static int fixed_step;
+
+void rs64_fixed_step_set(int on) {
+    fixed_step = on != 0;
+}
+
+int rs64_fixed_step(void) {
+    return fixed_step;
+}

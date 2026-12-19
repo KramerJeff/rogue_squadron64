@@ -112,6 +112,33 @@ class Golden(unittest.TestCase):
         out = self.check(self.blue, "demo")
         self.assertNotEqual(out.returncode, 0, out.stdout + out.stderr)
 
+    def script_arg(self, args, name):
+        path = pathlib.Path(args[args.index("--input") + 1])
+        self.assertTrue(path.is_absolute(), path)
+        self.assertEqual(path, HERE.parent.parent / "port" / "tests" / "scripts" / name)
+        self.assertTrue(path.exists(), path)
+
+    def test_mission_flies_to_mission_frame_300_with_a_fixed_step(self):
+        out = self.check(self.red, "mission")
+        self.assertEqual(out.returncode, 77, out.stdout + out.stderr)
+        args = self.args()
+        self.script_arg(args, "to_mission.txt")
+        self.assertIn("--fixed-step", args)
+        self.assertEqual(args[args.index("--exit-at") + 1], "mission_frame#5")
+        self.assertNotIn("--demo", args)
+        self.assertNotIn("--complete-mission", args)
+        self.assertTrue((self.golden / "mission.new.png").exists())
+
+    def test_results_completes_level0_and_waits_3_seconds(self):
+        out = self.check(self.red, "results")
+        self.assertEqual(out.returncode, 77, out.stdout + out.stderr)
+        args = self.args()
+        self.script_arg(args, "to_results.txt")
+        self.assertIn("--fixed-step", args)
+        self.assertEqual(args[args.index("--complete-mission") + 1], "300")
+        self.assertEqual(args[args.index("--exit-at") + 1], "results_screen+3")
+        self.assertTrue((self.golden / "results.new.png").exists())
+
     def test_accept_without_new_image_fails(self):
         out = self.run_tool("accept", "title_screen")
         self.assertNotEqual(out.returncode, 0)

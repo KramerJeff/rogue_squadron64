@@ -34,7 +34,7 @@ static void usage(FILE *out) {
             "usage: rs64 --rom <rogue_squadron.z64> [--save-dir <dir>] [--exit-at <milestone>[#<count>][+<seconds>]] [--timeout <seconds>]\n"
             "            [--headless | --window] [--screenshot <file.png>] [--audio] [--audio-dump <file.wav>] [--demo <0-5>]\n");
 #ifndef __ANDROID__
-    fprintf(out, "            [--input <script>] [--complete-mission <mission frame>]\n");
+    fprintf(out, "            [--input <script>] [--complete-mission <mission frame>] [--fixed-step]\n");
 #endif
 }
 
@@ -194,6 +194,8 @@ int main(int argc, char **argv) {
                 usage(stderr);
                 return 1;
             }
+        } else if (strcmp(argv[i], "--fixed-step") == 0) {
+            rs64_fixed_step_set(1);
 #endif
         } else {
             usage(stderr);

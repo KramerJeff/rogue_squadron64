@@ -58,6 +58,7 @@ rs64_add_test(test_gfx_rect test_gfx_rect.c ${RS64_ROOT}/port/src/gfx/interp.c $
 target_compile_definitions(test_gfx_rect PRIVATE F3DEX_GBI)
 add_test(NAME mission_cmake_cases
     COMMAND ${CMAKE_COMMAND} -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DMISSION_SCRIPT=${RS64_ROOT}/port/tests/mission.cmake
+    -DREPEAT_SCRIPT=${RS64_ROOT}/port/tests/mission_repeat.cmake
     -P ${RS64_ROOT}/port/tests/test_mission_cmake.cmake)
 set_tests_properties(mission_cmake_cases PROPERTIES LABELS unit)
 rs64_add_test(test_hand_asm test_hand_asm.c ${RS64_ROOT}/port/src/hand_asm.c)

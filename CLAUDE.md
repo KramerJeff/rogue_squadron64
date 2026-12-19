@@ -109,7 +109,7 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   Golden images: `python3 tools/port/golden.py check build/native/rs64 rogue_squadron.z64 title_screen` writes
   `build/golden/title_screen.new.png` and compares it with `build/golden/title_screen.png`;
   `golden.py accept title_screen` makes the new image the reference. Accept only after comparing it by eye with a
-  real N64 capture. `build/golden/` is ignored: never commit game screenshots. CTest `golden_title` runs the check; `golden_demo` does the same for demo 0's mission frame 300 (`golden.py check ... demo`). A missing reference exits 77 and skips.
+  real N64 capture. `build/golden/` is ignored: never commit game screenshots. CTest `golden_title` runs the check; `golden_demo` does the same for demo 0's mission frame 300 (`golden.py check ... demo`), `golden_mission` for level 0's frame 300 after the scripted launch and `golden_results` for its results screen, both with `--fixed-step` (mission frames take 1/30 s each, desktop only). A missing reference exits 77 and skips.
   Game code that writes 16- or 32-bit texture or palette data on the CPU writes PC byte order natively; the renderer
   reads N64 order, so each such store needs a patch (`jfif_handling.c`, `texture_loader.c` so far). `RS64_OS_TRACE=1` prints every thread switch. A crash
   prints the signal, address, pc and a backtrace; resolve frames with `addr2line -f -i -e build/native/rs64`. CTests

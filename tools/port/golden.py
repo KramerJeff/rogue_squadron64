@@ -13,8 +13,12 @@ ROOT = HERE.parent.parent
 COMPARE = HERE / "compare_png.py"
 NO_EGL = 77
 NO_REFERENCE = 77
+SCRIPTS = ROOT / "port" / "tests" / "scripts"
 TARGETS = {
     "demo": ["--demo", "0", "--exit-at", "mission_frame#5"],
+    "mission": ["--input", str(SCRIPTS / "to_mission.txt"), "--fixed-step", "--exit-at", "mission_frame#5"],
+    "results": ["--input", str(SCRIPTS / "to_results.txt"), "--fixed-step", "--complete-mission", "300",
+                "--exit-at", "results_screen+3"],
 }
 
 
