@@ -1,3 +1,5 @@
+#define _GNU_SOURCE
+#include <link.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,11 +9,79 @@
 #include "rs64_native.h"
 #include "gfx.h"
 
-extern char __executable_start[];
-extern char _end[];
-
 static u32 segments[16];
 static u32 segments_set;
+static uintptr_t image_first;
+static uintptr_t image_last;
+
+struct ImageSearch {
+    uintptr_t self;
+    uintptr_t first;
+    uintptr_t last;
+    int found;
+};
+
+static int image_search(struct dl_phdr_info *info, size_t size, void *data) {
+    struct ImageSearch *s = data;
+    uintptr_t first = UINTPTR_MAX;
+    uintptr_t last = 0;
+    int holds = 0;
+    int i;
+
+    for (i = 0; i < info->dlpi_phnum; i++) {
+        const ElfW(Phdr) *ph = &info->dlpi_phdr[i];
+        uintptr_t lo;
+        uintptr_t hi;
+        if (ph->p_type != PT_LOAD || ph->p_memsz == 0) {
+            continue;
+        }
+        lo = info->dlpi_addr + ph->p_vaddr;
+        hi = lo + ph->p_memsz - 1;
+        if (lo < first) {
+            first = lo;
+        }
+        if (hi > last) {
+            last = hi;
+        }
+        if (s->self >= lo && s->self <= hi) {
+            holds = 1;
+        }
+    }
+    if (!holds) {
+        return 0;
+    }
+    s->first = first;
+    s->last = last;
+    s->found = 1;
+    return 1;
+}
+
+int rs64_image_bounds(uintptr_t *first, uintptr_t *last) {
+    struct ImageSearch s;
+
+    if (__atomic_load_n(&image_last, __ATOMIC_ACQUIRE) == 0) {
+        s.self = (uintptr_t)&rs64_image_bounds;
+        s.found = 0;
+        dl_iterate_phdr(image_search, &s);
+        if (!s.found) {
+            return -1;
+        }
+        image_first = s.first;
+        __atomic_store_n(&image_last, s.last, __ATOMIC_RELEASE);
+    }
+    *first = image_first;
+    *last = __atomic_load_n(&image_last, __ATOMIC_ACQUIRE);
+    return 0;
+}
+
+static int image_window(uintptr_t *first, uintptr_t *last) {
+    if (rs64_image_bounds(first, last) != 0) {
+        *first = 1;
+        *last = 0;
+        return 0;
+    }
+    return 1;
+}
 
 void rs64_gfx_segment_set(int segment, u32 base) {
     segments[segment & 15] = base;
@@ -26,12 +96,17 @@ static void *resolve_direct(u32 addr) {
     uintptr_t base = (uintptr_t)rs64_rdram_base();
     uintptr_t end = (uintptr_t)rs64_rdram_end();
     uintptr_t image;
+    uintptr_t first;
+    uintptr_t last;
 
     if (addr >= base && addr < end) {
         return (void *)(uintptr_t)addr;
     }
-    image = ((uintptr_t)__executable_start >> 16 >> 16 << 16 << 16) | addr;
-    if (image >= (uintptr_t)__executable_start && image < (uintptr_t)_end) {
+    if (!image_window(&first, &last)) {
+        return NULL;
+    }
+    image = (first >> 16 >> 16 << 16 << 16) | addr;
+    if (image >= first && image <= last) {
         return (void *)image;
     }
     return NULL;
@@ -78,7 +153,13 @@ int rs64_gfx_window_aliases_arena(uintptr_t first, uintptr_t last) {
 }
 
 int rs64_gfx_image_aliases_arena(void) {
-    return rs64_gfx_window_aliases_arena((uintptr_t)__executable_start, (uintptr_t)_end - 1);
+    uintptr_t first;
+    uintptr_t last;
+
+    if (!image_window(&first, &last)) {
+        return 1;
+    }
+    return rs64_gfx_window_aliases_arena(first, last);
 }
 
 int rs64_gfx_image_placement(uintptr_t first, uintptr_t last, int tries) {
@@ -111,7 +192,13 @@ int rs64_gfx_image_reexec(char **argv, const char *exe, uintptr_t first, uintptr
 }
 
 int rs64_gfx_reexec_if_aliased(char **argv) {
-    return rs64_gfx_image_reexec(argv, "/proc/self/exe", (uintptr_t)__executable_start, (uintptr_t)_end - 1);
+    uintptr_t first;
+    uintptr_t last;
+
+    if (!image_window(&first, &last)) {
+        return RS64_IMAGE_ALIASES;
+    }
+    return rs64_gfx_image_reexec(argv, "/proc/self/exe", first, last);
 }
 
 const char *rs64_gfx_image_placement_error(int verdict, int err) {

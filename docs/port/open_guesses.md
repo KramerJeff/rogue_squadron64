@@ -132,6 +132,8 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | # | Guess (task) | How to confirm | Shows on |
 |---|---|---|---|
 | 94 | Up to 0.2 s of sound queued in SDL when the game pauses (the sink queues while less than 0.2 s is waiting) plays after the resume, and the owner does not hear it as a glitch; the AI thread also finishes the two buffers the game had queued into the paused device. Clearing the queue on pause would drop that sound instead (5 Task 2) | Task 8's lid check: close the lid mid-mission with music playing, open it, and listen to the first moment after the unlock | the first moment of sound after every resume |
+| 95 | SDL's own EGL context backup and restore on Android, which runs on the thread that pumps events (in the app, the `SDL_main` thread, which never has a context current), does nothing to the context current on the present thread, and the new window surface SDL makes after the lid opens can be bound from the present thread (Task 3) | Task 6: close and open the lid on the Thor with the game drawing; the picture comes back with no EGL error in `last_run.log` | the picture after a resume |
+| 96 | A relaunched app reaches its image check within 10 s of the relaunch that started it (`AlarmManager` 500 ms, process start, library load), so `GameActivity.relaunch()`'s 10 s rule stops a second relaunch in a row (Task 3) | Task 8: the owner's relaunch check, or `adb logcat` timestamps from start to `rs64_main` | a second aliasing load relaunching instead of showing the memory message |
 
 ## Confirmed
 

@@ -120,6 +120,7 @@ void rs64_gfx_segments_reset(void);
 void *rs64_gfx_resolve(u32 addr);
 void *rs64_gfx_resolve_range(u32 addr, u32 size);
 int rs64_gfx_window_aliases_arena(uintptr_t first, uintptr_t last);
+int rs64_image_bounds(uintptr_t *first, uintptr_t *last);
 int rs64_gfx_image_aliases_arena(void);
 enum { RS64_IMAGE_OK, RS64_IMAGE_RETRY, RS64_IMAGE_CROSSES, RS64_IMAGE_ALIASES, RS64_IMAGE_EXEC_FAILED };
 #define RS64_IMAGE_MAX_TRIES 8

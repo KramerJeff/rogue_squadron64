@@ -65,6 +65,17 @@ What it settles:
   arrives after unlocking. The surface is destroyed and recreated across the pause.
 - The built-in controls arrive as one joystick that SDL also opens as a game controller.
 
+## The game as `librs64.so` (Task 3)
+
+`cmake --build build/android` now also builds `build/android/librs64.so` (the game and the port, exporting only
+`SDL_main`) and `build/android/sdl2/libSDL2.so` from `build/sdl2/SDL2-2.30.12`. Nothing runs on the Thor yet: the
+library needs Task 5's `GameActivity` and APK. Three device checks wait for it:
+
+- the game starts from the library inside the app (Task 5's first install);
+- when the library's image lands on the arena, the app relaunches itself once, and a second time in a row shows
+  "Couldn't set up the game's memory; open the app again" (about 1 load in 100; Task 8, guess 96);
+- a ROM copy that the game rejects is deleted and the picker comes back on the next launch (Task 5).
+
 ## SDL2 source check
 
 `SDL2-2.30.12.tar.gz` (sha256 `ac356ea55e8b9dd0b2d1fa27da40ef7e238267ccf9324704850d5d47375b48ea`) carries a good signature from SDL maintainer Sam Lantinga's key `1528 635D 8053 A57F 77D1 E086 30A5 9377 A776 3BE6` (checked 2026-12-17 with `gpg --verify`, key fetched from keyserver.ubuntu.com into a throwaway keyring).

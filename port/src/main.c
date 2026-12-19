@@ -25,6 +25,7 @@
 #include "first_demo.h"
 #include "mission_hooks.h"
 #include "lifecycle.h"
+#include "app_start.h"
 
 void rs_main(void);
 
@@ -176,7 +177,8 @@ static void swapped(void *frame_buffer) {
     rs64_present_show((u32)(uintptr_t)frame_buffer);
 }
 
-int main(int argc, char **argv) {
+int rs64_main(int argc, char **argv) {
+    const Rs64AppHooks *app = rs64_app_hooks();
     const char *rom = NULL;
     const char *save_dir = NULL;
     int timeout = 0;
@@ -191,12 +193,25 @@ int main(int argc, char **argv) {
     int placement;
     char err[256];
     int i;
-    placement = rs64_gfx_reexec_if_aliased(argv);
-    if (placement != RS64_IMAGE_OK) {
-        fprintf(stderr, "rs64: %s\n", rs64_gfx_image_placement_error(placement, errno));
-        return 2;
+    if (app != NULL) {
+        uintptr_t first;
+        uintptr_t last;
+        if (rs64_image_bounds(&first, &last) != 0) {
+            app->fatal(RS64_APP_MEMORY_MESSAGE);
+            return 2;
+        }
+        placement = rs64_app_place(app, first, last);
+        if (placement != 0) {
+            return placement;
+        }
+    } else {
+        placement = rs64_gfx_reexec_if_aliased(argv);
+        if (placement != RS64_IMAGE_OK) {
+            fprintf(stderr, "rs64: %s\n", rs64_gfx_image_placement_error(placement, errno));
+            return 2;
+        }
+        rs64_guard_low_memory();
     }
-    rs64_guard_low_memory();
     rs64_install_crash_handler();
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0) {
@@ -289,8 +304,7 @@ int main(int argc, char **argv) {
     }
 #endif
     if (rs64_rom_load(rom, err, sizeof(err)) != 0) {
-        fprintf(stderr, "rs64: %s\n", err);
-        return 2;
+        return rs64_app_rom_failed(app, err);
     }
     if (rs64_rom_symbols_load() != 0) {
         return 2;

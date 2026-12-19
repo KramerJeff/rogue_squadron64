@@ -24,25 +24,39 @@ static u8 *arena;
 static u8 *low_block;
 static unsigned int low_used;
 
-static void make_arena(void) {
+int rs64_rdram_try_map(void) {
     void *p;
     if (arena != NULL) {
-        return;
+        return 0;
     }
     p = mmap((void *)(uintptr_t)RDRAM_ADDRESS, RDRAM_SIZE, PROT_READ | PROT_WRITE,
              MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-    if (p == MAP_FAILED || (uintptr_t)p != RDRAM_ADDRESS) {
-        fprintf(stderr, "rs64: cannot map the RDRAM arena\n");
-        abort();
+    if (p == MAP_FAILED) {
+        return -1;
+    }
+    if ((uintptr_t)p != RDRAM_ADDRESS) {
+        munmap(p, RDRAM_SIZE);
+        return -1;
+    }
+    low_block = mmap((void *)(uintptr_t)LOW_BLOCK_ADDRESS, LOW_BLOCK_SIZE, PROT_READ | PROT_WRITE,
+                     MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (low_block == MAP_FAILED || (uintptr_t)low_block != LOW_BLOCK_ADDRESS) {
+        if (low_block != MAP_FAILED) {
+            munmap(low_block, LOW_BLOCK_SIZE);
+        }
+        low_block = NULL;
+        munmap(p, RDRAM_SIZE);
+        return -1;
     }
     arena = p;
-    p = mmap((void *)(uintptr_t)LOW_BLOCK_ADDRESS, LOW_BLOCK_SIZE, PROT_READ | PROT_WRITE,
-             MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-    if (p == MAP_FAILED || (uintptr_t)p != LOW_BLOCK_ADDRESS) {
-        fprintf(stderr, "rs64: cannot map the low block\n");
+    return 0;
+}
+
+static void make_arena(void) {
+    if (rs64_rdram_try_map() != 0) {
+        fprintf(stderr, "rs64: cannot map the RDRAM arena or the low block\n");
         abort();
     }
-    low_block = p;
 }
 
 u8 *rs64_rdram_base(void) {

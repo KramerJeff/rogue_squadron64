@@ -85,8 +85,7 @@ static const Field echo_fields[] = {
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
-extern char __executable_start[];
-extern char _end[];
+int rs64_image_bounds(uintptr_t *first, uintptr_t *last);
 
 static u8 dmem[DMEM_SIZE];
 static u8 ucode_data[RS64_MIXER_DATA_SIZE];
@@ -156,14 +155,19 @@ static u8 *host(u32 addr, u32 size) {
     uintptr_t base = (uintptr_t)rs64_rdram_base();
     uintptr_t end = (uintptr_t)rs64_rdram_end();
     uintptr_t image;
+    uintptr_t first;
+    uintptr_t last;
     if ((u64)addr + size > 0x100000000ULL) {
         return NULL;
     }
     if (addr >= base && (uintptr_t)addr + size <= end) {
         return (u8 *)(uintptr_t)addr;
     }
-    image = ((uintptr_t)__executable_start >> 16 >> 16 << 16 << 16) | addr;
-    if (image >= (uintptr_t)__executable_start && image + size <= (uintptr_t)_end) {
+    if (rs64_image_bounds(&first, &last) != 0) {
+        return NULL;
+    }
+    image = (first >> 16 >> 16 << 16 << 16) | addr;
+    if (image >= first && image + size <= last + 1) {
         return (u8 *)image;
     }
     return NULL;

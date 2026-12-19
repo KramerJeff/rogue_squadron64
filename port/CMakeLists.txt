@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.20)
 project(rs64_native C)
 
 set(RS64_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
+if(ANDROID)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
 
 option(RS64_OPTIMIZE "Compile the port and the game with -O2; OFF compiles them with -O0" ON)
 if(RS64_OPTIMIZE)
@@ -275,7 +278,7 @@ endif()
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt
     CONTENT "$<JOIN:$<TARGET_OBJECTS:rs64_game>,\n>\n")
 
-add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/port/src/rom_symbols.c
+add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/app_start.c ${RS64_ROOT}/port/src/exit_at.c ${RS64_ROOT}/port/src/first_demo.c ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_ROOT}/port/src/rom_symbols.c
     ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/byteswap.c ${RS64_ROOT}/port/src/smoke_ramps.c
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
@@ -314,7 +317,7 @@ add_custom_command(OUTPUT ${RS64_STUBS}
     COMMENT "Generating stubs for missing functions"
     VERBATIM)
 
-add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS})
+add_executable(rs64 $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_gfx> $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS} ${RS64_ROOT}/port/src/main_exe.c)
 target_include_directories(rs64 PRIVATE ${RS64_ROOT}/port/src)
 target_link_libraries(rs64 PRIVATE rs64_os ${RS64_GLES_LIBS} m)
 if(SDL2_FOUND)
@@ -322,6 +325,32 @@ if(SDL2_FOUND)
 endif()
 target_link_options(rs64 PRIVATE -Wl,--version-script=${RS64_ROOT}/port/rs64.map)
 set_property(TARGET rs64 APPEND PROPERTY LINK_DEPENDS ${RS64_ROOT}/port/rs64.map)
+if(ANDROID)
+    set(RS64_SDL2_ANDROID_DIR ${RS64_ROOT}/build/sdl2/SDL2-2.30.12 CACHE PATH "SDL2 source tree that librs64.so is built against")
+    if(EXISTS ${RS64_SDL2_ANDROID_DIR}/CMakeLists.txt)
+        set(SDL_SHARED ON CACHE BOOL "" FORCE)
+        set(SDL_STATIC OFF CACHE BOOL "" FORCE)
+        set(SDL_TEST OFF CACHE BOOL "" FORCE)
+        add_subdirectory(${RS64_SDL2_ANDROID_DIR} sdl2 EXCLUDE_FROM_ALL)
+        target_compile_options(SDL2 PRIVATE -O2)
+        add_library(rs64_lib SHARED $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_gfx>
+            $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS}
+            ${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c)
+        set_target_properties(rs64_lib PROPERTIES OUTPUT_NAME rs64)
+        set_source_files_properties(${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c
+            PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror;-Wno-unused-parameter")
+        target_include_directories(rs64_lib PRIVATE ${RS64_ROOT}/port/src ${RS64_NATIVE_INCLUDES})
+        target_link_libraries(rs64_lib PRIVATE rs64_os SDL2::SDL2 ${RS64_GLES_LIBS} log m)
+        target_link_options(rs64_lib PRIVATE -Wl,--no-undefined -Wl,-z,start-stop-visibility=hidden -Wl,--version-script=${RS64_ROOT}/port/librs64.map)
+        set_property(TARGET rs64_lib APPEND PROPERTY LINK_DEPENDS ${RS64_ROOT}/port/librs64.map)
+        add_test(NAME librs64_exports_only_entry_points
+            COMMAND ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:rs64_lib> -DREADELF=${CMAKE_READELF}
+            -P ${RS64_ROOT}/port/tests/check_lib_exports.cmake)
+        set_tests_properties(librs64_exports_only_entry_points PROPERTIES LABELS unit)
+    else()
+        message(STATUS "No SDL2 source at ${RS64_SDL2_ANDROID_DIR}, so librs64.so is not built; run tools/port/fetch_sdl2.sh")
+    endif()
+endif()
 add_test(NAME rs64_exports_nothing
     COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DNM=${CMAKE_NM}
     -P ${RS64_ROOT}/port/tests/check_exports.cmake)
