@@ -326,6 +326,8 @@ add_test(NAME native_object_count
 
 add_test(NAME undefined_symbols_current
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/undefined_symbols.py --check ${CMAKE_CURRENT_BINARY_DIR})
+add_test(NAME undefined_symbols_no_hand_asm
+    COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/undefined_symbols.py --require-empty hand_written_asm ${CMAKE_CURRENT_BINARY_DIR})
 add_test(NAME undefined_symbols_tool
     COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/tools/port/test_undefined_symbols.py)
 add_test(NAME gen_data_symbols_tool
@@ -436,7 +438,7 @@ if(NOT ANDROID)
         SKIP_REGULAR_EXPRESSION "SKIP: no ROM;SKIP: no reference;SKIP: no EGL display" TIMEOUT 1500 LABELS boot)
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
-    undefined_symbols_current undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool
+    undefined_symbols_current undefined_symbols_no_hand_asm undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool
     test_recomp_funcs compare_wav_tool rs64_rejects_bad_rom port_patches_apply port_patches_tool golden_tool
     PROPERTIES LABELS unit)
 set_tests_properties(test_rsp_replay PROPERTIES LABELS slow)

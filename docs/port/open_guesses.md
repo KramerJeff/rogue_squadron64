@@ -115,6 +115,12 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 85 | On the no-medal results screen the stat labels, MISSION COMPLETE and the NEEDED FOR header are drawn yellow to orange (about 190,160,0), while in the owner's gold-medal photo (`medal_results.jpg`) they look pale grey to white; the green needed-for column and the red or green values agree. The photo of a CRT over a gold medal may wash the colour out, or the port tints these lines wrongly (3c Task 8, `results.new.png`) | An N64 capture of a results screen with no medal (guess 84), or a frame of `medal_screen.webm` checked for the label colour; then the text colour path for these lines in `port/src/gfx/` | the results screen text |
 | 86 | Running free, the first mission frames of level 0 are not all 1/30 s: the player's position at mission frame 60 is 23.0602 -6.5 17.962 running free and 23.0859 -6.5 17.9974 with `--fixed-step`, both the same on every unloaded run. The game rounds each frame's time to whole retraces, so some early frames natively take one retrace (1/60 s); whether the N64 also runs short frames at the start of a mission, or only 2-retrace frames, is unknown (3c Task 8) | Owner timing or a video of the first second of a mission on hardware; or count retraces per mission frame natively with `RS64_OS_TRACE` | where the player is a few seconds into every mission |
 
+## Every level (milestone 3d)
+
+| # | Guess (task) | How to confirm | Shows on |
+|---|---|---|---|
+| 87 | The VR4300's DDIVU by zero leaves LO all ones, so the original `__udivdi3(a, 0)` returns `0xFFFFFFFFFFFFFFFF`; the native one returns that. N64Recomp cannot say: its translation is C division, which traps on x86_64 (3d Task 1) | The VR4300 manual's DDIVU entry, or a test ROM on hardware dividing by zero | nothing: the only caller, `computeElapsedMillis`, is never called |
+
 ## Confirmed
 
 | # | Guess (task) | Confirmed by |

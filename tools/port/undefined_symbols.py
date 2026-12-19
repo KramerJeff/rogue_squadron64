@@ -211,11 +211,34 @@ def check(text, path):
     return 0
 
 
+def require_empty(classes, name, out):
+    symbols = sorted(classes.get(name, ()))
+    if not symbols:
+        return 0
+    print(f"{name} is not empty ({len(symbols)}):", file=out)
+    for symbol in symbols:
+        print(f"  {symbol}", file=out)
+    return 1
+
+
+def usage():
+    print("usage: undefined_symbols.py [--check | --require-empty <class>] <build_dir>", file=sys.stderr)
+    return 2
+
+
 def main(argv):
+    if argv and argv[0] == "--require-empty":
+        if len(argv) != 3:
+            return usage()
+        name = argv[1]
+        if name not in CLASSES:
+            print(f"unknown class {name}; classes: {', '.join(CLASSES)}", file=sys.stderr)
+            return 2
+        classes = group(undefined_symbols(pathlib.Path(argv[2])), build_tables(REPO))
+        return require_empty(classes, name, sys.stdout)
     args = [a for a in argv if a != "--check"]
     if len(args) != 1:
-        print("usage: undefined_symbols.py [--check] <build_dir>", file=sys.stderr)
-        return 2
+        return usage()
     text = render(group(undefined_symbols(pathlib.Path(args[0])), build_tables(REPO)))
     if "--check" in argv:
         status = check(text, OUTPUT)

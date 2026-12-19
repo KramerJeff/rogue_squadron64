@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import pathlib
 import tempfile
 import unittest
@@ -120,6 +122,28 @@ class CheckTest(unittest.TestCase):
     def test_check_fails_when_file_missing(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(us.check("x\n", pathlib.Path(d) / "missing.md"), 1)
+
+
+class RequireEmptyTest(unittest.TestCase):
+    def test_empty_class_passes(self):
+        out = io.StringIO()
+        self.assertEqual(us.require_empty({"hand_written_asm": set()}, "hand_written_asm", out), 0)
+        self.assertEqual(out.getvalue(), "")
+
+    def test_class_with_entries_fails_and_names_them(self):
+        out = io.StringIO()
+        status = us.require_empty({"hand_written_asm": {"decrypt_ns_hmt", "__udivdi3"}}, "hand_written_asm", out)
+        self.assertEqual(status, 1)
+        self.assertIn("__udivdi3", out.getvalue())
+        self.assertIn("decrypt_ns_hmt", out.getvalue())
+
+    def test_unknown_class_exits_2(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(us.main(["--require-empty", "bogus", "/nonexistent"]), 2)
+
+    def test_missing_class_argument_exits_2(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(us.main(["--require-empty"]), 2)
 
 
 if __name__ == "__main__":

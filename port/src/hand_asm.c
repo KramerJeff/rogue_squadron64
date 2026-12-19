@@ -94,3 +94,19 @@ s32 floatToInt(f32 x) {
     }
     return (s32)x;
 }
+
+u64 __udivdi3(u64 a, u64 b) {
+    if (b == 0) {
+        return 0xFFFFFFFFFFFFFFFFull;
+    }
+    return a / b;
+}
+
+void decrypt_ns_hmt(u8 *buf, s32 size, u32 key) {
+    s32 i;
+    for (i = 0; i < size; i++) {
+        u8 c = buf[i];
+        buf[i] = c ^ (u8)key;
+        key = ((key >> 8) | (key << 24)) + c;
+    }
+}

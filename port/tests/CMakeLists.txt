@@ -101,6 +101,8 @@ rs64_add_difftest(difftest_spline SOURCES difftest_spline.c ${RS64_ROOT}/port/sr
 rs64_add_difftest(difftest_lit_faces SOURCES difftest_lit_faces.c ${RS64_ROOT}/port/src/lit_faces.c FUNCS transformAndEmitFaceVertices fetchVertexPositionPrimary fetchIndexedVertexPosition normalizeVec3InPlace)
 rs64_add_difftest(difftest_libm SOURCES difftest_libm.c ${RS64_ROOT}/port/src/n64_libm.c FUNCS __sinf __cosf)
 rs64_add_difftest(difftest_float_to_int SOURCES difftest_float_to_int.c ${RS64_ROOT}/port/src/hand_asm.c FUNCS floatToInt)
+rs64_add_difftest(difftest_udivdi3 SOURCES difftest_udivdi3.c ${RS64_ROOT}/port/src/hand_asm.c FUNCS __udivdi3)
+rs64_add_difftest(difftest_decrypt_ns_hmt SOURCES difftest_decrypt_ns_hmt.c ${RS64_ROOT}/port/src/hand_asm.c FUNCS decrypt_ns_hmt)
 if(RS64_DIFFTEST_OK)
     add_executable(test_recomp_fr test_recomp_fr.c recomp_runtime.c)
     target_compile_options(test_recomp_fr PRIVATE ${RS64_HOST_FLAGS} -std=gnu11)

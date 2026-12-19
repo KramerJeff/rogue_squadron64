@@ -663,3 +663,17 @@ new one gives the same player position on every mission-frame line and a byte-id
 | File | What | Status |
 |---|---|---|
 | `docs/port/undefined_symbols.md` | 28 undefined symbols became 12: the 15 overlay linker symbols were only read into `loadOverlay`'s local `dma`, which nothing reads natively, and the one `memset` call became inline stores | regenerated; no code change |
+
+## Milestone 3d: every level loads
+
+### The last hand-written routines (Task 1)
+
+The two hand-written assembly routines the game objects still needed were generated stubs that stopped the run
+through `rs64_unimplemented`. Both are now C in `port/src/hand_asm.c`, written from the target assembly, each with a
+difftest against N64Recomp's translation of `build/tyler.elf`. `docs/port/undefined_symbols.md` lists no
+hand-written symbol (12 to 10), and the CTest `undefined_symbols_no_hand_asm` keeps it so.
+
+| File | What | Status |
+|---|---|---|
+| `asm/main/080E0.s` | `__udivdi3` (64-bit unsigned divide; only caller `computeElapsedMillis`, never called) | C in `hand_asm.c`; `difftest_udivdi3`; a zero divisor returns all ones (guess 87) |
+| `asm/main/6B8B0_hasm.s` | `decrypt_ns_hmt` (the Naboo Starfighter HMT decryption; called before `rs64_hmt_load` in the `mesh_objects.c` patch) | C in `hand_asm.c`; `difftest_decrypt_ns_hmt`; returns at once for size 0 or less |
