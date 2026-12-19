@@ -16,6 +16,47 @@ static void check(int ok, const char *what) {
     }
 }
 
+static struct UnkWaterSprayArgs sprayArgs;
+static struct NpcContext sprayParent;
+static u8 sprayCamera[0x400] __attribute__((aligned(16)));
+
+u16 spawnNpcOfType(npc_update fn, void *tmpl, u32 count, u8 priority) {
+    if (fn == npcWaterSprayUpdate) {
+        sprayArgs = *(struct UnkWaterSprayArgs *)tmpl;
+    }
+    return 9;
+}
+
+struct NpcContext *getNpcContextByIndex(u16 index) {
+    return &sprayParent;
+}
+
+static void checkWaterSprayTemplates(void) {
+    f32 scale[3] = { 1.0f, 2.0f, 3.0f };
+    f32 pos[3] = { 4.0f, 5.0f, 6.0f };
+
+    gSceneViewSlots[0].camera = (void *)sprayCamera;
+    gWaterSprayLoaded = 1;
+    spawnWaterSprayNpc(3, scale);
+    check(sprayArgs.parent == 3, "spray npc template gives the handler its parent");
+    check(sprayArgs.kind == 0, "spray npc template gives the handler kind 0");
+    check(sprayArgs.scale == scale, "spray npc template gives the handler its scale pointer");
+    sprayArgs = (struct UnkWaterSprayArgs){ 0 };
+    spawnWaterSprayDebrisAndBurst(pos, 1.0f, 3.0f, 2.0f, 4.0f, 0.5f);
+    check(sprayArgs.parent == 0xFFFF, "spray burst template has no parent");
+    check(sprayArgs.kind == 2, "spray burst template gives the handler kind 2");
+    check(sprayArgs.pos == pos, "spray burst template gives the handler its position");
+    check(sprayArgs.scale != NULL, "spray burst template gives the handler a scale");
+    check(sprayArgs.spread == 2.0f, "spray burst template gives the handler its spread");
+    check(sprayArgs.rate == 2.0f, "spray burst template gives the handler its rate");
+    check(sprayArgs.arcHeight == 4.0f, "spray burst template gives the handler its arc height");
+    gWaterSprayLoaded = 0;
+    check(offsetof(struct UnkWaterSprayTemplate3, color) == offsetof(struct UnkWaterSprayArgs, color), "colored spray template color");
+    check(offsetof(struct UnkWaterSprayTemplate3, arcHeight) == offsetof(struct UnkWaterSprayArgs, arcHeight), "colored spray template arc height");
+    check(offsetof(struct UnkWaterSprayTemplate3, parent) == offsetof(struct UnkWaterSprayArgs, parent), "colored spray template parent");
+    check(offsetof(struct UnkWaterSprayTemplate3, kind) == offsetof(struct UnkWaterSprayArgs, kind), "colored spray template kind");
+}
+
 static struct object_entry wakeEntry;
 static struct MeshInstance wakeMesh;
 
@@ -60,6 +101,7 @@ int main(void) {
         spawnDirectionalDebrisBurstAnchored(5, pos, NULL, 1.0f, 0.3f, (u8 *)gSmokeColorRampAlt);
         check((uintptr_t)emitterPalette == (uintptr_t)(u8 *)gSmokeColorRampAlt, "alternate smoke ramp survives the emitter's 32-bit palette word");
     }
+    checkWaterSprayTemplates();
     if (failures == 0) {
         printf("test_game_wake: ok\n");
     }

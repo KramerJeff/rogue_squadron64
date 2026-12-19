@@ -114,3 +114,11 @@ void rs64t_wd_vortex_hit(unsigned long *o) {
     o[0] = offsetof(struct WdVortexHitMsg, hit);
     o[1] = sizeof(((struct WdVortexHitMsg *)0)->hit);
 }
+
+void rs64t_actor_wd_npc_self(unsigned long *o) {
+    o[0] = offsetof(struct WdNpcSelf, ctx);
+    o[1] = offsetof(struct WdNpcSelf, frame);
+    o[2] = offsetof(struct WdNpcSelf, mesh);
+    o[3] = offsetof(struct WdNpcSelf, flags);
+    o[4] = offsetof(struct WdNpcSelf, index);
+}

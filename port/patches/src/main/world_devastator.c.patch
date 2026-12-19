@@ -306,6 +306,17 @@
      f32 rootMtx[4][3];
  };
  
+@@ -2354,8 +2367,8 @@
+     void *unk00;
+     struct WdVortexCtx *ctx;
+     void *frame;
+-    void *mesh;
+-    u8 pad10[4];
++    u32 mesh;
++    u32 object;
+     u16 flags;
+     u16 index;
+ };
 @@ -2371,7 +2384,7 @@
  struct WdVortexHitMsg {
      u16 projectile;
@@ -315,6 +326,15 @@
  };
  
  struct WdParentFrame {
+@@ -2440,7 +2453,7 @@
+             s->scale = 1.0f / s->mesh->def->scale * sp->scale;
+             buildMat34FromFrame(s->mesh->rootMtx, (f32 (*)[3])&s->tex, s->scale);
+             self->frame = s;
+-            self->mesh = s->mesh;
++            self->mesh = (u32)(uintptr_t)s->mesh;
+             s->slotCat14 = linkNpcIntoChain(gNpcCategoryHeads[14], (struct NpcContext *)self);
+             s->slotCat6 = linkNpcIntoChain(gNpcCategoryHeads[6], (struct NpcContext *)self);
+             s->radius = s->mesh->def->radius * s->scale;
 @@ -2557,7 +2570,7 @@
      switch (msg) {
          case 1:
@@ -324,6 +344,15 @@
              self->ctx = s;
              self->flags |= 0x100;
              s->mesh = (struct WdVortexMesh *)instantiateHobObjectByName("vortex");
+@@ -2571,7 +2584,7 @@
+             s->scaleXyz[2] = f * v->scale[2];
+             buildMat34FromFrameScaled3(s->mesh->rootMtx, (f32 (*)[3])&s->tex, s->scaleXyz);
+             self->frame = s;
+-            self->mesh = s->mesh;
++            self->mesh = (u32)(uintptr_t)s->mesh;
+             s->slotCat14 = linkNpcIntoChain(gNpcCategoryHeads[14], (struct NpcContext *)self);
+             s->slotCat6 = linkNpcIntoChain(gNpcCategoryHeads[6], (struct NpcContext *)self);
+             s->radius = s->mesh->def->radius * f * v->scale[1] * 100.0f;
 @@ -2661,7 +2674,7 @@
              }
              break;

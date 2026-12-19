@@ -96,6 +96,20 @@ static void audio_nodes_hold_an_emitter(void) {
     check(rs64t_actor_wd_audio() >= sizeof(struct SndEmitter), "devastator audio nodes hold an emitter");
 }
 
+void rs64t_actor_wd_npc_self(unsigned long *o);
+int rs64t_actor_pg_health_init(void);
+
+static void devastator_npc_view_is_the_npc_context(void) {
+    unsigned long o[5];
+
+    rs64t_actor_wd_npc_self(o);
+    check(o[0] == offsetof(struct NpcContext, ctx), "devastator npc view ctx");
+    check(o[1] == offsetof(struct NpcContext, frame), "devastator npc view frame");
+    check(o[2] == offsetof(struct NpcContext, mesh), "devastator npc view mesh");
+    check(o[3] == offsetof(struct NpcContext, flags), "devastator npc view flags");
+    check(o[4] == offsetof(struct NpcContext, slot), "devastator npc view index is the npc slot");
+}
+
 static void devastator_turret_draws_through_its_context(void) {
     check(rs64t_actor_wd_turret_draw(), "devastator turret poses its root and joint matrices by name");
 }
@@ -194,6 +208,8 @@ int main(void) {
     segment_hits_keep_their_n64_size();
     audio_nodes_hold_an_emitter();
     devastator_turret_draws_through_its_context();
+    devastator_npc_view_is_the_npc_context();
+    check(rs64t_actor_pg_health_init(), "power generator sets health and detail through its own context");
     check(rs64t_actor_radar_dish_pose(), "radar dish poses its node matrices by name");
     if (failures != 0) {
         return 1;

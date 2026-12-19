@@ -748,3 +748,19 @@ Assets (decisions.md, 3d Task 4): `part_pal`, `smkexp_PAL`, `shield_PAL` and `li
 need no swap; `voice_pool.c` 133 and 532 are patched since 2b and the RAM branch at 337 is never taken; every reader of
 the HOB tables kept as a raw copy reads them at the widths the converter swaps; all 24 DATs use only the 75 item types
 `rs64_dat_swap` knows.
+
+### Every level to its first frame (Task 5)
+
+`level_load_01` ... `level_load_12` and `level_load_14` boot straight into each level with `--cutscene` and reach
+mission frame 60 strict (no unhandled opcode, no `low block full`), as do `level_load_falcon` (level 0, craft 5) and
+`level_load_tie` (level 0, craft 6). The first sweep stopped on two levels, both in the intro cutscene; level 0x0D then
+stopped once more in the mission. Each fix is patched by field name and has a test that failed against the old file.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/explosion_effects.c` | the three water-spray templates (`UnkWaterSprayTemplate`, `UnkWaterSprayTemplate2`, `UnkWaterSprayTemplate3`) are laid out like the handler's `UnkWaterSprayArgs`: three pointers, four floats, the parent, then the kind as the byte the handler reads | `spawnWaterSprayNpc` padded to the parent at N64 offset 0x1C (0x20 natively, where the handler reads 0x28); the burst templates had an `f32` colour where the handler has a pointer; all three wrote the kind as a 16-bit value, whose low byte the handler reads at 0x1F on the N64 but at 0x1E natively, so the kind came out 0. The Kessel (0x0D) and Calamari (0x0F) cutscenes crashed in `npcWaterSprayUpdate` | `test_game_wake` (`checkWaterSprayTemplates`) |
+| `src/main/world_devastator.c` | `struct WdNpcSelf` mirrors `struct NpcContext`: the mesh as a 32-bit arena address, then the object word, flags and slot | its 8-byte mesh pointer and 4-byte pad put `index` at 0x26, not at the slot (0x22), so each vortex spawned its spray with a wrong parent and `getNpcContextByIndex` returned NULL (Calamari cutscene) | `test_game_actor` (`devastator_npc_view_is_the_npc_context`) |
+| `src/main/explosion_effects.c` | `initSpawnedNpcHealthAndDetail` reads its only caller's context, `struct PgCtx`, by name | `UnkSpawnedNpcCtx` pads to the N64 offset 0x68, so natively it read the beam mesh as the template and the template as the object, and `setObjectDetailLevel` crashed (Kessel, the power generator) | `test_game_actor` (`rs64t_actor_pg_health_init`) |
+
+Levels 0x10, 0x11, 0x12 and 0x14 run no intro cutscene with `--cutscene`: `shouldShowCutsceneForLevelStage` returns 0
+for type 0 on every level from 0x10 up, so the game goes straight to the mission, as from the menus.
