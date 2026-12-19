@@ -677,3 +677,13 @@ hand-written symbol (12 to 10), and the CTest `undefined_symbols_no_hand_asm` ke
 |---|---|---|
 | `asm/main/080E0.s` | `__udivdi3` (64-bit unsigned divide; only caller `computeElapsedMillis`, never called) | C in `hand_asm.c`; `difftest_udivdi3`; a zero divisor returns all ones (guess 87) |
 | `asm/main/6B8B0_hasm.s` | `decrypt_ns_hmt` (the Naboo Starfighter HMT decryption; called before `rs64_hmt_load` in the `mesh_objects.c` patch) | C in `hand_asm.c`; `difftest_decrypt_ns_hmt`; returns at once for size 0 or less |
+
+### The `--mission` harness (Task 2)
+
+`--mission <level>` (desktop only) runs the level loop's calls from a `main_game_loop.c` patch right after the save
+loads. Level 0 reached mission frame 60 and level 1 completed and returned to the title with no game fix; the stops
+other levels meet are Task 5's. One start-up fix came out of a full run:
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `port/src/main.c`, `port/src/gfx/addr.c` | the 4 GiB crossing check runs through the re-exec (`rs64_gfx_image_placement`) instead of before it | about 1 start in 1000 loaded the image across a 4 GiB boundary and exited 2 at once, which failed a random test in a full run (`menus_mission_start` once) | `test_gfx_walk` `image_placement_retries_before_giving_up`; 3000 bare starts: 3 failures before, none after |

@@ -402,10 +402,14 @@ function(rs64_add_mission_test name script milestone)
     endif()
     string(REPLACE ";" "@@" args "${ARG_ARGS}")
     string(REPLACE ";" "@@" expect "${ARG_EXPECT}")
+    set(script_path "")
+    if(NOT "${script}" STREQUAL "")
+        set(script_path ${RS64_ROOT}/port/tests/scripts/${script})
+    endif()
     math(EXPR ctest_timeout "${ARG_TIMEOUT} + 60")
     add_test(NAME ${name}
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
-        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=${name} -DSCRIPT=${RS64_ROOT}/port/tests/scripts/${script}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=${name} "-DSCRIPT=${script_path}"
         -DMILESTONE=${milestone} -DTIMEOUT=${ARG_TIMEOUT} "-DARGS=${args}" "-DEXPECT=${expect}"
         -P ${RS64_ROOT}/port/tests/mission.cmake)
     set_tests_properties(${name} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT ${ctest_timeout} LABELS menus)
@@ -436,6 +440,34 @@ if(NOT ANDROID)
         -P ${RS64_ROOT}/port/tests/golden.cmake)
     set_tests_properties(golden_mission golden_results PROPERTIES
         SKIP_REGULAR_EXPRESSION "SKIP: no ROM;SKIP: no reference;SKIP: no EGL display" TIMEOUT 1500 LABELS boot)
+endif()
+function(rs64_add_level_test name level)
+    cmake_parse_arguments(ARG "" "TIMEOUT;CRAFT" "ARGS" ${ARGN})
+    if(NOT ARG_TIMEOUT)
+        set(ARG_TIMEOUT 300)
+    endif()
+    set(args --mission ${level} ${ARG_ARGS})
+    if(NOT "${ARG_CRAFT}" STREQUAL "")
+        list(APPEND args --craft ${ARG_CRAFT})
+    endif()
+    string(REPLACE ";" "@@" args "${args}")
+    math(EXPR ctest_timeout "${ARG_TIMEOUT} + 60")
+    add_test(NAME ${name}
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=${name} "-DMILESTONE=mission_frame#1" -DTIMEOUT=${ARG_TIMEOUT}
+        -DSTRICT=1 -DSCREENSHOT=${RS64_ROOT}/build/golden/m3d_${name}.png "-DARGS=${args}"
+        "-DEXPECT=milestone: mission_start@@rs64: mission level ${level} craft "
+        -P ${RS64_ROOT}/port/tests/mission.cmake)
+    set_tests_properties(${name} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT ${ctest_timeout} LABELS boot)
+endfunction()
+if(NOT ANDROID)
+    rs64_add_level_test(level_load_00 0)
+    rs64_add_mission_test(level_load_then_menu "" title_screen ARGS --mission 1 --complete-mission 30
+        EXPECT "rs64: mission level 1 craft " "mission result 1" "milestone: mission_end")
+    set_tests_properties(level_load_then_menu PROPERTIES LABELS boot)
+    add_test(NAME rs64_rejects_mission_demo
+        COMMAND ${Python3_EXECUTABLE} -B ${RS64_ROOT}/port/tests/run_flag_conflict.py $<TARGET_FILE:rs64>)
+    set_tests_properties(rs64_rejects_mission_demo PROPERTIES LABELS unit)
 endif()
 set_tests_properties(rs64_exports_nothing native_object_count
     undefined_symbols_current undefined_symbols_no_hand_asm undefined_symbols_tool gen_data_symbols_tool compare_png_tool gen_stubs_tool gen_milestones_tool

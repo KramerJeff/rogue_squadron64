@@ -25,6 +25,42 @@ run_case(0 "extra arguments reach rs64" "-DMILESTONE=mission_frame" "-DARGS=--co
 run_case(0 "the mission timeout defaults to 900" "-DMILESTONE=mission_frame" "-DEXPECT=--timeout 900")
 run_case(0 "a given timeout reaches rs64" "-DMILESTONE=mission_frame" "-DTIMEOUT=1800" "-DEXPECT=--timeout 1800")
 
+file(WRITE ${root}/level_rs64 "#!/bin/sh\necho \"args: $*\"\necho \"stats $RS64_GFX_STATS\"\necho \"milestone: mission_frame\"\necho \"gfx: op 0x05 count 3 handled yes\" >&2\n")
+file(WRITE ${root}/unhandled_rs64 "#!/bin/sh\necho \"milestone: mission_frame\"\necho \"gfx: op 0xb3 count 1 handled no\" >&2\n")
+file(WRITE ${root}/lowfull_rs64 "#!/bin/sh\necho \"milestone: mission_frame\"\necho \"rs64: low block full\" >&2\n")
+file(WRITE ${root}/noegl_rs64 "#!/bin/sh\ncase \"$*\" in *--screenshot*) echo \"rs64: no EGL display, so no screenshot can be taken\" >&2; exit 77;; esac\necho \"args: $*\"\necho \"milestone: mission_frame\"\n")
+foreach(f level_rs64 unhandled_rs64 lowfull_rs64 noegl_rs64)
+    file(CHMOD ${root}/${f} PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+endforeach()
+
+function(run_level expected label fake)
+    execute_process(
+        COMMAND ${CMAKE_COMMAND} -DRS64=${root}/${fake} -DDEFAULT_ROM=${root}/rom.z64 -DWORK=${root} -DNAME=level
+            "-DMILESTONE=mission_frame#1" ${ARGN} -P ${MISSION_SCRIPT}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(expected EQUAL 0 AND NOT rc EQUAL 0)
+        message(FATAL_ERROR "${label}: expected pass, got ${rc}\n${out}${err}")
+    elseif(NOT expected EQUAL 0 AND rc EQUAL 0)
+        message(FATAL_ERROR "${label}: expected failure, got pass\n${out}${err}")
+    endif()
+    set(level_out "${out}${err}" PARENT_SCOPE)
+endfunction()
+
+run_level(0 "a run with no script" level_rs64 "-DEXPECT=args: --rom")
+if(level_out MATCHES "--input")
+    message(FATAL_ERROR "a run with no script passed --input\n${level_out}")
+endif()
+run_level(0 "a strict run sets the graphics stats" level_rs64 -DSTRICT=1 "-DEXPECT=stats 1")
+run_level(0 "a run that is not strict leaves the stats off" level_rs64 "-DEXPECT=stats \n")
+run_level(1 "a strict run with an unhandled opcode" unhandled_rs64 -DSTRICT=1)
+run_level(0 "an unhandled opcode outside a strict run" unhandled_rs64)
+run_level(1 "a strict run that fills the low block" lowfull_rs64 -DSTRICT=1)
+run_level(0 "a screenshot run" level_rs64 -DSCREENSHOT=${root}/shot.png "-DEXPECT=--screenshot ${root}/shot.png")
+if(level_out MATCHES "--headless")
+    message(FATAL_ERROR "a screenshot run passed --headless\n${level_out}")
+endif()
+run_level(0 "a screenshot run with no EGL display runs headless" noegl_rs64 -DSCREENSHOT=${root}/shot.png "-DEXPECT=args: [^\n]*--headless")
+
 file(WRITE ${root}/same_rs64 "#!/bin/sh\necho \"args: $*\"\necho \"milestone: mission_frame\"\necho \"frame 60 pos 1 2 3\"\necho \"frame 120 pos 4 5 6\"\n")
 file(WRITE ${root}/differ_rs64 "#!/bin/sh\necho \"milestone: mission_frame\"\necho \"frame 60 pos 1 2 3\"\nif [ -f ${root}/ran ]; then echo \"frame 120 pos 4 5 7\"; else touch ${root}/ran; echo \"frame 120 pos 4 5 6\"; fi\n")
 file(WRITE ${root}/noframe_rs64 "#!/bin/sh\necho \"milestone: mission_frame\"\n")

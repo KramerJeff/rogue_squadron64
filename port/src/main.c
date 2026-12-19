@@ -34,7 +34,8 @@ static void usage(FILE *out) {
             "usage: rs64 --rom <rogue_squadron.z64> [--save-dir <dir>] [--exit-at <milestone>[#<count>][+<seconds>]] [--timeout <seconds>]\n"
             "            [--headless | --window] [--screenshot <file.png>] [--audio] [--audio-dump <file.wav>] [--demo <0-5>]\n");
 #ifndef __ANDROID__
-    fprintf(out, "            [--input <script>] [--complete-mission <mission frame>] [--fixed-step]\n");
+    fprintf(out, "            [--input <script>] [--complete-mission <mission frame>] [--fixed-step]\n"
+                 "            [--mission <level> [--craft <0-8>] [--cutscene]] [--cheat <code>]...\n");
 #endif
 }
 
@@ -123,6 +124,11 @@ void rs64_frame_note(int frame, const float *pos) {
     fflush(stdout);
 }
 
+void rs64_mission_note(int level, int craft) {
+    printf("rs64: mission level %d craft %d\n", level, craft);
+    fflush(stdout);
+}
+
 void rs64_mission_result_note(int result) {
     printf("mission result %d\n", result);
     fflush(stdout);
@@ -142,13 +148,17 @@ int main(int argc, char **argv) {
     const char *audio_dump = NULL;
     const char *screenshot = NULL;
     int mode;
+    int demo = 0;
+    int craft = 0;
+    int placement;
     char err[256];
     int i;
-    if (!rs64_gfx_image_window_ok()) {
-        fprintf(stderr, "rs64: the program image crosses a 4 GiB boundary, so display lists in it cannot be addressed\n");
+    placement = rs64_gfx_reexec_if_aliased(argv);
+    if (placement == RS64_IMAGE_CROSSES) {
+        fprintf(stderr, "rs64: the program image keeps crossing a 4 GiB boundary, so display lists in it cannot be addressed\n");
         return 2;
     }
-    if (rs64_gfx_reexec_if_aliased(argv) != 0) {
+    if (placement != RS64_IMAGE_OK) {
         fprintf(stderr, "rs64: the program image's low 32 bits keep landing on the RDRAM arena, so its display lists cannot be told apart\n");
         return 2;
     }
@@ -180,6 +190,7 @@ int main(int argc, char **argv) {
                 usage(stderr);
                 return 1;
             }
+            demo = 1;
         } else if (strcmp(argv[i], "--audio") == 0) {
             audio = 1;
         } else if (strcmp(argv[i], "--audio-dump") == 0 && i + 1 < argc) {
@@ -196,13 +207,32 @@ int main(int argc, char **argv) {
             }
         } else if (strcmp(argv[i], "--fixed-step") == 0) {
             rs64_fixed_step_set(1);
+        } else if (strcmp(argv[i], "--mission") == 0 && i + 1 < argc) {
+            if (!rs64_mission_parse(argv[++i])) {
+                usage(stderr);
+                return 1;
+            }
+        } else if (strcmp(argv[i], "--craft") == 0 && i + 1 < argc) {
+            if (!rs64_craft_parse(argv[++i])) {
+                usage(stderr);
+                return 1;
+            }
+            craft = 1;
+        } else if (strcmp(argv[i], "--cutscene") == 0) {
+            rs64_cutscene_set(1);
+        } else if (strcmp(argv[i], "--cheat") == 0 && i + 1 < argc) {
+            if (!rs64_cheat_add(argv[++i])) {
+                usage(stderr);
+                return 1;
+            }
 #endif
         } else {
             usage(stderr);
             return 1;
         }
     }
-    if (rom == NULL || (headless && (window || screenshot != NULL))) {
+    if (rom == NULL || (headless && (window || screenshot != NULL)) ||
+        (rs64_mission_level() >= 0 && demo) || (rs64_mission_level() < 0 && (craft || rs64_cutscene()))) {
         usage(stderr);
         return 1;
     }

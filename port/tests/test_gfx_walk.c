@@ -139,6 +139,21 @@ static void image_window_aliasing_the_arena_is_found(void) {
     check(!rs64_gfx_image_aliases_arena(), "this run's image does not alias the arena");
 }
 
+static void image_placement_retries_before_giving_up(void) {
+    check(rs64_gfx_image_placement(0x7f0012000000ull, 0x7f0012100000ull, 0) == RS64_IMAGE_OK, "a clear window is kept");
+    check(rs64_gfx_image_placement(0x7f0012000000ull, 0x7f0012100000ull, RS64_IMAGE_MAX_TRIES) == RS64_IMAGE_OK,
+          "a clear window is kept after retries");
+    check(rs64_gfx_image_placement(0x7f00fff00000ull, 0x7f0100100000ull, 0) == RS64_IMAGE_RETRY,
+          "a window across 4 GiB is retried");
+    check(rs64_gfx_image_placement(0x7f00fff00000ull, 0x7f0100100000ull, RS64_IMAGE_MAX_TRIES - 1) == RS64_IMAGE_RETRY,
+          "a window across 4 GiB is retried up to the last try");
+    check(rs64_gfx_image_placement(0x7f00fff00000ull, 0x7f0100100000ull, RS64_IMAGE_MAX_TRIES) == RS64_IMAGE_CROSSES,
+          "a window across 4 GiB gives up after the last try");
+    check(rs64_gfx_image_placement(0x7f0010000000ull, 0x7f0010000fffull, 0) == RS64_IMAGE_RETRY, "an aliasing window is retried");
+    check(rs64_gfx_image_placement(0x7f0010000000ull, 0x7f0010000fffull, RS64_IMAGE_MAX_TRIES) == RS64_IMAGE_ALIASES,
+          "an aliasing window gives up after the last try");
+}
+
 static void state_commands_apply(Rs64GfxFrame *f) {
     Gfx *top = arena_list(8);
     Gfx *p = top;
@@ -251,6 +266,7 @@ int main(int argc, char **argv) {
     deep_calls_stop(&frame);
     image_window_address_resolves(&frame);
     image_window_aliasing_the_arena_is_found();
+    image_placement_retries_before_giving_up();
     state_commands_apply(&frame);
     chunk_end_continues_in_next_chunk(&frame);
     link_command_branches_to_a_list(&frame);

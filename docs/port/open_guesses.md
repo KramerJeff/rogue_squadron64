@@ -120,6 +120,7 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | # | Guess (task) | How to confirm | Shows on |
 |---|---|---|---|
 | 87 | The VR4300's DDIVU by zero leaves LO all ones, so the original `__udivdi3(a, 0)` returns `0xFFFFFFFFFFFFFFFF`; the native one returns that. N64Recomp cannot say: its translation is C division, which traps on x86_64 (3d Task 1) | The VR4300 manual's DDIVU entry, or a test ROM on hardware dividing by zero | nothing: the only caller, `computeElapsedMillis`, is never called |
+| 88 | A level started with `--mission` from a fresh save loads and runs its first frames as one launched from the bridge, although no pilot is loaded (`pilotLoaded` 0, no name, `maxUnlockedLevel` 0) and no menu screen ran; level 0 matches the bridge launch at mission frame 60 (3d Task 2) | Run a level both ways with `--fixed-step` and compare the `frame N pos` lines; or read every mission-overlay read of `gMissionState` and `gGameSettings` fields the menus set | each `level_load_*` test |
 
 ## Confirmed
 

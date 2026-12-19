@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "mission_hooks.h"
 
 static int complete_at;
@@ -40,4 +42,86 @@ void rs64_fixed_step_set(int on) {
 
 int rs64_fixed_step(void) {
     return fixed_step;
+}
+
+static int parse_decimal(const char *arg, int max, int *out) {
+    int n = 0;
+    const char *p;
+    if (arg[0] == '\0') {
+        return 0;
+    }
+    for (p = arg; *p != '\0'; p++) {
+        if (*p < '0' || *p > '9') {
+            return 0;
+        }
+        n = n * 10 + (*p - '0');
+        if (n > max) {
+            return 0;
+        }
+    }
+    *out = n;
+    return 1;
+}
+
+static int mission_level = -1;
+
+int rs64_mission_parse(const char *arg) {
+    int n;
+    if (!parse_decimal(arg, 20, &n) || n == 19) {
+        return 0;
+    }
+    mission_level = n;
+    return 1;
+}
+
+int rs64_mission_level(void) {
+    return mission_level;
+}
+
+static int mission_craft = -1;
+
+int rs64_craft_parse(const char *arg) {
+    int n;
+    if (!parse_decimal(arg, 8, &n)) {
+        return 0;
+    }
+    mission_craft = n;
+    return 1;
+}
+
+int rs64_mission_craft(int default_craft) {
+    return mission_craft >= 0 ? mission_craft : default_craft;
+}
+
+static int cutscene;
+
+void rs64_cutscene_set(int on) {
+    cutscene = on != 0;
+}
+
+int rs64_cutscene(void) {
+    return cutscene;
+}
+
+#define RS64_CHEAT_LEN 8
+#define RS64_CHEAT_MAX 4
+
+static char cheats[RS64_CHEAT_MAX][RS64_CHEAT_LEN + 1];
+static int cheat_count;
+
+int rs64_cheat_add(const char *code) {
+    if (cheat_count >= RS64_CHEAT_MAX || strlen(code) != RS64_CHEAT_LEN) {
+        return 0;
+    }
+    memcpy(cheats[cheat_count], code, RS64_CHEAT_LEN + 1);
+    cheat_count++;
+    return 1;
+}
+
+int rs64_cheat_count(void) {
+    return cheat_count;
+}
+
+const char *rs64_cheat_code(int i) {
+    return i >= 0 && i < cheat_count ? cheats[i] : NULL;
 }

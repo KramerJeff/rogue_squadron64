@@ -14,12 +14,36 @@ if(NOT TIMEOUT)
     set(TIMEOUT 300)
 endif()
 file(MAKE_DIRECTORY "${save}")
+set(input_args "")
+if(SCRIPT)
+    set(input_args --input "${SCRIPT}")
+endif()
+set(view_args --headless)
+if(SCREENSHOT)
+    get_filename_component(shot_dir "${SCREENSHOT}" DIRECTORY)
+    file(MAKE_DIRECTORY "${shot_dir}")
+    set(view_args --screenshot "${SCREENSHOT}")
+endif()
+if(STRICT)
+    set(ENV{RS64_GFX_STATS} 1)
+endif()
 execute_process(
-    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --input "${SCRIPT}" --exit-at "${MILESTONE}" --headless --timeout "${TIMEOUT}"
+    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" ${input_args} --exit-at "${MILESTONE}" ${view_args} --timeout "${TIMEOUT}"
         ${ARGS}
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out
     ERROR_VARIABLE err)
+if(SCREENSHOT AND result EQUAL 77)
+    message("no EGL display: running headless with no screenshot")
+    file(REMOVE_RECURSE "${save}")
+    file(MAKE_DIRECTORY "${save}")
+    execute_process(
+        COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" ${input_args} --exit-at "${MILESTONE}" --headless --timeout "${TIMEOUT}"
+            ${ARGS}
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE out
+        ERROR_VARIABLE err)
+endif()
 message("${out}${err}")
 if(NOT result EQUAL 0)
     message(FATAL_ERROR "rs64 exited with ${result}")
@@ -32,6 +56,15 @@ if("${err}" MATCHES "audio mixer: task data outside memory")
 endif()
 if("${err}" MATCHES "unimplemented:")
     message(FATAL_ERROR "rs64 reached an unimplemented function")
+endif()
+if(STRICT)
+    if("${err}" MATCHES "low block full")
+        message(FATAL_ERROR "the low block filled up")
+    endif()
+    string(REGEX MATCHALL "gfx: op [^\n]* handled no" unhandled "${err}")
+    if(unhandled)
+        message(FATAL_ERROR "unhandled graphics opcodes: ${unhandled}")
+    endif()
 endif()
 string(REGEX REPLACE "#.*" "" milestone_name "${MILESTONE}")
 string(REGEX REPLACE "\\+.*" "" milestone_name "${milestone_name}")

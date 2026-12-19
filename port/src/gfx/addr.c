@@ -86,21 +86,30 @@ int rs64_gfx_image_aliases_arena(void) {
     return rs64_gfx_window_aliases_arena((uintptr_t)__executable_start, (uintptr_t)_end - 1);
 }
 
+int rs64_gfx_image_placement(uintptr_t first, uintptr_t last, int tries) {
+    if (!rs64_gfx_window_aliases_arena(first, last)) {
+        return RS64_IMAGE_OK;
+    }
+    if (tries < RS64_IMAGE_MAX_TRIES) {
+        return RS64_IMAGE_RETRY;
+    }
+    return (first >> 16 >> 16) != (last >> 16 >> 16) ? RS64_IMAGE_CROSSES : RS64_IMAGE_ALIASES;
+}
+
 int rs64_gfx_reexec_if_aliased(char **argv) {
     const char *tries;
     char count[16];
     int n;
+    int verdict;
 
-    if (!rs64_gfx_image_aliases_arena()) {
-        return 0;
-    }
     tries = getenv("RS64_IMAGE_TRIES");
     n = tries != NULL ? atoi(tries) : 0;
-    if (n >= 8) {
-        return -1;
+    verdict = rs64_gfx_image_placement((uintptr_t)__executable_start, (uintptr_t)_end - 1, n);
+    if (verdict != RS64_IMAGE_RETRY) {
+        return verdict;
     }
     snprintf(count, sizeof(count), "%d", n + 1);
     setenv("RS64_IMAGE_TRIES", count, 1);
     execv("/proc/self/exe", argv);
-    return -1;
+    return RS64_IMAGE_ALIASES;
 }

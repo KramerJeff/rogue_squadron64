@@ -122,6 +122,9 @@ void *rs64_gfx_resolve_range(u32 addr, u32 size);
 int rs64_gfx_image_window_ok(void);
 int rs64_gfx_window_aliases_arena(uintptr_t first, uintptr_t last);
 int rs64_gfx_image_aliases_arena(void);
+enum { RS64_IMAGE_OK, RS64_IMAGE_RETRY, RS64_IMAGE_CROSSES, RS64_IMAGE_ALIASES };
+#define RS64_IMAGE_MAX_TRIES 8
+int rs64_gfx_image_placement(uintptr_t first, uintptr_t last, int tries);
 int rs64_gfx_reexec_if_aliased(char **argv);
 
 #endif

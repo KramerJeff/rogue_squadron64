@@ -102,7 +102,9 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   `save_loaded`, `title_screen` once the title has faded in; `--timeout N` dumps the threads and exits 4). It opens
   an SDL window when there is a display (`--window` insists, `--headless` never opens one) and draws each frame with
   OpenGL ES 3. `--screenshot out.png` writes the last frame off screen through EGL when the run exits (exit 77 if
-  there is no EGL). `RS64_GFX_STATS=1` prints per-task command counts and, at exit, every opcode with
+  there is no EGL). Desktop builds only: `--mission <level>` (decimal 0-18 or 20, with `--craft <0-8>`, `--cutscene`
+  and up to four `--cheat <code>`) boots straight into a level after the save loads, and CTest `level_load_<nn>` runs
+  one to mission frame 60. `RS64_GFX_STATS=1` prints per-task command counts and, at exit, every opcode with
   `handled yes|no`. The renderer is `port/src/gfx/` (the Factor 5 microcode in C; command formats are in
   `docs/port/f5_microcode.md`) and `port/src/gles/`. Guesses no screen has confirmed yet are in
   `docs/port/open_guesses.md`; add one whenever a ruling rests on a guess.
