@@ -100,3 +100,17 @@ int rs64t_actor_wd_turret_init_view(void) {
            offsetof(struct WdTurretInitCtx, muzzleIndex) == offsetof(struct WdTurretCtx, padAE) &&
            offsetof(struct WdTurretInitOwner, ctx) == offsetof(struct NpcContext, ctx);
 }
+
+void rs64t_heavy_tmpl_wd(unsigned long *o) {
+    o[0] = offsetof(struct WdHeavyTmpl, velocity);
+    o[1] = offsetof(struct WdHeavyTmpl, accelY);
+    o[2] = offsetof(struct WdHeavyTmpl, timer);
+    o[3] = offsetof(struct WdHeavyTmpl, bounce);
+    o[4] = offsetof(struct WdHeavyTmpl, pivotX);
+    o[5] = offsetof(struct WdHeavyTmpl, spinRate);
+}
+
+void rs64t_wd_vortex_hit(unsigned long *o) {
+    o[0] = offsetof(struct WdVortexHitMsg, hit);
+    o[1] = sizeof(((struct WdVortexHitMsg *)0)->hit);
+}

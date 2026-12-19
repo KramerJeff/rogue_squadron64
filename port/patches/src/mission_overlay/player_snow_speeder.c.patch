@@ -5,6 +5,15 @@
  // The player's snowspeeder ("snowspeeder" model, craft type 4). playerSnowSpeederUpdate is its NPC handler
  // (message 1 spawn, 2 destroy, 3 per-frame step, 4 render, 5 hit, 9 cable-cam cue, 12 respawn; while the cable cam
  // runs only 2, 3, 4 and 9). The per-frame step is playerSnowSpeederUpdateFlight (speed, airbrake flaps on
+@@ -47,7 +48,7 @@
+ f32 gSnowSpeederCockpitBlasterOffsets[6] = { -0.19f, 0.0f, -0.3f, 0.19f, 0.0f, -0.3f };
+ u32 D_mission_overlay_8010966C = 0x244301A4;
+ 
+-struct UnkVehicleSlotState *gSnowSpeederState;
++struct SnowSpeederState *gSnowSpeederState;
+ 
+ struct SnowSpeederState {
+     s32 playerIndex;   /* 0x00 */
 @@ -158,10 +159,10 @@
      st->leftBrakeTimer = 0.0f;
      st->rightBrakeTimer = 0.0f;
@@ -60,7 +69,7 @@
  
  void playerSnowSpeederUpdateWeapons(void *argv, f32 dt) {
      struct SnowSpeederState *st = argv;
-@@ -613,7 +614,7 @@
+@@ -613,10 +614,10 @@
      switch (msg) {
      case 1:
          spawnArgs = msgData;
@@ -68,4 +77,32 @@
 +        state = rs_malloc(sizeof(*state), 0);
          self->ctx = (void *)state;
          p = &gPlayers[(s32)msgData[0]].inner;
-         gSnowSpeederState = (struct UnkVehicleSlotState *)state;
+-        gSnowSpeederState = (struct UnkVehicleSlotState *)state;
++        gSnowSpeederState = (struct SnowSpeederState *)state;
+         p->object = instantiateHobObjectByName("snowspeeder");
+         p->npcSlot = self->slot;
+         self->mesh = (u32)p->object;
+@@ -695,14 +696,6 @@
+     return 1;
+ }
+ 
+-struct UnkVehicleSlotState {
+-    u8 pad00[0x2C];
+-    u8 towing;
+-    u8 cableAttached;
+-    u8 pad2E[0xC2];
+-    u16 targetAtAt;
+-};
+-
+ struct UnkVehicleSlotEvent {
+     u8 pad00[0x18];
+     u8 type;
+@@ -712,7 +705,7 @@
+ 
+ void releaseSnowSpeederTowCable(void) {
+     struct UnkVehicleSlotEvent event;
+-    struct UnkVehicleSlotState *state;
++    struct SnowSpeederState *state;
+ 
+     if (getPlayerVehicleId(0) == 4) {
+         state = gSnowSpeederState;

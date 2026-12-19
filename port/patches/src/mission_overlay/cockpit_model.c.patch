@@ -94,7 +94,7 @@
      }
  }
  
-@@ -411,13 +415,15 @@
+@@ -411,16 +415,22 @@
  }
  
  void accumulateVectorInObjectFrame(f32 *out, f32 *local, void *object) {
@@ -115,3 +115,10 @@
  }
  
  
++void setCockpitNpcTimer(void *ctx, f32 timer) {
++    ((struct CockpitNpc *)ctx)->timer = timer;
++}
++
+ f32 getCockpitDisplayTimer(void) {
+     return gCockpitDisplayTimer;
+ }

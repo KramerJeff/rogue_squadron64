@@ -38,8 +38,8 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 
 | # | Guess (task) | How to confirm | Shows on |
 |---|---|---|---|
-| 10 | Six full-header image readers outside the title path keep the game's in-place relocation and will fault or read garbage natively: animation_phase_pools, craft_npc_spawning, explosion_effects, resource_tracking, bridge_level_select, hangar_scene (Task 4) | Load the hangar and a mission; convert each reader as it is reached | Hangar, missions |
-| 11 | HOB tables nothing converts yet (named entry tables, attach points, collision) are read from a raw copy of the file, and halfword and byte views of faces in the renderer (LitFace.offset, matIdx) still need patches (Task 6) | Missions load and draw the right faces; collision works | Missions |
+| 10 | Settled in 3d Task 4, no longer a guess: the six full-header image readers (animation_phase_pools, craft_npc_spawning, explosion_effects, resource_tracking, bridge_level_select, hangar_scene) all go through the image converter since 3b; no game file but `explosion_effects.c`'s own prototype names `full_header_image_offset_convert` any more | None | Hangar, missions |
+| 11 | Settled in 3d Task 4 for the tables, no longer a guess: the named entry tables, attach points and collision shapes stay in the raw copy, and every reader takes each field at the width the converter swaps (names and indices as bytes, attach-point and collision floats as swapped words). The face views (LitFace.offset, matIdx) were patched in 3b | None | Missions |
 | 12 | Emitter templates keep the N64 layout with 32-bit addresses and function handles; only fields reached so far are converted (Task 7) | Missions spawn particles without faults | Missions |
 | 13 | Audio stubs return "no sound" and the do-nothing helpers steer nothing (Task 2) | Boots still pass when sound lands | Sound milestone |
 | 14 | Copy-mode HOB loads no longer share geometry with the original; nothing relies on writes to shared geometry (Task 6) | Copied objects (wingmen, debris) animate and break correctly | Missions |

@@ -81,11 +81,11 @@ pointers.
 - If a mapping's addresses, cut to 32 bits, fall in the arena, `rs64` warns at start: a truncated pointer there writes
   game memory instead of faulting. Odd arena corruption on a run that printed the warning may be such a pointer;
   a rerun gets a new address layout.
-- Six image readers outside the title path (`animation_phase_pools.c`, `craft_npc_spawning.c`, `explosion_effects.c`,
-  `resource_tracking.c`, `bridge_level_select.c`, `hangar_scene.c`) still relocate full-header images in place with
-  `full_header_image_offset_convert`, which is wrong natively.
+- (Stale since 3b, rechecked in 3d Task 4) The six image readers outside the title path once relocated full-header
+  images in place; every one now goes through the image converter.
 - A native HOB keeps a raw copy of its file for the tables nothing converts yet (table 0, the attach points and the
-  collision shapes, the last two swapped in place), so a loaded HOB takes about twice its file size.
+  collision shapes, the last two swapped in place), so a loaded HOB takes about twice its file size. Every reader of those tables reads them at the widths the
+  converter swaps (3d Task 4).
 - `copyMode` HOBs no longer share the geometry of meshes outside the exclude table with the original file: each copy
   gets its own.
 - `data_symbols.tsv` still lists `D_B0144340`, `D_B0144380` and `dataBlockHeaderSize`, which no patched code uses.
@@ -698,3 +698,53 @@ on level 0 with `--craft 8`. `--craft 8` without a key stops before loading.
 | `src/main/craft_npc_spawning.c` (`load_naboo_starfighter`) | the checks on the decrypted file go through `rs64_hmt_naboo_check` (`port/src/assets/hmt.c`), which reads the N64 layout big-endian and never past the file | the native reads took the big-endian offset and count words in host order, so every key was rejected; they also did `(u32)buf` pointer arithmetic | `test_asset_hmt` (`naboo_*` cases); `menus_hangar_naboo` |
 | `src/main/main_game_loop.c` (`--mission` hook) | the `--cheat` codes run with the `data` manifest loaded | the save loader frees its manifest before the hook, and `load_naboo_starfighter` reads the HMT through `gDataManifestSlot`; `level_load_naboo` crashed with SIGSEGV | `level_load_naboo` |
 | `src/main/main_game_loop.c` (`--mission` hook) | `--craft 8` with key 0 prints `rs64: --craft 8 needs the Naboo Starfighter cheat` and exits 1 (`rs64_mission_craft_ready`) | a zero key decrypts the HMT to garbage; the run would crash in the converter | `test_mission_hooks`; `level_load_naboo_nokey`, `level_load_naboo_wrongkey` |
+
+### Views and assets first met on other levels (Task 4)
+
+Before any sweep run, the code no level-0 run reached was read for byte and halfword views of wider fields, raw N64
+offsets into structs with pointers, pointers kept in 32-bit integers, N64 sizes and message layouts that differ
+between sender and receiver: the twenty level scripts `lv_1.c` ... `lv_k.c`, `player_t16.c`, `npc_dat_item_actor.c`,
+`heavy_mech_effects.c`, the player crafts other than the X-wing, the level NPCs (AT-AT and tow cable, AT-ST, AT-PT,
+probe droids, trains, water craft, shuttles, power-ups, the Trench Run and Hoth checks), `dat_item_helpers.c`,
+`objective_tracking.c` and the 3b leftovers. Each fix is patched by field name and has a test that failed against the
+old file (a crash, a failed check or, where noted, a build error).
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/heavy_mech_effects.c`, `include/main/heavy_mech_effects.h` | the detached-part handler keeps its node as a 32-bit arena address in `struct HeavyMechPartState`, sets `npc->frame` by name, reads the spawn template as the shared native `struct HeavyMechPartTmpl` (owner slot, name, velocity, gravity, timer, bounce, pivot, spin) and the owner as `struct NpcContext`; `setRandomPartLaunch` writes the template by name; `HmNode` and `MeshParentNode` pad to `meshdef0_inner.mtx` | the node pointer at +4 ran into the frame at +8, the frame was written into `npc->ctx` (offset 8 natively), the name was read as an `s32` at +4, every template field 4 or 8 bytes off, the owner's slot and priority read from the frame pointer, and node matrices one float early: every detached AT-AT, AT-ST, devastator and generator part | `test_game_levels` (part detach, launch, spawn, node offsets); `test_game_actor` (the four callers' templates) |
+| `src/mission_overlay/npc_at_st.c` | `AtStHeavyMechTmpl` pads to the shared template's velocity | its `pad00[8]` put the velocity where the name pointer is | `test_game_actor` |
+| `src/mission_overlay/tow_cable.c` | each cable segment's matrix goes to `seg->mesh.meshdef0[0].mtx` | `seg + 0x68` is that matrix only with 4-byte pointers; natively it overwrote the node's parent, child and mesh pointers (Hoth) | `test_game_levels` |
+| `src/mission_overlay/npc_at_at.c` | the object init writes `AtAtActor.state` and `headTurnSpeed` through setters after the struct; the head and joint parts read `struct meshdef0` fields; the terrain test takes the camera's own matrix | the view's N64 pads wrote both fields 0x24 bytes early; the parts read the flags inside the node matrix; `AtAtModel.mtx` (0x48) is not `CameraObject.mtx` (0x28) | `test_game_actor` |
+| `src/mission_overlay/npc_at_st.c` | the head and chin parts read `struct meshdef0` fields; the camera matrix as for the AT-AT; the player AT-ST's shadow takes `NpcRenderMsg.path`; `gAtStCameraDefs` is six `struct UnkEffectPieceDef` | the parts and camera as above; the shadow read the message-5 view's word at 8 from a render message (path at 0x10); the camera table was 90 big-endian words, so each `u16` pair came out swapped and flags landed in `pad06` (the AT-ST level) | `test_game_actor` |
+| `src/mission_overlay/npc_shuttle.c` | message 9 no longer has a `char *` in its first union (the kind-7 path name is read through `ShuttleNameMsg`, laid out like `UnkScriptCursor`); wing nodes and bones pad by `offsetof` | the 8-byte member moved every later field and the sub-kind to 0x1C, so every scripted message 9 (wings, waits, self-hit, path, detail level) read padding; node matrix and bone flags at N64 offsets | `test_game_actor` |
+| `src/main/random_effect_npcs.c`, `include/main/random_effect_npcs.h`, `npc_shuttle.c`, `npc_train_car.c`, `npc_debris_field.c`, `world_devastator.c` | `spawnRandomScaleColoredEffectAltVariant` takes `f32 *pos` and fills a template laid out like `ColorFxParams`; the devastator vortex's hit is `f32 *` | callers passed a stack array cut to `s32`, and the template put the colour, scale and variant 4 to 8 bytes before where `ionExplosionNpcHandler` reads them | `test_game_levels`, `test_game_actor` |
+| `src/mission_overlay/npc_train_car.c` | car links take the index from the low half of the whole word (`datLinkIndex`); car templates come from the type 0 list (`trainCarTemplate`); the guided gun is a `struct ActorGun` and the state is allocated with `sizeof` | `u16 idx` read the high half of a word `rs64_dat_swap` swaps whole; `TrainDat` read the type 1 count and list as an 8-byte pointer table; the gun state ran past the 0xE0 bytes asked for | `test_game_levels` (build error before for the gun) |
+| `src/mission_overlay/dat_item_helpers.c` | `UnkTowardActor` places the spline argument and path speed after the native 16-byte pool header and the move type at `ActorObject.moveType` | N64 offsets: `initAnchoredActorTowardNamedDatItem` (`lv_4.c`, `lv_i.c`) read the move type from `waitCountMin` and did nothing | `test_game_actor` |
+| `src/mission_overlay/player_tie_interceptor.c` | the state is allocated for the larger of its two views | `sizeof(TieState)` is 8 bytes, but the weapons view writes its lock target and position up to 0x18: 16 bytes past the block | `test_game_player_render` (written before the fix; not seen failing on its own, an earlier check crashed that run) |
+| `src/mission_overlay/player_awing.c` | the cockpit blaster correction reads `gunYawL` and `gunYawR` by name | `state + 0x40` and `0x44` were the halves of a node pointer natively | `test_game_player_render` |
+| `src/mission_overlay/player_snow_speeder.c` | `gSnowSpeederState` is the speeder's own `struct SnowSpeederState` | an N64-offset view read `towing` from a pointer's high half, so a crash while towing never released the AT-AT | `test_game_player_render` |
+| `src/mission_overlay/player_ywing.c`, `cockpit_model.c` | the cockpit-view secondary shot sets the cockpit timer through `setCockpitNpcTimer` | `ctx[5]` is `swayZ` natively | `test_game_hud` |
+
+Checked and not a view: the level scripts (string literals and ints only), `objective_tracking.c`, `npc_dat_item_actor.c`,
+`npc_power_up.c`, `npc_probe_droid.c`, `npc_at_pt.c`, `npc_water_craft.c`, `player_t16.c`, `player_falcon.c`,
+`player_vwing.c`; message 9 kinds 5 and 8 from the level helpers against every receiver (kind at 0x18 everywhere but
+the shuttle); `UnkNamedDatItem` (header bytes, halfword at 6, whole health words); the snowspeeder's leg points and
+AT-AT messages; the Trench Run and Hoth level checks in `terrain_grid_raster.c`, `npc_turret.c`, `sky.c`,
+`level_config.c` and `dat_npc_setup.c`.
+
+The 3b leftovers: `npc_wingman.c` `wm->type` and `weaponMode`, `UnkType1Src.unk20` and `.events`,
+`UnkType1LevelDat.cmds`, `UnkRegisteredObject.linkedItem`, `CmTable.refs`, the `refOff + 0xA4` halfword,
+`DatSpawnParams.target` and `parseDatEventTriggers` were fixed in 3b Task 6 or 3c; `TrainDat.ptrs` is fixed above.
+
+Left as they are, since arena addresses fit in 32 bits: the Naboo Starfighter's `s32` state words holding its node and
+material pointers (`rs_malloc(0x24)` matches that layout), `(s32)&state->guidedGun` passed to `checkGunLineOfFire`
+(an object-pool address), and the `findMeshInstanceNodeByName` out arguments zeroed first.
+
+Deferred, with why: `menu_screens.c` `allocControllerLabelLines` / `drawControllerLabelLines` (menu code, the
+controller screen, not a level); the raw emitter-template views in `npc_spawn_groups.c` (templates keep the N64 layout
+by the 2c ruling, guess 12).
+
+Assets (decisions.md, 3d Task 4): `part_pal`, `smkexp_PAL`, `shield_PAL` and `lights_PAL` are read only as bytes and
+need no swap; `voice_pool.c` 133 and 532 are patched since 2b and the RAM branch at 337 is never taken; every reader of
+the HOB tables kept as a raw copy reads them at the widths the converter swaps; all 24 DATs use only the 75 item types
+`rs64_dat_swap` knows.

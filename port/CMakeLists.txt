@@ -194,7 +194,8 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_actor ${RS64_ROOT}/port/tests/game_actor_at_at_view.c ${RS64_ROOT}/port/tests/game_actor_at_st_view.c
         ${RS64_ROOT}/port/tests/game_actor_shuttle_view.c ${RS64_ROOT}/port/tests/game_actor_wd_view.c
         ${RS64_ROOT}/port/tests/game_actor_pg_view.c
-        ${RS64_ROOT}/port/tests/game_actor_debris_view.c ${RS64_ROOT}/port/tests/game_actor_radar_dish_view.c)
+        ${RS64_ROOT}/port/tests/game_actor_debris_view.c ${RS64_ROOT}/port/tests/game_actor_radar_dish_view.c
+        ${RS64_ROOT}/port/tests/game_actor_stubs.c ${RS64_ROOT}/port/tests/game_actor_toward_view.c)
     rs64_add_game_test(test_game_save_slots)
     rs64_add_game_test(test_game_format_text)
     rs64_add_game_test(test_game_letter_wheel)
@@ -264,6 +265,10 @@ if(NOT ANDROID)
         ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_grid ${RS64_ROOT}/port/tests/game_grid_mesh_view.c ${RS64_ROOT}/port/tests/game_grid_layer_view.c
         ${RS64_ROOT}/port/tests/game_grid_raster_view.c ${RS64_ROOT}/port/tests/game_grid_dl_view.c)
+    rs64_add_game_test(test_game_levels ${RS64_ROOT}/port/tests/game_levels_heavy_view.c ${RS64_ROOT}/port/tests/game_levels_stubs.c
+        ${RS64_ROOT}/port/tests/game_levels_effect_view.c ${RS64_ROOT}/port/tests/game_levels_train_view.c
+        ${RS64_ROOT}/port/tests/game_levels_tow_view.c
+        ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
 endif()
 
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/rs64_game_objects.txt

@@ -23,3 +23,12 @@ int rs64t_awing_spawned(void *ctx, void *node) {
 void rs64t_awing_pose(void *obj, struct meshdef0 *node) {
     poseAwingYawNode(obj, node, 1.0f);
 }
+
+int rs64t_awing_gun_yaw(void) {
+    AwingState st;
+
+    __builtin_memset(&st, 0, sizeof(st));
+    st.gunYawL = -3.0f;
+    st.gunYawR = 4.0f;
+    return awingGunYaw(&st, 0) == -3.0f && awingGunYaw(&st, 1) == 4.0f;
+}

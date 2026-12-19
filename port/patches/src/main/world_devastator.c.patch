@@ -306,6 +306,15 @@
      f32 rootMtx[4][3];
  };
  
+@@ -2371,7 +2384,7 @@
+ struct WdVortexHitMsg {
+     u16 projectile;
+     u8 pad02[6];
+-    s32 hit;
++    f32 *hit;
+ };
+ 
+ struct WdParentFrame {
 @@ -2557,7 +2570,7 @@
      switch (msg) {
          case 1:
@@ -315,3 +324,12 @@
              self->ctx = s;
              self->flags |= 0x100;
              s->mesh = (struct WdVortexMesh *)instantiateHobObjectByName("vortex");
+@@ -2661,7 +2674,7 @@
+             }
+             break;
+         case 5:
+-            if (((struct WdVortexHitMsg *)arg)->hit != 0) {
++            if (((struct WdVortexHitMsg *)arg)->hit != NULL) {
+                 spawnRandomScaleColoredEffectAltVariant(((struct WdVortexHitMsg *)arg)->hit, 0.4f);
+             }
+             sndAddEmitter(0, (struct SndFVector *)s->tex.pos, (struct SndFVector *)s->tex.vel, 20.0f, 0.4f, 0, 0x2A, 0x78, 0x50);

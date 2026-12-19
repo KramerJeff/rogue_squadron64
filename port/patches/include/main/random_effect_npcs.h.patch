@@ -14,3 +14,12 @@
  
  void spawnRandomScaleColoredEffectFromCaller(void *pos, f32 scale, f32 finalScale, u8 *color);
  
+@@ -19,7 +20,7 @@
+ void loadExplosionTextures(void);
+ void spawnRandomScaleEffectDefault(void *pos);
+ void spawnExplosionSprite(void *pos, f32 scale);
+-void spawnRandomScaleColoredEffectAltVariant(s32 pos, f32 scale);
++void spawnRandomScaleColoredEffectAltVariant(f32 *pos, f32 scale);
+ void spawnSmokePuff(f32 *pos, f32 scale, void *color);
+ 
+ #endif

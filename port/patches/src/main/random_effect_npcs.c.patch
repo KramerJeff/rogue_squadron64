@@ -57,3 +57,28 @@
      if (gGameSettings.expansionPakPresent == 0) {
          loadAssetAndIterateSubchunks("explo2_IMGS", "explo_tex", (u16 *)gExplosionTextures, 0, isCraftAvailableByIdx(5) ? 0 : 3);
      } else {
+@@ -396,20 +399,20 @@
+ 
+ 
+ struct UnkColoredEffectTemplateF {
+-    s32 pos;
+-    s32 color;
++    f32 *pos;
++    u8 *color;
+     f32 scale;
+     f32 finalScale;
+     u8 variant;
+     u8 pad11[7];
+ };
+ 
+-void spawnRandomScaleColoredEffectAltVariant(s32 pos, f32 scale) {
++void spawnRandomScaleColoredEffectAltVariant(f32 *pos, f32 scale) {
+     struct UnkColoredEffectTemplateF tmpl;
+ 
+     tmpl.pos = pos;
+     tmpl.variant = 0;
+-    tmpl.color = 0;
++    tmpl.color = NULL;
+     tmpl.scale = scale * 0.4f;
+     tmpl.finalScale = scale * 0.85f;
+     spawnNpcOfType(ionExplosionNpcHandler, &tmpl, 1, 10);

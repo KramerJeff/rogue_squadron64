@@ -189,7 +189,18 @@ static void render_message_reaches_the_draw(int (*render)(struct NpcContext *, v
     check(drawnCtx == (void *)msg.ctx && shadowCtx == (void *)msg.ctx && shadowPath == (void *)msg.path, what);
 }
 
+int rs64t_awing_gun_yaw(void);
+int rs64t_snow_speeder_releases_its_cable(void);
+
 int main(void) {
+    if (!rs64t_awing_gun_yaw()) {
+        fprintf(stderr, "FAIL a-wing cockpit blasters read the gun yaw by name\n");
+        failures++;
+    }
+    if (!rs64t_snow_speeder_releases_its_cable()) {
+        fprintf(stderr, "FAIL snowspeeder releases its cable through its own state\n");
+        failures++;
+    }
     render_message_reaches_the_draw(rs64t_ywing_render, "y-wing draws through the whole render message");
     render_message_reaches_the_draw(rs64t_awing_render, "a-wing draws through the whole render message");
     render_message_reaches_the_draw(rs64t_vwing_render, "v-wing draws through the whole render message");

@@ -106,7 +106,48 @@
  
      setMat34Identity(mtx);
      if (node->flags & 1) {
-@@ -537,7 +539,7 @@
+@@ -380,6 +382,10 @@
+     f32 z;
+ } ImpV3;
+ 
++static inline f32 awingGunYaw(AwingState *state, s32 side) {
++    return side != 0 ? state->gunYawR : state->gunYawL;
++}
++
+ void playerAwingFireBlaster(u8 *state, s32 side, ImpV3 *muzzleOut) {
+     f32 m[4][3];
+     ImpV3 fwd;
+@@ -388,17 +394,17 @@
+     s32 sideBit;
+     f32 gunYaw;
+ 
+-    p = &gPlayers[*(s32 *)state].inner;
++    p = &gPlayers[((AwingState *)state)->playerIndex].inner;
+     if (side & 1) {
+         computeAttachPointTransform(p->object, "b", 0, m[0], 0, 0);
+     } else {
+         computeAttachPointTransform(p->object, "a", 0, m[0], 0, 0);
+     }
+-    if (gSceneViewSlots[*(s32 *)state].camera->viewMode == 3) {
++    if (gSceneViewSlots[((AwingState *)state)->playerIndex].camera->viewMode == 3) {
+         sideBit = side & 1;
+         accumulateVectorInObjectFrame(m[0], gAwingCockpitBlasterOffsets[sideBit], p);
+         if (sideBit != 0) {
+-            gunYaw = *(f32 *)(state + 0x44);
++            gunYaw = awingGunYaw((AwingState *)state, 1);
+             if (gunYaw > 0.0f) {
+                 if (gunYaw < 18.0f) {
+                     quatFromAxisAngle(quat, m[2], -gunYaw * 0.8f);
+@@ -407,7 +413,7 @@
+                 }
+             }
+         } else {
+-            gunYaw = *(f32 *)(state + 0x40);
++            gunYaw = awingGunYaw((AwingState *)state, 0);
+             if (gunYaw < 0.0f) {
+                 if (gunYaw > -18.0f) {
+                     quatFromAxisAngle(quat, m[2], -gunYaw * 0.8f);
+@@ -537,7 +543,7 @@
      switch (msg) {
      case 1:
          spawnArgs = (f32 *)arg;
@@ -115,7 +156,7 @@
          self->ctx = state;
          p = &gPlayers[(s32)*(f32 *)arg].inner;
          p->object = instantiateHobObjectByName("awing");
-@@ -596,9 +598,9 @@
+@@ -596,9 +602,9 @@
          releaseMeshInstanceId(p->object);
          if (!(p->stateFlags.flags & 0x100)) {
              if (gSceneViewSlots[p->playerIndex].camera->viewMode != 3) {

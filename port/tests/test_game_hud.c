@@ -97,10 +97,12 @@ static void cockpit_part_takes_over_the_node_s_face_list(void) {
 }
 
 void rs64t_cockpit_view(size_t *o);
+int rs64t_cockpit_timer_setter(void);
 
 static void cockpit_views_its_mesh_and_messages_by_name(void) {
     size_t o[7];
     rs64t_cockpit_view(o);
+    check(rs64t_cockpit_timer_setter(), "cockpit timer is set by name");
     check(o[0] == offsetof(struct MeshInstance, meshdef0[0].mtx), "cockpit model matrix is the mesh's first node matrix");
     check(o[1] == offsetof(struct MeshInstance, meshdef0), "cockpit draw node is the mesh's first node");
     check(o[2] >= o[3], "cockpit lights start after the cockpit's own fields");

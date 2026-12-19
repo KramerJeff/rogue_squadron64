@@ -18,6 +18,15 @@
  
      setMat34Identity(mtx);
      if (node->flags & 1) {
+@@ -318,7 +318,7 @@
+         if (updateSecondaryWeaponFireState(0, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[state->playerIndex].button & 0xFF) & (u8)gControllerBindings[state->playerIndex].asStruct.fire_secondary, &out.half[0], p->npcSlot)) {
+             fireSecondaryWeapon(0, p->npcSlot, p->frame.f, (void *)p->object, p->secondaryWeaponHud, p->blaster_to_fire, out.half[0]);
+             if (gSceneViewSlots[p->playerIndex].camera->viewMode == 3) {
+-                ctx[5] = 2.0f;
++                setCockpitNpcTimer(ctx, 2.0f);
+             }
+         }
+         if (updateSecondaryWeaponFireState(1, dt, p->frame.f, (void *)p->object, (gPolledControllerPads[state->playerIndex].button & 0xFF) & (u8)gControllerBindings[state->playerIndex].asStruct.special, &out.half[0], p->npcSlot)) {
 @@ -349,7 +349,7 @@
      switch (msg) {
      case 1:

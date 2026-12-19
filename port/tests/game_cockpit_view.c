@@ -44,3 +44,11 @@ void rs64t_cockpit_accumulate(f32 *out) {
     out[0] = out[1] = out[2] = 0.0f;
     accumulateVectorInObjectFrame(out, local, &gPlayers[0].inner);
 }
+
+int rs64t_cockpit_timer_setter(void) {
+    struct CockpitNpc c;
+
+    __builtin_memset(&c, 0, sizeof(c));
+    setCockpitNpcTimer(&c, 2.0f);
+    return c.timer == 2.0f && c.swayZ == 0.0f;
+}

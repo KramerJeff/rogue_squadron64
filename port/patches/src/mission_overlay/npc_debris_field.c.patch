@@ -69,6 +69,15 @@
          setFrameFromEulerAngles(ctx->frame.m, tmpl->rot[0], tmpl->rot[1], tmpl->rot[2]);
          ctx->frame.m[3][0] = ctx->frame.m[3][1] = ctx->frame.m[3][2] = 0.0f;
          buildScaleMat34(ctx->mesh->meshdef0[0].mtx, tmpl->scale[0], tmpl->scale[1], tmpl->scale[2]);
+@@ -382,7 +385,7 @@
+             if (hit->hitKind == 0xC && ctx->tmpl->ignoresSecondaryHits == 0) {
+                 if (hit->impact != NULL) {
+                     vec3ExtrapolateFirstOrder(hit->impact, 0, vec, 0.2f);
+-                    spawnRandomScaleColoredEffectAltVariant((s32)vec, 0.4f);
++                    spawnRandomScaleColoredEffectAltVariant(vec, 0.4f);
+                 }
+                 if (ctx->secondaryHitPoints > 0) {
+                     sndAddEmitter(NULL, (void *)ctx, (void *)ctx->frame.m[3], 20.0f, 0.3f, 0, 0x35, 0x7D, 0x50);
 @@ -479,9 +482,11 @@
  }
  
