@@ -5,8 +5,10 @@
 #include <string.h>
 #include <time.h>
 
+#include "frame_stats.h"
 #include "gles/gles.h"
 #include "lifecycle.h"
+#include "overlay.h"
 #include "png.h"
 #include "present.h"
 #include "rs64_native.h"
@@ -49,6 +51,17 @@ static int exit_countdown = -1;
 static int screenshot_done;
 static int screenshot_result;
 static int surface_lost;
+static long long last_show_ns;
+static long long render_ns;
+static Rs64FrameStats stats;
+static int have_stats;
+static int overlay_dirty;
+
+static long long now_ns(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long long)t.tv_sec * 1000000000LL + t.tv_nsec;
+}
 
 #ifdef RS64_HAVE_SDL2
 static SDL_Window *window;
@@ -85,6 +98,14 @@ static int window_open(void) {
     return 1;
 }
 
+static void overlay_draw(int w, int h) {
+    if (!rs64_overlay_on() || !have_stats) {
+        return;
+    }
+    rs64_overlay_draw(&stats, overlay_dirty, w, h);
+    overlay_dirty = 0;
+}
+
 static void window_present(void) {
     int w;
     int h;
@@ -104,6 +125,7 @@ static void window_present(void) {
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glBlitFramebuffer(0, 0, frame_width, frame_height, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    overlay_draw(w, h);
     SDL_GL_SwapWindow(window);
 }
 
@@ -168,8 +190,29 @@ static int write_screenshot(const char *path) {
     return r;
 }
 
+static void count_frame(void) {
+    long long now = now_ns();
+
+    if (last_show_ns != 0) {
+        rs64_frame_stats_add(now - last_show_ns, render_ns);
+    }
+    last_show_ns = now;
+    render_ns = 0;
+    if (!rs64_frame_stats_take(now, &stats)) {
+        return;
+    }
+    have_stats = 1;
+    overlay_dirty = 1;
+    if (rs64_overlay_on()) {
+        fprintf(stderr, "frames: %d fps avg %.1f ms worst %.1f ms render %.1f ms\n", stats.fps, stats.avg_ms,
+                stats.worst_ms, stats.render_ms);
+    }
+}
+
 static void shown(void) {
     const char *path = NULL;
+
+    count_frame();
 
 #ifdef RS64_HAVE_SDL2
     window_present();
@@ -235,7 +278,9 @@ static void *present_main(void *unused) {
         pthread_mutex_unlock(&lock);
 
         if (item.kind == ITEM_DRAW) {
+            long long draw_start = now_ns();
             rs64_gles_draw_frame(&slots[item.slot]);
+            render_ns += now_ns() - draw_start;
             pthread_mutex_lock(&lock);
             slot_busy[item.slot] = 0;
             pthread_cond_broadcast(&changed);

@@ -21,6 +21,7 @@
 #define LOW_BLOCK_SIZE (1024 * 1024)
 
 static u8 *arena;
+static uintptr_t image_base;
 static u8 *low_block;
 static unsigned int low_used;
 
@@ -149,6 +150,10 @@ static char *put_hex(char *out, uintptr_t v) {
     return out;
 }
 
+void rs64_crash_set_image_base(uintptr_t base) {
+    image_base = base;
+}
+
 void rs64_stop_core_dumps(void) {
     prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
 }
@@ -174,6 +179,9 @@ static void on_crash(int sig, siginfo_t *info, void *ctx) {
     out = put_hex(out, (uintptr_t)info->si_addr);
     out = put_text(out, " pc ");
     out = put_hex(out, (uintptr_t)pc);
+    *out++ = '\n';
+    out = put_text(out, "crash: image base ");
+    out = put_hex(out, image_base);
     *out++ = '\n';
     if (write(2, msg, (size_t)(out - msg)) < 0) {
     }

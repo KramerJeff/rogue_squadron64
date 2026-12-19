@@ -173,11 +173,53 @@ If something goes wrong, save Android's log before anything else and send it:
 & $adb logcat -d -b crash > crash.txt
 ```
 
-The game's own messages (standard error) are not kept until Task 7 adds `files/logs/last_run.log`; until then
-`logcat.txt` has SDL's lines and the app's (`rs64` tag).
+`logcat.txt` has SDL's lines and the app's (`rs64` tag); the game's own messages are in `files/logs/last_run.log`
+([Task 7](#run-log-and-frame-time-display-task-7)).
 
 Of Task 4's owner check, steps 1 to 4 and 6 can be done in this first session. Step 5 (lid closed while vibrating)
 waits for Task 6 and step 7 (the log lines) for Task 7.
+
+## Run log and frame-time display (Task 7)
+
+The app now keeps the game's standard error in app storage: `files/logs/last_run.log` is the latest run (the one
+running, or the last one closed), and `files/logs/previous_run.log` the run before it. Each start renames the old
+`last_run.log` to `previous_run.log`, so there are never more than two. After a crash, open the app once more and the
+crashed run is `previous_run.log`. The log holds every `rs64:` message, the Task 4 pad lines
+(`rs64: built-in pad ...`, `rs64: port 0 is ... mapping ...`), `unimplemented:` lines and crash reports. It does not
+hold the `milestone:` lines (standard output).
+
+Select shows or hides the frame-time display in the black bar right of the picture: game frames per second (`FPS`),
+average and worst frame time in milliseconds (`AVG`, `MAX`) and the renderer's time per frame (`DRAW`), refreshed
+once a second. It starts off at every launch. While it is on, the same numbers go to the log once a second as
+`frames: <fps> fps avg <a> ms worst <w> ms render <r> ms`.
+
+On the desktop, F3 does what Select does, `RS64_FRAME_STATS=1` starts with the display on, and `--log-dir <dir>`
+keeps the log there instead of on the terminal.
+
+### Owner check (with Task 8)
+
+1. Install the new build: `powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1 -Install` (as in
+   [Install and first run](#install-and-first-run-owner)).
+2. On the title, press Select: four yellow lines appear in the right-hand black bar, clear of the picture, and the
+   numbers change each second. Press Select again: they go. Tap Select quickly ten times: the display ends where it
+   started (guess 108).
+3. Turn the display on and fly level 0 for a minute. Take a photo or screenshot of the screen with the display on
+   (guess 110), and note the numbers on the title and in flight.
+4. Close the app with Back, then pull the log:
+
+   ```
+   & $adb shell run-as rs64.app ls -l files/logs
+   & $adb shell run-as rs64.app cat files/logs/last_run.log > last_run.log
+   ```
+
+   `ls` lists `last_run.log` (and `previous_run.log` after a second launch). Send `last_run.log`: it should hold the
+   `rs64: built-in pad ...` and `rs64: port 0 is ... mapping ...` lines and a `frames:` line for each second the
+   display was on (guess 109).
+5. Open the app again, close it, and run `cat files/logs/previous_run.log` the same way: it prints step 4's run.
+6. If the game ever crashes, open the app once, close it, and send `previous_run.log`. Its `crash:` lines give the
+   signal, the `pc` and `image base`; a frame resolves in WSL with
+   `~/android/android-ndk-r30/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-addr2line -f -i -e build/android/librs64.so <pc - base>`,
+   using the `librs64.so` from the same build as the APK.
 
 ## SDL2 source check
 

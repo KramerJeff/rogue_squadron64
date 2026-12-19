@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "../src/input/input.h"
+#include "../src/overlay.h"
 #include "../src/os/os_internal.h"
 #include "../src/os/si.h"
 
@@ -80,6 +81,40 @@ static void test_lb_maps_to_l(void) {
 
 static void test_unmapped_buttons_do_nothing(void) {
     pad_button(RS64_PAD_X | RS64_PAD_Y | RS64_PAD_RB | RS64_PAD_BACK, 0, "X, Y, RB and BACK");
+}
+
+static void toggle_step(u32 buttons, u32 keys, int expect_on, const char *what) {
+    RS64InputState in;
+    OSContPad out;
+    memset(&in, 0, sizeof(in));
+    in.buttons = buttons;
+    in.keys = keys;
+    out = map(&in);
+    check(out.button == 0, "the display toggle sets no N64 button");
+    check(rs64_overlay_on() == expect_on, what);
+}
+
+static void test_select_toggles_overlay(void) {
+    int start;
+    toggle_step(0, 0, rs64_overlay_on(), "release first");
+    start = rs64_overlay_on();
+    toggle_step(RS64_PAD_BACK, 0, !start, "pressing Select flips the display");
+    toggle_step(RS64_PAD_BACK, 0, !start, "holding Select does not flip it again");
+    toggle_step(0, 0, !start, "releasing Select changes nothing");
+    toggle_step(RS64_PAD_BACK, 0, start, "pressing Select again flips it back");
+    toggle_step(0, 0, start, "release");
+}
+
+static void test_f3_toggles_overlay(void) {
+    int start;
+    toggle_step(0, 0, rs64_overlay_on(), "release first");
+    start = rs64_overlay_on();
+    toggle_step(0, RS64_KEY_F3, !start, "pressing F3 flips the display");
+    toggle_step(0, RS64_KEY_F3, !start, "holding F3 does not flip it again");
+    toggle_step(RS64_PAD_BACK, RS64_KEY_F3, !start, "Select while F3 is held does not flip it");
+    toggle_step(0, 0, !start, "release");
+    toggle_step(0, RS64_KEY_F3, start, "pressing F3 again flips it back");
+    toggle_step(0, 0, start, "release");
 }
 
 static void triggers(void) {
@@ -242,6 +277,8 @@ int main(void) {
     test_dpad_maps_to_n64_dpad();
     test_lb_maps_to_l();
     test_unmapped_buttons_do_nothing();
+    test_select_toggles_overlay();
+    test_f3_toggles_overlay();
     triggers();
     right_stick();
     left_stick();
