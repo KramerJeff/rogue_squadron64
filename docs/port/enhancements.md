@@ -21,8 +21,10 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 
 | Item | When | Notes |
 |---|---|---|
-| Thread hand-off fix | Now | Switches between the game's threads slow sharply when every host core is busy (`title_rate` under load). |
-| Fibers thread layer | After milestone 3, before milestone 4 | Run every game thread on one host thread, switched by the port. Removes the load problem and keeps the game deterministic. The old layer stays behind a switch until the new one is trusted. Owner decision 2026-12-18. |
+| Title frame rate under load | Done (222c61f) | The cause was texture work in the renderer, not thread switching. Decoded textures are now kept across frames. |
+| Optimised native build | Now, before 3c Task 6 | The native build had no optimisation flag. Port libraries first, then game code, each its own commit. Owner decision 2026-12-18. |
+| Stall under heavy load | After the optimised build | Rarely, under heavy host load, every game thread waits and none runs. Seen on the old code too. Not yet explained. |
+| ~~Fibers thread layer~~ | Dropped 2026-12-18 | Measured thread hand-offs cost 12-30 µs, so fibers would not have fixed the slowdown. Owner decision. |
 | Parallel drawing and sound mixing | Only if the Thor proves too slow, and after milestone 5 | Run the renderer and mixer on their own host threads, as the N64's RSP and RDP ran beside the CPU. Higher risk: timing races between the game and the renderer. |
 
 ## Ideas
@@ -39,8 +41,8 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 
 ### Comfort
 
-- ⚑ **Save states**: quick save and load anywhere. Much easier once fibers put the whole game in one place in
-  memory.
+- ⚑ **Save states**: quick save and load anywhere. Needs every game thread stopped at a safe point and the
+  game's memory, heap and OS state captured; milestone 5's pause gate is a first step.
 - **Suspend and resume.** Close the lid or switch apps and come back mid-mission. Already in milestone 5
   (owner confirmed 2026-12-18).
 - ⚑ **Button remapping, stick dead zone and response curve.** Milestone 5 has no settings screen by design.

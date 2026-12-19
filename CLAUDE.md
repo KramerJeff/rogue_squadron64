@@ -79,6 +79,8 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   ctest --test-dir build/native               # patches apply, object count, undefined-symbol list, port tests
   python3 tools/port/undefined_symbols.py build/native   # regenerate docs/port/undefined_symbols.md
   ```
+  The port's own code builds at `-O2` with `-ffp-contract=off -fno-delete-null-pointer-checks`; configure with
+  `-DRS64_OPTIMIZE=OFF` for an `-O0` build to debug.
   Which native tests to run (owner decision, 2026-12-17). Every test carries one CTest label: `unit` (under about
   2 s; the set runs in about 16 s), `slow` (long difftests and audio replays), `boot` (boot, title, audio, golden)
   or `menus` (scripted menu runs); `test_labels` fails on a test without exactly one. The test helpers label `unit`

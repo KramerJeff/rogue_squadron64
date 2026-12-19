@@ -23,8 +23,16 @@ set(RS64_NATIVE_FLAGS
     -Wno-int-to-pointer-cast
 )
 
+option(RS64_OPTIMIZE "Compile the port with -O2; OFF compiles it with -O0" ON)
+if(RS64_OPTIMIZE)
+    set(RS64_OPT_FLAGS -O2)
+else()
+    set(RS64_OPT_FLAGS -O0)
+endif()
+
 set(RS64_HOST_FLAGS ${RS64_NATIVE_FLAGS})
 list(REMOVE_ITEM RS64_HOST_FLAGS -ffreestanding -fno-builtin)
+list(APPEND RS64_HOST_FLAGS ${RS64_OPT_FLAGS} -ffp-contract=off -fno-delete-null-pointer-checks)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -103,7 +111,7 @@ target_compile_definitions(rs64_gfx PRIVATE F3DEX_GBI)
 
 file(GLOB RS64_AUDIO_SOURCES CONFIGURE_DEPENDS ${RS64_ROOT}/port/src/audio/*.c)
 add_library(rs64_audio OBJECT ${RS64_AUDIO_SOURCES})
-target_compile_options(rs64_audio PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter -ffp-contract=off)
+target_compile_options(rs64_audio PRIVATE ${RS64_HOST_FLAGS} -Wall -Wno-unused-parameter)
 target_include_directories(rs64_audio PRIVATE ${RS64_NATIVE_INCLUDES})
 if(NOT ANDROID)
     find_package(SDL2 CONFIG)
