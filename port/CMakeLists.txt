@@ -3,9 +3,19 @@ project(rs64_native C)
 
 set(RS64_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+option(RS64_OPTIMIZE "Compile the port and the game with -O2; OFF compiles them with -O0" ON)
+if(RS64_OPTIMIZE)
+    set(RS64_OPT_FLAGS -O2)
+else()
+    set(RS64_OPT_FLAGS -O0)
+endif()
+
 set(RS64_NATIVE_FLAGS
     -std=gnu89
     -g
+    ${RS64_OPT_FLAGS}
+    -ffp-contract=off
+    -fno-delete-null-pointer-checks
     -fasynchronous-unwind-tables
     -DTARGET_NATIVE
     -D_LANGUAGE_C
@@ -23,16 +33,8 @@ set(RS64_NATIVE_FLAGS
     -Wno-int-to-pointer-cast
 )
 
-option(RS64_OPTIMIZE "Compile the port with -O2; OFF compiles it with -O0" ON)
-if(RS64_OPTIMIZE)
-    set(RS64_OPT_FLAGS -O2)
-else()
-    set(RS64_OPT_FLAGS -O0)
-endif()
-
 set(RS64_HOST_FLAGS ${RS64_NATIVE_FLAGS})
 list(REMOVE_ITEM RS64_HOST_FLAGS -ffreestanding -fno-builtin)
-list(APPEND RS64_HOST_FLAGS ${RS64_OPT_FLAGS} -ffp-contract=off -fno-delete-null-pointer-checks)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -278,7 +280,6 @@ endif()
 target_compile_options(rs64_port PRIVATE ${RS64_HOST_FLAGS})
 target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
 target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c)
-set_source_files_properties(${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/hand_asm.c PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 if(SDL2_FOUND)
     target_compile_definitions(rs64_port PRIVATE RS64_HAVE_SDL2)
     target_include_directories(rs64_port PRIVATE ${SDL2_INCLUDE_DIRS})

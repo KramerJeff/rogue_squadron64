@@ -610,3 +610,14 @@ fix, the title runs at 600 frames in 10 s alone, 477-552 with 12 busy loops and 
 |---|---|---|
 | `port/src/gfx/texture.c` | every frame decoded each texture again, and each texture lookup hashed 4 KiB of TMEM a byte at a time | fixed: decoded textures are kept across frames by key and copied into the frame; the hash reads 8 bytes at a time (`test_gfx_texture` `decode_reused_across_frames`, seen failing first) |
 | `port/src/gfx/tmem.c` | LoadBlock copied each byte into TMEM through two function calls | fixed: whole words are copied as two 4-byte halves, swapped on odd rows (`loadtile_odd_row_swap`, `oversized_load_clamped`) |
+
+## Optimised build
+
+Game code (`rs64_game` and the game-file tests) moved from no `-O` flag to `-O2` with `-ffp-contract=off` and
+`-fno-delete-null-pointer-checks`, after the port's own code (3c side fix, two commits). The optimiser exposed no
+failure: both full `ctest -j4` runs passed, and demo 0 run to mission frame 1200 by the old unoptimised `rs64` and the
+new one gives the same player position on every mission-frame line and a byte-identical screenshot; so does demo 2.
+
+| File | What | Status |
+|---|---|---|
+| `docs/port/undefined_symbols.md` | 28 undefined symbols became 12: the 15 overlay linker symbols were only read into `loadOverlay`'s local `dma`, which nothing reads natively, and the one `memset` call became inline stores | regenerated; no code change |
