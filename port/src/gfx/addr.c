@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #include "rs64_native.h"
@@ -19,12 +20,6 @@ void rs64_gfx_segment_set(int segment, u32 base) {
 
 void rs64_gfx_segments_reset(void) {
     segments_set = 0;
-}
-
-int rs64_gfx_image_window_ok(void) {
-    uintptr_t first = (uintptr_t)__executable_start;
-    uintptr_t last = (uintptr_t)_end - 1;
-    return (first >> 16 >> 16) == (last >> 16 >> 16);
 }
 
 static void *resolve_direct(u32 addr) {
@@ -96,7 +91,7 @@ int rs64_gfx_image_placement(uintptr_t first, uintptr_t last, int tries) {
     return (first >> 16 >> 16) != (last >> 16 >> 16) ? RS64_IMAGE_CROSSES : RS64_IMAGE_ALIASES;
 }
 
-int rs64_gfx_reexec_if_aliased(char **argv) {
+int rs64_gfx_image_reexec(char **argv, const char *exe, uintptr_t first, uintptr_t last) {
     const char *tries;
     char count[16];
     int n;
@@ -104,12 +99,33 @@ int rs64_gfx_reexec_if_aliased(char **argv) {
 
     tries = getenv("RS64_IMAGE_TRIES");
     n = tries != NULL ? atoi(tries) : 0;
-    verdict = rs64_gfx_image_placement((uintptr_t)__executable_start, (uintptr_t)_end - 1, n);
+    verdict = rs64_gfx_image_placement(first, last, n);
     if (verdict != RS64_IMAGE_RETRY) {
+        unsetenv("RS64_IMAGE_TRIES");
         return verdict;
     }
     snprintf(count, sizeof(count), "%d", n + 1);
     setenv("RS64_IMAGE_TRIES", count, 1);
-    execv("/proc/self/exe", argv);
-    return RS64_IMAGE_ALIASES;
+    execv(exe, argv);
+    return RS64_IMAGE_EXEC_FAILED;
+}
+
+int rs64_gfx_reexec_if_aliased(char **argv) {
+    return rs64_gfx_image_reexec(argv, "/proc/self/exe", (uintptr_t)__executable_start, (uintptr_t)_end - 1);
+}
+
+const char *rs64_gfx_image_placement_error(int verdict, int err) {
+    static char exec_failed[160];
+
+    switch (verdict) {
+    case RS64_IMAGE_OK:
+        return NULL;
+    case RS64_IMAGE_CROSSES:
+        return "the program image keeps crossing a 4 GiB boundary, so display lists in it cannot be addressed";
+    case RS64_IMAGE_EXEC_FAILED:
+        snprintf(exec_failed, sizeof(exec_failed), "could not re-run the program to move its image: %s", strerror(err));
+        return exec_failed;
+    default:
+        return "the program image's low 32 bits keep landing on the RDRAM arena, so its display lists cannot be told apart";
+    }
 }

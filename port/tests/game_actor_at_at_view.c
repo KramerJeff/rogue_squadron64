@@ -1,6 +1,30 @@
+#include <setjmp.h>
+#include <stddef.h>
+
+#define isMeshSphereVisible rs64t_at_at_visible
+#define raycastTerrain rs64t_at_at_raycast
 #include "mission_overlay/npc_at_at.c"
 
-#include <stddef.h>
+static jmp_buf atAtJump;
+static f32 atAtRayFrom[3];
+
+s32 rs64t_at_at_visible(void *render, s32 mesh, void *ctx, f32 radius) {
+    (void)render;
+    (void)mesh;
+    (void)ctx;
+    (void)radius;
+    return 1;
+}
+
+s32 rs64t_at_at_raycast(f32 *pos, f32 *dir, void *ignored, f32 *out) {
+    (void)dir;
+    (void)ignored;
+    (void)out;
+    atAtRayFrom[0] = pos[0];
+    atAtRayFrom[1] = pos[1];
+    atAtRayFrom[2] = pos[2];
+    longjmp(atAtJump, 1);
+}
 
 unsigned long rs64t_actor_at_at_slot(void) {
     return offsetof(struct AtAtObject, npcSlot);
@@ -57,6 +81,27 @@ int rs64t_at_at_init_sets_state(void) {
 }
 
 int rs64t_at_at_camera_matrix(void) {
-    struct CameraObject cam;
-    return (void *)atAtCameraMtx(&cam) == (void *)&cam.mtx;
+    static struct AtAtActor actor;
+    static struct CameraObject cam;
+    struct AtAtDrawMsg draw;
+    struct NpcContext self;
+
+    __builtin_memset(&actor, 0, sizeof(actor));
+    __builtin_memset(&cam, 0, sizeof(cam));
+    __builtin_memset(&draw, 0, sizeof(draw));
+    __builtin_memset(&self, 0, sizeof(self));
+    cam.pos.f[0] = 1.0f;
+    cam.pos.f[1] = 2.0f;
+    cam.pos.f[2] = 3.0f;
+    cam.mtx.m[3][0] = 11.0f;
+    cam.mtx.m[3][1] = 12.0f;
+    cam.mtx.m[3][2] = 13.0f;
+    gSceneViewSlots[0].camera = &cam;
+    self.ctx = (void *)&actor;
+    atAtRayFrom[0] = atAtRayFrom[1] = atAtRayFrom[2] = 0.0f;
+    if (setjmp(atAtJump) == 0) {
+        npcAtAtUpdate(&self, 4, &draw);
+        return 0;
+    }
+    return atAtRayFrom[0] == 11.0f && atAtRayFrom[1] == 12.0f && atAtRayFrom[2] == 13.0f;
 }

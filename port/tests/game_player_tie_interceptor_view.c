@@ -9,5 +9,9 @@ int rs64t_tie_interceptor_spawn(struct NpcContext *self, void *arg) {
 }
 
 unsigned long rs64t_tie_interceptor_state_size(void) {
-    return sizeof(TieFire) > sizeof(TieState) ? sizeof(TieFire) : sizeof(TieState);
+    return sizeof(TieState);
+}
+
+unsigned long rs64t_tie_interceptor_fire_size(void) {
+    return sizeof(TieFire);
 }

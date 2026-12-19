@@ -21,6 +21,7 @@ int rs64t_vwing_spawn(struct NpcContext *self, void *arg);
 unsigned long rs64t_awing_state_size(void);
 unsigned long rs64t_falcon_state_size(void);
 unsigned long rs64t_tie_interceptor_state_size(void);
+unsigned long rs64t_tie_interceptor_fire_size(void);
 unsigned long rs64t_vwing_state_size(void);
 int rs64t_awing_spawned(void *ctx, void *node);
 int rs64t_vwing_spawned(void *ctx, void *node);
@@ -210,7 +211,8 @@ int main(void) {
     check(rs64t_snow_speeder_player_views(), "snow speeder reads the player's flags and matrix by name");
     spawn_allocates_the_whole_state(rs64t_awing_spawn, rs64t_awing_state_size(), "a-wing allocates its whole state");
     spawn_allocates_the_whole_state(rs64t_falcon_spawn, rs64t_falcon_state_size(), "falcon allocates its whole state");
-    spawn_allocates_the_whole_state(rs64t_tie_interceptor_spawn, rs64t_tie_interceptor_state_size(), "tie interceptor allocates its whole state");
+    spawn_allocates_the_whole_state(rs64t_tie_interceptor_spawn, rs64t_tie_interceptor_state_size(), "tie interceptor allocation holds its flight view");
+    spawn_allocates_the_whole_state(rs64t_tie_interceptor_spawn, rs64t_tie_interceptor_fire_size(), "tie interceptor allocation holds its weapons view");
     spawn_allocates_the_whole_state(rs64t_vwing_spawn, rs64t_vwing_state_size(), "v-wing allocates its whole state");
     spawn_fills_the_state_by_name(rs64t_awing_spawn, rs64t_awing_spawned, "a-wing keeps its nodes and lock target by name");
     spawn_fills_the_state_by_name(rs64t_vwing_spawn, rs64t_vwing_spawned, "v-wing keeps its nodes and lock target by name");

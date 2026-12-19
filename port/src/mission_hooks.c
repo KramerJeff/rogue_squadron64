@@ -138,3 +138,13 @@ int rs64_mission_craft_ready(int craft, unsigned int naboo_key) {
 #endif
     return 0;
 }
+
+int rs64_cheat_note(const char *code, int accepted) {
+    if (accepted) {
+        return 1;
+    }
+#ifndef __ANDROID__
+    fprintf(stderr, "rs64: cheat %s not recognised\n", code);
+#endif
+    return 0;
+}

@@ -8,11 +8,12 @@
  #include "common.h"
  
  #include "PR/os.h"
-@@ -56,10 +57,55 @@
+@@ -56,10 +57,70 @@
  #include "mission_overlay/input_and_demo_playback.h"
  #include "mission_overlay/mission_flow.h"
  #include "main/boot_threads.h"
 +#include "main/cheat_codes_crc.h"
++#include "cheat_codes.h"
  
  // Interim BSS externs
  extern u8 gMissionFirstAttempt;
@@ -22,11 +23,24 @@
 +    s32 level = rs64_mission_level();
 +    s32 i;
 +    u8 saveable;
++    u8 result;
++    s32 armed;
 +
++    if (level >= 0) {
++        gGameSettings.unlockAndSettingsFlags[1] &= ~(0x20 | 0x200 | 0x400);
++        gGameSettings.cheatCodeFlags[0] &= ~0x20;
++        gGameSettings.eliteRogueRank = 0;
++        ms->showLegalScreen = 0;
++        ms->unk22 = 0;
++        ms->unk23 = 0;
++    }
 +    if (rs64_cheat_count() > 0) {
 +        gDataManifestSlot = loadDataBlockManifest("data");
 +        for (i = 0; i < rs64_cheat_count(); i++) {
-+            applyCheatCodeFromInput((char *)rs64_cheat_code(i), 0, &saveable);
++            armed = CHEAT_IS_ACTIVE(gGameSettings.cheatCodeFlags[0], CHEAT_BIT_HALIFAX);
++            result = applyCheatCodeFromInput((char *)rs64_cheat_code(i), 0, &saveable);
++            rs64_cheat_note(rs64_cheat_code(i), result != 0 || armed ||
++                                                    CHEAT_IS_ACTIVE(gGameSettings.cheatCodeFlags[0], CHEAT_BIT_HALIFAX));
 +        }
 +        freeManifestSegmentAssets(gDataManifestSlot);
 +        rs64_naboo_key_note(gGameSettings.nabooStarfighterCheatHash);
@@ -58,13 +72,14 @@
 +    endMissionCleanup();
 +    freeManifestSegmentAssets(gDataManifestSlot);
 +    ms->pilotLoaded = 0;
++    ms->missionResult = 0;
 +    gGameSettings.currentLevel = 0;
 +}
 +
  void mainGameLoop(s32 *self) {
      u8 i;
      u8 prevMaxUnlockedLevel;
-@@ -72,6 +118,7 @@
+@@ -72,6 +133,7 @@
      s32 m20;
      s32 m800;
  
@@ -72,7 +87,7 @@
      gMainLoopWorkerId = *self;
      setProfilerBarsEnabled(0);
      bindControllerPadBuffer(1, gPolledControllerPads);
-@@ -80,6 +127,7 @@
+@@ -80,6 +142,7 @@
      loadOverlay(1);
      runIdleFramesAndLoadSaveData();
      gHighResTextureVariant = gHudHighResVariant = gGameSettings.unlockAndSettingsFlags[1] % 2;
@@ -80,7 +95,7 @@
      for (;;) {
          ms = &gMissionState;
          gs = &gGameSettings;
-@@ -160,6 +208,8 @@
+@@ -160,6 +223,8 @@
              gDataManifestSlot = loadDataBlockManifest("data");
              initMission();
              runMissionLoop();
@@ -89,7 +104,7 @@
              endMissionCleanup();
              freeManifestSegmentAssets(gDataManifestSlot);
              ms->pilotLoaded = 0;
-@@ -183,6 +233,8 @@
+@@ -183,6 +248,8 @@
              gDataManifestSlot = loadDataBlockManifest("data");
              initMission();
              runMissionLoop();

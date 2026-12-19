@@ -99,6 +99,8 @@ int main(void) {
     check(rs64_mission_craft_ready(7, 0), "craft 7 needs no key");
     check(rs64_mission_craft_ready(8, 0x1234), "the Naboo with a key is ready");
     check(!rs64_mission_craft_ready(8, 0), "the Naboo without a key is refused");
+    check(rs64_cheat_note("TOUGHGUY", 1), "an accepted cheat is reported as accepted");
+    check(!rs64_cheat_note("ABCDEFGH", 0), "a cheat the game does not know is reported as not accepted");
     if (failures != 0) {
         return 1;
     }

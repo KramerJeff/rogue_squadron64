@@ -1,5 +1,7 @@
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <PR/ultratypes.h>
@@ -121,7 +123,7 @@ static void image_window_address_resolves(Rs64GfxFrame *f) {
     gDPSetFillColor(p++, 0xCAFEF00D);
     gSPEndDisplayList(p++);
 
-    check(rs64_gfx_image_window_ok(), "image fits one 4 GiB window");
+    check(!rs64_gfx_image_aliases_arena(), "image fits one 4 GiB window clear of the arena");
     rs64_gfx_frame_reset(f);
     rs64_gfx_interpret(addr32(image_list), f);
     check(rs64_gfx_debug_state()->draw.fill_color == 0xCAFEF00D, "list in the image runs");
@@ -152,6 +154,37 @@ static void image_placement_retries_before_giving_up(void) {
     check(rs64_gfx_image_placement(0x7f0010000000ull, 0x7f0010000fffull, 0) == RS64_IMAGE_RETRY, "an aliasing window is retried");
     check(rs64_gfx_image_placement(0x7f0010000000ull, 0x7f0010000fffull, RS64_IMAGE_MAX_TRIES) == RS64_IMAGE_ALIASES,
           "an aliasing window gives up after the last try");
+}
+
+static void image_reexec_reports_an_exec_failure(void) {
+    static char *args[] = {"rs64", NULL};
+    const char *msg;
+    int verdict;
+
+    unsetenv("RS64_IMAGE_TRIES");
+    errno = 0;
+    verdict = rs64_gfx_image_reexec(args, "/nonexistent/rs64", 0x7f0010000000ull, 0x7f0010000fffull);
+    check(verdict == RS64_IMAGE_EXEC_FAILED, "a re-run that cannot start is an exec failure");
+    check(errno == ENOENT, "the exec failure keeps exec's errno");
+    msg = rs64_gfx_image_placement_error(verdict, ENOENT);
+    check(msg != NULL && strstr(msg, strerror(ENOENT)) != NULL && strstr(msg, "RDRAM arena") == NULL,
+          "the exec failure is reported with its reason, not as aliasing");
+    check(strstr(rs64_gfx_image_placement_error(RS64_IMAGE_ALIASES, 0), "RDRAM arena") != NULL, "aliasing keeps its message");
+    check(strstr(rs64_gfx_image_placement_error(RS64_IMAGE_CROSSES, 0), "4 GiB") != NULL, "crossing keeps its message");
+    check(rs64_gfx_image_placement_error(RS64_IMAGE_OK, 0) == NULL, "a kept image has no message");
+}
+
+static void image_reexec_clears_the_try_count_once_placed(void) {
+    static char *args[] = {"rs64", NULL};
+
+    setenv("RS64_IMAGE_TRIES", "3", 1);
+    check(rs64_gfx_image_reexec(args, "/nonexistent/rs64", 0x7f0012000000ull, 0x7f0012100000ull) == RS64_IMAGE_OK,
+          "a clear window is kept");
+    check(getenv("RS64_IMAGE_TRIES") == NULL, "the try count is cleared once the image is placed");
+    setenv("RS64_IMAGE_TRIES", "8", 1);
+    check(rs64_gfx_image_reexec(args, "/nonexistent/rs64", 0x7f0010000000ull, 0x7f0010000fffull) == RS64_IMAGE_ALIASES,
+          "the last try gives up");
+    check(getenv("RS64_IMAGE_TRIES") == NULL, "the try count is cleared when it gives up");
 }
 
 static void state_commands_apply(Rs64GfxFrame *f) {
@@ -267,6 +300,8 @@ int main(int argc, char **argv) {
     image_window_address_resolves(&frame);
     image_window_aliasing_the_arena_is_found();
     image_placement_retries_before_giving_up();
+    image_reexec_reports_an_exec_failure();
+    image_reexec_clears_the_try_count_once_placed();
     state_commands_apply(&frame);
     chunk_end_continues_in_next_chunk(&frame);
     link_command_branches_to_a_list(&frame);

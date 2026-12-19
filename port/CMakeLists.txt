@@ -203,6 +203,7 @@ if(NOT ANDROID)
     target_compile_options(test_game_menu_models PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_game_menu_models PRIVATE -fsanitize=address)
     rs64_add_game_test(test_game_bridge)
+    rs64_add_game_test(test_game_boot_mission ${RS64_ROOT}/port/src/mission_hooks.c ${RS64_PATCHED}/src/main/cheat_codes_crc.c)
     rs64_add_game_test(test_game_intro_crawl)
     rs64_add_game_test(test_game_hit_msg ${RS64_ROOT}/port/tests/game_hit_objective_view.c ${RS64_ROOT}/port/tests/game_hit_slot_action_view.c
         ${RS64_ROOT}/port/tests/game_hit_radius_view.c ${RS64_ROOT}/port/tests/game_hit_anchored_view.c

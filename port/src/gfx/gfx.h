@@ -119,12 +119,13 @@ void rs64_gfx_segment_set(int segment, u32 base);
 void rs64_gfx_segments_reset(void);
 void *rs64_gfx_resolve(u32 addr);
 void *rs64_gfx_resolve_range(u32 addr, u32 size);
-int rs64_gfx_image_window_ok(void);
 int rs64_gfx_window_aliases_arena(uintptr_t first, uintptr_t last);
 int rs64_gfx_image_aliases_arena(void);
-enum { RS64_IMAGE_OK, RS64_IMAGE_RETRY, RS64_IMAGE_CROSSES, RS64_IMAGE_ALIASES };
+enum { RS64_IMAGE_OK, RS64_IMAGE_RETRY, RS64_IMAGE_CROSSES, RS64_IMAGE_ALIASES, RS64_IMAGE_EXEC_FAILED };
 #define RS64_IMAGE_MAX_TRIES 8
 int rs64_gfx_image_placement(uintptr_t first, uintptr_t last, int tries);
+int rs64_gfx_image_reexec(char **argv, const char *exe, uintptr_t first, uintptr_t last);
 int rs64_gfx_reexec_if_aliased(char **argv);
+const char *rs64_gfx_image_placement_error(int verdict, int err);
 
 #endif

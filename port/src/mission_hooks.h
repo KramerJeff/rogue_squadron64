@@ -15,5 +15,6 @@ int rs64_cheat_add(const char *code);
 int rs64_cheat_count(void);
 const char *rs64_cheat_code(int i);
 int rs64_mission_craft_ready(int craft, unsigned int naboo_key);
+int rs64_cheat_note(const char *code, int accepted);
 
 #endif

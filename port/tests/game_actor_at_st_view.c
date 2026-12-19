@@ -1,6 +1,66 @@
+#include <setjmp.h>
+#include <stddef.h>
+
+#define isMeshSphereVisible rs64t_at_st_visible
+#define raycastTerrain rs64t_at_st_raycast
+#define buildMat34FromFrame rs64t_at_st_frame
+#define releaseMeshInstanceId rs64t_at_st_release
+#define submitMeshInstanceIfVisible rs64t_at_st_submit
+#define updateCraftShadow rs64t_at_st_shadow
 #include "mission_overlay/npc_at_st.c"
 
-#include <stddef.h>
+struct SceneViewSlot gSceneViewSlots[4];
+struct player_struct gPlayers[4];
+u32 gMissionFlags;
+
+static jmp_buf atStJump;
+static f32 atStRayFrom[3];
+static struct CraftNode **atStShadowPath;
+static void *atStShadowCtx;
+
+s32 rs64t_at_st_visible(void *render, s32 mesh, void *ctx, f32 radius) {
+    (void)render;
+    (void)mesh;
+    (void)ctx;
+    (void)radius;
+    return 1;
+}
+
+s32 rs64t_at_st_raycast(f32 *pos, f32 *dir, void *ignored, f32 *out) {
+    (void)dir;
+    (void)ignored;
+    (void)out;
+    atStRayFrom[0] = pos[0];
+    atStRayFrom[1] = pos[1];
+    atStRayFrom[2] = pos[2];
+    longjmp(atStJump, 1);
+}
+
+void rs64t_at_st_frame(Mat4x3 dst, Mat4x3 frame, f32 scale) {
+    (void)dst;
+    (void)frame;
+    (void)scale;
+}
+
+void rs64t_at_st_release(struct MeshInstance *inst) {
+    (void)inst;
+}
+
+s32 rs64t_at_st_submit(struct UnkRenderCtx *ctx, struct MeshInstance *inst, Vec3f pos, f32 r) {
+    (void)ctx;
+    (void)inst;
+    (void)pos;
+    (void)r;
+    return 0;
+}
+
+void rs64t_at_st_shadow(struct CraftNode **path, void *ctx, struct BankingBasis *basis, struct CraftShadow *shadow) {
+    (void)basis;
+    (void)shadow;
+    atStShadowPath = path;
+    atStShadowCtx = ctx;
+    longjmp(atStJump, 1);
+}
 
 unsigned long rs64t_actor_at_st_slot(void) {
     return offsetof(struct AtStObj198, npcSlot);
@@ -33,17 +93,60 @@ int rs64t_at_st_material_is_a_mesh_node(void) {
 }
 
 int rs64t_at_st_camera_matrix(void) {
-    struct CameraObject cam;
-    return (void *)atStCameraMtx(&cam) == (void *)&cam.mtx;
+    static struct AtStActor actor;
+    static struct CameraObject cam;
+    struct AtStDrawMsg draw;
+    struct NpcContext self;
+
+    __builtin_memset(&actor, 0, sizeof(actor));
+    __builtin_memset(&cam, 0, sizeof(cam));
+    __builtin_memset(&draw, 0, sizeof(draw));
+    __builtin_memset(&self, 0, sizeof(self));
+    cam.pos.f[0] = 1.0f;
+    cam.pos.f[1] = 2.0f;
+    cam.pos.f[2] = 3.0f;
+    cam.mtx.m[3][0] = 21.0f;
+    cam.mtx.m[3][1] = 22.0f;
+    cam.mtx.m[3][2] = 23.0f;
+    gSceneViewSlots[0].camera = &cam;
+    self.ctx = (void *)&actor;
+    atStRayFrom[0] = atStRayFrom[1] = atStRayFrom[2] = 0.0f;
+    if (setjmp(atStJump) == 0) {
+        npcAtStUpdate(&self, 4, &draw);
+        return 0;
+    }
+    return atStRayFrom[0] == 21.0f && atStRayFrom[1] == 22.0f && atStRayFrom[2] == 23.0f;
 }
 
 int rs64t_at_st_render_path(void) {
+    static struct AtStPlayer pl;
+    static struct MeshInstance mesh;
+    static struct CameraObject cam;
     struct NpcRenderMsg msg;
     struct CraftNode *nodes[1];
+    struct NpcContext self;
+    int ctxTag;
 
+    __builtin_memset(&pl, 0, sizeof(pl));
+    __builtin_memset(&cam, 0, sizeof(cam));
     __builtin_memset(&msg, 0, sizeof(msg));
+    __builtin_memset(&self, 0, sizeof(self));
+    __builtin_memset(gPlayers, 0, sizeof(gPlayers));
+    gMissionFlags = 0;
+    pl.headDebrisSlot = 0xFFFF;
+    gPlayers[0].inner.object = &mesh;
+    gSceneViewSlots[0].camera = &cam;
+    msg.ctx = (struct UnkRenderCtx *)&ctxTag;
+    msg.unk4 = 0x5A5A5A5A;
     msg.path = nodes;
-    return atStRenderPath(&msg) == nodes;
+    self.ctx = (void *)&pl;
+    atStShadowPath = NULL;
+    atStShadowCtx = NULL;
+    if (setjmp(atStJump) == 0) {
+        playerAtStUpdate(&self, 4, &msg);
+        return 0;
+    }
+    return atStShadowPath == nodes && atStShadowCtx == (void *)&ctxTag;
 }
 
 int rs64t_at_st_camera_defs(void) {

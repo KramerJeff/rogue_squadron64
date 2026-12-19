@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -161,12 +162,8 @@ int main(int argc, char **argv) {
     char err[256];
     int i;
     placement = rs64_gfx_reexec_if_aliased(argv);
-    if (placement == RS64_IMAGE_CROSSES) {
-        fprintf(stderr, "rs64: the program image keeps crossing a 4 GiB boundary, so display lists in it cannot be addressed\n");
-        return 2;
-    }
     if (placement != RS64_IMAGE_OK) {
-        fprintf(stderr, "rs64: the program image's low 32 bits keep landing on the RDRAM arena, so its display lists cannot be told apart\n");
+        fprintf(stderr, "rs64: %s\n", rs64_gfx_image_placement_error(placement, errno));
         return 2;
     }
     rs64_guard_low_memory();
