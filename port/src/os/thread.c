@@ -53,6 +53,8 @@ static long long last_host_progress;
 static long long deadline;
 static OSThread main_os_thread;
 static int trace = -1;
+static int gate_closed;
+static pthread_cond_t gate_changed = PTHREAD_COND_INITIALIZER;
 
 static const char *entry_name(Rs64Thread *t);
 
@@ -161,11 +163,16 @@ static void run(Rs64Thread *t) {
         const char *v = getenv("RS64_OS_TRACE");
         trace = v != NULL && v[0] == '1';
     }
+    if (gate_closed) {
+        t = NULL;
+    }
     if (trace && t != current) {
         fprintf(stderr, "switch: %s\n", t != NULL ? entry_name(t) : "(none)");
     }
     current = t;
-    if (t != NULL) {
+    if (t == NULL) {
+        pthread_cond_broadcast(&gate_changed);
+    } else {
         t->run_stamp = ++stamp;
         set_os_state(t, ST_RUNNING);
         pthread_cond_broadcast(&t->cv);
@@ -231,7 +238,36 @@ Rs64Thread *rs64_sched_self(void) {
 }
 
 void rs64_sched_enter(void) {
+    Rs64Thread *self = self_thread;
     __atomic_store_n(&last_os_entry, now_ns(), __ATOMIC_RELAXED);
+    if (gate_closed && self != NULL && current == self) {
+        make_ready_front(self);
+        run(NULL);
+        wait_turn(self);
+    }
+}
+
+void rs64_os_gate_close(void) {
+    pthread_mutex_lock(&big);
+    if (self_thread != NULL) {
+        fprintf(stderr, "rs64: a game thread tried to pause the game\n");
+        abort();
+    }
+    gate_closed = 1;
+    while (current != NULL) {
+        pthread_cond_wait(&gate_changed, &big);
+    }
+    pthread_mutex_unlock(&big);
+}
+
+void rs64_os_gate_open(void) {
+    pthread_mutex_lock(&big);
+    gate_closed = 0;
+    last_os_entry = last_host_progress = now_ns();
+    if (current == NULL) {
+        run(pick_ready());
+    }
+    pthread_mutex_unlock(&big);
 }
 
 void rs64_os_mark_progress(void) {
@@ -553,7 +589,7 @@ static void *watchdog_main(void *p) {
         if (current != NULL && now - entry > WATCHDOG_ALONE_NS) {
             dump_and_abort("a thread ran 10 s without an OS call");
         }
-        if (current == NULL && pick_ready() == NULL && now - entry > WATCHDOG_NS &&
+        if (!gate_closed && current == NULL && pick_ready() == NULL && now - entry > WATCHDOG_NS &&
             now - last_host_progress > WATCHDOG_NS) {
             dump_and_abort("no thread can run and nothing woke one for 5 s");
         }

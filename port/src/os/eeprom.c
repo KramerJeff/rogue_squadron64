@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "os_internal.h"
 #include <PR/os_eeprom.h>
@@ -8,6 +9,7 @@
 
 static u8 store[EEPROM_BYTES];
 static char save_path[1024];
+int (*rs64_eeprom_rename)(const char *from, const char *to) = rename;
 
 void rs64_eeprom_set_path(const char *path) {
     FILE *f;
@@ -37,18 +39,31 @@ s32 osEepromLongRead(OSMesgQueue *mq, u8 address, u8 *buffer, int nbytes) {
     return 0;
 }
 
-s32 osEepromLongWrite(OSMesgQueue *mq, u8 address, u8 *buffer, int nbytes) {
+static void save(void) {
+    char tmp[sizeof(save_path) + 4];
     FILE *f;
+    int ok;
+    snprintf(tmp, sizeof(tmp), "%s.tmp", save_path);
+    f = fopen(tmp, "wb");
+    if (f == NULL) {
+        return;
+    }
+    ok = fwrite(store, 1, EEPROM_BYTES, f) == EEPROM_BYTES;
+    ok = fflush(f) == 0 && ok;
+    ok = fsync(fileno(f)) == 0 && ok;
+    ok = fclose(f) == 0 && ok;
+    if (!ok || rs64_eeprom_rename(tmp, save_path) != 0) {
+        unlink(tmp);
+    }
+}
+
+s32 osEepromLongWrite(OSMesgQueue *mq, u8 address, u8 *buffer, int nbytes) {
     if (!in_range(address, nbytes)) {
         return -1;
     }
     memcpy(store + address * 8, buffer, (size_t)nbytes);
     if (save_path[0] != '\0') {
-        f = fopen(save_path, "wb");
-        if (f != NULL) {
-            fwrite(store, 1, EEPROM_BYTES, f);
-            fclose(f);
-        }
+        save();
     }
     return 0;
 }

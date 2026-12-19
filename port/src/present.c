@@ -6,6 +6,7 @@
 #include <time.h>
 
 #include "gles/gles.h"
+#include "lifecycle.h"
 #include "png.h"
 #include "present.h"
 #include "rs64_native.h"
@@ -47,6 +48,7 @@ static const char *exit_screenshot;
 static int exit_countdown = -1;
 static int screenshot_done;
 static int screenshot_result;
+static int surface_lost;
 
 #ifdef RS64_HAVE_SDL2
 static SDL_Window *window;
@@ -81,7 +83,7 @@ static void window_present(void) {
     int w;
     int h;
 
-    if (window == NULL) {
+    if (window == NULL || !rs64_present_surface_ok()) {
         return;
     }
     SDL_GL_GetDrawableSize(window, &w, &h);
@@ -102,6 +104,12 @@ static void window_events(void) {
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) {
             rs64_exit(0);
+        } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_MINIMIZED) {
+            rs64_present_surface_lost();
+            rs64_game_request_pause(1);
+        } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_RESTORED) {
+            rs64_present_surface_restored();
+            rs64_game_request_pause(0);
         }
     }
 }
@@ -342,6 +350,18 @@ int rs64_present_write_screenshot(const char *path) {
     r = screenshot_result;
     pthread_mutex_unlock(&lock);
     return r;
+}
+
+void rs64_present_surface_lost(void) {
+    __atomic_store_n(&surface_lost, 1, __ATOMIC_SEQ_CST);
+}
+
+void rs64_present_surface_restored(void) {
+    __atomic_store_n(&surface_lost, 0, __ATOMIC_SEQ_CST);
+}
+
+int rs64_present_surface_ok(void) {
+    return !__atomic_load_n(&surface_lost, __ATOMIC_SEQ_CST);
 }
 
 u32 rs64_present_presented(void) {

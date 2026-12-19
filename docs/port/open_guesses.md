@@ -127,6 +127,12 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 92 | The thin grey vertical bar that hangs below the X-wing at level 0x0C's mission frame 60 is in the game (a trail, a beam or a shadow) and not a stray polygon (3d Task 5, `m3d_level_load_0c.png`) | An owner N64 capture of level 0x0C's first seconds, or run the level a few more frames and see whether the bar moves with the craft | level 0x0C |
 | 93 | The AT-ST level (0x14) draws no HUD at all (no lives icon, no radar) and its walker's legs stand one forward and one back at frame 60; the T-16 on level 0x10 shows its lives icon slanted. These are taken as the game's own choices for those vehicles (3d Task 5, `m3d_level_load_14.png`, `m3d_level_load_10.png`) | An owner N64 capture of the AT-ST level and of Beggar's Canyon in their first seconds | the AT-ST level, Beggar's Canyon |
 
+## Thor app (milestone 5)
+
+| # | Guess (task) | How to confirm | Shows on |
+|---|---|---|---|
+| 94 | Up to 0.2 s of sound queued in SDL when the game pauses (the sink queues while less than 0.2 s is waiting) plays after the resume, and the owner does not hear it as a glitch; the AI thread also finishes the two buffers the game had queued into the paused device. Clearing the queue on pause would drop that sound instead (5 Task 2) | Task 8's lid check: close the lid mid-mission with music playing, open it, and listen to the first moment after the unlock | the first moment of sound after every resume |
+
 ## Confirmed
 
 | # | Guess (task) | Confirmed by |

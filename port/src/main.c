@@ -24,11 +24,25 @@
 #include "exit_at.h"
 #include "first_demo.h"
 #include "mission_hooks.h"
+#include "lifecycle.h"
 
 void rs_main(void);
 
 static struct Rs64ExitAt exit_at;
 static u32 frames_at_milestone;
+static long long clock_at_milestone;
+#ifndef __ANDROID__
+static struct Rs64ExitAt pause_at;
+static double resume_after = -1;
+#endif
+
+static void sleep_seconds(double seconds) {
+    struct timespec wait;
+    wait.tv_sec = (time_t)seconds;
+    wait.tv_nsec = (long)((seconds - (double)wait.tv_sec) * 1e9);
+    while (nanosleep(&wait, &wait) != 0) {
+    }
+}
 
 static void usage(FILE *out) {
     fprintf(out,
@@ -36,7 +50,8 @@ static void usage(FILE *out) {
             "            [--headless | --window] [--screenshot <file.png>] [--audio] [--audio-dump <file.wav>] [--demo <0-5>]\n");
 #ifndef __ANDROID__
     fprintf(out, "            [--input <script>] [--complete-mission <mission frame>] [--fixed-step]\n"
-                 "            [--mission <level> [--craft <0-8>] [--cutscene]] [--cheat <code>]...\n");
+                 "            [--mission <level> [--craft <0-8>] [--cutscene]] [--cheat <code>]...\n"
+                 "            [--pause-at <milestone>[#<count>][+<seconds>] --resume-after <seconds>]\n");
 #endif
 }
 
@@ -86,13 +101,24 @@ static int load_input(const char *path) {
 }
 #endif
 
+#ifndef __ANDROID__
+static void *pause_later(void *unused) {
+    sleep_seconds(pause_at.seconds);
+    rs64_game_pause();
+    printf("paused\n");
+    fflush(stdout);
+    sleep_seconds(resume_after);
+    rs64_game_resume();
+    printf("resumed\n");
+    fflush(stdout);
+    return NULL;
+}
+#endif
+
 static void *exit_later(void *unused) {
-    struct timespec wait;
-    wait.tv_sec = (time_t)exit_at.seconds;
-    wait.tv_nsec = (long)((exit_at.seconds - (double)wait.tv_sec) * 1e9);
-    while (nanosleep(&wait, &wait) != 0) {
-    }
-    printf("frames: %u\n", rs64_vi_swap_count() - frames_at_milestone);
+    sleep_seconds(exit_at.seconds);
+    printf("frames: %u time: %.3f\n", rs64_vi_swap_count() - frames_at_milestone,
+           (double)(rs64_clock_now_ns() - clock_at_milestone) / 1e9);
     if (!rs64_present_exit_after_frames(3)) {
         rs64_exit(0);
     }
@@ -105,12 +131,16 @@ void rs64_milestone(const char *name) {
     fflush(stdout);
 #ifndef __ANDROID__
     rs64_script_milestone(name);
+    if (rs64_exit_at_hit(&pause_at, name) && pthread_create(&t, NULL, pause_later, NULL) == 0) {
+        pthread_detach(t);
+    }
 #endif
     if (!rs64_exit_at_hit(&exit_at, name)) {
         return;
     }
     if (exit_at.seconds > 0) {
         frames_at_milestone = rs64_vi_swap_count();
+        clock_at_milestone = rs64_clock_now_ns();
         exit_at.name = NULL;
         if (pthread_create(&t, NULL, exit_later, NULL) == 0) {
             pthread_detach(t);
@@ -224,6 +254,18 @@ int main(int argc, char **argv) {
             craft = 1;
         } else if (strcmp(argv[i], "--cutscene") == 0) {
             rs64_cutscene_set(1);
+        } else if (strcmp(argv[i], "--pause-at") == 0 && i + 1 < argc) {
+            if (!rs64_exit_at_parse(&pause_at, argv[++i])) {
+                usage(stderr);
+                return 1;
+            }
+        } else if (strcmp(argv[i], "--resume-after") == 0 && i + 1 < argc) {
+            char *end;
+            resume_after = strtod(argv[++i], &end);
+            if (*end != '\0' || !(resume_after >= 0)) {
+                usage(stderr);
+                return 1;
+            }
         } else if (strcmp(argv[i], "--cheat") == 0 && i + 1 < argc) {
             if (!rs64_cheat_add(argv[++i])) {
                 usage(stderr);
@@ -240,6 +282,12 @@ int main(int argc, char **argv) {
         usage(stderr);
         return 1;
     }
+#ifndef __ANDROID__
+    if ((pause_at.name != NULL) != (resume_after >= 0)) {
+        usage(stderr);
+        return 1;
+    }
+#endif
     if (rs64_rom_load(rom, err, sizeof(err)) != 0) {
         fprintf(stderr, "rs64: %s\n", err);
         return 2;

@@ -5,6 +5,8 @@
 #include <PR/os_vi.h>
 
 static pthread_mutex_t vi_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t vi_resumed = PTHREAD_COND_INITIALIZER;
+static int paused;
 static int started;
 static OSMesgQueue *vi_mq;
 static OSMesg vi_msg;
@@ -24,6 +26,10 @@ void rs64_vi_retrace(void) {
     OSMesg msg;
     u32 retrace;
     pthread_mutex_lock(&vi_lock);
+    if (paused) {
+        pthread_mutex_unlock(&vi_lock);
+        return;
+    }
     tick++;
     mq = vi_mq;
     msg = vi_msg;
@@ -34,10 +40,25 @@ void rs64_vi_retrace(void) {
     }
 }
 
+void rs64_vi_pause(int on) {
+    pthread_mutex_lock(&vi_lock);
+    paused = on;
+    pthread_cond_broadcast(&vi_resumed);
+    pthread_mutex_unlock(&vi_lock);
+}
+
 static void *vi_main(void *p) {
     struct timespec next;
     clock_gettime(CLOCK_MONOTONIC, &next);
     for (;;) {
+        pthread_mutex_lock(&vi_lock);
+        if (paused) {
+            while (paused) {
+                pthread_cond_wait(&vi_resumed, &vi_lock);
+            }
+            clock_gettime(CLOCK_MONOTONIC, &next);
+        }
+        pthread_mutex_unlock(&vi_lock);
         next.tv_nsec += 1000000000L / 60;
         if (next.tv_nsec >= 1000000000L) {
             next.tv_nsec -= 1000000000L;

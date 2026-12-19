@@ -128,8 +128,17 @@ static int submit_then_read(void) {
     return 0;
 }
 
+static void surface_lost_and_restored(void) {
+    check(rs64_present_surface_ok(), "the surface starts usable");
+    rs64_present_surface_lost();
+    check(!rs64_present_surface_ok(), "the surface is lost");
+    rs64_present_surface_restored();
+    check(rs64_present_surface_ok(), "the surface is restored");
+}
+
 int main(void) {
     no_display_falls_back();
+    surface_lost_and_restored();
     if (submit_then_read() == 77) {
         fprintf(stderr, "no EGL display; skipping the off screen case\n");
         return failures != 0 ? 1 : 77;

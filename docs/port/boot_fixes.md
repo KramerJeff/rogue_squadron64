@@ -770,3 +770,13 @@ stopped once more in the mission. Each fix is patched by field name and has a te
 
 Levels 0x10, 0x11, 0x12 and 0x14 run no intro cutscene with `--cutscene`: `shouldShowCutsceneForLevelStage` returns 0
 for type 0 on every level from 0x10 up, so the game goes straight to the mission, as from the menus.
+
+## Milestone 5: pause and resume (Task 2)
+
+Port-only fixes; no game file changed.
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `port/src/os/thread.c` | the watchdog's "no thread can run" check is skipped while the pause gate is closed, and the resume resets its progress stamps | a pause longer than 5 s with every game thread waiting on a queue aborted the run | `test_lifecycle_watchdog` |
+| `port/src/os/eeprom.c` | the save is written to `eeprom.bin.tmp`, `fsync`ed and renamed into place | an app killed mid-write left a short `eeprom.bin`, which the next start treats as no save | `test_eeprom_atomic` |
+| `port/src/os/vi.c` | no retrace while paused, and the 60 Hz schedule restarts at the resume | the absolute-time loop would have fired every missed tick at once after a pause | `test_lifecycle` (`pause_resume_100_times`) |

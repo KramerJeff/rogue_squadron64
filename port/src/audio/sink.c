@@ -15,6 +15,7 @@ static const char *wav_path;
 static Rs64Wav *wav;
 static unsigned wav_rate;
 static int use_sdl;
+static int sink_paused;
 
 #ifdef RS64_HAVE_SDL2
 static SDL_AudioDeviceID device;
@@ -42,7 +43,7 @@ static void sdl_play(const u8 *bytes, u32 size, u32 rate) {
             return;
         }
         device_rate = rate;
-        SDL_PauseAudioDevice(device, 0);
+        SDL_PauseAudioDevice(device, sink_paused);
     }
     if (size > sizeof(host)) {
         size = sizeof(host);
@@ -79,6 +80,25 @@ static void hear(const u8 *bytes, u32 size, u32 rate) {
     }
 #endif
     pthread_mutex_unlock(&sink_lock);
+}
+
+void rs64_audio_sink_pause(int paused) {
+    pthread_mutex_lock(&sink_lock);
+    sink_paused = paused != 0;
+#ifdef RS64_HAVE_SDL2
+    if (device != 0) {
+        SDL_PauseAudioDevice(device, sink_paused);
+    }
+#endif
+    pthread_mutex_unlock(&sink_lock);
+}
+
+int rs64_audio_sink_paused(void) {
+    int paused;
+    pthread_mutex_lock(&sink_lock);
+    paused = sink_paused;
+    pthread_mutex_unlock(&sink_lock);
+    return paused;
 }
 
 int rs64_audio_sink_open(int kind, const char *dump_path) {

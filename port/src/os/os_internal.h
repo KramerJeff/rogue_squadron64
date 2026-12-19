@@ -35,6 +35,14 @@ int rs64_vi_mode(OSViMode *mode, u32 *special_features);
 extern void (*rs64_gfx_task_hook)(OSTask *task);
 extern void (*rs64_audio_task_hook)(OSTask *task);
 void rs64_eeprom_set_path(const char *path);
+extern int (*rs64_eeprom_rename)(const char *from, const char *to);
+void rs64_clock_pause(void);
+void rs64_clock_resume(void);
+long long rs64_clock_paused_ns(void);
+long long rs64_clock_now_ns(void);
+void rs64_vi_pause(int paused);
+void rs64_os_gate_close(void);
+void rs64_os_gate_open(void);
 
 typedef struct Rs64Thread Rs64Thread;
 
