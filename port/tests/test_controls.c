@@ -47,6 +47,20 @@ static void defaults_match_today(void) {
     check(rs64_controls_invert_y() == 0, "default invert");
 }
 
+static void startup_state_is_default(void) {
+    static const Rs64Source expected[RS64_N64_COUNT] = {
+        RS64_SRC_A,     RS64_SRC_B,     RS64_SRC_LT,      RS64_SRC_LB,      RS64_SRC_RT,
+        RS64_SRC_START, RS64_SRC_RS_UP, RS64_SRC_RS_DOWN, RS64_SRC_RS_LEFT, RS64_SRC_RS_RIGHT,
+    };
+    int i;
+    for (i = 0; i < RS64_N64_COUNT; i++) {
+        check(rs64_controls_binding((Rs64N64Button)i) == expected[i], "startup binding");
+    }
+    check(rs64_controls_dead_zone_step() == 3, "startup dead zone step");
+    check(rs64_controls_response() == RS64_RESPONSE_LINEAR, "startup response");
+    check(rs64_controls_invert_y() == 0, "startup invert");
+}
+
 static void bind_swaps(void) {
     rs64_controls_reset();
     rs64_controls_bind(RS64_N64_A, RS64_SRC_B);
@@ -170,6 +184,7 @@ static void names(void) {
 }
 
 int main(void) {
+    startup_state_is_default();
     defaults_match_today();
     bind_swaps();
     bind_from_unbound_unbinds_old();

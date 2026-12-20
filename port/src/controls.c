@@ -11,10 +11,13 @@
 static const int dead_zone_values[RS64_DEAD_ZONE_STEPS] = {1638, 3277, 4915, 8000, 11469};
 static const char *const dead_zone_labels[RS64_DEAD_ZONE_STEPS] = {"5%", "10%", "15%", "24%", "35%"};
 
-static const Rs64Source default_bindings[RS64_N64_COUNT] = {
-    RS64_SRC_A,     RS64_SRC_B,       RS64_SRC_LT,      RS64_SRC_LB,      RS64_SRC_RT,
-    RS64_SRC_START, RS64_SRC_RS_UP,   RS64_SRC_RS_DOWN, RS64_SRC_RS_LEFT, RS64_SRC_RS_RIGHT,
-};
+#define DEFAULT_BINDINGS_INIT                                                                              \
+    {                                                                                                      \
+        RS64_SRC_A, RS64_SRC_B, RS64_SRC_LT, RS64_SRC_LB, RS64_SRC_RT, RS64_SRC_START, RS64_SRC_RS_UP,     \
+            RS64_SRC_RS_DOWN, RS64_SRC_RS_LEFT, RS64_SRC_RS_RIGHT,                                         \
+    }
+
+static const Rs64Source default_bindings[RS64_N64_COUNT] = DEFAULT_BINDINGS_INIT;
 
 static const char *const button_names[RS64_N64_COUNT] = {
     "A", "B", "Z", "L", "R", "START", "C-UP", "C-DOWN", "C-LEFT", "C-RIGHT",
@@ -41,10 +44,7 @@ static const u32 source_pad_bits[RS64_SRC_COUNT] = {
     0,                0,
 };
 
-static int bindings[RS64_N64_COUNT] = {
-    RS64_SRC_A,     RS64_SRC_B,       RS64_SRC_LT,      RS64_SRC_LB,      RS64_SRC_RT,
-    RS64_SRC_START, RS64_SRC_RS_UP,   RS64_SRC_RS_DOWN, RS64_SRC_RS_LEFT, RS64_SRC_RS_RIGHT,
-};
+static int bindings[RS64_N64_COUNT] = DEFAULT_BINDINGS_INIT;
 static int dead_zone_step = RS64_DEAD_ZONE_DEFAULT;
 static int response = RS64_RESPONSE_LINEAR;
 static int invert_y;

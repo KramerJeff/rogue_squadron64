@@ -30,6 +30,8 @@ enum {
     ROW_RESET
 };
 
+_Static_assert(RS64_PANEL_CONTROL_ROWS == ROW_RESET + 1, "controls rows");
+
 enum { CAPTURE_TIMEOUT_MS = 5000 };
 
 static long long default_now_ms(void) {
