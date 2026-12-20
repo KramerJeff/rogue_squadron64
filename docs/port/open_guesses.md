@@ -155,6 +155,7 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 115 | The first frame after a resume counts the whole pause as one frame, so `MAX` reads up to 999.9 for the second after a resume, and that is acceptable (5 Task 7) | Task 8: close and open the lid with the display on | a misleading `MAX` after every resume |
 | 116 | Bionic's `backtrace_symbols_fd` writes frames that name `librs64.so` with offsets the owner can resolve, besides the `pc` and `image base` lines (5 Task 7) | the first crash on the Thor | a backtrace with bare addresses only |
 | 117 | The `mission_fixed_repeat` aborts after `save_loaded` were a game thread held in the kernel for over 5 s (a page fault or file call on `/mnt/c` under the full run's IO), not a spin: no abort was reproduced (102 loaded runs to the title passed before the fix), and the evidence is the missing backtrace and the `D` waits seen in loaded runs (Watchdog fix) | Full `ctest -j4` runs with no watchdog abort at `save_loaded`; if one comes back, its dump now shows a thread that stayed in state `R` | a watchdog abort right after `save_loaded` |
+| 118 | Even sharp 2D (decisions.md, "Full resolution") looks right on the Thor: text and HUD icons sharp with no visible softening, no lines between tiles of a 2D picture made of several rectangles | The owner's Thor recording of level 0, the pause menu and the results screen | the look of every 2D element at full resolution |
 
 ## Confirmed
 

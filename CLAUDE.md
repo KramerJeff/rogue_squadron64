@@ -124,7 +124,7 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   Its `rs64` and test programs run on the device from `/data/local/tmp` through the Windows `adb`
   (`%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`). Port code is built without `-ffreestanding`; game code keeps it.
   On the Thor, push `rs64` and the ROM to `/data/local/tmp/rs64`, run
-  `./rs64 --rom rogue_squadron.z64 --save-dir save --exit-at title_screen --screenshot title.png --timeout 120`,
+  `./rs64 --rom rogue_squadron.z64 --save-dir save --exit-at title_screen --render-size 320x240 --screenshot title.png --timeout 120`,
   pull `title.png` to `build/golden/thor_title_screen.png` and compare it with
   `python3 tools/port/compare_png.py build/golden/title_screen.png build/golden/thor_title_screen.png --max-bad 0.02`
   (2%: the Thor's driver rounds texel ties in the stretched photo the other way from Mesa). `rs64` exports no

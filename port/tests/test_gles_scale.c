@@ -1,0 +1,38 @@
+#include <stdio.h>
+
+#include "../src/gles/gles.h"
+
+static int failures;
+
+static void check(int ok, const char *what) {
+    if (!ok) {
+        fprintf(stderr, "FAIL %s\n", what);
+        failures++;
+    }
+}
+
+static void span(float a, float b, float scale, int start, int length) {
+    int s = -1;
+    int l = -1;
+
+    rs64_gles_span(a, b, scale, &s, &l);
+    if (s != start || l != length) {
+        fprintf(stderr, "FAIL span(%g, %g, %g) gives %d+%d, want %d+%d\n", a, b, scale, s, l, start, length);
+        failures++;
+    }
+}
+
+int main(void) {
+    check(rs64_gles_decal_factor(240) == -1.0f, "decal factor is -1 at 240 rows");
+    check(rs64_gles_decal_factor(1080) == -4.5f, "decal factor is -4.5 at 1080 rows");
+    span(10, 20, 1, 10, 10);
+    span(10, 20, 4.5f, 45, 45);
+    span(20, 30, 4.5f, 90, 45);
+    span(10.25f, 20.5f, 1, 10, 10);
+    span(30, 10, 2, 60, 0);
+    if (failures != 0) {
+        return 1;
+    }
+    printf("test_gles_scale: ok\n");
+    return 0;
+}

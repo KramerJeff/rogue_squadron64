@@ -74,7 +74,7 @@ static int submit_then_read(void) {
         return 0;
     }
     close(fd);
-    mode = rs64_present_start(RS64_PRESENT_OFFSCREEN, 320, 240);
+    mode = rs64_present_start(RS64_PRESENT_OFFSCREEN, 0, 0);
     if (mode == RS64_PRESENT_HEADLESS) {
         unlink(path);
         return 77;
@@ -123,6 +123,30 @@ static int submit_then_read(void) {
         check(rgba[(229 * 320 + 160) * 4 + 1] == 0, "vi_placed: black from row 229");
         check(rgba[(236 * 320 + 160) * 4 + 1] == 0, "vi_placed: black below the picture");
     }
+    free(rgba);
+    rgba = NULL;
+    rs64_present_set_render_size(640, 480);
+    green_frame(&frame);
+    rs64_present_submit(&frame);
+    rs64_present_show(0x10100000);
+    check(rs64_present_write_screenshot(path) == 0, "render_size: screenshot written");
+    check(rs64_png_read(path, &rgba, &w, &h) == 0 && w == 640 && h == 480, "render_size: 640x480 PNG after the size changes");
+    if (rgba != NULL) {
+        int i;
+        int green = 0;
+        for (i = 0; i < 640 * 480; i++) {
+            green += rgba[i * 4] == 0 && rgba[i * 4 + 1] == 255 && rgba[i * 4 + 2] == 0;
+        }
+        check(green == 640 * 480, "render_size: every pixel of the bigger frame is green");
+    }
+    free(rgba);
+    rgba = NULL;
+    rs64_present_set_render_size(0, 0);
+    green_frame(&frame);
+    rs64_present_submit(&frame);
+    rs64_present_show(0x10100000);
+    check(rs64_present_write_screenshot(path) == 0, "render_size: screenshot written after going back");
+    check(rs64_png_read(path, &rgba, &w, &h) == 0 && w == 320 && h == 240, "render_size: back to 320x240 off screen");
     free(rgba);
     unlink(path);
     return 0;
