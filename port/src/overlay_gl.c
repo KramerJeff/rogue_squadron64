@@ -36,7 +36,7 @@ static void upload(const Rs64FrameStats *s) {
     glBindTexture(GL_TEXTURE_2D, (GLuint)bound);
 }
 
-void rs64_overlay_draw(const Rs64FrameStats *s, int changed, int w, int h) {
+void rs64_overlay_draw(const Rs64FrameStats *s, int changed, int w, int h, int tw, int th) {
     int x;
     int y;
     int pw;
@@ -50,7 +50,7 @@ void rs64_overlay_draw(const Rs64FrameStats *s, int changed, int w, int h) {
     if (texture == 0 || changed) {
         upload(s);
     }
-    rs64_overlay_place(w, h, &x, &y, &pw, &ph);
+    rs64_overlay_place(w, h, tw, th, &x, &y, &pw, &ph);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
     glBlitFramebuffer(0, 0, RS64_OVERLAY_W, RS64_OVERLAY_H, x, h - y, x + pw, h - y - ph, GL_COLOR_BUFFER_BIT,
                       GL_NEAREST);

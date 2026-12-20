@@ -37,7 +37,7 @@ ASM_DIRS  := $(shell find asm -type d -not -path "asm/nonmatchings*" -not -path 
 ASM_FILES := $(foreach dir,$(ASM_DIRS),$(wildcard $(dir)/*.s))
 BIN_FILES := $(shell find assets -type f -name "*.bin" -not -path "assets/main*" -not -path "assets/the_data_blob.bin" -not -path "assets/blob/*")
 BLOB_DIR   := assets/blob
-BLOB_FILES := $(shell find $(BLOB_DIR)/files $(BLOB_DIR)/zz -type f 2>/dev/null)
+BLOB_FILES := $(shell $(PYTHON) $(TOOLSDIR)/pack_assets.py --deps $(BLOB_DIR))
 
 # libultra 2.0I, the final-ROM build (libultra_rom), compiled with IDO 5.3 from ultralib/src. The objects are the
 # ones the linker script names; their flags follow ultralib's makefiles/ido.mk for version I.
@@ -161,6 +161,10 @@ build/%.o: %.bin | $(BUILD_DIRS)
 
 $(BLOB_DIR)/layout.json: | $(TOOLSDIR)/extract_assets.py
 	$(PYTHON) $(TOOLSDIR)/extract_assets.py rogue_squadron.z64 $(BLOB_DIR)
+
+ifneq ($(BLOB_FILES),)
+$(BLOB_FILES):
+endif
 
 build/assets/the_data_blob.bin: $(BLOB_DIR)/layout.json $(TOOLSDIR)/pack_assets.py $(BLOB_FILES) | $(BUILD_DIRS)
 	$(PYTHON) $(TOOLSDIR)/pack_assets.py $(BLOB_DIR) $@

@@ -433,10 +433,28 @@
  extern s16 gHudHighResVariant;
  // gNpcCategoryHeads[11] (the NPC slot pool, see symbol_files). Read as an array element: as a plain scalar the
  // load is scheduled above the preceding texture-id store.
-@@ -562,6 +648,103 @@
+@@ -562,6 +648,121 @@
   * into the render lists (arg2 = render context), 5 starts the fade (arg2 = &rate), 12 resets the lives display.
   * hud_and_pause_menu.h declares msg as s32 while npc_update passes a u16; the (u16) cast gives the target's andi.
   */
++static Mat4x3 *sRs64RadarMtx;
++
++static void rs64WidenHud(struct HudState *hud) {
++    s32 sw = getScreenWidth();
++    s32 k;
++    s32 dx;
++    f32 half;
++
++    for (k = 1; k <= 8; k++) {
++        rs64_widescreen_shift_set(&hud->elems[k], rs64_widescreen_hud_shift((s32)hud->elems[k].xpos + sw / 2, sw));
++    }
++    if (sRs64RadarMtx != NULL) {
++        dx = rs64_widescreen_shift_for(&hud->elems[7]);
++        half = gSceneViewSlots[0].cam.fov * 0.008726646f;
++        (*sRs64RadarMtx)[3][0] = 0.55f + (f32)dx * 0.9f * 1.3333334f * sinf(half) / ((f32)(sw / 2) * cosf(half));
++    }
++}
++
 +static int rs64_hud_elem_on_top(s32 i) {
 +    switch (i) {
 +    case 1:
@@ -537,7 +555,7 @@
  s32 handleHUD(struct NpcContext *self, u16 msg, void *payload) {
      char buf[24];
      struct HudState *hud = (struct HudState *)self->ctx;
-@@ -573,7 +756,7 @@
+@@ -573,7 +774,7 @@
          Mat4x3 *mtx;
          s32 y;
  
@@ -546,7 +564,33 @@
          self->ctx = (UNIDENTIFIED_TYPE *)hud;
          initHudElement(hud, 0, &hud->barTexIds[1], NULL, 0, 0, 1.0f, 0);
          hud->elems[0].flags |= 0x2400003;
-@@ -780,7 +963,7 @@
+@@ -608,6 +809,8 @@
+         hud->radar = initializeRadar(&hud->radarMesh, &mtx);
+         buildScaleMat34(*mtx, 0.13f, 0.13f, 0.2f);
+         translateMat34(*mtx, 0.55f, -0.372f, 0.9f);
++        sRs64RadarMtx = mtx;
++        rs64_widescreen_shift_clear();
+         rs_strcpy((char *)buf, (char *)gPlayerCraftAssetPaths[getPlayerVehicleId(0)]);
+         i = probeNumberedAssetFilenameInline(buf, NULL, gHudHighResVariant);
+         hud->texIds[7] = loadAndRelocateAsset(buf, NULL, 0);
+@@ -701,6 +904,8 @@
+     case 2:
+         releaseMeshInstance(hud->medal);
+         rs_free(hud->radar);
++        sRs64RadarMtx = NULL;
++        rs64_widescreen_shift_clear();
+         break;
+     case 3: {
+         f32 *dt = (f32 *)payload;
+@@ -767,6 +972,7 @@
+         s32 idx;
+ 
+         if (gCurrentLevel != 0x14) {
++            rs64WidenHud(hud);
+             renderRadarMinimap(hud->radar);
+             if (gSceneViewSlots[0].camera->viewMode == 3 && (gGameSettings.unlockAndSettingsFlags[0] & 0x10) && hasCockpitRadarPanel(hud->radar)) {
+                 struct meshdef0_inner *m = hud->radarMesh;
+@@ -780,7 +986,7 @@
              }
              if (!(gMissionFlags & 0x180) || !(gHudOpacity <= 0.0f) ||
                  gSceneViewSlots[0].camera->viewMode == 3) {
@@ -555,7 +599,7 @@
                      struct meshdef0_inner *m = hud->radarMesh;
  
                      if ((m->next_meshdef0_pointer = (struct meshdef0 *)*ctx->overlayList) != NULL) {
-@@ -831,6 +1014,9 @@
+@@ -831,6 +1037,9 @@
                          idx = i;
                          break;
                      }
@@ -565,7 +609,7 @@
                      if (idx >= 0) {
                          struct PauseMenuElem *head;
  
-@@ -897,6 +1083,7 @@
+@@ -897,6 +1106,7 @@
                  }
              }
          }
@@ -573,7 +617,7 @@
          if (hud->dimState != 0) {
              drawPauseMenu(ctx, (struct PauseScreenHud *)hud);
          }
-@@ -968,76 +1155,6 @@
+@@ -968,76 +1178,6 @@
   * of the same object, with the hud.h names where they agree.
   */
  
@@ -650,7 +694,7 @@
  
  extern u8 gPauseRaisedMissionFlag100;
  extern s32 gSceneViSetFlags;
-@@ -1143,6 +1260,7 @@
+@@ -1143,6 +1283,7 @@
          if (f >= 1.0f) {
              s->dimState = 3;
              s->dimFade = 1.0f;
@@ -658,7 +702,7 @@
          }
          return;
      }
-@@ -1860,7 +1978,9 @@
+@@ -1860,7 +2001,9 @@
  INCLUDE_ASM("asm/nonmatchings/mission_overlay/hud_and_pause_menu", fake_func_800C41AC);
  
  // Garbage words in the .rodata alignment padding after drawPauseMenu's last literal (1.3f).

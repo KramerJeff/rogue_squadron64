@@ -10,7 +10,7 @@ set(save "${WORK}/title_rate_save")
 file(REMOVE_RECURSE "${save}")
 file(MAKE_DIRECTORY "${save}")
 execute_process(
-    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen+10 --headless --timeout 150
+    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --no-settings --exit-at title_screen+10 --headless --timeout 150
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out
     ERROR_VARIABLE err)

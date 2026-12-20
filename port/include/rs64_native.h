@@ -16,6 +16,14 @@ void *rs64_low_alloc(unsigned int size);
 void rs64_milestone(const char *name);
 void rs64_frame_note(int frame, const float *pos);
 void rs64_mission_result_note(int result);
+void rs64_mission_stats_note(float elapsed, unsigned int time, unsigned int shots, unsigned int landed, int kills,
+                             int saved, int bonus);
+int rs64_frame_rate_min_retraces(int game_value, int in_flight);
+void rs64_frame_rate_set_in_flight(int on);
+int rs64_frame_rate_in_flight(void);
+float rs64_frame_rate_fixed_step(void);
+void rs64_frame_rate_mission_start(void);
+int rs64_frame_rate_mission_step(float dt, int *whole);
 int rs64_complete_mission_parse(const char *arg);
 int rs64_complete_mission_due(int frame);
 void rs64_app_pause_mission_start(void);
@@ -66,5 +74,22 @@ void *rs64_fn_ptr(unsigned int handle);
 void rs64_musyx_voice_in_ram(int voice);
 unsigned short rs64_jfif_width(void *state);
 unsigned short rs64_jfif_height(void *state);
+void rs64_gfx_tag_texture_addr(unsigned int rdram_addr, const char *asset_key);
+void rs64_gfx_tag_texture_addr_sized(unsigned int rdram_addr, const char *asset_key, unsigned short width, unsigned short height);
+void rs64_gfx_set_pending_asset_key(const char *asset_key);
+void rs64_gfx_set_pending_hmt_key(const char *hmt_path, unsigned int tex_index, const char *tex_name);
+void rs64_gfx_commit_pending_asset_tag(unsigned int rdram_addr, unsigned short width, unsigned short height);
+void rs64_gfx_on_texture_arena_free(unsigned int freed_addr, unsigned int freed_size, unsigned int arena_end);
+void rs64_gfx_clear_texture_tags(void);
+
+#define RS64_WIDE_MARK_AREA 0x00575301u
+#define RS64_WIDE_MARK_SHIFT 0x00575302u
+float rs64_widescreen_x_scale(float aspect);
+float rs64_widescreen_current(void);
+float rs64_widescreen_wide_scale(void);
+int rs64_widescreen_hud_shift(int x, int screen_width);
+void rs64_widescreen_shift_set(const void *key, int dx);
+int rs64_widescreen_shift_for(const void *key);
+void rs64_widescreen_shift_clear(void);
 
 #endif

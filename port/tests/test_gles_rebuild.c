@@ -83,7 +83,7 @@ static int panel_pixel_lit(int *sx, int *sy) {
     Rs64FrameStats s = {60, 16.7, 50.0, 5.0};
     int x, y, pw, ph, px, py, scale;
 
-    rs64_overlay_place(W, H, &x, &y, &pw, &ph);
+    rs64_overlay_place(W, H, W, H, &x, &y, &pw, &ph);
     scale = pw / RS64_OVERLAY_W;
     rs64_overlay_render(&s, panel);
     for (py = 0; py < RS64_OVERLAY_H; py++) {
@@ -109,7 +109,7 @@ static void draw_and_read(const char *when) {
     textured_frame();
     rs64_gles_draw_frame(&frame);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, rs64_gles_framebuffer());
-    rs64_overlay_draw(&s, 0, W, H);
+    rs64_overlay_draw(&s, 0, W, H, W, H);
     rs64_gles_read_rgba(pixels);
     p = &pixels[(H / 2 * W + W / 4) * 4];
     snprintf(what, sizeof(what), "%s: the textured triangle shows the texture (got %d,%d,%d)", when, p[0], p[1], p[2]);

@@ -50,7 +50,7 @@ int main(void) {
     glClear(GL_COLOR_BUFFER_BIT);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, rs64_gles_framebuffer());
 
-    rs64_overlay_draw(&s, 1, W, H);
+    rs64_overlay_draw(&s, 1, W, H, 1440, 1080);
 
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_binding);
     check((GLuint)read_binding == rs64_gles_framebuffer(), "the read framebuffer is put back");
@@ -59,7 +59,7 @@ int main(void) {
     glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, screen);
     check(glGetError() == GL_NO_ERROR, "no GL error");
 
-    rs64_overlay_place(W, H, &x, &y, &pw, &ph);
+    rs64_overlay_place(W, H, 1440, 1080, &x, &y, &pw, &ph);
     scale = pw / RS64_OVERLAY_W;
     rs64_overlay_render(&s, panel);
     for (py = 0; py < RS64_OVERLAY_H; py++) {

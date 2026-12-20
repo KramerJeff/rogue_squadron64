@@ -41,6 +41,8 @@ enum {
     RS64_KEY_F3 = 1 << 13
 };
 
+#define RS64_INPUT_DEAD_ZONE 8000
+
 typedef struct RS64InputState {
     s16 lx, ly, rx, ry;
     u16 lt, rt;
@@ -49,6 +51,7 @@ typedef struct RS64InputState {
 } RS64InputState;
 
 void rs64_input_map(const RS64InputState *in, OSContPad *out);
+void rs64_input_state(RS64InputState *s);
 void rs64_input_poll(OSContPad *out);
 void rs64_input_start(void);
 void rs64_input_read(OSContPad *out);

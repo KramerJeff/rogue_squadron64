@@ -5,6 +5,7 @@
 #include <PR/mbi.h>
 
 #include "gfx.h"
+#include "../widescreen.h"
 
 #define MAX_COMMANDS 1000000
 #define MAX_DEPTH 32
@@ -64,10 +65,20 @@ static void moveword(u32 w0, u32 w1) {
     }
 }
 
+static void widescreen_mark(Rs64GfxDraw *d, u32 w0, u32 w1) {
+    if (w0 == RS64_WIDE_MARK_AREA) {
+        d->wide = w1 != 0;
+    } else if (w0 == RS64_WIDE_MARK_SHIFT) {
+        d->x_shift = (float)(s32)w1 / 4.0f;
+    }
+}
+
 static void run_state(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {
     Rs64GfxDraw *d = &state.draw;
     switch (op) {
         case OP(G_SPNOOP):
+            widescreen_mark(d, w0, w1);
+            break;
         case OP(G_RDPLOADSYNC):
         case OP(G_RDPPIPESYNC):
         case OP(G_RDPTILESYNC):
@@ -157,6 +168,8 @@ void rs64_gfx_interpret(u32 list, Rs64GfxFrame *f) {
     u32 count = 0;
     int used;
 
+    state.draw.wide = 0;
+    state.draw.x_shift = 0.0f;
     pos.start = rs64_gfx_resolve(list);
     pos.pc = NULL;
     if (pos.start == NULL) {

@@ -11,9 +11,12 @@
 #include "gles/gles.h"
 #include "lifecycle.h"
 #include "overlay.h"
+#include "panel.h"
 #include "png.h"
 #include "present.h"
 #include "rs64_native.h"
+#include "settings.h"
+#include "widescreen.h"
 
 #ifdef RS64_HAVE_SDL2
 #include <EGL/egl.h>
@@ -237,11 +240,11 @@ static void bottom_window_event(int event) {
 }
 #endif
 
-static void overlay_draw(int w, int h) {
+static void overlay_draw(int w, int h, int tw, int th) {
     if (!rs64_overlay_on() || !have_stats) {
         return;
     }
-    rs64_overlay_draw(&stats, overlay_dirty, w, h);
+    rs64_overlay_draw(&stats, overlay_dirty, w, h, tw, th);
     overlay_dirty = 0;
 }
 
@@ -259,15 +262,16 @@ static void window_present(void) {
         return;
     }
     SDL_GL_GetDrawableSize(window, &w, &h);
-    rs64_viewport_4_3(w, h, &x, &y, &vw, &vh);
     rs64_gles_size(&tw, &th);
+    rs64_viewport_target(w, h, rs64_settings_get(RS64_SET_WIDESCREEN), tw, th, &x, &y, &vw, &vh);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, rs64_gles_framebuffer());
     rs64_gles_window_bind();
     glDisable(GL_SCISSOR_TEST);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glBlitFramebuffer(0, 0, tw, th, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    overlay_draw(w, h);
+    overlay_draw(w, h, tw, th);
+    rs64_panel_draw(w, h);
     SDL_GL_SwapWindow(window);
 }
 
@@ -278,7 +282,7 @@ void rs64_present_window_event(int event) {
     } else if (event == SDL_WINDOWEVENT_RESTORED || event == SDL_WINDOWEVENT_SHOWN ||
                event == SDL_WINDOWEVENT_MAXIMIZED) {
         rs64_present_surface_restored();
-        rs64_game_request_pause(0);
+        rs64_game_request_pause(rs64_panel_open());
     }
 }
 
@@ -343,6 +347,17 @@ static void window_events(void) {
     }
 #endif
 }
+
+static void panel_tick(void) {
+    RS64InputState s;
+
+    if (!rs64_panel_open()) {
+        return;
+    }
+    rs64_input_state(&s);
+    rs64_panel_input(&s);
+    window_present();
+}
 #endif
 
 static int has_display(void) {
@@ -372,7 +387,35 @@ static void wanted_size(int *w, int *h) {
         windowed = 1;
     }
 #endif
-    rs64_render_size(fw, fh, windowed, dw, dh, w, h);
+    rs64_render_size_for(rs64_settings_get(RS64_SET_RESOLUTION), rs64_settings_get(RS64_SET_WIDESCREEN), fw, fh, windowed, dw, dh, w, h);
+}
+
+static void follow_anti_aliasing(void) {
+    static int applied;
+    static unsigned seen;
+    unsigned generation = rs64_settings_generation();
+
+    if (applied && generation == seen) {
+        return;
+    }
+    applied = 1;
+    seen = generation;
+    rs64_gles_msaa_set(rs64_settings_get(RS64_SET_ANTI_ALIASING));
+}
+
+static void follow_aspect(void) {
+    int w;
+    int h;
+    int wide = rs64_settings_get(RS64_SET_WIDESCREEN) != RS64_WIDE_OFF;
+
+    rs64_gles_size(&w, &h);
+    if (wide && h > 0 && (long long)w * 3 > (long long)h * 4) {
+        rs64_widescreen_set_current((float)w / (float)h);
+    } else {
+        wide = 0;
+        rs64_widescreen_set_current(4.0f / 3.0f);
+    }
+    rs64_gles_set_widescreen(wide);
 }
 
 static void follow_size(void) {
@@ -389,6 +432,8 @@ static void follow_size(void) {
     if (w != cw || h != ch || rs64_gles_framebuffer() == 0) {
         rs64_gles_target_init(w, h);
     }
+    follow_anti_aliasing();
+    follow_aspect();
 }
 
 static int open_context(int mode) {
@@ -706,6 +751,7 @@ static void *present_main(void *unused) {
             pthread_mutex_unlock(&lock);
 #ifdef RS64_HAVE_SDL2
             window_events();
+            panel_tick();
 #endif
             continue;
         }

@@ -8,7 +8,7 @@
 typedef struct {
     unsigned int program;
     int prim, env, fog, blend, lod;
-    int screen, vp_scale, vp_trans, fb, ymap;
+    int screen, vp_scale, vp_trans, fb, xoff, ymap;
     int tc[2];
     int tex[2];
 } Rs64GlesProgram;
@@ -27,6 +27,11 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f);
 void rs64_gles_read_rgba(u8 *out);
 void rs64_gles_size(int *width, int *height);
 unsigned int rs64_gles_framebuffer(void);
+int rs64_msaa_samples(int setting, int gl_max_samples);
+int rs64_gles_msaa_set(int setting);
+unsigned int rs64_gles_draw_framebuffer(void);
+void rs64_gles_msaa_resize(int width, int height);
+void rs64_gles_msaa_resolve(void);
 const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp);
 void rs64_gles_test_break_next_shader(void);
 void rs64_gles_context_lost(void);
@@ -35,5 +40,7 @@ void rs64_gles_shader_forget(void);
 unsigned int rs64_gles_generation(void);
 float rs64_gles_decal_factor(int out_h);
 void rs64_gles_span(float a, float b, float scale, int *start, int *length);
+void rs64_gles_set_widescreen(int on);
+float rs64_gles_virtual_width(float fb_w, int out_w, int out_h, int wide);
 
 #endif

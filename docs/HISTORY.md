@@ -1808,6 +1808,25 @@ Lessons:
   sound plays; exactness belongs to the replay comparison.
 - Delegated agents rewrote a shared scratch script; give each agent its own scripts and check shared ones after.
 
+## Asset and image extraction completed (2026-12-14)
+
+Branch `claude/finish-asset-extraction`. Closed the remaining items from the asset extraction and image converter
+reviews and added the last three image formats to `tools/convert_images.py`:
+
+- **Asset packer and build:** `pack_assets.py` raises `PackError` (instead of a `KeyError` traceback) when an
+  unchanged file's `zz/` stream is missing while still allowing edited files to recompress without it, and exposes
+  `--deps` so the `Makefile` notices deleted `files/` or `zz/` entries. `data_blob.md` documents the 36,016 bytes
+  (`0x8CB0`) of `0xFF` free space at the end of the ROM, and `test_assets.py` covers nested directories, missing `zz/`
+  streams and `make` deleted-asset detection (22 tests).
+- **Partial-header images and raw backdrops (44 files):** `convert_images.py` decodes the 15 font glyph sheets and
+  icon/medal images in `data/fonts/`, the 28 raw backdrops in `data/backdrop/`, and `dbg_data/dbg_font` (paletted
+  partial-header files place their palette at `0x0C` before the pixels).
+- **Terrain textures (1,397 tiles):** `convert_images.py` unswizzles the `0x820`-byte `64×64` CI4 + `RGBA5551` TLUT
+  records in `data/level/tex` (`terrainTextureLoaderWorker`, `grid_cell_cache.c`) to `assets/png/data/level/tex/`.
+- **Converter review items:** zero file offsets map to `None` (`NULL`), HMT `texture_offset == 0` returns `[]`, a
+  broken extra layer no longer drops its main image, texture names stop at 16 bytes, stale outputs in `assets/png/`
+  are pruned, and `image_files.md` / `hmp.md` document the two `parseImageFile` original-game quirks (`test_convert_images.py`: 42 tests).
+
 ## Thor port milestone 3a: input and menus (2026-12-17)
 
 A gamepad or keyboard drives the game through `osContGetReadData` (`port/src/input/`), with the owner's default
@@ -1947,7 +1966,7 @@ Lessons:
 - A float cast to an unsigned type is undefined in C and differs across MIPS, arm64 and x86; a test of it needs the
   float-cast-overflow sanitizer, or x86 can pass by luck.
 - libultra enables the FPU invalid-operation trap, so a NaN or out-of-range conversion stops the N64 rather than
-  giving 0x7FFFFFFF; the native helper returns the clamp instead of stopping (guess 122).
+  giving 0x7FFFFFFF; the native helper returns the clamp instead of stopping (guess 130).
 - Milestone 5 Task 6 (lid close, Home, resume) passed on the Thor the same day: Android kept the EGL context across
   three background trips, so the context rebuild path has still run only on Mesa.
 
@@ -1970,7 +1989,7 @@ Lessons:
   present thread and raced with the game; fonts and art are now loaded on the game thread and handed over as copies.
 - Save and restore the read and draw framebuffers separately. Restoring one `GL_FRAMEBUFFER` binding collapsed the
   two that the present code relies on.
-- Android does not hide a `Presentation` with its activity (guess 127 was wrong). The app dismisses it in `onStop`
+- Android does not hide a `Presentation` with its activity (guess 135 was wrong). The app dismisses it in `onStop`
   and shows it again in `onStart`.
 - Ask the owner for screenshots and photos early. The desktop second window's picture was only ever seen in
   screenshots, and the size fault (1025 against 1080) only showed on the device.

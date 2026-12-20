@@ -99,6 +99,15 @@ unsigned int rs64_gles_framebuffer(void) {
 void rs64_gles_context_lost(void) {
 }
 
+int rs64_gles_msaa_set(int setting) {
+    (void)setting;
+    return 0;
+}
+
+void rs64_gles_set_widescreen(int on) {
+    (void)on;
+}
+
 unsigned int rs64_gles_generation(void) {
     return 0;
 }
@@ -120,7 +129,7 @@ unsigned int rs64_gles_target_framebuffer(const Rs64GlesTarget *t) {
     return 0;
 }
 
-void rs64_overlay_draw(const Rs64FrameStats *s, int changed, int w, int h) {
+void rs64_overlay_draw(const Rs64FrameStats *s, int changed, int w, int h, int tw, int th) {
     gl_used();
 }
 

@@ -10,7 +10,7 @@ set(save "${WORK}/boot_gfx_tasks_save")
 file(REMOVE_RECURSE "${save}")
 file(MAKE_DIRECTORY "${save}")
 execute_process(
-    COMMAND ${CMAKE_COMMAND} -E env RS64_GFX_STATS=1 "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at save_loaded --headless --timeout 60
+    COMMAND ${CMAKE_COMMAND} -E env RS64_GFX_STATS=1 "${RS64}" --rom "${rom}" --save-dir "${save}" --no-settings --exit-at save_loaded --headless --timeout 60
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out
     ERROR_VARIABLE err)

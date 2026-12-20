@@ -55,6 +55,59 @@ static void overflow_stack(void) {
     recurse(0);
 }
 
+static struct sigaction chained;
+static struct sigaction chainer;
+
+static void chain_handler(int sig, siginfo_t *info, void *ctx) {
+    chained.sa_sigaction(sig, info, ctx);
+    sigaction(SIGSEGV, &chainer, NULL);
+}
+
+static void fault_under_chainer(void) {
+    sigaction(SIGSEGV, NULL, &chained);
+    memset(&chainer, 0, sizeof(chainer));
+    chainer.sa_sigaction = chain_handler;
+    chainer.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    sigemptyset(&chainer.sa_mask);
+    sigaction(SIGSEGV, &chainer, NULL);
+    alarm(5);
+    *(volatile int *)(uintptr_t)8 = 1;
+}
+
+static int count_reports_under_chainer(int *status) {
+    int fds[2];
+    pid_t pid;
+    static const char pattern[] = "crash: signal";
+    char buf[4096];
+    size_t matched = 0;
+    int count = 0;
+    ssize_t n, i;
+    if (pipe(fds) != 0) {
+        return -1;
+    }
+    pid = fork();
+    if (pid == 0) {
+        close(fds[0]);
+        dup2(fds[1], 2);
+        rs64_install_crash_handler();
+        fault_under_chainer();
+        _exit(0);
+    }
+    close(fds[1]);
+    while ((n = read(fds[0], buf, sizeof(buf))) > 0) {
+        for (i = 0; i < n; i++) {
+            matched = buf[i] == pattern[matched] ? matched + 1 : (buf[i] == pattern[0] ? 1 : 0);
+            if (matched == sizeof(pattern) - 1) {
+                count++;
+                matched = 0;
+            }
+        }
+    }
+    close(fds[0]);
+    waitpid(pid, status, 0);
+    return count;
+}
+
 int main(void) {
     u8 *base;
     u8 *end;
@@ -107,6 +160,14 @@ int main(void) {
         int st;
         child_report(overflow_stack, big_err, sizeof(big_err), &st);
         check(strstr(big_err, "crash: signal 11") != NULL, "stack overflow reported");
+    }
+    {
+        int st = 0;
+        int count = count_reports_under_chainer(&st);
+        check(count == 1, "a crash under a signal chainer is reported once");
+        check(!(WIFSIGNALED(st) && WTERMSIG(st) == SIGALRM), "a crash under a signal chainer ends the process");
+        check((WIFSIGNALED(st) && WTERMSIG(st) == SIGSEGV) || (WIFEXITED(st) && WEXITSTATUS(st) == 128 + SIGSEGV),
+              "a crash under a signal chainer ends with the crash signal");
     }
     {
         int before = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);

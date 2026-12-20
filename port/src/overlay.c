@@ -1,61 +1,32 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "font.h"
 #include "overlay.h"
 #include "present.h"
+#include "settings.h"
 
 #define GAP 16
 #define BAR_SCALE_MAX 5
 #define CORNER_SCALE_MAX 3
 
-static const struct {
-    char c;
-    unsigned char rows[RS64_OVERLAY_GLYPH_H];
-} glyphs[] = {
-    {' ', {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
-    {'0', {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}},
-    {'1', {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}},
-    {'2', {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}},
-    {'3', {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E}},
-    {'4', {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}},
-    {'5', {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E}},
-    {'6', {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}},
-    {'7', {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}},
-    {'8', {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}},
-    {'9', {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C}},
-    {'.', {0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C}},
-    {'A', {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}},
-    {'D', {0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C}},
-    {'F', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10}},
-    {'G', {0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F}},
-    {'M', {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11}},
-    {'P', {0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10}},
-    {'R', {0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11}},
-    {'S', {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E}},
-    {'V', {0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04}},
-    {'W', {0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0A}},
-    {'X', {0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11}},
-};
-
-static int shown;
-
 void rs64_overlay_toggle(void) {
-    __atomic_xor_fetch(&shown, 1, __ATOMIC_SEQ_CST);
+    rs64_settings_set(RS64_SET_FRAME_TIMES, !rs64_settings_get(RS64_SET_FRAME_TIMES));
 }
 
 void rs64_overlay_set(int on) {
-    __atomic_store_n(&shown, on ? 1 : 0, __ATOMIC_SEQ_CST);
+    rs64_settings_set(RS64_SET_FRAME_TIMES, on ? 1 : 0);
 }
 
 int rs64_overlay_on(void) {
-    return __atomic_load_n(&shown, __ATOMIC_SEQ_CST);
+    return rs64_settings_get(RS64_SET_FRAME_TIMES);
 }
 
 static int clamp(int v, int lo, int hi) {
     return v < lo ? lo : v > hi ? hi : v;
 }
 
-void rs64_overlay_place(int w, int h, int *x, int *y, int *pw, int *ph) {
+void rs64_overlay_place(int w, int h, int tw, int th, int *x, int *y, int *pw, int *ph) {
     int vx;
     int vy;
     int vw;
@@ -63,7 +34,7 @@ void rs64_overlay_place(int w, int h, int *x, int *y, int *pw, int *ph) {
     int bar;
     int scale;
 
-    rs64_viewport_4_3(w, h, &vx, &vy, &vw, &vh);
+    rs64_viewport_target(w, h, rs64_settings_get(RS64_SET_WIDESCREEN), tw, th, &vx, &vy, &vw, &vh);
     bar = w - (vx + vw);
     scale = (bar - 2 * GAP) / RS64_OVERLAY_W;
     if (scale >= 1) {
@@ -99,14 +70,7 @@ void rs64_overlay_lines(const Rs64FrameStats *s, char lines[RS64_OVERLAY_LINES][
 }
 
 int rs64_overlay_glyph(char c, unsigned char rows[RS64_OVERLAY_GLYPH_H]) {
-    size_t i;
-    for (i = 0; i < sizeof(glyphs) / sizeof(glyphs[0]); i++) {
-        if (glyphs[i].c == c) {
-            memcpy(rows, glyphs[i].rows, RS64_OVERLAY_GLYPH_H);
-            return 1;
-        }
-    }
-    return 0;
+    return rs64_font_glyph(c, rows);
 }
 
 void rs64_overlay_render(const Rs64FrameStats *s, unsigned char *rgba) {

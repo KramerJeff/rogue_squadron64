@@ -14,7 +14,7 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 | 4 | Sound: audio microcode, MusyX synth, GSM speech, SDL output | Done 2026-12-20 (8796451: 3D sound float conversions) |
 | 5 | The Thor app, one screen: APK, ROM picker with sha1 check, Thor controls, vibration as the Rumble Pak, saves in app storage | Done 2026-12-20 but for Task 8's tabled owner checks (Task 6 passed on the Thor) |
 | 6 | Both screens: bottom screen with radar, objectives, shields and lives, secondary weapon and ammo, per the approved mockup; the top screen drops all four (owner, 2026-12-20) | Done 2026-12-20 (d667274 to 38c25ff1; the owner checked it on the Thor). Design: `superpowers/specs/2026-12-20-thor-port-m6-both-screens-design.md` |
-| 7 | Widescreen and 60 fps. 60 fps is the riskiest goal and may end as "the original frame rate, steady" | Designed in outline |
+| 7 | Widescreen and 60 fps. 60 fps is the riskiest goal and may end as "the original frame rate, steady" | Done on `claude/settings-panel-graphics-49d67c` (2026-12-20): Widescreen (Off, 16:9, Fill) and a 60 fps setting in the settings panel |
 | 8 | Play-through: every mission, cutscene and menu checked; renderer gaps fixed | Not started |
 
 ### Added during milestone 3
@@ -35,14 +35,22 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
   target is their upscaled emulator recording of level 0 (`build/golden/level 0 run upscaled.mkv`, ignored): "look
   like that or better". Planned straight after the Thor render fixes make the 320x240 picture N64-accurate. Built 2026-12-19 on
   `claude/thor-full-res-3d-aa1d16` (`docs/port/thor_app.md`, "Full resolution"); waiting for the owner's Thor
-  recording. Next: an in-game settings panel to switch it (owner request, 2026-12-19).
-- ⚑ **Anti-aliasing** (MSAA). Cheap on the Thor's GPU.
+  recording. The in-game settings panel that switches it is done on `claude/settings-panel-graphics-49d67c` (2026-12-20).
+- **Anti-aliasing** (MSAA): done on `claude/settings-panel-graphics-49d67c` (2026-12-20), a settings-panel option.
 - **Always use the game's high-resolution mode.** The game has a 640x480 mode for the Expansion Pak; it needs no
   new art.
 - **Push back the fog: approved (owner, 2026-12-19).** A longer draw distance on the Thor than the N64's. The fog
   hides distant terrain and pop-in, and the game itself stops drawing far objects, so it needs a game patch as
   well as fog changes. Risky: it changes how missions play. Planned after the Thor render fixes make the
   N64-accurate fog right first; it should be a setting that can return to the N64's distance.
+  **Deferred (owner, 2026-12-20): needs a larger terrain grid first.** One number, `gTerrainViewDistance`, sets the
+  grid's reach, the far plane, the fog and the object cut-off (`isSphereInViewFrustum`). The grid arrays are 64x64
+  with a 650-cell cap that also sizes the cell cache; at the N64 distance it already reaches about 35 cells and draws
+  up to 410, and doubling the reach crashed level 0. The enhancement: grow the grid arrays, row spans and index stride
+  in a port patch and size the cell cap by the scale squared at level load (about 5,900 cells, 2 MB, at 3x), allocated
+  outside the 8 MB game heap; check the terrain texture cache. `isSphereVisibleInSceneView` (DAT spawners spawn only
+  off screen) must keep the N64 far plane. The full record is in `docs/port/decisions.md` ("Settings Task 7"). The
+  settings panel already has a hidden Draw distance row for it.
 - ⚑ **CRT or scanline filter**, as an option.
 
 ### Comfort
@@ -57,7 +65,7 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 ### Bottom screen
 
 - **Choose the screen for each HUD item: approved (owner, 2026-12-20).** A setting picks top, bottom or both for the radar, shields and lives, and secondary weapon (objectives stay bottom only). Milestone 6 keeps one placement table in port code so this only has to fill it; it needs a settings screen, which milestone 5 left out.
-- **Hide the bottom screen while the game is away: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8): the bottom panel kept showing the game over the lock screen after a lid close. The app now dismisses the presentation in `onStop` and shows it again in `onStart` (guess 127 was wrong: Android does not hide it with the activity).
+- **Hide the bottom screen while the game is away: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8): the bottom panel kept showing the game over the lock screen after a lid close. The app now dismisses the presentation in `onStop` and shows it again in `onStart` (guess 135 was wrong: Android does not hide it with the activity).
 - **Pause on lid close: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8). Closing the lid or pressing Home during play opens the game's own pause menu, as Start does; an open pause menu stays open, and menus, cutscenes and demos are left alone.
 - **Get the bottom screen back after minimising: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8): the bottom screen did not return after a minimise. The app shows the presentation again on every `onStart` whenever it is wanted and missing, including after the system dismissed it (6 Task 7 review, minor 1).
 - **Fill the whole bottom panel: done (milestone 6).** Found on 2026-12-20 (milestone 6 Task 8): the bottom surface came up 1240x1025, not 1240x1080. The presentation window now lays out full screen, past the system bars and any cutout, with the system bars hidden; the owner's re-check on 2026-12-20 confirmed 1240x1080.

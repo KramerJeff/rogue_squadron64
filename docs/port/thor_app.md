@@ -291,8 +291,8 @@ the shaders, the picture's target and every texture if Android lost it), then re
 to 0.2 s of sound sent by the game as it paused plays after the resume.
 
 Lines to look for in `files/logs/last_run.log` after a lid close: none on a good run.
-`rs64: the present thread did not let go of the window surface within 250 ms` means the handshake gave up (guesses 95 and 121),
-`rs64: the GL context was lost (...), rebuilding it` means the context was rebuilt (guess 120), and
+`rs64: the present thread did not let go of the window surface within 250 ms` means the handshake gave up (guesses 95 and 129),
+`rs64: the GL context was lost (...), rebuilding it` means the context was rebuilt (guess 128), and
 `rs64: could not rebuild the GL context: ...` means it failed (the picture stays black).
 
 ### Owner check (with Task 8)
@@ -304,9 +304,9 @@ Lines to look for in `files/logs/last_run.log` after a lid close: none on a good
 3. Press Home in flight, wait a few seconds, and come back to the app from the recent-apps list. Same result as
    step 2.
 4. Find a moment that rumbles (take hits in level 0 so the motor runs), and close the lid while it is vibrating. The
-   vibration stops within about half a second and stays off while the lid is closed (guess 119). After the unlock,
+   vibration stops within about half a second and stays off while the lid is closed (guess 127). After the unlock,
    rumble works again on the next hit.
-5. With the frame-time display on (Select), repeat step 2 once: the display comes back with the picture (guess 120).
+5. With the frame-time display on (Select), repeat step 2 once: the display comes back with the picture (guess 128).
 6. Close the app with Back and send `files/logs/last_run.log` (see the Task 7 check): it should hold none of the
    lines listed above.
 
@@ -363,4 +363,29 @@ ignored) shows:
 
 ### Still to check later
 
-- The desktop second window's picture has only been seen in screenshots, never on screen (guess 126).
+- The desktop second window's picture has only been seen in screenshots, never on screen (guess 134).
+## Anti-aliasing
+
+The settings panel's ANTI-ALIASING row (OFF, 2X, 4X; `anti_aliasing=off|2x|4x` in `settings.ini`) draws the game
+frame multisampled and resolves it before it is shown (decisions.md, "Anti-aliasing"). OFF draws exactly as before.
+
+### Measured (2026-12-20, command line, not the app)
+
+Demo 0 (level 0) at 1440x1080, offscreen, `RS64_FRAME_STATS=1`, the first 10 mission seconds, run from
+`/data/local/tmp/rs64_aa` with the screen locked and another agent's `rs64` runs on the Thor at the same time:
+
+| AA | fps | avg ms | render ms |
+|---|---|---|---|
+| off | 15-21 | 48-68 | 3.0-14.7 |
+| 2x | 15-21 | 48-66 | 3.5-18.2 |
+| 4x | 15-21 | 48-66 | 3.5-6.2 |
+
+2x and 4x cost nothing measurable here: frame times and render times match AA off. These runs do not settle the 33 ms
+target, since AA off itself ran at about 50 ms under those conditions (the window app at full speed runs at 30 fps).
+The 4x screenshot shows demo 0 drawn correctly with smooth edges.
+
+### Owner check (anti-aliasing)
+
+1. In the app, open the panel (Select), turn FRAME TIMES on and ANTI-ALIASING to 4X, close it and fly level 0.
+2. Edges of the craft and the hills should be smooth, and the readout's AVG should stay under 33 ms.
+3. Set 2X and OFF in turn; OFF should look exactly as before.

@@ -6,6 +6,7 @@
 
 #include "../src/input/input.h"
 #include "../src/overlay.h"
+#include "../src/panel.h"
 #include "../src/os/os_internal.h"
 #include "../src/os/si.h"
 
@@ -80,41 +81,36 @@ static void test_lb_maps_to_l(void) {
 }
 
 static void test_unmapped_buttons_do_nothing(void) {
-    pad_button(RS64_PAD_X | RS64_PAD_Y | RS64_PAD_RB | RS64_PAD_BACK, 0, "X, Y, RB and BACK");
+    pad_button(RS64_PAD_X | RS64_PAD_Y | RS64_PAD_RB, 0, "X, Y and RB");
 }
 
-static void toggle_step(u32 buttons, u32 keys, int expect_on, const char *what) {
+static void step(u32 buttons, u32 keys, int expect_open, const char *what) {
     RS64InputState in;
     OSContPad out;
     memset(&in, 0, sizeof(in));
     in.buttons = buttons;
     in.keys = keys;
     out = map(&in);
-    check(out.button == 0, "the display toggle sets no N64 button");
-    check(rs64_overlay_on() == expect_on, what);
+    check(out.button == 0 && out.stick_x == 0 && out.stick_y == 0, "the panel keys reach the game as nothing");
+    check(rs64_panel_open() == expect_open, what);
 }
 
-static void test_select_toggles_overlay(void) {
-    int start;
-    toggle_step(0, 0, rs64_overlay_on(), "release first");
-    start = rs64_overlay_on();
-    toggle_step(RS64_PAD_BACK, 0, !start, "pressing Select flips the display");
-    toggle_step(RS64_PAD_BACK, 0, !start, "holding Select does not flip it again");
-    toggle_step(0, 0, !start, "releasing Select changes nothing");
-    toggle_step(RS64_PAD_BACK, 0, start, "pressing Select again flips it back");
-    toggle_step(0, 0, start, "release");
-}
-
-static void test_f3_toggles_overlay(void) {
-    int start;
-    toggle_step(0, 0, rs64_overlay_on(), "release first");
-    start = rs64_overlay_on();
-    toggle_step(0, RS64_KEY_F3, !start, "pressing F3 flips the display");
-    toggle_step(0, RS64_KEY_F3, !start, "holding F3 does not flip it again");
-    toggle_step(RS64_PAD_BACK, RS64_KEY_F3, !start, "Select while F3 is held does not flip it");
-    toggle_step(0, 0, !start, "release");
-    toggle_step(0, RS64_KEY_F3, start, "pressing F3 again flips it back");
-    toggle_step(0, 0, start, "release");
+static void select_opens_panel_and_zeroes_pad(void) {
+    int before = rs64_overlay_on();
+    step(0, 0, 0, "released and closed first");
+    step(RS64_PAD_BACK, 0, 1, "pressing Select opens the panel");
+    step(RS64_PAD_BACK, 0, 1, "holding Select keeps it open");
+    step(0, 0, 1, "releasing Select keeps it open");
+    step(RS64_PAD_A | RS64_PAD_START, RS64_KEY_X, 1, "buttons while open go to the panel");
+    step(0, 0, 1, "release");
+    step(RS64_PAD_B, 0, 0, "B closes the panel");
+    step(RS64_PAD_B, 0, 0, "B held after closing still reaches the game as nothing");
+    step(0, 0, 0, "release");
+    step(0, RS64_KEY_F3, 1, "pressing F3 opens the panel");
+    step(0, 0, 1, "release");
+    step(0, RS64_KEY_F3, 0, "pressing F3 again closes it");
+    step(0, 0, 0, "release");
+    check(rs64_overlay_on() == before, "Select no longer toggles the readout");
 }
 
 static void triggers(void) {
@@ -277,8 +273,7 @@ int main(void) {
     test_dpad_maps_to_n64_dpad();
     test_lb_maps_to_l();
     test_unmapped_buttons_do_nothing();
-    test_select_toggles_overlay();
-    test_f3_toggles_overlay();
+    select_opens_panel_and_zeroes_pad();
     triggers();
     right_stick();
     left_stick();

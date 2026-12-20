@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "../src/overlay.h"
+#include "../src/settings.h"
 
 static int failures;
 
@@ -12,14 +13,28 @@ static void check(int ok, const char *what) {
     }
 }
 
-static void place(int w, int h, int *x, int *y, int *pw, int *ph) {
+static void place_target(int w, int h, int tw, int th, int *x, int *y, int *pw, int *ph) {
     *x = *y = *pw = *ph = -1;
-    rs64_overlay_place(w, h, x, y, pw, ph);
+    rs64_overlay_place(w, h, tw, th, x, y, pw, ph);
     printf("%dx%d: panel at %d,%d size %dx%d\n", w, h, *x, *y, *pw, *ph);
     check(*pw > 0 && *ph > 0, "the panel has a size");
     check(*pw % RS64_OVERLAY_W == 0 && *pw / RS64_OVERLAY_W == *ph / RS64_OVERLAY_H && *ph % RS64_OVERLAY_H == 0,
           "the panel is a whole multiple of the font panel");
     check(*x >= 0 && *y >= 0 && *x + *pw <= w && *y + *ph <= h, "the panel is inside the screen");
+}
+
+static void place(int w, int h, int *x, int *y, int *pw, int *ph) {
+    place_target(w, h, 320, 240, x, y, pw, ph);
+}
+
+static void test_panel_follows_the_target_not_the_setting(void) {
+    int x, y, pw, ph;
+    rs64_settings_set(RS64_SET_WIDESCREEN, RS64_WIDE_16_9);
+    place_target(2400, 1080, 1440, 1080, &x, &y, &pw, &ph);
+    check(x >= 1920 && pw == RS64_OVERLAY_W * 5, "16:9 setting, 4:3 target: the panel uses the 4:3 picture's bar");
+    place_target(2400, 1080, 1920, 1080, &x, &y, &pw, &ph);
+    check(x >= 2160, "16:9 setting, 16:9 target: the panel is right of the 16:9 picture");
+    rs64_settings_set(RS64_SET_WIDESCREEN, RS64_WIDE_OFF);
 }
 
 static void test_thor_screen_uses_right_bar(void) {
@@ -80,7 +95,7 @@ static void test_every_character_has_a_glyph(void) {
         }
     }
     check(rs64_overlay_glyph(' ', rows) && (rows[0] | rows[3] | rows[6]) == 0, "space is blank");
-    check(!rs64_overlay_glyph('Q', rows), "an unknown character has no glyph");
+    check(!rs64_overlay_glyph('~', rows), "an unknown character has no glyph");
 }
 
 static void test_render_draws_text_on_black(void) {
@@ -125,6 +140,7 @@ int main(void) {
     test_1080p_uses_right_bar();
     test_square_screen_uses_top_right_corner();
     test_exact_4_3_uses_top_right_corner();
+    test_panel_follows_the_target_not_the_setting();
     test_lines();
     test_every_character_has_a_glyph();
     test_render_draws_text_on_black();
