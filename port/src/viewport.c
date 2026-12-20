@@ -1,6 +1,7 @@
 #include <stdlib.h>
 
 #include "present.h"
+#include "settings.h"
 
 #define N64_WIDTH 320
 #define N64_HEIGHT 240
@@ -18,25 +19,54 @@ void rs64_viewport_4_3(int w, int h, int *x, int *y, int *vw, int *vh) {
     *y = (h - *vh) / 2;
 }
 
-void rs64_render_size(int fixed_w, int fixed_h, int windowed, int drawable_w, int drawable_h, int *w, int *h) {
-    int x;
-    int y;
+static void fit_ratio(int w, int h, int num, int den, int *vw, int *vh) {
+    if ((long long)w * den >= (long long)h * num) {
+        *vh = h;
+        *vw = (int)((long long)h * num / den);
+    } else {
+        *vw = w;
+        *vh = (int)((long long)w * den / num);
+    }
+}
 
+void rs64_render_size_for(int setting_res, int wide, int fixed_w, int fixed_h, int windowed, int drawable_w, int drawable_h, int *w, int *h) {
     if (fixed_w > 0 && fixed_h > 0) {
         *w = fixed_w;
         *h = fixed_h;
         return;
     }
-    if (!windowed) {
-        *w = N64_WIDTH;
+    if (setting_res == RS64_RES_N64) {
         *h = N64_HEIGHT;
+        if (wide == RS64_WIDE_16_9) {
+            *w = 426;
+        } else if (wide == RS64_WIDE_FILL && windowed && drawable_w > 0 && drawable_h > 0) {
+            *w = (int)(((long long)N64_HEIGHT * drawable_w * 2 + drawable_h) / (2LL * drawable_h));
+        } else {
+            *w = N64_WIDTH;
+        }
         return;
     }
-    rs64_viewport_4_3(drawable_w, drawable_h, &x, &y, w, h);
+    if (!windowed) {
+        *h = N64_HEIGHT;
+        *w = wide == RS64_WIDE_16_9 ? 426 : N64_WIDTH;
+        return;
+    }
+    if (wide == RS64_WIDE_FILL) {
+        *w = drawable_w;
+        *h = drawable_h;
+    } else if (wide == RS64_WIDE_16_9) {
+        fit_ratio(drawable_w, drawable_h, 16, 9, w, h);
+    } else {
+        fit_ratio(drawable_w, drawable_h, 4, 3, w, h);
+    }
     if (*w < N64_WIDTH || *h < N64_HEIGHT) {
         *w = N64_WIDTH;
         *h = N64_HEIGHT;
     }
+}
+
+void rs64_render_size(int fixed_w, int fixed_h, int windowed, int drawable_w, int drawable_h, int *w, int *h) {
+    rs64_render_size_for(RS64_RES_FULL, RS64_WIDE_OFF, fixed_w, fixed_h, windowed, drawable_w, drawable_h, w, h);
 }
 
 static int side(const char *s, char **end) {

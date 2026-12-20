@@ -1,6 +1,7 @@
 #include <stdio.h>
 
 #include "../src/present.h"
+#include "../src/settings.h"
 
 static int failures;
 
@@ -60,6 +61,45 @@ static void test_render_size_offscreen_and_fixed(void) {
     size(640, 480, 0, 0, 0, 640, 480);
 }
 
+static void size_for(int res, int wide, int fw, int fh, int windowed, int dw, int dh, int w, int h) {
+    int gw = -1;
+    int gh = -1;
+
+    rs64_render_size_for(res, wide, fw, fh, windowed, dw, dh, &gw, &gh);
+    if (gw != w || gh != h) {
+        fprintf(stderr, "FAIL: size_for res %d wide %d %dx%d gives %dx%d, want %dx%d\n", res, wide, dw, dh, gw, gh, w, h);
+        failures++;
+    }
+}
+
+static void test_full_thor_is_1440x1080(void) {
+    size_for(RS64_RES_FULL, RS64_WIDE_OFF, 0, 0, 1, 2400, 1080, 1440, 1080);
+}
+
+static void test_n64_is_320x240(void) {
+    size_for(RS64_RES_N64, RS64_WIDE_OFF, 0, 0, 1, 2400, 1080, 320, 240);
+}
+
+static void test_n64_wide_is_426x240(void) {
+    size_for(RS64_RES_N64, RS64_WIDE_16_9, 0, 0, 1, 2400, 1080, 426, 240);
+}
+
+static void test_full_16_9_thor_is_1920x1080(void) {
+    size_for(RS64_RES_FULL, RS64_WIDE_16_9, 0, 0, 1, 2400, 1080, 1920, 1080);
+}
+
+static void test_full_fill_thor_is_2400x1080(void) {
+    size_for(RS64_RES_FULL, RS64_WIDE_FILL, 0, 0, 1, 2400, 1080, 2400, 1080);
+}
+
+static void test_n64_fill_thor_is_533x240(void) {
+    size_for(RS64_RES_N64, RS64_WIDE_FILL, 0, 0, 1, 2400, 1080, 533, 240);
+}
+
+static void test_fixed_size_wins(void) {
+    size_for(RS64_RES_N64, RS64_WIDE_FILL, 640, 480, 1, 2400, 1080, 640, 480);
+}
+
 static void parse(const char *s, int ok, int w, int h) {
     int gw = -1;
     int gh = -1;
@@ -88,6 +128,13 @@ int main(void) {
     test_render_size_follows_the_window();
     test_render_size_offscreen_and_fixed();
     test_render_size_parse();
+    test_full_thor_is_1440x1080();
+    test_n64_is_320x240();
+    test_n64_wide_is_426x240();
+    test_full_16_9_thor_is_1920x1080();
+    test_full_fill_thor_is_2400x1080();
+    test_n64_fill_thor_is_533x240();
+    test_fixed_size_wins();
     test_wide_screens_get_side_bars();
     test_square_screen_gets_top_and_bottom_bars();
     test_exact_4_3_fills_the_screen();

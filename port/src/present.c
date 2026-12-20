@@ -13,6 +13,7 @@
 #include "png.h"
 #include "present.h"
 #include "rs64_native.h"
+#include "settings.h"
 
 #ifdef RS64_HAVE_SDL2
 #include <GLES3/gl3.h>
@@ -201,7 +202,7 @@ static void wanted_size(int *w, int *h) {
         windowed = 1;
     }
 #endif
-    rs64_render_size(fw, fh, windowed, dw, dh, w, h);
+    rs64_render_size_for(rs64_settings_get(RS64_SET_RESOLUTION), rs64_settings_get(RS64_SET_WIDESCREEN), fw, fh, windowed, dw, dh, w, h);
 }
 
 static void follow_size(void) {
