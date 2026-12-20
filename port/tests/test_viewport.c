@@ -56,6 +56,14 @@ static void test_viewport_fill_on_thor(void) {
     expect_aspect(2400, 1080, RS64_WIDE_FILL, 0, 0, 2400, 1080);
 }
 
+static void size_for(int res, int wide, int fw, int fh, int windowed, int dw, int dh, int w, int h);
+
+static void test_fill_in_a_narrow_window_keeps_4_3(void) {
+    expect_aspect(800, 1000, RS64_WIDE_FILL, 0, 200, 800, 600);
+    size_for(RS64_RES_FULL, RS64_WIDE_FILL, 0, 0, 1, 800, 1000, 800, 600);
+    size_for(RS64_RES_N64, RS64_WIDE_FILL, 0, 0, 1, 800, 1000, 320, 240);
+}
+
 static void test_viewport_off_matches_4_3(void) {
     static const int sizes[][2] = {{2400, 1080}, {1920, 1080}, {1080, 1080}, {960, 720}, {333, 251}, {0, 0}};
     unsigned i;
@@ -178,6 +186,7 @@ int main(void) {
     test_viewport_16_9_on_thor();
     test_viewport_fill_on_thor();
     test_viewport_off_matches_4_3();
+    test_fill_in_a_narrow_window_keeps_4_3();
     if (failures != 0) {
         return 1;
     }
