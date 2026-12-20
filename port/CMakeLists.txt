@@ -246,7 +246,23 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_hud ${RS64_ROOT}/port/tests/game_radar_view.c ${RS64_ROOT}/port/tests/game_hud_targeting_view.c ${RS64_ROOT}/port/tests/game_dat_triggers_view.c
         ${RS64_ROOT}/port/tests/game_spline_view.c ${RS64_ROOT}/port/tests/game_cockpit_view.c
         ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
-    rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/bottom/placement.c)
+    set(RS64_ZLIB_SOURCES ${RS64_GAME_SOURCES})
+    list(FILTER RS64_ZLIB_SOURCES INCLUDE REGEX "/src/zlib/")
+    set(RS64_BOTTOM_ART_TEST_SOURCES ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/gfx/texture.c
+        ${RS64_PATCHED}/src/main/font_and_player_anim.c ${RS64_ZLIB_SOURCES}
+        ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/os/rom.c ${RS64_ROOT}/port/src/os/sha1.c)
+    rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
+        ${RS64_BOTTOM_ART_TEST_SOURCES})
+    target_link_libraries(test_game_hud_top PRIVATE Threads::Threads)
+    rs64_add_game_test(test_bottom_snapshot ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
+        ${RS64_BOTTOM_ART_TEST_SOURCES})
+    target_link_libraries(test_bottom_snapshot PRIVATE Threads::Threads)
+    rs64_add_game_test(test_bottom_art ${RS64_BOTTOM_ART_TEST_SOURCES})
+    target_link_libraries(test_bottom_art PRIVATE Threads::Threads)
+    target_compile_options(test_bottom_art PRIVATE -fsanitize=thread)
+    target_link_options(test_bottom_art PRIVATE -fsanitize=thread)
+    add_test(NAME test_bottom_art_rom COMMAND test_bottom_art rom ${RS64_ROOT}/rogue_squadron.z64)
+    set_tests_properties(test_bottom_art_rom PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60 LABELS boot)
     rs64_add_game_test(test_game_water_craft)
     rs64_add_game_test(test_game_wake ${RS64_ROOT}/port/tests/game_wake_stubs.c ${RS64_ROOT}/port/src/smoke_ramps.c ${RS64_ROOT}/port/src/rdram.c)
     set_target_properties(test_game_wake PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -287,7 +303,8 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
-    ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/run_log.c)
+    ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/run_log.c
+    ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c)
 if(NOT ANDROID)
     target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c ${RS64_MILESTONES})
     add_dependencies(rs64_port rs64_milestones)

@@ -158,6 +158,13 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 118 | Even sharp 2D (decisions.md, "Full resolution") looks right on the Thor: text and HUD icons sharp with no visible softening, no lines between tiles of a 2D picture made of several rectangles | The owner's Thor recording of level 0, the pause menu and the results screen | the look of every 2D element at full resolution |
 | 122 | `SetFXParameters` never gets NaN, an infinity or a value outside `trunc.w.s` range on the N64: libultra sets the invalid-operation enable bit in `osInitialize` and every thread context and the game never writes the FPU control register, so such a value would raise a floating-point exception and stop the thread. The port gives 0x7F (0x3FFF for doppler) there instead of stopping (Sound float casts) | A crash or freeze report from hardware with a sound emitter at an extreme distance or speed; or a trace of `s3dHandle` inputs in long missions on the port | volume, pan or pitch of a 3D sound in a case the N64 would have crashed |
 
+## Both screens (milestone 6)
+
+| # | Guess (task) | How to confirm | Shows on |
+|---|---|---|---|
+| 123 | The radar's texture coordinates count 64 units per texel (4096 across the 64-texel map, as `updateRadarMapTexCoords`' 0.45 x 4096 radius suggests) and s sits in the high half of each face's coordinate word (as guess 79), so `map_u`, `map_v` = (s & 0xFFF) / 64, (t & 0xFFF) / 64 put the craft where the top radar's centre is (6 Task 3) | Task 5: the bottom radar drawn from `map_u`, `map_v` and `heading_*` beside the top radar (placement both) in level 0 show the same terrain under the centre while flying | a bottom radar map offset or scrolling the wrong way |
+| 124 | The HUD's `texIds` and `fontTexIds` are material ids (indexes into `gMaterialSlots`), so `rs64_bottom_game_image` reaches the right `TextureDataSlot` through `gMaterialSlots[id].textureSlot` (6 Task 4) | Task 5: the bottom screen's weapon icon and lives digits drawn with `rs64_bottom_game_image` match the top HUD's in level 0 | a wrong or missing picture on the bottom screen |
+
 ## Confirmed
 
 | # | Guess (task) | Confirmed by |

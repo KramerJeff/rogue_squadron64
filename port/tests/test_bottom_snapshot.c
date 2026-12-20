@@ -1,0 +1,387 @@
+#include "mission_overlay/hud_and_pause_menu.c"
+
+#include <pthread.h>
+#include <stdio.h>
+
+#include "main/display_list_builder.h"
+#include "main/texture_loader.h"
+
+#include "../src/bottom/placement.h"
+#include "../src/bottom/snapshot.h"
+
+struct MissionState gMissionState;
+struct GameSettings gGameSettings;
+struct SceneViewSlot gSceneViewSlots[1];
+enum Level gCurrentLevel;
+u32 gMissionFlags;
+struct gMaterialSlots *gMaterialSlots;
+struct TextureDataSlot *gTextureDataSlots;
+u16 **gTextureTluts;
+u16 gTextureSlotCount;
+u16 gTextureTlutSlotCount;
+struct FrameRenderState gFrameRenderState;
+
+static struct CameraObject camera;
+static int failures;
+static int vehicle;
+static u8 ammo;
+static f32 craft[6];
+static int minimap_calls;
+
+static u8 palette[0x30] = {
+    0x00, 0x00, 0x00, 0x16, 0x16, 0x16, 0x2A, 0x2A, 0x2A, 0x3F, 0x3F, 0x3F,
+    0x55, 0x55, 0x55, 0x6A, 0x6A, 0x6A, 0x7F, 0x7F, 0x7F, 0x94, 0x94, 0x94,
+    0xAA, 0xAA, 0xAA, 0xBF, 0xBF, 0xBF, 0xD4, 0xD4, 0xD4, 0xE9, 0xE9, 0xE9,
+    0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+
+void renderRadarMinimap(struct Radar *radar) {
+    (void)radar;
+    minimap_calls++;
+}
+
+u8 hasCockpitRadarPanel(struct Radar *radar) {
+    (void)radar;
+    return 0;
+}
+
+enum PlayerCraft getPlayerVehicleId(s32 playerId) {
+    (void)playerId;
+    return vehicle;
+}
+
+u8 getHudSecondaryWeaponCount(void) {
+    return ammo;
+}
+
+f32 *getPlayerCraftPosition(s32 player) {
+    (void)player;
+    return craft;
+}
+
+static void check(int ok, const char *what) {
+    if (!ok) {
+        fprintf(stderr, "FAIL %s\n", what);
+        failures++;
+    }
+}
+
+static struct HudState hud;
+static struct Radar radar;
+static struct meshdef0_inner radarMesh;
+static struct meshdef0_inner *overlay;
+static struct meshdef0_inner *meshes;
+static struct PauseRenderTarget target;
+
+static void setup(void) {
+    int i;
+
+    __builtin_memset(&hud, 0, sizeof(hud));
+    __builtin_memset(&radar, 0, sizeof(radar));
+    hud.radarMesh = &radarMesh;
+    hud.radar = &radar;
+    for (i = 0; i < 0x800; i++) {
+        radar.colorIndexes[i] = (u8)(i * 7);
+    }
+    radar.texture.plte_offset = palette;
+    radar.arcBearingDeg = 90.0f;
+    radar.arcAlpha = 0.5f;
+    radar.faces[8].texture_coordinates[0] = ((u32)(0x1000 | 0x340) << 16) | (0x1000 | 0x0C0);
+    craft[3] = 0.0f;
+    craft[5] = 3.0f;
+    hud.colors[2] = (struct rgba){ 0x4F, 0xD9, 0x26, 0xB9 };
+    hud.colors[3] = (struct rgba){ 0xFF, 0xFF, 0x00, 0x5C };
+    hud.colors[6] = (struct rgba){ 0xD1, 0xB8, 0x07, 0xFF };
+    hud.elems[2].rgba = (struct rgba){ 1, 2, 3, 4 };
+    hud.secondaryWeaponType = 2;
+    hud.secondaryWeaponLevel = 1;
+    hud.texIds[7] = 21;
+    hud.texIds[8] = 22;
+    hud.texIds[9] = 23;
+    for (i = 0; i < 10; i++) {
+        hud.fontTexIds[i] = (u16)(30 + i);
+    }
+    hud.dimState = 0;
+    camera.viewMode = 2;
+    gSceneViewSlots[0].camera = &camera;
+    gCurrentLevel = 3;
+    gMissionFlags = 0;
+    gMissionState.numLives[0] = 3;
+    gMissionState.secondaryWeapon = 2;
+    gMissionState.completedObjectiveFlags = 0x5;
+    gMissionState.hiddenObjectiveFlags = 0x8;
+    gHudOpacity = 1.0f;
+    vehicle = 1;
+    ammo = 12;
+}
+
+static void draw(void) {
+    struct NpcContext self;
+    struct PauseRenderCtx ctx;
+
+    __builtin_memset(&self, 0, sizeof(self));
+    __builtin_memset(&ctx, 0, sizeof(ctx));
+    __builtin_memset(&target, 0, sizeof(target));
+    overlay = NULL;
+    meshes = NULL;
+    self.ctx = (UNIDENTIFIED_TYPE *)&hud;
+    ctx.ui = &target;
+    ctx.meshList = &meshes;
+    ctx.overlayList = &overlay;
+    handleHUD(&self, 4, &ctx);
+}
+
+static Rs64BottomState latest(void) {
+    Rs64BottomState s;
+    __builtin_memset(&s, 0xCD, sizeof(s));
+    rs64_bottom_latest(&s);
+    return s;
+}
+
+static int near(float a, float b) {
+    return __builtin_fabsf(a - b) < 1e-4f;
+}
+
+static void capture_copies_map_palette_and_status(void) {
+    Rs64BottomState s;
+    u32 before;
+
+    setup();
+    rs64_placement_bottom_available(0);
+    before = latest().sequence;
+    minimap_calls = 0;
+    draw();
+    s = latest();
+    check(minimap_calls == 1, "the game's minimap still ran");
+    check(s.sequence == before + 1, "one capture per draw");
+    check(s.in_mission == 1 && s.paused == 0, "in mission, not paused");
+    check(s.has_radar == 1, "radar present");
+    check(__builtin_memcmp(s.map, radar.colorIndexes, sizeof(s.map)) == 0, "map is colorIndexes as stored");
+    check(s.palette[0] == RS64_RGBA(0x00, 0x00, 0x00, 210), "palette 0 black at 210");
+    check(s.palette[1] == RS64_RGBA(0x16, 0x16, 0x16, 210), "palette 1 grey at 210");
+    check(s.palette[12] == RS64_RGBA(0xFF, 0x00, 0x00, 210), "palette 12 red");
+    check(s.palette[13] == RS64_RGBA(0x00, 0xFF, 0x00, 210), "palette 13 green");
+    check(s.palette[14] == RS64_RGBA(0x00, 0x00, 0xFF, 210), "palette 14 blue");
+    check(((const u8 *)&s.palette[12])[0] == 0xFF && ((const u8 *)&s.palette[12])[3] == 210, "PC byte order r first");
+    check(near(s.cone_dir_x, 1.0f) && near(s.cone_dir_z, 0.0f), "cone points at bearing 90");
+    check(near(s.cone_alpha, 0.5f), "cone alpha");
+    check(near(s.heading_x, 0.0f) && near(s.heading_z, 1.0f), "heading from craft velocity");
+    check(near(s.map_u, 0x340 / 64.0f) && near(s.map_v, 0x0C0 / 64.0f), "map centre in texels");
+    check(s.objective_count == 4, "level 3 has four objectives");
+    check(s.objectives[0].text_id == 0x4A && s.objectives[3].text_id == 0x4D, "objective text ids");
+    check(s.objectives[0].done == 1 && s.objectives[1].done == 0 && s.objectives[2].done == 1, "done flags");
+    check(s.objectives[3].hidden == 1 && s.objectives[0].hidden == 0, "hidden flags");
+    check(s.shield_upper == RS64_RGBA(0x4F, 0xD9, 0x26, 0xB9), "shield upper from colors[2]");
+    check(s.shield_lower == RS64_RGBA(0xFF, 0xFF, 0x00, 0x5C), "shield lower from colors[3]");
+    check(s.lives == 3, "lives");
+    check(s.has_weapon == 1 && s.weapon_id == 2 && s.weapon_level == 1 && s.weapon_ammo == 12, "weapon");
+    check(s.weapon_ring == RS64_RGBA(0xD1, 0xB8, 0x07, 0xFF), "ring from colors[6]");
+    check(s.image_ids[RS64_IMAGE_CRAFT] == 21 && s.image_ids[RS64_IMAGE_WEAPON] == 22 &&
+          s.image_ids[RS64_IMAGE_RING] == 23, "craft, weapon and ring texture ids");
+    check(s.image_ids[RS64_IMAGE_DIGIT0] == 30 && s.image_ids[RS64_IMAGE_DIGIT0 + 9] == 39, "digit texture ids");
+
+    rs64_placement_bottom_available(1);
+    hud.colors[2] = (struct rgba){ 0xEA, 0x00, 0x00, 0x40 };
+    draw();
+    s = latest();
+    check(s.shield_upper == RS64_RGBA(0xEA, 0x00, 0x00, 0x40), "skipped on top: shields still from colors[2]");
+    check(s.sequence == before + 2, "captures with the bottom screen too");
+}
+
+static void no_radar_on_level_0x14(void) {
+    Rs64BottomState s;
+    setup();
+    gCurrentLevel = 0x14;
+    minimap_calls = 0;
+    draw();
+    s = latest();
+    check(minimap_calls == 0, "0x14: no minimap");
+    check(s.in_mission == 1, "0x14: still in mission");
+    check(s.has_radar == 0, "0x14: no radar");
+    check(s.cone_alpha == 0.0f, "0x14: no cone");
+    check(s.objective_count == 0, "0x14: no objective row");
+    {
+        int i, zero = 1;
+        for (i = 0; i < 2048; i++) {
+            zero &= s.map[i] == 0;
+        }
+        check(zero, "0x14: map cleared");
+    }
+    setup();
+    hud.radar = NULL;
+    rs64_bottom_capture(&hud, NULL);
+    check(latest().has_radar == 0, "no radar object: no radar");
+}
+
+static void no_weapon_for_vehicle_4_or_0xFF(void) {
+    Rs64BottomState s;
+
+    setup();
+    vehicle = 4;
+    draw();
+    s = latest();
+    check(s.has_weapon == 0 && s.weapon_ammo == 0 && s.weapon_ring == 0, "vehicle 4: no weapon");
+    check(s.image_ids[RS64_IMAGE_WEAPON] == 0xFFFF && s.image_ids[RS64_IMAGE_RING] == 0xFFFF, "vehicle 4: no weapon images");
+    check(s.image_ids[RS64_IMAGE_CRAFT] == 21, "vehicle 4: craft image kept");
+
+    setup();
+    gMissionState.secondaryWeapon = 0xFF;
+    draw();
+    check(latest().has_weapon == 0, "0xFF: no weapon");
+
+    setup();
+    vehicle = 0;
+    gMissionState.secondaryWeapon = 1;
+    draw();
+    check(latest().has_weapon == 0, "x-wing weapon 1: no weapon, as the top skips it");
+
+    setup();
+    vehicle = 0;
+    gMissionState.secondaryWeapon = 2;
+    draw();
+    check(latest().has_weapon == 1, "x-wing weapon 2: weapon");
+}
+
+static void unlimited_ammo_is_minus_one(void) {
+    setup();
+    ammo = 0xFF;
+    draw();
+    check(latest().weapon_ammo == -1, "0xFF ammo is -1");
+    ammo = 0;
+    draw();
+    check(latest().weapon_ammo == 0, "0 ammo is 0");
+}
+
+static void pause_keeps_the_last_mission_frame(void) {
+    Rs64BottomState s;
+    u32 seq;
+
+    setup();
+    rs64_bottom_capture(&hud, &radar);
+    seq = latest().sequence;
+    hud.dimState = 1;
+    __builtin_memset(radar.colorIndexes, 0x11, sizeof(radar.colorIndexes));
+    hud.colors[2] = (struct rgba){ 9, 9, 9, 9 };
+    gMissionState.numLives[0] = 1;
+    rs64_bottom_capture(&hud, &radar);
+    s = latest();
+    check(s.paused == 1 && s.in_mission == 1, "paused flag set");
+    check(s.sequence == seq + 1, "pausing publishes once");
+    check(s.map[1] == 7 && s.lives == 3, "paused keeps the last mission frame");
+    check(s.shield_upper == RS64_RGBA(0x4F, 0xD9, 0x26, 0xB9), "paused keeps the shields");
+    rs64_bottom_capture(&hud, &radar);
+    check(latest().sequence == seq + 1, "still paused: nothing new");
+    hud.dimState = 0;
+    rs64_bottom_capture(&hud, &radar);
+    s = latest();
+    check(s.paused == 0 && s.map[1] == 0x11 && s.lives == 1, "unpaused: live again");
+}
+
+static void mission_end_clears_in_mission(void) {
+    Rs64BottomState s;
+    u32 seq;
+
+    setup();
+    rs64_bottom_capture(&hud, &radar);
+    seq = latest().sequence;
+    rs64_bottom_mission_ended();
+    s = latest();
+    check(s.in_mission == 0, "mission ended: not in mission");
+    check(s.has_radar == 0 && s.has_weapon == 0 && s.objective_count == 0 && s.paused == 0, "mission ended: nothing stale");
+    check(s.sequence == seq + 1, "mission ended publishes");
+    {
+        int got = rs64_bottom_latest(&s);
+        check(got == (int)s.sequence, "latest returns the sequence");
+    }
+    hud.dimState = 1;
+    rs64_bottom_capture(&hud, &radar);
+    check(latest().in_mission == 1, "a later capture starts a mission again");
+    hud.dimState = 0;
+}
+
+static void cutscene_fade_is_captured(void) {
+    setup();
+    draw();
+    check(latest().hud_opacity == 1.0f, "play: hud opacity 1");
+    gMissionFlags = 0x180;
+    gHudOpacity = 0.0f;
+    draw();
+    check(latest().hud_opacity == 0.0f, "cutscene: hud opacity 0");
+    gHudOpacity = 0.25f;
+    draw();
+    check(near(latest().hud_opacity, 0.25f), "fading: hud opacity follows");
+}
+
+#define ROUNDS 10000
+
+static volatile int writer_done;
+static u32 seq_base;
+static int bad_reads;
+
+static void *writer(void *arg) {
+    int r;
+    (void)arg;
+    for (r = 1; r <= ROUNDS; r++) {
+        __builtin_memset(radar.colorIndexes, r & 0xFF, sizeof(radar.colorIndexes));
+        gMissionState.numLives[0] = (u8)r;
+        ammo = (u8)(r % 200);
+        rs64_bottom_capture(&hud, &radar);
+    }
+    __atomic_store_n(&writer_done, 1, __ATOMIC_RELEASE);
+    return NULL;
+}
+
+static void *reader(void *arg) {
+    Rs64BottomState s;
+    (void)arg;
+    while (!__atomic_load_n(&writer_done, __ATOMIC_ACQUIRE)) {
+        int i, r, ok = 1;
+        u32 seq = (u32)rs64_bottom_latest(&s);
+        r = (int)(s.sequence - seq_base);
+        if (seq != s.sequence) {
+            ok = 0;
+        }
+        if (r > 0) {
+            for (i = 0; i < 2048; i++) {
+                ok &= s.map[i] == (u8)r;
+            }
+            ok &= s.lives == (u8)r;
+            ok &= s.weapon_ammo == r % 200;
+        }
+        if (!ok) {
+            bad_reads++;
+        }
+    }
+    return NULL;
+}
+
+static void latest_is_consistent_under_concurrent_capture(void) {
+    pthread_t w, rd;
+    setup();
+    rs64_bottom_capture(&hud, &radar);
+    seq_base = latest().sequence;
+    writer_done = 0;
+    bad_reads = 0;
+    pthread_create(&rd, NULL, reader, NULL);
+    pthread_create(&w, NULL, writer, NULL);
+    pthread_join(w, NULL);
+    pthread_join(rd, NULL);
+    check(bad_reads == 0, "every read matches its sequence");
+    check(latest().sequence == seq_base + ROUNDS, "every round published");
+}
+
+int main(void) {
+    capture_copies_map_palette_and_status();
+    no_radar_on_level_0x14();
+    no_weapon_for_vehicle_4_or_0xFF();
+    unlimited_ammo_is_minus_one();
+    pause_keeps_the_last_mission_frame();
+    mission_end_clears_in_mission();
+    cutscene_fade_is_captured();
+    latest_is_consistent_under_concurrent_capture();
+    if (failures != 0) {
+        return 1;
+    }
+    printf("test_bottom_snapshot: ok\n");
+    return 0;
+}

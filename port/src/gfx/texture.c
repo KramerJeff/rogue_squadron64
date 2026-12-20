@@ -84,41 +84,28 @@ static u32 from_ia16(u32 v) {
     return rgba(i, i, i, (u8)v);
 }
 
-static u32 tlut(const u8 *tmem, u32 entry, u32 type) {
-    u32 at = (TLUT_BASE + entry * 8) & 0xFFF;
-    u32 v = ((u32)tmem[at] << 8) | tmem[(at + 1) & 0xFFF];
+static u32 tlut(const u8 *pal, u32 step, u32 entry, u32 type) {
+    const u8 *at = pal + entry * step;
+    u32 v = ((u32)at[0] << 8) | at[1];
     return type == G_TT_IA16 ? from_ia16(v) : from_rgba16(v);
 }
 
-static u32 fetch(const Rs64GfxTile *t, const u8 *tmem, u32 x, u32 y, u32 tt) {
-    u32 row = t->tmem * 8u + y * t->line * 8u;
-    u32 bits = t->siz == G_IM_SIZ_4b ? 4 : t->siz == G_IM_SIZ_8b ? 8 : t->siz == G_IM_SIZ_16b ? 16 : 32;
-    u32 swap = (y & 1) ? 4 : 0;
-    u32 at;
-    u32 v;
+static u32 bits_of(u32 siz) {
+    return siz == G_IM_SIZ_4b ? 4 : siz == G_IM_SIZ_8b ? 8 : siz == G_IM_SIZ_16b ? 16 : 32;
+}
+
+static u32 convert(u32 fmt, u32 bits, u32 v, u32 entry, const u8 *pal, u32 step, u32 tt) {
     u8 i;
 
-    if (bits == 32) {
-        at = ((row + x * 2) ^ swap) & 0x7FF;
-        return rgba(tmem[at], tmem[at + 1], tmem[0x800 + at], tmem[0x800 + at + 1]);
-    }
-    at = ((row + x * bits / 8) ^ swap) & 0xFFF;
-    if (bits == 16) {
-        v = ((u32)tmem[at] << 8) | tmem[(at + 1) & 0xFFF];
-    } else if (bits == 8) {
-        v = tmem[at];
-    } else {
-        v = (x & 1) ? tmem[at] & 15 : tmem[at] >> 4;
-    }
-    switch (t->fmt) {
+    switch (fmt) {
         case G_IM_FMT_RGBA:
             if (bits == 16) {
                 return from_rgba16(v);
             }
             break;
         case G_IM_FMT_CI:
-            if (tt == G_TT_RGBA16 || tt == G_TT_IA16) {
-                return tlut(tmem, bits == 4 ? t->palette * 16u + v : v, tt);
+            if ((tt == G_TT_RGBA16 || tt == G_TT_IA16) && pal != NULL) {
+                return tlut(pal, step, entry, tt);
             }
             break;
         case G_IM_FMT_IA:
@@ -135,6 +122,55 @@ static u32 fetch(const Rs64GfxTile *t, const u8 *tmem, u32 x, u32 y, u32 tt) {
     }
     i = bits == 4 ? (u8)(v * 17) : bits == 8 ? (u8)v : (u8)(v >> 8);
     return rgba(i, i, i, i);
+}
+
+static u32 fetch(const Rs64GfxTile *t, const u8 *tmem, u32 x, u32 y, u32 tt) {
+    u32 row = t->tmem * 8u + y * t->line * 8u;
+    u32 bits = bits_of(t->siz);
+    u32 swap = (y & 1) ? 4 : 0;
+    u32 at;
+    u32 v;
+
+    if (bits == 32) {
+        at = ((row + x * 2) ^ swap) & 0x7FF;
+        return rgba(tmem[at], tmem[at + 1], tmem[0x800 + at], tmem[0x800 + at + 1]);
+    }
+    at = ((row + x * bits / 8) ^ swap) & 0xFFF;
+    if (bits == 16) {
+        v = ((u32)tmem[at] << 8) | tmem[(at + 1) & 0xFFF];
+    } else if (bits == 8) {
+        v = tmem[at];
+    } else {
+        v = (x & 1) ? tmem[at] & 15 : tmem[at] >> 4;
+    }
+    return convert(t->fmt, bits, v, bits == 4 ? t->palette * 16u + v : v, tmem + TLUT_BASE, 8, tt);
+}
+
+void rs64_gfx_decode_image(const Rs64GfxImage *img, u32 *out) {
+    u32 bits = bits_of(img->siz);
+    u32 x;
+    u32 y;
+
+    for (y = 0; y < img->height; y++) {
+        const u8 *row = img->texels + y * img->line;
+        u32 swap = (img->swap_odd_rows && (y & 1)) ? (bits == 32 ? 8 : 4) : 0;
+        for (x = 0; x < img->width; x++) {
+            u32 at = (x * bits / 8) ^ swap;
+            u32 v;
+            if (bits == 32) {
+                out[y * img->width + x] = rgba(row[at], row[at + 1], row[at + 2], row[at + 3]);
+                continue;
+            }
+            if (bits == 16) {
+                v = ((u32)row[at] << 8) | row[at + 1];
+            } else if (bits == 8) {
+                v = row[at];
+            } else {
+                v = (x & 1) ? row[at] & 15 : row[at] >> 4;
+            }
+            out[y * img->width + x] = convert(img->fmt, bits, v, v, img->tlut, 2, img->tlut_type);
+        }
+    }
 }
 
 static Rs64GfxTexture *add_texture(Rs64GfxFrame *f) {

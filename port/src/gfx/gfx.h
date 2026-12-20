@@ -101,7 +101,18 @@ const u8 *rs64_gfx_tmem(void);
 int rs64_gfx_tmem_guard_intact(void);
 u32 rs64_gfx_texture_epoch(void);
 void rs64_gfx_texture_epoch_bump(void);
+typedef struct {
+    u8 fmt, siz;
+    u16 width, height;
+    u32 line;
+    const u8 *texels;
+    const u8 *tlut;
+    u32 tlut_type;
+    u8 swap_odd_rows;
+} Rs64GfxImage;
+
 int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile);
+void rs64_gfx_decode_image(const Rs64GfxImage *img, u32 *out);
 u32 rs64_gfx_texture_decode_count(void);
 void rs64_gfx_bind_textures(Rs64GfxFrame *f, Rs64GfxState *s);
 Rs64GfxDraw *rs64_gfx_open_draw(Rs64GfxFrame *f, const Rs64GfxDraw *proto);

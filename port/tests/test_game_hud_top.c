@@ -2,6 +2,9 @@
 
 #include <stdio.h>
 
+#include "main/display_list_builder.h"
+#include "main/texture_loader.h"
+
 #include "../src/bottom/placement.h"
 
 struct MissionState gMissionState;
@@ -9,6 +12,12 @@ struct GameSettings gGameSettings;
 struct SceneViewSlot gSceneViewSlots[1];
 enum Level gCurrentLevel;
 u32 gMissionFlags;
+struct gMaterialSlots *gMaterialSlots;
+struct TextureDataSlot *gTextureDataSlots;
+u16 **gTextureTluts;
+u16 gTextureSlotCount;
+u16 gTextureTlutSlotCount;
+struct FrameRenderState gFrameRenderState;
 
 static struct CameraObject camera;
 static int failures;
@@ -25,6 +34,10 @@ u8 hasCockpitRadarPanel(struct Radar *radar) {
 enum PlayerCraft getPlayerVehicleId(s32 playerId) {
     (void)playerId;
     return 1;
+}
+
+u8 getHudSecondaryWeaponCount(void) {
+    return 5;
 }
 
 static void check(int ok, const char *what) {
