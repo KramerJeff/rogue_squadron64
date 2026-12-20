@@ -158,13 +158,20 @@ void rs64_stop_core_dumps(void) {
     prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
 }
 
+static volatile sig_atomic_t crash_reported;
+
 static void on_crash(int sig, siginfo_t *info, void *ctx) {
     char msg[160];
     char *out = msg;
     void *frames[64];
     ucontext_t *uc = ctx;
     void *pc = NULL;
+    struct sigaction dfl;
     int n;
+    if (crash_reported) {
+        _exit(128 + sig);
+    }
+    crash_reported = 1;
 #if defined(__x86_64__)
     pc = (void *)uc->uc_mcontext.gregs[REG_RIP];
 #elif defined(__aarch64__)
@@ -188,6 +195,10 @@ static void on_crash(int sig, siginfo_t *info, void *ctx) {
     n = backtrace(frames, 64);
     backtrace_symbols_fd(frames, n, 2);
     rs64_stop_core_dumps();
+    memset(&dfl, 0, sizeof(dfl));
+    dfl.sa_handler = SIG_DFL;
+    sigemptyset(&dfl.sa_mask);
+    sigaction(sig, &dfl, NULL);
 }
 
 void rs64_install_crash_handler(void) {
