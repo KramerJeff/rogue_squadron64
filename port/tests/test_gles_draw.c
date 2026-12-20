@@ -312,6 +312,138 @@ static void bilerp_texel_centres_on_integers(void) {
     check(near_rgb(pixel(32, 32), 125, 125, 125, 4), "bilerp: s = 0.5 is halfway to texel 1");
 }
 
+static u8 big[256 * 256 * 4];
+
+static const u8 *big_pixel(int x, int y) {
+    return &big[(y * 256 + x) * 4];
+}
+
+static void fill_scales_to_target(void) {
+    begin();
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(0, 0, SIZE, SIZE, 0, 0, 0, 0, 0, 255);
+    draw(G_CYC_1CYCLE, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE));
+    screen_quad(16, 16, 32, 32, 0, 0, 255, 0, 0, 255);
+    rs64_gles_target_init(256, 256);
+    rs64_gles_draw_frame(&frame);
+    rs64_gles_read_rgba(big);
+    check(near_rgb(big_pixel(64, 64), 255, 0, 0, 0), "fill_scales_to_target: top-left corner inside");
+    check(near_rgb(big_pixel(127, 127), 255, 0, 0, 0), "fill_scales_to_target: bottom-right corner inside");
+    check(near_rgb(big_pixel(63, 63), 0, 0, 0, 0), "fill_scales_to_target: left of the corner outside");
+    check(near_rgb(big_pixel(128, 128), 0, 0, 0, 0), "fill_scales_to_target: right of the corner outside");
+    rs64_gles_target_init(SIZE, SIZE);
+}
+
+#define WIDE 288
+
+static u8 wide[WIDE * WIDE * 4];
+static u8 red_blue[2 * 4] = {255, 0, 0, 255, 0, 0, 255, 255};
+
+static const u8 *wide_pixel(int x, int y) {
+    return &wide[(y * WIDE + x) * 4];
+}
+
+static Rs64GfxDraw *red_blue_draw(u32 cycle, u32 filter, Gfx cc) {
+    Rs64GfxDraw *d;
+
+    textures[0].width = 2;
+    textures[0].height = 1;
+    textures[0].rgba = (u32 *)red_blue;
+    textures[0].key = 0x5EED;
+    textures[0].clamp_s = textures[0].clamp_t = 0;
+    frame.texture_count = 1;
+    d = draw(cycle, G_RM_OPA_SURF | G_RM_OPA_SURF2, cc);
+    d->othermode_h = cycle | filter;
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->st_in_texels = 1;
+    return d;
+}
+
+static void render_wide(void) {
+    rs64_gles_target_init(WIDE, WIDE);
+    rs64_gles_draw_frame(&frame);
+    rs64_gles_read_rgba(wide);
+    rs64_gles_target_init(SIZE, SIZE);
+}
+
+static void sharp_texrect_even(void) {
+    int pair;
+
+    begin();
+    red_blue_draw(G_CYC_COPY, G_TF_POINT, (Gfx)gsDPSetCombineMode(G_CC_DECALRGBA, G_CC_DECALRGBA));
+    screen_quad(0, 0, 8, 8, 8, 1, 255, 255, 255, 255);
+    render_wide();
+    for (pair = 0; pair < 4; pair++) {
+        int x;
+        int red = 0;
+        int mixed = 0;
+        for (x = pair * 9; x < pair * 9 + 9; x++) {
+            const u8 *p = wide_pixel(x, 10);
+            red += p[0];
+            mixed += p[0] != 0 && p[0] != 255;
+        }
+        check(red >= 255 * 9 / 2 - 64 && red <= 255 * 9 / 2 + 64, "sharp_texrect_even: each texel covers 4.5 pixels");
+        check(mixed <= 2, "sharp_texrect_even: at most one blended pixel per edge");
+    }
+    check(near_rgb(wide_pixel(2, 10), 255, 0, 0, 0), "sharp_texrect_even: a texel's middle is pure");
+}
+
+static void sharp_skips_3d(void) {
+    int x;
+    int mixed = 0;
+
+    begin();
+    red_blue_draw(G_CYC_1CYCLE, G_TF_POINT, (Gfx)gsDPSetCombineMode(G_CC_DECALRGBA, G_CC_DECALRGBA));
+    corner(-1, -1, 0, 0, 0, 255, 255, 255, 255);
+    corner(1, -1, 0, 8, 0, 255, 255, 255, 255);
+    corner(1, 1, 0, 8, 1, 255, 255, 255, 255);
+    corner(-1, -1, 0, 0, 0, 255, 255, 255, 255);
+    corner(1, 1, 0, 8, 1, 255, 255, 255, 255);
+    corner(-1, 1, 0, 0, 1, 255, 255, 255, 255);
+    render_wide();
+    for (x = 0; x < WIDE; x++) {
+        const u8 *p = wide_pixel(x, 100);
+        mixed += p[0] != 0 && p[0] != 255;
+    }
+    check(mixed == 0, "sharp_skips_3d: point-sampled 3D keeps hard texel edges");
+}
+
+static void sharp_skips_bilinear(void) {
+    begin();
+    red_blue_draw(G_CYC_1CYCLE, G_TF_BILERP, (Gfx)gsDPSetCombineMode(G_CC_DECALRGBA, G_CC_DECALRGBA));
+    screen_quad(0, 0, 8, 8, 2, 1, 255, 255, 255, 255);
+    render_wide();
+    check(wide_pixel(18, 10)[0] > 64 && wide_pixel(18, 10)[0] < 192, "sharp_skips_bilinear: bilinear 2D still blends between texels");
+}
+
+static void sharp_constant_t_on_a_row_edge(void) {
+    static u8 rows[2 * 2 * 4] = {255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255};
+    Rs64GfxDraw *d;
+
+    begin();
+    textures[0].width = 2;
+    textures[0].height = 2;
+    textures[0].rgba = (u32 *)rows;
+    textures[0].key = 0x0ED6E;
+    textures[0].clamp_s = textures[0].clamp_t = 1;
+    frame.texture_count = 1;
+    d = draw(G_CYC_COPY, G_RM_OPA_SURF | G_RM_OPA_SURF2, (Gfx)gsDPSetCombineMode(G_CC_DECALRGBA, G_CC_DECALRGBA));
+    d->texture_count = 1;
+    d->texture[0] = 0;
+    d->st_in_texels = 1;
+    d->screen_space = 1;
+    corner(0, 0, 0, 0, 1, 255, 255, 255, 255);
+    corner(8, 0, 0, 2, 1, 255, 255, 255, 255);
+    corner(8, 8, 0, 2, 1, 255, 255, 255, 255);
+    corner(0, 0, 0, 0, 1, 255, 255, 255, 255);
+    corner(8, 8, 0, 2, 1, 255, 255, 255, 255);
+    corner(0, 8, 0, 0, 1, 255, 255, 255, 255);
+    render_wide();
+    check(near_rgb(wide_pixel(10, 10), 0, 0, 255, 0), "sharp_constant_t: a constant t on a row edge picks that row, as nearest does");
+    check(near_rgb(wide_pixel(30, 20), 0, 0, 255, 0), "sharp_constant_t: the whole strip is that row");
+}
+
 int main(void) {
     int r = rs64_gles_offscreen_init(SIZE, SIZE);
 
@@ -335,5 +467,10 @@ int main(void) {
     fog_by_shade_alpha();
     fog_by_fog_alpha();
     bilerp_texel_centres_on_integers();
+    fill_scales_to_target();
+    sharp_texrect_even();
+    sharp_skips_3d();
+    sharp_skips_bilinear();
+    sharp_constant_t_on_a_row_edge();
     return failures != 0;
 }

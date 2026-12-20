@@ -12,7 +12,7 @@
 
 typedef struct {
     u32 combine_hi, combine_lo;
-    u8 cycle, alpha_compare, textures, fog;
+    u8 cycle, alpha_compare, textures, fog, sharp;
 } Key;
 
 typedef struct {
@@ -50,6 +50,17 @@ static const char vertex_source[] =
     "        vec2 sw = vec2(a_pos.x * u_vp_scale.x + u_vp_trans.x * w, a_pos.y * u_vp_scale.y + u_vp_trans.y * w);\n"
     "        gl_Position = vec4(sw.x / u_fb.x * 2.0 - w, w - (sw.y * u_ymap.x + u_ymap.y * w) * 2.0, a_pos.z, w);\n"
     "    }\n"
+    "}\n";
+
+static const char sharp_helper[] =
+    "vec4 sharp_texture(sampler2D s, vec2 uv) {\n"
+    "    vec2 size = vec2(textureSize(s, 0));\n"
+    "    vec2 p = uv * size;\n"
+    "    vec2 d = fwidth(p);\n"
+    "    vec2 seam = floor(p + 0.5);\n"
+    "    vec2 q = seam + clamp((p - seam) / max(d, vec2(1e-5)), -0.5, 0.5);\n"
+    "    p = mix(q, floor(p) + 0.5, step(d, vec2(1e-5)));\n"
+    "    return texture(s, p / size);\n"
     "}\n";
 
 static const char *colour_a[16] = {"c.rgb", "t0.rgb", "t1.rgb", "u_prim.rgb", "shade.rgb", "u_env.rgb", "vec3(1.0)", "vec3(0.5)"};
@@ -104,13 +115,15 @@ static void fragment_source(char *out, size_t size, const Key *k) {
                    "uniform vec4 u_blend;\n"
                    "uniform float u_lod;\n"
                    "out vec4 o;\n"
+                   "%s"
                    "void main() {\n"
                    "    vec4 shade = v_col;\n"
                    "    vec4 t0 = %s;\n"
                    "    vec4 t1 = %s;\n"
                    "    vec4 c = vec4(0.0);\n",
-                   k->textures >= 1 ? "texture(u_tex0, v_uv0)" : "vec4(1.0)",
-                   k->textures >= 2 ? "texture(u_tex1, v_uv1)" : "t0");
+                   k->sharp ? sharp_helper : "",
+                   k->textures >= 1 ? (k->sharp ? "sharp_texture(u_tex0, v_uv0)" : "texture(u_tex0, v_uv0)") : "vec4(1.0)",
+                   k->textures >= 2 ? (k->sharp ? "sharp_texture(u_tex1, v_uv1)" : "texture(u_tex1, v_uv1)") : "t0");
     if (k->cycle == G_CYC_FILL >> G_MDSFT_CYCLETYPE) {
         at += snprintf(out + at, size - at, "    c = shade;\n");
     } else if (k->cycle == G_CYC_COPY >> G_MDSFT_CYCLETYPE) {
@@ -232,7 +245,7 @@ static u32 hash(const Key *k) {
     return h;
 }
 
-const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d) {
+const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp) {
     static Rs64GlesProgram overflow;
     Key k;
     u32 at;
@@ -247,6 +260,7 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d) {
     k.alpha_compare = (u8)(d->othermode_l & 3);
     k.textures = (u8)d->texture_count;
     k.fog = (u8)fog_on(d);
+    k.sharp = (u8)(sharp != 0);
     at = hash(&k);
     for (probe = 0; probe < CACHE_SIZE; probe++) {
         Entry *e = &cache[(at + probe) % CACHE_SIZE];

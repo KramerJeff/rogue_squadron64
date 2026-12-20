@@ -115,8 +115,13 @@ static float shift_scale(u8 shift) {
     return shift <= 10 ? 1.0f / (float)(1 << shift) : (float)(1 << (16 - shift));
 }
 
-static void bind_textures(const Rs64GfxFrame *f, const Rs64GfxDraw *d, const Rs64GlesProgram *p) {
-    GLint filter = field(d->othermode_h, G_MDSFT_TEXTFILT, 2) == (G_TF_POINT >> G_MDSFT_TEXTFILT) ? GL_NEAREST : GL_LINEAR;
+static int point_filtered(const Rs64GfxDraw *d) {
+    return field(d->othermode_h, G_MDSFT_TEXTFILT, 2) == (G_TF_POINT >> G_MDSFT_TEXTFILT);
+}
+
+static void bind_textures(const Rs64GfxFrame *f, const Rs64GfxDraw *d, const Rs64GlesProgram *p, int sharp) {
+    GLint filter = point_filtered(d) ? GL_NEAREST : GL_LINEAR;
+    GLint sampling = sharp ? GL_LINEAR : filter;
     int i;
 
     for (i = 0; i < 2; i++) {
@@ -133,8 +138,8 @@ static void bind_textures(const Rs64GfxFrame *f, const Rs64GfxDraw *d, const Rs6
         if (t != NULL) {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap(t->clamp_s, t->mirror_s));
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap(t->clamp_t, t->mirror_t));
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, sampling);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, sampling);
         }
         if (p->tc[i] >= 0) {
             float ms = to_texel_s * shift_scale(tile->shifts);
@@ -167,7 +172,7 @@ static void blend_state(const Rs64GfxDraw *d, u32 cycle) {
     }
 }
 
-static void depth_state(const Rs64GfxDraw *d, u32 cycle) {
+static void depth_state(const Rs64GfxDraw *d, u32 cycle, int out_h) {
     u32 l = d->othermode_l;
     int compare = (l & Z_CMP) != 0;
     int update = (l & Z_UPD) != 0;
@@ -182,7 +187,7 @@ static void depth_state(const Rs64GfxDraw *d, u32 cycle) {
     glDepthMask(update ? GL_TRUE : GL_FALSE);
     if ((l & ZMODE_DEC) == ZMODE_DEC) {
         glEnable(GL_POLYGON_OFFSET_FILL);
-        glPolygonOffset(-1.0f, -1.0f);
+        glPolygonOffset(rs64_gles_decal_factor(out_h), -1.0f);
     } else {
         glDisable(GL_POLYGON_OFFSET_FILL);
     }
@@ -197,6 +202,8 @@ typedef struct {
 static void clip_rows(const Placement *pl, float x0, float x1, float top, float bottom) {
     GLint t;
     GLint b;
+    int x;
+    int w;
 
     top = top > pl->y.top ? top : pl->y.top;
     bottom = bottom < pl->y.bottom ? bottom : pl->y.bottom;
@@ -205,8 +212,9 @@ static void clip_rows(const Placement *pl, float x0, float x1, float top, float 
     if (b < t) {
         b = t;
     }
+    rs64_gles_span(x0, x1, pl->sx, &x, &w);
     glEnable(GL_SCISSOR_TEST);
-    glScissor((GLint)(x0 * pl->sx), (GLint)pl->out_h - b, (GLsizei)((x1 - x0) * pl->sx), b - t);
+    glScissor(x, (GLint)pl->out_h - b, w, b - t);
 }
 
 static void scissor(const Rs64GfxDraw *d, const Placement *pl, float fb_w) {
@@ -295,6 +303,7 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
         const Rs64GfxDraw *d = &f->draws[i];
         u32 cycle = d->othermode_h & (3u << G_MDSFT_CYCLETYPE);
         const Rs64GlesProgram *p;
+        int sharp;
 
         if (d->vertex_count == 0) {
             continue;
@@ -303,7 +312,8 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
             depth_fill(f, d, &pl);
             continue;
         }
-        p = rs64_gles_program(d);
+        sharp = d->screen_space && point_filtered(d) && pl.sx > 1.0f;
+        p = rs64_gles_program(d, sharp);
         glUseProgram(p->program);
         colour(p->prim, d->prim_color);
         colour(p->env, d->env_color);
@@ -327,9 +337,9 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
         if (p->ymap >= 0) {
             glUniform2f(p->ymap, pl.y.scale / out_h, pl.y.offset / out_h);
         }
-        bind_textures(f, d, p);
+        bind_textures(f, d, p, sharp);
         blend_state(d, cycle);
-        depth_state(d, cycle);
+        depth_state(d, cycle, out_h);
         scissor(d, &pl, fb_w);
         glDrawArrays(GL_TRIANGLES, (GLint)d->first_vertex, (GLsizei)d->vertex_count);
     }

@@ -154,6 +154,7 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 114 | The panel at scale 5 (325×200 screen pixels, each font pixel 5 screen pixels) is readable on the Thor's 6-inch screen and fits the bar (5 Task 7) | Task 8: the owner reads the numbers and sends a screenshot | text too small or too big for the bar |
 | 115 | The first frame after a resume counts the whole pause as one frame, so `MAX` reads up to 999.9 for the second after a resume, and that is acceptable (5 Task 7) | Task 8: close and open the lid with the display on | a misleading `MAX` after every resume |
 | 116 | Bionic's `backtrace_symbols_fd` writes frames that name `librs64.so` with offsets the owner can resolve, besides the `pc` and `image base` lines (5 Task 7) | the first crash on the Thor | a backtrace with bare addresses only |
+| 117 | Even sharp 2D (decisions.md, "Full resolution") looks right on the Thor: text and HUD icons sharp with no visible softening, no lines between tiles of a 2D picture made of several rectangles | The owner's Thor recording of level 0, the pause menu and the results screen | the look of every 2D element at full resolution |
 
 ## Confirmed
 

@@ -33,7 +33,9 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 
 - **3D at the Thor's full resolution: approved (owner, 2026-12-19)** instead of the N64's 320x240. The owner's
   target is their upscaled emulator recording of level 0 (`build/golden/level 0 run upscaled.mkv`, ignored): "look
-  like that or better". Planned straight after the Thor render fixes make the 320x240 picture N64-accurate.
+  like that or better". Planned straight after the Thor render fixes make the 320x240 picture N64-accurate. Built 2026-12-19 on
+  `claude/thor-full-res-3d-aa1d16` (`docs/port/thor_app.md`, "Full resolution"); waiting for the owner's Thor
+  recording. Next: an in-game settings panel to switch it (owner request, 2026-12-19).
 - ⚑ **Anti-aliasing** (MSAA). Cheap on the Thor's GPU.
 - **Always use the game's high-resolution mode.** The game has a 640x480 mode for the Expansion Pak; it needs no
   new art.

@@ -38,8 +38,8 @@ static int running_mode = RS64_PRESENT_HEADLESS;
 static int started;
 static int start_result;
 static int requested_mode;
-static int frame_width;
-static int frame_height;
+static int fixed_width;
+static int fixed_height;
 static Rs64GfxFrame slots[SLOTS];
 static int slot_busy[SLOTS];
 static Item queue[QUEUE];
@@ -109,6 +109,8 @@ static void overlay_draw(int w, int h) {
 static void window_present(void) {
     int w;
     int h;
+    int tw;
+    int th;
     int x;
     int y;
     int vw;
@@ -119,12 +121,13 @@ static void window_present(void) {
     }
     SDL_GL_GetDrawableSize(window, &w, &h);
     rs64_viewport_4_3(w, h, &x, &y, &vw, &vh);
+    rs64_gles_size(&tw, &th);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, rs64_gles_framebuffer());
     rs64_gles_window_bind();
     glDisable(GL_SCISSOR_TEST);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
-    glBlitFramebuffer(0, 0, frame_width, frame_height, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBlitFramebuffer(0, 0, tw, th, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     overlay_draw(w, h);
     SDL_GL_SwapWindow(window);
 }
@@ -168,24 +171,70 @@ static int has_display(void) {
 #endif
 }
 
-static int open_context(int mode) {
+static void wanted_size(int *w, int *h) {
+    int fw;
+    int fh;
+    int dw = 0;
+    int dh = 0;
+    int windowed = 0;
+
+    pthread_mutex_lock(&lock);
+    fw = fixed_width;
+    fh = fixed_height;
+    pthread_mutex_unlock(&lock);
 #ifdef RS64_HAVE_SDL2
-    if (mode == RS64_PRESENT_WINDOW && window_open()) {
-        return rs64_gles_target_init(frame_width, frame_height) == 0 ? RS64_PRESENT_WINDOW : RS64_PRESENT_HEADLESS;
+    if (window != NULL) {
+        SDL_GL_GetDrawableSize(window, &dw, &dh);
+        windowed = 1;
     }
 #endif
-    return rs64_gles_offscreen_init(frame_width, frame_height) == 0 ? RS64_PRESENT_OFFSCREEN : RS64_PRESENT_HEADLESS;
+    rs64_render_size(fw, fh, windowed, dw, dh, w, h);
+}
+
+static void follow_size(void) {
+    int w;
+    int h;
+    int cw;
+    int ch;
+
+    if (!rs64_present_surface_ok()) {
+        return;
+    }
+    wanted_size(&w, &h);
+    rs64_gles_size(&cw, &ch);
+    if (w != cw || h != ch) {
+        rs64_gles_target_init(w, h);
+    }
+}
+
+static int open_context(int mode) {
+    int w;
+    int h;
+
+#ifdef RS64_HAVE_SDL2
+    if (mode == RS64_PRESENT_WINDOW && window_open()) {
+        wanted_size(&w, &h);
+        return rs64_gles_target_init(w, h) == 0 ? RS64_PRESENT_WINDOW : RS64_PRESENT_HEADLESS;
+    }
+#endif
+    wanted_size(&w, &h);
+    return rs64_gles_offscreen_init(w, h) == 0 ? RS64_PRESENT_OFFSCREEN : RS64_PRESENT_HEADLESS;
 }
 
 static int write_screenshot(const char *path) {
-    u8 *rgba = malloc((size_t)frame_width * frame_height * 4);
+    int w;
+    int h;
+    u8 *rgba;
     int r;
+
+    rs64_gles_size(&w, &h);
+    rgba = malloc((size_t)w * h * 4);
 
     if (rgba == NULL) {
         return -1;
     }
     rs64_gles_read_rgba(rgba);
-    r = rs64_png_write(path, rgba, frame_width, frame_height);
+    r = rs64_png_write(path, rgba, w, h);
     free(rgba);
     return r;
 }
@@ -278,7 +327,9 @@ static void *present_main(void *unused) {
         pthread_mutex_unlock(&lock);
 
         if (item.kind == ITEM_DRAW) {
-            long long draw_start = now_ns();
+            long long draw_start;
+            follow_size();
+            draw_start = now_ns();
             rs64_gles_draw_frame(&slots[item.slot]);
             render_ns += now_ns() - draw_start;
             pthread_mutex_lock(&lock);
@@ -320,8 +371,8 @@ int rs64_present_start(int mode, int width, int height) {
     if (mode == RS64_PRESENT_HEADLESS) {
         return RS64_PRESENT_HEADLESS;
     }
-    frame_width = width;
-    frame_height = height;
+    fixed_width = width;
+    fixed_height = height;
     requested_mode = mode;
     started = 0;
     if (pthread_create(&thread, NULL, present_main, NULL) != 0) {
@@ -339,6 +390,13 @@ int rs64_present_start(int mode, int width, int height) {
         pthread_detach(thread);
     }
     return running_mode;
+}
+
+void rs64_present_set_render_size(int width, int height) {
+    pthread_mutex_lock(&lock);
+    fixed_width = width;
+    fixed_height = height;
+    pthread_mutex_unlock(&lock);
 }
 
 static void enqueue_locked(Item item) {

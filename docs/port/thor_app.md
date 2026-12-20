@@ -253,3 +253,20 @@ the volume up:
 3. Fly the level to the end (or let it finish): in the extro the voice speaks again.
 4. Say whether the opening cutscene shows what you remember from the N64 (you mentioned TIE bombers); a phone video
    of the N64 version, or the time in a video online, settles guess 108.
+
+## Full resolution
+
+The game draws at the size of the picture on screen, not the N64's 320x240: 1440x1080 on the Thor (the 4:3 area of
+2400x1080), the window's 4:3 area on the desktop (it follows resizes). 2D art stays sharp, with each N64 pixel the
+same width on screen. `--render-size <w>x<h>` fixes the size anywhere, on the Thor's command line too:
+`--render-size 320x240` gives the N64-size picture (the Thor screenshot check uses it), and an offscreen desktop run
+with `--render-size 1440x1080` shows the Thor's picture without a window. Without `--window`, `--screenshot` stays
+320x240, so the goldens compare as before. The app passes no size, so it always draws at full resolution.
+
+### Owner check (full resolution)
+
+1. Build and install as above (`powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1 -Install`).
+2. Start level 0 (Ambush at Mos Eisley) and fly it for a minute or two.
+3. Record the screen (or film it) and compare it with `build/golden/level 0 run upscaled.mkv`: terrain, craft, the
+   sky edge, the HUD text and radar, and any flicker on markings painted on surfaces.
+4. Open the pause menu and the results screen: the text should be sharp and even, with no lines between letters.

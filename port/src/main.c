@@ -50,7 +50,8 @@ static void sleep_seconds(double seconds) {
 static void usage(FILE *out) {
     fprintf(out,
             "usage: rs64 --rom <rogue_squadron.z64> [--save-dir <dir>] [--exit-at <milestone>[#<count>][+<seconds>]] [--timeout <seconds>]\n"
-            "            [--headless | --window] [--screenshot <file.png>] [--audio] [--audio-dump <file.wav>] [--demo <0-5>]\n");
+            "            [--headless | --window] [--screenshot <file.png>] [--audio] [--audio-dump <file.wav>] [--demo <0-5>]\n"
+            "            [--render-size <width>x<height>]\n");
 #ifndef __ANDROID__
     fprintf(out, "            [--input <script>] [--complete-mission <mission frame>] [--fixed-step]\n"
                  "            [--mission <level> [--craft <0-8>] [--cutscene]] [--cheat <code>]...\n"
@@ -186,6 +187,8 @@ int rs64_main(int argc, char **argv) {
     int timeout = 0;
     int headless = 0;
     int window = 0;
+    int render_w = 0;
+    int render_h = 0;
     int audio = 0;
     const char *audio_dump = NULL;
     const char *screenshot = NULL;
@@ -243,6 +246,11 @@ int rs64_main(int argc, char **argv) {
             headless = 1;
         } else if (strcmp(argv[i], "--window") == 0) {
             window = 1;
+        } else if (strcmp(argv[i], "--render-size") == 0 && i + 1 < argc) {
+            if (!rs64_render_size_parse(argv[++i], &render_w, &render_h)) {
+                usage(stderr);
+                return 1;
+            }
         } else if (strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
             screenshot = argv[++i];
         } else if (strcmp(argv[i], "--demo") == 0 && i + 1 < argc) {
@@ -334,7 +342,7 @@ int rs64_main(int argc, char **argv) {
         rs64_os_set_timeout_ms((long long)timeout * 1000);
     }
     mode = headless ? RS64_PRESENT_HEADLESS : screenshot != NULL && !window ? RS64_PRESENT_OFFSCREEN : RS64_PRESENT_WINDOW;
-    mode = rs64_present_start(mode, 320, 240);
+    mode = rs64_present_start(mode, render_w, render_h);
     if (rs64_app_window_failed(app, mode == RS64_PRESENT_WINDOW) != 0) {
         return 2;
     }
