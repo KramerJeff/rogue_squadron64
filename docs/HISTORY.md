@@ -64,6 +64,8 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Thor port milestone 2a: headless boot](#thor-port-milestone-2a-headless-boot-2026-12-13) (2026-12-13)
 - [Thor port milestone 3a: input and menus](#thor-port-milestone-3a-input-and-menus-2026-12-17) (2026-12-17)
 - [Thor port milestone 3b: the demo mission draws](#thor-port-milestone-3b-the-demo-mission-draws-2026-12-18) (2026-12-18)
+- [Thor port milestone 3: level 0 by hand and every level loads](#thor-port-milestone-3-level-0-by-hand-and-every-level-loads-2026-12-19) (2026-12-19)
+- [Thor port milestone 6: both screens](#thor-port-milestone-6-both-screens-2026-12-20) (2026-12-20)
 
 ## Port pass from the build-check fork (2026-11-28)
 
@@ -1895,3 +1897,113 @@ Lessons:
   chase view and the smooth title. Ask for a capture as soon as a ruling rests on how a screen looks.
 - A host libm differs from libultra's in the last bit often enough to move a replayed flight; anything a demo
   replays through must be bit for bit.
+
+## Thor port milestone 3: level 0 by hand and every level loads (2026-12-19)
+
+Milestone 3 is done. Plan 3c made a mission playable by hand; plan 3d made every level load. On 2026-12-19 the
+owner flew level 0 by hand in the Thor app (build 678bab4) to the results screen and back to the bridge: the controls
+felt right, the voices played and nothing stuttered. Nothing needed fixing.
+
+3c, level 0 by hand (`9a3c11b` to `dec0f1b`):
+- A live-mission test harness: scripted input from a fresh save through the menus into level 0, and desktop-only
+  flags `--input`, `--complete-mission` and `--fixed-step`. The Android build has none of them (the `strings` check
+  prints 0).
+- New milestones: `pause_menu`, `player_respawn`, `mission_end`, `extro_cutscene` and `results_screen`.
+- CTests for the whole loop:
+  - `mission_fly`: a minute of flight using every control, with weapons held down.
+  - `mission_roundtrip`: pause, a setting changed, quit, then the save read back.
+  - `mission_game_over`: three crashes to game over.
+  - `mission_results`: mission complete, the extro, the results screen and a second launch.
+- The picture is placed as the N64 VI does, from libultra's own VI mode table. The game writes `vStart` by 16-bit
+  halves, and natively they were swapped.
+- `floatToInt` is now in C, checked against N64Recomp.
+- Flight code first met when flying by hand got its big-endian views fixed by name, each with a test. These covered
+  the intro crawl, the HUD camera, the player craft, the cockpit, and the probe query that overwrote an iterator and
+  hung the game.
+- The Elite Rogues table after a game over read a kept original bug's return value; natively it returns the state.
+- Golden targets `mission` and `results` run with `--fixed-step`. Both skip until the owner sends N64 captures.
+- Side fixes:
+  - Decoded textures are kept across frames, which took the title from 300 to 600 frames in 10 s.
+  - Port and game code build at `-O2`, with a switch back to `-O0`.
+  - Retrace delivery no longer starves lower threads under heavy load.
+  - Nine overlapping tests were removed (owner).
+
+3d, every level loads (`1c33208` to `4b49757`):
+- `__udivdi3` and `decrypt_ns_hmt` are in C, so no hand-written assembly remains.
+- `--mission <level>`, `--craft`, `--cutscene` and `--cheat` (desktop only) boot straight into a level.
+- The Naboo Starfighter unlocks natively and its `koelsch` HMT decrypts and loads.
+- N64 data layouts were fixed in code first met on other levels: the AT-AT and AT-ST, the TIE Interceptor, train
+  cars, the Y-wing cockpit and water spray.
+- `level_load_<nn>` reaches mission frame 60 on every level, with and without its cutscene.
+- The final review's fix pass made the Task 4 tests drive the real functions rather than helpers.
+
+The fibers thread layer that the owner had asked to plan after milestone 3 was dropped instead (owner, 2026-12-18;
+`port/enhancements.md`). Thread hand-offs measured 12-30 µs, and the slowdown under load came from texture work.
+
+There are 130 patches. 10 symbols remain undefined: 2 libultra, 0 hand-written assembly, 0 rodata in assembly,
+0 linker, 6 libc and 2 other. The full native suite had 170 tests at the end of 3d. The `mission`, `results` and `demo` golden
+images, and guesses 79-93, wait for owner N64 captures.
+
+Lessons:
+- Big-endian views stayed the main class of bug on every new path. The worst were a 4-byte query answered with
+  8 bytes and a 16-bit pair written by halves. Each was fixed by field name with a test that drives the patched
+  function, not a copy of its arithmetic.
+- A slowdown under load needs a profile before a design. The planned fibers layer would not have helped: the cost
+  was texture decoding.
+- A scripted run that only waits a fixed time after a milestone proves nothing about what happens after it. Expect a
+  line that only the running code can print.
+
+## Thor port milestone 4: sound (2026-12-20)
+
+Most of milestone 4 landed early: 2b put the MusyX synth, its audio microcode and the GSM speech decoder in C, and
+the 2026-12-19 cutscene fix made the voices play. The owner heard music, effects and voices on the Thor (build
+678bab4) with no stutter. The last known gap was `SetFXParameters` in `streamed_voices_3d_audio.c`, which turns 3D
+volume, pan and doppler floats into integers: on the N64 `trunc.w.s` keeps the low bits and then clamps, so a
+negative pan gives 127, while arm64's `fcvtzu` gave 0. A patch converts through `f32ToU32TruncWS` (`port/include/fp_asm_helpers.h`),
+and `test_game_sound` runs under `-fsanitize=float-cast-overflow`.
+
+Lessons:
+- A float cast to an unsigned type is undefined in C and differs across MIPS, arm64 and x86; a test of it needs the
+  float-cast-overflow sanitizer, or x86 can pass by luck.
+- libultra enables the FPU invalid-operation trap, so a NaN or out-of-range conversion stops the N64 rather than
+  giving 0x7FFFFFFF; the native helper returns the clamp instead of stopping (guess 130).
+- Milestone 5 Task 6 (lid close, Home, resume) passed on the Thor the same day: Android kept the EGL context across
+  three background trips, so the context rebuild path has still run only on Mesa.
+
+## Thor port milestone 6: both screens (2026-12-20)
+
+Milestone 6 is done. The Thor's bottom screen now shows the radar, objectives, shields, lives and secondary weapon,
+and the top screen drops all four (owner, 2026-12-20). Five commits: d667274 (one placement table in port code, and
+the top HUD skip), 05652d8 (a HUD snapshot copied on the game thread, with the game's art and fonts decoded for the
+bottom), 79c9ebd8 (the bottom frame builder, its GL target, the desktop second window, `--one-screen`,
+`--screenshot-bottom` and `golden_bottom`), 3b0a6657 (the Android `Presentation` on the second display) and 38c25ff1
+(the owner-check fixes below). The owner checked it on the Thor ("it all works") and re-checked after the fixes
+("worked great"); the numbers are in `docs/port/thor_app.md`, "Milestone 6".
+
+The owner check found four faults, all fixed in 38c25ff1: the bottom screen stayed lit over the lock screen, a lid
+close did not pause, the bottom did not return after a minimise, and the bottom surface was 1240x1025, not
+1240x1080 (the window now fills the full panel).
+
+Lessons:
+- The present thread may read only copies made on the game thread. The first art API read the game's tables from the
+  present thread and raced with the game; fonts and art are now loaded on the game thread and handed over as copies.
+- Save and restore the read and draw framebuffers separately. Restoring one `GL_FRAMEBUFFER` binding collapsed the
+  two that the present code relies on.
+- Android does not hide a `Presentation` with its activity (guess 135 was wrong). The app dismisses it in `onStop`
+  and shows it again in `onStart`.
+- Ask the owner for screenshots and photos early. The desktop second window's picture was only ever seen in
+  screenshots, and the size fault (1025 against 1080) only showed on the device.
+
+Deferred minors, by area:
+- Snapshot and HUD: lives read as `u8` where the game uses `s8`; an unknown weapon id shows "MISSILES"; the cone has a
+  fixed width; the craft is dimmer than the mockup; circle edges are stepped; the cockpit view has no test.
+- Art loading: the data blob offset is a literal; several texture formats and the text wrap's newline path are
+  untested; glyph widths are capped only for fonts 0 and 5.
+- Desktop window: an exposed bottom window repaints only on the next top frame; closing and minimising it are
+  untested; the bottom build and swap can delay the next top frame.
+- Android: a presentation the system dismissed while its display remains returns only on a later start; a surface
+  change with the same window asks for no new blit; the 250 ms timeout can release a window the present thread still
+  uses (as for the top screen); the `bottom:` average counts idle frames; a lid close during the pause menu's fade-out
+  does not pause; if the system ignores hiding the bars, a bar could cover the bottom 55 px.
+- Tests: the default placement and its initial availability are never checked; `test_bottom_surface` reads `opened`
+  without atomics and has no case for two threads losing the surface together.

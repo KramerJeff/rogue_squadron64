@@ -10,10 +10,10 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 
 | Milestone | What | Status |
 |---|---|---|
-| 3 | Level 0 by hand: live flight, pause, quit, game over, mission complete, extro, results, bridge | In progress (plan 3c, Tasks 1-5 done) |
-| 4 | Sound: audio microcode, MusyX synth, GSM speech, SDL output | Mostly done early (plan 2b) |
-| 5 | The Thor app, one screen: APK, ROM picker with sha1 check, Thor controls, vibration as the Rumble Pak, saves in app storage | Designed and planned; the device check waits for the owner |
-| 6 | Both screens: bottom screen with radar, objectives, shields and lives, secondary weapon and ammo, per the approved mockup; the top screen drops the radar | Designed in the port spec |
+| 3 | Level 0 by hand: live flight, pause, quit, game over, mission complete, extro, results, bridge | Done 2026-12-19 (plans 3c and 3d; the owner flew level 0 on the Thor) |
+| 4 | Sound: audio microcode, MusyX synth, GSM speech, SDL output | Done 2026-12-20 (8796451: 3D sound float conversions) |
+| 5 | The Thor app, one screen: APK, ROM picker with sha1 check, Thor controls, vibration as the Rumble Pak, saves in app storage | Done 2026-12-20 but for Task 8's tabled owner checks (Task 6 passed on the Thor) |
+| 6 | Both screens: bottom screen with radar, objectives, shields and lives, secondary weapon and ammo, per the approved mockup; the top screen drops all four (owner, 2026-12-20) | Done 2026-12-20 (d667274 to 38c25ff1; the owner checked it on the Thor). Design: `superpowers/specs/2026-12-20-thor-port-m6-both-screens-design.md` |
 | 7 | Widescreen and 60 fps. 60 fps is the riskiest goal and may end as "the original frame rate, steady" | Done on `claude/settings-panel-graphics-49d67c` (2026-12-20): Widescreen (Off, 16:9, Fill) and a 60 fps setting in the settings panel |
 | 8 | Play-through: every mission, cutscene and menu checked; renderer gaps fixed | Not started |
 
@@ -22,8 +22,8 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 | Item | When | Notes |
 |---|---|---|
 | Title frame rate under load | Done (222c61f) | The cause was texture work in the renderer, not thread switching. Decoded textures are now kept across frames. |
-| Optimised native build | Now, before 3c Task 6 | The native build had no optimisation flag. Port libraries first, then game code, each its own commit. Owner decision 2026-12-18. |
-| Stall under heavy load | After the optimised build | Rarely, under heavy host load, every game thread waits and none runs. Seen on the old code too. Not yet explained. |
+| Optimised native build | Done (decf2e3, acf4d30) | The native build had no optimisation flag. Port libraries first, then game code, each its own commit. Owner decision 2026-12-18. |
+| Stall under heavy load | Done (b04f357) | Retrace delivery waited for its handler and starved lower threads. |
 | ~~Fibers thread layer~~ | Dropped 2026-12-18 | Measured thread hand-offs cost 12-30 µs, so fibers would not have fixed the slowdown. Owner decision. |
 | Parallel drawing and sound mixing | Only if the Thor proves too slow, and after milestone 5 | Run the renderer and mixer on their own host threads, as the N64's RSP and RDP ran beside the CPU. Higher risk: timing races between the game and the renderer. |
 
@@ -64,6 +64,12 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 
 ### Bottom screen
 
+- **Choose the screen for each HUD item: approved (owner, 2026-12-20).** A setting picks top, bottom or both for the radar, shields and lives, and secondary weapon (objectives stay bottom only). Milestone 6 keeps one placement table in port code so this only has to fill it; it needs a settings screen, which milestone 5 left out.
+- **Hide the bottom screen while the game is away: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8): the bottom panel kept showing the game over the lock screen after a lid close. The app now dismisses the presentation in `onStop` and shows it again in `onStart` (guess 135 was wrong: Android does not hide it with the activity).
+- **Pause on lid close: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8). Closing the lid or pressing Home during play opens the game's own pause menu, as Start does; an open pause menu stays open, and menus, cutscenes and demos are left alone.
+- **Get the bottom screen back after minimising: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8): the bottom screen did not return after a minimise. The app shows the presentation again on every `onStart` whenever it is wanted and missing, including after the system dismissed it (6 Task 7 review, minor 1).
+- **Fill the whole bottom panel: done (milestone 6).** Found on 2026-12-20 (milestone 6 Task 8): the bottom surface came up 1240x1025, not 1240x1080. The presentation window now lays out full screen, past the system bars and any cutout, with the system bars hidden; the owner's re-check on 2026-12-20 confirmed 1240x1080.
+- **Logo on the bottom screen outside missions.** Today the bottom is plain black outside missions. Showing the game's logo needs a startup-time image loader on the game thread (milestone 6 Task 5 ruling).
 - ⚑ **Live medal targets** during a mission: the results screen's "needed for gold" numbers as you fly.
 - ⚑ **A whole-level map** beside the close-up radar.
 

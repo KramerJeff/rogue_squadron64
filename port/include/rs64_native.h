@@ -3,6 +3,9 @@
 
 #include <stdint.h>
 
+#include "../src/bottom/placement.h"
+#include "../src/bottom/snapshot.h"
+
 #define RS64_BE8(i) ((i) ^ 3)
 #define RS64_BE16(o) ((o) ^ 2)
 #define RS64_BE16_INDEX(k) ((k) ^ 1)
@@ -23,6 +26,8 @@ void rs64_frame_rate_mission_start(void);
 int rs64_frame_rate_mission_step(float dt, int *whole);
 int rs64_complete_mission_parse(const char *arg);
 int rs64_complete_mission_due(int frame);
+void rs64_app_pause_mission_start(void);
+int rs64_app_pause_take(int playing);
 void rs64_fixed_step_set(int on);
 int rs64_fixed_step(void);
 int rs64_mission_parse(const char *arg);

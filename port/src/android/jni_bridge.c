@@ -66,6 +66,10 @@ void rs64_android_vibrate(int on) {
     call_activity("vibrate", "(Z)V", NULL, on != 0);
 }
 
+void rs64_android_bottom_ready(void) {
+    call_activity("bottomReady", "()V", NULL, -1);
+}
+
 static int jni_failed(JNIEnv *env) {
     if ((*env)->ExceptionCheck(env)) {
         (*env)->ExceptionClear(env);

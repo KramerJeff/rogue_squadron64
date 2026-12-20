@@ -19,7 +19,8 @@ import os, shutil, sys
 args = sys.argv[1:]
 if "FAKE_ARGS" in os.environ:
     open(os.environ["FAKE_ARGS"], "w").write(" ".join(args))
-out = args[args.index("--screenshot") + 1]
+flag = "--screenshot-bottom" if "--screenshot-bottom" in args else "--screenshot"
+out = args[args.index(flag) + 1]
 shutil.copyfile(os.environ["FAKE_PNG"], out)
 """
 
@@ -138,6 +139,19 @@ class Golden(unittest.TestCase):
         self.assertEqual(args[args.index("--complete-mission") + 1], "300")
         self.assertEqual(args[args.index("--exit-at") + 1], "results_screen+3")
         self.assertTrue((self.golden / "results.new.png").exists())
+
+    def test_bottom_shoots_the_bottom_screen_of_level0_at_mission_frame_300(self):
+        out = self.check(self.red, "bottom")
+        self.assertEqual(out.returncode, 77, out.stdout + out.stderr)
+        self.assertIn("SKIP: no reference", out.stdout)
+        args = self.args()
+        self.assertEqual(args[args.index("--mission") + 1], "0")
+        self.assertIn("--fixed-step", args)
+        self.assertIn("--headless", args)
+        self.assertEqual(args[args.index("--exit-at") + 1], "mission_frame#5")
+        self.assertEqual(args[args.index("--screenshot-bottom") + 1], str(self.golden / "bottom.new.png"))
+        self.assertNotIn("--screenshot", args)
+        self.assertTrue((self.golden / "bottom.new.png").exists())
 
     def test_accept_without_new_image_fails(self):
         out = self.run_tool("accept", "title_screen")

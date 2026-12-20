@@ -254,6 +254,8 @@ the volume up:
 4. Say whether the opening cutscene shows what you remember from the N64 (you mentioned TIE bombers); a phone video
    of the N64 version, or the time in a video online, settles guess 108.
 
+Result (owner, 2026-12-19, build 678bab4): voices play in the cutscenes, and the owner felt no stutter.
+
 ## Full resolution
 
 The game draws at the size of the picture on screen, not the N64's 320x240: 1440x1080 on the Thor (the 4:3 area of
@@ -271,6 +273,97 @@ with `--render-size 1440x1080` shows the Thor's picture without a window. Withou
    sky edge, the HUD text and radar, and any flicker on markings painted on surfaces.
 4. Open the pause menu and the results screen: the text should be sharp and even, with no lines between letters.
 
+Result (owner, 2026-12-19, build 678bab4, `build/captures/thor_2026-12-19c/`): level 0, the craft select and the hangar
+are sharp; the X-wing engine glows are round discs from behind. The game held 30 fps with 2-4 ms of drawing a frame.
+Three seconds of the 198 logged ran at 24 fps with one frame of about 240 ms each; drawing was not slow then, and the
+owner felt no stutter, so the cause (loading or sound) is open. Fog sits at the N64 distance, as expected before the
+draw-distance enhancement.
+
+## Lid close, Home and resume (Task 6)
+
+When the app goes to the background (lid closed, Home, another app on top), SDL sends `SDL_APP_WILLENTERBACKGROUND`
+(about 0.45 s after the lid closes, Task 1). The app then, in order: lets go of the window surface before Android
+destroys it (the present thread finishes the frame it is drawing, at most 250 ms), stops the sound and the motor at
+once, and pauses the game (threads, graphics, sound and the game clock, Task 2). Nothing is drawn while the app is in
+the background. When the lid opens, the lock screen comes first; only after the unlock does SDL send
+`SDL_APP_DIDENTERFOREGROUND`, and the app makes its GL context current on the new surface (rebuilding the context,
+the shaders, the picture's target and every texture if Android lost it), then resumes the game where it stopped. Up
+to 0.2 s of sound sent by the game as it paused plays after the resume.
+
+Lines to look for in `files/logs/last_run.log` after a lid close: none on a good run.
+`rs64: the present thread did not let go of the window surface within 250 ms` means the handshake gave up (guesses 95 and 129),
+`rs64: the GL context was lost (...), rebuilding it` means the context was rebuilt (guess 128), and
+`rs64: could not rebuild the GL context: ...` means it failed (the picture stays black).
+
+### Owner check (with Task 8)
+
+1. Build and install: `powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1 -Install`.
+2. Start level 0 and fly. With music and engine sound playing, close the lid. Count 10 s (or longer). Open the lid
+   and unlock. The game resumes at the same moment it left, with the picture (full resolution, not blurred), the
+   sound and the controls; no jump forward, no burst of sound beyond a short tail (guess 94), no crash.
+3. Press Home in flight, wait a few seconds, and come back to the app from the recent-apps list. Same result as
+   step 2.
+4. Find a moment that rumbles (take hits in level 0 so the motor runs), and close the lid while it is vibrating. The
+   vibration stops within about half a second and stays off while the lid is closed (guess 127). After the unlock,
+   rumble works again on the next hit.
+5. With the frame-time display on (Select), repeat step 2 once: the display comes back with the picture (guess 128).
+6. Close the app with Back and send `files/logs/last_run.log` (see the Task 7 check): it should hold none of the
+   lines listed above.
+
+Result (owner, 2026-12-20, build 10eaa6d): the owner ran every step. `last_run.log` holds none of the lines above and
+no `rs64:` audio line; `adb logcat -s SDL` shows three background trips (lid or Home, 9 to 13 s each), each a clean
+`surfaceDestroyed` then `surfaceCreated`, and no EGL error. The frame log stays at 30 fps after each resume (render
+0.8 to 4.6 ms). The game ended with a force stop from the recent-apps list (the launcher killed the paused process
+with signal 9), not a crash. As guess 115 expects, the first frame-time line after a resume counts the time in the
+background (`1 fps avg 1461.9 ms worst 10032.9 ms`). Captures:
+`build/captures/thor_2026-12-20/`.
+
+## Task 8 checks still to run (tabled by the owner, 2026-12-20)
+
+Covered by earlier runs: install, the title with sound, the controls through level 0, rumble, the lid and Home, the
+frame-time display and both run logs. Still to run on the Thor, in this order (the first wipes the app's data):
+
+1. Clear the app's storage, pick a wrong file (the message and **Pick again**), then the ROM.
+2. Make a save, close with Back, open again: no picker, save kept.
+3. `build.ps1 -SkipNative -Install` again: no picker, save kept.
+4. A photo of the frame-time display on the title and in flight (guess 114).
+5. Optional: a Bluetooth pad beside the built-in controls (expected to fail until guess 98's fix).
+
+## Milestone 6: both screens (2026-12-20)
+
+Design: `superpowers/specs/2026-12-20-thor-port-m6-both-screens-design.md`. The Thor's top screen draws the game
+without the radar, objectives, shields, lives and secondary weapon; the bottom screen draws them. On the Thor the app
+shows the bottom screen on the second display through a `Presentation`; nothing needs switching on. The bottom is
+plain black outside missions.
+
+On the desktop the bottom screen opens as a second window. `--one-screen` keeps everything on the top screen as
+before (no second window, the HUD stays on top). `--screenshot-bottom <file>` writes the bottom picture off screen
+when the run exits, like `--screenshot` does for the top. CTest `golden_bottom` checks it against a reference and
+skips (exit 77) until the owner accepts one.
+
+When the app goes away (lid close, Home), the bottom screen is hidden, and the game opens its own pause menu through
+the Start path during play. Menus, cutscenes and demos are left alone, and an open pause menu stays open. Coming back
+shows both screens, also after a minimise.
+
+### Owner check
+
+Result (owner, 2026-12-20): "it all works". The bottom screen shows the radar, objectives, shields, lives and weapon,
+and those items are gone from the top. Lid close and Home return both screens. The check found four faults, fixed
+the same day: the bottom stayed lit over the lock screen, the lid did not pause, the bottom did not return after a
+minimise, and the bottom surface was 1240x1025 instead of 1240x1080.
+
+Re-check after the fixes (owner, 2026-12-20): "worked great". `last_run.log` (`build/captures/thor_2026-12-20_m6/`,
+ignored) shows:
+
+- The bottom surface is 1240x1080.
+- Missions hold 30 fps, with 1.4 to 3.5 ms of drawing a frame.
+- The `bottom:` line averages 0.0 ms (worst 0.5 ms). The average counts idle frames, so it reads low (deferred minor).
+- Two resume seconds show worst frames of about 215 ms: the expected pause after a resume (guess 115).
+- No EGL errors.
+
+### Still to check later
+
+- The desktop second window's picture has only been seen in screenshots, never on screen (guess 134).
 ## Anti-aliasing
 
 The settings panel's ANTI-ALIASING row (OFF, 2X, 4X; `anti_aliasing=off|2x|4x` in `settings.ini`) draws the game

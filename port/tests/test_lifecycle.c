@@ -12,6 +12,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../src/app_pause.h"
 #include "../src/audio/sink.h"
 #include "../src/input/rumble.h"
 #include "../src/lifecycle.h"
@@ -424,8 +425,73 @@ static void case_rumble_stops_while_paused(void) {
     exit(0);
 }
 
+static void hook_forever(OSTask *task) {
+    for (;;) {
+        sleep_ms(1000);
+    }
+}
+
+static long long hush_mono_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+}
+
+static void *hush_controller(void *unused) {
+    long long start;
+    sleep_ms(50);
+    start = hush_mono_ns();
+    rs64_game_hush();
+    if (hush_mono_ns() - start > 200000000LL) {
+        fail("hushing waited for the game");
+    }
+    if (!rs64_audio_sink_paused()) {
+        fail("hushing left the sound playing");
+    }
+    if (motor_seen != 0) {
+        fail("hushing left the motor running");
+    }
+    rs64_game_resume();
+    if (rs64_audio_sink_paused()) {
+        fail("a resume after a hush with no pause left the sound off");
+    }
+    if (motor_seen != 1) {
+        fail("a resume after a hush with no pause left the motor off");
+    }
+    exit(0);
+}
+
+static void case_hush_does_not_wait_for_the_game(void) {
+    OSTask task;
+    memset(&task, 0, sizeof(task));
+    events_setup();
+    rs64_rumble_sink = motor_sink;
+    rs64_rumble_set(1);
+    rs64_gfx_task_hook = hook_forever;
+    task.t.type = M_GFXTASK;
+    osSpTaskLoad(&task);
+    osSpTaskStartGo(&task);
+    start_controller(hush_controller);
+    osRecvMesg(&never, NULL, OS_MESG_BLOCK);
+}
+
 static void run_without_os(void (*entry)(void)) {
     entry();
+}
+
+static void case_request_pause_asks_the_mission_to_pause(void) {
+    rs64_lifecycle_thread_create = no_thread;
+    rs64_app_pause_take(0);
+    rs64_game_request_pause(0);
+    if (rs64_app_pause_take(1)) {
+        fail("a resume asked the mission to pause");
+    }
+    rs64_game_request_pause(1);
+    rs64_game_request_pause(0);
+    if (!rs64_app_pause_take(1)) {
+        fail("going away did not ask the mission to pause");
+    }
+    exit(0);
 }
 
 struct test_case {
@@ -448,6 +514,8 @@ static const struct test_case cases[] = {
     {"request_without_worker_runs_inline", case_request_without_worker_runs_inline, 0},
     {"request_without_worker_on_game_thread", case_request_without_worker_on_game_thread, 1},
     {"rumble_stops_while_paused", case_rumble_stops_while_paused, 0},
+    {"hush_does_not_wait_for_the_game", case_hush_does_not_wait_for_the_game, 1},
+    {"request_pause_asks_the_mission_to_pause", case_request_pause_asks_the_mission_to_pause, 0},
 };
 
 int main(int argc, char **argv) {

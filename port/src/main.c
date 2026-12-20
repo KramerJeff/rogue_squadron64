@@ -27,9 +27,12 @@
 #include "first_demo.h"
 #include "mission_hooks.h"
 #include "lifecycle.h"
+#include "app_pause.h"
 #include "app_start.h"
 #include "overlay.h"
 #include "run_log.h"
+#include "bottom/build.h"
+#include "bottom/snapshot.h"
 #include "settings.h"
 #include "panel.h"
 
@@ -59,7 +62,8 @@ static void usage(FILE *out) {
 #ifndef __ANDROID__
     fprintf(out, "            [--input <script>] [--complete-mission <mission frame>] [--fixed-step]\n"
                  "            [--mission <level> [--craft <0-8>] [--cutscene]] [--cheat <code>]...\n"
-                 "            [--pause-at <milestone>[#<count>][+<seconds>] --resume-after <seconds>] [--log-dir <dir>]\n");
+                 "            [--pause-at <milestone>[#<count>][+<seconds>] --resume-after <seconds>] [--log-dir <dir>]\n"
+                 "            [--one-screen] [--screenshot-bottom <file.png>]\n");
 #endif
 }
 
@@ -112,6 +116,7 @@ static int load_input(const char *path) {
 #ifndef __ANDROID__
 static void *pause_later(void *unused) {
     sleep_seconds(pause_at.seconds);
+    rs64_app_pause_request();
     rs64_game_pause();
     printf("paused\n");
     fflush(stdout);
@@ -228,6 +233,8 @@ int rs64_main(int argc, char **argv) {
     int audio = 0;
     const char *audio_dump = NULL;
     const char *screenshot = NULL;
+    const char *screenshot_bottom = NULL;
+    int one_screen = 0;
     const char *hd_pack = NULL;
     int mode;
     int demo = 0;
@@ -311,6 +318,10 @@ int rs64_main(int argc, char **argv) {
                 usage(stderr);
                 return 1;
             }
+        } else if (strcmp(argv[i], "--one-screen") == 0) {
+            one_screen = 1;
+        } else if (strcmp(argv[i], "--screenshot-bottom") == 0 && i + 1 < argc) {
+            screenshot_bottom = argv[++i];
         } else if (strcmp(argv[i], "--fixed-step") == 0) {
             rs64_fixed_step_set(1);
         } else if (strcmp(argv[i], "--mission") == 0 && i + 1 < argc) {
@@ -354,7 +365,7 @@ int rs64_main(int argc, char **argv) {
             return 1;
         }
     }
-    if (rom == NULL || (headless && (window || screenshot != NULL)) ||
+    if (rom == NULL || (headless && (window || screenshot != NULL)) || (one_screen && screenshot_bottom != NULL) ||
         (rs64_mission_level() >= 0 && demo) || (rs64_mission_level() < 0 && (craft || rs64_cutscene()))) {
         usage(stderr);
         return 1;
@@ -399,7 +410,17 @@ int rs64_main(int argc, char **argv) {
     if (timeout > 0) {
         rs64_os_set_timeout_ms((long long)timeout * 1000);
     }
-    mode = headless ? RS64_PRESENT_HEADLESS : screenshot != NULL && !window ? RS64_PRESENT_OFFSCREEN : RS64_PRESENT_WINDOW;
+    if (headless && screenshot_bottom == NULL) {
+        mode = RS64_PRESENT_HEADLESS;
+    } else if ((screenshot != NULL || screenshot_bottom != NULL) && !window) {
+        mode = RS64_PRESENT_OFFSCREEN;
+    } else {
+        mode = RS64_PRESENT_WINDOW;
+    }
+    rs64_present_bottom_source(rs64_bottom_latest, rs64_bottom_build);
+#ifndef __ANDROID__
+    rs64_present_bottom_enable(!one_screen);
+#endif
     mode = rs64_present_start(mode, render_w, render_h);
     if (rs64_app_window_failed(app, mode == RS64_PRESENT_WINDOW) != 0) {
         return 2;
@@ -410,6 +431,10 @@ int rs64_main(int argc, char **argv) {
             return 77;
         }
         rs64_present_screenshot_at_exit(screenshot);
+    }
+    if (screenshot_bottom != NULL && rs64_present_bottom_screenshot_at_exit(screenshot_bottom) != 0) {
+        fprintf(stderr, "rs64: no EGL display, so no bottom screenshot can be taken\n");
+        return 77;
     }
     rs64_audio_sink_open(audio || mode == RS64_PRESENT_WINDOW ? RS64_SINK_SDL : RS64_SINK_NULL, audio_dump);
     rs64_vi_swap_hook = swapped;

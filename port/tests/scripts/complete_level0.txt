@@ -21,6 +21,10 @@ stick -100 0 40
 stick 100 0 40
 press B 60
 idle 60
+wait mission_complete
+idle 15
+press START
+press START
 wait mission_end
 wait extro_cutscene
 wait results_screen

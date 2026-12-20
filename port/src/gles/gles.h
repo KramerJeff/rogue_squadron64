@@ -13,6 +13,13 @@ typedef struct {
     int tex[2];
 } Rs64GlesProgram;
 
+typedef struct Rs64GlesTarget Rs64GlesTarget;
+
+Rs64GlesTarget *rs64_gles_target_create(int width, int height);
+void rs64_gles_target_destroy(Rs64GlesTarget *t);
+void rs64_gles_draw_frame_to(Rs64GlesTarget *t, const Rs64GfxFrame *f);
+void rs64_gles_target_read_rgba(Rs64GlesTarget *t, u8 *out);
+unsigned int rs64_gles_target_framebuffer(const Rs64GlesTarget *t);
 int rs64_gles_offscreen_init(int width, int height);
 int rs64_gles_target_init(int width, int height);
 int rs64_gles_window_bind(void);
@@ -27,6 +34,10 @@ void rs64_gles_msaa_resize(int width, int height);
 void rs64_gles_msaa_resolve(void);
 const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp);
 void rs64_gles_test_break_next_shader(void);
+void rs64_gles_context_lost(void);
+void rs64_gles_draw_forget(void);
+void rs64_gles_shader_forget(void);
+unsigned int rs64_gles_generation(void);
 float rs64_gles_decal_factor(int out_h);
 void rs64_gles_span(float a, float b, float scale, int *start, int *length);
 void rs64_gles_set_widescreen(int on);

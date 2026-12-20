@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "app_pause.h"
 #include "audio/sink.h"
 #include "input/rumble.h"
 #include "lifecycle.h"
@@ -39,8 +40,16 @@ void rs64_game_resume(void) {
         rs64_vi_pause(0);
         rs64_os_gate_open();
         __atomic_store_n(&paused, 0, __ATOMIC_SEQ_CST);
+    } else {
+        rs64_rumble_pause(0);
+        rs64_audio_sink_pause(0);
     }
     pthread_mutex_unlock(&lifecycle_lock);
+}
+
+void rs64_game_hush(void) {
+    rs64_audio_sink_pause(1);
+    rs64_rumble_pause(1);
 }
 
 int rs64_game_paused(void) {
@@ -75,6 +84,9 @@ static void *request_main(void *unused) {
 
 void rs64_game_request_pause(int pause) {
     int run_here = 0;
+    if (pause) {
+        rs64_app_pause_request();
+    }
     pthread_mutex_lock(&request_lock);
     wanted = pause != 0;
     pthread_cond_broadcast(&request_changed);

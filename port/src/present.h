@@ -1,9 +1,21 @@
 #ifndef RS64_PRESENT_H
 #define RS64_PRESENT_H
 
+#include "bottom/snapshot.h"
 #include "gfx/gfx.h"
+#include "present_bottom.h"
+#include "present_events.h"
 
 enum { RS64_PRESENT_HEADLESS, RS64_PRESENT_OFFSCREEN, RS64_PRESENT_WINDOW };
+
+typedef int (*Rs64BottomLatest)(Rs64BottomState *out);
+typedef void (*Rs64BottomBuild)(const Rs64BottomState *s, Rs64GfxFrame *f);
+
+void rs64_present_bottom_source(Rs64BottomLatest latest, Rs64BottomBuild build);
+int rs64_present_bottom_screenshot_at_exit(const char *path);
+int rs64_present_write_bottom_screenshot(const char *path);
+void rs64_present_bottom_surface_lost(void);
+void rs64_present_bottom_surface_restored(void);
 
 int rs64_present_start(int mode, int width, int height);
 void rs64_present_set_render_size(int width, int height);

@@ -106,7 +106,10 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   OpenGL ES 3. `--screenshot out.png` writes the last frame off screen through EGL when the run exits (exit 77 if
   there is no EGL). Desktop builds only: `--mission <level>` (decimal 0-18 or 20, with `--craft <0-8>`, `--cutscene`
   and up to four `--cheat <code>`) boots straight into a level after the save loads, and CTest `level_load_<nn>` runs
-  one to mission frame 60. `RS64_GFX_STATS=1` prints per-task command counts and, at exit, every opcode with
+  one to mission frame 60. With a display, desktop builds also open a second window for the Thor's bottom screen
+  (radar, objectives, shields, lives, weapon); `--one-screen` keeps one window and the N64 HUD, and
+  `--screenshot-bottom out.png` writes the 1240x1080 bottom screen at exit, also with `--headless` (CTest
+  `golden_bottom`: level 0, mission frame 300). `RS64_GFX_STATS=1` prints per-task command counts and, at exit, every opcode with
   `handled yes|no`. The renderer is `port/src/gfx/` (the Factor 5 microcode in C; command formats are in
   `docs/port/f5_microcode.md`) and `port/src/gles/`. Guesses no screen has confirmed yet are in
   `docs/port/open_guesses.md`; add one whenever a ruling rests on a guess.

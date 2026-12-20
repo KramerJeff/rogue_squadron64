@@ -3,6 +3,7 @@ package rs64.app;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Looper;
@@ -11,6 +12,9 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.util.Log;
+import android.view.Display;
+import android.view.Surface;
+import android.view.WindowManager;
 import android.widget.Toast;
 
 import java.io.File;
@@ -30,6 +34,12 @@ public class GameActivity extends SDLActivity {
     private final CountDownLatch closed = new CountDownLatch(1);
     private volatile boolean romReady;
     private boolean resumed;
+    private boolean started;
+    private boolean bottomWanted;
+    private BottomPresentation bottom;
+    private DisplayManager.DisplayListener displays;
+
+    private static native void nativeBottomSurface(Surface surface);
 
     @Override
     protected String[] getLibraries() {
@@ -54,6 +64,25 @@ public class GameActivity extends SDLActivity {
         if (!romReady && state == null) {
             pickRom();
         }
+        displays = new DisplayManager.DisplayListener() {
+            @Override
+            public void onDisplayAdded(int id) {
+                showBottom();
+            }
+
+            @Override
+            public void onDisplayRemoved(int id) {
+                if (bottom != null && bottom.getDisplay().getDisplayId() == id) {
+                    Log.i(TAG, "bottom screen: display " + id + " removed");
+                    hideBottom();
+                }
+            }
+
+            @Override
+            public void onDisplayChanged(int id) {
+            }
+        };
+        getSystemService(DisplayManager.class).registerDisplayListener(displays, null);
     }
 
     @Override
@@ -61,6 +90,23 @@ public class GameActivity extends SDLActivity {
         if (romReady) {
             super.resumeNativeThread();
         }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        started = true;
+        showBottom();
+    }
+
+    @Override
+    protected void onStop() {
+        started = false;
+        if (bottom != null) {
+            Log.i(TAG, "bottom screen: hidden while the game is away");
+        }
+        hideBottom();
+        super.onStop();
     }
 
     @Override
@@ -78,6 +124,12 @@ public class GameActivity extends SDLActivity {
     @Override
     protected void onDestroy() {
         closed.countDown();
+        if (displays != null) {
+            getSystemService(DisplayManager.class).unregisterDisplayListener(displays);
+            displays = null;
+        }
+        bottomWanted = false;
+        hideBottom();
         super.onDestroy();
         if (isFinishing()) {
             Runtime.getRuntime().exit(0);
@@ -196,6 +248,47 @@ public class GameActivity extends SDLActivity {
         intent.putExtra(RelaunchActivity.EXTRA_PID, android.os.Process.myPid());
         startActivity(intent);
         Runtime.getRuntime().exit(0);
+    }
+
+    public void bottomReady() {
+        runOnUiThread(() -> {
+            bottomWanted = true;
+            showBottom();
+        });
+    }
+
+    private void showBottom() {
+        if (!bottomWanted || !started || bottom != null || isFinishing() || isDestroyed()) {
+            return;
+        }
+        Display[] list = getSystemService(DisplayManager.class).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
+        if (list.length == 0) {
+            Log.i(TAG, "bottom screen: no presentation display; the HUD stays on the top screen");
+            return;
+        }
+        Display display = list[0];
+        BottomPresentation p = new BottomPresentation(this, display, GameActivity::nativeBottomSurface);
+        p.setOnDismissListener(d -> {
+            if (bottom == p) {
+                bottom = null;
+            }
+        });
+        try {
+            p.show();
+        } catch (WindowManager.InvalidDisplayException e) {
+            Log.w(TAG, "bottom screen: could not show on display " + display.getDisplayId() + ": " + e.getMessage());
+            return;
+        }
+        bottom = p;
+        Log.i(TAG, "bottom screen: presentation on display " + display.getDisplayId() + " \"" + display.getName() + "\"");
+    }
+
+    private void hideBottom() {
+        BottomPresentation p = bottom;
+        bottom = null;
+        if (p != null) {
+            p.dismiss();
+        }
     }
 
     public void vibrate(boolean on) {

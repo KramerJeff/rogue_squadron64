@@ -19,6 +19,18 @@ void rs64_viewport_4_3(int w, int h, int *x, int *y, int *vw, int *vh) {
     *y = (h - *vh) / 2;
 }
 
+void rs64_viewport_fit(int w, int h, int aspect_w, int aspect_h, int *x, int *y, int *vw, int *vh) {
+    if ((long long)w * aspect_h >= (long long)h * aspect_w) {
+        *vh = h;
+        *vw = (int)((long long)h * aspect_w / aspect_h);
+    } else {
+        *vw = w;
+        *vh = (int)((long long)w * aspect_h / aspect_w);
+    }
+    *x = (w - *vw) / 2;
+    *y = (h - *vh) / 2;
+}
+
 static void fit_ratio(int w, int h, int num, int den, int *vw, int *vh) {
     if ((long long)w * den >= (long long)h * num) {
         *vh = h;

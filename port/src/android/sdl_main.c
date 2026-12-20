@@ -2,9 +2,11 @@
 #include <stdio.h>
 
 #include "../app_start.h"
+#include "bottom_surface.h"
 #include "input/pads.h"
 #include "input/rumble.h"
 #include "jni_bridge.h"
+#include "present_events.h"
 #include "run_log.h"
 #include "rs64_native.h"
 
@@ -24,6 +26,7 @@ static void pump(void) {
         if (e.type == SDL_QUIT) {
             rs64_exit(0);
         }
+        rs64_present_app_event(e.type);
     } while (SDL_PollEvent(&e));
 }
 
@@ -39,11 +42,14 @@ static void open_run_log(void) {
 int SDL_main(int argc, char **argv) {
     open_run_log();
     rs64_app_hooks_set(&hooks);
+    SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "1");
+    SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE_PAUSEAUDIO, "1");
     if (SDL_Init(SDL_INIT_EVENTS | SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
         rs64_android_fatal(SDL_GetError());
         return 2;
     }
     rs64_input_internal_pads = rs64_android_internal_pads;
     rs64_rumble_sink = rumble;
+    rs64_android_bottom_start();
     return rs64_app_run_beside(rs64_main, argc, argv, pump);
 }

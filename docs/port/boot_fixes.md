@@ -601,9 +601,10 @@ and goes through the game-over results screen, the Elite Rogues table and accoun
 ### Mission complete, the extro and the results screen (Task 6)
 
 `mission_results` (`complete_level0.txt`) launches level 0 from a fresh save, turns and fires, has
-`--complete-mission 600` call `requestMissionComplete()`, then waits for `mission_end` (`mission result 1`), the
+`--complete-mission 600` call `requestMissionComplete()` (milestone `mission_complete`), presses Start twice during
+the mission-complete phase, then waits for `mission_end` (`mission result 1`), the
 extro on the cinematic overlay, the results screen on the restored menu overlay and the bridge, launches again (the
-bridge now offers level 1) and exits 10 s into that second mission. `test_game_results_save` reads its save back
+bridge now offers level 1) and exits 10 s into that second mission, which must print a `frame N pos` line. `test_game_results_save` reads its save back
 through the game's loader: both copies have level 1 unlocked, no medal for level 0 (the results screen says no new
 medal: 0:21, one kill, 0% accuracy against 5:00, 27 and 5% for bronze) and rank trainee. Against the
 `menus_bridge` and `mission_roundtrip` saves it fails, as it should (decisions.md, 3c Task 6).

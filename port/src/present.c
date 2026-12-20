@@ -5,6 +5,8 @@
 #include <string.h>
 #include <time.h>
 
+#include "bottom/layout.h"
+#include "bottom/placement.h"
 #include "frame_stats.h"
 #include "gles/gles.h"
 #include "lifecycle.h"
@@ -17,6 +19,7 @@
 #include "widescreen.h"
 
 #ifdef RS64_HAVE_SDL2
+#include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include <SDL.h>
 #endif
@@ -25,8 +28,10 @@
 #define QUEUE 32
 #define WINDOW_WIDTH 960
 #define WINDOW_HEIGHT 720
+#define LOST_WAIT_MS 250
+#define REBUILD_RETRY_MS 100
 
-enum { ITEM_DRAW, ITEM_SHOW, ITEM_SCREENSHOT };
+enum { ITEM_DRAW, ITEM_SHOW, ITEM_SCREENSHOT, ITEM_BOTTOM_SCREENSHOT };
 
 typedef struct {
     int kind;
@@ -54,11 +59,60 @@ static int exit_countdown = -1;
 static int screenshot_done;
 static int screenshot_result;
 static int surface_lost;
+static int surface_released;
 static long long last_show_ns;
 static long long render_ns;
 static Rs64FrameStats stats;
 static int have_stats;
 static int overlay_dirty;
+static int context_up;
+static int bottom_on;
+static int bottom_surface;
+static int bottom_lost;
+static unsigned int bottom_request;
+static unsigned int bottom_handled;
+static const char *bottom_shot;
+static Rs64BottomLatest bottom_latest;
+static Rs64BottomBuild bottom_build;
+static Rs64GlesTarget *bottom_target;
+static Rs64GfxFrame bottom_frame;
+static Rs64BottomState bottom_state;
+static u32 bottom_sequence;
+static unsigned int bottom_generation;
+static int bottom_drawn;
+static int bottom_blit;
+static const Rs64BottomSurfaceOps *bottom_ops;
+static void *bottom_pending;
+static void *bottom_opened;
+static void *bottom_failed;
+static long long bottom_ns;
+static long long bottom_worst_ns;
+static int bottom_shows;
+
+static int bottom_available_locked(void) {
+    return context_up && !bottom_lost && bottom_latest != NULL && bottom_build != NULL &&
+           (bottom_shot != NULL || (bottom_on && (bottom_surface || bottom_opened != NULL)));
+}
+
+static void *bottom_wanted_locked(void) {
+    return bottom_lost || bottom_ops == NULL ? NULL : bottom_pending;
+}
+
+static int bottom_work_locked(void) {
+    void *want = bottom_wanted_locked();
+
+    if (bottom_handled != bottom_request) {
+        return 1;
+    }
+    if (bottom_opened != NULL && bottom_opened != want) {
+        return 1;
+    }
+    return want != NULL && want != bottom_opened && want != bottom_failed && !surface_released;
+}
+
+static void bottom_placement_locked(void) {
+    rs64_placement_bottom_available(bottom_available_locked());
+}
 
 static long long now_ns(void) {
     struct timespec t;
@@ -74,6 +128,10 @@ static SDL_GLContext window_context;
 #define WINDOW_FLAGS (SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_FULLSCREEN)
 #else
 #define WINDOW_FLAGS (SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE)
+#endif
+
+#ifndef __ANDROID__
+static void bottom_window_open(void);
 #endif
 
 static int window_open(void) {
@@ -98,8 +156,89 @@ static int window_open(void) {
         return 0;
     }
     SDL_GL_SetSwapInterval(0);
+#ifndef __ANDROID__
+    bottom_window_open();
+#endif
     return 1;
 }
+
+#ifndef __ANDROID__
+static SDL_Window *bottom_window;
+static unsigned int bottom_interval_generation;
+
+static void bottom_window_open(void) {
+    int on;
+
+    pthread_mutex_lock(&lock);
+    on = bottom_on;
+    pthread_mutex_unlock(&lock);
+    if (!on) {
+        return;
+    }
+    bottom_window = SDL_CreateWindow("Rogue Squadron 64 (bottom)", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
+                                     RS64_BOTTOM_W / 2, RS64_BOTTOM_H / 2,
+                                     SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+    if (bottom_window != NULL && SDL_GL_MakeCurrent(bottom_window, window_context) != 0) {
+        SDL_DestroyWindow(bottom_window);
+        bottom_window = NULL;
+    }
+    if (bottom_window == NULL) {
+        fprintf(stderr, "rs64: no bottom window, using one screen: %s\n", SDL_GetError());
+        SDL_GL_MakeCurrent(window, window_context);
+        return;
+    }
+    SDL_GL_SetSwapInterval(0);
+    bottom_interval_generation = rs64_gles_generation();
+    SDL_GL_MakeCurrent(window, window_context);
+    pthread_mutex_lock(&lock);
+    bottom_surface = 1;
+    pthread_mutex_unlock(&lock);
+}
+
+static void bottom_window_blit(void) {
+    int w;
+    int h;
+    int x;
+    int y;
+    int vw;
+    int vh;
+
+    if (bottom_window == NULL || bottom_target == NULL || !bottom_blit) {
+        return;
+    }
+    if (SDL_GL_MakeCurrent(bottom_window, window_context) != 0) {
+        return;
+    }
+    if (bottom_interval_generation != rs64_gles_generation()) {
+        SDL_GL_SetSwapInterval(0);
+        bottom_interval_generation = rs64_gles_generation();
+    }
+    SDL_GL_GetDrawableSize(bottom_window, &w, &h);
+    rs64_viewport_fit(w, h, RS64_BOTTOM_W, RS64_BOTTOM_H, &x, &y, &vw, &vh);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, rs64_gles_target_framebuffer(bottom_target));
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glViewport(0, 0, w, h);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBlitFramebuffer(0, 0, RS64_BOTTOM_W, RS64_BOTTOM_H, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    SDL_GL_SwapWindow(bottom_window);
+    SDL_GL_MakeCurrent(window, window_context);
+    bottom_blit = 0;
+}
+
+static void bottom_window_event(int event) {
+    if (event == SDL_WINDOWEVENT_MINIMIZED || event == SDL_WINDOWEVENT_HIDDEN) {
+        rs64_present_bottom_surface_lost();
+    } else if (event == SDL_WINDOWEVENT_RESTORED || event == SDL_WINDOWEVENT_SHOWN ||
+               event == SDL_WINDOWEVENT_MAXIMIZED) {
+        rs64_present_bottom_surface_restored();
+    } else if (event == SDL_WINDOWEVENT_EXPOSED || event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+        bottom_blit = 1;
+    }
+}
+#endif
 
 static void overlay_draw(int w, int h, int tw, int th) {
     if (!rs64_overlay_on() || !have_stats) {
@@ -147,6 +286,46 @@ void rs64_present_window_event(int event) {
     }
 }
 
+static int surface_take(void) {
+    if (window == NULL) {
+        return 1;
+    }
+    if (SDL_GL_MakeCurrent(window, window_context) == 0 && eglGetCurrentContext() != EGL_NO_CONTEXT &&
+        eglGetCurrentContext() == (EGLContext)window_context) {
+        return 1;
+    }
+    fprintf(stderr, "rs64: the GL context was lost (%s), rebuilding it\n", SDL_GetError());
+    SDL_GL_MakeCurrent(window, NULL);
+    if (window_context != NULL) {
+        SDL_GL_DeleteContext(window_context);
+    }
+    window_context = SDL_GL_CreateContext(window);
+    if (window_context == NULL || SDL_GL_MakeCurrent(window, window_context) != 0) {
+        fprintf(stderr, "rs64: could not rebuild the GL context: %s\n", SDL_GetError());
+        return 0;
+    }
+    SDL_GL_SetSwapInterval(0);
+    rs64_gles_context_lost();
+    return 1;
+}
+
+static void surface_let_go(void) {
+    if (window != NULL) {
+        SDL_GL_MakeCurrent(window, NULL);
+    }
+}
+
+void rs64_present_app_event(unsigned int type) {
+    if (type == SDL_APP_WILLENTERBACKGROUND) {
+        rs64_present_surface_lost();
+        rs64_game_hush();
+        rs64_game_request_pause(1);
+    } else if (type == SDL_APP_DIDENTERFOREGROUND) {
+        rs64_present_surface_restored();
+        rs64_game_request_pause(0);
+    }
+}
+
 static void window_events(void) {
 #ifndef __ANDROID__
     SDL_Event e;
@@ -157,6 +336,11 @@ static void window_events(void) {
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) {
             rs64_exit(0);
+        } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_CLOSE) {
+            rs64_exit(0);
+        } else if (e.type == SDL_WINDOWEVENT && bottom_window != NULL &&
+                   e.window.windowID == SDL_GetWindowID(bottom_window)) {
+            bottom_window_event(e.window.event);
         } else if (e.type == SDL_WINDOWEVENT) {
             rs64_present_window_event(e.window.event);
         }
@@ -245,7 +429,7 @@ static void follow_size(void) {
     }
     wanted_size(&w, &h);
     rs64_gles_size(&cw, &ch);
-    if (w != cw || h != ch) {
+    if (w != cw || h != ch || rs64_gles_framebuffer() == 0) {
         rs64_gles_target_init(w, h);
     }
     follow_anti_aliasing();
@@ -284,6 +468,84 @@ static int write_screenshot(const char *path) {
     return r;
 }
 
+static int bottom_refresh(void) {
+    Rs64BottomLatest latest;
+    Rs64BottomBuild build;
+
+    pthread_mutex_lock(&lock);
+    latest = bottom_latest;
+    build = bottom_build;
+    pthread_mutex_unlock(&lock);
+    if (latest == NULL || build == NULL) {
+        return -1;
+    }
+    if (bottom_target == NULL) {
+        bottom_target = rs64_gles_target_create(RS64_BOTTOM_W, RS64_BOTTOM_H);
+        if (bottom_target == NULL) {
+            return -1;
+        }
+        bottom_drawn = 0;
+    }
+    latest(&bottom_state);
+    if (bottom_drawn && bottom_state.sequence == bottom_sequence && bottom_generation == rs64_gles_generation()) {
+        return 0;
+    }
+    build(&bottom_state, &bottom_frame);
+    rs64_gles_draw_frame_to(bottom_target, &bottom_frame);
+    bottom_sequence = bottom_state.sequence;
+    bottom_generation = rs64_gles_generation();
+    bottom_drawn = 1;
+    bottom_blit = 1;
+    return 0;
+}
+
+static void bottom_present(void) {
+    int want;
+    long long start;
+    long long took;
+
+    pthread_mutex_lock(&lock);
+    want = bottom_available_locked();
+    pthread_mutex_unlock(&lock);
+    if (!want) {
+        return;
+    }
+    start = now_ns();
+    if (bottom_refresh() != 0) {
+        return;
+    }
+#if defined(RS64_HAVE_SDL2) && !defined(__ANDROID__)
+    bottom_window_blit();
+#endif
+    if (bottom_opened != NULL && bottom_blit && bottom_ops != NULL && bottom_ops->show != NULL) {
+        bottom_ops->show(rs64_gles_target_framebuffer(bottom_target), RS64_BOTTOM_W, RS64_BOTTOM_H);
+        bottom_blit = 0;
+    }
+    took = now_ns() - start;
+    bottom_ns += took;
+    if (took > bottom_worst_ns) {
+        bottom_worst_ns = took;
+    }
+    bottom_shows++;
+}
+
+static int write_bottom_screenshot(const char *path) {
+    u8 *rgba;
+    int r;
+
+    if (bottom_refresh() != 0) {
+        return -1;
+    }
+    rgba = malloc((size_t)RS64_BOTTOM_W * RS64_BOTTOM_H * 4);
+    if (rgba == NULL) {
+        return -1;
+    }
+    rs64_gles_target_read_rgba(bottom_target, rgba);
+    r = rs64_png_write(path, rgba, RS64_BOTTOM_W, RS64_BOTTOM_H);
+    free(rgba);
+    return r;
+}
+
 static void count_frame(void) {
     long long now = now_ns();
 
@@ -300,17 +562,27 @@ static void count_frame(void) {
     if (rs64_overlay_on()) {
         fprintf(stderr, "frames: %d fps avg %.1f ms worst %.1f ms render %.1f ms\n", stats.fps, stats.avg_ms,
                 stats.worst_ms, stats.render_ms);
+        if (bottom_shows > 0) {
+            fprintf(stderr, "bottom: %d frames avg %.1f ms worst %.1f ms\n", bottom_shows,
+                    (double)bottom_ns / bottom_shows / 1e6, (double)bottom_worst_ns / 1e6);
+        }
     }
+    bottom_ns = 0;
+    bottom_worst_ns = 0;
+    bottom_shows = 0;
 }
 
 static void shown(void) {
     const char *path = NULL;
+    const char *bottom_path = NULL;
+    int done = 0;
 
     count_frame();
 
 #ifdef RS64_HAVE_SDL2
     window_present();
 #endif
+    bottom_present();
     pthread_mutex_lock(&lock);
     presented++;
     if (exit_countdown > 0) {
@@ -318,6 +590,8 @@ static void shown(void) {
     }
     if (exit_countdown == 0) {
         path = exit_screenshot;
+        bottom_path = bottom_shot;
+        done = 1;
     }
     pthread_mutex_unlock(&lock);
     if (path != NULL) {
@@ -327,25 +601,140 @@ static void shown(void) {
         }
         printf("screenshot: %s\n", path);
         fflush(stdout);
+    }
+    if (bottom_path != NULL) {
+        if (write_bottom_screenshot(bottom_path) != 0) {
+            fprintf(stderr, "rs64: could not write %s\n", bottom_path);
+            rs64_exit(1);
+        }
+        printf("bottom screenshot: %s\n", bottom_path);
+        fflush(stdout);
+    }
+    if (done) {
         rs64_exit(0);
     }
 }
 
+static void follow_bottom_surface(void) {
+    const Rs64BottomSurfaceOps *ops;
+    void *want;
+    void *opened;
+    void *failed;
+    unsigned int request;
+    int lose;
+    int top_down;
+
+    pthread_mutex_lock(&lock);
+    if (!bottom_work_locked()) {
+        pthread_mutex_unlock(&lock);
+        return;
+    }
+    request = bottom_request;
+    lose = bottom_lost;
+    want = bottom_wanted_locked();
+    top_down = surface_released;
+    ops = bottom_ops;
+    opened = bottom_opened;
+    failed = bottom_failed;
+    pthread_mutex_unlock(&lock);
+    if (opened != NULL && opened != want) {
+        if (ops != NULL && ops->close != NULL) {
+            ops->close();
+        }
+        opened = NULL;
+    }
+    if (want != NULL && want != opened && want != failed && !top_down && ops != NULL && ops->open != NULL) {
+        if (ops->open(want) == 0) {
+            opened = want;
+        } else {
+            failed = want;
+        }
+    }
+    pthread_mutex_lock(&lock);
+    bottom_opened = opened;
+    bottom_failed = failed;
+    bottom_handled = request;
+    if (!lose) {
+        bottom_blit = 1;
+    }
+    bottom_placement_locked();
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&lock);
+}
+
+static int follow_surface(void) {
+    int lose;
+    int ok = 1;
+
+    pthread_mutex_lock(&lock);
+    lose = surface_lost;
+    if (lose == surface_released) {
+        pthread_mutex_unlock(&lock);
+        return 0;
+    }
+    pthread_mutex_unlock(&lock);
+#ifdef RS64_HAVE_SDL2
+    if (lose) {
+        surface_let_go();
+    } else {
+        ok = surface_take();
+    }
+#endif
+    pthread_mutex_lock(&lock);
+    if (ok) {
+        surface_released = lose;
+        pthread_cond_broadcast(&changed);
+    }
+    pthread_mutex_unlock(&lock);
+    if (!ok) {
+        struct timespec t = {0, REBUILD_RETRY_MS * 1000000L};
+        nanosleep(&t, NULL);
+#ifdef RS64_HAVE_SDL2
+        window_events();
+#endif
+    }
+    return 1;
+}
+
+static void dropped(const Item *item) {
+    pthread_mutex_lock(&lock);
+    if (item->kind == ITEM_DRAW) {
+        slot_busy[item->slot] = 0;
+    } else if (item->kind == ITEM_SCREENSHOT || item->kind == ITEM_BOTTOM_SCREENSHOT) {
+        screenshot_result = -1;
+        screenshot_done = 1;
+    }
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&lock);
+}
+
 static void *present_main(void *unused) {
     int mode = open_context(requested_mode);
+    const Rs64BottomSurfaceOps *ops;
 
     pthread_mutex_lock(&lock);
     start_result = mode;
     started = 1;
+    context_up = mode != RS64_PRESENT_HEADLESS;
+    bottom_placement_locked();
+    ops = bottom_ops;
     pthread_cond_broadcast(&changed);
     pthread_mutex_unlock(&lock);
     if (mode == RS64_PRESENT_HEADLESS) {
         return NULL;
     }
+    if (ops != NULL && ops->ready != NULL) {
+        ops->ready();
+    }
     for (;;) {
         Item item;
         struct timespec until;
+        int released;
 
+        follow_bottom_surface();
+        if (follow_surface()) {
+            continue;
+        }
         pthread_mutex_lock(&lock);
         clock_gettime(CLOCK_REALTIME, &until);
         until.tv_nsec += 16 * 1000 * 1000;
@@ -353,7 +742,7 @@ static void *present_main(void *unused) {
             until.tv_sec++;
             until.tv_nsec -= 1000000000L;
         }
-        while (queue_count == 0) {
+        while (queue_count == 0 && surface_lost == surface_released && !bottom_work_locked()) {
             if (pthread_cond_timedwait(&changed, &lock, &until) == ETIMEDOUT) {
                 break;
             }
@@ -369,10 +758,13 @@ static void *present_main(void *unused) {
         item = queue[queue_head];
         queue_head = (queue_head + 1) % QUEUE;
         queue_count--;
+        released = surface_released;
         pthread_cond_broadcast(&changed);
         pthread_mutex_unlock(&lock);
 
-        if (item.kind == ITEM_DRAW) {
+        if (released) {
+            dropped(&item);
+        } else if (item.kind == ITEM_DRAW) {
             long long draw_start;
             follow_size();
             draw_start = now_ns();
@@ -385,7 +777,7 @@ static void *present_main(void *unused) {
         } else if (item.kind == ITEM_SHOW) {
             shown();
         } else {
-            int r = write_screenshot(item.path);
+            int r = item.kind == ITEM_BOTTOM_SCREENSHOT ? write_bottom_screenshot(item.path) : write_screenshot(item.path);
             pthread_mutex_lock(&lock);
             screenshot_result = r;
             screenshot_done = 1;
@@ -445,13 +837,17 @@ void rs64_present_set_render_size(int width, int height) {
     pthread_mutex_unlock(&lock);
 }
 
-static void enqueue_locked(Item item) {
-    while (queue_count == QUEUE) {
+static int enqueue_locked(Item item) {
+    while (queue_count == QUEUE && !surface_lost) {
         pthread_cond_wait(&changed, &lock);
+    }
+    if (surface_lost) {
+        return 0;
     }
     queue[(queue_head + queue_count) % QUEUE] = item;
     queue_count++;
     pthread_cond_broadcast(&changed);
+    return 1;
 }
 
 void rs64_present_submit(Rs64GfxFrame *f) {
@@ -463,8 +859,15 @@ void rs64_present_submit(Rs64GfxFrame *f) {
         return;
     }
     pthread_mutex_lock(&lock);
-    while (slot_busy[0] && slot_busy[1]) {
+    while ((slot_busy[0] && slot_busy[1]) || queue_count == QUEUE) {
+        if (surface_lost) {
+            break;
+        }
         pthread_cond_wait(&changed, &lock);
+    }
+    if (surface_lost) {
+        pthread_mutex_unlock(&lock);
+        return;
     }
     slot = slot_busy[0] ? 1 : 0;
     slot_busy[slot] = 1;
@@ -499,7 +902,7 @@ int rs64_present_exit_after_frames(int frames) {
     int armed;
 
     pthread_mutex_lock(&lock);
-    armed = running_mode != RS64_PRESENT_HEADLESS && exit_screenshot != NULL;
+    armed = running_mode != RS64_PRESENT_HEADLESS && (exit_screenshot != NULL || bottom_shot != NULL);
     if (armed && exit_countdown < 0) {
         exit_countdown = frames;
     }
@@ -507,9 +910,11 @@ int rs64_present_exit_after_frames(int frames) {
     return armed;
 }
 
-int rs64_present_write_screenshot(const char *path) {
+static int write_screenshot_item(int kind, const char *path) {
     Item item = {ITEM_SCREENSHOT, 0, NULL};
     int r;
+
+    item.kind = kind;
 
     if (running_mode == RS64_PRESENT_HEADLESS) {
         return -1;
@@ -517,7 +922,10 @@ int rs64_present_write_screenshot(const char *path) {
     item.path = path;
     pthread_mutex_lock(&lock);
     screenshot_done = 0;
-    enqueue_locked(item);
+    if (!enqueue_locked(item)) {
+        pthread_mutex_unlock(&lock);
+        return -1;
+    }
     while (!screenshot_done) {
         pthread_cond_wait(&changed, &lock);
     }
@@ -526,12 +934,135 @@ int rs64_present_write_screenshot(const char *path) {
     return r;
 }
 
+int rs64_present_write_screenshot(const char *path) {
+    return write_screenshot_item(ITEM_SCREENSHOT, path);
+}
+
+int rs64_present_write_bottom_screenshot(const char *path) {
+    return write_screenshot_item(ITEM_BOTTOM_SCREENSHOT, path);
+}
+
+void rs64_present_bottom_source(Rs64BottomLatest latest, Rs64BottomBuild build) {
+    pthread_mutex_lock(&lock);
+    bottom_latest = latest;
+    bottom_build = build;
+    bottom_placement_locked();
+    pthread_mutex_unlock(&lock);
+}
+
+void rs64_present_bottom_enable(int on) {
+    pthread_mutex_lock(&lock);
+    bottom_on = on != 0;
+    bottom_placement_locked();
+    pthread_mutex_unlock(&lock);
+}
+
+int rs64_present_bottom_screenshot_at_exit(const char *path) {
+    if (running_mode == RS64_PRESENT_HEADLESS || path == NULL) {
+        return -1;
+    }
+    pthread_mutex_lock(&lock);
+    bottom_shot = path;
+    bottom_placement_locked();
+    pthread_mutex_unlock(&lock);
+    return 0;
+}
+
+void rs64_present_bottom_surface_lost(void) {
+    unsigned int request;
+
+    pthread_mutex_lock(&lock);
+    bottom_lost = 1;
+    request = ++bottom_request;
+    bottom_placement_locked();
+    pthread_cond_broadcast(&changed);
+    if (running_mode != RS64_PRESENT_HEADLESS && !pthread_equal(pthread_self(), thread)) {
+        struct timespec until;
+        clock_gettime(CLOCK_REALTIME, &until);
+        until.tv_nsec += LOST_WAIT_MS * 1000000L;
+        if (until.tv_nsec >= 1000000000L) {
+            until.tv_sec++;
+            until.tv_nsec -= 1000000000L;
+        }
+        while ((int)(bottom_handled - request) < 0) {
+            if (pthread_cond_timedwait(&changed, &lock, &until) == ETIMEDOUT) {
+                break;
+            }
+        }
+        if ((int)(bottom_handled - request) < 0) {
+            fprintf(stderr, "rs64: the present thread did not let go of the bottom surface within %d ms\n",
+                    LOST_WAIT_MS);
+        }
+    }
+    pthread_mutex_unlock(&lock);
+}
+
+void rs64_present_bottom_surface_ops(const Rs64BottomSurfaceOps *ops) {
+    pthread_mutex_lock(&lock);
+    bottom_ops = ops;
+    bottom_request++;
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&lock);
+}
+
+void rs64_present_bottom_surface_window(void *window) {
+    if (window == NULL) {
+        rs64_present_bottom_surface_lost();
+        pthread_mutex_lock(&lock);
+        bottom_pending = NULL;
+        bottom_failed = NULL;
+        pthread_mutex_unlock(&lock);
+        return;
+    }
+    pthread_mutex_lock(&lock);
+    bottom_pending = window;
+    bottom_failed = NULL;
+    bottom_lost = 0;
+    bottom_request++;
+    bottom_placement_locked();
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&lock);
+}
+
+void rs64_present_bottom_surface_restored(void) {
+    pthread_mutex_lock(&lock);
+    bottom_lost = 0;
+    bottom_request++;
+    bottom_placement_locked();
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&lock);
+}
+
 void rs64_present_surface_lost(void) {
+    pthread_mutex_lock(&lock);
     __atomic_store_n(&surface_lost, 1, __ATOMIC_SEQ_CST);
+    pthread_cond_broadcast(&changed);
+    if (running_mode != RS64_PRESENT_HEADLESS && !pthread_equal(pthread_self(), thread)) {
+        struct timespec until;
+        clock_gettime(CLOCK_REALTIME, &until);
+        until.tv_nsec += LOST_WAIT_MS * 1000000L;
+        if (until.tv_nsec >= 1000000000L) {
+            until.tv_sec++;
+            until.tv_nsec -= 1000000000L;
+        }
+        while (surface_lost && !surface_released) {
+            if (pthread_cond_timedwait(&changed, &lock, &until) == ETIMEDOUT) {
+                break;
+            }
+        }
+        if (surface_lost && !surface_released) {
+            fprintf(stderr, "rs64: the present thread did not let go of the window surface within %d ms\n",
+                    LOST_WAIT_MS);
+        }
+    }
+    pthread_mutex_unlock(&lock);
 }
 
 void rs64_present_surface_restored(void) {
+    pthread_mutex_lock(&lock);
     __atomic_store_n(&surface_lost, 0, __ATOMIC_SEQ_CST);
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&lock);
 }
 
 int rs64_present_surface_ok(void) {

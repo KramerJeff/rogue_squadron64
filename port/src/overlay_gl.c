@@ -5,6 +5,7 @@
 
 static GLuint texture;
 static GLuint framebuffer;
+static unsigned int generation;
 static unsigned char pixels[RS64_OVERLAY_W * RS64_OVERLAY_H * 4];
 
 static void upload(const Rs64FrameStats *s) {
@@ -41,6 +42,11 @@ void rs64_overlay_draw(const Rs64FrameStats *s, int changed, int w, int h, int t
     int pw;
     int ph;
 
+    if (generation != rs64_gles_generation()) {
+        generation = rs64_gles_generation();
+        texture = 0;
+        framebuffer = 0;
+    }
     if (texture == 0 || changed) {
         upload(s);
     }

@@ -234,6 +234,8 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_sound ${RS64_PATCHED}/src/main/speech_playback.c
         ${RS64_PATCHED}/src/main/streamed_voices_3d_audio.c ${RS64_ROOT}/port/tests/game_music_view.c
         ${RS64_ROOT}/port/tests/game_song_cues_view.c)
+    target_compile_options(test_game_sound PRIVATE -fsanitize=float-cast-overflow -fno-sanitize-recover=float-cast-overflow)
+    target_link_options(test_game_sound PRIVATE -fsanitize=float-cast-overflow)
     rs64_add_game_test(test_game_speech ${RS64_ROOT}/port/src/audio/gsm.c ${RS64_ROOT}/port/src/fn_handle.c
         ${RS64_ROOT}/port/src/byteswap.c)
     rs64_add_game_test(test_game_npc ${RS64_ROOT}/port/tests/game_debris_view.c ${RS64_ROOT}/port/tests/game_dat_setup_view.c)
@@ -244,6 +246,23 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_hud ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/tests/game_radar_view.c ${RS64_ROOT}/port/tests/game_hud_targeting_view.c ${RS64_ROOT}/port/tests/game_dat_triggers_view.c
         ${RS64_ROOT}/port/tests/game_spline_view.c ${RS64_ROOT}/port/tests/game_cockpit_view.c
         ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
+    set(RS64_ZLIB_SOURCES ${RS64_GAME_SOURCES})
+    list(FILTER RS64_ZLIB_SOURCES INCLUDE REGEX "/src/zlib/")
+    set(RS64_BOTTOM_ART_TEST_SOURCES ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/gfx/texture.c
+        ${RS64_PATCHED}/src/main/font_and_player_anim.c ${RS64_ZLIB_SOURCES}
+        ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/os/rom.c ${RS64_ROOT}/port/src/os/sha1.c)
+    rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
+        ${RS64_BOTTOM_ART_TEST_SOURCES})
+    target_link_libraries(test_game_hud_top PRIVATE Threads::Threads)
+    rs64_add_game_test(test_bottom_snapshot ${RS64_ROOT}/port/src/bottom/placement.c ${RS64_ROOT}/port/src/bottom/snapshot.c
+        ${RS64_BOTTOM_ART_TEST_SOURCES})
+    target_link_libraries(test_bottom_snapshot PRIVATE Threads::Threads)
+    rs64_add_game_test(test_bottom_art ${RS64_BOTTOM_ART_TEST_SOURCES})
+    target_link_libraries(test_bottom_art PRIVATE Threads::Threads)
+    target_compile_options(test_bottom_art PRIVATE -fsanitize=thread)
+    target_link_options(test_bottom_art PRIVATE -fsanitize=thread)
+    add_test(NAME test_bottom_art_rom COMMAND test_bottom_art rom ${RS64_ROOT}/rogue_squadron.z64)
+    set_tests_properties(test_bottom_art_rom PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60 LABELS boot)
     rs64_add_game_test(test_game_water_craft)
     rs64_add_game_test(test_game_wake ${RS64_ROOT}/port/tests/game_wake_stubs.c ${RS64_ROOT}/port/src/smoke_ramps.c ${RS64_ROOT}/port/src/rdram.c)
     set_target_properties(test_game_wake PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -284,7 +303,8 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
-    ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/run_log.c)
+    ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/app_pause.c ${RS64_ROOT}/port/src/run_log.c
+    ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/build.c)
 if(NOT ANDROID)
     target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c ${RS64_MILESTONES})
     add_dependencies(rs64_port rs64_milestones)
@@ -297,7 +317,7 @@ function(rs64_add_io name with_sdl)
     add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
         ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/audio/sink.c
         ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/overlay_gl.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/settings.c
-        ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/panel_gl.c)
+        ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/panel_gl.c ${RS64_ROOT}/port/src/bottom/placement.c)
     target_compile_options(${name} PRIVATE ${RS64_HOST_FLAGS})
     target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES})
     if(with_sdl)
@@ -350,12 +370,12 @@ if(ANDROID)
         rs64_add_io(rs64_io_app ON)
         add_library(rs64_lib SHARED $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io_app> $<TARGET_OBJECTS:rs64_gfx>
             $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS}
-            ${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c)
+            ${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c ${RS64_ROOT}/port/src/android/bottom_surface.c)
         set_target_properties(rs64_lib PROPERTIES OUTPUT_NAME rs64)
-        set_source_files_properties(${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c
+        set_source_files_properties(${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c ${RS64_ROOT}/port/src/android/bottom_surface.c
             PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror;-Wno-unused-parameter")
         target_include_directories(rs64_lib PRIVATE ${RS64_ROOT}/port/src ${RS64_NATIVE_INCLUDES})
-        target_link_libraries(rs64_lib PRIVATE rs64_os SDL2::SDL2 ${RS64_GLES_LIBS} log m)
+        target_link_libraries(rs64_lib PRIVATE rs64_os SDL2::SDL2 ${RS64_GLES_LIBS} android log m)
         target_link_options(rs64_lib PRIVATE -Wl,--no-undefined -Wl,-z,start-stop-visibility=hidden -Wl,--version-script=${RS64_ROOT}/port/librs64.map)
         set_property(TARGET rs64_lib APPEND PROPERTY LINK_DEPENDS ${RS64_ROOT}/port/librs64.map)
         add_test(NAME librs64_exports_only_entry_points
@@ -501,7 +521,8 @@ if(NOT ANDROID)
     set_tests_properties(mission_roundtrip PROPERTIES FIXTURES_SETUP mission_roundtrip_save)
     rs64_add_mission_test(mission_game_over game_over.txt "bridge#2" EXPECT "mission result 3")
     rs64_add_mission_test(mission_results complete_level0.txt "mission_start#2+10" ARGS --complete-mission 600 TIMEOUT 1800
-        EXPECT "mission result 1" "milestone: extro_cutscene" "milestone: results_screen")
+        EXPECT "mission result 1" "milestone: extro_cutscene" "milestone: results_screen"
+        "milestone: mission_start.*milestone: mission_start.*frame [0-9]+ pos")
     set_tests_properties(mission_results PROPERTIES FIXTURES_SETUP mission_results_save)
     add_test(NAME mission_fixed_repeat
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
@@ -516,7 +537,11 @@ if(NOT ANDROID)
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
         -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DNAME=results -DTIMEOUT=1200
         -P ${RS64_ROOT}/port/tests/golden.cmake)
-    set_tests_properties(golden_mission golden_results PROPERTIES
+    add_test(NAME golden_bottom
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DPYTHON=${Python3_EXECUTABLE} -DGOLDEN=${RS64_ROOT}/tools/port/golden.py -DGOLDEN_DIR=${RS64_ROOT}/build/golden
+        -DTIMEOUT=900 -P ${RS64_ROOT}/port/tests/boot_bottom.cmake)
+    set_tests_properties(golden_mission golden_results golden_bottom PROPERTIES
         SKIP_REGULAR_EXPRESSION "SKIP: no ROM;SKIP: no reference;SKIP: no EGL display" TIMEOUT 1500 LABELS boot)
     add_test(NAME frame_rate_parity
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
@@ -558,6 +583,13 @@ if(NOT ANDROID)
             rs64_add_level_test(level_load_${hex} ${level} ARGS --cutscene)
         endif()
     endforeach()
+    add_test(NAME mission_app_pause
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=mission_app_pause "-DMILESTONE=pause_menu" -DTIMEOUT=300
+        "-DARGS=--mission@@0@@--fixed-step@@--pause-at@@mission_frame#2@@--resume-after@@1"
+        "-DEXPECT=milestone: mission_frame[^_].*paused.*resumed.*milestone: pause_menu"
+        -P ${RS64_ROOT}/port/tests/mission.cmake)
+    set_tests_properties(mission_app_pause PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 360 LABELS boot)
     rs64_add_level_test(level_load_falcon 0 CRAFT 5)
     rs64_add_level_test(level_load_tie 0 CRAFT 6)
     rs64_add_level_test(level_load_naboo 0 CRAFT 8 ARGS --cheat HALIFAX? --cheat !YNGWIE!
