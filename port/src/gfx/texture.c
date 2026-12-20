@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "gfx.h"
+#include "hd_pack.h"
 
 #define MAX_SIDE 1024
 #define TLUT_BASE 0x800
@@ -189,6 +190,50 @@ static void remember_texels(u64 key, const u32 *rgba, u32 texels) {
     slot->used = ++decoded_clock;
 }
 
+static int hd_texture_for_tile(Rs64GfxFrame *f, const Rs64GfxTile *t, u32 w, u32 h) {
+    u16 tag_w = 0;
+    u16 tag_h = 0;
+    const char *tag = rs64_gfx_tmem_tag_info(t->tmem, &tag_w, &tag_h);
+    Rs64HdPackMeta meta;
+    u8 wrap_flags[4];
+    u16 logical_dims[2];
+    u64 key;
+    Rs64GfxTexture *tex;
+    u32 i;
+
+    if (tag == NULL || !rs64_hd_pack_lookup(tag, &meta) || !rs64_hd_pack_format_supported(meta.vk_format)) {
+        return -1;
+    }
+    wrap_flags[0] = (t->cms & G_TX_CLAMP) || t->masks == 0;
+    wrap_flags[1] = (t->cmt & G_TX_CLAMP) || t->maskt == 0;
+    wrap_flags[2] = (t->cms & G_TX_MIRROR) != 0;
+    wrap_flags[3] = (t->cmt & G_TX_MIRROR) != 0;
+    logical_dims[0] = tag_w != 0 ? tag_w : (meta.n64_width != 0 ? meta.n64_width : (u16)w);
+    logical_dims[1] = tag_h != 0 ? tag_h : (meta.n64_height != 0 ? meta.n64_height : (u16)h);
+    key = 0x9E3779B97F4A7C15ull;
+    key = hash_bytes(key, tag, strlen(tag) + 1u);
+    key = hash_bytes(key, wrap_flags, sizeof(wrap_flags));
+    key = hash_bytes(key, logical_dims, sizeof(logical_dims));
+    for (i = 0; i < f->texture_count; i++) {
+        if (f->textures[i].key == key) {
+            return (int)i;
+        }
+    }
+    tex = add_texture(f);
+    memset(tex, 0, sizeof(*tex));
+    tex->key = key;
+    tex->width = meta.gpu_width;
+    tex->height = meta.gpu_height;
+    tex->n64_width = logical_dims[0];
+    tex->n64_height = logical_dims[1];
+    tex->clamp_s = wrap_flags[0];
+    tex->clamp_t = wrap_flags[1];
+    tex->mirror_s = wrap_flags[2];
+    tex->mirror_t = wrap_flags[3];
+    snprintf(tex->hd_key, sizeof(tex->hd_key), "%s", tag);
+    return (int)(tex - f->textures);
+}
+
 int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
     const Rs64GfxTile *t = rs64_gfx_tile(tile);
     const u8 *tmem = rs64_gfx_tmem();
@@ -201,6 +246,12 @@ int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
     u32 y;
     u32 i;
 
+    if (rs64_hd_pack_is_open()) {
+        int hd = hd_texture_for_tile(f, t, w, h);
+        if (hd >= 0) {
+            return hd;
+        }
+    }
     key = hash_bytes(key, t, sizeof(*t));
     key = hash_bytes(key, &tt, sizeof(tt));
     key = hash_bytes(key, tmem, 4096);
@@ -210,9 +261,12 @@ int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
         }
     }
     tex = add_texture(f);
+    memset(tex, 0, sizeof(*tex));
     tex->key = key;
     tex->width = (u16)w;
     tex->height = (u16)h;
+    tex->n64_width = (u16)w;
+    tex->n64_height = (u16)h;
     tex->clamp_s = (t->cms & G_TX_CLAMP) || t->masks == 0;
     tex->clamp_t = (t->cmt & G_TX_CLAMP) || t->maskt == 0;
     tex->mirror_s = (t->cms & G_TX_MIRROR) != 0;

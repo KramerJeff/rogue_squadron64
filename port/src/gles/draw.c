@@ -6,6 +6,14 @@
 #include <GLES3/gl3.h>
 
 #include "gles.h"
+#include "../gfx/hd_pack.h"
+
+#ifndef GL_TEXTURE_MAX_ANISOTROPY_EXT
+#define GL_TEXTURE_MAX_ANISOTROPY_EXT 0x84FE
+#endif
+#ifndef GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT
+#define GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT 0x84FF
+#endif
 
 #define TEXTURE_CACHE 1024
 #define DEFAULT_WIDTH 320
@@ -15,6 +23,8 @@ typedef struct {
     u64 key;
     u16 width, height;
     GLuint name;
+    u8 has_mips;
+    u8 has_lod_state;
     u32 last_used;
 } CachedTexture;
 
@@ -24,7 +34,10 @@ static GLuint vao;
 static GLuint vbo;
 static GLuint white;
 static GLuint *frame_textures;
+static u8 *frame_texture_mips;
 static u32 frame_texture_cap;
+static int has_astc;
+static float max_aniso = 1.0f;
 
 static u32 field(u32 w, int shift, int width) {
     return (w >> shift) & ((1u << width) - 1);
@@ -39,9 +52,21 @@ static void colour(int location, u32 rgba) {
 
 static void setup(void) {
     static const u8 white_texel[4] = {255, 255, 255, 255};
+    const char *exts;
 
     if (vao != 0) {
         return;
+    }
+    exts = (const char *)glGetString(GL_EXTENSIONS);
+    if (exts != NULL) {
+        has_astc = strstr(exts, "GL_KHR_texture_compression_astc_ldr") != NULL;
+        rs64_hd_pack_set_astc_supported(has_astc);
+        if (strstr(exts, "GL_EXT_texture_filter_anisotropic") != NULL) {
+            glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &max_aniso);
+            if (max_aniso > 8.0f) {
+                max_aniso = 8.0f;
+            }
+        }
     }
     glGenVertexArrays(1, &vao);
     glGenBuffers(1, &vbo);
@@ -60,7 +85,52 @@ static void setup(void) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 }
 
-static GLuint upload(const Rs64GfxTexture *t) {
+static int upload_ktx2(const Rs64GfxTexture *t) {
+    u8 *owned_ktx = NULL;
+    u32 owned_size = 0;
+    const u8 *ktx_data = t->ktx2;
+    u32 ktx_size = t->ktx2_size;
+    Rs64Ktx2Info kinfo;
+    Rs64Ktx2Level levels[16];
+    u32 lvl;
+    int levels_ok = 0;
+
+    if (ktx_data == NULL && rs64_hd_pack_load(t->hd_key, &owned_ktx, &owned_size, NULL, NULL)) {
+        ktx_data = owned_ktx;
+        ktx_size = owned_size;
+    }
+    if (ktx_data != NULL && rs64_ktx2_parse(ktx_data, ktx_size, &kinfo) && kinfo.level_count <= 16u &&
+        (kinfo.vk_format == RS64_VK_FORMAT_R8G8B8A8_UNORM ||
+         (kinfo.vk_format == RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK && has_astc))) {
+        levels_ok = 1;
+        for (lvl = 0; lvl < kinfo.level_count; lvl++) {
+            if (!rs64_ktx2_level(ktx_data, ktx_size, &kinfo, lvl, &levels[lvl])) {
+                levels_ok = 0;
+                break;
+            }
+        }
+    }
+    if (!levels_ok) {
+        free(owned_ktx);
+        return -1;
+    }
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, (GLint)(kinfo.level_count - 1));
+    for (lvl = 0; lvl < kinfo.level_count; lvl++) {
+        const Rs64Ktx2Level *ml = &levels[lvl];
+        if (kinfo.vk_format == RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK) {
+            glCompressedTexImage2D(GL_TEXTURE_2D, (GLint)lvl, RS64_GL_COMPRESSED_RGBA_ASTC_4x4_KHR, (GLsizei)ml->width,
+                                   (GLsizei)ml->height, 0, (GLsizei)ml->length, ktx_data + ml->offset);
+        } else {
+            glTexImage2D(GL_TEXTURE_2D, (GLint)lvl, GL_RGBA8, (GLsizei)ml->width, (GLsizei)ml->height, 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, ktx_data + ml->offset);
+        }
+    }
+    free(owned_ktx);
+    return kinfo.level_count > 1 ? 1 : 0;
+}
+
+static GLuint upload(const Rs64GfxTexture *t, u8 *out_has_mips) {
     CachedTexture *slot = NULL;
     u32 i;
 
@@ -68,6 +138,7 @@ static GLuint upload(const Rs64GfxTexture *t) {
         CachedTexture *c = &textures[i];
         if (c->name != 0 && c->key == t->key && c->width == t->width && c->height == t->height) {
             c->last_used = frame_number;
+            *out_has_mips = c->has_mips;
             return c->name;
         }
         if (slot == NULL || c->name == 0 || (slot->name != 0 && c->last_used < slot->last_used)) {
@@ -83,7 +154,31 @@ static GLuint upload(const Rs64GfxTexture *t) {
     slot->last_used = frame_number;
     glBindTexture(GL_TEXTURE_2D, slot->name);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, t->width, t->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, t->rgba);
+    if (slot->has_lod_state) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1000);
+        if (max_aniso > 1.0f) {
+            glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 1.0f);
+        }
+        slot->has_lod_state = 0;
+    }
+    slot->has_mips = 0;
+    if (t->ktx2 != NULL || t->hd_key[0] != '\0') {
+        int mips = upload_ktx2(t);
+        slot->has_lod_state = 1;
+        if (mips >= 0) {
+            slot->has_mips = (u8)mips;
+            *out_has_mips = slot->has_mips;
+            return slot->name;
+        }
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    }
+    if (t->rgba != NULL) {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, t->width, t->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, t->rgba);
+    } else {
+        static const u8 fallback_white[4] = {255, 255, 255, 255};
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, fallback_white);
+    }
+    *out_has_mips = 0;
     return slot->name;
 }
 
@@ -92,15 +187,27 @@ static void upload_frame_textures(const Rs64GfxFrame *f) {
 
     if (f->texture_count > frame_texture_cap) {
         GLuint *grown = realloc(frame_textures, f->texture_count * sizeof(*grown));
+        u8 *grown_mips;
         if (grown == NULL) {
             return;
         }
         frame_textures = grown;
+        grown_mips = realloc(frame_texture_mips, f->texture_count * sizeof(*grown_mips));
+        if (grown_mips == NULL) {
+            return;
+        }
+        frame_texture_mips = grown_mips;
         frame_texture_cap = f->texture_count;
     }
     for (i = 0; i < f->texture_count; i++) {
         const Rs64GfxTexture *t = &f->textures[i];
-        frame_textures[i] = t->rgba != NULL && t->width != 0 && t->height != 0 ? upload(t) : white;
+        u8 mips = 0;
+        if ((t->rgba != NULL || t->ktx2 != NULL || t->hd_key[0] != '\0') && t->width != 0 && t->height != 0) {
+            frame_textures[i] = upload(t, &mips);
+        } else {
+            frame_textures[i] = white;
+        }
+        frame_texture_mips[i] = mips;
     }
 }
 
@@ -126,20 +233,27 @@ static void bind_textures(const Rs64GfxFrame *f, const Rs64GfxDraw *d, const Rs6
 
     for (i = 0; i < 2; i++) {
         int index = i < d->texture_count ? d->texture[i] : -1;
-        const Rs64GfxTexture *t = index >= 0 && (u32)index < f->texture_count ? &f->textures[index] : NULL;
+        const Rs64GfxTexture *t = index >= 0 && (u32)index < f->texture_count && (u32)index < frame_texture_cap
+                                      ? &f->textures[index]
+                                      : NULL;
         const Rs64GfxTile *tile = &d->tile[i];
         float to_texel_s = d->st_in_texels ? 1.0f : d->texture_scale_s / 65536.0f / 32.0f;
         float to_texel_t = d->st_in_texels ? 1.0f : d->texture_scale_t / 65536.0f / 32.0f;
-        float w = t != NULL ? t->width : 1.0f;
-        float h = t != NULL ? t->height : 1.0f;
+        float w = t != NULL ? (t->n64_width != 0 ? t->n64_width : t->width) : 1.0f;
+        float h = t != NULL ? (t->n64_height != 0 ? t->n64_height : t->height) : 1.0f;
+        u8 mips = t != NULL ? frame_texture_mips[index] : 0;
 
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, t != NULL ? frame_textures[index] : white);
         if (t != NULL) {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap(t->clamp_s, t->mirror_s));
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap(t->clamp_t, t->mirror_t));
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, sampling);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                            sampling == GL_LINEAR && mips ? GL_LINEAR_MIPMAP_LINEAR : sampling);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, sampling);
+            if (mips && max_aniso > 1.0f) {
+                glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, max_aniso);
+            }
         }
         if (p->tc[i] >= 0) {
             float ms = to_texel_s * shift_scale(tile->shifts);
