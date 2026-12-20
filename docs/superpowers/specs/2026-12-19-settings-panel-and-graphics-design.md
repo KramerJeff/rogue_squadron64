@@ -18,7 +18,7 @@ back to the N64's behaviour.
 |---|---|---|---|
 | Resolution | Full / N64 | Full | at once |
 | Anti-aliasing | Off / 2x / 4x | Off | at once |
-| Widescreen | Off / 16:9 | Off | at once |
+| Widescreen | Off / 16:9 / Fill | Off | at once |
 | Frame rate | 30 / 60 | 30 | at once |
 | Draw distance | N64 / Far / Max | N64 | at once |
 | HD textures | Off / On | Off | after a restart |
@@ -31,7 +31,6 @@ back to the N64's behaviour.
 ## Non-goals
 
 - Button remapping, dead zone, sound options, save states, CRT filters.
-- Widescreen wider than 16:9 (the owner chose 16:9 over filling the Thor's 20:9 screen).
 - Switching HD textures without a restart (owner choice).
 - The bottom screen (milestone 6).
 - Any change to `src/` or `include/`: game changes are port patches (CLAUDE.md rule).
@@ -54,7 +53,7 @@ back to the N64's behaviour.
   Thor over adb (booting a level with `--mission`, timing frames, screenshots): only the ctest suite waits (owner,
   2026-12-19).
 - All git work is done by a Sonnet agent. No code comments. New branch per feature; never `master`.
-- Thor: OpenGL ES 3 on Adreno, top screen 2400x1080. The 4:3 picture is 1440x1080; 16:9 is 1920x1080.
+- Thor: OpenGL ES 3 on Adreno, top screen 2400x1080. The 4:3 picture is 1440x1080; 16:9 is 1920x1080; Fill is 2400x1080.
 
 ## Approaches
 
@@ -67,7 +66,8 @@ back to the N64's behaviour.
 
 ## Decided by the owner
 
-- Widescreen is 16:9, with black bars at the sides on the Thor.
+- Widescreen offers 16:9 (black bars at the sides on the Thor) and Fill (the whole screen, about 20:9 on the
+  Thor; the window's own shape on the desktop). Owner, 2026-12-20, after seeing the 4:3 bars on the Thor.
 - 60 fps comes from running the game loop at 60, not from blending frames.
 - Select opens the panel and pauses the game. The frame-time readout Select toggles today becomes a panel option.
 - HD textures take effect after a restart.
@@ -134,10 +134,11 @@ Each feature reads its setting from the store and acts on a change. Each comes w
 not run.
 
 - **Resolution.** Full and N64 map onto the existing render-size code (`rs64_present_set_render_size`, the
-  `viewport.c` size rules). N64 means 320x240 (or 426x240 with 16:9 widescreen).
+  `viewport.c` size rules). N64 means 320x240 (426x240 with 16:9; 240 high and as wide as the screen's shape with Fill).
 - **Anti-aliasing.** Multisampled drawing of the game's 3D at 2x or 4x, resolved before the picture is shown.
   Clamped to what the GPU supports. Off draws exactly as today.
-- **Widescreen 16:9.** A wider render target (1920x1080 on the Thor, the window's 16:9 area on the desktop), a
+- **Widescreen 16:9 and Fill.** A wider render target (16:9: 1920x1080 on the Thor, the window's 16:9 area on the
+  desktop; Fill: the whole screen or window), a
   wider projection with the same vertical view, the game's object culling widened to match so nothing vanishes at the
   side edges, and 2D (HUD, menus, text, backdrops) kept at its 4:3 proportions: HUD elements that sit against the
   left or right edge move out to the new edges; full-screen menus and backdrops stay centred at 4:3 with bars.

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** An in-game settings panel in the native port with resolution, anti-aliasing, 16:9 widescreen, 60 fps,
+**Goal:** An in-game settings panel in the native port with resolution, anti-aliasing, widescreen (16:9 and Fill), 60 fps,
 draw distance, HD textures and frame times, saved between runs.
 
 **Architecture:** A settings store (`port/src/settings.c`) owns the values and the file. A panel module
@@ -64,7 +64,7 @@ typedef enum {
 } Rs64Setting;
 enum { RS64_RES_FULL, RS64_RES_N64 };
 enum { RS64_AA_OFF, RS64_AA_2X, RS64_AA_4X };
-enum { RS64_WIDE_OFF, RS64_WIDE_16_9 };
+enum { RS64_WIDE_OFF, RS64_WIDE_16_9, RS64_WIDE_FILL };
 enum { RS64_FPS_30, RS64_FPS_60 };
 enum { RS64_DIST_N64, RS64_DIST_FAR, RS64_DIST_MAX };
 int rs64_settings_get(Rs64Setting s);
@@ -82,7 +82,7 @@ int rs64_settings_save(const char *path);
 - Every option's default is value 0. `set` with a value outside `0..values-1` is ignored. `set` and `override`
   bump the generation when the value changes. `override` changes what `get` returns for this run but `save` writes
   the last `set` or loaded value. `startup` is the value `get` returned when `load` last finished (or the default).
-- Labels (used by the panel, upper case): `RESOLUTION` FULL/N64, `ANTI-ALIASING` OFF/2X/4X, `WIDESCREEN` OFF/16:9,
+- Labels (used by the panel, upper case): `RESOLUTION` FULL/N64, `ANTI-ALIASING` OFF/2X/4X, `WIDESCREEN` OFF/16:9/FILL,
   `FRAME RATE` 30/60, `DRAW DISTANCE` N64/FAR/MAX, `HD TEXTURES` OFF/ON, `FRAME TIMES` OFF/ON.
 - File: `key=value` lines. Keys `resolution`, `anti_aliasing`, `widescreen`, `frame_rate`, `draw_distance`,
   `hd_textures`, `frame_times`; values are the value labels in lower case (`full`, `2x`, `16:9`, `60`, `far`, `on`).
@@ -208,11 +208,14 @@ void rs64_panel_set_hidden(Rs64Setting s, int hidden);
 - Consumes: Task 1.
 - Produces: `void rs64_render_size_for(int setting_res, int wide, int fixed_w, int fixed_h, int windowed,
   int drawable_w, int drawable_h, int *w, int *h);` in `viewport.c`. `rs64_render_size` stays as the call with
-  `RS64_RES_FULL, RS64_WIDE_OFF`. N64 gives 320x240 (426x240 when wide). A fixed `--render-size` wins over both.
+  `RS64_RES_FULL, RS64_WIDE_OFF`. Full gives the largest area of the drawable with the picture's shape: 4:3 off,
+  16:9 at `RS64_WIDE_16_9`, the whole drawable at `RS64_WIDE_FILL`. N64 gives 320x240, 426x240 at 16:9, and at Fill
+  240 high and `round(240 * drawable_w / drawable_h)` wide. A fixed `--render-size` wins over all of them.
   `follow_size()` re-reads when `rs64_settings_generation()` changes.
 
 - [ ] **Step 1: Write the failing tests** `test_viewport.c`: `full_thor_is_1440x1080` (windowed, drawable
-  2400x1080), `n64_is_320x240`, `n64_wide_is_426x240`, `fixed_size_wins` (fixed 640x480 with N64 gives 640x480).
+  2400x1080), `n64_is_320x240`, `n64_wide_is_426x240`, `full_16_9_thor_is_1920x1080`, `full_fill_thor_is_2400x1080`,
+  `n64_fill_thor_is_533x240`, `fixed_size_wins` (fixed 640x480 with N64 gives 640x480).
 - [ ] **Step 2: Compile to see it fail.**
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Compile** native and Android.
@@ -305,7 +308,7 @@ where named; the orchestrator resolves overlaps in `present.c`, `gles/draw.c`, `
 - [ ] **Step 5: Compile** native and Android; hand run levels 0 and one snow level at Max on desktop and Thor.
 - [ ] **Step 6: Commit (Sonnet agent):** `Push back the draw distance from the settings panel`.
 
-### Task 8: Widescreen 16:9 (branch `claude/settings-widescreen`)
+### Task 8: Widescreen 16:9 and Fill (branch `claude/settings-widescreen`)
 
 **Files:**
 - Modify: `port/src/viewport.c` (`rs64_viewport_4_3` gets a 16:9 sibling), `port/src/present.c`
@@ -315,20 +318,26 @@ where named; the orchestrator resolves overlaps in `present.c`, `gles/draw.c`, `
 
 **Interfaces:**
 - Consumes: Task 1 (`RS64_SET_WIDESCREEN`), Task 4 (`rs64_render_size_for` already takes `wide`).
-- Produces: `void rs64_viewport_aspect(int w, int h, int wide, int *x, int *y, int *vw, int *vh);` (4:3 or 16:9
-  centred); `float rs64_widescreen_x_scale(void);` 1.0 off, 0.75 at 16:9 (applied to the projection's x so the
-  vertical view stays the same); `int rs64_widescreen_hud_x(int n64_x);` moves an x within 0..319 that is in the
-  left third left by `(426-320)/2` and in the right third right by the same, in N64 pixels at 16:9, unchanged off.
+- Produces: `float rs64_widescreen_aspect(int wide, int drawable_w, int drawable_h);` (4/3, 16/9, or
+  `drawable_w / drawable_h` at Fill); `void rs64_viewport_aspect(int w, int h, int wide, int *x, int *y, int *vw,
+  int *vh);` (the largest centred area of that aspect; at Fill the whole surface);
+  `float rs64_widescreen_x_scale(float aspect);` `(4/3) / aspect`, applied to the projection's x so the vertical
+  view stays the same; `int rs64_widescreen_hud_x(int n64_x, float aspect);` moves an x within 0..319 that is in the
+  left third left by `round((240 * aspect - 320) / 2)` N64 pixels and in the right third right by the same, unchanged
+  at 4/3. The game reads the current aspect each frame from the setting and the present size.
   Full-screen 2D (menus, backdrops, cutscene text) stays at 4:3, centred.
 
 - [ ] **Step 1: Write the failing tests:** `viewport_16_9_on_thor` (2400x1080 → x 240, vw 1920, vh 1080),
-  `viewport_off_matches_4_3`, `x_scale_values`, `hud_left_item_moves_left` (x 10 → -43), `hud_right_item_moves_right`
-  (x 300 → 353), `hud_centre_item_stays` (x 160 → 160), `off_changes_nothing`.
+  `viewport_fill_on_thor` (2400x1080 → x 0, vw 2400, vh 1080), `viewport_off_matches_4_3`,
+  `aspect_values` (off 4/3, 16:9 16/9, Fill at 2400x1080 is 2400/1080), `x_scale_values` (4/3 → 1.0, 16/9 → 0.75),
+  `hud_left_item_moves_left` (16/9: x 10 → -43), `hud_right_item_moves_right` (16/9: x 300 → 353),
+  `hud_fill_thor_shift` (aspect 2400/1080: x 10 → -97), `hud_centre_item_stays` (x 160 → 160),
+  `off_changes_nothing`.
 - [ ] **Step 2: Compile to see it fail.**
-- [ ] **Step 3: Implement**; widen culling so objects at the 16:9 edges stay drawn, without changing what is active.
+- [ ] **Step 3: Implement**; widen culling so objects at the 16:9 and Fill edges stay drawn, without changing what is active.
 - [ ] **Step 4: Compile** native and Android; hand run level 0 on the desktop and the Thor; ask the owner for N64
   captures of the in-flight HUD to compare against.
-- [ ] **Step 5: Commit (Sonnet agent):** `Add 16:9 widescreen to the settings panel`.
+- [ ] **Step 5: Commit (Sonnet agent):** `Add 16:9 and full-screen widescreen to the settings panel`.
 
 ### Task 9: 60 fps (branch `claude/settings-60fps`)
 
