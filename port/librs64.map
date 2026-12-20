@@ -1,7 +1,0 @@
-{
-    global:
-        SDL_main;
-        Java_rs64_app_*;
-    local:
-        *;
-};
