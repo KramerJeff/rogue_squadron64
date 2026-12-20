@@ -12,7 +12,7 @@ file(REMOVE_RECURSE "${save}")
 file(MAKE_DIRECTORY "${save}")
 file(REMOVE "${wav}")
 execute_process(
-    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen --headless --timeout 150 --audio-dump "${wav}"
+    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --no-settings --exit-at title_screen --headless --timeout 150 --audio-dump "${wav}"
     RESULT_VARIABLE result
     OUTPUT_QUIET
     ERROR_QUIET)

@@ -12,7 +12,7 @@ function(run_title name result_frames result_time)
     file(REMOVE_RECURSE "${save}")
     file(MAKE_DIRECTORY "${save}")
     execute_process(
-        COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --headless --timeout 200 ${ARGN}
+        COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --no-settings --headless --timeout 200 ${ARGN}
         RESULT_VARIABLE result
         OUTPUT_VARIABLE out
         ERROR_VARIABLE err)

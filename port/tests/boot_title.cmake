@@ -10,7 +10,7 @@ set(save "${WORK}/boot_title_save")
 file(REMOVE_RECURSE "${save}")
 file(MAKE_DIRECTORY "${save}")
 execute_process(
-    COMMAND ${CMAKE_COMMAND} -E env RS64_GFX_STATS=1 RS64_AUDIO_STATS=1 "${RS64}" --rom "${rom}" --save-dir "${save}" --exit-at title_screen --headless --timeout 120
+    COMMAND ${CMAKE_COMMAND} -E env RS64_GFX_STATS=1 RS64_AUDIO_STATS=1 "${RS64}" --rom "${rom}" --save-dir "${save}" --no-settings --exit-at title_screen --headless --timeout 120
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out
     ERROR_VARIABLE err)

@@ -26,6 +26,22 @@ static int stored[RS64_SET_COUNT];
 static int effective[RS64_SET_COUNT];
 static int startup_values[RS64_SET_COUNT];
 static unsigned generation;
+static char settings_path[1024];
+static int settings_path_set;
+
+const char *rs64_settings_path(void) {
+    return settings_path_set ? settings_path : NULL;
+}
+
+void rs64_settings_set_path(const char *path) {
+    if (path == NULL || strlen(path) >= sizeof settings_path) {
+        settings_path_set = 0;
+        settings_path[0] = 0;
+        return;
+    }
+    strcpy(settings_path, path);
+    settings_path_set = 1;
+}
 
 static int valid_setting(Rs64Setting s) {
     return (int)s >= 0 && (int)s < RS64_SET_COUNT;

@@ -28,7 +28,7 @@ if(STRICT)
     set(ENV{RS64_GFX_STATS} 1)
 endif()
 execute_process(
-    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" ${input_args} --exit-at "${MILESTONE}" ${view_args} --timeout "${TIMEOUT}"
+    COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --no-settings ${input_args} --exit-at "${MILESTONE}" ${view_args} --timeout "${TIMEOUT}"
         ${ARGS}
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out
@@ -38,7 +38,7 @@ if(SCREENSHOT AND result EQUAL 77)
     file(REMOVE_RECURSE "${save}")
     file(MAKE_DIRECTORY "${save}")
     execute_process(
-        COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" ${input_args} --exit-at "${MILESTONE}" --headless --timeout "${TIMEOUT}"
+        COMMAND "${RS64}" --rom "${rom}" --save-dir "${save}" --no-settings ${input_args} --exit-at "${MILESTONE}" --headless --timeout "${TIMEOUT}"
             ${ARGS}
         RESULT_VARIABLE result
         OUTPUT_VARIABLE out

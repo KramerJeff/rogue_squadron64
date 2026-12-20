@@ -10,7 +10,7 @@ set(work "${WORK}/boot_run_log")
 file(REMOVE_RECURSE "${work}")
 file(MAKE_DIRECTORY "${work}/save")
 execute_process(
-    COMMAND ${CMAKE_COMMAND} -E env RS64_FRAME_STATS=1 "${RS64}" --rom "${rom}" --save-dir "${work}/save"
+    COMMAND ${CMAKE_COMMAND} -E env RS64_FRAME_STATS=1 "${RS64}" --rom "${rom}" --save-dir "${work}/save" --no-settings
         --log-dir "${work}/logs" --screenshot "${work}/title.png" --exit-at title_screen+3 --timeout 120
     RESULT_VARIABLE result
     OUTPUT_VARIABLE out

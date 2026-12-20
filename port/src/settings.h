@@ -29,5 +29,7 @@ unsigned rs64_settings_generation(void);
 void rs64_settings_reset(void);
 int rs64_settings_load(const char *path);
 int rs64_settings_save(const char *path);
+const char *rs64_settings_path(void);
+void rs64_settings_set_path(const char *path);
 
 #endif

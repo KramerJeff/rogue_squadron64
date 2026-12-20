@@ -28,6 +28,7 @@
 #include "app_start.h"
 #include "overlay.h"
 #include "run_log.h"
+#include "settings.h"
 
 void rs_main(void);
 
@@ -51,7 +52,7 @@ static void usage(FILE *out) {
     fprintf(out,
             "usage: rs64 --rom <rogue_squadron.z64> [--save-dir <dir>] [--exit-at <milestone>[#<count>][+<seconds>]] [--timeout <seconds>]\n"
             "            [--headless | --window] [--screenshot <file.png>] [--audio] [--audio-dump <file.wav>] [--demo <0-5>]\n"
-            "            [--render-size <width>x<height>]\n");
+            "            [--render-size <width>x<height>] [--no-settings]\n");
 #ifndef __ANDROID__
     fprintf(out, "            [--input <script>] [--complete-mission <mission frame>] [--fixed-step]\n"
                  "            [--mission <level> [--craft <0-8>] [--cutscene]] [--cheat <code>]...\n"
@@ -184,6 +185,7 @@ int rs64_main(int argc, char **argv) {
     const Rs64AppHooks *app = rs64_app_hooks();
     const char *rom = NULL;
     const char *save_dir = NULL;
+    int no_settings = 0;
     int timeout = 0;
     int headless = 0;
     int window = 0;
@@ -235,6 +237,8 @@ int rs64_main(int argc, char **argv) {
             rom = argv[++i];
         } else if (strcmp(argv[i], "--save-dir") == 0 && i + 1 < argc) {
             save_dir = argv[++i];
+        } else if (strcmp(argv[i], "--no-settings") == 0) {
+            no_settings = 1;
         } else if (strcmp(argv[i], "--exit-at") == 0 && i + 1 < argc) {
             if (!rs64_exit_at_parse(&exit_at, argv[++i])) {
                 usage(stderr);
@@ -337,6 +341,15 @@ int rs64_main(int argc, char **argv) {
         char path[1024];
         snprintf(path, sizeof(path), "%s/eeprom.bin", save_dir);
         rs64_eeprom_set_path(path);
+        if (!no_settings) {
+            snprintf(path, sizeof(path), "%s/settings.ini", save_dir);
+            rs64_settings_set_path(path);
+        }
+    }
+    if (rs64_settings_path() != NULL && rs64_settings_load(rs64_settings_path())) {
+        fprintf(stderr, "settings: loaded %s\n", rs64_settings_path());
+    } else {
+        fprintf(stderr, "settings: defaults\n");
     }
     if (timeout > 0) {
         rs64_os_set_timeout_ms((long long)timeout * 1000);
