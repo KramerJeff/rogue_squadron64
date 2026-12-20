@@ -66,7 +66,8 @@ static int context_up;
 static int bottom_on;
 static int bottom_surface;
 static int bottom_lost;
-static int bottom_released;
+static unsigned int bottom_request;
+static unsigned int bottom_handled;
 static const char *bottom_shot;
 static Rs64BottomLatest bottom_latest;
 static Rs64BottomBuild bottom_build;
@@ -77,10 +78,33 @@ static u32 bottom_sequence;
 static unsigned int bottom_generation;
 static int bottom_drawn;
 static int bottom_blit;
+static const Rs64BottomSurfaceOps *bottom_ops;
+static void *bottom_pending;
+static void *bottom_opened;
+static void *bottom_failed;
+static long long bottom_ns;
+static long long bottom_worst_ns;
+static int bottom_shows;
 
 static int bottom_available_locked(void) {
     return context_up && !bottom_lost && bottom_latest != NULL && bottom_build != NULL &&
-           (bottom_shot != NULL || (bottom_on && bottom_surface));
+           (bottom_shot != NULL || (bottom_on && (bottom_surface || bottom_opened != NULL)));
+}
+
+static void *bottom_wanted_locked(void) {
+    return bottom_lost || bottom_ops == NULL ? NULL : bottom_pending;
+}
+
+static int bottom_work_locked(void) {
+    void *want = bottom_wanted_locked();
+
+    if (bottom_handled != bottom_request) {
+        return 1;
+    }
+    if (bottom_opened != NULL && bottom_opened != want) {
+        return 1;
+    }
+    return want != NULL && want != bottom_opened && want != bottom_failed && !surface_released;
 }
 
 static void bottom_placement_locked(void) {
@@ -432,16 +456,32 @@ static int bottom_refresh(void) {
 
 static void bottom_present(void) {
     int want;
+    long long start;
+    long long took;
 
     pthread_mutex_lock(&lock);
     want = bottom_available_locked();
     pthread_mutex_unlock(&lock);
-    if (!want || bottom_refresh() != 0) {
+    if (!want) {
+        return;
+    }
+    start = now_ns();
+    if (bottom_refresh() != 0) {
         return;
     }
 #if defined(RS64_HAVE_SDL2) && !defined(__ANDROID__)
     bottom_window_blit();
 #endif
+    if (bottom_opened != NULL && bottom_blit && bottom_ops != NULL && bottom_ops->show != NULL) {
+        bottom_ops->show(rs64_gles_target_framebuffer(bottom_target), RS64_BOTTOM_W, RS64_BOTTOM_H);
+        bottom_blit = 0;
+    }
+    took = now_ns() - start;
+    bottom_ns += took;
+    if (took > bottom_worst_ns) {
+        bottom_worst_ns = took;
+    }
+    bottom_shows++;
 }
 
 static int write_bottom_screenshot(const char *path) {
@@ -477,7 +517,14 @@ static void count_frame(void) {
     if (rs64_overlay_on()) {
         fprintf(stderr, "frames: %d fps avg %.1f ms worst %.1f ms render %.1f ms\n", stats.fps, stats.avg_ms,
                 stats.worst_ms, stats.render_ms);
+        if (bottom_shows > 0) {
+            fprintf(stderr, "bottom: %d frames avg %.1f ms worst %.1f ms\n", bottom_shows,
+                    (double)bottom_ns / bottom_shows / 1e6, (double)bottom_worst_ns / 1e6);
+        }
     }
+    bottom_ns = 0;
+    bottom_worst_ns = 0;
+    bottom_shows = 0;
 }
 
 static void shown(void) {
@@ -524,18 +571,48 @@ static void shown(void) {
 }
 
 static void follow_bottom_surface(void) {
+    const Rs64BottomSurfaceOps *ops;
+    void *want;
+    void *opened;
+    void *failed;
+    unsigned int request;
     int lose;
+    int top_down;
 
     pthread_mutex_lock(&lock);
-    lose = bottom_lost;
-    if (lose == bottom_released) {
+    if (!bottom_work_locked()) {
         pthread_mutex_unlock(&lock);
         return;
     }
-    bottom_released = lose;
+    request = bottom_request;
+    lose = bottom_lost;
+    want = bottom_wanted_locked();
+    top_down = surface_released;
+    ops = bottom_ops;
+    opened = bottom_opened;
+    failed = bottom_failed;
+    pthread_mutex_unlock(&lock);
+    if (opened != NULL && opened != want) {
+        if (ops != NULL && ops->close != NULL) {
+            ops->close();
+        }
+        opened = NULL;
+    }
+    if (want != NULL && want != opened && want != failed && !top_down && ops != NULL && ops->open != NULL) {
+        if (ops->open(want) == 0) {
+            opened = want;
+        } else {
+            failed = want;
+        }
+    }
+    pthread_mutex_lock(&lock);
+    bottom_opened = opened;
+    bottom_failed = failed;
+    bottom_handled = request;
     if (!lose) {
         bottom_blit = 1;
     }
+    bottom_placement_locked();
     pthread_cond_broadcast(&changed);
     pthread_mutex_unlock(&lock);
 }
@@ -588,16 +665,21 @@ static void dropped(const Item *item) {
 
 static void *present_main(void *unused) {
     int mode = open_context(requested_mode);
+    const Rs64BottomSurfaceOps *ops;
 
     pthread_mutex_lock(&lock);
     start_result = mode;
     started = 1;
     context_up = mode != RS64_PRESENT_HEADLESS;
     bottom_placement_locked();
+    ops = bottom_ops;
     pthread_cond_broadcast(&changed);
     pthread_mutex_unlock(&lock);
     if (mode == RS64_PRESENT_HEADLESS) {
         return NULL;
+    }
+    if (ops != NULL && ops->ready != NULL) {
+        ops->ready();
     }
     for (;;) {
         Item item;
@@ -615,7 +697,7 @@ static void *present_main(void *unused) {
             until.tv_sec++;
             until.tv_nsec -= 1000000000L;
         }
-        while (queue_count == 0 && surface_lost == surface_released && bottom_lost == bottom_released) {
+        while (queue_count == 0 && surface_lost == surface_released && !bottom_work_locked()) {
             if (pthread_cond_timedwait(&changed, &lock, &until) == ETIMEDOUT) {
                 break;
             }
@@ -841,8 +923,11 @@ int rs64_present_bottom_screenshot_at_exit(const char *path) {
 }
 
 void rs64_present_bottom_surface_lost(void) {
+    unsigned int request;
+
     pthread_mutex_lock(&lock);
     bottom_lost = 1;
+    request = ++bottom_request;
     bottom_placement_locked();
     pthread_cond_broadcast(&changed);
     if (running_mode != RS64_PRESENT_HEADLESS && !pthread_equal(pthread_self(), thread)) {
@@ -853,12 +938,12 @@ void rs64_present_bottom_surface_lost(void) {
             until.tv_sec++;
             until.tv_nsec -= 1000000000L;
         }
-        while (bottom_lost && !bottom_released) {
+        while ((int)(bottom_handled - request) < 0) {
             if (pthread_cond_timedwait(&changed, &lock, &until) == ETIMEDOUT) {
                 break;
             }
         }
-        if (bottom_lost && !bottom_released) {
+        if ((int)(bottom_handled - request) < 0) {
             fprintf(stderr, "rs64: the present thread did not let go of the bottom surface within %d ms\n",
                     LOST_WAIT_MS);
         }
@@ -866,9 +951,37 @@ void rs64_present_bottom_surface_lost(void) {
     pthread_mutex_unlock(&lock);
 }
 
+void rs64_present_bottom_surface_ops(const Rs64BottomSurfaceOps *ops) {
+    pthread_mutex_lock(&lock);
+    bottom_ops = ops;
+    bottom_request++;
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&lock);
+}
+
+void rs64_present_bottom_surface_window(void *window) {
+    if (window == NULL) {
+        rs64_present_bottom_surface_lost();
+        pthread_mutex_lock(&lock);
+        bottom_pending = NULL;
+        bottom_failed = NULL;
+        pthread_mutex_unlock(&lock);
+        return;
+    }
+    pthread_mutex_lock(&lock);
+    bottom_pending = window;
+    bottom_failed = NULL;
+    bottom_lost = 0;
+    bottom_request++;
+    bottom_placement_locked();
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&lock);
+}
+
 void rs64_present_bottom_surface_restored(void) {
     pthread_mutex_lock(&lock);
     bottom_lost = 0;
+    bottom_request++;
     bottom_placement_locked();
     pthread_cond_broadcast(&changed);
     pthread_mutex_unlock(&lock);

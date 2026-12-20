@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "../app_start.h"
+#include "bottom_surface.h"
 #include "input/pads.h"
 #include "input/rumble.h"
 #include "jni_bridge.h"
@@ -49,5 +50,6 @@ int SDL_main(int argc, char **argv) {
     }
     rs64_input_internal_pads = rs64_android_internal_pads;
     rs64_rumble_sink = rumble;
+    rs64_android_bottom_start();
     return rs64_app_run_beside(rs64_main, argc, argv, pump);
 }

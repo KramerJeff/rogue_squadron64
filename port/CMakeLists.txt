@@ -369,12 +369,12 @@ if(ANDROID)
         rs64_add_io(rs64_io_app ON)
         add_library(rs64_lib SHARED $<TARGET_OBJECTS:rs64_game> $<TARGET_OBJECTS:rs64_port> $<TARGET_OBJECTS:rs64_io_app> $<TARGET_OBJECTS:rs64_gfx>
             $<TARGET_OBJECTS:rs64_gles> $<TARGET_OBJECTS:rs64_audio> ${RS64_STUBS}
-            ${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c)
+            ${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c ${RS64_ROOT}/port/src/android/bottom_surface.c)
         set_target_properties(rs64_lib PROPERTIES OUTPUT_NAME rs64)
-        set_source_files_properties(${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c
+        set_source_files_properties(${RS64_ROOT}/port/src/android/sdl_main.c ${RS64_ROOT}/port/src/android/jni_bridge.c ${RS64_ROOT}/port/src/android/bottom_surface.c
             PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror;-Wno-unused-parameter")
         target_include_directories(rs64_lib PRIVATE ${RS64_ROOT}/port/src ${RS64_NATIVE_INCLUDES})
-        target_link_libraries(rs64_lib PRIVATE rs64_os SDL2::SDL2 ${RS64_GLES_LIBS} log m)
+        target_link_libraries(rs64_lib PRIVATE rs64_os SDL2::SDL2 ${RS64_GLES_LIBS} android log m)
         target_link_options(rs64_lib PRIVATE -Wl,--no-undefined -Wl,-z,start-stop-visibility=hidden -Wl,--version-script=${RS64_ROOT}/port/librs64.map)
         set_property(TARGET rs64_lib APPEND PROPERTY LINK_DEPENDS ${RS64_ROOT}/port/librs64.map)
         add_test(NAME librs64_exports_only_entry_points
