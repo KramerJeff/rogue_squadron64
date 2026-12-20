@@ -303,7 +303,7 @@ add_library(rs64_port OBJECT ${RS64_ROOT}/port/src/main.c ${RS64_ROOT}/port/src/
     ${RS64_ROOT}/port/src/hand_asm.c ${RS64_ROOT}/port/src/n64_libm.c ${RS64_ROOT}/port/src/data_templates.c ${RS64_ROOT}/port/src/fn_handle.c ${RS64_ROOT}/port/src/collider.c
     ${RS64_ROOT}/port/src/assets/convert.c ${RS64_ROOT}/port/src/assets/images.c
     ${RS64_ROOT}/port/src/assets/hmt.c ${RS64_ROOT}/port/src/assets/hob.c ${RS64_ROOT}/port/src/assets/hmp.c ${RS64_ROOT}/port/src/assets/dat.c ${RS64_ROOT}/port/src/assets/cuts.c ${RS64_ROOT}/port/src/assets/anim.c ${RS64_ROOT}/port/src/assets/snd.c ${RS64_ROOT}/port/src/assets/demo.c ${RS64_ROOT}/port/src/assets/weapon_info.c ${RS64_ROOT}/port/src/assets/medal_info.c
-    ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/run_log.c
+    ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/overlay_state.c ${RS64_ROOT}/port/src/lifecycle.c ${RS64_ROOT}/port/src/app_pause.c ${RS64_ROOT}/port/src/run_log.c
     ${RS64_ROOT}/port/src/bottom/snapshot.c ${RS64_ROOT}/port/src/bottom/art.c ${RS64_ROOT}/port/src/bottom/layout.c ${RS64_ROOT}/port/src/bottom/build.c)
 if(NOT ANDROID)
     target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/input/script.c ${RS64_MILESTONES})
@@ -573,6 +573,13 @@ if(NOT ANDROID)
             rs64_add_level_test(level_load_${hex} ${level} ARGS --cutscene)
         endif()
     endforeach()
+    add_test(NAME mission_app_pause
+        COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR} -DNAME=mission_app_pause "-DMILESTONE=pause_menu" -DTIMEOUT=300
+        "-DARGS=--mission@@0@@--fixed-step@@--pause-at@@mission_frame#2@@--resume-after@@1"
+        "-DEXPECT=milestone: mission_frame[^_].*paused.*resumed.*milestone: pause_menu"
+        -P ${RS64_ROOT}/port/tests/mission.cmake)
+    set_tests_properties(mission_app_pause PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: no ROM" TIMEOUT 360 LABELS boot)
     rs64_add_level_test(level_load_falcon 0 CRAFT 5)
     rs64_add_level_test(level_load_tie 0 CRAFT 6)
     rs64_add_level_test(level_load_naboo 0 CRAFT 8 ARGS --cheat HALIFAX? --cheat !YNGWIE!

@@ -57,6 +57,10 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 ### Bottom screen
 
 - **Choose the screen for each HUD item: approved (owner, 2026-12-20).** A setting picks top, bottom or both for the radar, shields and lives, and secondary weapon (objectives stay bottom only). Milestone 6 keeps one placement table in port code so this only has to fill it; it needs a settings screen, which milestone 5 left out.
+- **Hide the bottom screen while the game is away: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8): the bottom panel kept showing the game over the lock screen after a lid close. The app now dismisses the presentation in `onStop` and shows it again in `onStart` (guess 127 was wrong: Android does not hide it with the activity).
+- **Pause on lid close: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8). Closing the lid or pressing Home during play opens the game's own pause menu, as Start does; an open pause menu stays open, and menus, cutscenes and demos are left alone.
+- **Get the bottom screen back after minimising: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8): the bottom screen did not return after a minimise. The app shows the presentation again on every `onStart` whenever it is wanted and missing, including after the system dismissed it (6 Task 7 review, minor 1).
+- **Fill the whole bottom panel: done (milestone 6).** Found on 2026-12-20 (milestone 6 Task 8): the bottom surface came up 1240x1025, not 1240x1080. The presentation window now lays out full screen, past the system bars and any cutout, with the system bars hidden; the owner's re-check is still to confirm the size.
 - ⚑ **Live medal targets** during a mission: the results screen's "needed for gold" numbers as you fly.
 - ⚑ **A whole-level map** beside the close-up radar.
 

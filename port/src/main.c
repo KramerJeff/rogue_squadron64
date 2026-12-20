@@ -25,6 +25,7 @@
 #include "first_demo.h"
 #include "mission_hooks.h"
 #include "lifecycle.h"
+#include "app_pause.h"
 #include "app_start.h"
 #include "overlay.h"
 #include "run_log.h"
@@ -111,6 +112,7 @@ static int load_input(const char *path) {
 #ifndef __ANDROID__
 static void *pause_later(void *unused) {
     sleep_seconds(pause_at.seconds);
+    rs64_app_pause_request();
     rs64_game_pause();
     printf("paused\n");
     fflush(stdout);

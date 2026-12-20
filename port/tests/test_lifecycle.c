@@ -12,6 +12,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../src/app_pause.h"
 #include "../src/audio/sink.h"
 #include "../src/input/rumble.h"
 #include "../src/lifecycle.h"
@@ -475,6 +476,21 @@ static void run_without_os(void (*entry)(void)) {
     entry();
 }
 
+static void case_request_pause_asks_the_mission_to_pause(void) {
+    rs64_lifecycle_thread_create = no_thread;
+    rs64_app_pause_take(0);
+    rs64_game_request_pause(0);
+    if (rs64_app_pause_take(1)) {
+        fail("a resume asked the mission to pause");
+    }
+    rs64_game_request_pause(1);
+    rs64_game_request_pause(0);
+    if (!rs64_app_pause_take(1)) {
+        fail("going away did not ask the mission to pause");
+    }
+    exit(0);
+}
+
 struct test_case {
     const char *name;
     void (*entry)(void);
@@ -496,6 +512,7 @@ static const struct test_case cases[] = {
     {"request_without_worker_on_game_thread", case_request_without_worker_on_game_thread, 1},
     {"rumble_stops_while_paused", case_rumble_stops_while_paused, 0},
     {"hush_does_not_wait_for_the_game", case_hush_does_not_wait_for_the_game, 1},
+    {"request_pause_asks_the_mission_to_pause", case_request_pause_asks_the_mission_to_pause, 0},
 };
 
 int main(int argc, char **argv) {

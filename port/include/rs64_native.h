@@ -18,6 +18,8 @@ void rs64_frame_note(int frame, const float *pos);
 void rs64_mission_result_note(int result);
 int rs64_complete_mission_parse(const char *arg);
 int rs64_complete_mission_due(int frame);
+void rs64_app_pause_mission_start(void);
+int rs64_app_pause_take(int playing);
 void rs64_fixed_step_set(int on);
 int rs64_fixed_step(void);
 int rs64_mission_parse(const char *arg);

@@ -1,23 +1,26 @@
 --- a/src/mission_overlay/mission_flow.c
 +++ b/src/mission_overlay/mission_flow.c
-@@ -5,6 +5,8 @@
+@@ -5,6 +5,10 @@
  // 3 complete, 4 failed, 5 paused, 6 exit fade, 7 cutscene camera. Then NPC updates, cameras and rendering.
  #include "common.h"
  #include "PR/ultratypes.h"
 +#include "rs64_native.h"
 +#include "main/craft_npc_spawning.h"
++
++static s32 rs64AppPause;
  
  extern u32 gMissionEventRequests;
  extern f32 gObjectiveElapsedTime;
-@@ -232,6 +234,7 @@
+@@ -232,6 +236,8 @@
      if (gCurrentLevel != 10) {
          loadLevelTextureCache(0x1000);
      }
 +    rs64_milestone("mission_start");
++    rs64_app_pause_mission_start();
  }
  
  struct CamDispatchArgs {
-@@ -296,6 +299,9 @@
+@@ -296,6 +302,9 @@
          if (dt > 0.1f) {
              dt = 0.1f;
          }
@@ -27,7 +30,15 @@
          if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
              dt = getDemoRecordedTimestep(dt);
          }
-@@ -365,6 +371,14 @@
+@@ -308,6 +317,7 @@
+             }
+         }
+         // the tick of the current mode (2 is unused)
++        rs64AppPause = rs64_app_pause_take(gMissionMode == 0 && !(gGameSettings.unlockAndSettingsFlags[1] & 0x20));
+         switch (gMissionMode) {
+             case 5:
+                 ((DtFunc)tickMissionModePaused)(dt);
+@@ -365,6 +375,14 @@
          startLevelBackgroundMusic(dt);
          lookupActivePlayerCraftGridCell();
          gMissionLoopFrameCount++;
@@ -42,7 +53,16 @@
          waitForPrevFrameDone();
          frameStartReset();
          clearSceneViewLists();
-@@ -583,6 +597,7 @@
+@@ -472,7 +490,7 @@
+ 
+     for (i = 0; i < 1; i++) {
+         if (gPlayers[i].isPresent != 0 &&
+-            (gPolledControllerPads[i].button & gControllerBindings[i].asStruct.pause) &&
++            ((gPolledControllerPads[i].button & gControllerBindings[i].asStruct.pause) || rs64AppPause) &&
+             gMissionPaused == 0 && gDebugFreeCameraActive == 0) {
+             gMissionEventRequests |= 0x10;
+             gPauseRequested = 1;
+@@ -583,6 +601,7 @@
          } else {
              stageSoundCueRequestByIdAndParam(0x1D, 0x37, 0, 1);
              gMissionMode = 1;
@@ -50,7 +70,7 @@
          }
      }
      gMissionModeStep = 0;
-@@ -594,9 +609,10 @@
+@@ -594,9 +613,10 @@
      f32 v[3];
  };
  struct PrimaryViewSetupView {
@@ -63,7 +83,7 @@
      f32 fov;    /* SceneViewCamera.fov */
  };
  
-@@ -780,6 +796,7 @@
+@@ -780,6 +800,7 @@
  }
  
  void endMissionCleanup(void) {
@@ -71,7 +91,7 @@
      missionStats.completion_time = gMissionElapsedTime;
      stopAllMusicWithFade(0.8f);
      resetSpeechSubsystem();
-@@ -859,6 +876,7 @@
+@@ -859,6 +880,7 @@
              resetSpeechSubsystem();
              clearSpeechActiveFlags();
              gMissionMode = 0;

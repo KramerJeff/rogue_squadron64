@@ -8,6 +8,10 @@ import android.view.Display;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 
 public class BottomPresentation extends Presentation {
     public interface Listener {
@@ -24,9 +28,16 @@ public class BottomPresentation extends Presentation {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Window window = getWindow();
+        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+        WindowManager.LayoutParams attrs = window.getAttributes();
+        attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        window.setAttributes(attrs);
+        window.setDecorFitsSystemWindows(false);
         SurfaceView view = new SurfaceView(getContext());
-        getWindow().getDecorView().setBackgroundColor(Color.BLACK);
+        window.getDecorView().setBackgroundColor(Color.BLACK);
         setContentView(view);
+        hideSystemBars();
         view.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override
             public void surfaceCreated(SurfaceHolder holder) {
@@ -43,5 +54,20 @@ public class BottomPresentation extends Presentation {
                 listener.bottomSurface(null);
             }
         });
+    }
+
+    @Override
+    public void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        hideSystemBars();
+    }
+
+    private void hideSystemBars() {
+        WindowInsetsController insets = getWindow().getInsetsController();
+        if (insets == null) {
+            return;
+        }
+        insets.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        insets.hide(WindowInsets.Type.systemBars());
     }
 }

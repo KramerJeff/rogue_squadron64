@@ -34,6 +34,7 @@ public class GameActivity extends SDLActivity {
     private final CountDownLatch closed = new CountDownLatch(1);
     private volatile boolean romReady;
     private boolean resumed;
+    private boolean started;
     private boolean bottomWanted;
     private BottomPresentation bottom;
     private DisplayManager.DisplayListener displays;
@@ -89,6 +90,23 @@ public class GameActivity extends SDLActivity {
         if (romReady) {
             super.resumeNativeThread();
         }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        started = true;
+        showBottom();
+    }
+
+    @Override
+    protected void onStop() {
+        started = false;
+        if (bottom != null) {
+            Log.i(TAG, "bottom screen: hidden while the game is away");
+        }
+        hideBottom();
+        super.onStop();
     }
 
     @Override
@@ -240,7 +258,7 @@ public class GameActivity extends SDLActivity {
     }
 
     private void showBottom() {
-        if (!bottomWanted || bottom != null || isFinishing() || isDestroyed()) {
+        if (!bottomWanted || !started || bottom != null || isFinishing() || isDestroyed()) {
             return;
         }
         Display[] list = getSystemService(DisplayManager.class).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
