@@ -23,6 +23,7 @@ typedef struct {
 
 static Entry cache[CACHE_SIZE];
 static int break_next;
+static Rs64GlesProgram overflow;
 
 static const char vertex_source[] =
     "#version 300 es\n"
@@ -246,7 +247,6 @@ static u32 hash(const Key *k) {
 }
 
 const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp) {
-    static Rs64GlesProgram overflow;
     Key k;
     u32 at;
     u32 probe;
@@ -291,6 +291,11 @@ const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp) {
         locate(&e->program, p);
         return &e->program;
     }
+}
+
+void rs64_gles_shader_forget(void) {
+    memset(cache, 0, sizeof(cache));
+    memset(&overflow, 0, sizeof(overflow));
 }
 
 void rs64_gles_test_break_next_shader(void) {

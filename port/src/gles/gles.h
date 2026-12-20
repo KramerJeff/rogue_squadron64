@@ -22,6 +22,10 @@ void rs64_gles_size(int *width, int *height);
 unsigned int rs64_gles_framebuffer(void);
 const Rs64GlesProgram *rs64_gles_program(const Rs64GfxDraw *d, int sharp);
 void rs64_gles_test_break_next_shader(void);
+void rs64_gles_context_lost(void);
+void rs64_gles_draw_forget(void);
+void rs64_gles_shader_forget(void);
+unsigned int rs64_gles_generation(void);
 float rs64_gles_decal_factor(int out_h);
 void rs64_gles_span(float a, float b, float scale, int *start, int *length);
 

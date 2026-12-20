@@ -39,8 +39,16 @@ void rs64_game_resume(void) {
         rs64_vi_pause(0);
         rs64_os_gate_open();
         __atomic_store_n(&paused, 0, __ATOMIC_SEQ_CST);
+    } else {
+        rs64_rumble_pause(0);
+        rs64_audio_sink_pause(0);
     }
     pthread_mutex_unlock(&lifecycle_lock);
+}
+
+void rs64_game_hush(void) {
+    rs64_audio_sink_pause(1);
+    rs64_rumble_pause(1);
 }
 
 int rs64_game_paused(void) {

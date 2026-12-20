@@ -2,6 +2,7 @@
 #define RS64_PRESENT_H
 
 #include "gfx/gfx.h"
+#include "present_events.h"
 
 enum { RS64_PRESENT_HEADLESS, RS64_PRESENT_OFFSCREEN, RS64_PRESENT_WINDOW };
 

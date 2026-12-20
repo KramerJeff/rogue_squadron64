@@ -21,6 +21,7 @@ static GLuint colour_rb;
 static GLuint depth_rb;
 static int out_width;
 static int out_height;
+static unsigned int generation;
 
 static int try_display(EGLDisplay d, int pbuffer, int width, int height) {
     EGLint major;
@@ -138,4 +139,17 @@ void rs64_gles_read_rgba(u8 *out) {
         memcpy(out + (size_t)y * row, flipped + (size_t)(out_height - 1 - y) * row, row);
     }
     free(flipped);
+}
+
+void rs64_gles_context_lost(void) {
+    fbo = 0;
+    colour_rb = 0;
+    depth_rb = 0;
+    rs64_gles_draw_forget();
+    rs64_gles_shader_forget();
+    generation++;
+}
+
+unsigned int rs64_gles_generation(void) {
+    return generation;
 }

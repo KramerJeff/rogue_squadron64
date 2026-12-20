@@ -278,3 +278,34 @@ are sharp; the X-wing engine glows are round discs from behind. The game held 30
 Three seconds of the 198 logged ran at 24 fps with one frame of about 240 ms each; drawing was not slow then, and the
 owner felt no stutter, so the cause (loading or sound) is open. Fog sits at the N64 distance, as expected before the
 draw-distance enhancement.
+
+## Lid close, Home and resume (Task 6)
+
+When the app goes to the background (lid closed, Home, another app on top), SDL sends `SDL_APP_WILLENTERBACKGROUND`
+(about 0.45 s after the lid closes, Task 1). The app then, in order: lets go of the window surface before Android
+destroys it (the present thread finishes the frame it is drawing, at most 250 ms), stops the sound and the motor at
+once, and pauses the game (threads, graphics, sound and the game clock, Task 2). Nothing is drawn while the app is in
+the background. When the lid opens, the lock screen comes first; only after the unlock does SDL send
+`SDL_APP_DIDENTERFOREGROUND`, and the app makes its GL context current on the new surface (rebuilding the context,
+the shaders, the picture's target and every texture if Android lost it), then resumes the game where it stopped. Up
+to 0.2 s of sound sent by the game as it paused plays after the resume.
+
+Lines to look for in `files/logs/last_run.log` after a lid close: none on a good run.
+`rs64: the present thread did not let go of the window surface within 250 ms` means the handshake gave up (guesses 95 and 121),
+`rs64: the GL context was lost (...), rebuilding it` means the context was rebuilt (guess 120), and
+`rs64: could not rebuild the GL context: ...` means it failed (the picture stays black).
+
+### Owner check (with Task 8)
+
+1. Build and install: `powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1 -Install`.
+2. Start level 0 and fly. With music and engine sound playing, close the lid. Count 10 s (or longer). Open the lid
+   and unlock. The game resumes at the same moment it left, with the picture (full resolution, not blurred), the
+   sound and the controls; no jump forward, no burst of sound beyond a short tail (guess 94), no crash.
+3. Press Home in flight, wait a few seconds, and come back to the app from the recent-apps list. Same result as
+   step 2.
+4. Find a moment that rumbles (take hits in level 0 so the motor runs), and close the lid while it is vibrating. The
+   vibration stops within about half a second and stays off while the lid is closed (guess 119). After the unlock,
+   rumble works again on the next hit.
+5. With the frame-time display on (Select), repeat step 2 once: the display comes back with the picture (guess 120).
+6. Close the app with Back and send `files/logs/last_run.log` (see the Task 7 check): it should hold none of the
+   lines listed above.

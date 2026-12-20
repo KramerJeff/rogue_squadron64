@@ -26,6 +26,13 @@ static GLuint white;
 static GLuint *frame_textures;
 static u32 frame_texture_cap;
 
+void rs64_gles_draw_forget(void) {
+    memset(textures, 0, sizeof(textures));
+    vao = 0;
+    vbo = 0;
+    white = 0;
+}
+
 static u32 field(u32 w, int shift, int width) {
     return (w >> shift) & ((1u << width) - 1);
 }

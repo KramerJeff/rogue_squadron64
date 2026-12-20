@@ -1,6 +1,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "../os/os_internal.h"
 #include "sink.h"
@@ -20,10 +21,33 @@ static int sink_paused;
 #ifdef RS64_HAVE_SDL2
 static SDL_AudioDeviceID device;
 static unsigned device_rate;
+static u8 pending[0x4000];
+static u32 pending_size;
+static u32 pending_rate;
+
+static void hold(const u8 *bytes, u32 size, u32 rate) {
+    u32 cap = rate * 4 / 5;
+    if (cap > sizeof(pending)) {
+        cap = sizeof(pending);
+    }
+    if (rate != pending_rate) {
+        pending_size = 0;
+        pending_rate = rate;
+    }
+    if (size > cap - pending_size) {
+        size = cap - pending_size;
+    }
+    memcpy(pending + pending_size, bytes, size);
+    pending_size += size;
+}
 
 static void sdl_play(const u8 *bytes, u32 size, u32 rate) {
     static unsigned char host[0x4000];
     u32 i;
+    if (sink_paused) {
+        hold(bytes, size, rate);
+        return;
+    }
     if (device == 0 || device_rate != rate) {
         SDL_AudioSpec want;
         SDL_AudioSpec got;
@@ -84,10 +108,22 @@ static void hear(const u8 *bytes, u32 size, u32 rate) {
 
 void rs64_audio_sink_pause(int paused) {
     pthread_mutex_lock(&sink_lock);
-    sink_paused = paused != 0;
+    paused = paused != 0;
+    if (paused == sink_paused) {
+        pthread_mutex_unlock(&sink_lock);
+        return;
+    }
+    sink_paused = paused;
 #ifdef RS64_HAVE_SDL2
     if (device != 0) {
         SDL_PauseAudioDevice(device, sink_paused);
+    }
+    if (!paused && pending_size != 0) {
+        u32 size = pending_size;
+        pending_size = 0;
+        if (use_sdl) {
+            sdl_play(pending, size, pending_rate);
+        }
     }
 #endif
     pthread_mutex_unlock(&sink_lock);
