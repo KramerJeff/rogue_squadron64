@@ -226,9 +226,6 @@ int rs64_main(int argc, char **argv) {
         rs64_crash_set_image_base(image_first);
     }
     rs64_install_crash_handler();
-    if (frame_stats != NULL && strcmp(frame_stats, "1") == 0) {
-        rs64_overlay_set(1);
-    }
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0) {
             usage(stdout);
@@ -350,6 +347,9 @@ int rs64_main(int argc, char **argv) {
         fprintf(stderr, "settings: loaded %s\n", rs64_settings_path());
     } else {
         fprintf(stderr, "settings: defaults\n");
+    }
+    if (frame_stats != NULL && strcmp(frame_stats, "1") == 0) {
+        rs64_settings_override(RS64_SET_FRAME_TIMES, 1);
     }
     if (timeout > 0) {
         rs64_os_set_timeout_ms((long long)timeout * 1000);

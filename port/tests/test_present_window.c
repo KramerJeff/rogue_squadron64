@@ -1,7 +1,11 @@
 #include <SDL.h>
 #include <stdio.h>
+#include <string.h>
 
+#include "../src/input/input.h"
 #include "../src/present.h"
+
+#undef errno
 
 static int failures;
 static int requests;
@@ -10,6 +14,14 @@ static int last_request;
 void rs64_game_request_pause(int pause) {
     requests++;
     last_request = pause;
+}
+
+int rs64_game_paused(void) {
+    return 0;
+}
+
+void rs64_input_state(RS64InputState *s) {
+    memset(s, 0, sizeof(*s));
 }
 
 static void check(int ok, const char *what) {

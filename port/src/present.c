@@ -9,6 +9,7 @@
 #include "gles/gles.h"
 #include "lifecycle.h"
 #include "overlay.h"
+#include "panel.h"
 #include "png.h"
 #include "present.h"
 #include "rs64_native.h"
@@ -129,6 +130,7 @@ static void window_present(void) {
     glClear(GL_COLOR_BUFFER_BIT);
     glBlitFramebuffer(0, 0, tw, th, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     overlay_draw(w, h);
+    rs64_panel_draw(w, h);
     SDL_GL_SwapWindow(window);
 }
 
@@ -139,7 +141,7 @@ void rs64_present_window_event(int event) {
     } else if (event == SDL_WINDOWEVENT_RESTORED || event == SDL_WINDOWEVENT_SHOWN ||
                event == SDL_WINDOWEVENT_MAXIMIZED) {
         rs64_present_surface_restored();
-        rs64_game_request_pause(0);
+        rs64_game_request_pause(rs64_panel_open());
     }
 }
 
@@ -158,6 +160,17 @@ static void window_events(void) {
         }
     }
 #endif
+}
+
+static void panel_tick(void) {
+    RS64InputState s;
+
+    if (!rs64_panel_open()) {
+        return;
+    }
+    rs64_input_state(&s);
+    rs64_panel_input(&s);
+    window_present();
 }
 #endif
 
@@ -317,6 +330,7 @@ static void *present_main(void *unused) {
             pthread_mutex_unlock(&lock);
 #ifdef RS64_HAVE_SDL2
             window_events();
+            panel_tick();
 #endif
             continue;
         }

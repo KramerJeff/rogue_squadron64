@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "input.h"
-#include "../overlay.h"
+#include "../panel.h"
 
 #ifndef __ANDROID__
 #include "script.h"
@@ -15,7 +15,7 @@
 
 #undef errno
 
-#define DEAD_ZONE 8000
+#define DEAD_ZONE RS64_INPUT_DEAD_ZONE
 #define AXIS_MAX 32767
 #define STICK_MAX 80
 #define HALF 16384
@@ -44,18 +44,19 @@ static int key_axis(u32 keys, u32 minus, u32 plus) {
     return v;
 }
 
-static int display_held;
-
 void rs64_input_map(const RS64InputState *in, OSContPad *out) {
     u16 b = 0;
     u32 p = in->buttons;
     u32 k = in->keys;
-    int display = (p & RS64_PAD_BACK) != 0 || (k & RS64_KEY_F3) != 0;
 
-    if (display && !display_held) {
-        rs64_overlay_toggle();
+    rs64_panel_input(in);
+    if (rs64_panel_swallowing()) {
+        out->button = 0;
+        out->stick_x = 0;
+        out->stick_y = 0;
+        out->errno = 0;
+        return;
     }
-    display_held = display;
 
     if (p & RS64_PAD_A) b |= A_BUTTON;
     if (p & RS64_PAD_B) b |= B_BUTTON;
@@ -297,17 +298,21 @@ void rs64_input_start(void) {
 #endif
 }
 
-void rs64_input_poll(OSContPad *out) {
-    RS64InputState s;
-    memset(&s, 0, sizeof(s));
+void rs64_input_state(RS64InputState *s) {
+    memset(s, 0, sizeof(*s));
 #ifdef RS64_HAVE_SDL2
     if (sdl_started) {
         pthread_mutex_lock(&pad_lock);
-        read_controller(&s);
+        read_controller(s);
         pthread_mutex_unlock(&pad_lock);
-        read_keyboard(&s);
+        read_keyboard(s);
     }
 #endif
+}
+
+void rs64_input_poll(OSContPad *out) {
+    RS64InputState s;
+    rs64_input_state(&s);
     rs64_input_map(&s, out);
 }
 
