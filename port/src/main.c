@@ -29,6 +29,7 @@
 #include "overlay.h"
 #include "run_log.h"
 #include "settings.h"
+#include "panel.h"
 
 void rs_main(void);
 
@@ -348,6 +349,8 @@ int rs64_main(int argc, char **argv) {
     } else {
         fprintf(stderr, "settings: defaults\n");
     }
+    rs64_panel_set_hidden(RS64_SET_DRAW_DISTANCE, 1);
+    rs64_settings_override(RS64_SET_DRAW_DISTANCE, RS64_DIST_N64);
     if (frame_stats != NULL && strcmp(frame_stats, "1") == 0) {
         rs64_settings_override(RS64_SET_FRAME_TIMES, 1);
     }
