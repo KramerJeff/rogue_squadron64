@@ -44,6 +44,8 @@ typedef enum {
 enum { RS64_DEAD_ZONE_STEPS = 5, RS64_DEAD_ZONE_DEFAULT = 3 };
 enum { RS64_RESPONSE_LINEAR, RS64_RESPONSE_SMOOTH };
 
+extern const char *(*rs64_controls_action_fn)(u16 n64_bit);
+
 void rs64_controls_reset(void);
 Rs64Source rs64_controls_binding(Rs64N64Button b);
 void rs64_controls_bind(Rs64N64Button b, Rs64Source src);

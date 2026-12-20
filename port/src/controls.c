@@ -49,6 +49,8 @@ static int dead_zone_step = RS64_DEAD_ZONE_DEFAULT;
 static int response = RS64_RESPONSE_LINEAR;
 static int invert_y;
 
+const char *(*rs64_controls_action_fn)(u16 n64_bit) = NULL;
+
 static int load(const int *p) {
     return __atomic_load_n(p, __ATOMIC_RELAXED);
 }
