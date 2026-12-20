@@ -134,7 +134,7 @@ rs64_add_test(test_overlay_layout test_overlay_layout.c ${RS64_ROOT}/port/src/ov
 rs64_add_test(test_settings test_settings.c ${RS64_ROOT}/port/src/settings.c)
 rs64_add_test(test_controls test_controls.c ${RS64_ROOT}/port/src/controls.c)
 rs64_add_test(test_frame_rate test_frame_rate.c ${RS64_ROOT}/port/src/frame_rate.c ${RS64_ROOT}/port/src/settings.c)
-rs64_add_test(test_panel test_panel.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c LIBS Threads::Threads)
+rs64_add_test(test_panel test_panel.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c LIBS Threads::Threads)
 rs64_add_test(test_overlay_gl test_overlay_gl.c ${RS64_ROOT}/port/src/gfx/hd_pack.c ${RS64_ROOT}/port/src/overlay_gl.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/gfx/vi_place.c LIBS rs64_gles)
 target_compile_definitions(test_overlay_gl PRIVATE F3DEX_GBI)
 set_tests_properties(test_overlay_gl PROPERTIES SKIP_RETURN_CODE 77)
@@ -187,15 +187,15 @@ add_test(NAME audio_replay
 set_tests_properties(audio_replay PROPERTIES SKIP_RETURN_CODE 77 SKIP_REGULAR_EXPRESSION "SKIP:" TIMEOUT 600
     RESOURCE_LOCK rsp_replay)
 if(ANDROID)
-    rs64_add_test(test_input_map test_input_map.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/tests/lifecycle_stubs.c ${RS64_ROOT}/port/src/viewport.c LIBS rs64_os)
-    rs64_add_test(test_input_ports test_input_ports.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/tests/lifecycle_stubs.c ${RS64_ROOT}/port/src/viewport.c LIBS rs64_os)
+    rs64_add_test(test_input_map test_input_map.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/tests/lifecycle_stubs.c ${RS64_ROOT}/port/src/viewport.c LIBS rs64_os)
+    rs64_add_test(test_input_ports test_input_ports.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/tests/lifecycle_stubs.c ${RS64_ROOT}/port/src/viewport.c LIBS rs64_os)
 else()
-    rs64_add_test(test_input_ports test_input_ports.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/tests/lifecycle_stubs.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/input/script.c
+    rs64_add_test(test_input_ports test_input_ports.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/tests/lifecycle_stubs.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/input/script.c
         ${RS64_MILESTONES} LIBS rs64_os)
     add_dependencies(test_input_ports rs64_milestones)
-    rs64_add_test(test_input_map test_input_map.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/tests/lifecycle_stubs.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/input/script.c
+    rs64_add_test(test_input_map test_input_map.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/tests/lifecycle_stubs.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/input/script.c
         ${RS64_MILESTONES} LIBS rs64_os)
-    rs64_add_test(test_input_script test_input_script.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/tests/lifecycle_stubs.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/input/script.c
+    rs64_add_test(test_input_script test_input_script.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/controls.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/tests/lifecycle_stubs.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/input/script.c
         ${RS64_MILESTONES})
     add_dependencies(test_input_map rs64_milestones)
     add_dependencies(test_input_script rs64_milestones)
