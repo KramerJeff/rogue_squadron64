@@ -33,6 +33,7 @@ static const char vertex_source[] =
     "uniform vec4 u_vp_scale;\n"
     "uniform vec4 u_vp_trans;\n"
     "uniform vec2 u_fb;\n"
+    "uniform float u_xoff;\n"
     "uniform vec2 u_ymap;\n"
     "uniform vec4 u_tc0;\n"
     "uniform vec4 u_tc1;\n"
@@ -44,11 +45,11 @@ static const char vertex_source[] =
     "    v_uv0 = a_st * u_tc0.xy + u_tc0.zw;\n"
     "    v_uv1 = a_st * u_tc1.xy + u_tc1.zw;\n"
     "    if (u_screen == 1) {\n"
-    "        gl_Position = vec4(a_pos.x / u_fb.x * 2.0 - 1.0, 1.0 - (a_pos.y * u_ymap.x + u_ymap.y) * 2.0, 0.0, 1.0);\n"
+    "        gl_Position = vec4((a_pos.x + u_xoff) / u_fb.x * 2.0 - 1.0, 1.0 - (a_pos.y * u_ymap.x + u_ymap.y) * 2.0, 0.0, 1.0);\n"
     "    } else {\n"
     "        float w = a_pos.w;\n"
     "        vec2 sw = vec2(a_pos.x * u_vp_scale.x + u_vp_trans.x * w, a_pos.y * u_vp_scale.y + u_vp_trans.y * w);\n"
-    "        gl_Position = vec4(sw.x / u_fb.x * 2.0 - w, w - (sw.y * u_ymap.x + u_ymap.y * w) * 2.0, a_pos.z, w);\n"
+    "        gl_Position = vec4((sw.x + u_xoff * w) / u_fb.x * 2.0 - w, w - (sw.y * u_ymap.x + u_ymap.y * w) * 2.0, a_pos.z, w);\n"
     "    }\n"
     "}\n";
 
@@ -211,6 +212,7 @@ static void locate(Rs64GlesProgram *out, GLuint p) {
     out->vp_scale = glGetUniformLocation(p, "u_vp_scale");
     out->vp_trans = glGetUniformLocation(p, "u_vp_trans");
     out->fb = glGetUniformLocation(p, "u_fb");
+    out->xoff = glGetUniformLocation(p, "u_xoff");
     out->ymap = glGetUniformLocation(p, "u_ymap");
     out->tc[0] = glGetUniformLocation(p, "u_tc0");
     out->tc[1] = glGetUniformLocation(p, "u_tc1");

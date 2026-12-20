@@ -35,6 +35,50 @@ static void test_empty_surface_gives_empty_viewport(void) {
     expect(0, 0, 0, 0, 0, 0);
 }
 
+static void expect_aspect(int w, int h, int wide, int x, int y, int vw, int vh) {
+    int gx = -1;
+    int gy = -1;
+    int gw = -1;
+    int gh = -1;
+
+    rs64_viewport_aspect(w, h, wide, &gx, &gy, &gw, &gh);
+    if (gx != x || gy != y || gw != vw || gh != vh) {
+        fprintf(stderr, "FAIL: wide %d %dx%d gives %d,%d %dx%d, want %d,%d %dx%d\n", wide, w, h, gx, gy, gw, gh, x, y, vw, vh);
+        failures++;
+    }
+}
+
+static void test_viewport_16_9_on_thor(void) {
+    expect_aspect(2400, 1080, RS64_WIDE_16_9, 240, 0, 1920, 1080);
+}
+
+static void test_viewport_fill_on_thor(void) {
+    expect_aspect(2400, 1080, RS64_WIDE_FILL, 0, 0, 2400, 1080);
+}
+
+static void size_for(int res, int wide, int fw, int fh, int windowed, int dw, int dh, int w, int h);
+
+static void test_fill_in_a_narrow_window_keeps_4_3(void) {
+    expect_aspect(800, 1000, RS64_WIDE_FILL, 0, 200, 800, 600);
+    size_for(RS64_RES_FULL, RS64_WIDE_FILL, 0, 0, 1, 800, 1000, 800, 600);
+    size_for(RS64_RES_N64, RS64_WIDE_FILL, 0, 0, 1, 800, 1000, 320, 240);
+}
+
+static void test_viewport_off_matches_4_3(void) {
+    static const int sizes[][2] = {{2400, 1080}, {1920, 1080}, {1080, 1080}, {960, 720}, {333, 251}, {0, 0}};
+    unsigned i;
+
+    for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+        int x;
+        int y;
+        int vw;
+        int vh;
+
+        rs64_viewport_4_3(sizes[i][0], sizes[i][1], &x, &y, &vw, &vh);
+        expect_aspect(sizes[i][0], sizes[i][1], RS64_WIDE_OFF, x, y, vw, vh);
+    }
+}
+
 static void size(int fw, int fh, int windowed, int dw, int dh, int w, int h) {
     int gw = -1;
     int gh = -1;
@@ -139,6 +183,10 @@ int main(void) {
     test_square_screen_gets_top_and_bottom_bars();
     test_exact_4_3_fills_the_screen();
     test_empty_surface_gives_empty_viewport();
+    test_viewport_16_9_on_thor();
+    test_viewport_fill_on_thor();
+    test_viewport_off_matches_4_3();
+    test_fill_in_a_narrow_window_keeps_4_3();
     if (failures != 0) {
         return 1;
     }

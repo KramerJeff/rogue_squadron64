@@ -30,6 +30,12 @@ int main(void) {
     span(20, 30, 4.5f, 90, 45);
     span(10.25f, 20.5f, 1, 10, 10);
     span(30, 10, 2, 60, 0);
+    check(rs64_gles_virtual_width(320, 1440, 1080, 1) == 320.0f, "a 4:3 target keeps 320 columns");
+    check(rs64_gles_virtual_width(320, 1920, 1080, 0) == 320.0f, "widescreen off keeps 320 columns");
+    check(rs64_gles_virtual_width(320, 1920, 1080, 1) > 426.66f && rs64_gles_virtual_width(320, 1920, 1080, 1) < 426.67f,
+          "16:9 shows 426.67 columns");
+    check(rs64_gles_virtual_width(320, 2400, 1080, 1) > 533.33f && rs64_gles_virtual_width(320, 2400, 1080, 1) < 533.34f,
+          "Thor fill shows 533.33 columns");
     if (failures != 0) {
         return 1;
     }

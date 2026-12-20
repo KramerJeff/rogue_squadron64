@@ -51,6 +51,8 @@ typedef struct Rs64GfxDraw {
     u8 st_in_texels;
     u32 texture_scale_s, texture_scale_t;
     u32 cimg, zimg;
+    u8 wide;
+    float x_shift;
     u32 first_vertex, vertex_count;
 } Rs64GfxDraw;
 

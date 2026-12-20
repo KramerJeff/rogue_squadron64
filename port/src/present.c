@@ -14,6 +14,7 @@
 #include "present.h"
 #include "rs64_native.h"
 #include "settings.h"
+#include "widescreen.h"
 
 #ifdef RS64_HAVE_SDL2
 #include <GLES3/gl3.h>
@@ -122,7 +123,7 @@ static void window_present(void) {
         return;
     }
     SDL_GL_GetDrawableSize(window, &w, &h);
-    rs64_viewport_4_3(w, h, &x, &y, &vw, &vh);
+    rs64_viewport_aspect(w, h, rs64_settings_get(RS64_SET_WIDESCREEN), &x, &y, &vw, &vh);
     rs64_gles_size(&tw, &th);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, rs64_gles_framebuffer());
     rs64_gles_window_bind();
@@ -218,6 +219,21 @@ static void follow_anti_aliasing(void) {
     rs64_gles_msaa_set(rs64_settings_get(RS64_SET_ANTI_ALIASING));
 }
 
+static void follow_aspect(void) {
+    int w;
+    int h;
+    int wide = rs64_settings_get(RS64_SET_WIDESCREEN) != RS64_WIDE_OFF;
+
+    rs64_gles_size(&w, &h);
+    if (wide && h > 0 && (long long)w * 3 > (long long)h * 4) {
+        rs64_widescreen_set_current((float)w / (float)h);
+    } else {
+        wide = 0;
+        rs64_widescreen_set_current(4.0f / 3.0f);
+    }
+    rs64_gles_set_widescreen(wide);
+}
+
 static void follow_size(void) {
     int w;
     int h;
@@ -233,6 +249,7 @@ static void follow_size(void) {
         rs64_gles_target_init(w, h);
     }
     follow_anti_aliasing();
+    follow_aspect();
 }
 
 static int open_context(int mode) {

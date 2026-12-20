@@ -34,7 +34,7 @@ void rs64_overlay_place(int w, int h, int *x, int *y, int *pw, int *ph) {
     int bar;
     int scale;
 
-    rs64_viewport_4_3(w, h, &vx, &vy, &vw, &vh);
+    rs64_viewport_aspect(w, h, rs64_settings_get(RS64_SET_WIDESCREEN), &vx, &vy, &vw, &vh);
     bar = w - (vx + vw);
     scale = (bar - 2 * GAP) / RS64_OVERLAY_W;
     if (scale >= 1) {
