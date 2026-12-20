@@ -204,7 +204,74 @@ static void stream_sample_is_a_ram_word_address(void) {
     check(ramVoice == 5, "the stream voice reads its samples from RAM");
 }
 
+static u8 fxVolume;
+static u8 fxPan;
+static u8 fxSurround;
+static u16 fxDoppler;
+
+s32 synthFXVolume(u32 vid, u8 value) {
+    fxVolume = value;
+    return 0;
+}
+
+s32 synthFXPanning(s32 vid, u8 value) {
+    fxPan = value;
+    return 0;
+}
+
+s32 synthFXSurroundPanning(s32 vid, u8 value) {
+    fxSurround = value;
+    return 0;
+}
+
+s32 synthFXDoppler(u32 vid, u16 value) {
+    fxDoppler = value;
+    return 0;
+}
+
+void SetFXParameters(struct SndEmitter *em, f32 vol, f32 xPan, f32 yPan, f32 zPan, f32 doppler);
+
+struct FxCase {
+    f32 vol, xPan, zPan, doppler;
+    u8 wantVolume, wantPan, wantSurround;
+    u16 wantDoppler;
+};
+
+static void fx_parameters_convert_like_trunc_w_s(void) {
+    static const struct FxCase cases[] = {
+        {0.5f, 0.0f, 0.0f, 1.0f, 63, 64, 64, 8192},
+        {1.0f, 1.0f, -1.0f, 2.0f, 127, 127, 127, 0x3FFF},
+        {-0.004f, -1.0f, 1.0f, -0.00001f, 0, 0, 0, 0},
+        {-1.0f, -1.5f, 2.5f, -0.5f, 127, 127, 127, 0x3FFF},
+        {-2.0f, -5.0f, 5.0f, 1.5f, 2, 0, 0, 12288},
+        {3.0f, 3.0f, -3.0f, 300000.0f, 125, 0, 0, 0x3FFF},
+        {25165824.0f, 0.0f, 0.0f, 1e6f, 0, 64, 64, 0x3FFF},
+        {__builtin_nanf(""), __builtin_nanf(""), __builtin_nanf(""), __builtin_nanf(""), 127, 127, 127, 0x3FFF},
+        {__builtin_inff(), -__builtin_inff(), __builtin_inff(), -__builtin_inff(), 127, 127, 127, 0x3FFF},
+        {1e30f, -1e30f, 1e30f, -1e30f, 127, 127, 127, 0x3FFF},
+    };
+    struct SndEmitter em;
+    unsigned i;
+    __builtin_memset(&em, 0, sizeof(em));
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        SetFXParameters(&em, cases[i].vol, cases[i].xPan, 0.0f, cases[i].zPan, cases[i].doppler);
+        if (fxVolume != cases[i].wantVolume || fxPan != cases[i].wantPan || fxSurround != cases[i].wantSurround
+            || fxDoppler != cases[i].wantDoppler) {
+            fprintf(stderr, "case %u: got %u %u %u %u\n", i, fxVolume, fxPan, fxSurround, fxDoppler);
+        }
+        check(fxVolume == cases[i].wantVolume, "fx volume converts like trunc.w.s");
+        check(fxPan == cases[i].wantPan, "fx panning converts like trunc.w.s");
+        check(fxSurround == cases[i].wantSurround, "fx surround panning converts like trunc.w.s");
+        check(fxDoppler == cases[i].wantDoppler, "fx doppler converts like trunc.w.s");
+    }
+    em.flags = 0x100000;
+    em.fade = 0.5f;
+    SetFXParameters(&em, -4.0f, 0.0f, 0.0f, 0.0f, 1.0f);
+    check(fxVolume == 2, "faded fx volume converts like trunc.w.s");
+}
+
 int main(void) {
+    fx_parameters_convert_like_trunc_w_s();
     music_zone_reads_its_song_words();
     music_zone_box_is_its_listed_reference();
     scene_songs_read_the_dat_header_by_name();

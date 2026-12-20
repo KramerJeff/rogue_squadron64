@@ -309,3 +309,22 @@ Lines to look for in `files/logs/last_run.log` after a lid close: none on a good
 5. With the frame-time display on (Select), repeat step 2 once: the display comes back with the picture (guess 120).
 6. Close the app with Back and send `files/logs/last_run.log` (see the Task 7 check): it should hold none of the
    lines listed above.
+
+Result (owner, 2026-12-20, build 10eaa6d): the owner ran every step. `last_run.log` holds none of the lines above and
+no `rs64:` audio line; `adb logcat -s SDL` shows three background trips (lid or Home, 9 to 13 s each), each a clean
+`surfaceDestroyed` then `surfaceCreated`, and no EGL error. The frame log stays at 30 fps after each resume (render
+0.8 to 4.6 ms). The game ended with a force stop from the recent-apps list (the launcher killed the paused process
+with signal 9), not a crash. As guess 115 expects, the first frame-time line after a resume counts the time in the
+background (`1 fps avg 1461.9 ms worst 10032.9 ms`). Captures:
+`build/captures/thor_2026-12-20/`.
+
+## Task 8 checks still to run (tabled by the owner, 2026-12-20)
+
+Covered by earlier runs: install, the title with sound, the controls through level 0, rumble, the lid and Home, the
+frame-time display and both run logs. Still to run on the Thor, in this order (the first wipes the app's data):
+
+1. Clear the app's storage, pick a wrong file (the message and **Pick again**), then the ROM.
+2. Make a save, close with Back, open again: no picker, save kept.
+3. `build.ps1 -SkipNative -Install` again: no picker, save kept.
+4. A photo of the frame-time display on the title and in flight (guess 114).
+5. Optional: a Bluetooth pad beside the built-in controls (expected to fail until guess 98's fix).

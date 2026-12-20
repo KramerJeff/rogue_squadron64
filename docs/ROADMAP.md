@@ -104,8 +104,12 @@ In rough order of value.
    The owner flew it on the Thor app (build 678bab4) and found nothing to fix. 3d: every level loads to its first
    mission frames, and the Naboo Starfighter unlocks. 130 patches; 10 symbols remain (2 libultra, 0 hand-written
    assembly, 0 rodata in assembly, 0 linker, 6 libc, 2 other). The `mission`, `results` and `demo` golden images
-   wait for the owner's N64 captures. Next: milestone 4, sound (most of it was done early in 2b), and milestone 5's
-   remaining Tasks 6 (lifecycle on Android) and 8 (the owner's checks on the Thor).
+   wait for the owner's N64 captures.
+   Milestone 4 is done (2026-12-20, `HISTORY.md`, "Thor port milestone 4"): the audio microcode, MusyX, GSM speech
+   and SDL output were all in C by 2b and the cutscene fix; the last gap, 3D sound's float conversions, now behaves as
+   on the N64. The owner heard music, effects and voices on the Thor with no stutter. Milestone 5 is done but for
+   Task 8's tabled owner checks (`port/thor_app.md`, "Task 8 checks still to run"); Task 6 (lid, Home, resume)
+   passed on the Thor. Next: milestone 6, both screens.
 
 ## Naming and documentation plan
 

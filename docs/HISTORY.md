@@ -1932,3 +1932,20 @@ Lessons:
   was texture decoding.
 - A scripted run that only waits a fixed time after a milestone proves nothing about what happens after it. Expect a
   line that only the running code can print.
+
+## Thor port milestone 4: sound (2026-12-20)
+
+Most of milestone 4 landed early: 2b put the MusyX synth, its audio microcode and the GSM speech decoder in C, and
+the 2026-12-19 cutscene fix made the voices play. The owner heard music, effects and voices on the Thor (build
+678bab4) with no stutter. The last known gap was `SetFXParameters` in `streamed_voices_3d_audio.c`, which turns 3D
+volume, pan and doppler floats into integers: on the N64 `trunc.w.s` keeps the low bits and then clamps, so a
+negative pan gives 127, while arm64's `fcvtzu` gave 0. A patch converts through `f32ToU32TruncWS` (`port/include/fp_asm_helpers.h`),
+and `test_game_sound` runs under `-fsanitize=float-cast-overflow`.
+
+Lessons:
+- A float cast to an unsigned type is undefined in C and differs across MIPS, arm64 and x86; a test of it needs the
+  float-cast-overflow sanitizer, or x86 can pass by luck.
+- libultra enables the FPU invalid-operation trap, so a NaN or out-of-range conversion stops the N64 rather than
+  giving 0x7FFFFFFF; the native helper returns the clamp instead of stopping (guess 122).
+- Milestone 5 Task 6 (lid close, Home, resume) passed on the Thor the same day: Android kept the EGL context across
+  three background trips, so the context rebuild path has still run only on Mesa.
