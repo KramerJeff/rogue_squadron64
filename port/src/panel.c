@@ -195,6 +195,7 @@ static int lines_locked(char lines[RS64_PANEL_LINES][RS64_PANEL_COLUMNS + 1], in
         }
         n++;
     }
+    n++;
     snprintf(lines[n], RS64_PANEL_COLUMNS + 1, "SELECT OR B TO CLOSE");
     return n + 1;
 }
@@ -213,7 +214,7 @@ static int height_for(int count) {
 int rs64_panel_height(void) {
     int n;
     pthread_mutex_lock(&lock);
-    n = visible_count() + 2;
+    n = visible_count() + 3;
     pthread_mutex_unlock(&lock);
     return height_for(n);
 }
