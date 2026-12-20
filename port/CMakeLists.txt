@@ -246,6 +246,7 @@ if(NOT ANDROID)
     rs64_add_game_test(test_game_hud ${RS64_ROOT}/port/tests/game_radar_view.c ${RS64_ROOT}/port/tests/game_hud_targeting_view.c ${RS64_ROOT}/port/tests/game_dat_triggers_view.c
         ${RS64_ROOT}/port/tests/game_spline_view.c ${RS64_ROOT}/port/tests/game_cockpit_view.c
         ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
+    rs64_add_game_test(test_game_hud_top ${RS64_ROOT}/port/src/bottom/placement.c)
     rs64_add_game_test(test_game_water_craft)
     rs64_add_game_test(test_game_wake ${RS64_ROOT}/port/tests/game_wake_stubs.c ${RS64_ROOT}/port/src/smoke_ramps.c ${RS64_ROOT}/port/src/rdram.c)
     set_target_properties(test_game_wake PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -298,7 +299,7 @@ target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/por
 function(rs64_add_io name with_sdl)
     add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/viewport.c
         ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/audio/sink.c
-        ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/overlay_gl.c ${RS64_ROOT}/port/src/frame_stats.c)
+        ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/overlay_gl.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/bottom/placement.c)
     target_compile_options(${name} PRIVATE ${RS64_HOST_FLAGS})
     target_include_directories(${name} PRIVATE ${RS64_NATIVE_INCLUDES})
     if(with_sdl)

@@ -11,9 +11,9 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 | Milestone | What | Status |
 |---|---|---|
 | 3 | Level 0 by hand: live flight, pause, quit, game over, mission complete, extro, results, bridge | Done 2026-12-19 (plans 3c and 3d; the owner flew level 0 on the Thor) |
-| 4 | Sound: audio microcode, MusyX synth, GSM speech, SDL output | Mostly done early (plan 2b) |
-| 5 | The Thor app, one screen: APK, ROM picker with sha1 check, Thor controls, vibration as the Rumble Pak, saves in app storage | Tasks 1-5 and 7 done; Tasks 6 (lifecycle on Android) and 8 (owner checks) left |
-| 6 | Both screens: bottom screen with radar, objectives, shields and lives, secondary weapon and ammo, per the approved mockup; the top screen drops the radar | Designed in the port spec |
+| 4 | Sound: audio microcode, MusyX synth, GSM speech, SDL output | Done 2026-12-20 (8796451: 3D sound float conversions) |
+| 5 | The Thor app, one screen: APK, ROM picker with sha1 check, Thor controls, vibration as the Rumble Pak, saves in app storage | Done 2026-12-20 but for Task 8's tabled owner checks (Task 6 passed on the Thor) |
+| 6 | Both screens: bottom screen with radar, objectives, shields and lives, secondary weapon and ammo, per the approved mockup; the top screen drops all four (owner, 2026-12-20) | Design: `superpowers/specs/2026-12-20-thor-port-m6-both-screens-design.md` |
 | 7 | Widescreen and 60 fps. 60 fps is the riskiest goal and may end as "the original frame rate, steady" | Designed in outline |
 | 8 | Play-through: every mission, cutscene and menu checked; renderer gaps fixed | Not started |
 
@@ -56,6 +56,7 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 
 ### Bottom screen
 
+- **Choose the screen for each HUD item: approved (owner, 2026-12-20).** A setting picks top, bottom or both for the radar, shields and lives, and secondary weapon (objectives stay bottom only). Milestone 6 keeps one placement table in port code so this only has to fill it; it needs a settings screen, which milestone 5 left out.
 - ⚑ **Live medal targets** during a mission: the results screen's "needed for gold" numbers as you fly.
 - ⚑ **A whole-level map** beside the close-up radar.
 

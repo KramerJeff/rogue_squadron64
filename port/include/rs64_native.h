@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "../src/bottom/placement.h"
+
 #define RS64_BE8(i) ((i) ^ 3)
 #define RS64_BE16(o) ((o) ^ 2)
 #define RS64_BE16_INDEX(k) ((k) ^ 1)
