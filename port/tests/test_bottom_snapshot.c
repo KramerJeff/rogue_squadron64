@@ -54,6 +54,10 @@ u8 getHudSecondaryWeaponCount(void) {
     return ammo;
 }
 
+u16 getScreenWidth(void) {
+    return 320;
+}
+
 static char text_buf[300];
 
 char *getGameOrFrontText(s32 textId) {
