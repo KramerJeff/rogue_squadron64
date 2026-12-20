@@ -99,6 +99,13 @@ In rough order of value.
    replays the same way each run. 123 patches; 29 symbols remain (2 libultra, 3 hand-written assembly, 0 rodata in
    assembly, 15 linker, 7 libc, 2 other). The demo golden image waits for the owner's N64 capture. Next: 3c, a
    mission flown by hand (ask the owner for a hand-flown mission frame and the results screen before its goldens).
+   Milestone 3 is done (2026-12-19, `HISTORY.md`, "Thor port milestone 3"). 3c: level 0 is played by hand from a
+   fresh save through pause, quit, game over, mission complete, the extro and the results screen back to the bridge.
+   The owner flew it on the Thor app (build 678bab4) and found nothing to fix. 3d: every level loads to its first
+   mission frames, and the Naboo Starfighter unlocks. 130 patches; 10 symbols remain (2 libultra, 0 hand-written
+   assembly, 0 rodata in assembly, 0 linker, 6 libc, 2 other). The `mission`, `results` and `demo` golden images
+   wait for the owner's N64 captures. Next: milestone 4, sound (most of it was done early in 2b), and milestone 5's
+   remaining Tasks 6 (lifecycle on Android) and 8 (the owner's checks on the Thor).
 
 ## Naming and documentation plan
 

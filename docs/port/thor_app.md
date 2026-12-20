@@ -254,6 +254,8 @@ the volume up:
 4. Say whether the opening cutscene shows what you remember from the N64 (you mentioned TIE bombers); a phone video
    of the N64 version, or the time in a video online, settles guess 108.
 
+Result (owner, 2026-12-19, build 678bab4): voices play in the cutscenes, and the owner felt no stutter.
+
 ## Full resolution
 
 The game draws at the size of the picture on screen, not the N64's 320x240: 1440x1080 on the Thor (the 4:3 area of
@@ -270,3 +272,9 @@ with `--render-size 1440x1080` shows the Thor's picture without a window. Withou
 3. Record the screen (or film it) and compare it with `build/golden/level 0 run upscaled.mkv`: terrain, craft, the
    sky edge, the HUD text and radar, and any flicker on markings painted on surfaces.
 4. Open the pause menu and the results screen: the text should be sharp and even, with no lines between letters.
+
+Result (owner, 2026-12-19, build 678bab4, `build/captures/thor_2026-12-19c/`): level 0, the craft select and the hangar
+are sharp; the X-wing engine glows are round discs from behind. The game held 30 fps with 2-4 ms of drawing a frame.
+Three seconds of the 198 logged ran at 24 fps with one frame of about 240 ms each; drawing was not slow then, and the
+owner felt no stutter, so the cause (loading or sound) is open. Fog sits at the N64 distance, as expected before the
+draw-distance enhancement.

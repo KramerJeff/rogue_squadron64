@@ -64,6 +64,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Thor port milestone 2a: headless boot](#thor-port-milestone-2a-headless-boot-2026-12-13) (2026-12-13)
 - [Thor port milestone 3a: input and menus](#thor-port-milestone-3a-input-and-menus-2026-12-17) (2026-12-17)
 - [Thor port milestone 3b: the demo mission draws](#thor-port-milestone-3b-the-demo-mission-draws-2026-12-18) (2026-12-18)
+- [Thor port milestone 3: level 0 by hand and every level loads](#thor-port-milestone-3-level-0-by-hand-and-every-level-loads-2026-12-19) (2026-12-19)
 
 ## Port pass from the build-check fork (2026-11-28)
 
@@ -1876,3 +1877,58 @@ Lessons:
   chase view and the smooth title. Ask for a capture as soon as a ruling rests on how a screen looks.
 - A host libm differs from libultra's in the last bit often enough to move a replayed flight; anything a demo
   replays through must be bit for bit.
+
+## Thor port milestone 3: level 0 by hand and every level loads (2026-12-19)
+
+Milestone 3 is done. Plan 3c made a mission playable by hand; plan 3d made every level load. On 2026-12-19 the
+owner flew level 0 by hand in the Thor app (build 678bab4) to the results screen and back to the bridge: the controls
+felt right, the voices played and nothing stuttered. Nothing needed fixing.
+
+3c, level 0 by hand (`9a3c11b` to `dec0f1b`):
+- A live-mission test harness: scripted input from a fresh save through the menus into level 0, and desktop-only
+  flags `--input`, `--complete-mission` and `--fixed-step`. The Android build has none of them (the `strings` check
+  prints 0).
+- New milestones: `pause_menu`, `player_respawn`, `mission_end`, `extro_cutscene` and `results_screen`.
+- CTests for the whole loop:
+  - `mission_fly`: a minute of flight using every control, with weapons held down.
+  - `mission_roundtrip`: pause, a setting changed, quit, then the save read back.
+  - `mission_game_over`: three crashes to game over.
+  - `mission_results`: mission complete, the extro, the results screen and a second launch.
+- The picture is placed as the N64 VI does, from libultra's own VI mode table. The game writes `vStart` by 16-bit
+  halves, and natively they were swapped.
+- `floatToInt` is now in C, checked against N64Recomp.
+- Flight code first met when flying by hand got its big-endian views fixed by name, each with a test. These covered
+  the intro crawl, the HUD camera, the player craft, the cockpit, and the probe query that overwrote an iterator and
+  hung the game.
+- The Elite Rogues table after a game over read a kept original bug's return value; natively it returns the state.
+- Golden targets `mission` and `results` run with `--fixed-step`. Both skip until the owner sends N64 captures.
+- Side fixes:
+  - Decoded textures are kept across frames, which took the title from 300 to 600 frames in 10 s.
+  - Port and game code build at `-O2`, with a switch back to `-O0`.
+  - Retrace delivery no longer starves lower threads under heavy load.
+  - Nine overlapping tests were removed (owner).
+
+3d, every level loads (`1c33208` to `4b49757`):
+- `__udivdi3` and `decrypt_ns_hmt` are in C, so no hand-written assembly remains.
+- `--mission <level>`, `--craft`, `--cutscene` and `--cheat` (desktop only) boot straight into a level.
+- The Naboo Starfighter unlocks natively and its `koelsch` HMT decrypts and loads.
+- N64 data layouts were fixed in code first met on other levels: the AT-AT and AT-ST, the TIE Interceptor, train
+  cars, the Y-wing cockpit and water spray.
+- `level_load_<nn>` reaches mission frame 60 on every level, with and without its cutscene.
+- The final review's fix pass made the Task 4 tests drive the real functions rather than helpers.
+
+The fibers thread layer that the owner had asked to plan after milestone 3 was dropped instead (owner, 2026-12-18;
+`port/enhancements.md`). Thread hand-offs measured 12-30 µs, and the slowdown under load came from texture work.
+
+There are 130 patches. 10 symbols remain undefined: 2 libultra, 0 hand-written assembly, 0 rodata in assembly,
+0 linker, 6 libc and 2 other. The full native suite had 170 tests at the end of 3d. The `mission`, `results` and `demo` golden
+images, and guesses 79-93, wait for owner N64 captures.
+
+Lessons:
+- Big-endian views stayed the main class of bug on every new path. The worst were a 4-byte query answered with
+  8 bytes and a 16-bit pair written by halves. Each was fixed by field name with a test that drives the patched
+  function, not a copy of its arithmetic.
+- A slowdown under load needs a profile before a design. The planned fibers layer would not have helped: the cost
+  was texture decoding.
+- A scripted run that only waits a fixed time after a milestone proves nothing about what happens after it. Expect a
+  line that only the running code can print.

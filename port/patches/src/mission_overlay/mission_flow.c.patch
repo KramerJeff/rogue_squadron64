@@ -27,12 +27,13 @@
          if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
              dt = getDemoRecordedTimestep(dt);
          }
-@@ -365,6 +371,13 @@
+@@ -365,6 +371,14 @@
          startLevelBackgroundMusic(dt);
          lookupActivePlayerCraftGridCell();
          gMissionLoopFrameCount++;
 +        if (gMissionMode == 0 && rs64_complete_mission_due(gMissionLoopFrameCount)) {
 +            requestMissionComplete();
++            rs64_milestone("mission_complete");
 +        }
 +        if (gMissionLoopFrameCount % 60 == 0) {
 +            rs64_frame_note(gMissionLoopFrameCount, getPlayerPosition(0));
@@ -41,7 +42,7 @@
          waitForPrevFrameDone();
          frameStartReset();
          clearSceneViewLists();
-@@ -583,6 +596,7 @@
+@@ -583,6 +597,7 @@
          } else {
              stageSoundCueRequestByIdAndParam(0x1D, 0x37, 0, 1);
              gMissionMode = 1;
@@ -49,7 +50,7 @@
          }
      }
      gMissionModeStep = 0;
-@@ -594,9 +608,10 @@
+@@ -594,9 +609,10 @@
      f32 v[3];
  };
  struct PrimaryViewSetupView {
@@ -62,7 +63,7 @@
      f32 fov;    /* SceneViewCamera.fov */
  };
  
-@@ -859,6 +874,7 @@
+@@ -859,6 +875,7 @@
              resetSpeechSubsystem();
              clearSpeechActiveFlags();
              gMissionMode = 0;

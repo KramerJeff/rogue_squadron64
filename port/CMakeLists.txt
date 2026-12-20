@@ -495,7 +495,8 @@ if(NOT ANDROID)
     set_tests_properties(mission_roundtrip PROPERTIES FIXTURES_SETUP mission_roundtrip_save)
     rs64_add_mission_test(mission_game_over game_over.txt "bridge#2" EXPECT "mission result 3")
     rs64_add_mission_test(mission_results complete_level0.txt "mission_start#2+10" ARGS --complete-mission 600 TIMEOUT 1800
-        EXPECT "mission result 1" "milestone: extro_cutscene" "milestone: results_screen")
+        EXPECT "mission result 1" "milestone: extro_cutscene" "milestone: results_screen"
+        "milestone: mission_start.*milestone: mission_start.*frame [0-9]+ pos")
     set_tests_properties(mission_results PROPERTIES FIXTURES_SETUP mission_results_save)
     add_test(NAME mission_fixed_repeat
         COMMAND ${CMAKE_COMMAND} -DRS64=$<TARGET_FILE:rs64> -DDEFAULT_ROM=${RS64_ROOT}/rogue_squadron.z64
