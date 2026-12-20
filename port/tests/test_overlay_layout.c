@@ -80,7 +80,7 @@ static void test_every_character_has_a_glyph(void) {
         }
     }
     check(rs64_overlay_glyph(' ', rows) && (rows[0] | rows[3] | rows[6]) == 0, "space is blank");
-    check(!rs64_overlay_glyph('Q', rows), "an unknown character has no glyph");
+    check(!rs64_overlay_glyph('~', rows), "an unknown character has no glyph");
 }
 
 static void test_render_draws_text_on_black(void) {
