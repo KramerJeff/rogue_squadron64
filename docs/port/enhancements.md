@@ -43,6 +43,14 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
   hides distant terrain and pop-in, and the game itself stops drawing far objects, so it needs a game patch as
   well as fog changes. Risky: it changes how missions play. Planned after the Thor render fixes make the
   N64-accurate fog right first; it should be a setting that can return to the N64's distance.
+  **Deferred (owner, 2026-12-20): needs a larger terrain grid first.** One number, `gTerrainViewDistance`, sets the
+  grid's reach, the far plane, the fog and the object cut-off (`isSphereInViewFrustum`). The grid arrays are 64x64
+  with a 650-cell cap that also sizes the cell cache; at the N64 distance it already reaches about 35 cells and draws
+  up to 410, and doubling the reach crashed level 0. The enhancement: grow the grid arrays, row spans and index stride
+  in a port patch and size the cell cap by the scale squared at level load (about 5,900 cells, 2 MB, at 3x), allocated
+  outside the 8 MB game heap; check the terrain texture cache. `isSphereVisibleInSceneView` (DAT spawners spawn only
+  off screen) must keep the N64 far plane. The full record is in `docs/port/decisions.md` ("Settings Task 7"). The
+  settings panel already has a hidden Draw distance row for it.
 - ⚑ **CRT or scanline filter**, as an option.
 
 ### Comfort
