@@ -58,6 +58,7 @@ int rs64_cuts_swap(unsigned char *file, unsigned int size);
 void *rs64_anim_replace(void *file, unsigned int size, unsigned short heap_flags);
 unsigned int rs64_fn_handle(void *fn);
 void *rs64_fn_ptr(unsigned int handle);
+void rs64_musyx_voice_in_ram(int voice);
 unsigned short rs64_jfif_width(void *state);
 unsigned short rs64_jfif_height(void *state);
 

@@ -87,10 +87,12 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   by default; a raw `add_test` needs its own label.
   After a small fix (one game file's view patch, or one port module with its own unit tests), run
   `ctest --test-dir build/native -L unit -j4` plus the boot or menu test nearest the change (`-R menus_bridge`).
-  Run the full `ctest --test-dir build/native -j4` and `cmake --build build/android` before every commit, at the
-  end of every plan task, and after any change to the OS layer, the renderer, memory or heap code, the audio
-  mixer, the boot path or how tests launch `rs64`. A failure seen only under `-j4` is a bug, not a flaky test.
-  Every port plan and agent brief cites this rule.
+  An agent ending a task or a fix runs the unit tests, the boot, menu or golden tests nearest every part it changed,
+  and `cmake --build build/android`, and lists them in its report. The orchestrating session runs the full
+  `ctest --test-dir build/native -j4` and `cmake --build build/android` once, before every commit (owner decision,
+  2026-12-19: one full run per commit, not two). A failure seen only under `-j4` is a bug, not a flaky test. To
+  confirm a fix for an intermittent failure, repeat only the failing tests several rounds under load, then the one
+  full run. Every port plan and agent brief cites this rule.
   Port work never edits `src/` or `include/` (owner decision, 2026-12-13). Port-only code goes in `port/`. To
   change game code natively, edit `build/native/patched/<path>` and run
   `python3 tools/port/patches.py save build/native/patched <path>` before the next build: the next apply

@@ -228,10 +228,14 @@ if(NOT ANDROID)
         ${RS64_PATCHED}/src/menu_overlay/format_text_elements.c ${RS64_ROOT}/port/src/overlay_state.c)
     target_link_libraries(test_game_overlay_switch PRIVATE rs64_os)
     rs64_add_game_test(test_game_craft ${RS64_ROOT}/port/tests/game_craft_anim_view.c)
+    target_compile_options(test_game_craft PRIVATE -fsanitize=float-cast-overflow -fno-sanitize-recover=float-cast-overflow)
+    target_link_options(test_game_craft PRIVATE -fsanitize=float-cast-overflow)
     rs64_add_game_test(test_game_scene ${RS64_PATCHED}/src/main/level_config.c)
     rs64_add_game_test(test_game_sound ${RS64_PATCHED}/src/main/speech_playback.c
         ${RS64_PATCHED}/src/main/streamed_voices_3d_audio.c ${RS64_ROOT}/port/tests/game_music_view.c
         ${RS64_ROOT}/port/tests/game_song_cues_view.c)
+    rs64_add_game_test(test_game_speech ${RS64_ROOT}/port/src/audio/gsm.c ${RS64_ROOT}/port/src/fn_handle.c
+        ${RS64_ROOT}/port/src/byteswap.c)
     rs64_add_game_test(test_game_npc ${RS64_ROOT}/port/tests/game_debris_view.c ${RS64_ROOT}/port/tests/game_dat_setup_view.c)
     rs64_add_game_test(test_game_wingman ${RS64_ROOT}/port/tests/game_probe_view.c ${RS64_ROOT}/port/tests/game_troop_view.c
         ${RS64_ROOT}/port/tests/game_phased_view.c

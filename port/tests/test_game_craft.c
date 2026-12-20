@@ -304,6 +304,10 @@ static void engine_glow_and_trails_read_the_craft(void) {
     check(trailName == trailEntries[0].attachName, "the trail names the attach point");
     check(trailColor != NULL && trailColor[0] == 0xFF && trailColor[1] == 0x32 && trailColor[2] == 0x32 &&
               trailColor[3] == 0x55, "the thrust colour is red with alpha 0x55");
+    check(glowModel.verts[0][0] == 0 && glowModel.verts[0][1] == 0 && glowModel.verts[0][2] == 0,
+          "a glow corner below the centre keeps its place");
+    check(glowModel.verts[3][0] == 0 && glowModel.verts[3][1] == 4 && glowModel.verts[3][2] == 8,
+          "a glow corner on both sides of the centre keeps its place");
 }
 
 static void craft_matrices_are_the_players_craft_matrices(void) {

@@ -165,6 +165,45 @@ static void scene_songs_read_the_dat_header_by_name(void) {
     check(o[1] == offsetof(struct dat_file_header, type6_ptrs) && o[2] == 4, "scene song items are the type-6 list word");
 }
 
+static u32 sampleWords[7];
+static int ramVoice = -1;
+s32 synthInfoMixFrq = 22050;
+
+s32 voiceBlock(u8 prio) {
+    return 5;
+}
+
+void musyxInitVoiceFromSample(s32 voice, void *sample, u8 flags) {
+    __builtin_memcpy(sampleWords, sample, sizeof(sampleWords));
+}
+
+void musyxSetVoicePitchBend(s32 voice, u16 bend) {
+}
+
+void setVoiceModulationParams(s32 voice, s32 vol, s32 pan, s32 span, s32 fxVol) {
+}
+
+void musyxTriggerVoiceAttack(s32 voice) {
+}
+
+void rs64_musyx_voice_in_ram(s32 voice) {
+    ramVoice = voice;
+}
+
+static u8 streamUpdate(u16 *a, u32 na, u16 *b, u32 nb, s32 user) {
+    return 0;
+}
+
+static void stream_sample_is_a_ram_word_address(void) {
+    static u16 buffer[64];
+    gMusyXActiveFlag = 1;
+    check(sndStreamAlloc(0x40, buffer, 64, 16000, 0x7F, 0x40, 0, 0, streamUpdate, 0) == 5, "stream voice");
+    check(sampleWords[0] == (16000 | 0x400000), "stream sample info word");
+    check(sampleWords[1] == (u32)(uintptr_t)buffer, "stream sample address is the buffer's 32-bit address");
+    check(sampleWords[2] == 0 && sampleWords[3] == 64 && sampleWords[5] == 64, "stream sample offset and lengths");
+    check(ramVoice == 5, "the stream voice reads its samples from RAM");
+}
+
 int main(void) {
     music_zone_reads_its_song_words();
     music_zone_box_is_its_listed_reference();
@@ -173,6 +212,7 @@ int main(void) {
     speech_clip_handle_is_the_ring_slot();
     speech_stops_the_voice_in_its_ring_slot();
     emitter_voice_id_reads_the_emitter();
+    stream_sample_is_a_ram_word_address();
     if (failures != 0) {
         return 1;
     }

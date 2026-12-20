@@ -134,3 +134,7 @@ void copyFourHalfwordsWriteback(u16 *data, u32 index) {
     dst[2] = data[2];
     dst[3] = data[3];
 }
+
+void rs64_musyx_voice_in_ram(int voice) {
+    rs64_musyx_voices[voice].flags &= ~1;
+}

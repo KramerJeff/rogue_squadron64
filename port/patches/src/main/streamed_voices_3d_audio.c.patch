@@ -1,6 +1,39 @@
 --- a/src/main/streamed_voices_3d_audio.c
 +++ b/src/main/streamed_voices_3d_audio.c
-@@ -465,7 +465,7 @@
+@@ -4,6 +4,7 @@
+ // SND_EMITTER) on s3dEmitterRoot and listeners (struct SndListener, SND_LISTENER) on s3dListenerRoot.
+ // Entry points: sndAddEmitter(Ex) / sndUpdateEmitter / sndRemoveEmitter / sndCheckEmitter / sndEmitterVoiceID,
+ // sndAddListener / sndUpdateListener / sndRemoveListener, and s3dHandle (per frame: volume, pan, doppler, start lists).
++#include "rs64_native.h"
+ #include "common.h"
+ 
+ #include "main/streamed_voices_3d_audio.h"
+@@ -120,7 +121,7 @@
+ 
+ struct SampleInfo {
+     u32 info;
+-    u16 *addr;
++    u32 addr;
+     s32 offset;
+     u32 length;
+     s32 loop;
+@@ -148,13 +149,14 @@
+             streamInfo[voice].last = 0;
+             streamInfo[voice].user = user;
+             sample.info = frq | 0x400000;
+-            sample.addr = buffer;
++            sample.addr = (u32)(uintptr_t)buffer;
+             sample.offset = 0;
+             sample.length = size;
+             sample.loop = 0;
+             sample.loopLength = size;
+             sample.compType = 0;
+             musyxInitVoiceFromSample(voice, &sample, 1);
++            rs64_musyx_voice_in_ram(voice);
+             musyxSetVoicePitchBend(voice, (u32)((f32)frq / (f32)synthInfoMixFrq * 4096.0f));
+             setVoiceModulationParams(voice, vol << 16, pan << 16, span << 16, fxVol << 16);
+             musyxTriggerVoiceAttack(voice);
+@@ -465,7 +467,7 @@
  }
  
  struct SndEmitterVoiceView {

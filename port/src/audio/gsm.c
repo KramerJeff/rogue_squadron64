@@ -10,9 +10,14 @@
 #define GSM_J 0x188
 
 static const u16 gsm_qlb[4] = {3277, 11469, 21299, 32767};
+static unsigned int frames_decoded;
 
-static u8 *host_ptr(s32 addr) {
-    return (u8 *)(uintptr_t)(u32)addr;
+unsigned int rs64_gsm_frames(void) {
+    return __atomic_load_n(&frames_decoded, __ATOMIC_RELAXED);
+}
+
+static u8 *host_ptr(intptr_t addr) {
+    return (u8 *)addr;
 }
 
 static s32 mult_r(s32 a, s32 b) {
@@ -52,7 +57,7 @@ void decodeGsmRpe(s16 xmaxc, s16 Mc, u8 *xMc, void *erp) {
     }
 }
 
-void filterGsmLongTermSynthesis(s32 S, s16 Nc, s16 bc, void *erp) {
+void filterGsmLongTermSynthesis(intptr_t S, s16 Nc, s16 bc, void *erp) {
     u8 *st = host_ptr(S);
     s16 *dp0 = (s16 *)(st + GSM_DP0);
     s16 *ep = (s16 *)erp;
@@ -123,7 +128,7 @@ static void lattice(s32 *v, s32 *msr, const s32 *rp, const s16 *drp, s16 *s, s32
     }
 }
 
-void synthesizeGsmShortTermPhases(s32 S, s32 drp, s32 s) {
+void synthesizeGsmShortTermPhases(intptr_t S, intptr_t drp, intptr_t s) {
     static const s32 starts[4] = {0, 13, 27, 40};
     static const s32 counts[4] = {13, 14, 13, 120};
     u8 *st = host_ptr(S);
@@ -143,4 +148,5 @@ void synthesizeGsmShortTermPhases(s32 S, s32 drp, s32 s) {
         lattice(v, &msr, rp, in + starts[phase], outp + starts[phase], counts[phase]);
     }
     *(s16 *)(st + GSM_MSR) = (s16)msr;
+    __atomic_add_fetch(&frames_decoded, 1, __ATOMIC_RELAXED);
 }

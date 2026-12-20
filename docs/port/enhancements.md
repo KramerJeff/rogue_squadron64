@@ -31,12 +31,16 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 
 ### Picture
 
-- ⚑ **3D at the Thor's full resolution** instead of the N64's 320x240. Likely the biggest visible gain for the
-  least work, since the renderer is OpenGL ES.
+- **3D at the Thor's full resolution: approved (owner, 2026-12-19)** instead of the N64's 320x240. The owner's
+  target is their upscaled emulator recording of level 0 (`build/golden/level 0 run upscaled.mkv`, ignored): "look
+  like that or better". Planned straight after the Thor render fixes make the 320x240 picture N64-accurate.
 - ⚑ **Anti-aliasing** (MSAA). Cheap on the Thor's GPU.
 - **Always use the game's high-resolution mode.** The game has a 640x480 mode for the Expansion Pak; it needs no
   new art.
-- ⚑ **Push back the fog.** The fog hides distant terrain and pop-in. Risky: it changes how missions play.
+- **Push back the fog: approved (owner, 2026-12-19).** A longer draw distance on the Thor than the N64's. The fog
+  hides distant terrain and pop-in, and the game itself stops drawing far objects, so it needs a game patch as
+  well as fog changes. Risky: it changes how missions play. Planned after the Thor render fixes make the
+  N64-accurate fog right first; it should be a setting that can return to the N64's distance.
 - ⚑ **CRT or scanline filter**, as an option.
 
 ### Comfort

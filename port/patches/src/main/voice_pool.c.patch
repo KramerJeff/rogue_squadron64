@@ -8,7 +8,37 @@
  #include "common.h"
  #include "PR/os.h"
  
-@@ -116,7 +117,7 @@
+@@ -14,11 +15,26 @@
+ #include "main/asset_dma_manifest.h"
+ 
+ struct SpeechStream {
+-    u8 pad0000[0x11A0];
++    u8 pad0000[0x190];
++    u32 dmaRead;
++    u32 srcAddr;
++    u32 pcmRing;
++    u32 pcmRingSamples;
++    u8 bitRing[0x1000];
+     u16 framesLeft;
+-    u8 pad11A2[0x3B];
++    u16 unk11A2;
++    u32 dmaWordsLeft;
++    u32 tailSamplesLeft;
++    OSMesgQueue dmaQueue;
++    OSMesg dmaMsg[1];
++    u32 bitPos;
++    u32 decodeByteOffset;
++    u32 fetchByteOffset;
++    u32 samplesConsumed;
++    u32 samplesDecoded;
++    u8 dmaPending;
+     u8 decodeState;
+-    u8 pad11DE[2];
++    u8 decodeBudget;
+     OSMesgQueue mesgQueue;
+     OSMesg mesgBuf[2];
+     volatile u8 slotState;
+@@ -116,7 +132,7 @@
              osCreateMesgQueue(&v->mesgQueue, v->mesgBuf, 2);
              if (rate == 0) {
                  rate = 0x3E80;
@@ -17,7 +47,16 @@
                      rate = 0x1F40;
                  }
              }
-@@ -339,11 +340,13 @@
+@@ -131,7 +147,7 @@
+             lockSpeechQueue();
+             initSpeechStream((struct SpeechStreamDecoder *)v,
+                                (((u32 *)speechSampleOffsets)[sample] & 0xFFFFFF) + (u32)speechFile,
+-                               (s32)v->pcmBuffer, v->pcmBufferSamples, (s32)dmaVoiceSampleAndSignal);
++                               (s32)v->pcmBuffer, v->pcmBufferSamples, (s32)rs64_fn_handle(dmaVoiceSampleAndSignal));
+             v->streamId = -1;
+             v->slotState = 1;
+             unlockSpeechQueue();
+@@ -339,11 +355,13 @@
              header = rs_malloc(4, 8);
              if (header != NULL) {
                  setupAssetDma(id, NULL, (void *)file, 0, 4, header);
@@ -31,7 +70,7 @@
                      speechSampleOffsetsAllocated = 1;
                      goto ok;
                  }
-@@ -433,6 +436,7 @@
+@@ -433,6 +451,7 @@
  
  void dmaVoiceSampleAndSignal(u8 *src, u8 *dst, s32 size, OSMesgQueue *queue) {
      synchronousDmaTransfer(src, dst, size);
@@ -39,7 +78,20 @@
      osSendMesg(queue, NULL, 1);
  }
  
-@@ -527,7 +531,7 @@
+@@ -495,9 +514,9 @@
+ 
+ struct SpeechStreamDecoderSvc {
+     u8 pad0000[0x190];
+-    void (*dmaRead)(u8 *, u8 *, s32, OSMesgQueue *);
+-    u8 *srcAddr;
+-    u8 *pcmRing;
++    u32 dmaRead;
++    u32 srcAddr;
++    u32 pcmRing;
+     u32 pcmRingSamples;
+     u8 bitRing[0x1000];
+     u16 framesLeft;
+@@ -527,7 +546,7 @@
          if (osRecvMesg(&v->dmaQueue, NULL, OS_MESG_NOBLOCK) >= 0) {
              if (v->fetchByteOffset == 0) {
                  v->bitPos = 0x60;
@@ -48,3 +100,51 @@
                  v->unk11A2 = *(u32 *)&v->bitRing[4];
                  v->dmaWordsLeft = *(u32 *)&v->bitRing[8] & 0xFFFFFF;
              }
+@@ -555,7 +574,9 @@
+             }
+             if (size > 0) {
+                 v->dmaPending = 1;
+-                v->dmaRead(v->srcAddr + v->fetchByteOffset, &v->bitRing[v->fetchByteOffset & 0xFF8], size, &v->dmaQueue);
++                ((void (*)(u8 *, u8 *, s32, OSMesgQueue *))rs64_fn_ptr(v->dmaRead))(
++                    (u8 *)(uintptr_t)(v->srcAddr + v->fetchByteOffset), &v->bitRing[v->fetchByteOffset & 0xFF8], size,
++                    &v->dmaQueue);
+             }
+         }
+     }
+@@ -570,7 +591,9 @@
+         if (budget <= 0) {
+             break;
+         }
+-        decodeAndFillVoiceBlock((struct VoiceDecodeState *)v, v->pcmRing + ((v->samplesDecoded % v->pcmRingSamples) >> 2) * 8);
++        decodeAndFillVoiceBlock((struct VoiceDecodeState *)v,
++                                (u8 *)(uintptr_t)v->pcmRing + ((v->samplesDecoded % v->pcmRingSamples) >> 2) * 8);
++        rs64_swap16((u8 *)(uintptr_t)v->pcmRing + ((v->samplesDecoded % v->pcmRingSamples) >> 2) * 8, 0xA0);
+         count = v->framesLeft - 1;
+         v->framesLeft = count;
+         v->decodeByteOffset = (v->bitPos >> 3) & ~3;
+@@ -582,7 +605,7 @@
+     }
+     if ((v->decodeState == 3 || v->decodeState == 4) && v->framesLeft == 0) {
+         while (v->samplesDecoded - v->samplesConsumed < v->pcmRingSamples - 0xA0 && budget > 0) {
+-            bzero(v->pcmRing + ((v->samplesDecoded % v->pcmRingSamples) >> 2) * 8, 0x140);
++            bzero((u8 *)(uintptr_t)v->pcmRing + ((v->samplesDecoded % v->pcmRingSamples) >> 2) * 8, 0x140);
+             budget--;
+             v->samplesDecoded += 0xA0;
+         }
+@@ -619,13 +642,13 @@
+ }
+ 
+ void advanceVoiceStateToPlaying(u8 *stream) {
+-    if (stream[0x11DD] == 2) {
+-        stream[0x11DD] = 3;
++    if (((struct SpeechStreamDecoderSvc *)stream)->decodeState == 2) {
++        ((struct SpeechStreamDecoderSvc *)stream)->decodeState = 3;
+     }
+ }
+ 
+ void stopSpeechStreamDecode(u8 *stream) {
+-    stream[0x11DD] = 4;
++    ((struct SpeechStreamDecoderSvc *)stream)->decodeState = 4;
+ }
+ 
+ INCLUDE_ASM("asm/nonmatchings/main/voice_pool", fake_func_8009C2C8);

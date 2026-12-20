@@ -389,7 +389,7 @@ static void check_ltp(s16 nc, s16 bc, int wide) {
         }
     }
     memcpy(erp, in, sizeof(in));
-    filterGsmLongTermSynthesis((s32)(uintptr_t)state, nc, bc, erp);
+    filterGsmLongTermSynthesis((intptr_t)state, nc, bc, erp);
     checks++;
     compare_state("filterGsmLongTermSynthesis");
 }
@@ -411,8 +411,8 @@ static void check_stp(int wide, int separate) {
     put16(OUT_ADDR, junk, 160);
     state_to_rdram();
     run_mips(STP_VRAM, STATE_ADDR, separate ? DRP_ADDR : STATE_ADDR, OUT_ADDR, 0);
-    synthesizeGsmShortTermPhases((s32)(uintptr_t)state, (s32)(uintptr_t)(separate ? (u8 *)drp : state),
-                                 (s32)(uintptr_t)out);
+    synthesizeGsmShortTermPhases((intptr_t)state, (intptr_t)(separate ? (u8 *)drp : state),
+                                 (intptr_t)out);
     checks++;
     if (compare_state("synthesizeGsmShortTermPhases") == 0) {
         compare16("synthesizeGsmShortTermPhases", "s", OUT_ADDR, out, 160);
@@ -446,14 +446,14 @@ static int decode_frame(const Frame *f, const char *name) {
         run_mips(RPE_VRAM, (u32)(s32)f->xmaxc[i], (u32)(s32)f->Mc[i], XMC_ADDR + i * 0x1A, ERP_ADDR);
         run_mips(LTP_VRAM, STATE_ADDR, (u32)(s32)f->Nc[i], (u32)(s32)f->bc[i], ERP_ADDR);
         decodeGsmRpe(f->xmaxc[i], f->Mc[i], (u8 *)xmc + i * 0x1A, erp);
-        filterGsmLongTermSynthesis((s32)(uintptr_t)state, f->Nc[i], f->bc[i], erp);
+        filterGsmLongTermSynthesis((intptr_t)state, f->Nc[i], f->bc[i], erp);
     }
     lar_to_larpp(larpp, f->LARc);
     j = (s16)rs64_recomp_load16(STATE_ADDR + 0x188);
     put16(STATE_ADDR + 0x168 + j * 16, larpp, 8);
     memcpy(state + 0x168 + *state16(0x188) * 16, larpp, sizeof(larpp));
     run_mips(STP_VRAM, STATE_ADDR, STATE_ADDR, OUT_ADDR, 0);
-    synthesizeGsmShortTermPhases((s32)(uintptr_t)state, (s32)(uintptr_t)state, (s32)(uintptr_t)out);
+    synthesizeGsmShortTermPhases((intptr_t)state, (intptr_t)state, (intptr_t)out);
     rs64_recomp_store16(STATE_ADDR + 0x188, (u16)(j ^ 1));
     *state16(0x188) ^= 1;
     checks++;

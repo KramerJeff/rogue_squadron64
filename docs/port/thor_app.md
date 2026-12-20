@@ -182,3 +182,32 @@ waits for Task 6 and step 7 (the log lines) for Task 7.
 ## SDL2 source check
 
 `SDL2-2.30.12.tar.gz` (sha256 `ac356ea55e8b9dd0b2d1fa27da40ef7e238267ccf9324704850d5d47375b48ea`) carries a good signature from SDL maintainer Sam Lantinga's key `1528 635D 8053 A57F 77D1 E086 30A5 9377 A776 3BE6` (checked 2026-12-17 with `gpg --verify`, key fetched from keyserver.ubuntu.com into a throwaway keyring).
+
+## Cutscene speech (2026-12-19)
+
+The owner's first session with the app (level 0 and the intro, `build/captures/thor_2026-12-19/`): no speech in the
+cutscenes, and level 0's opening cutscene "didn't load" (it showed a hill of sand). The level 0 recording starts in the
+mission, so the opening cutscene is not in it; the extro runs from 46.5 s to 54.5 s and the results screen from 55 s.
+The intro recording shows the attract intro (Hoth, the trench), the title, the save screen and the bridge.
+
+- Speech had never played natively, on the desktop either; the fix is in `boot_fixes.md` ("Thor cutscene fix:
+  speech"). On the Thor the command-line `rs64` (demo 0 to `mission_start`, `RS64_AUDIO_STATS=1`) decoded 244 speech
+  frames in the level cutscene with no crash. The intro has no speech: a boot to the title decodes none on the desktop.
+- The level 0 opening cutscene renders the same on the Thor as on the desktop (demo 0's level cutscene, 6 s in); its
+  file holds only three X-wings. Whether the N64 shows more is guess 108.
+- The app passes absolute paths (`getFilesDir()`), so the process's working directory does not matter; the ROM is read
+  whole into memory, so speech reads no file.
+- `logcat.txt` from that session has no lines from the game's processes (its main buffer starts after the runs).
+- The command-line `rs64` on the Thor warns that two heap mappings, cut to 32 bits, land in the game arena; a truncated
+  host pointer there would corrupt game memory instead of faulting.
+
+### Owner check (with sound)
+
+With the rebuilt APK installed (`powershell -ExecutionPolicy Bypass -File port\android\app\build.ps1 -Install`) and
+the volume up:
+
+1. Start a new game or load the save, pick level 0 (Ambush at Mos Eisley) on the bridge and launch it.
+2. In the opening cutscene: a voice speaks over the music while the X-wings fly over the dunes, at a natural pitch with no crackle.
+3. Fly the level to the end (or let it finish): in the extro the voice speaks again.
+4. Say whether the opening cutscene shows what you remember from the N64 (you mentioned TIE bombers); a phone video
+   of the N64 version, or the time in a video online, settles guess 108.

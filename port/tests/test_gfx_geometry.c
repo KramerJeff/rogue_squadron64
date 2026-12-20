@@ -540,14 +540,14 @@ static void trigen_full_detail_draws_every_quad(Rs64GfxFrame *f) {
     }
     o = f->vertices;
     check(f->draws[f->draw_count - 1].st_in_texels == 1, "trigen full: texture coordinates are texels");
-    check(is_grid_vertex(&o[0], 0, 0, 3 + 16 * height_at(0), 0, 0, 0), "trigen full: first corner");
-    check(is_grid_vertex(&o[1], 1, 0, 3 + 16 * height_at(1), 7.75f, 0, 1), "trigen full: second corner along x");
-    check(is_grid_vertex(&o[2], 1, 1, 3 + 16 * height_at(6), 7.75f, 7.75f, 6), "trigen full: diagonal corner");
-    check(is_grid_vertex(&o[3], 0, 0, 3 + 16 * height_at(0), 0, 0, 0), "trigen full: second triangle first corner");
-    check(is_grid_vertex(&o[4], 1, 1, 3 + 16 * height_at(6), 7.75f, 7.75f, 6), "trigen full: second triangle second corner");
-    check(is_grid_vertex(&o[5], 0, 1, 3 + 16 * height_at(5), 0, 7.75f, 5), "trigen full: second triangle third corner");
-    check(is_grid_vertex(&o[6], 1, 0, 3 + 16 * height_at(1), 7.75f, 0, 1), "trigen full: next quad along x");
-    check(is_grid_vertex(&o[95], 3, 4, 3 + 16 * height_at(23), 23.25f, 31, 23), "trigen full: last corner");
+    check(is_grid_vertex(&o[0], 0, 0, 3 + 16 * height_at(0), 0, 31, 0), "trigen full: first corner");
+    check(is_grid_vertex(&o[1], 1, 0, 3 + 16 * height_at(1), 7.75f, 31, 1), "trigen full: second corner along x");
+    check(is_grid_vertex(&o[2], 1, 1, 3 + 16 * height_at(6), 7.75f, 23.25f, 6), "trigen full: diagonal corner");
+    check(is_grid_vertex(&o[3], 0, 0, 3 + 16 * height_at(0), 0, 31, 0), "trigen full: second triangle first corner");
+    check(is_grid_vertex(&o[4], 1, 1, 3 + 16 * height_at(6), 7.75f, 23.25f, 6), "trigen full: second triangle second corner");
+    check(is_grid_vertex(&o[5], 0, 1, 3 + 16 * height_at(5), 0, 23.25f, 5), "trigen full: second triangle third corner");
+    check(is_grid_vertex(&o[6], 1, 0, 3 + 16 * height_at(1), 7.75f, 31, 1), "trigen full: next quad along x");
+    check(is_grid_vertex(&o[95], 3, 4, 3 + 16 * height_at(23), 23.25f, 0, 23), "trigen full: last corner");
 }
 
 static void trigen_coarsest_draws_one_quad(Rs64GfxFrame *f) {
@@ -562,10 +562,10 @@ static void trigen_coarsest_draws_one_quad(Rs64GfxFrame *f) {
         return;
     }
     o = f->vertices;
-    check(is_grid_vertex(&o[0], 0, 0, 3 + 16 * height_at(0), 0, 0, 0), "trigen coarse: first corner");
-    check(is_grid_vertex(&o[1], 4, 0, 3 + 16 * height_at(4), 31, 0, 4), "trigen coarse: x corner");
-    check(is_grid_vertex(&o[2], 4, 4, 3 + 16 * height_at(24), 31, 31, 24), "trigen coarse: far corner");
-    check(is_grid_vertex(&o[5], 0, 4, 3 + 16 * height_at(20), 0, 31, 20), "trigen coarse: z corner");
+    check(is_grid_vertex(&o[0], 0, 0, 3 + 16 * height_at(0), 0, 31, 0), "trigen coarse: first corner");
+    check(is_grid_vertex(&o[1], 4, 0, 3 + 16 * height_at(4), 31, 31, 4), "trigen coarse: x corner");
+    check(is_grid_vertex(&o[2], 4, 4, 3 + 16 * height_at(24), 31, 0, 24), "trigen coarse: far corner");
+    check(is_grid_vertex(&o[5], 0, 4, 3 + 16 * height_at(20), 0, 0, 20), "trigen coarse: z corner");
 }
 
 static void trigen_flat_form_matches_coarsest(Rs64GfxFrame *f) {
@@ -580,10 +580,10 @@ static void trigen_flat_form_matches_coarsest(Rs64GfxFrame *f) {
         return;
     }
     o = f->vertices;
-    check(is_grid_vertex(&o[0], 0, 0, 3 + 16 * height_at(0), 0, 0, 0), "trigen flat: first corner");
-    check(is_grid_vertex(&o[1], 4, 0, 3 + 16 * height_at(4), 31, 0, 4), "trigen flat: x corner");
-    check(is_grid_vertex(&o[2], 4, 4, 3 + 16 * height_at(24), 31, 31, 24), "trigen flat: far corner");
-    check(is_grid_vertex(&o[5], 0, 4, 3 + 16 * height_at(20), 0, 31, 20), "trigen flat: z corner");
+    check(is_grid_vertex(&o[0], 0, 0, 3 + 16 * height_at(0), 0, 31, 0), "trigen flat: first corner");
+    check(is_grid_vertex(&o[1], 4, 0, 3 + 16 * height_at(4), 31, 31, 4), "trigen flat: x corner");
+    check(is_grid_vertex(&o[2], 4, 4, 3 + 16 * height_at(24), 31, 0, 24), "trigen flat: far corner");
+    check(is_grid_vertex(&o[5], 0, 4, 3 + 16 * height_at(20), 0, 0, 20), "trigen flat: z corner");
 }
 
 static void trigen_coarse_edge_follows_its_neighbour(Rs64GfxFrame *f) {

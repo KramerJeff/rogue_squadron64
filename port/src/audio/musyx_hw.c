@@ -14,6 +14,7 @@
 #include "musyx_frame.h"
 #include "capture.h"
 #include "mixer.h"
+#include "gsm.h"
 #include "../rdram.h"
 
 void *rs_malloc(u32 size, u16 flags);
@@ -87,9 +88,9 @@ static u8 *(*cb_trans_addr)(s32);
 void rs64_musyx_capture_regions(const OSTask *task, RS64CaptureList *list);
 
 static void print_audio_stats(void) {
-    fprintf(stderr, "audio: musyx active %u, %u voices, %u Hz, %d samples per frame, %u tasks, %u audible buffers\n",
+    fprintf(stderr, "audio: musyx active %u, %u voices, %u Hz, %d samples per frame, %u tasks, %u audible buffers, %u speech frames\n",
             gMusyXActiveFlag, rs64_synth.voiceCount, rs64_synth.frequency, synthInfoNumSamples, tasks_submitted,
-            audible_buffers);
+            audible_buffers, rs64_gsm_frames());
 }
 
 void initFactor5Mutex(void) {

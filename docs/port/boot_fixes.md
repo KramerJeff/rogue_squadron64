@@ -780,3 +780,24 @@ Port-only fixes; no game file changed.
 | `port/src/os/thread.c` | the watchdog's "no thread can run" check is skipped while the pause gate is closed, and the resume resets its progress stamps | a pause longer than 5 s with every game thread waiting on a queue aborted the run | `test_lifecycle_watchdog` |
 | `port/src/os/eeprom.c` | the save is written to `eeprom.bin.tmp`, `fsync`ed and renamed into place | an app killed mid-write left a short `eeprom.bin`, which the next start treats as no save | `test_eeprom_atomic` |
 | `port/src/os/vi.c` | no retrace while paused, and the 60 Hz schedule restarts at the resume | the absolute-time loop would have fired every missed tick at once after a pause | `test_lifecycle` (`pause_resume_100_times`) |
+
+## Thor render fixes (2026-12-19)
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `port/src/gfx/geometry.c` | the triangle generator (0x05) gives grid row j the texture coordinate t = (n - 1 - j) times the step, so t runs against z; s still runs with x | every 64×64 terrain tile showed its texture upside down: the LucasArts logo in the boot cutscene (64×64 CI4 tiles on the Hoth terrain) read as mirrored letters with the gold figure broken at each tile seam, and the Hoth canyon's rock bands broke at every tile edge; desktop and Thor alike | `test_gfx_geometry` (`trigen full`, `trigen coarse`, `trigen flat`) |
+| `src/mission_overlay/craft_animation_slots.c` (patch) | `scaleEngineGlowQuads` casts each rotated glow corner offset to `s32` before `u32` | a negative float cast to `u32` wraps on MIPS and x86 but clamps to 0 on arm64, so on the Thor every glow corner left or below the quad's centre collapsed onto it: level 0's X-wing engine glows were small red slivers instead of pink discs; Thor only | `test_game_craft` (`engine_glow_and_trails_read_the_craft`, built with `-fsanitize=float-cast-overflow`) |
+
+## Thor cutscene fix: speech (2026-12-19)
+
+No speech had ever played natively, on the desktop or the Thor: every cutscene and mission voice line was silent.
+The GSM speech stream was broken four ways, so the decoder never ran (`RS64_AUDIO_STATS=1` now prints
+`N speech frames`; it printed 0 for level 0's cutscene before the fix, 338 after; 244 on the Thor's demo-0 cutscene).
+
+| File | What | Why | Test |
+|---|---|---|---|
+| `src/main/voice_pool.c` | `struct SpeechStream` lists the decoder's fields (the same list as `SpeechStreamDecoderSvc`), so `framesLeft` and `decodeState` sit where the decoder writes them; `advanceVoiceStateToPlaying` and `stopSpeechStreamDecode` write `decodeState` by name | the slot view padded to N64 offsets (0x11A0, 0x11DD), but natively the decoder's `OSMesgQueue` is 40 bytes, not 24, so the slot code read and wrote other fields | `test_game_speech` (layout checks) |
+| `src/main/voice_pool.c` | `SpeechStreamDecoderSvc` keeps `dmaRead`, `srcAddr` and `pcmRing` as 32-bit words, like the `s32` view `initSpeechStream` writes; the DMA routine is a function handle (`rs64_fn_handle`), called through `rs64_fn_ptr` | the service view had 8-byte pointers where `initSpeechStream` wrote 4-byte words, so it read the decode state from the wrong place and would have called half a function pointer | `test_game_speech` (`the DMA routine is kept as a function handle`) |
+| `src/main/voice_pool.c` | each decoded frame is swapped to N64 byte order (`rs64_swap16`, 160 samples) | the stream voice's samples go to the mixer as big-endian PCM, as the RSP reads them; the C decoder writes host order | `test_game_speech` (`N64 byte order`) |
+| `src/main/voice_decode.c`, `port/src/audio/gsm.c` | the decoder state and output pass to the three GSM routines as `intptr_t`; `VoiceDecodeState.pos` sits after a native `OSMesgQueue` | `(s32)S` cut the stream's address (in the executable's bss) to 32 bits; `pos` was at the N64 offset 0x11C8 | `test_game_speech`, `difftest_gsm` |
+| `src/main/streamed_voices_3d_audio.c` | `sndStreamAlloc`'s sample record keeps the buffer as a 32-bit address (`u32 addr`, the layout of `RS64SampleInfo`) and calls `rs64_musyx_voice_in_ram` after `musyxInitVoiceFromSample` | the record's 8-byte pointer shifted every field the port reads (the first speech stream crashed on a jump to `0x600100704a0`); and the port marks every address whose top nibble is not 8 as a ROM sample, which an arena address is, so the stream would have been fetched from ROM | `test_game_sound` (`stream_sample_is_a_ram_word_address`) |

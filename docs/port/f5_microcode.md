@@ -161,7 +161,9 @@ What the renderer draws (the format above is read from the encoder; the drawing 
   transformed by the current matrices. The 16 matches the flat form's pre-scaled heights and the terrain matrix's y
   scale of `heightScale / 16` (`terrainRenderNpcHandler`), which together give the `heightScale` units the collision
   code uses (`terrain_sampling.c`).
-- Its texture coordinate is (i, j) times the step, in texels; its colour is colour (`gx >> sh`, `gz >> sh`).
+- Its texture coordinate is (i, m - 1 - j) times the step, in texels, where m is the number of drawn vertices a side:
+  t runs against z, so a tile's texture is not upside down (the boot cutscene's LucasArts logo, built from 64×64
+  terrain tiles, reads right only this way); its colour is colour (`gx >> sh`, `gz >> sh`).
 - Each quad (A = (i, j), B = (i + 1, j), C = (i + 1, j + 1), D = (i, j + 1)) is drawn as A-B-C, then A-C-D, quads row
   by row. The diagonal A-C is the one `sampleTerrainHeightAtWorldXz` splits on. The world is y down (a craft above
   the ground has a smaller y than the terrain under it), so from above this order is the front side and survives the

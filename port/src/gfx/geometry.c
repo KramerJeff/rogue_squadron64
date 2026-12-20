@@ -472,7 +472,7 @@ static void trigen_flat(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
         int j = k >> 1;
         transform(x + i * size, y + h, z + j * size, v->clip);
         v->s = i * texels;
-        v->t = j * texels;
+        v->t = (1 - j) * texels;
         put_rgba(v->rgba, word(cmd, 3 + k));
     }
     grid_draw(f, s, 2);
@@ -533,7 +533,7 @@ static void trigen_grid(Rs64GfxFrame *f, Rs64GfxState *s, const Gfx *cmd) {
             const u8 *c = &colours[((gz >> g.shift) * g.colour_side + (gx >> g.shift)) * 4];
             transform(x + i * step, y + 16.0f * vertex_height(&g, gx, gz), z + j * step, v->clip);
             v->s = i * texels;
-            v->t = j * texels;
+            v->t = (count - 1 - j) * texels;
             memcpy(v->rgba, c, 4);
         }
     }
