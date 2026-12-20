@@ -40,6 +40,10 @@ u8 getHudSecondaryWeaponCount(void) {
     return 5;
 }
 
+u16 getScreenWidth(void) {
+    return 320;
+}
+
 char *getGameOrFrontText(s32 textId) {
     (void)textId;
     return "OBJECTIVE";
