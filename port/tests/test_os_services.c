@@ -7,6 +7,7 @@
 #include <PR/os_time.h>
 #include <PR/os_vi.h>
 #include <PR/mbi.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,41 +57,76 @@ static void case_time_rate(void) {
     exit(0);
 }
 
-static int count_vi(u32 retrace, long ms) {
-    OSMesg m;
+#define HAND_TICKS 30
+
+static void *tick_when_waiting(void *unused) {
+    int i;
+    for (i = 0; i < HAND_TICKS; i++) {
+        for (;;) {
+            int waiting;
+            rs64_sched_lock();
+            waiting = rs64_sched_retrace_due(&queue);
+            rs64_sched_unlock();
+            if (waiting) {
+                break;
+            }
+            sleep_ms(1);
+        }
+        rs64_vi_retrace();
+    }
+    rs64_os_post_mesg(&queue, (OSMesg)2, 0);
+    return NULL;
+}
+
+static int count_hand_ticked_vi(u32 retrace) {
+    OSMesg m = NULL;
+    pthread_t ticker;
     int n = 0;
-    struct timespec end, now;
     osCreateMesgQueue(&queue, queue_buf, 64);
-    osCreateViManager(OS_PRIORITY_VIMGR);
     osViSetEvent(&queue, (OSMesg)1, retrace);
-    clock_gettime(CLOCK_MONOTONIC, &end);
-    end.tv_nsec += ms * 1000000L;
-    end.tv_sec += end.tv_nsec / 1000000000L;
-    end.tv_nsec %= 1000000000L;
+    pthread_create(&ticker, NULL, tick_when_waiting, NULL);
     for (;;) {
-        clock_gettime(CLOCK_MONOTONIC, &now);
-        if (now.tv_sec > end.tv_sec || (now.tv_sec == end.tv_sec && now.tv_nsec >= end.tv_nsec)) {
+        osRecvMesg(&queue, &m, OS_MESG_BLOCK);
+        if (m != (OSMesg)1) {
             break;
         }
-        osRecvMesg(&queue, &m, OS_MESG_BLOCK);
         n++;
     }
+    pthread_join(ticker, NULL);
     return n;
 }
 
 static void case_vi_every_retrace(void) {
-    int n = count_vi(1, 500);
-    if (n < 27 || n > 33) {
-        fprintf(stderr, "vi count %d\n", n);
+    int n = count_hand_ticked_vi(1);
+    if (n != HAND_TICKS) {
+        fprintf(stderr, "vi count %d of %d ticks\n", n, HAND_TICKS);
         exit(1);
     }
     exit(0);
 }
 
 static void case_vi_every_second_retrace(void) {
-    int n = count_vi(2, 500);
-    if (n < 13 || n > 17) {
-        fprintf(stderr, "vi count %d\n", n);
+    int n = count_hand_ticked_vi(2);
+    if (n != HAND_TICKS / 2) {
+        fprintf(stderr, "vi count %d of %d ticks\n", n, HAND_TICKS);
+        exit(1);
+    }
+    exit(0);
+}
+
+static void case_vi_never_ticks_early(void) {
+    struct timespec h0, h1;
+    double host;
+    osCreateMesgQueue(&queue, queue_buf, 64);
+    clock_gettime(CLOCK_MONOTONIC, &h0);
+    osCreateViManager(OS_PRIORITY_VIMGR);
+    while (rs64_vi_ticks() < 30) {
+        sleep_ms(1);
+    }
+    clock_gettime(CLOCK_MONOTONIC, &h1);
+    host = (double)(h1.tv_sec - h0.tv_sec) + (double)(h1.tv_nsec - h0.tv_nsec) / 1e9;
+    if (host < 30.0 / 60.0 * 0.98) {
+        fprintf(stderr, "30 vi ticks in %.3f s\n", host);
         exit(1);
     }
     exit(0);
@@ -247,6 +283,7 @@ static const struct test_case cases[] = {
     {"time_rate", case_time_rate},
     {"vi_every_retrace", case_vi_every_retrace},
     {"vi_every_second_retrace", case_vi_every_second_retrace},
+    {"vi_never_ticks_early", case_vi_never_ticks_early},
     {"pi_dma", case_pi_dma},
     {"pi_high_priority_first", case_pi_high_priority_first},
     {"sp_events", case_sp_events},

@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -13,6 +14,7 @@
 #define MAX_THREADS 64
 #define WATCHDOG_NS (5LL * 1000 * 1000 * 1000)
 #define WATCHDOG_ALONE_NS (10LL * 1000 * 1000 * 1000)
+#define WATCHDOG_TICK_NS (200LL * 1000 * 1000)
 
 
 enum { ST_FREE, ST_STOPPED, ST_READY, ST_RUNNING, ST_WAITING, ST_IDLE, ST_DEAD };
@@ -38,6 +40,7 @@ struct Rs64Thread {
     long long ready_stamp;
     long long wait_stamp;
     long long run_stamp;
+    pid_t tid;
     OSMesgQueue *wait_q;
     int wait_sending;
 };
@@ -211,6 +214,7 @@ static void retire(Rs64Thread *t) {
         pthread_cond_broadcast(&t->cv);
     }
     t->has_pthread = 0;
+    t->tid = 0;
     t->wait_q = NULL;
 }
 
@@ -398,6 +402,7 @@ static void *thread_main(void *p) {
     }
     self = host->slot;
     self_thread = self;
+    self->tid = gettid();
     wait_turn(self);
     pthread_mutex_unlock(&big);
     self->entry(self->arg);
@@ -574,14 +579,51 @@ static void dump_and_abort(const char *why) {
     abort();
 }
 
+static int blocked_in_host(Rs64Thread *t) {
+    char path[64];
+    char buf[256];
+    char *paren;
+    ssize_t n;
+    int fd;
+    if (t->tid == 0) {
+        return 0;
+    }
+    snprintf(path, sizeof(path), "/proc/self/task/%d/stat", (int)t->tid);
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        return 0;
+    }
+    n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) {
+        return 0;
+    }
+    buf[n] = '\0';
+    paren = strrchr(buf, ')');
+    return paren != NULL && paren[1] == ' ' && paren[2] != '\0' && paren[2] != 'R';
+}
+
 static void *watchdog_main(void *p) {
-    struct timespec tick = {0, 200 * 1000 * 1000};
+    struct timespec tick = {0, WATCHDOG_TICK_NS};
+    long long last_tick = now_ns();
+    long long spin_ns = 0;
+    long long idle_ns = 0;
+    long long seen_entry = 0;
+    long long seen_progress = 0;
+    Rs64Thread *seen_current = NULL;
     for (;;) {
         long long now;
+        long long step;
         long long entry;
+        int waiting;
         nanosleep(&tick, NULL);
         pthread_mutex_lock(&big);
         now = now_ns();
+        step = now - last_tick;
+        if (step > 2 * WATCHDOG_TICK_NS) {
+            step = 2 * WATCHDOG_TICK_NS;
+        }
+        last_tick = now;
         entry = __atomic_load_n(&last_os_entry, __ATOMIC_RELAXED);
         if (deadline != 0 && now > deadline) {
             fprintf(stderr, "rs64: timed out\n");
@@ -591,17 +633,28 @@ static void *watchdog_main(void *p) {
             rs64_os_dump();
             _exit(4);
         }
-        if (__atomic_load_n(&host_waits, __ATOMIC_SEQ_CST) > 0) {
-            entry = now;
+        waiting = __atomic_load_n(&host_waits, __ATOMIC_SEQ_CST) > 0;
+        if (waiting || entry != seen_entry || current != seen_current) {
+            spin_ns = 0;
+        } else if (current != NULL && !blocked_in_host(current)) {
+            spin_ns += step;
         }
-        if (current != NULL && pick_ready() != NULL && now - entry > WATCHDOG_NS) {
+        if (waiting || gate_closed || current != NULL || pick_ready() != NULL || entry != seen_entry ||
+            last_host_progress != seen_progress) {
+            idle_ns = 0;
+        } else {
+            idle_ns += step;
+        }
+        seen_entry = entry;
+        seen_current = current;
+        seen_progress = last_host_progress;
+        if (current != NULL && pick_ready() != NULL && spin_ns > WATCHDOG_NS) {
             dump_and_abort("a thread ran 5 s without an OS call while another was ready");
         }
-        if (current != NULL && now - entry > WATCHDOG_ALONE_NS) {
+        if (current != NULL && spin_ns > WATCHDOG_ALONE_NS) {
             dump_and_abort("a thread ran 10 s without an OS call");
         }
-        if (!gate_closed && current == NULL && pick_ready() == NULL && now - entry > WATCHDOG_NS &&
-            now - last_host_progress > WATCHDOG_NS) {
+        if (idle_ns > WATCHDOG_NS) {
             dump_and_abort("no thread can run and nothing woke one for 5 s");
         }
         pthread_mutex_unlock(&big);
@@ -620,6 +673,7 @@ void rs64_os_run(void (*entry)(void)) {
     t->has_pthread = 1;
     t->pt = pthread_self();
     self_thread = t;
+    t->tid = gettid();
     last_os_entry = last_host_progress = now_ns();
     make_ready_front(t);
     run(t);

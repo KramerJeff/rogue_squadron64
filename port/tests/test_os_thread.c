@@ -450,6 +450,33 @@ static void case_slow_save_is_not_a_spin(void) {
     exit(0);
 }
 
+static void case_blocked_host_call_is_not_a_spin(void) {
+    struct timespec blocked = {6, 0};
+    osCreateThread(&threads[1], 2, high_marks, (void *)'x', NULL, 10);
+    osStartThread(&threads[1]);
+    nanosleep(&blocked, NULL);
+    exit(0);
+}
+
+static long long clock_ns(clockid_t id) {
+    struct timespec ts;
+    clock_gettime(id, &ts);
+    return (long long)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+}
+
+static void case_process_stall_is_not_a_spin(void) {
+    long long start = clock_ns(CLOCK_MONOTONIC);
+    osCreateThread(&threads[1], 2, high_marks, (void *)'x', NULL, 10);
+    osStartThread(&threads[1]);
+    while (clock_ns(CLOCK_MONOTONIC) - start < 10LL * 1000000000LL) {
+        long long chunk = clock_ns(CLOCK_THREAD_CPUTIME_ID);
+        while (clock_ns(CLOCK_THREAD_CPUTIME_ID) - chunk < 300LL * 1000000LL) {
+        }
+        osYieldThread();
+    }
+    exit(0);
+}
+
 static void says_still_waiting(void) {
     fprintf(stderr, "timeout hook ran\n");
 }
@@ -473,6 +500,7 @@ struct test_case {
     const char *text;
     unsigned alarm_s;
     int slow;
+    unsigned stall_s;
 };
 
 static const struct test_case cases[] = {
@@ -498,6 +526,8 @@ static const struct test_case cases[] = {
     {"finished_threads_free_their_slots", case_finished_threads_free_their_slots, 0},
     {"destroy_then_recreate_retires_old_host_thread", case_destroy_then_recreate_retires_old_host_thread, 0},
     {"slow_save_is_not_a_spin", case_slow_save_is_not_a_spin, 0, 0, NULL, 20, 1},
+    {"blocked_host_call_is_not_a_spin", case_blocked_host_call_is_not_a_spin, 0, 0, NULL, 20, 1},
+    {"process_stall_is_not_a_spin", case_process_stall_is_not_a_spin, 0, 0, NULL, 25, 1, 7},
 };
 
 static int run_case(const struct test_case *c) {
@@ -521,6 +551,12 @@ static int run_case(const struct test_case *c) {
         _exit(5);
     }
     close(fds[1]);
+    if (c->stall_s != 0) {
+        sleep(1);
+        kill(pid, SIGSTOP);
+        sleep(c->stall_s);
+        kill(pid, SIGCONT);
+    }
     while ((n = read(fds[0], err + got, sizeof(err) - 1 - got)) > 0) {
         got += (size_t)n;
     }

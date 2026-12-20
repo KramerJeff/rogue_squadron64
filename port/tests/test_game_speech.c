@@ -1,8 +1,10 @@
 #include "main/voice_pool.c"
 #include "main/voice_decode.c"
 
+#include <signal.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <unistd.h>
 
 #define CLIP_FRAMES 40
 #define CLIP_WORDS 0x400
@@ -17,6 +19,8 @@ static u16 *alloc_buffer;
 static u32 alloc_size;
 static u32 alloc_rate;
 static int alloc_calls;
+static int yields;
+static int frees;
 
 static void check(int ok, const char *what) {
     if (!ok) {
@@ -97,6 +101,28 @@ s32 sndStreamAlloc(u8 prio, u16 *buffer, u32 size, u32 frq, u8 vol, u8 pan, u8 s
     alloc_rate = frq;
     alloc_calls++;
     return 3;
+}
+
+void sndStreamFree(s32 id) {
+    (void)id;
+    frees++;
+}
+
+void unregisterSiCallback(void (*fn)(void)) {
+    (void)fn;
+}
+
+void osYieldThread(void) {
+    yields++;
+    serviceVoicePoolFrame();
+}
+
+static void spun(int sig) {
+    static const char msg[] = "FAIL shutdownSpeechStreams spins without an OS call while a voice stops\n";
+    (void)sig;
+    if (write(2, msg, sizeof(msg) - 1) < 0) {
+    }
+    _exit(1);
 }
 
 static u32 rnd(void) {
@@ -188,9 +214,21 @@ static void check_playback(void) {
     check(same, "the stream buffer holds the decoded frame in N64 byte order");
 }
 
+static void check_shutdown_lets_the_retrace_stop_the_voice(void) {
+    check(gSpeechStreams[0].slotState == 2, "a voice plays before the shutdown");
+    signal(SIGALRM, spun);
+    alarm(5);
+    shutdownSpeechStreams();
+    alarm(0);
+    check(gSpeechStreams[0].slotState == 0, "the shutdown waits until the voice stops");
+    check(yields >= 4, "the shutdown yields while the voice counts down");
+    check(frees == 1, "the voice's stream is freed once");
+}
+
 int main(void) {
     check_layout();
     check_playback();
+    check_shutdown_lets_the_retrace_stop_the_voice();
     if (failures != 0) {
         return 1;
     }

@@ -154,6 +154,7 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 | 114 | The panel at scale 5 (325×200 screen pixels, each font pixel 5 screen pixels) is readable on the Thor's 6-inch screen and fits the bar (5 Task 7) | Task 8: the owner reads the numbers and sends a screenshot | text too small or too big for the bar |
 | 115 | The first frame after a resume counts the whole pause as one frame, so `MAX` reads up to 999.9 for the second after a resume, and that is acceptable (5 Task 7) | Task 8: close and open the lid with the display on | a misleading `MAX` after every resume |
 | 116 | Bionic's `backtrace_symbols_fd` writes frames that name `librs64.so` with offsets the owner can resolve, besides the `pc` and `image base` lines (5 Task 7) | the first crash on the Thor | a backtrace with bare addresses only |
+| 117 | The `mission_fixed_repeat` aborts after `save_loaded` were a game thread held in the kernel for over 5 s (a page fault or file call on `/mnt/c` under the full run's IO), not a spin: no abort was reproduced (102 loaded runs to the title passed before the fix), and the evidence is the missing backtrace and the `D` waits seen in loaded runs (Watchdog fix) | Full `ctest -j4` runs with no watchdog abort at `save_loaded`; if one comes back, its dump now shows a thread that stayed in state `R` | a watchdog abort right after `save_loaded` |
 
 ## Confirmed
 
