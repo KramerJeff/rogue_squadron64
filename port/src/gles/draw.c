@@ -289,7 +289,7 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
         pl.y.top = 0;
         pl.y.bottom = (float)out_h;
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, rs64_gles_framebuffer());
+    glBindFramebuffer(GL_FRAMEBUFFER, rs64_gles_draw_framebuffer());
     glViewport(0, 0, out_w, out_h);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     black_bands(&pl, out_w);
@@ -344,4 +344,5 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
         glDrawArrays(GL_TRIANGLES, (GLint)d->first_vertex, (GLsizei)d->vertex_count);
     }
     glDisable(GL_SCISSOR_TEST);
+    rs64_gles_msaa_resolve();
 }
