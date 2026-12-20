@@ -20,6 +20,10 @@ int rs64_game_paused(void) {
     return 0;
 }
 
+int rs64_game_pause_requested(void) {
+    return 0;
+}
+
 void rs64_input_state(RS64InputState *s) {
     memset(s, 0, sizeof(*s));
 }

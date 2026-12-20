@@ -16,8 +16,10 @@ static int pause_last;
 static int pause_ones;
 static int pause_zeros;
 static int stub_paused;
+static int stub_requested;
 
 void rs64_game_request_pause(int pause) {
+    stub_requested = pause != 0;
     pause_calls++;
     pause_last = pause;
     if (pause) {
@@ -29,6 +31,10 @@ void rs64_game_request_pause(int pause) {
 
 int rs64_game_paused(void) {
     return stub_paused;
+}
+
+int rs64_game_pause_requested(void) {
+    return stub_requested;
 }
 
 static void check(int ok, const char *what) {
@@ -72,6 +78,7 @@ static void start(void) {
     rs64_settings_set_path(NULL);
     rs64_settings_reset();
     stub_paused = 0;
+    stub_requested = 0;
     clear_calls();
 }
 
@@ -120,12 +127,24 @@ static void b_closes(void) {
 static void panel_close_keeps_game_paused_if_it_was(void) {
     start();
     stub_paused = 1;
+    stub_requested = 1;
     open_panel();
     check(rs64_panel_open() == 1, "opens while the game is paused");
     clear_calls();
     tap(RS64_PAD_BACK, 0);
     check(rs64_panel_open() == 0, "closes while the game is paused");
     check(pause_zeros == 0, "closing leaves an already paused game paused");
+}
+
+static void lagging_pause_still_resumes_on_close(void) {
+    start();
+    stub_paused = 1;
+    open_panel();
+    check(rs64_panel_open() == 1, "opens while a resume is still on its way");
+    clear_calls();
+    tap(RS64_PAD_BACK, 0);
+    check(rs64_panel_open() == 0, "closes");
+    check(pause_zeros == 1, "the panel resumes the pause it asked for even if the game had not resumed yet");
 }
 
 static void held_select_does_not_reopen(void) {
@@ -330,6 +349,7 @@ int main(void) {
     select_again_closes_and_resumes();
     b_closes();
     panel_close_keeps_game_paused_if_it_was();
+    lagging_pause_still_resumes_on_close();
     held_select_does_not_reopen();
     down_wraps();
     right_and_a_step_value_left_steps_back();

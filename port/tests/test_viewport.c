@@ -79,6 +79,54 @@ static void test_viewport_off_matches_4_3(void) {
     }
 }
 
+static void expect_target(int w, int h, int wide, int tw, int th, int x, int y, int vw, int vh) {
+    int gx = -1;
+    int gy = -1;
+    int gw = -1;
+    int gh = -1;
+
+    rs64_viewport_target(w, h, wide, tw, th, &gx, &gy, &gw, &gh);
+    if (gx != x || gy != y || gw != vw || gh != vh) {
+        fprintf(stderr, "FAIL: target %dx%d wide %d in %dx%d gives %d,%d %dx%d, want %d,%d %dx%d\n", tw, th, wide, w, h, gx, gy,
+                gw, gh, x, y, vw, vh);
+        failures++;
+    }
+}
+
+static void test_target_4_3_with_16_9_setting_stays_4_3(void) {
+    expect_target(2400, 1080, RS64_WIDE_16_9, 1440, 1080, 480, 0, 1440, 1080);
+    expect_target(2400, 1080, RS64_WIDE_FILL, 1440, 1080, 480, 0, 1440, 1080);
+    expect_target(2400, 1080, RS64_WIDE_16_9, 320, 240, 480, 0, 1440, 1080);
+    expect_target(2400, 1080, RS64_WIDE_FILL, 640, 480, 480, 0, 1440, 1080);
+}
+
+static void test_target_wide_fits_its_own_shape(void) {
+    expect_target(2400, 1080, RS64_WIDE_16_9, 1920, 1080, 240, 0, 1920, 1080);
+    expect_target(2400, 1080, RS64_WIDE_FILL, 2400, 1080, 0, 0, 2400, 1080);
+    expect_target(2400, 1080, RS64_WIDE_FILL, 533, 240, 0, 0, 2400, 1080);
+    expect_target(2400, 1080, RS64_WIDE_FILL, 1920, 1080, 240, 0, 1920, 1080);
+    expect_target(1920, 1080, RS64_WIDE_16_9, 426, 240, 0, 0, 1920, 1080);
+}
+
+static void test_target_off_matches_4_3(void) {
+    static const int sizes[][2] = {{2400, 1080}, {1920, 1080}, {1080, 1080}, {960, 720}, {333, 251}, {0, 0}};
+    static const int targets[][2] = {{1440, 1080}, {320, 240}, {1920, 1080}, {2400, 1080}, {0, 0}};
+    unsigned i;
+    unsigned j;
+
+    for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+        for (j = 0; j < sizeof(targets) / sizeof(targets[0]); j++) {
+            int x;
+            int y;
+            int vw;
+            int vh;
+
+            rs64_viewport_4_3(sizes[i][0], sizes[i][1], &x, &y, &vw, &vh);
+            expect_target(sizes[i][0], sizes[i][1], RS64_WIDE_OFF, targets[j][0], targets[j][1], x, y, vw, vh);
+        }
+    }
+}
+
 static void size(int fw, int fh, int windowed, int dw, int dh, int w, int h) {
     int gw = -1;
     int gh = -1;
@@ -187,6 +235,9 @@ int main(void) {
     test_viewport_fill_on_thor();
     test_viewport_off_matches_4_3();
     test_fill_in_a_narrow_window_keeps_4_3();
+    test_target_4_3_with_16_9_setting_stays_4_3();
+    test_target_wide_fits_its_own_shape();
+    test_target_off_matches_4_3();
     if (failures != 0) {
         return 1;
     }

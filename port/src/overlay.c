@@ -26,7 +26,7 @@ static int clamp(int v, int lo, int hi) {
     return v < lo ? lo : v > hi ? hi : v;
 }
 
-void rs64_overlay_place(int w, int h, int *x, int *y, int *pw, int *ph) {
+void rs64_overlay_place(int w, int h, int tw, int th, int *x, int *y, int *pw, int *ph) {
     int vx;
     int vy;
     int vw;
@@ -34,7 +34,7 @@ void rs64_overlay_place(int w, int h, int *x, int *y, int *pw, int *ph) {
     int bar;
     int scale;
 
-    rs64_viewport_aspect(w, h, rs64_settings_get(RS64_SET_WIDESCREEN), &vx, &vy, &vw, &vh);
+    rs64_viewport_target(w, h, rs64_settings_get(RS64_SET_WIDESCREEN), tw, th, &vx, &vy, &vw, &vh);
     bar = w - (vx + vw);
     scale = (bar - 2 * GAP) / RS64_OVERLAY_W;
     if (scale >= 1) {

@@ -20,6 +20,7 @@ void rs64_present_window_event(int event);
 void rs64_viewport_4_3(int w, int h, int *x, int *y, int *vw, int *vh);
 float rs64_widescreen_aspect(int wide, int drawable_w, int drawable_h);
 void rs64_viewport_aspect(int w, int h, int wide, int *x, int *y, int *vw, int *vh);
+void rs64_viewport_target(int w, int h, int wide, int tw, int th, int *x, int *y, int *vw, int *vh);
 void rs64_render_size(int fixed_w, int fixed_h, int windowed, int drawable_w, int drawable_h, int *w, int *h);
 void rs64_render_size_for(int setting_res, int wide, int fixed_w, int fixed_h, int windowed, int drawable_w, int drawable_h, int *w, int *h);
 int rs64_render_size_parse(const char *s, int *w, int *h);

@@ -47,6 +47,14 @@ int rs64_game_paused(void) {
     return __atomic_load_n(&paused, __ATOMIC_SEQ_CST);
 }
 
+int rs64_game_pause_requested(void) {
+    int want;
+    pthread_mutex_lock(&request_lock);
+    want = wanted;
+    pthread_mutex_unlock(&request_lock);
+    return want;
+}
+
 static void *request_main(void *unused) {
     pthread_mutex_lock(&request_lock);
     for (;;) {

@@ -23,7 +23,7 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static int is_open;
 static int swallow;
 static int selected;
-static int was_paused;
+static int owns_pause;
 static int changed;
 static unsigned held;
 static int hidden[RS64_SET_COUNT];
@@ -92,22 +92,39 @@ static void step_value(int dir) {
     }
 }
 
-static void open_panel(void) {
-    was_paused = rs64_game_paused();
+enum { AFTER_PAUSE = 1 << 0, AFTER_RESUME = 1 << 1, AFTER_SAVE = 1 << 2 };
+
+static unsigned open_panel(void) {
+    owns_pause = !rs64_game_pause_requested();
     fix_selection();
     __atomic_store_n(&is_open, 1, __ATOMIC_SEQ_CST);
     __atomic_store_n(&swallow, 1, __ATOMIC_SEQ_CST);
-    rs64_game_request_pause(1);
+    return AFTER_PAUSE;
 }
 
-static void close_panel(void) {
-    const char *path = rs64_settings_path();
+static unsigned close_panel(void) {
+    unsigned after = 0;
     __atomic_store_n(&is_open, 0, __ATOMIC_SEQ_CST);
-    if (changed && path != NULL && !rs64_settings_save(path)) {
-        fprintf(stderr, "settings: could not save %s\n", path);
+    if (changed) {
+        after |= AFTER_SAVE;
     }
     changed = 0;
-    if (!was_paused) {
+    if (owns_pause) {
+        after |= AFTER_RESUME;
+    }
+    owns_pause = 0;
+    return after;
+}
+
+static void run_after(unsigned after) {
+    const char *path = rs64_settings_path();
+    if ((after & AFTER_SAVE) && path != NULL && !rs64_settings_save(path)) {
+        fprintf(stderr, "settings: could not save %s\n", path);
+    }
+    if (after & AFTER_PAUSE) {
+        rs64_game_request_pause(1);
+    }
+    if (after & AFTER_RESUME) {
         rs64_game_request_pause(0);
     }
 }
@@ -115,6 +132,7 @@ static void close_panel(void) {
 void rs64_panel_input(const RS64InputState *in) {
     unsigned now;
     unsigned pressed;
+    unsigned after = 0;
 
     pthread_mutex_lock(&lock);
     now = actions(in);
@@ -122,12 +140,12 @@ void rs64_panel_input(const RS64InputState *in) {
     held = now;
     if (!is_open) {
         if (pressed & ACT_MENU) {
-            open_panel();
+            after = open_panel();
         } else if (swallow && neutral(in)) {
             __atomic_store_n(&swallow, 0, __ATOMIC_SEQ_CST);
         }
     } else if (pressed & (ACT_MENU | ACT_CLOSE)) {
-        close_panel();
+        after = close_panel();
     } else {
         if (pressed & ACT_UP) {
             step_selection(-1);
@@ -143,6 +161,7 @@ void rs64_panel_input(const RS64InputState *in) {
         }
     }
     pthread_mutex_unlock(&lock);
+    run_after(after);
 }
 
 int rs64_panel_open(void) {

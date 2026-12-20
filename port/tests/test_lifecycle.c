@@ -222,6 +222,9 @@ static void case_request_pause_from_a_game_thread(void) {
     osViSetEvent(&vi_queue, NULL, 1);
     start_controller(request_controller);
     rs64_game_request_pause(1);
+    if (!rs64_game_pause_requested()) {
+        fail("a pause request is not seen at once");
+    }
     for (;;) {
         osRecvMesg(&vi_queue, NULL, OS_MESG_BLOCK);
         __atomic_add_fetch(&retraces, 1, __ATOMIC_SEQ_CST);

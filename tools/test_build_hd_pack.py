@@ -35,7 +35,6 @@ class BuildHdPackTest(unittest.TestCase):
         rgba[2:6, 1:3] = (200, 40, 20, 255)
         mips = bp.generate_mips(rgba)
         self.assertEqual([(w, h) for w, h, _ in mips], [(8, 4)[::-1], (2, 4), (1, 2), (1, 1)])
-        # Base mip transparent pixels must inherit red-ish color, not black
         trans = mips[0][2][..., 3] == 0
         self.assertTrue(trans.any())
         self.assertGreater(mips[0][2][..., 0][trans].mean(), 150)
@@ -44,12 +43,10 @@ class BuildHdPackTest(unittest.TestCase):
         bp = self.bp
         rgba = np.random.RandomState(42).randint(0, 256, (8, 12, 4)).astype(np.uint8)
         ktx, n_levels = bp.encode_ktx2_from_rgba(rgba, "rgba8")
-        self.assertEqual(n_levels, 4)  # 12x8 -> 6x4 -> 3x2 -> 1x1
+        self.assertEqual(n_levels, 4)
         vk, w, h, levels = bp.verify_ktx2(ktx)
         self.assertEqual((vk, w, h), (bp.VK_FORMAT_R8G8B8A8_UNORM, 12, 8))
-        # Level 0 offset > level 3 offset (smallest-to-largest in body)
         self.assertGreater(levels[0][2], levels[3][2])
-        # Level 0 bytes match mip 0 RGBA
         off0, len0 = levels[0][2], levels[0][3]
         self.assertEqual(len0, 12 * 8 * 4)
         self.assertEqual(ktx[off0:off0 + len0], rgba.tobytes())
@@ -59,7 +56,6 @@ class BuildHdPackTest(unittest.TestCase):
         rgba = np.full((4, 4, 4), 128, np.uint8)
         ktx, _ = bp.encode_ktx2_from_rgba(rgba, "rgba8")
         bad = bytearray(ktx)
-        # Corrupt level 0 byteLength
         struct.pack_into("<Q", bad, bp.KTX2_HEADER_STRUCT.size + 8, 12)
         with self.assertRaises(bp.PackBuildError):
             bp.verify_ktx2(bytes(bad))
@@ -67,13 +63,12 @@ class BuildHdPackTest(unittest.TestCase):
     def test_dfd_uses_linear_transfer_function_for_unorm(self):
         bp = self.bp
         for dfd in (bp.build_dfd_astc_4x4(), bp._pack_dfd_rgba8()):
-            # Offset 14 in DFD (4-byte totalSize + 10 bytes into basic block) is transferFunction
             self.assertEqual(dfd[14], bp.KHR_DF_TRANSFER_LINEAR)
         rgba = np.full((4, 4, 4), 128, np.uint8)
         ktx, _ = bp.encode_ktx2_from_rgba(rgba, "rgba8")
         dfd_off = bp.KTX2_HEADER_STRUCT.unpack_from(ktx, 0)[10]
         bad = bytearray(ktx)
-        bad[dfd_off + 14] = 2  # KHR_DF_TRANSFER_SRGB mismatches UNORM vkFormat
+        bad[dfd_off + 14] = 2
         with self.assertRaises(bp.PackBuildError):
             bp.verify_ktx2(bytes(bad))
 

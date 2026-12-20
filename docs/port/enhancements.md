@@ -14,7 +14,7 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 | 4 | Sound: audio microcode, MusyX synth, GSM speech, SDL output | Mostly done early (plan 2b) |
 | 5 | The Thor app, one screen: APK, ROM picker with sha1 check, Thor controls, vibration as the Rumble Pak, saves in app storage | Designed and planned; the device check waits for the owner |
 | 6 | Both screens: bottom screen with radar, objectives, shields and lives, secondary weapon and ammo, per the approved mockup; the top screen drops the radar | Designed in the port spec |
-| 7 | Widescreen and 60 fps. 60 fps is the riskiest goal and may end as "the original frame rate, steady" | Designed in outline |
+| 7 | Widescreen and 60 fps. 60 fps is the riskiest goal and may end as "the original frame rate, steady" | Done on `claude/settings-panel-graphics-49d67c` (2026-12-20): Widescreen (Off, 16:9, Fill) and a 60 fps setting in the settings panel |
 | 8 | Play-through: every mission, cutscene and menu checked; renderer gaps fixed | Not started |
 
 ### Added during milestone 3
@@ -35,8 +35,8 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
   target is their upscaled emulator recording of level 0 (`build/golden/level 0 run upscaled.mkv`, ignored): "look
   like that or better". Planned straight after the Thor render fixes make the 320x240 picture N64-accurate. Built 2026-12-19 on
   `claude/thor-full-res-3d-aa1d16` (`docs/port/thor_app.md`, "Full resolution"); waiting for the owner's Thor
-  recording. Next: an in-game settings panel to switch it (owner request, 2026-12-19).
-- ⚑ **Anti-aliasing** (MSAA). Cheap on the Thor's GPU.
+  recording. The in-game settings panel that switches it is done on `claude/settings-panel-graphics-49d67c` (2026-12-20).
+- **Anti-aliasing** (MSAA): done on `claude/settings-panel-graphics-49d67c` (2026-12-20), a settings-panel option.
 - **Always use the game's high-resolution mode.** The game has a 640x480 mode for the Expansion Pak; it needs no
   new art.
 - **Push back the fog: approved (owner, 2026-12-19).** A longer draw distance on the Thor than the N64's. The fog

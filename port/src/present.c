@@ -101,11 +101,11 @@ static int window_open(void) {
     return 1;
 }
 
-static void overlay_draw(int w, int h) {
+static void overlay_draw(int w, int h, int tw, int th) {
     if (!rs64_overlay_on() || !have_stats) {
         return;
     }
-    rs64_overlay_draw(&stats, overlay_dirty, w, h);
+    rs64_overlay_draw(&stats, overlay_dirty, w, h, tw, th);
     overlay_dirty = 0;
 }
 
@@ -123,15 +123,15 @@ static void window_present(void) {
         return;
     }
     SDL_GL_GetDrawableSize(window, &w, &h);
-    rs64_viewport_aspect(w, h, rs64_settings_get(RS64_SET_WIDESCREEN), &x, &y, &vw, &vh);
     rs64_gles_size(&tw, &th);
+    rs64_viewport_target(w, h, rs64_settings_get(RS64_SET_WIDESCREEN), tw, th, &x, &y, &vw, &vh);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, rs64_gles_framebuffer());
     rs64_gles_window_bind();
     glDisable(GL_SCISSOR_TEST);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glBlitFramebuffer(0, 0, tw, th, x, y, x + vw, y + vh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    overlay_draw(w, h);
+    overlay_draw(w, h, tw, th);
     rs64_panel_draw(w, h);
     SDL_GL_SwapWindow(window);
 }

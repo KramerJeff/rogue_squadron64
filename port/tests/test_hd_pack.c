@@ -237,8 +237,21 @@ static void test_arena_tagging_and_tmem_rules(void) {
     rs64_gfx_clear_texture_tags();
 }
 
+static void make_dir(char *dir, size_t size) {
+    const char *base = getenv("TMPDIR");
+    if (base == NULL) {
+        base = "/tmp";
+    }
+    snprintf(dir, size, "%s/rs64_hd_pack_XXXXXX", base);
+    if (mkdtemp(dir) == NULL) {
+        fprintf(stderr, "cannot make a temp dir\n");
+        exit(1);
+    }
+}
+
 int main(void) {
-    const char *zip_path = "/tmp/rs64_test_hd_pack.zip";
+    char tmp[512];
+    char zip_path[600];
     const char *json =
         "{\"version\":1,\"vk_format\":37,\"entries\":{\"data\\/pl_crafts\\/xwing_HMT\\/00_xnose\":"
         "{\"ktx2\":\"data\\/pl_crafts\\/xwing_HMT\\/00_xnose.ktx2\",\"n64_width\":4,\"n64_height\":2,"
@@ -255,6 +268,8 @@ int main(void) {
     static Rs64GfxFrame frame;
     int tidx;
 
+    make_dir(tmp, sizeof(tmp));
+    snprintf(zip_path, sizeof(zip_path), "%s/hd_pack.zip", tmp);
     rs64_gfx_texture_tags_enable(1);
     test_ktx2_validation();
     test_arena_tagging_and_tmem_rules();
@@ -300,7 +315,7 @@ int main(void) {
     remove(zip_path);
 
     {
-        const char *astc_zip = "/tmp/rs64_test_astc_fallback.zip";
+        char astc_zip[600];
         const char *astc_json =
             "{\"version\":1,\"vk_format\":157,\"entries\":{\"data/pl_crafts/xwing_HMT/00_xnose\":"
             "{\"ktx2\":\"data/pl_crafts/xwing_HMT/00_xnose.ktx2\",\"n64_width\":4,\"n64_height\":2,"
@@ -308,6 +323,7 @@ int main(void) {
         u32 ak_size = 0;
         u8 *ak = make_test_ktx2_fmt(RS64_VK_FORMAT_ASTC_4x4_UNORM_BLOCK, 16, 8, &ak_size);
         MemZipEntry ae[2];
+        snprintf(astc_zip, sizeof(astc_zip), "%s/astc_fallback.zip", tmp);
         memset(ae, 0, sizeof(ae));
         strcpy(ae[0].name, "data/pl_crafts/xwing_HMT/00_xnose.ktx2");
         ae[0].data = ak;
@@ -335,15 +351,18 @@ int main(void) {
     }
 
     {
-        const char *dir = "/tmp/rs64_test_texture_packs";
-        const char *z1 = "/tmp/rs64_test_texture_packs/01_base.zip";
-        const char *z2 = "/tmp/rs64_test_texture_packs/02_over.zip";
+        char dir[600];
+        char z1[700];
+        char z2[700];
         const char *m2 =
             "{\"version\":1,\"entries\":{\"data/pl_crafts/xwing_HMT/00_xnose\":"
             "{\"ktx2\":\"data/pl_crafts/xwing_HMT/00_xnose.ktx2\",\"n64_width\":8,\"n64_height\":4}}}";
         u32 k2_size = 0;
         u8 *k2 = make_test_ktx2(32, 16, &k2_size);
         MemZipEntry e2[2];
+        snprintf(dir, sizeof(dir), "%s/texture_packs", tmp);
+        snprintf(z1, sizeof(z1), "%s/01_base.zip", dir);
+        snprintf(z2, sizeof(z2), "%s/02_over.zip", dir);
         mkdir(dir, 0755);
         check(!rs64_hd_pack_mount(dir), "mount rejects directory path");
         memset(e2, 0, sizeof(e2));
@@ -371,5 +390,6 @@ int main(void) {
         remove(z2);
         rmdir(dir);
     }
+    rmdir(tmp);
     return failures != 0;
 }

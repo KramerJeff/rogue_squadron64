@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Package upscaled HD PNGs (hd_src/) into a mipmapped KTX2 (ASTC 4x4) ZIP_STORED pack.
-
-Reads hd_src/ (and hd_src/manifest.json), generates full mipmap chains with alpha-border color
-bleeding, compresses each level to ASTC 4x4 via astcenc (or uncompressed RGBA8 with --format rgba8),
-wraps each texture in a KTX 2.0 container, and writes an uncompressed ZIP_STORED archive containing
-manifest.json + <rel>.ktx2 entries for fast offset-based loading in the Android GLES3 port.
-"""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -22,6 +15,14 @@ import zipfile
 
 import numpy as np
 from PIL import Image
+
+DESCRIPTION = """Package upscaled HD PNGs (hd_src/) into a mipmapped KTX2 (ASTC 4x4) ZIP_STORED pack.
+
+Reads hd_src/ (and hd_src/manifest.json), generates full mipmap chains with alpha-border color
+bleeding, compresses each level to ASTC 4x4 via astcenc (or uncompressed RGBA8 with --format rgba8),
+wraps each texture in a KTX 2.0 container, and writes an uncompressed ZIP_STORED archive containing
+manifest.json + <rel>.ktx2 entries for fast offset-based loading in the Android GLES3 port.
+"""
 
 KTX2_MAGIC = b"\xabKTX 20\xbb\r\n\x1a\n"
 KTX2_HEADER_STRUCT = struct.Struct("<12s13I2Q")
@@ -62,7 +63,6 @@ def _shift(a, dy, dx):
 
 
 def bleed_rgba(rgba, max_iter=16):
-    """Bleed RGB from opaque/semitransparent pixels into fully transparent pixels."""
     a = rgba[..., 3]
     if (a > 0).all() or not (a > 0).any():
         return rgba
@@ -89,7 +89,6 @@ def bleed_rgba(rgba, max_iter=16):
 
 
 def generate_mips(rgba):
-    """Return list of (w, h, rgba_uint8_array) for mip levels 0 .. mip_count-1."""
     h0, w0 = rgba.shape[:2]
     levels = mip_count(w0, h0)
     out = [(w0, h0, bleed_rgba(rgba))]
@@ -105,15 +104,14 @@ KHR_DF_TRANSFER_LINEAR = 1
 
 
 def _pack_dfd_astc_4x4():
-    # Total DFD = uint32 totalSize (4) + basic block header (24) + 1 sample (16) = 44 bytes
     total_size = 44
     basic = struct.pack(
         "<IHHBBBBBBBB8B",
-        0,                  # vendorId=0, descriptorType=0
-        2,                  # versionNumber=2
-        40,                 # descriptorBlockSize = 24 + 16
-        162, 1, KHR_DF_TRANSFER_LINEAR, 0,  # ASTC, BT709, LINEAR, flags=0
-        3, 3, 0, 0,         # 4x4x1
+        0,
+        2,
+        40,
+        162, 1, KHR_DF_TRANSFER_LINEAR, 0,
+        3, 3, 0, 0,
         16, 0, 0, 0, 0, 0, 0, 0,
     )
     sample = struct.pack("<HBBBBBBII", 0, 127, 0, 0, 0, 0, 0, 0, 0xFFFFFFFF)
@@ -121,20 +119,18 @@ def _pack_dfd_astc_4x4():
 
 
 def build_dfd_astc_4x4():
-    """Khronos Basic DFD block for VK_FORMAT_ASTC_4x4_UNORM_BLOCK (44 bytes)."""
     return _pack_dfd_astc_4x4()
 
 
 def _pack_dfd_rgba8():
-    # Total DFD = 4 + 24 + 4*16 = 92 bytes
     total_size = 92
     basic = struct.pack(
         "<IHHBBBBBBBB8B",
         0,
         2,
-        88,                 # 24 + 4*16
-        1, 1, KHR_DF_TRANSFER_LINEAR, 0,    # RGBSDA, BT709, LINEAR, flags=0
-        0, 0, 0, 0,         # 1x1x1
+        88,
+        1, 1, KHR_DF_TRANSFER_LINEAR, 0,
+        0, 0, 0, 0,
         4, 0, 0, 0, 0, 0, 0, 0,
     )
     samples = bytearray()
@@ -144,7 +140,6 @@ def _pack_dfd_rgba8():
 
 
 def pack_ktx2(w, h, vk_format, level_blobs):
-    """Assemble a KTX 2.0 file from mip blobs ordered [level 0 .. level N-1]."""
     n_levels = len(level_blobs)
     if n_levels == 0:
         raise PackBuildError("KTX2 requires at least 1 mip level")
@@ -152,7 +147,6 @@ def pack_ktx2(w, h, vk_format, level_blobs):
     dfd_off = KTX2_HEADER_STRUCT.size + n_levels * KTX2_LEVEL_STRUCT.size
     cursor = dfd_off + len(dfd)
 
-    # KTX2 stores mip levels smallest-to-largest in the file body, 16-byte aligned.
     level_entries = [None] * n_levels
     body = bytearray()
     for lvl in range(n_levels - 1, -1, -1):
@@ -168,25 +162,24 @@ def pack_ktx2(w, h, vk_format, level_blobs):
     header = KTX2_HEADER_STRUCT.pack(
         KTX2_MAGIC,
         vk_format,
-        1,              # typeSize
+        1,
         w,
         h,
-        0,              # pixelDepth
-        0,              # layerCount
-        1,              # faceCount
+        0,
+        0,
+        1,
         n_levels,
-        0,              # supercompressionScheme
+        0,
         dfd_off,
         len(dfd),
-        0, 0,           # kvdByteOffset, kvdByteLength
-        0, 0,           # sgdByteOffset, sgdByteLength
+        0, 0,
+        0, 0,
     )
     idx_bytes = b"".join(KTX2_LEVEL_STRUCT.pack(*e) for e in level_entries)
     return header + idx_bytes + dfd + bytes(body)
 
 
 def verify_ktx2(data):
-    """Validate a KTX2 buffer and return (vk_format, w, h, levels_info)."""
     if len(data) < KTX2_HEADER_STRUCT.size:
         raise PackBuildError("KTX2 truncated header")
     fields = KTX2_HEADER_STRUCT.unpack_from(data, 0)
@@ -406,7 +399,7 @@ def verify_pack(pack_zip):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", default="hd_src", help="input HD PNG directory (default: hd_src)")
     ap.add_argument("--out", default="build/rogue_hd_astc.zip", help="output ZIP_STORED pack path")
     ap.add_argument("--format", choices=("astc4x4", "rgba8"), default="astc4x4", help="texture pixel format")

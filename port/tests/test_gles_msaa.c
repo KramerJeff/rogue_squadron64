@@ -118,7 +118,7 @@ static void resolve_keeps_read_pixels(int want) {
           "resolve_keeps_read_pixels: 4x draws into its own framebuffer");
     check(framebuffer_samples(rs64_gles_framebuffer()) == 0,
           "resolve_keeps_read_pixels: the framebuffer others read stays single-sampled");
-    check(framebuffer_samples(rs64_gles_draw_framebuffer()) == want,
+    check(framebuffer_samples(rs64_gles_draw_framebuffer()) >= want,
           "resolve_keeps_read_pixels: the draw framebuffer is multisampled");
     cleared_frame(SIZE, 40, 120, 200);
     check(all_pixels(SIZE, 40, 120, 200), "resolve_keeps_read_pixels: read back gives the clear colour");

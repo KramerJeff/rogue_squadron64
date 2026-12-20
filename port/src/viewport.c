@@ -126,3 +126,17 @@ int rs64_render_size_parse(const char *s, int *w, int *h) {
     *h = ph;
     return 1;
 }
+
+void rs64_viewport_target(int w, int h, int wide, int tw, int th, int *x, int *y, int *vw, int *vh) {
+    if (wide == RS64_WIDE_OFF || th <= 0 || (long long)tw * 3 <= (long long)th * 4) {
+        rs64_viewport_4_3(w, h, x, y, vw, vh);
+        return;
+    }
+    fit_ratio(w, h, tw, th, vw, vh);
+    if ((long long)(w - *vw) * tw < w && (long long)(h - *vh) * th < h) {
+        *vw = w;
+        *vh = h;
+    }
+    *x = (w - *vw) / 2;
+    *y = (h - *vh) / 2;
+}
