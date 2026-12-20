@@ -11,3 +11,4 @@ __pycache__/**
 tools/compilers*
 venv/**
 tools/__pycache__/
+hd_src/**

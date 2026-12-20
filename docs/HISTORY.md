@@ -1806,6 +1806,25 @@ Lessons:
   sound plays; exactness belongs to the replay comparison.
 - Delegated agents rewrote a shared scratch script; give each agent its own scripts and check shared ones after.
 
+## Asset and image extraction completed (2026-12-14)
+
+Branch `claude/finish-asset-extraction`. Closed the remaining items from the asset extraction and image converter
+reviews and added the last three image formats to `tools/convert_images.py`:
+
+- **Asset packer and build:** `pack_assets.py` raises `PackError` (instead of a `KeyError` traceback) when an
+  unchanged file's `zz/` stream is missing while still allowing edited files to recompress without it, and exposes
+  `--deps` so the `Makefile` notices deleted `files/` or `zz/` entries. `data_blob.md` documents the 36,016 bytes
+  (`0x8CB0`) of `0xFF` free space at the end of the ROM, and `test_assets.py` covers nested directories, missing `zz/`
+  streams and `make` deleted-asset detection (22 tests).
+- **Partial-header images and raw backdrops (44 files):** `convert_images.py` decodes the 15 font glyph sheets and
+  icon/medal images in `data/fonts/`, the 28 raw backdrops in `data/backdrop/`, and `dbg_data/dbg_font` (paletted
+  partial-header files place their palette at `0x0C` before the pixels).
+- **Terrain textures (1,397 tiles):** `convert_images.py` unswizzles the `0x820`-byte `64×64` CI4 + `RGBA5551` TLUT
+  records in `data/level/tex` (`terrainTextureLoaderWorker`, `grid_cell_cache.c`) to `assets/png/data/level/tex/`.
+- **Converter review items:** zero file offsets map to `None` (`NULL`), HMT `texture_offset == 0` returns `[]`, a
+  broken extra layer no longer drops its main image, texture names stop at 16 bytes, stale outputs in `assets/png/`
+  are pruned, and `image_files.md` / `hmp.md` document the two `parseImageFile` original-game quirks (`test_convert_images.py`: 42 tests).
+
 ## Thor port milestone 3a: input and menus (2026-12-17)
 
 A gamepad or keyboard drives the game through `osContGetReadData` (`port/src/input/`), with the owner's default

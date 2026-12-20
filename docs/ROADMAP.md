@@ -60,14 +60,13 @@ In rough order of value.
      sources, all 121 files (`HISTORY.md`, "libultra from source").
    - ~~The hand-written assembly blocks in `main`~~: documented 2026-12-12 in
      [`hand_written_asm`](hand_written_asm/hand_written_asm.md). They stay assembly.
-   - ~~Unpacking the data blob~~: done 2026-12-13 (`HISTORY.md`, "Asset extraction"). The build unpacks the blob into
-     `assets/blob/` (804 files) and packs it back; edited files repack. Left from its review: a missing `zz/` file
-     gives a traceback, `make` does not notice a deleted asset file, the docs do not give the ~36 KB of free space,
-     and no test has nested directories.
-   - ~~Images to PNG~~: done 2026-12-13 (`HISTORY.md`, "Image converter"). `tools/convert_images.py` converts the HMT
-     textures (with the Naboo Starfighter's, decrypted 2026-12-13) and the full-header image files. Left: partial-header fonts and medals, raw backdrops, terrain `tex`,
-     and the review's small items
-     (odd-width keyed I4 skew, NULL offsets, stale outputs; listed in its HISTORY entry).
+   - ~~Unpacking the data blob~~: done 2026-12-13 (`HISTORY.md`, "Asset extraction" and "Asset and image extraction
+     completed"). The build unpacks the blob into `assets/blob/` (804 files) and packs it back; edited files repack,
+     and `make` tracks expected blob and `zz/` paths via `pack_assets.py --deps`.
+   - ~~Images to PNG~~: done 2026-12-13/14 (`HISTORY.md`, "Image converter" and "Asset and image extraction
+     completed"). `tools/convert_images.py` converts all 1,789 HMT textures (including decrypted `koelsch_HMT`),
+     251 full-header images (plus 54 extra layers), 44 partial-header images (fonts, medals/icons, raw backdrops,
+     `dbg_font`), 1,397 terrain textures from `data/level/tex`, and 61 JFIF backdrops.
    - Other format converters (HOB/HMT models to glTF, sound to WAV, text), one format at a time, using the format
      notes in `docs/` (the section 5 investigators' parsers for cutscene, HOB and DAT files, in `~/rs64_work/s5*/` in
      WSL, are a start).
