@@ -1,0 +1,33 @@
+#ifndef RS64_SETTINGS_H
+#define RS64_SETTINGS_H
+
+typedef enum {
+    RS64_SET_RESOLUTION,
+    RS64_SET_ANTI_ALIASING,
+    RS64_SET_WIDESCREEN,
+    RS64_SET_FRAME_RATE,
+    RS64_SET_DRAW_DISTANCE,
+    RS64_SET_HD_TEXTURES,
+    RS64_SET_FRAME_TIMES,
+    RS64_SET_COUNT
+} Rs64Setting;
+
+enum { RS64_RES_FULL, RS64_RES_N64 };
+enum { RS64_AA_OFF, RS64_AA_2X, RS64_AA_4X };
+enum { RS64_WIDE_OFF, RS64_WIDE_16_9 };
+enum { RS64_FPS_30, RS64_FPS_60 };
+enum { RS64_DIST_N64, RS64_DIST_FAR, RS64_DIST_MAX };
+
+int rs64_settings_get(Rs64Setting s);
+void rs64_settings_set(Rs64Setting s, int value);
+void rs64_settings_override(Rs64Setting s, int value);
+int rs64_settings_startup(Rs64Setting s);
+int rs64_settings_values(Rs64Setting s);
+const char *rs64_settings_label(Rs64Setting s);
+const char *rs64_settings_value_label(Rs64Setting s, int value);
+unsigned rs64_settings_generation(void);
+void rs64_settings_reset(void);
+int rs64_settings_load(const char *path);
+int rs64_settings_save(const char *path);
+
+#endif

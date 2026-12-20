@@ -110,6 +110,7 @@ rs64_add_test(test_gles_scale test_gles_scale.c ${RS64_ROOT}/port/src/gles/scale
 rs64_add_test(test_run_log test_run_log.c ${RS64_ROOT}/port/src/run_log.c ${RS64_ROOT}/port/src/rdram.c)
 rs64_add_test(test_frame_stats test_frame_stats.c ${RS64_ROOT}/port/src/frame_stats.c)
 rs64_add_test(test_overlay_layout test_overlay_layout.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/viewport.c)
+rs64_add_test(test_settings test_settings.c ${RS64_ROOT}/port/src/settings.c)
 rs64_add_test(test_overlay_gl test_overlay_gl.c ${RS64_ROOT}/port/src/overlay_gl.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/gfx/vi_place.c LIBS rs64_gles)
 target_compile_definitions(test_overlay_gl PRIVATE F3DEX_GBI)
 set_tests_properties(test_overlay_gl PROPERTIES SKIP_RETURN_CODE 77)
