@@ -538,7 +538,31 @@
                      buildScaleMat34((f32 (*)[3])mat, scale, scale, scale);
                      rotateMat34X((f32 (*)[3])mat, 180.0f);
                      slot->logoSpin = slot->logoSpin + (slot->scale * 0.5f + 2.0f);
-@@ -3295,14 +3364,14 @@
+@@ -3032,11 +3101,13 @@
+         gCurrentMenuData.kind[n] = 0x19;
+         n++;
+         break;
+-    case 7:
++    case 7: {
++        static char passcodeText[] = "12345678";
++
+         gCurrentMenuData.backMenu = 2;
+         gCurrentMenuData.title = getGameOrFrontText(0xAD);
+         gCurrentMenuData.baseY = -0x19;
+-        gCurrentMenuData.text[n] = "12345678";
++        gCurrentMenuData.text[n] = passcodeText;
+         gCurrentMenuData.kind[n] = 0x14;
+         n++;
+         *(struct MenuDashString *)gCurrentMenuData.text[0] = *(struct MenuDashString *)"--------";
+@@ -3053,6 +3124,7 @@
+         gCurrentMenuData.pos[3].y = 0xA5;
+         gCurrentMenuData.scale[0] = 1.4f;
+         break;
++    }
+     case 9:
+         gCurrentMenuData.backMenu = 3;
+         gCurrentMenuData.title = getGameOrFrontText(0xB2);
+@@ -3295,14 +3367,14 @@
          }
          e = getFontTextElement(5, 10);
          src = getFontTextElement(5, 9);
@@ -555,7 +579,7 @@
          e->xpos = src->xpos + view->shadowOffset;
          e->ypos = src->ypos + view->shadowOffset;
          e->rgba = mainMenuBlackColor;
-@@ -3391,7 +3460,7 @@
+@@ -3391,7 +3463,7 @@
      s32 mask;
      struct ui_element_mk2 *elem;
  
@@ -564,7 +588,7 @@
      view->text[0] = getGameOrFrontText(0xBA);
      view->text[1] = getGameOrFrontText(0xBC);
      view->text[2] = getGameOrFrontText(0xBD);
-@@ -3495,16 +3564,16 @@
+@@ -3495,16 +3567,16 @@
  }
  
  struct ScreenWipeGrid {
@@ -584,7 +608,7 @@
      u16 *tileTextureIds;
  };
  
-@@ -3570,31 +3639,23 @@
+@@ -3570,31 +3642,23 @@
      return finished;
  }
  
@@ -629,7 +653,7 @@
          quad->vert1 = i * 4 + 1;
          quad->vert2 = i * 4 + 3;
          quad->vert3 = i * 4 + 2;
-@@ -3608,30 +3669,19 @@
+@@ -3608,30 +3672,19 @@
          quad->texT3 = 0x1000;
          quad->color0 = quad->color1 = quad->color2 = quad->color3 = mainMenuWhiteColor;
      }
@@ -665,7 +689,7 @@
      u32 n;
      s32 vi;
      s32 mode;
-@@ -3640,40 +3690,40 @@
+@@ -3640,40 +3693,40 @@
      rowY = 0.0f;
      step = 0;
      count = 0;
@@ -721,7 +745,7 @@
          do {
              u32 idx = start;
              u32 q = n / 3;
-@@ -3684,16 +3734,16 @@
+@@ -3684,16 +3737,16 @@
              s16 x;
              u8 y;
  
@@ -741,7 +765,7 @@
              for (i = 0; i < 2; i++) {
                  for (k = 0; k < 2; k++) {
                      mesh->verts[vi + k + i * 2].y = rowY + (f32)i;
-@@ -3707,7 +3757,7 @@
+@@ -3707,7 +3760,7 @@
                  k = (s32)(colX + 1.0f);
              }
              fr = (colX - (f32)k) + 1.0f;
@@ -750,7 +774,7 @@
              case 0:
                  x = (u32)(fr * 4096.0f);
                  y = (u32)(fr * 255.0f);
-@@ -3717,38 +3767,38 @@
+@@ -3717,38 +3770,38 @@
                      mesh->verts[vi + 2].x = (f32)(k - 1);
                      mesh->verts[vi + 1].x -= 1.0f;
                      mesh->verts[vi + 3].x -= 1.0f;
@@ -813,7 +837,7 @@
                      break;
                  }
                  break;
-@@ -3761,38 +3811,38 @@
+@@ -3761,38 +3814,38 @@
                      mesh->verts[vi + 3].x = (f32)(k + 1);
                      mesh->verts[vi].x += 1.0f;
                      mesh->verts[vi + 2].x += 1.0f;
@@ -876,7 +900,7 @@
                      break;
                  }
                  break;
-@@ -4108,8 +4158,8 @@
+@@ -4108,8 +4161,8 @@
      s32 i;
      s32 key;
  
@@ -887,7 +911,7 @@
      setMat34Identity(ctx->mat0);
      setMat34Identity(ctx->mat1);
      ctx->mesh0 = &ctx->meshA;
-@@ -4175,6 +4225,7 @@
+@@ -4175,6 +4228,7 @@
  }
  
  void placeLetterWheelGlyph(u8 *wheel, u8 glyph, f32 scale) {
@@ -895,7 +919,7 @@
      f32 radial[3];
      f32 up[3];
      f32 side[3];
-@@ -4212,28 +4263,28 @@
+@@ -4212,28 +4266,28 @@
                  value = -value;
              }
              value = ringX + (value * scale);
@@ -933,7 +957,7 @@
  }
  
  u8 updateLetterWheel(void **list, struct LetterWheel *ctx, u8 pad, f32 fade, f32 dt, u8 inputOn, u16 craft,
-@@ -4814,6 +4865,7 @@
+@@ -4814,6 +4868,7 @@
                  gMissionResultBanner->rgba.a = fadeIn * 255.0f;
                  if (fadeIn == 1.0f) {
                      state = 1;
@@ -941,7 +965,7 @@
                  }
              }
              break;
-@@ -4904,11 +4956,11 @@
+@@ -4904,11 +4959,11 @@
              s32 saved = gMenuCameraSetup.scene;
  
              gMenuCameraSetup.scene = 0;
@@ -955,7 +979,7 @@
              gMenuCameraSetup.early = 0;
              gMenuCameraSetup.scene = saved;
              setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
-@@ -4942,7 +4994,7 @@
+@@ -4942,7 +4997,7 @@
      loadRogueLogoModels(0, 1);
  }
  
@@ -964,7 +988,7 @@
  struct EnvMapMesh;
  void computeScaledEnvMapUvs(struct EnvMapMesh *, Mat4x3, Vec3f, f32);
  
-@@ -4991,13 +5043,13 @@
+@@ -4991,13 +5046,13 @@
              sprintf(buf, strMenuLayerFmt, 2 - (i & 0xFF));
              m = (u8 *)findMeshInstanceNodeByName(gMedalModel, buf, NULL);
              do {
@@ -982,7 +1006,7 @@
                  *list = m;
              } while (0);
              i += 1;
-@@ -5389,10 +5441,10 @@
+@@ -5389,10 +5444,10 @@
          }
          waitForPrevFrameDone();
          frameStartReset();
@@ -995,7 +1019,7 @@
          setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
          drawFrameProfilerBars();
          submitGfxFrame();
-@@ -5797,13 +5849,13 @@
+@@ -5797,13 +5852,13 @@
  }
  
  struct EnvMapGroupList {
@@ -1011,7 +1035,7 @@
      struct EnvMapGroupList *list; /* 0x20 */
      s16 *verts;                   /* 0x24 */
      s16 *normals;                 /* 0x28 */
-@@ -5865,8 +5917,8 @@
+@@ -5865,8 +5920,8 @@
                  dir[1] -= d * nrm[1];
                  dir[2] -= d * nrm[2];
                  verts++;
@@ -1022,7 +1046,7 @@
                  uvs += 2;
              }
          }
-@@ -5981,7 +6033,7 @@
+@@ -5981,7 +6036,7 @@
                              head->prev = node;
                          }
                          obj->link.prev = NULL;
@@ -1031,7 +1055,7 @@
                      } while (0);
                  }
              }
-@@ -5991,7 +6043,7 @@
+@@ -5991,7 +6046,7 @@
          }
          waitForPrevFrameDone();
          frameStartReset();
@@ -1040,7 +1064,7 @@
          gMenuCameraSetup.early = 0;
          setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
          drawFrameProfilerBars();
-@@ -6056,7 +6108,7 @@
+@@ -6056,7 +6111,7 @@
  }
  
  struct SongLoadRequest {
@@ -1049,7 +1073,7 @@
      s32 bank;
      s32 song;
      OSId replyTo;
-@@ -6335,7 +6387,7 @@
+@@ -6335,7 +6390,7 @@
                  }
                  freeLoadedSongFile(-1);
                  sndPopGroup();
@@ -1058,7 +1082,7 @@
                  rs_memset(req, 0, 0x20);
                  req->bank = bank;
                  req->song = song;
-@@ -6398,7 +6450,7 @@
+@@ -6398,7 +6453,7 @@
                      gConcertHallGlowNode.next->prev = &gConcertHallGlowNode;
                  }
                  gConcertHallGlowNode.prev = NULL;
@@ -1067,7 +1091,7 @@
              } while (0);
          }
          if (done == 1) {
-@@ -6410,11 +6462,11 @@
+@@ -6410,11 +6465,11 @@
              s32 saved = gMenuCameraSetup.scene;
  
              gMenuCameraSetup.scene = 0;
@@ -1081,7 +1105,7 @@
              gMenuCameraSetup.early = 0;
              gMenuCameraSetup.scene = saved;
              setupCameraMatrices((struct CameraSetup *)&gMenuCameraSetup);
-@@ -6755,10 +6807,10 @@
+@@ -6755,10 +6810,10 @@
      }
  }
  
@@ -1094,7 +1118,7 @@
  
      obj->mesh = allocScreenWipeMesh();
      return obj;
-@@ -6766,8 +6818,8 @@
+@@ -6766,8 +6821,8 @@
  
  struct ScreenWipeState {
      s32 progress;
@@ -1105,7 +1129,7 @@
      u8 direction;
      u8 pad0D[3];
      s32 lastColumn;
-@@ -6775,7 +6827,7 @@
+@@ -6775,7 +6830,7 @@
  
  void updateScreenWipeMesh(struct ScreenWipeState *);
  
@@ -1114,7 +1138,7 @@
      wipe->direction = rand() & 1;
      wipe->progress = 0;
      wipe->oldImage = oldImage;
-@@ -6821,28 +6873,45 @@
+@@ -6821,28 +6876,45 @@
      return indent;
  }
  
@@ -1166,7 +1190,7 @@
      src = getTextureContextUiElement(tex);
      back = &bar[1];
      bar->xpos = back->xpos = (s16)x;
-@@ -6891,7 +6960,7 @@
+@@ -6891,7 +6963,7 @@
          show = 0;
      }
      setLookupEntryActive(table, back, show);
@@ -1175,7 +1199,7 @@
  }
  
  void setResultsTextAlpha(f32 fade, f32 dt UNUSED) { // callers pass the frame step too; it is unused
-@@ -7023,10 +7092,10 @@
+@@ -7023,10 +7095,10 @@
  void initWaterSprayEffectAndSfx(void);
  
  struct BackdropCraftState *initMenuBackdropAndPickRandom(void) {
@@ -1188,7 +1212,7 @@
      for (i = 0; i < 18; i++) {
          load_hmt_and_hob(concertHallBackdropCrafts[i].path, NULL, 0, 0);
      }
-@@ -7052,7 +7121,7 @@
+@@ -7052,7 +7124,7 @@
  
  void tickSongAssetLoadWorker(OSId *self) {
      struct SongLoadRequest *req;
