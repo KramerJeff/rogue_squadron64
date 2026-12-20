@@ -37,7 +37,8 @@ enum {
     RS64_KEY_J = 1 << 9,
     RS64_KEY_K = 1 << 10,
     RS64_KEY_L = 1 << 11,
-    RS64_KEY_ENTER = 1 << 12
+    RS64_KEY_ENTER = 1 << 12,
+    RS64_KEY_F3 = 1 << 13
 };
 
 typedef struct RS64InputState {

@@ -26,6 +26,8 @@
 #include "mission_hooks.h"
 #include "lifecycle.h"
 #include "app_start.h"
+#include "overlay.h"
+#include "run_log.h"
 
 void rs_main(void);
 
@@ -52,7 +54,7 @@ static void usage(FILE *out) {
 #ifndef __ANDROID__
     fprintf(out, "            [--input <script>] [--complete-mission <mission frame>] [--fixed-step]\n"
                  "            [--mission <level> [--craft <0-8>] [--cutscene]] [--cheat <code>]...\n"
-                 "            [--pause-at <milestone>[#<count>][+<seconds>] --resume-after <seconds>]\n");
+                 "            [--pause-at <milestone>[#<count>][+<seconds>] --resume-after <seconds>] [--log-dir <dir>]\n");
 #endif
 }
 
@@ -193,6 +195,9 @@ int rs64_main(int argc, char **argv) {
     int placement;
     char err[256];
     int i;
+    const char *frame_stats = getenv("RS64_FRAME_STATS");
+    uintptr_t image_first;
+    uintptr_t image_last;
     if (app != NULL) {
         uintptr_t first;
         uintptr_t last;
@@ -212,7 +217,13 @@ int rs64_main(int argc, char **argv) {
         }
         rs64_guard_low_memory();
     }
+    if (rs64_image_bounds(&image_first, &image_last) == 0) {
+        rs64_crash_set_image_base(image_first);
+    }
     rs64_install_crash_handler();
+    if (frame_stats != NULL && strcmp(frame_stats, "1") == 0) {
+        rs64_overlay_set(1);
+    }
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0) {
             usage(stdout);
@@ -279,6 +290,11 @@ int rs64_main(int argc, char **argv) {
             resume_after = strtod(argv[++i], &end);
             if (*end != '\0' || !(resume_after >= 0)) {
                 usage(stderr);
+                return 1;
+            }
+        } else if (strcmp(argv[i], "--log-dir") == 0 && i + 1 < argc) {
+            if (rs64_run_log_open(argv[++i]) != 0) {
+                fprintf(stderr, "rs64: cannot open a run log in %s: %s\n", argv[i], strerror(errno));
                 return 1;
             }
         } else if (strcmp(argv[i], "--cheat") == 0 && i + 1 < argc) {

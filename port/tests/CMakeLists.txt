@@ -94,14 +94,20 @@ rs64_add_test(test_musyx_cpu_mix test_musyx_cpu_mix.c ${RS64_ROOT}/port/src/audi
 rs64_add_test(test_gles_draw test_gles_draw.c ${RS64_ROOT}/port/src/gfx/vi_place.c LIBS rs64_gles)
 target_compile_definitions(test_gles_draw PRIVATE F3DEX_GBI)
 set_tests_properties(test_gles_draw PROPERTIES SKIP_RETURN_CODE 77)
-rs64_add_test(test_present test_present.c ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/gfx/vi_place.c LIBS rs64_gles rs64_os)
+rs64_add_test(test_present test_present.c ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/overlay_gl.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/gfx/vi_place.c LIBS rs64_gles rs64_os)
 target_compile_definitions(test_present PRIVATE F3DEX_GBI)
 set_tests_properties(test_present PROPERTIES SKIP_RETURN_CODE 77)
 if(SDL2_FOUND)
-    rs64_add_test(test_present_window test_present_window.c ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/gfx/vi_place.c LIBS rs64_gles rs64_os SDL2::SDL2)
+    rs64_add_test(test_present_window test_present_window.c ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/overlay_gl.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/png.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c ${RS64_ROOT}/port/src/gfx/vi_place.c LIBS rs64_gles rs64_os SDL2::SDL2)
     target_compile_definitions(test_present_window PRIVATE F3DEX_GBI RS64_HAVE_SDL2)
 endif()
 rs64_add_test(test_viewport test_viewport.c ${RS64_ROOT}/port/src/viewport.c)
+rs64_add_test(test_run_log test_run_log.c ${RS64_ROOT}/port/src/run_log.c ${RS64_ROOT}/port/src/rdram.c)
+rs64_add_test(test_frame_stats test_frame_stats.c ${RS64_ROOT}/port/src/frame_stats.c)
+rs64_add_test(test_overlay_layout test_overlay_layout.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/viewport.c)
+rs64_add_test(test_overlay_gl test_overlay_gl.c ${RS64_ROOT}/port/src/overlay_gl.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/gfx/vi_place.c LIBS rs64_gles)
+target_compile_definitions(test_overlay_gl PRIVATE F3DEX_GBI)
+set_tests_properties(test_overlay_gl PROPERTIES SKIP_RETURN_CODE 77)
 rs64_add_test(test_rumble test_rumble.c LIBS rs64_os)
 rs64_add_test(test_gfx_f5 test_gfx_f5.c ${RS64_ROOT}/port/src/gfx/interp.c ${RS64_ROOT}/port/src/gfx/addr.c ${RS64_ROOT}/port/src/gfx/frame.c ${RS64_ROOT}/port/src/gfx/geometry.c ${RS64_ROOT}/port/src/gfx/tmem.c ${RS64_ROOT}/port/src/gfx/texture.c ${RS64_ROOT}/port/src/gfx/rect.c ${RS64_ROOT}/port/src/rdram.c LIBS rs64_os)
 target_compile_definitions(test_gfx_f5 PRIVATE F3DEX_GBI)
@@ -145,15 +151,15 @@ add_test(NAME audio_replay
 set_tests_properties(audio_replay PROPERTIES SKIP_RETURN_CODE 77 SKIP_REGULAR_EXPRESSION "SKIP:" TIMEOUT 600
     RESOURCE_LOCK rsp_replay)
 if(ANDROID)
-    rs64_add_test(test_input_map test_input_map.c ${RS64_ROOT}/port/src/input/input.c LIBS rs64_os)
-    rs64_add_test(test_input_ports test_input_ports.c ${RS64_ROOT}/port/src/input/input.c LIBS rs64_os)
+    rs64_add_test(test_input_map test_input_map.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/viewport.c LIBS rs64_os)
+    rs64_add_test(test_input_ports test_input_ports.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/viewport.c LIBS rs64_os)
 else()
-    rs64_add_test(test_input_ports test_input_ports.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/input/script.c
+    rs64_add_test(test_input_ports test_input_ports.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/input/script.c
         ${RS64_MILESTONES} LIBS rs64_os)
     add_dependencies(test_input_ports rs64_milestones)
-    rs64_add_test(test_input_map test_input_map.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/input/script.c
+    rs64_add_test(test_input_map test_input_map.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/input/script.c
         ${RS64_MILESTONES} LIBS rs64_os)
-    rs64_add_test(test_input_script test_input_script.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/input/script.c
+    rs64_add_test(test_input_script test_input_script.c ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/input/script.c
         ${RS64_MILESTONES})
     add_dependencies(test_input_map rs64_milestones)
     add_dependencies(test_input_script rs64_milestones)

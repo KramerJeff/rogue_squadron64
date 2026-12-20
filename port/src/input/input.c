@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "input.h"
+#include "../overlay.h"
 
 #ifndef __ANDROID__
 #include "script.h"
@@ -43,10 +44,18 @@ static int key_axis(u32 keys, u32 minus, u32 plus) {
     return v;
 }
 
+static int display_held;
+
 void rs64_input_map(const RS64InputState *in, OSContPad *out) {
     u16 b = 0;
     u32 p = in->buttons;
     u32 k = in->keys;
+    int display = (p & RS64_PAD_BACK) != 0 || (k & RS64_KEY_F3) != 0;
+
+    if (display && !display_held) {
+        rs64_overlay_toggle();
+    }
+    display_held = display;
 
     if (p & RS64_PAD_A) b |= A_BUTTON;
     if (p & RS64_PAD_B) b |= B_BUTTON;
@@ -265,6 +274,7 @@ static void read_keyboard(RS64InputState *s) {
         {SDL_SCANCODE_L, RS64_KEY_L},
         {SDL_SCANCODE_RETURN, RS64_KEY_ENTER},
         {SDL_SCANCODE_KP_ENTER, RS64_KEY_ENTER},
+        {SDL_SCANCODE_F3, RS64_KEY_F3},
     };
     const Uint8 *state;
     size_t i;
