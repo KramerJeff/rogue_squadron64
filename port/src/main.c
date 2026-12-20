@@ -4,12 +4,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
 #include <stdint.h>
 
 #include "gfx/gfx.h"
+#include "gfx/hd_pack.h"
 #include "os/os_internal.h"
 #include "os/si.h"
 #include "input/input.h"
@@ -53,7 +55,7 @@ static void usage(FILE *out) {
     fprintf(out,
             "usage: rs64 --rom <rogue_squadron.z64> [--save-dir <dir>] [--exit-at <milestone>[#<count>][+<seconds>]] [--timeout <seconds>]\n"
             "            [--headless | --window] [--screenshot <file.png>] [--audio] [--audio-dump <file.wav>] [--demo <0-5>]\n"
-            "            [--render-size <width>x<height>] [--no-settings]\n");
+            "            [--render-size <width>x<height>] [--no-settings] [--hd-pack <pack.zip|dir>]\n");
 #ifndef __ANDROID__
     fprintf(out, "            [--input <script>] [--complete-mission <mission frame>] [--fixed-step]\n"
                  "            [--mission <level> [--craft <0-8>] [--cutscene]] [--cheat <code>]...\n"
@@ -178,6 +180,30 @@ void rs64_mission_result_note(int result) {
     fflush(stdout);
 }
 
+static void open_hd_pack(const char *cli, const char *save_dir) {
+    char path[1024];
+    struct stat st;
+    int ok;
+
+    if (!rs64_hd_find(cli, getenv("RS64_HD_PACK"), save_dir, path, sizeof(path))) {
+        fprintf(stderr, "hd_pack: none found\n");
+        return;
+    }
+    if (stat(path, &st) != 0) {
+        ok = 0;
+    } else if (S_ISDIR(st.st_mode)) {
+        ok = rs64_hd_pack_mount_dir(path);
+    } else {
+        ok = rs64_hd_pack_mount(path);
+    }
+    if (!ok || rs64_hd_pack_entry_count() == 0) {
+        fprintf(stderr, "hd_pack: failed to open %s\n", path);
+        return;
+    }
+    rs64_gfx_texture_tags_enable(1);
+    fprintf(stderr, "hd_pack: mounted %u entries from %s\n", rs64_hd_pack_entry_count(), path);
+}
+
 static void swapped(void *frame_buffer) {
     rs64_present_show((u32)(uintptr_t)frame_buffer);
 }
@@ -195,6 +221,7 @@ int rs64_main(int argc, char **argv) {
     int audio = 0;
     const char *audio_dump = NULL;
     const char *screenshot = NULL;
+    const char *hd_pack = NULL;
     int mode;
     int demo = 0;
     int craft = 0;
@@ -255,6 +282,8 @@ int rs64_main(int argc, char **argv) {
             }
         } else if (strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
             screenshot = argv[++i];
+        } else if (strcmp(argv[i], "--hd-pack") == 0 && i + 1 < argc) {
+            hd_pack = argv[++i];
         } else if (strcmp(argv[i], "--demo") == 0 && i + 1 < argc) {
             if (!rs64_first_demo_parse(argv[++i])) {
                 usage(stderr);
@@ -353,6 +382,12 @@ int rs64_main(int argc, char **argv) {
     rs64_settings_override(RS64_SET_DRAW_DISTANCE, RS64_DIST_N64);
     if (frame_stats != NULL && strcmp(frame_stats, "1") == 0) {
         rs64_settings_override(RS64_SET_FRAME_TIMES, 1);
+    }
+    if (hd_pack != NULL) {
+        rs64_settings_override(RS64_SET_HD_TEXTURES, 1);
+    }
+    if (rs64_settings_get(RS64_SET_HD_TEXTURES)) {
+        open_hd_pack(hd_pack, save_dir);
     }
     if (timeout > 0) {
         rs64_os_set_timeout_ms((long long)timeout * 1000);

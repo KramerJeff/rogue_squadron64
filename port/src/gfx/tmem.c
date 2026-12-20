@@ -1,9 +1,12 @@
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "gfx.h"
 
 #define TMEM_SIZE 4096
 #define TMEM_HALF 2048
+#define TMEM_WORDS 512
 #define GUARD 64
 #define GUARD_BYTE 0x5A
 
@@ -23,6 +26,325 @@ static u32 timg_addr;
 static u8 timg_fmt, timg_siz;
 static u16 timg_width;
 static u32 epoch = 1;
+
+#define TAG_SLOTS 4096u
+#define TAG_TOMBSTONE 0xFFFFFFFFu
+
+typedef struct {
+    u32 addr;
+    u16 width;
+    u16 height;
+    char key[128];
+} AddrTag;
+
+typedef struct {
+    u16 width;
+    u16 height;
+    char key[128];
+} TmemTag;
+
+static AddrTag addr_tags[TAG_SLOTS];
+static u32 addr_tag_live;
+static u32 addr_tag_used;
+static TmemTag tmem_tags[TMEM_WORDS];
+static char pending_asset_key[128];
+static int tags_on;
+
+void rs64_gfx_texture_tags_enable(int on) {
+    tags_on = on != 0;
+}
+
+static u32 hash_addr(u32 a) {
+    a ^= a >> 16;
+    a *= 0x7FEB352Du;
+    a ^= a >> 15;
+    a *= 0x846CA68Bu;
+    a ^= a >> 16;
+    return a;
+}
+
+static int is_safe_name_char(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+           (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-';
+}
+
+static void rebuild_addr_tags(const AddrTag *live, u32 count) {
+    u32 i;
+    memset(addr_tags, 0, sizeof(addr_tags));
+    addr_tag_live = 0;
+    addr_tag_used = 0;
+    for (i = 0; i < count; i++) {
+        u32 mask = TAG_SLOTS - 1u;
+        u32 slot = hash_addr(live[i].addr) & mask;
+        while (addr_tags[slot].addr != 0) {
+            slot = (slot + 1u) & mask;
+        }
+        addr_tags[slot] = live[i];
+        addr_tag_live++;
+        addr_tag_used++;
+    }
+}
+
+static void sweep_addr_tag_tombstones(void) {
+    AddrTag *live = malloc((addr_tag_live > 0 ? addr_tag_live : 1u) * sizeof(*live));
+    u32 n = 0;
+    u32 i;
+    if (live == NULL) {
+        return;
+    }
+    for (i = 0; i < TAG_SLOTS; i++) {
+        if (addr_tags[i].addr != 0 && addr_tags[i].addr != TAG_TOMBSTONE && n < addr_tag_live) {
+            live[n++] = addr_tags[i];
+        }
+    }
+    rebuild_addr_tags(live, n);
+    free(live);
+}
+
+static void untag_texture_addr(u32 rdram_addr) {
+    u32 mask = TAG_SLOTS - 1u;
+    u32 slot;
+    u32 probes;
+    if (rdram_addr == 0 || rdram_addr == TAG_TOMBSTONE) {
+        return;
+    }
+    slot = hash_addr(rdram_addr) & mask;
+    for (probes = 0; probes < TAG_SLOTS; probes++) {
+        u32 cur = addr_tags[slot].addr;
+        if (cur == 0) {
+            return;
+        }
+        if (cur == rdram_addr) {
+            addr_tags[slot].addr = TAG_TOMBSTONE;
+            addr_tags[slot].width = 0;
+            addr_tags[slot].height = 0;
+            addr_tags[slot].key[0] = '\0';
+            if (addr_tag_live > 0) {
+                addr_tag_live--;
+            }
+            return;
+        }
+        slot = (slot + 1u) & mask;
+    }
+}
+
+void rs64_gfx_clear_texture_tags(void) {
+    memset(addr_tags, 0, sizeof(addr_tags));
+    addr_tag_live = 0;
+    addr_tag_used = 0;
+    memset(tmem_tags, 0, sizeof(tmem_tags));
+    pending_asset_key[0] = '\0';
+}
+
+void rs64_gfx_on_texture_arena_free(u32 freed_addr, u32 freed_size, u32 arena_end) {
+    AddrTag *live;
+    u32 n = 0;
+    u32 i;
+    u32 freed_end;
+
+    if (freed_addr == 0 || freed_size == 0 || addr_tag_live == 0) {
+        return;
+    }
+    freed_end = freed_addr + freed_size;
+    live = malloc(addr_tag_live * sizeof(*live));
+    if (live == NULL) {
+        untag_texture_addr(freed_addr);
+        return;
+    }
+    for (i = 0; i < TAG_SLOTS; i++) {
+        u32 a = addr_tags[i].addr;
+        if (a == 0 || a == TAG_TOMBSTONE) {
+            continue;
+        }
+        if (a >= freed_addr && a < freed_end) {
+            continue;
+        }
+        if (a >= freed_end && (arena_end == 0 || a < arena_end)) {
+            addr_tags[i].addr = a - freed_size;
+        }
+        if (n < addr_tag_live) {
+            live[n++] = addr_tags[i];
+        }
+    }
+    rebuild_addr_tags(live, n);
+    free(live);
+}
+
+void rs64_gfx_set_pending_asset_key(const char *asset_key) {
+    if (!tags_on) {
+        return;
+    }
+    if (asset_key != NULL) {
+        snprintf(pending_asset_key, sizeof(pending_asset_key), "%s", asset_key);
+    } else {
+        pending_asset_key[0] = '\0';
+    }
+}
+
+void rs64_gfx_set_pending_hmt_key(const char *hmt_path, unsigned int tex_index, const char *tex_name) {
+    char safe[17];
+    size_t n = 0;
+    if (!tags_on) {
+        return;
+    }
+    if (hmt_path == NULL || hmt_path[0] == '\0') {
+        pending_asset_key[0] = '\0';
+        return;
+    }
+    if (tex_name != NULL) {
+        while (n < 16 && tex_name[n] != '\0') {
+            char c = tex_name[n];
+            safe[n] = is_safe_name_char(c) ? c : '_';
+            n++;
+        }
+    }
+    safe[n] = '\0';
+    snprintf(pending_asset_key, sizeof(pending_asset_key), "data/%s/%02u_%s",
+             hmt_path, tex_index, n > 0 ? safe : "unnamed");
+}
+
+void rs64_gfx_commit_pending_asset_tag(u32 rdram_addr, u16 width, u16 height) {
+    if (!tags_on) {
+        return;
+    }
+    if (pending_asset_key[0] != '\0') {
+        rs64_gfx_tag_texture_addr_sized(rdram_addr, pending_asset_key, width, height);
+        pending_asset_key[0] = '\0';
+    } else {
+        untag_texture_addr(rdram_addr);
+    }
+}
+
+void rs64_gfx_tag_texture_addr_sized(u32 rdram_addr, const char *asset_key, u16 width, u16 height) {
+    u32 mask = TAG_SLOTS - 1u;
+    u32 slot;
+    u32 first_tomb = TAG_SLOTS;
+    u32 probes;
+
+    if (!tags_on) {
+        return;
+    }
+    if (rdram_addr == 0 || rdram_addr == TAG_TOMBSTONE) {
+        return;
+    }
+    if (asset_key == NULL || asset_key[0] == '\0') {
+        untag_texture_addr(rdram_addr);
+        return;
+    }
+    if (addr_tag_used * 2u >= TAG_SLOTS) {
+        sweep_addr_tag_tombstones();
+        if (addr_tag_live + 1u >= TAG_SLOTS) {
+            return;
+        }
+    }
+    slot = hash_addr(rdram_addr) & mask;
+    for (probes = 0; probes < TAG_SLOTS; probes++) {
+        u32 cur = addr_tags[slot].addr;
+        if (cur == rdram_addr) {
+            addr_tags[slot].width = width;
+            addr_tags[slot].height = height;
+            snprintf(addr_tags[slot].key, sizeof(addr_tags[slot].key), "%s", asset_key);
+            return;
+        }
+        if (cur == TAG_TOMBSTONE) {
+            if (first_tomb == TAG_SLOTS) {
+                first_tomb = slot;
+            }
+        } else if (cur == 0) {
+            if (first_tomb != TAG_SLOTS) {
+                slot = first_tomb;
+            } else {
+                addr_tag_used++;
+            }
+            addr_tags[slot].addr = rdram_addr;
+            addr_tags[slot].width = width;
+            addr_tags[slot].height = height;
+            snprintf(addr_tags[slot].key, sizeof(addr_tags[slot].key), "%s", asset_key);
+            addr_tag_live++;
+            return;
+        }
+        slot = (slot + 1u) & mask;
+    }
+}
+
+void rs64_gfx_tag_texture_addr(u32 rdram_addr, const char *asset_key) {
+    rs64_gfx_tag_texture_addr_sized(rdram_addr, asset_key, 0, 0);
+}
+
+static const AddrTag *lookup_addr_tag(u32 rdram_addr) {
+    u32 mask = TAG_SLOTS - 1u;
+    u32 slot;
+    u32 probes;
+
+    if (rdram_addr == 0 || rdram_addr == TAG_TOMBSTONE || addr_tag_live == 0) {
+        return NULL;
+    }
+    slot = hash_addr(rdram_addr) & mask;
+    for (probes = 0; probes < TAG_SLOTS; probes++) {
+        u32 cur = addr_tags[slot].addr;
+        if (cur == 0) {
+            return NULL;
+        }
+        if (cur == rdram_addr && addr_tags[slot].key[0] != '\0') {
+            return &addr_tags[slot];
+        }
+        slot = (slot + 1u) & mask;
+    }
+    return NULL;
+}
+
+static void clear_tmem_words(u32 start_word, u32 word_count) {
+    u32 i;
+    if (!tags_on) {
+        return;
+    }
+    for (i = 0; i < word_count && start_word + i < TMEM_WORDS; i++) {
+        u32 idx = start_word + i;
+        tmem_tags[idx].width = 0;
+        tmem_tags[idx].height = 0;
+        tmem_tags[idx].key[0] = '\0';
+    }
+}
+
+static void set_tmem_slot_tag(u16 tmem_word, const AddrTag *at) {
+    u32 idx = (u32)tmem_word & (TMEM_WORDS - 1u);
+    if (!tags_on) {
+        return;
+    }
+    if (at != NULL && at->key[0] != '\0') {
+        tmem_tags[idx].width = at->width;
+        tmem_tags[idx].height = at->height;
+        snprintf(tmem_tags[idx].key, sizeof(tmem_tags[idx].key), "%s", at->key);
+    } else {
+        tmem_tags[idx].width = 0;
+        tmem_tags[idx].height = 0;
+        tmem_tags[idx].key[0] = '\0';
+    }
+}
+
+const char *rs64_gfx_tmem_tag_info(u16 tmem_word, u16 *out_w, u16 *out_h) {
+    u32 idx = (u32)tmem_word & (TMEM_WORDS - 1u);
+    if (tmem_tags[idx].key[0] != '\0') {
+        if (out_w != NULL) {
+            *out_w = tmem_tags[idx].width;
+        }
+        if (out_h != NULL) {
+            *out_h = tmem_tags[idx].height;
+        }
+        return tmem_tags[idx].key;
+    }
+    if (out_w != NULL) {
+        *out_w = 0;
+    }
+    if (out_h != NULL) {
+        *out_h = 0;
+    }
+    return NULL;
+}
+
+const char *rs64_gfx_tmem_tag(u16 tmem_word) {
+    return rs64_gfx_tmem_tag_info(tmem_word, NULL, NULL);
+}
 
 static u32 bits(u32 w, int shift, int width) {
     return (w >> shift) & ((1u << width) - 1);
@@ -129,6 +451,14 @@ static void load_block(Rs64GfxFrame *f, u32 w0, u32 w1) {
         int odd = dxt != 0 && ((word * dxt) >> 11) & 1;
         put_texel(base, i, timg_siz, src + i, odd);
     }
+    if (timg_siz == G_IM_SIZ_32b) {
+        u32 half_words = ((size / 2u) + 7u) / 8u;
+        clear_tmem_words(base / 8u, half_words);
+        clear_tmem_words(256u + base / 8u, half_words);
+    } else {
+        clear_tmem_words(base / 8u, (size + 7u) / 8u);
+    }
+    set_tmem_slot_tag(t->tmem, lookup_addr_tag(timg_addr + start));
 }
 
 static void load_tile(Rs64GfxFrame *f, u32 w0, u32 w1) {
@@ -144,6 +474,7 @@ static void load_tile(Rs64GfxFrame *f, u32 w0, u32 w1) {
     u32 line = t->line * 8u;
     u32 r;
     u32 i;
+    const AddrTag *at;
 
     if (lrs < uls || lrt < ult) {
         return;
@@ -154,21 +485,36 @@ static void load_tile(Rs64GfxFrame *f, u32 w0, u32 w1) {
         base &= TMEM_HALF - 1;
     }
     for (r = 0; r < rows; r++) {
-        u32 at = (ult + r) * timg_width * bpt + uls * bpt;
+        u32 off = (ult + r) * timg_width * bpt + uls * bpt;
         u32 row_base = base + r * line;
         const u8 *src;
         if (row_base >= (timg_siz == G_IM_SIZ_32b ? TMEM_HALF : TMEM_SIZE)) {
             break;
         }
-        src = rs64_gfx_resolve_range(timg_addr + at, row_bytes);
+        src = rs64_gfx_resolve_range(timg_addr + off, row_bytes);
         if (src == NULL) {
-            rs64_gfx_error(f, "texture load outside memory", OP_LOADTILE, timg_addr + at);
+            rs64_gfx_error(f, "texture load outside memory", OP_LOADTILE, timg_addr + off);
             return;
         }
         for (i = 0; i < row_bytes; i += timg_siz == G_IM_SIZ_32b ? 4 : 1) {
             put_texel(row_base, i, timg_siz, src + i, r & 1);
         }
+        if (timg_siz == G_IM_SIZ_32b) {
+            u32 half_words = ((row_bytes / 2u) + 7u) / 8u;
+            clear_tmem_words(row_base / 8u, half_words);
+            clear_tmem_words(256u + row_base / 8u, half_words);
+        } else {
+            clear_tmem_words(row_base / 8u, (row_bytes + 7u) / 8u);
+        }
     }
+    at = (uls == 0 && ult == 0) ? lookup_addr_tag(timg_addr) : NULL;
+    if (at != NULL && at->width != 0 && at->height != 0) {
+        u32 loaded_texels_w = (timg_siz == G_IM_SIZ_4b) ? (lrs - uls + 1u) * 2u : (lrs - uls + 1u);
+        if (loaded_texels_w < at->width || rows < at->height) {
+            at = NULL;
+        }
+    }
+    set_tmem_slot_tag(t->tmem, at);
 }
 
 static void load_tlut(Rs64GfxFrame *f, u32 w0, u32 w1) {
@@ -199,6 +545,7 @@ static void load_tlut(Rs64GfxFrame *f, u32 w0, u32 w1) {
             put(base + i * 8 + k * 2 + 1, src[i * 2 + 1]);
         }
     }
+    clear_tmem_words(base / 8u, count);
 }
 
 int rs64_gfx_texture_command(Rs64GfxFrame *f, u32 op, u32 w0, u32 w1) {

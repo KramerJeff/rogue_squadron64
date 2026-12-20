@@ -6,6 +6,7 @@
 #include <GLES3/gl3.h>
 
 #include "gles.h"
+#include "../gfx/hd_pack.h"
 
 #ifndef EGL_PLATFORM_SURFACELESS_MESA
 #define EGL_PLATFORM_SURFACELESS_MESA 0x31DD
@@ -83,6 +84,8 @@ int rs64_gles_offscreen_init(int width, int height) {
 }
 
 int rs64_gles_target_init(int width, int height) {
+    const char *exts = (const char *)glGetString(GL_EXTENSIONS);
+    rs64_hd_pack_set_astc_supported(exts != NULL && strstr(exts, "GL_KHR_texture_compression_astc_ldr") != NULL);
     out_width = width;
     out_height = height;
     if (fbo == 0) {
