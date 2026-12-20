@@ -71,6 +71,65 @@ bash tools/check_all.sh                    # every src/**/*.c against build/ref;
   some also to `-O3`, `-fno-delayed-branch` or `-fno-builtin` (`asset_dma_manifest.c` and
   `save_eeprom_pak.c`, whose `memcpy` is a real call). One file uses one setting for all of its functions; never
   change a file's compiler to fix a single function.
+- **Native build (the AYN Thor port, `port/`).** It copies `src/` and `include/` into `build/native/patched/`,
+  applies `port/patches/`, and compiles every patched `src/**/*.c` with clang and `-DTARGET_NATIVE` into the
+  `rs64_game` object library; it does not replace the matching build:
+  ```
+  CC=clang cmake -S port -B build/native -G Ninja && cmake --build build/native
+  ctest --test-dir build/native               # patches apply, object count, undefined-symbol list, port tests
+  python3 tools/port/undefined_symbols.py build/native   # regenerate docs/port/undefined_symbols.md
+  ```
+  The port and the game code build at `-O2` with `-ffp-contract=off -fno-delete-null-pointer-checks`; configure with
+  `-DRS64_OPTIMIZE=OFF` for an `-O0` build to debug.
+  Which native tests to run (owner decision, 2026-12-17). Every test carries one CTest label: `unit` (under about
+  2 s; the set runs in about 16 s), `slow` (long difftests and audio replays), `boot` (boot, title, audio, golden)
+  or `menus` (scripted menu runs); `test_labels` fails on a test without exactly one. The test helpers label `unit`
+  by default; a raw `add_test` needs its own label.
+  After a small fix (one game file's view patch, or one port module with its own unit tests), run
+  `ctest --test-dir build/native -L unit -j4` plus the boot or menu test nearest the change (`-R menus_bridge`).
+  An agent ending a task or a fix runs the unit tests, the boot, menu or golden tests nearest every part it changed,
+  and `cmake --build build/android`, and lists them in its report. The orchestrating session runs the full
+  `ctest --test-dir build/native -j4` and `cmake --build build/android` once, before every commit (owner decision,
+  2026-12-19: one full run per commit, not two). A failure seen only under `-j4` is a bug, not a flaky test. To
+  confirm a fix for an intermittent failure, repeat only the failing tests several rounds under load, then the one
+  full run. Every port plan and agent brief cites this rule.
+  Port work never edits `src/` or `include/` (owner decision, 2026-12-13). Port-only code goes in `port/`. To
+  change game code natively, edit `build/native/patched/<path>` and run
+  `python3 tools/port/patches.py save build/native/patched <path>` before the next build: the next apply
+  overwrites unsaved edits. A matching change that breaks a patch fails `port_patches_apply`; refresh the patch
+  the same way. A new header in `port/include/` that shadows one further down the include path needs
+  `cmake --build build/native --clean-first`: ninja does not notice the shadowing.
+  The build links `build/native/rs64`, which boots the game from the ROM:
+  `build/native/rs64 --rom rogue_squadron.z64 --exit-at save_loaded` (milestones `main_loop`, `first_frame`,
+  `save_loaded`, `title_screen` once the title has faded in; `--timeout N` dumps the threads and exits 4). It opens
+  an SDL window when there is a display (`--window` insists, `--headless` never opens one) and draws each frame with
+  OpenGL ES 3. `--screenshot out.png` writes the last frame off screen through EGL when the run exits (exit 77 if
+  there is no EGL). Desktop builds only: `--mission <level>` (decimal 0-18 or 20, with `--craft <0-8>`, `--cutscene`
+  and up to four `--cheat <code>`) boots straight into a level after the save loads, and CTest `level_load_<nn>` runs
+  one to mission frame 60. `RS64_GFX_STATS=1` prints per-task command counts and, at exit, every opcode with
+  `handled yes|no`. The renderer is `port/src/gfx/` (the Factor 5 microcode in C; command formats are in
+  `docs/port/f5_microcode.md`) and `port/src/gles/`. Guesses no screen has confirmed yet are in
+  `docs/port/open_guesses.md`; add one whenever a ruling rests on a guess.
+  Golden images: `python3 tools/port/golden.py check build/native/rs64 rogue_squadron.z64 title_screen` writes
+  `build/golden/title_screen.new.png` and compares it with `build/golden/title_screen.png`;
+  `golden.py accept title_screen` makes the new image the reference. Accept only after comparing it by eye with a
+  real N64 capture. `build/golden/` is ignored: never commit game screenshots. CTest `golden_title` runs the check; `golden_demo` does the same for demo 0's mission frame 300 (`golden.py check ... demo`), `golden_mission` for level 0's frame 300 after the scripted launch and `golden_results` for its results screen, both with `--fixed-step` (mission frames take 1/30 s each, desktop only). A missing reference exits 77 and skips.
+  Game code that writes 16- or 32-bit texture or palette data on the CPU writes PC byte order natively; the renderer
+  reads N64 order, so each such store needs a patch (`jfif_handling.c`, `texture_loader.c` so far). `RS64_OS_TRACE=1` prints every thread switch. A crash
+  prints the signal, address, pc and a backtrace; resolve frames with `addr2line -f -i -e build/native/rs64`. CTests
+  that boot the game need `rogue_squadron.z64` at the root and skip without it. Each fix the boot needed is listed in
+  `docs/port/boot_fixes.md`; add new ones there.
+  An arm64 Android build uses the Linux NDK in WSL (`~/android/android-ndk-r30`):
+  `cmake -S port -B build/android -G Ninja -DCMAKE_TOOLCHAIN_FILE=$HOME/android/android-ndk-r30/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-33 && cmake --build build/android`.
+  Its `rs64` and test programs run on the device from `/data/local/tmp` through the Windows `adb`
+  (`%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`). Port code is built without `-ffreestanding`; game code keeps it.
+  On the Thor, push `rs64` and the ROM to `/data/local/tmp/rs64`, run
+  `./rs64 --rom rogue_squadron.z64 --save-dir save --exit-at title_screen --render-size 320x240 --screenshot title.png --timeout 120`,
+  pull `title.png` to `build/golden/thor_title_screen.png` and compare it with
+  `python3 tools/port/compare_png.py build/golden/title_screen.png build/golden/thor_title_screen.png --max-bad 0.02`
+  (2%: the Thor's driver rounds texel ties in the stretched photo the other way from Mesa). `rs64` exports no
+  symbols (`port/rs64.map`); with them exported, the Adreno shader compiler crashed. Wireless
+  `adb` needs the device's current pairing port each session (`adb connect <ip>:<port>`).
 - `build/ref/` is the yardstick for every per-file check. Snapshotting from a build that does not match, or while
   someone is mid-edit, makes every later check meaningless.
 

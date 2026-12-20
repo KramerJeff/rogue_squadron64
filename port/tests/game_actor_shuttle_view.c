@@ -1,0 +1,29 @@
+#include "mission_overlay/npc_shuttle.c"
+
+#include <stddef.h>
+
+unsigned long rs64t_actor_shuttle_slot(void) {
+    return offsetof(struct ShuttleObject, ownerSlot);
+}
+
+unsigned long rs64t_actor_shuttle_audio(void) {
+    return sizeof(((struct ShuttleCtx *)0)->audio);
+}
+
+void rs64t_shuttle_set_msg(unsigned long *o) {
+    o[0] = offsetof(struct ShuttleSetMsg, arg1);
+    o[1] = offsetof(struct ShuttleSetMsg, arg2);
+    o[2] = offsetof(struct ShuttleSetMsg, rampTime);
+    o[3] = offsetof(struct ShuttleSetMsg, rampRelative);
+    o[4] = offsetof(struct ShuttleSetMsg, subKind);
+}
+
+int rs64t_shuttle_parts_are_mesh_nodes(void) {
+    return offsetof(struct ShuttleHmNode, parent) == offsetof(struct meshdef0_inner, parent) &&
+           offsetof(struct ShuttleHmNode, m) == offsetof(struct meshdef0_inner, mtx) &&
+           offsetof(struct ShuttleBone, flags) == offsetof(struct meshdef0, flags) &&
+           offsetof(struct ShuttleBone, pivot) == offsetof(struct meshdef0, somevector0) &&
+           offsetof(struct ShuttleBone, scale) == offsetof(struct meshdef0, somevector1) &&
+           offsetof(struct ShuttleBone, quat) == offsetof(struct meshdef0, somequat0) &&
+           offsetof(struct ShuttleBone, offset) == offsetof(struct meshdef0, somevector2);
+}

@@ -236,6 +236,22 @@ replacing its `INCLUDE_ASM` line with C in the same place.
 splat's output: it is regenerated on every split and lacks the hand-added `*_BASEROM_START` / `*_ROM_SIZE` symbols
 that the overlay loader needs.
 
+**Native build.** `port/CMakeLists.txt` compiles every game C file with clang and `-DTARGET_NATIVE` into an
+object library, the start of a native port for the AYN Thor (design:
+`docs/superpowers/specs/2026-12-13-ayn-thor-native-port-design.md`). The port never edits `src/` or `include/`:
+the build copies them into `build/native/patched/` and applies the per-file patches in `port/patches/`
+(`tools/port/patches.py`; `save` turns an edited patched file back into its patch). The patches make
+`INCLUDE_ASM` expand to nothing and swap the inline-assembly float helpers for `port/include/fp_asm_helpers.h`;
+`port/include/PR/ultratypes.h` gives fixed-width types on 64-bit hosts. `tools/port/undefined_symbols.py` lists what the objects still
+need in `docs/port/undefined_symbols.md`. Build it with
+`CC=clang cmake -S port -B build/native -G Ninja && cmake --build build/native && ctest --test-dir build/native`.
+Port code in `port/src/` stands in for libultra (threads, message queues, timers, DMA from the ROM, VI, controller,
+EEPROM). The build links `build/native/rs64`, which boots the game headless through its first frames and the
+save-data load: `build/native/rs64 --rom rogue_squadron.z64 --exit-at save_loaded`. It reads game data from your
+own ROM at run time; nothing from the ROM is stored in the repo. `RS64_OS_TRACE=1` prints every thread switch. The
+boot tests need the ROM at the root and skip without it. `docs/port/boot_fixes.md` lists each change
+the boot needed.
+
 ---
 
 ## Repository layout

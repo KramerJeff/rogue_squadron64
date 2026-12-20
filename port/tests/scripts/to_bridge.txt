@@ -1,0 +1,12 @@
+wait title_screen
+idle 60
+press A
+wait account_select
+press A
+wait name_entry
+idle 30
+press A
+press A
+press A
+wait name_confirm
+press A

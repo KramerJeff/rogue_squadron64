@@ -1,0 +1,28 @@
+#ifndef RS64_PRESENT_H
+#define RS64_PRESENT_H
+
+#include "gfx/gfx.h"
+
+enum { RS64_PRESENT_HEADLESS, RS64_PRESENT_OFFSCREEN, RS64_PRESENT_WINDOW };
+
+int rs64_present_start(int mode, int width, int height);
+void rs64_present_set_render_size(int width, int height);
+void rs64_present_submit(Rs64GfxFrame *f);
+void rs64_present_show(u32 colour_image);
+void rs64_present_screenshot_at_exit(const char *path);
+int rs64_present_exit_after_frames(int frames);
+int rs64_present_write_screenshot(const char *path);
+u32 rs64_present_presented(void);
+void rs64_present_surface_lost(void);
+void rs64_present_surface_restored(void);
+int rs64_present_surface_ok(void);
+void rs64_present_window_event(int event);
+void rs64_viewport_4_3(int w, int h, int *x, int *y, int *vw, int *vh);
+float rs64_widescreen_aspect(int wide, int drawable_w, int drawable_h);
+void rs64_viewport_aspect(int w, int h, int wide, int *x, int *y, int *vw, int *vh);
+void rs64_viewport_target(int w, int h, int wide, int tw, int th, int *x, int *y, int *vw, int *vh);
+void rs64_render_size(int fixed_w, int fixed_h, int windowed, int drawable_w, int drawable_h, int *w, int *h);
+void rs64_render_size_for(int setting_res, int wide, int fixed_w, int fixed_h, int windowed, int drawable_w, int drawable_h, int *w, int *h);
+int rs64_render_size_parse(const char *s, int *w, int *h);
+
+#endif

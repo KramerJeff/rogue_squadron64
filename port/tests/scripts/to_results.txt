@@ -1,0 +1,27 @@
+wait title_screen
+idle 60
+press A
+wait account_select
+press A
+wait name_entry
+idle 30
+press A
+press A
+press A
+wait name_confirm
+press A
+wait bridge
+press A
+wait bridge_craft
+press A
+wait hangar
+press A
+wait mission_start
+stick -100 0 40
+stick 100 0 40
+press B 60
+idle 60
+wait mission_end
+wait extro_cutscene
+wait results_screen
+press A

@@ -1,0 +1,85 @@
+# AYN Thor port: planned work and enhancement ideas
+
+Written 2026-12-18. The planned list comes from `docs/superpowers/specs/2026-12-13-ayn-thor-native-port-design.md`
+and owner decisions this month. The ideas are a brainstorm: none is approved. The port design's non-goals rule out
+enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to relax that rule.
+
+## Planned
+
+### Milestones
+
+| Milestone | What | Status |
+|---|---|---|
+| 3 | Level 0 by hand: live flight, pause, quit, game over, mission complete, extro, results, bridge | In progress (plan 3c, Tasks 1-5 done) |
+| 4 | Sound: audio microcode, MusyX synth, GSM speech, SDL output | Mostly done early (plan 2b) |
+| 5 | The Thor app, one screen: APK, ROM picker with sha1 check, Thor controls, vibration as the Rumble Pak, saves in app storage | Designed and planned; the device check waits for the owner |
+| 6 | Both screens: bottom screen with radar, objectives, shields and lives, secondary weapon and ammo, per the approved mockup; the top screen drops the radar | Designed in the port spec |
+| 7 | Widescreen and 60 fps. 60 fps is the riskiest goal and may end as "the original frame rate, steady" | Done on `claude/settings-panel-graphics-49d67c` (2026-12-20): Widescreen (Off, 16:9, Fill) and a 60 fps setting in the settings panel |
+| 8 | Play-through: every mission, cutscene and menu checked; renderer gaps fixed | Not started |
+
+### Added during milestone 3
+
+| Item | When | Notes |
+|---|---|---|
+| Title frame rate under load | Done (222c61f) | The cause was texture work in the renderer, not thread switching. Decoded textures are now kept across frames. |
+| Optimised native build | Now, before 3c Task 6 | The native build had no optimisation flag. Port libraries first, then game code, each its own commit. Owner decision 2026-12-18. |
+| Stall under heavy load | After the optimised build | Rarely, under heavy host load, every game thread waits and none runs. Seen on the old code too. Not yet explained. |
+| ~~Fibers thread layer~~ | Dropped 2026-12-18 | Measured thread hand-offs cost 12-30 µs, so fibers would not have fixed the slowdown. Owner decision. |
+| Parallel drawing and sound mixing | Only if the Thor proves too slow, and after milestone 5 | Run the renderer and mixer on their own host threads, as the N64's RSP and RDP ran beside the CPU. Higher risk: timing races between the game and the renderer. |
+
+## Ideas
+
+### Picture
+
+- **3D at the Thor's full resolution: approved (owner, 2026-12-19)** instead of the N64's 320x240. The owner's
+  target is their upscaled emulator recording of level 0 (`build/golden/level 0 run upscaled.mkv`, ignored): "look
+  like that or better". Planned straight after the Thor render fixes make the 320x240 picture N64-accurate. Built 2026-12-19 on
+  `claude/thor-full-res-3d-aa1d16` (`docs/port/thor_app.md`, "Full resolution"); waiting for the owner's Thor
+  recording. The in-game settings panel that switches it is done on `claude/settings-panel-graphics-49d67c` (2026-12-20).
+- **Anti-aliasing** (MSAA): done on `claude/settings-panel-graphics-49d67c` (2026-12-20), a settings-panel option.
+- **Always use the game's high-resolution mode.** The game has a 640x480 mode for the Expansion Pak; it needs no
+  new art.
+- **Push back the fog: approved (owner, 2026-12-19).** A longer draw distance on the Thor than the N64's. The fog
+  hides distant terrain and pop-in, and the game itself stops drawing far objects, so it needs a game patch as
+  well as fog changes. Risky: it changes how missions play. Planned after the Thor render fixes make the
+  N64-accurate fog right first; it should be a setting that can return to the N64's distance.
+  **Deferred (owner, 2026-12-20): needs a larger terrain grid first.** One number, `gTerrainViewDistance`, sets the
+  grid's reach, the far plane, the fog and the object cut-off (`isSphereInViewFrustum`). The grid arrays are 64x64
+  with a 650-cell cap that also sizes the cell cache; at the N64 distance it already reaches about 35 cells and draws
+  up to 410, and doubling the reach crashed level 0. The enhancement: grow the grid arrays, row spans and index stride
+  in a port patch and size the cell cap by the scale squared at level load (about 5,900 cells, 2 MB, at 3x), allocated
+  outside the 8 MB game heap; check the terrain texture cache. `isSphereVisibleInSceneView` (DAT spawners spawn only
+  off screen) must keep the N64 far plane. The full record is in `docs/port/decisions.md` ("Settings Task 7"). The
+  settings panel already has a hidden Draw distance row for it.
+- ⚑ **CRT or scanline filter**, as an option.
+
+### Comfort
+
+- ⚑ **Save states**: quick save and load anywhere. Needs every game thread stopped at a safe point and the
+  game's memory, heap and OS state captured; milestone 5's pause gate is a first step.
+- **Suspend and resume.** Close the lid or switch apps and come back mid-mission. Already in milestone 5
+  (owner confirmed 2026-12-18).
+- ⚑ **Button remapping, stick dead zone and response curve.** Milestone 5 has no settings screen by design.
+- **Frame pacing for the Thor's 120 Hz panel**, so motion looks even.
+
+### Bottom screen
+
+- ⚑ **Live medal targets** during a mission: the results screen's "needed for gold" numbers as you fly.
+- ⚑ **A whole-level map** beside the close-up radar.
+
+### Sound
+
+- **Cleaner resampling** at the Thor's native output rate.
+
+### Development and safety
+
+- **Crash log in app storage** on the Thor, readable later without the desktop. Added to milestone 5 (Task 7), 2026-12-18.
+- **Input recorder**: record a hand-flown run and replay it as a test. The input-script player already exists.
+- **Frame-time overlay**, to measure the Thor before deciding on parallel drawing or 60 fps. Added to milestone 5 (Task 7), 2026-12-18.
+- **Automatic builds on GitHub** running the tests that need no ROM.
+
+## Recommended first
+
+- Suspend and resume, the crash log and the frame-time overlay: they help milestone 5 directly and change nothing
+  about the game.
+- Full-resolution 3D, if the owner relaxes the "no enhancements" rule.
