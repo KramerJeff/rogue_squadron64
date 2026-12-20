@@ -1,4 +1,6 @@
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "controls.h"
 
@@ -222,4 +224,70 @@ s8 rs64_controls_stick(int v) {
         out = ((mag - dz) * STICK_MAX + (AXIS_MAX - dz) / 2) / (AXIS_MAX - dz);
     }
     return (s8)(v < 0 ? -out : out);
+}
+
+static const char *const bind_keys[RS64_N64_COUNT] = {
+    "bind_a", "bind_b", "bind_z", "bind_l", "bind_r", "bind_start", "bind_c_up", "bind_c_down", "bind_c_left", "bind_c_right",
+};
+
+int rs64_controls_parse(const char *key, const char *value) {
+    int i;
+    if (strncmp(key, "bind_", 5) == 0) {
+        for (i = 0; i < RS64_N64_COUNT; i++) {
+            if (strcmp(key, bind_keys[i]) == 0) {
+                int s;
+                for (s = 0; s < RS64_SRC_COUNT; s++) {
+                    if (strcmp(value, source_keys[s]) == 0) {
+                        rs64_controls_bind((Rs64N64Button)i, (Rs64Source)s);
+                        break;
+                    }
+                }
+                return 1;
+            }
+        }
+        return 0;
+    }
+    if (strcmp(key, "stick_dead_zone") == 0) {
+        if (value[0] >= '0' && value[0] < '0' + RS64_DEAD_ZONE_STEPS && value[1] == 0) {
+            rs64_controls_set_dead_zone_step(value[0] - '0');
+        }
+        return 1;
+    }
+    if (strcmp(key, "stick_response") == 0) {
+        if (strcmp(value, "linear") == 0) {
+            rs64_controls_set_response(RS64_RESPONSE_LINEAR);
+        } else if (strcmp(value, "smooth") == 0) {
+            rs64_controls_set_response(RS64_RESPONSE_SMOOTH);
+        }
+        return 1;
+    }
+    if (strcmp(key, "invert_y") == 0) {
+        if (strcmp(value, "off") == 0) {
+            rs64_controls_set_invert_y(0);
+        } else if (strcmp(value, "on") == 0) {
+            rs64_controls_set_invert_y(1);
+        }
+        return 1;
+    }
+    return 0;
+}
+
+int rs64_controls_write(FILE *f) {
+    int i;
+    int ok = 1;
+    for (i = 0; i < RS64_N64_COUNT; i++) {
+        if (fprintf(f, "%s=%s\n", bind_keys[i], rs64_controls_source_key(rs64_controls_binding((Rs64N64Button)i))) < 0) {
+            ok = 0;
+        }
+    }
+    if (fprintf(f, "stick_dead_zone=%d\n", rs64_controls_dead_zone_step()) < 0) {
+        ok = 0;
+    }
+    if (fprintf(f, "stick_response=%s\n", rs64_controls_response() == RS64_RESPONSE_SMOOTH ? "smooth" : "linear") < 0) {
+        ok = 0;
+    }
+    if (fprintf(f, "invert_y=%s\n", rs64_controls_invert_y() ? "on" : "off") < 0) {
+        ok = 0;
+    }
+    return ok;
 }

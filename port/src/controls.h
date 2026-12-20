@@ -1,6 +1,8 @@
 #ifndef RS64_CONTROLS_H
 #define RS64_CONTROLS_H
 
+#include <stdio.h>
+
 #include "input/input.h"
 
 typedef enum {
@@ -61,5 +63,7 @@ void rs64_controls_set_response(int r);
 int rs64_controls_invert_y(void);
 void rs64_controls_set_invert_y(int on);
 s8 rs64_controls_stick(int v);
+int rs64_controls_parse(const char *key, const char *value);
+int rs64_controls_write(FILE *f);
 
 #endif
