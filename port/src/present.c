@@ -205,6 +205,19 @@ static void wanted_size(int *w, int *h) {
     rs64_render_size_for(rs64_settings_get(RS64_SET_RESOLUTION), rs64_settings_get(RS64_SET_WIDESCREEN), fw, fh, windowed, dw, dh, w, h);
 }
 
+static void follow_anti_aliasing(void) {
+    static int applied;
+    static unsigned seen;
+    unsigned generation = rs64_settings_generation();
+
+    if (applied && generation == seen) {
+        return;
+    }
+    applied = 1;
+    seen = generation;
+    rs64_gles_msaa_set(rs64_settings_get(RS64_SET_ANTI_ALIASING));
+}
+
 static void follow_size(void) {
     int w;
     int h;
@@ -219,6 +232,7 @@ static void follow_size(void) {
     if (w != cw || h != ch) {
         rs64_gles_target_init(w, h);
     }
+    follow_anti_aliasing();
 }
 
 static int open_context(int mode) {

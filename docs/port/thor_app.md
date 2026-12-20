@@ -270,3 +270,29 @@ with `--render-size 1440x1080` shows the Thor's picture without a window. Withou
 3. Record the screen (or film it) and compare it with `build/golden/level 0 run upscaled.mkv`: terrain, craft, the
    sky edge, the HUD text and radar, and any flicker on markings painted on surfaces.
 4. Open the pause menu and the results screen: the text should be sharp and even, with no lines between letters.
+
+## Anti-aliasing
+
+The settings panel's ANTI-ALIASING row (OFF, 2X, 4X; `anti_aliasing=off|2x|4x` in `settings.ini`) draws the game
+frame multisampled and resolves it before it is shown (decisions.md, "Anti-aliasing"). OFF draws exactly as before.
+
+### Measured (2026-12-20, command line, not the app)
+
+Demo 0 (level 0) at 1440x1080, offscreen, `RS64_FRAME_STATS=1`, the first 10 mission seconds, run from
+`/data/local/tmp/rs64_aa` with the screen locked and another agent's `rs64` runs on the Thor at the same time:
+
+| AA | fps | avg ms | render ms |
+|---|---|---|---|
+| off | 15-21 | 48-68 | 3.0-14.7 |
+| 2x | 15-21 | 48-66 | 3.5-18.2 |
+| 4x | 15-21 | 48-66 | 3.5-6.2 |
+
+2x and 4x cost nothing measurable here: frame times and render times match AA off. These runs do not settle the 33 ms
+target, since AA off itself ran at about 50 ms under those conditions (the window app at full speed runs at 30 fps).
+The 4x screenshot shows demo 0 drawn correctly with smooth edges.
+
+### Owner check (anti-aliasing)
+
+1. In the app, open the panel (Select), turn FRAME TIMES on and ANTI-ALIASING to 4X, close it and fly level 0.
+2. Edges of the craft and the hills should be smooth, and the readout's AVG should stay under 33 ms.
+3. Set 2X and OFF in turn; OFF should look exactly as before.

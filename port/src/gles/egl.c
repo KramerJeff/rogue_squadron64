@@ -108,6 +108,7 @@ int rs64_gles_target_init(int width, int height) {
     glClearDepthf(1);
     glDepthMask(GL_TRUE);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    rs64_gles_msaa_resize(width, height);
     return 0;
 }
 
