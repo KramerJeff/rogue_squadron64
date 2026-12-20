@@ -111,6 +111,7 @@ rs64_add_test(test_run_log test_run_log.c ${RS64_ROOT}/port/src/run_log.c ${RS64
 rs64_add_test(test_frame_stats test_frame_stats.c ${RS64_ROOT}/port/src/frame_stats.c)
 rs64_add_test(test_overlay_layout test_overlay_layout.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/viewport.c)
 rs64_add_test(test_settings test_settings.c ${RS64_ROOT}/port/src/settings.c)
+rs64_add_test(test_frame_rate test_frame_rate.c ${RS64_ROOT}/port/src/frame_rate.c ${RS64_ROOT}/port/src/settings.c)
 rs64_add_test(test_panel test_panel.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c LIBS Threads::Threads)
 rs64_add_test(test_overlay_gl test_overlay_gl.c ${RS64_ROOT}/port/src/overlay_gl.c ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/settings.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/gfx/vi_place.c LIBS rs64_gles)
 target_compile_definitions(test_overlay_gl PRIVATE F3DEX_GBI)

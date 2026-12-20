@@ -13,6 +13,14 @@ void *rs64_low_alloc(unsigned int size);
 void rs64_milestone(const char *name);
 void rs64_frame_note(int frame, const float *pos);
 void rs64_mission_result_note(int result);
+void rs64_mission_stats_note(float elapsed, unsigned int time, unsigned int shots, unsigned int landed, int kills,
+                             int saved, int bonus);
+int rs64_frame_rate_min_retraces(int game_value, int in_flight);
+void rs64_frame_rate_set_in_flight(int on);
+int rs64_frame_rate_in_flight(void);
+float rs64_frame_rate_fixed_step(void);
+void rs64_frame_rate_mission_start(void);
+int rs64_frame_rate_mission_step(int *whole);
 int rs64_complete_mission_parse(const char *arg);
 int rs64_complete_mission_due(int frame);
 void rs64_fixed_step_set(int on);

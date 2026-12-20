@@ -177,6 +177,13 @@ void rs64_mission_result_note(int result) {
     fflush(stdout);
 }
 
+void rs64_mission_stats_note(float elapsed, unsigned int time, unsigned int shots, unsigned int landed, int kills,
+                             int saved, int bonus) {
+    printf("mission stats elapsed %.3f time %u shots %u landed %u kills %d saved %d bonus %d\n", elapsed, time, shots,
+           landed, kills, saved, bonus);
+    fflush(stdout);
+}
+
 static void swapped(void *frame_buffer) {
     rs64_present_show((u32)(uintptr_t)frame_buffer);
 }

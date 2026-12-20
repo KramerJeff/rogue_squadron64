@@ -1,15 +1,16 @@
 --- a/src/mission_overlay/mission_flow.c
 +++ b/src/mission_overlay/mission_flow.c
-@@ -5,6 +5,8 @@
+@@ -5,6 +5,9 @@
  // 3 complete, 4 failed, 5 paused, 6 exit fade, 7 cutscene camera. Then NPC updates, cameras and rendering.
  #include "common.h"
  #include "PR/ultratypes.h"
 +#include "rs64_native.h"
 +#include "main/craft_npc_spawning.h"
++#include "main/video_scheduler.h"
  
  extern u32 gMissionEventRequests;
  extern f32 gObjectiveElapsedTime;
-@@ -232,6 +234,7 @@
+@@ -232,6 +235,7 @@
      if (gCurrentLevel != 10) {
          loadLevelTextureCache(0x1000);
      }
@@ -17,31 +18,74 @@
  }
  
  struct CamDispatchArgs {
-@@ -296,6 +299,9 @@
+@@ -272,14 +276,27 @@
+     f32 zero;
+     struct SceneViewSlot *cam;
+     s32 i;
++    u8 gameRetraces = gFbArbiter.minRetraces;
++    s32 wantRetraces;
++    s32 overridden = 0;
++    s32 frames;
++    s32 whole;
+ 
+     gBlackFramesLeft = 3;
+     if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
+         loadDemoPlayback(gGameSettings.demoId);
+     }
++    rs64_frame_rate_mission_start();
+     if (!(gMissionFlags & 0x40)) {
+         zero = 0.0f;
+         do {
++        rs64_frame_rate_set_in_flight(gMissionMode == 0 && !(gMissionFlags & 0x101) &&
++                                      !(gGameSettings.unlockAndSettingsFlags[1] & 0x20));
++        wantRetraces = rs64_frame_rate_min_retraces(gameRetraces, rs64_frame_rate_in_flight());
++        if (wantRetraces != gameRetraces || overridden) {
++            gFbArbiter.minRetraces = wantRetraces;
++            overridden = wantRetraces != gameRetraces;
++        }
+         timeSnapshotFiller(&snap);
+         dt = snap.frameDeltaSec;
+         rem = floatModulo(dt, snap.viPeriodSec);
+@@ -296,6 +313,9 @@
          if (dt > 0.1f) {
              dt = 0.1f;
          }
 +        if (rs64_fixed_step()) {
-+            dt = 1.0f / 30.0f;
++            dt = rs64_frame_rate_fixed_step();
 +        }
          if (gGameSettings.unlockAndSettingsFlags[1] & 0x20) {
              dt = getDemoRecordedTimestep(dt);
          }
-@@ -365,6 +371,13 @@
+@@ -365,6 +385,14 @@
          startLevelBackgroundMusic(dt);
          lookupActivePlayerCraftGridCell();
          gMissionLoopFrameCount++;
-+        if (gMissionMode == 0 && rs64_complete_mission_due(gMissionLoopFrameCount)) {
++        frames = rs64_frame_rate_mission_step(&whole);
++        if (gMissionMode == 0 && rs64_complete_mission_due(frames)) {
 +            requestMissionComplete();
 +        }
-+        if (gMissionLoopFrameCount % 60 == 0) {
-+            rs64_frame_note(gMissionLoopFrameCount, getPlayerPosition(0));
++        if (whole && frames % 60 == 0) {
++            rs64_frame_note(frames, getPlayerPosition(0));
 +            rs64_milestone("mission_frame");
 +        }
          waitForPrevFrameDone();
          frameStartReset();
          clearSceneViewLists();
-@@ -583,6 +596,7 @@
+@@ -456,6 +484,13 @@
+         submitGfxFrame();
+         } while (!(gMissionFlags & 0x40));
+     }
++    rs64_frame_rate_set_in_flight(0);
++    if (overridden) {
++        gFbArbiter.minRetraces = gameRetraces;
++    }
++    rs64_mission_stats_note(gMissionElapsedTime, missionStats.completion_time, missionStats.shots_fired,
++                            missionStats.shots_landed, missionStats.enemies_destroyed, missionStats.friendlies_saved,
++                            missionStats.bonus_collected);
+     bufferArbiterProducerScanWait();
+ }
+ 
+@@ -583,6 +618,7 @@
          } else {
              stageSoundCueRequestByIdAndParam(0x1D, 0x37, 0, 1);
              gMissionMode = 1;
@@ -49,7 +93,7 @@
          }
      }
      gMissionModeStep = 0;
-@@ -594,9 +608,10 @@
+@@ -594,9 +630,10 @@
      f32 v[3];
  };
  struct PrimaryViewSetupView {
@@ -62,7 +106,7 @@
      f32 fov;    /* SceneViewCamera.fov */
  };
  
-@@ -859,6 +874,7 @@
+@@ -859,6 +896,7 @@
              resetSpeechSubsystem();
              clearSpeechActiveFlags();
              gMissionMode = 0;
