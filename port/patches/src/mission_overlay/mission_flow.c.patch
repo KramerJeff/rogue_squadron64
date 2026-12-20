@@ -60,7 +60,7 @@
          startLevelBackgroundMusic(dt);
          lookupActivePlayerCraftGridCell();
          gMissionLoopFrameCount++;
-+        frames = rs64_frame_rate_mission_step(&whole);
++        frames = rs64_frame_rate_mission_step(dt, &whole);
 +        if (gMissionMode == 0 && rs64_complete_mission_due(frames)) {
 +            requestMissionComplete();
 +        }

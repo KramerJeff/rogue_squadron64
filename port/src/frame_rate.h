@@ -6,6 +6,6 @@ void rs64_frame_rate_set_in_flight(int on);
 int rs64_frame_rate_in_flight(void);
 float rs64_frame_rate_fixed_step(void);
 void rs64_frame_rate_mission_start(void);
-int rs64_frame_rate_mission_step(int *whole);
+int rs64_frame_rate_mission_step(float dt, int *whole);
 
 #endif

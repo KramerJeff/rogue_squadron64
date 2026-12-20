@@ -29,8 +29,15 @@ void rs64_frame_rate_mission_start(void) {
     half_frames = 0;
 }
 
-int rs64_frame_rate_mission_step(int *whole) {
-    half_frames += flying_at_60(in_flight) ? 1 : 2;
+int rs64_frame_rate_mission_step(float dt, int *whole) {
+    int halves;
+
+    if (flying_at_60(in_flight)) {
+        halves = (int)(dt * 60.0f + 0.5f);
+        half_frames += halves < 1 ? 1 : halves;
+    } else {
+        half_frames = (half_frames + 3) & ~1;
+    }
     *whole = half_frames % 2 == 0;
     return half_frames / 2;
 }
