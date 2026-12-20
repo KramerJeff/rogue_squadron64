@@ -65,6 +65,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Thor port milestone 3a: input and menus](#thor-port-milestone-3a-input-and-menus-2026-12-17) (2026-12-17)
 - [Thor port milestone 3b: the demo mission draws](#thor-port-milestone-3b-the-demo-mission-draws-2026-12-18) (2026-12-18)
 - [Thor port milestone 3: level 0 by hand and every level loads](#thor-port-milestone-3-level-0-by-hand-and-every-level-loads-2026-12-19) (2026-12-19)
+- [Thor port milestone 6: both screens](#thor-port-milestone-6-both-screens-2026-12-20) (2026-12-20)
 
 ## Port pass from the build-check fork (2026-11-28)
 
@@ -1949,3 +1950,41 @@ Lessons:
   giving 0x7FFFFFFF; the native helper returns the clamp instead of stopping (guess 122).
 - Milestone 5 Task 6 (lid close, Home, resume) passed on the Thor the same day: Android kept the EGL context across
   three background trips, so the context rebuild path has still run only on Mesa.
+
+## Thor port milestone 6: both screens (2026-12-20)
+
+Milestone 6 is done. The Thor's bottom screen now shows the radar, objectives, shields, lives and secondary weapon,
+and the top screen drops all four (owner, 2026-12-20). Five commits: d667274 (one placement table in port code, and
+the top HUD skip), 05652d8 (a HUD snapshot copied on the game thread, with the game's art and fonts decoded for the
+bottom), 79c9ebd8 (the bottom frame builder, its GL target, the desktop second window, `--one-screen`,
+`--screenshot-bottom` and `golden_bottom`), 3b0a6657 (the Android `Presentation` on the second display) and 38c25ff1
+(the owner-check fixes below). The owner checked it on the Thor ("it all works") and re-checked after the fixes
+("worked great"); the numbers are in `docs/port/thor_app.md`, "Milestone 6".
+
+The owner check found four faults, all fixed in 38c25ff1: the bottom screen stayed lit over the lock screen, a lid
+close did not pause, the bottom did not return after a minimise, and the bottom surface was 1240x1025, not
+1240x1080 (the window now fills the full panel).
+
+Lessons:
+- The present thread may read only copies made on the game thread. The first art API read the game's tables from the
+  present thread and raced with the game; fonts and art are now loaded on the game thread and handed over as copies.
+- Save and restore the read and draw framebuffers separately. Restoring one `GL_FRAMEBUFFER` binding collapsed the
+  two that the present code relies on.
+- Android does not hide a `Presentation` with its activity (guess 127 was wrong). The app dismisses it in `onStop`
+  and shows it again in `onStart`.
+- Ask the owner for screenshots and photos early. The desktop second window's picture was only ever seen in
+  screenshots, and the size fault (1025 against 1080) only showed on the device.
+
+Deferred minors, by area:
+- Snapshot and HUD: lives read as `u8` where the game uses `s8`; an unknown weapon id shows "MISSILES"; the cone has a
+  fixed width; the craft is dimmer than the mockup; circle edges are stepped; the cockpit view has no test.
+- Art loading: the data blob offset is a literal; several texture formats and the text wrap's newline path are
+  untested; glyph widths are capped only for fonts 0 and 5.
+- Desktop window: an exposed bottom window repaints only on the next top frame; closing and minimising it are
+  untested; the bottom build and swap can delay the next top frame.
+- Android: a presentation the system dismissed while its display remains returns only on a later start; a surface
+  change with the same window asks for no new blit; the 250 ms timeout can release a window the present thread still
+  uses (as for the top screen); the `bottom:` average counts idle frames; a lid close during the pause menu's fade-out
+  does not pause; if the system ignores hiding the bars, a bar could cover the bottom 55 px.
+- Tests: the default placement and its initial availability are never checked; `test_bottom_surface` reads `opened`
+  without atomics and has no case for two threads losing the surface together.

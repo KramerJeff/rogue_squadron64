@@ -23,7 +23,6 @@ void rs64_bottom_capture(void *hud, void *radar) {
             current.sequence++;
         }
     } else {
-        next.in_mission = 1;
         next.sequence = current.sequence + 1;
         current = next;
     }

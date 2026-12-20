@@ -328,3 +328,39 @@ frame-time display and both run logs. Still to run on the Thor, in this order (t
 3. `build.ps1 -SkipNative -Install` again: no picker, save kept.
 4. A photo of the frame-time display on the title and in flight (guess 114).
 5. Optional: a Bluetooth pad beside the built-in controls (expected to fail until guess 98's fix).
+
+## Milestone 6: both screens (2026-12-20)
+
+Design: `superpowers/specs/2026-12-20-thor-port-m6-both-screens-design.md`. The Thor's top screen draws the game
+without the radar, objectives, shields, lives and secondary weapon; the bottom screen draws them. On the Thor the app
+shows the bottom screen on the second display through a `Presentation`; nothing needs switching on. The bottom is
+plain black outside missions.
+
+On the desktop the bottom screen opens as a second window. `--one-screen` keeps everything on the top screen as
+before (no second window, the HUD stays on top). `--screenshot-bottom <file>` writes the bottom picture off screen
+when the run exits, like `--screenshot` does for the top. CTest `golden_bottom` checks it against a reference and
+skips (exit 77) until the owner accepts one.
+
+When the app goes away (lid close, Home), the bottom screen is hidden, and the game opens its own pause menu through
+the Start path during play. Menus, cutscenes and demos are left alone, and an open pause menu stays open. Coming back
+shows both screens, also after a minimise.
+
+### Owner check
+
+Result (owner, 2026-12-20): "it all works". The bottom screen shows the radar, objectives, shields, lives and weapon,
+and those items are gone from the top. Lid close and Home return both screens. The check found four faults, fixed
+the same day: the bottom stayed lit over the lock screen, the lid did not pause, the bottom did not return after a
+minimise, and the bottom surface was 1240x1025 instead of 1240x1080.
+
+Re-check after the fixes (owner, 2026-12-20): "worked great". `last_run.log` (`build/captures/thor_2026-12-20_m6/`,
+ignored) shows:
+
+- The bottom surface is 1240x1080.
+- Missions hold 30 fps, with 1.4 to 3.5 ms of drawing a frame.
+- The `bottom:` line averages 0.0 ms (worst 0.5 ms). The average counts idle frames, so it reads low (deferred minor).
+- Two resume seconds show worst frames of about 215 ms: the expected pause after a resume (guess 115).
+- No EGL errors.
+
+### Still to check later
+
+- The desktop second window's picture has only been seen in screenshots, never on screen (guess 126).

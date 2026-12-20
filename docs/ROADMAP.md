@@ -109,7 +109,11 @@ In rough order of value.
    and SDL output were all in C by 2b and the cutscene fix; the last gap, 3D sound's float conversions, now behaves as
    on the N64. The owner heard music, effects and voices on the Thor with no stutter. Milestone 5 is done but for
    Task 8's tabled owner checks (`port/thor_app.md`, "Task 8 checks still to run"); Task 6 (lid, Home, resume)
-   passed on the Thor. Next: milestone 6, both screens.
+   passed on the Thor.
+   Milestone 6 is done (2026-12-20, `HISTORY.md`, "Thor port milestone 6"): the bottom screen shows the radar,
+   objectives, shields, lives and weapon, and the top screen drops them. The owner checked it on the Thor, including
+   lid close and Home, and re-checked it after the fixes ("worked great"; `port/thor_app.md`, "Milestone 6").
+   Next: to be decided with the owner.
 
 ## Naming and documentation plan
 

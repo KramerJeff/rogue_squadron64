@@ -13,7 +13,7 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 | 3 | Level 0 by hand: live flight, pause, quit, game over, mission complete, extro, results, bridge | Done 2026-12-19 (plans 3c and 3d; the owner flew level 0 on the Thor) |
 | 4 | Sound: audio microcode, MusyX synth, GSM speech, SDL output | Done 2026-12-20 (8796451: 3D sound float conversions) |
 | 5 | The Thor app, one screen: APK, ROM picker with sha1 check, Thor controls, vibration as the Rumble Pak, saves in app storage | Done 2026-12-20 but for Task 8's tabled owner checks (Task 6 passed on the Thor) |
-| 6 | Both screens: bottom screen with radar, objectives, shields and lives, secondary weapon and ammo, per the approved mockup; the top screen drops all four (owner, 2026-12-20) | Design: `superpowers/specs/2026-12-20-thor-port-m6-both-screens-design.md` |
+| 6 | Both screens: bottom screen with radar, objectives, shields and lives, secondary weapon and ammo, per the approved mockup; the top screen drops all four (owner, 2026-12-20) | Done 2026-12-20 (d667274 to 38c25ff1; the owner checked it on the Thor). Design: `superpowers/specs/2026-12-20-thor-port-m6-both-screens-design.md` |
 | 7 | Widescreen and 60 fps. 60 fps is the riskiest goal and may end as "the original frame rate, steady" | Designed in outline |
 | 8 | Play-through: every mission, cutscene and menu checked; renderer gaps fixed | Not started |
 
@@ -60,7 +60,8 @@ enhancements beyond widescreen and 60 fps; ideas marked ⚑ need the owner to re
 - **Hide the bottom screen while the game is away: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8): the bottom panel kept showing the game over the lock screen after a lid close. The app now dismisses the presentation in `onStop` and shows it again in `onStart` (guess 127 was wrong: Android does not hide it with the activity).
 - **Pause on lid close: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8). Closing the lid or pressing Home during play opens the game's own pause menu, as Start does; an open pause menu stays open, and menus, cutscenes and demos are left alone.
 - **Get the bottom screen back after minimising: done (milestone 6).** Requested by the owner on 2026-12-20 (milestone 6 Task 8): the bottom screen did not return after a minimise. The app shows the presentation again on every `onStart` whenever it is wanted and missing, including after the system dismissed it (6 Task 7 review, minor 1).
-- **Fill the whole bottom panel: done (milestone 6).** Found on 2026-12-20 (milestone 6 Task 8): the bottom surface came up 1240x1025, not 1240x1080. The presentation window now lays out full screen, past the system bars and any cutout, with the system bars hidden; the owner's re-check is still to confirm the size.
+- **Fill the whole bottom panel: done (milestone 6).** Found on 2026-12-20 (milestone 6 Task 8): the bottom surface came up 1240x1025, not 1240x1080. The presentation window now lays out full screen, past the system bars and any cutout, with the system bars hidden; the owner's re-check on 2026-12-20 confirmed 1240x1080.
+- **Logo on the bottom screen outside missions.** Today the bottom is plain black outside missions. Showing the game's logo needs a startup-time image loader on the game thread (milestone 6 Task 5 ruling).
 - ⚑ **Live medal targets** during a mission: the results screen's "needed for gold" numbers as you fly.
 - ⚑ **A whole-level map** beside the close-up radar.
 

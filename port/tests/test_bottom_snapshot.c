@@ -218,7 +218,7 @@ static void no_radar_on_level_0x14(void) {
     draw();
     s = latest();
     check(minimap_calls == 0, "0x14: no minimap");
-    check(s.in_mission == 1, "0x14: still in mission");
+    check(s.in_mission == 0, "0x14: no mission items, as the game draws no HUD");
     check(s.has_radar == 0, "0x14: no radar");
     check(s.cone_alpha == 0.0f, "0x14: no cone");
     check(s.objective_count == 0, "0x14: no objective row");
@@ -229,6 +229,14 @@ static void no_radar_on_level_0x14(void) {
         }
         check(zero, "0x14: map cleared");
     }
+    hud.dimState = 1;
+    rs64_bottom_capture(&hud, &radar);
+    s = latest();
+    check(s.in_mission == 0 && s.paused == 1, "0x14 paused: still no mission items");
+    hud.dimState = 0;
+    gCurrentLevel = 3;
+    draw();
+    check(latest().in_mission == 1, "a level after 0x14 shows the mission items again");
     setup();
     hud.radar = NULL;
     rs64_bottom_capture(&hud, NULL);
