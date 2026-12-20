@@ -54,6 +54,24 @@ u8 getHudSecondaryWeaponCount(void) {
     return ammo;
 }
 
+static char text_buf[300];
+
+char *getGameOrFrontText(s32 textId) {
+    int i;
+
+    if (textId == 0x4B) {
+        return NULL;
+    }
+    if (textId == 0x4C) {
+        for (i = 0; i < 299; i++) {
+            text_buf[i] = 'A' + i % 26;
+        }
+        text_buf[299] = '\0';
+        return text_buf;
+    }
+    return textId == 0x4A ? "PROTECT THE SHIP" : "LOCATE CRASHED REBEL SHIP";
+}
+
 f32 *getPlayerCraftPosition(s32 player) {
     (void)player;
     return craft;
@@ -171,6 +189,10 @@ static void capture_copies_map_palette_and_status(void) {
     check(s.objectives[0].text_id == 0x4A && s.objectives[3].text_id == 0x4D, "objective text ids");
     check(s.objectives[0].done == 1 && s.objectives[1].done == 0 && s.objectives[2].done == 1, "done flags");
     check(s.objectives[3].hidden == 1 && s.objectives[0].hidden == 0, "hidden flags");
+    check(__builtin_strcmp(s.objective_text[0], "PROTECT THE SHIP") == 0, "objective text copied on the game thread");
+    check(s.objective_text[1][0] == '\0', "a missing text is empty");
+    check(__builtin_strlen(s.objective_text[2]) == 127 && s.objective_text[2][0] == 'A', "a long text is cut at 127");
+    check(__builtin_strcmp(s.objective_text[3], "LOCATE CRASHED REBEL SHIP") == 0, "hidden objectives keep their text");
     check(s.shield_upper == RS64_RGBA(0x4F, 0xD9, 0x26, 0xB9), "shield upper from colors[2]");
     check(s.shield_lower == RS64_RGBA(0xFF, 0xFF, 0x00, 0x5C), "shield lower from colors[3]");
     check(s.lives == 3, "lives");

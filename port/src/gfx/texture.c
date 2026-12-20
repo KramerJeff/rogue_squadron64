@@ -253,6 +253,7 @@ int rs64_gfx_texture_for_tile(Rs64GfxFrame *f, int tile) {
     tex->clamp_t = (t->cmt & G_TX_CLAMP) || t->maskt == 0;
     tex->mirror_s = (t->cms & G_TX_MIRROR) != 0;
     tex->mirror_t = (t->cmt & G_TX_MIRROR) != 0;
+    tex->nearest = 0;
     tex->rgba = malloc(w * h * sizeof(u32));
     if (tex->rgba == NULL) {
         fprintf(stderr, "rs64: out of memory for a %ux%u texture\n", (unsigned)w, (unsigned)h);

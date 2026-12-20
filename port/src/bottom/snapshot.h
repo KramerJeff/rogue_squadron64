@@ -15,6 +15,7 @@ typedef struct {
     float cone_dir_x, cone_dir_z, cone_alpha;
     int objective_count;
     struct { u8 text_id; u8 done; u8 hidden; } objectives[4];
+    char objective_text[4][128];
     u32 shield_upper, shield_lower;
     int lives;
     int has_weapon, weapon_id, weapon_level, weapon_ammo;

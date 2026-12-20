@@ -13,6 +13,13 @@ typedef struct {
     int tex[2];
 } Rs64GlesProgram;
 
+typedef struct Rs64GlesTarget Rs64GlesTarget;
+
+Rs64GlesTarget *rs64_gles_target_create(int width, int height);
+void rs64_gles_target_destroy(Rs64GlesTarget *t);
+void rs64_gles_draw_frame_to(Rs64GlesTarget *t, const Rs64GfxFrame *f);
+void rs64_gles_target_read_rgba(Rs64GlesTarget *t, u8 *out);
+unsigned int rs64_gles_target_framebuffer(const Rs64GlesTarget *t);
 int rs64_gles_offscreen_init(int width, int height);
 int rs64_gles_target_init(int width, int height);
 int rs64_gles_window_bind(void);

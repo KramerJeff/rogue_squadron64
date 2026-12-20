@@ -26,6 +26,7 @@ typedef struct {
 typedef struct {
     u16 width, height;
     u8 clamp_s, clamp_t, mirror_s, mirror_t;
+    u8 nearest;
     u32 *rgba;
     u64 key;
 } Rs64GfxTexture;

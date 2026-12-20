@@ -84,7 +84,29 @@ static void test_render_size_parse(void) {
     parse("99999999999x240", 0, 0, 0);
 }
 
+static void fit(int w, int h, int x, int y, int vw, int vh) {
+    int gx = -1;
+    int gy = -1;
+    int gw = -1;
+    int gh = -1;
+
+    rs64_viewport_fit(w, h, 1240, 1080, &gx, &gy, &gw, &gh);
+    if (gx != x || gy != y || gw != vw || gh != vh) {
+        fprintf(stderr, "FAIL: fit %dx%d gives %d,%d %dx%d, want %d,%d %dx%d\n", w, h, gx, gy, gw, gh, x, y, vw, vh);
+        failures++;
+    }
+}
+
+static void test_bottom_window_letterboxes_at_1240_1080(void) {
+    fit(620, 540, 0, 0, 620, 540);
+    fit(1240, 1080, 0, 0, 1240, 1080);
+    fit(1000, 540, 190, 0, 620, 540);
+    fit(620, 800, 0, 130, 620, 540);
+    fit(0, 0, 0, 0, 0, 0);
+}
+
 int main(void) {
+    test_bottom_window_letterboxes_at_1240_1080();
     test_render_size_follows_the_window();
     test_render_size_offscreen_and_fixed();
     test_render_size_parse();

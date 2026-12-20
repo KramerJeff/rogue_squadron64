@@ -40,6 +40,11 @@ u8 getHudSecondaryWeaponCount(void) {
     return 5;
 }
 
+char *getGameOrFrontText(s32 textId) {
+    (void)textId;
+    return "OBJECTIVE";
+}
+
 static void check(int ok, const char *what) {
     if (!ok) {
         fprintf(stderr, "FAIL %s\n", what);

@@ -99,6 +99,27 @@ unsigned int rs64_gles_framebuffer(void) {
 void rs64_gles_context_lost(void) {
 }
 
+unsigned int rs64_gles_generation(void) {
+    return 0;
+}
+
+Rs64GlesTarget *rs64_gles_target_create(int width, int height) {
+    gl_used();
+    return NULL;
+}
+
+void rs64_gles_draw_frame_to(Rs64GlesTarget *t, const Rs64GfxFrame *f) {
+    gl_used();
+}
+
+void rs64_gles_target_read_rgba(Rs64GlesTarget *t, u8 *out) {
+    gl_used();
+}
+
+unsigned int rs64_gles_target_framebuffer(const Rs64GlesTarget *t) {
+    return 0;
+}
+
 void rs64_overlay_draw(const Rs64FrameStats *s, int changed, int w, int h) {
     gl_used();
 }

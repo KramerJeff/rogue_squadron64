@@ -164,6 +164,7 @@ show any of them. Guess 25 (the TM mark) is carried by owner decision.
 |---|---|---|---|
 | 123 | The radar's texture coordinates count 64 units per texel (4096 across the 64-texel map, as `updateRadarMapTexCoords`' 0.45 x 4096 radius suggests) and s sits in the high half of each face's coordinate word (as guess 79), so `map_u`, `map_v` = (s & 0xFFF) / 64, (t & 0xFFF) / 64 put the craft where the top radar's centre is (6 Task 3) | Task 5: the bottom radar drawn from `map_u`, `map_v` and `heading_*` beside the top radar (placement both) in level 0 show the same terrain under the centre while flying | a bottom radar map offset or scrolling the wrong way |
 | 124 | The HUD's `texIds` and `fontTexIds` are material ids (indexes into `gMaterialSlots`), so `rs64_bottom_game_image` reaches the right `TextureDataSlot` through `gMaterialSlots[id].textureSlot` (6 Task 4) | Task 5: the bottom screen's weapon icon and lives digits drawn with `rs64_bottom_game_image` match the top HUD's in level 0 | a wrong or missing picture on the bottom screen |
+| 126 | One GL context drives both desktop windows on every SDL video backend, and swap interval 0 set while the bottom window is current applies only to that window (as with X11 EGL under WSLg) (6 Task 6) | Run the desktop build with two windows on a native X11 and a Wayland session; both windows draw, and the top keeps 30 fps in level 0 | a black or frozen bottom window, or a top that drops to the display rate |
 
 ## Confirmed
 

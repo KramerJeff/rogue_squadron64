@@ -19,7 +19,9 @@ TARGETS = {
     "mission": ["--input", str(SCRIPTS / "to_mission.txt"), "--fixed-step", "--exit-at", "mission_frame#5"],
     "results": ["--input", str(SCRIPTS / "to_results.txt"), "--fixed-step", "--complete-mission", "300",
                 "--exit-at", "results_screen+3"],
+    "bottom": ["--mission", "0", "--fixed-step", "--exit-at", "mission_frame#5", "--headless"],
 }
+SHOT_FLAGS = {"bottom": "--screenshot-bottom"}
 
 
 def golden_dir():
@@ -36,7 +38,7 @@ def check(rs64, rom, name, timeout):
     save = tempfile.mkdtemp(prefix="rs64_golden_")
     try:
         target = TARGETS.get(name, ["--exit-at", name])
-        run = subprocess.run([rs64, "--rom", rom, "--save-dir", save, *target, "--screenshot", str(new),
+        run = subprocess.run([rs64, "--rom", rom, "--save-dir", save, *target, SHOT_FLAGS.get(name, "--screenshot"), str(new),
                               "--timeout", str(timeout)], capture_output=True, text=True)
     finally:
         shutil.rmtree(save, ignore_errors=True)
