@@ -49,8 +49,8 @@ static void test_set_ignores_out_of_range(void) {
     check(rs64_settings_get(RS64_SET_ANTI_ALIASING) == 0, "AA 3 is ignored");
     rs64_settings_set(RS64_SET_ANTI_ALIASING, -1);
     check(rs64_settings_get(RS64_SET_ANTI_ALIASING) == 0, "AA -1 is ignored");
-    rs64_settings_set(RS64_SET_WIDESCREEN, 2);
-    check(rs64_settings_get(RS64_SET_WIDESCREEN) == 0, "widescreen 2 is ignored");
+    rs64_settings_set(RS64_SET_WIDESCREEN, 3);
+    check(rs64_settings_get(RS64_SET_WIDESCREEN) == 0, "widescreen 3 is ignored");
 }
 
 static void test_set_bumps_generation_only_on_change(void) {
@@ -148,6 +148,17 @@ static void test_labels(void) {
     check(rs64_settings_values(RS64_SET_HD_TEXTURES) == 2, "HD has 2 values");
 }
 
+static void test_fill_label_and_file_value(void) {
+    char dir[512], path[600];
+    make_dir(dir, sizeof dir);
+    snprintf(path, sizeof path, "%s/settings.ini", dir);
+    check(strcmp(rs64_settings_value_label(RS64_SET_WIDESCREEN, 2), "FILL") == 0, "widescreen fill label");
+    write_file(path, "widescreen=fill\n");
+    rs64_settings_reset();
+    check(rs64_settings_load(path) == 1, "fill file loads");
+    check(rs64_settings_get(RS64_SET_WIDESCREEN) == 2, "widescreen=fill loads as 2");
+}
+
 int main(void) {
     test_defaults_are_zero();
     test_set_ignores_out_of_range();
@@ -159,6 +170,7 @@ int main(void) {
     test_save_to_unwritable_folder_returns_0();
     test_startup_is_loaded_value();
     test_labels();
+    test_fill_label_and_file_value();
     if (failures != 0) {
         return 1;
     }
