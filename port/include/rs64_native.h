@@ -62,4 +62,14 @@ void rs64_musyx_voice_in_ram(int voice);
 unsigned short rs64_jfif_width(void *state);
 unsigned short rs64_jfif_height(void *state);
 
+#define RS64_WIDE_MARK_AREA 0x00575301u
+#define RS64_WIDE_MARK_SHIFT 0x00575302u
+float rs64_widescreen_x_scale(float aspect);
+float rs64_widescreen_current(void);
+float rs64_widescreen_wide_scale(void);
+int rs64_widescreen_hud_shift(int x, int screen_width);
+void rs64_widescreen_shift_set(const void *key, int dx);
+int rs64_widescreen_shift_for(const void *key);
+void rs64_widescreen_shift_clear(void);
+
 #endif

@@ -29,6 +29,33 @@ static void fit_ratio(int w, int h, int num, int den, int *vw, int *vh) {
     }
 }
 
+float rs64_widescreen_aspect(int wide, int drawable_w, int drawable_h) {
+    if (wide == RS64_WIDE_16_9) {
+        return 16.0f / 9.0f;
+    }
+    if (wide == RS64_WIDE_FILL && drawable_w > 0 && drawable_h > 0) {
+        return (float)drawable_w / (float)drawable_h;
+    }
+    return 4.0f / 3.0f;
+}
+
+void rs64_viewport_aspect(int w, int h, int wide, int *x, int *y, int *vw, int *vh) {
+    if (wide == RS64_WIDE_FILL) {
+        *x = 0;
+        *y = 0;
+        *vw = w;
+        *vh = h;
+        return;
+    }
+    if (wide != RS64_WIDE_16_9) {
+        rs64_viewport_4_3(w, h, x, y, vw, vh);
+        return;
+    }
+    fit_ratio(w, h, 16, 9, vw, vh);
+    *x = (w - *vw) / 2;
+    *y = (h - *vh) / 2;
+}
+
 void rs64_render_size_for(int setting_res, int wide, int fixed_w, int fixed_h, int windowed, int drawable_w, int drawable_h, int *w, int *h) {
     if (fixed_w > 0 && fixed_h > 0) {
         *w = fixed_w;

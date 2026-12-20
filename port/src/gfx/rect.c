@@ -7,6 +7,7 @@
 #define OP_TEXRECT 0xE4
 #define OP_TEXRECTFLIP 0xE5
 #define OP_FILLRECT 0xF6
+#define WIDE_REACH 4096.0f
 
 typedef struct {
     float x, y, z, w, s, t;
@@ -113,13 +114,20 @@ static void fill_rect(Rs64GfxFrame *f, const Rs64GfxState *s, u32 w0, u32 w1) {
     Rs64GfxDraw proto = s->draw;
     float extra = inclusive(s) ? 1.0f : 0.0f;
     u8 rgba[4];
+    float x0 = (float)bits(w1, 14, 10);
+    float x1 = bits(w0, 14, 10) + extra;
 
     proto.screen_space = 1;
     proto.st_in_texels = 0;
     unbind(&proto);
     fill_colour(s, rgba);
-    screen_quad(f, &proto, (float)bits(w1, 14, 10), (float)bits(w1, 2, 10), bits(w0, 14, 10) + extra,
-                bits(w0, 2, 10) + extra, 0, 0, 0, 0, 0, rgba);
+    if (s->draw.wide && s->cimg_width != 0 && x0 <= 1.0f) {
+        x0 = -WIDE_REACH;
+    }
+    if (s->draw.wide && s->cimg_width != 0 && x1 >= (float)s->cimg_width - 1.0f) {
+        x1 = (float)s->cimg_width + WIDE_REACH;
+    }
+    screen_quad(f, &proto, x0, (float)bits(w1, 2, 10), x1, bits(w0, 2, 10) + extra, 0, 0, 0, 0, 0, rgba);
 }
 
 static void texture_rect(Rs64GfxFrame *f, const Rs64GfxState *s, const Gfx *cmd, int flip) {

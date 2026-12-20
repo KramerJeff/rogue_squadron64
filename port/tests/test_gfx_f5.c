@@ -118,10 +118,60 @@ static void othermode_h_masked(void) {
     check(rs64_gfx_debug_state()->draw.env_color == 0x55667788, "othermode mask: the next command runs");
 }
 
+static void fill_screen(Gfx **p) {
+    cmd(p, 0xFF10013F, 0x00100000);
+    cmd(p, 0xE3001402, 0x00300000);
+    cmd(p, 0xF64FC3BC, 0x00000000);
+}
+
+static void widescreen_marks_reach_the_draw(void) {
+    Gfx *list = begin(2);
+    Gfx *p = list;
+
+    cmd(&p, 0x00575301, 1);
+    cmd(&p, 0x00575302, (u32)-212);
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 1, "widescreen: one fill draw");
+    check(frame.draw_count == 1 && frame.draws[0].wide == 1, "widescreen: the area mark reaches the draw");
+    check(frame.draw_count == 1 && frame.draws[0].x_shift == -53.0f, "widescreen: the shift mark is in quarter pixels");
+    check(frame.vertex_count == 6 && frame.vertices[0].x < -1000.0f, "widescreen: a full-width fill reaches past the sides");
+}
+
+static void widescreen_fill_reaches_only_the_edge_it_touches(void) {
+    Gfx *list = begin(4);
+    Gfx *p = list;
+
+    cmd(&p, 0x00575301, 1);
+    cmd(&p, 0xFF10013F, 0x00100000);
+    cmd(&p, 0xE3001402, 0x00300000);
+    cmd(&p, 0xF6190000 | (239u << 2), 0x00000000);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.vertex_count == 6 && frame.vertices[0].x < -1000.0f, "widescreen: a fill at the left edge reaches left");
+    check(frame.vertex_count == 6 && frame.vertices[1].x == 101.0f, "widescreen: its right side stays");
+}
+
+static void widescreen_marks_end_with_the_list(void) {
+    Gfx *list = begin(3);
+    Gfx *p = list;
+
+    fill_screen(&p);
+    cmd(&p, 0xB8000000, 0);
+    run(list);
+    check(frame.draw_count == 1 && frame.draws[0].wide == 0 && frame.draws[0].x_shift == 0.0f,
+          "widescreen: a new list starts without marks");
+    check(frame.vertex_count == 6 && frame.vertices[0].x == 0.0f, "widescreen: an unmarked fill keeps its corners");
+}
+
 int main(void) {
     op_stats_count_and_flag_unknown();
     texture_size_sets_texture_scale();
     large_texture_size_keeps_high_half();
     othermode_h_masked();
+    widescreen_marks_reach_the_draw();
+    widescreen_fill_reaches_only_the_edge_it_touches();
+    widescreen_marks_end_with_the_list();
     return failures != 0;
 }

@@ -241,7 +241,7 @@ if(NOT ANDROID)
         ${RS64_ROOT}/port/tests/game_phased_view.c
         ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_PATCHED}/src/main/matrix_frame_math.c
         ${RS64_ROOT}/port/src/hand_asm.c)
-    rs64_add_game_test(test_game_hud ${RS64_ROOT}/port/tests/game_radar_view.c ${RS64_ROOT}/port/tests/game_hud_targeting_view.c ${RS64_ROOT}/port/tests/game_dat_triggers_view.c
+    rs64_add_game_test(test_game_hud ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/tests/game_radar_view.c ${RS64_ROOT}/port/tests/game_hud_targeting_view.c ${RS64_ROOT}/port/tests/game_dat_triggers_view.c
         ${RS64_ROOT}/port/tests/game_spline_view.c ${RS64_ROOT}/port/tests/game_cockpit_view.c
         ${RS64_PATCHED}/src/main/math_vec_trig.c ${RS64_ROOT}/port/src/hand_asm.c)
     rs64_add_game_test(test_game_water_craft)
@@ -262,7 +262,7 @@ if(NOT ANDROID)
     target_link_options(test_game_camera_los PRIVATE -fsanitize=address)
     target_compile_options(test_game_player_render PRIVATE -fsanitize=address -fno-omit-frame-pointer)
     target_link_options(test_game_player_render PRIVATE -fsanitize=address)
-    rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
+    rs64_add_game_test(test_game_camera ${RS64_ROOT}/port/src/widescreen.c ${RS64_ROOT}/port/tests/game_camera_sky_view.c ${RS64_ROOT}/port/tests/game_camera_cutscene_view.c
         ${RS64_ROOT}/port/tests/game_camera_subtitle_view.c ${RS64_ROOT}/port/tests/game_camera_mesh_view.c
         ${RS64_ROOT}/port/tests/game_camera_mission_view.c
         ${RS64_ROOT}/port/tests/game_env_map_view.c ${RS64_ROOT}/port/tests/game_camera_terrain_stubs.c
@@ -294,7 +294,7 @@ target_include_directories(rs64_port PRIVATE ${RS64_NATIVE_INCLUDES})
 target_sources(rs64_port PRIVATE ${RS64_ROOT}/port/src/spline.c ${RS64_ROOT}/port/src/lit_faces.c)
 
 function(rs64_add_io name with_sdl)
-    add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/viewport.c
+    add_library(${name} OBJECT ${RS64_ROOT}/port/src/present.c ${RS64_ROOT}/port/src/viewport.c ${RS64_ROOT}/port/src/widescreen.c
         ${RS64_ROOT}/port/src/input/input.c ${RS64_ROOT}/port/src/audio/sink.c
         ${RS64_ROOT}/port/src/overlay.c ${RS64_ROOT}/port/src/overlay_gl.c ${RS64_ROOT}/port/src/frame_stats.c ${RS64_ROOT}/port/src/settings.c
         ${RS64_ROOT}/port/src/font.c ${RS64_ROOT}/port/src/panel.c ${RS64_ROOT}/port/src/panel_gl.c)

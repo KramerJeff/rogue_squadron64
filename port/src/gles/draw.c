@@ -25,6 +25,11 @@ static GLuint vbo;
 static GLuint white;
 static GLuint *frame_textures;
 static u32 frame_texture_cap;
+static int widescreen_on;
+
+void rs64_gles_set_widescreen(int on) {
+    __atomic_store_n(&widescreen_on, on, __ATOMIC_RELAXED);
+}
 
 static u32 field(u32 w, int shift, int width) {
     return (w >> shift) & ((1u << width) - 1);
@@ -195,6 +200,9 @@ static void depth_state(const Rs64GfxDraw *d, u32 cycle, int out_h) {
 
 typedef struct {
     float sx;
+    float ox;
+    float out_w;
+    int wide;
     float out_h;
     Rs64ViOutput y;
 } Placement;
@@ -212,18 +220,52 @@ static void clip_rows(const Placement *pl, float x0, float x1, float top, float 
     if (b < t) {
         b = t;
     }
-    rs64_gles_span(x0, x1, pl->sx, &x, &w);
+    rs64_gles_span(x0 + pl->ox, x1 + pl->ox, pl->sx, &x, &w);
     glEnable(GL_SCISSOR_TEST);
     glScissor(x, (GLint)pl->out_h - b, w, b - t);
 }
 
 static void scissor(const Rs64GfxDraw *d, const Placement *pl, float fb_w) {
-    if (d->scissor[2] <= d->scissor[0] || d->scissor[3] <= d->scissor[1]) {
-        clip_rows(pl, 0, fb_w, pl->y.top, pl->y.bottom);
+    float x0 = d->scissor[0] / 4.0f;
+    float x1 = d->scissor[2] / 4.0f;
+    int full = d->scissor[2] <= d->scissor[0] || d->scissor[3] <= d->scissor[1];
+
+    if (pl->wide && d->wide && (full || (x0 <= 1.0f && x1 >= fb_w - 1.0f))) {
+        x0 = -pl->ox;
+        x1 = fb_w + pl->ox;
+    } else if (full) {
+        x0 = 0;
+        x1 = fb_w;
+    }
+    if (full) {
+        clip_rows(pl, x0, x1, pl->y.top, pl->y.bottom);
         return;
     }
-    clip_rows(pl, d->scissor[0] / 4.0f, d->scissor[2] / 4.0f, pl->y.offset + d->scissor[1] / 4.0f * pl->y.scale,
+    clip_rows(pl, x0, x1, pl->y.offset + d->scissor[1] / 4.0f * pl->y.scale,
               pl->y.offset + d->scissor[3] / 4.0f * pl->y.scale);
+}
+
+static void black_sides(const Placement *pl, float fb_w) {
+    int x;
+    int w;
+    GLint out_w = (GLint)pl->out_w;
+    GLint h = (GLint)pl->out_h;
+
+    if (!pl->wide) {
+        return;
+    }
+    rs64_gles_span(pl->ox, fb_w + pl->ox, pl->sx, &x, &w);
+    glEnable(GL_SCISSOR_TEST);
+    glClearColor(0, 0, 0, 1);
+    if (x > 0) {
+        glScissor(0, 0, x, h);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    if (x + w < out_w) {
+        glScissor(x + w, 0, out_w - (x + w), h);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    glDisable(GL_SCISSOR_TEST);
 }
 
 static void black_bands(const Placement *pl, int out_w) {
@@ -274,12 +316,17 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
     float fb_w = f->width != 0 ? (float)f->width : DEFAULT_WIDTH;
     float fb_h = f->height != 0 ? (float)f->height : DEFAULT_HEIGHT;
     Placement pl;
+    float view_w;
     u32 i;
 
     setup();
     frame_number++;
     rs64_gles_size(&out_w, &out_h);
-    pl.sx = out_w / fb_w;
+    view_w = rs64_gles_virtual_width(fb_w, out_w, out_h, __atomic_load_n(&widescreen_on, __ATOMIC_RELAXED));
+    pl.wide = view_w > fb_w;
+    pl.ox = (view_w - fb_w) / 2.0f;
+    pl.sx = out_w / view_w;
+    pl.out_w = (float)out_w;
     pl.out_h = (float)out_h;
     if (f->vi.valid) {
         rs64_vi_place_output(&f->vi, out_h, &pl.y);
@@ -293,6 +340,7 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
     glViewport(0, 0, out_w, out_h);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     black_bands(&pl, out_w);
+    black_sides(&pl, fb_w);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
@@ -332,7 +380,10 @@ void rs64_gles_draw_frame(const Rs64GfxFrame *f) {
             glUniform4fv(p->vp_trans, 1, d->viewport_trans);
         }
         if (p->fb >= 0) {
-            glUniform2f(p->fb, fb_w, fb_h);
+            glUniform2f(p->fb, view_w, fb_h);
+        }
+        if (p->xoff >= 0) {
+            glUniform1f(p->xoff, pl.ox + d->x_shift);
         }
         if (p->ymap >= 0) {
             glUniform2f(p->ymap, pl.y.scale / out_h, pl.y.offset / out_h);

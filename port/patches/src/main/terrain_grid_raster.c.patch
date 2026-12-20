@@ -13,7 +13,15 @@
  
  struct GridNode;
  struct hmp_related_linked_list;
-@@ -750,8 +752,8 @@
+@@ -731,6 +733,7 @@
+     ray[0] *= gTerrainFrustumEdgeLength;
+     ray[1] *= gTerrainFrustumEdgeLength;
+     ray[2] *= gTerrainFrustumEdgeLength;
++    ray[0] *= rs64_widescreen_wide_scale();
+     camMtx = *camMtxPtr;
+     camMtx.m[3][0] = gTerrainViewFrustum[0][0];
+     camMtx.m[3][1] = gTerrainViewFrustum[0][1];
+@@ -750,8 +753,8 @@
      if (farthest == NULL) {
          return 0;
      }
@@ -24,7 +32,7 @@
  }
  
  void markLowLodCellsInGrid(f32 minX, f32 maxX, f32 minZ, f32 maxZ) {
-@@ -857,12 +859,14 @@
+@@ -857,12 +860,14 @@
  
      sprintf(path, "%s/hmp", levelDir);
      size = get_asset_size_extra(gDataManifestSlot, path);
@@ -45,7 +53,7 @@
      gLevelTerrain.tile_indices = hmpFile->tile_indices;
      gLevelTerrain.tiles = hmpFile->tiles;
  
-@@ -932,6 +936,7 @@
+@@ -932,6 +937,7 @@
      i = findAssetAcrossSegments(gMainLoopWorkerId, NULL, gDataManifestSlot, path, 0);
      setupAssetDma(gMainLoopWorkerId, NULL, (void *) i, 0, size, gLevelTerrain.tex_pointer);
      teardownAssetDma(gMainLoopWorkerId, (void *) i);
@@ -53,7 +61,7 @@
      for (i = 0; i < hmpFile->texture_count; i++) {
          ((u16 *) gLevelTerrain.tex_pointer)[(i << 1) | 1] = 0xFFFF;
      }
-@@ -1030,40 +1035,50 @@
+@@ -1030,40 +1036,50 @@
  struct TerrainRenderNode {
      struct TerrainRenderNode *next; /* 0x00 */
      struct TerrainRenderNode *prev; /* 0x04 */
@@ -119,7 +127,7 @@
  
  struct TerrainRenderArg {
      u8 *camera;
-@@ -1142,10 +1157,10 @@
+@@ -1142,10 +1158,10 @@
                  farthest = NULL;
                  gTerrainViewDistance = 22.0f;
              } else {
@@ -132,7 +140,7 @@
              near = far * gFogStartFraction;
              setFogParams(gLevelClearColor.r, gLevelClearColor.g, gLevelClearColor.b, near, 32.0f / (far - near));
              setFogEnabled(1);
-@@ -1181,7 +1196,7 @@
+@@ -1181,7 +1197,7 @@
              terrain->prevViewDir[2] = gSceneViewSlots[0].camera->mtx.m[2][2];
              normalize_vector(terrain->prevViewDir);
              if (farthest != NULL) {
@@ -141,7 +149,7 @@
                  mtx = terrain->mtx;
                  buildScaleMat34(mtx, 1.0f, gLevelTerrain.heightScale * 0.0625f, 1.0f);
                  translateMat34(mtx, origin[0], origin[1], origin[2]);
-@@ -1366,7 +1381,7 @@
+@@ -1366,7 +1382,7 @@
      hmpFile = NULL;
      if (gCurrentLevel != 10) {
          allocAndInitGridCellArray(maxCells);
@@ -150,7 +158,7 @@
      }
      ((s32 (*)(s32, char *, char *)) load_level_hmp)(0, gLevelDirPath, gLevelDirPath);
      loadDatFile(gLevelDirPath);
-@@ -1425,7 +1440,7 @@
+@@ -1425,7 +1441,7 @@
          gTerrainNearListDistSq = fogDist;
          gTerrainNearListDistSq = fogDist * fogDist * gTerrainViewDistance * gTerrainViewDistance;
      }
