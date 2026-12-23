@@ -71,48 +71,7 @@ In rough order of value.
      notes in `docs/` (the section 5 investigators' parsers for cutscene, HOB and DAT files, in `~/rs64_work/s5*/` in
      WSL, are a start).
    - The zlib version question in the README.
-4. **A native port for the AYN Thor** (design: `superpowers/specs/2026-12-13-ayn-thor-native-port-design.md`,
-   milestones 0 to 8). Milestone 1 is done (2026-12-13, `HISTORY.md`, "Thor port milestone 1"): all 157 game C
-   files compile with clang into `rs64_game`, and [`port/undefined_symbols.md`](port/undefined_symbols.md) lists
-   the 222 symbols still needed (62 libultra, 49 hand-written assembly, 69 rodata still in assembly, 29 linker, 9
-   libc, 4 other). Milestone 0 is done (2026-12-14, `port/thor_display_probe.md`): the bottom screen is its own display, a `Presentation` shows on it, one GL context draws to both, and both run at 60 Hz.
-   Milestone 2a is done (2026-12-13, `HISTORY.md`, "Thor port milestone 2a"): port code replaces libultra and
-   `build/native/rs64` boots headless from the ROM through the save-data load; 86 symbols remain (4 libultra, 47
-   hand-written assembly, 4 rodata in assembly, 20 linker, 9 libc, 2 other). Next: 2b, audio (the MusyX
-   hand-written assembly, the 47 above), and 2c, the renderer and a window up to the title screen. The headless boot
-   also runs on the Thor itself (arm64 NDK build over `adb`).
-   Milestone 2c is done (2026-12-14, `HISTORY.md`, "Thor port milestone 2c"): the Factor 5 microcode runs in C and
-   draws through OpenGL ES 3; the title screen matches a real N64 capture on the desktop and renders on the Thor.
-   95 patches; 53 symbols remain (4 libultra, 21 hand-written assembly, 0 rodata in assembly, 19 linker, 7 libc,
-   2 other). The guesses still open are in `port/open_guesses.md`.
-   Milestone 2b is done (2026-12-14, `HISTORY.md`, "Thor port milestone 2b"): MusyX, its audio microcode and the GSM
-   speech decoder run in C; the intro and title music play and the owner judged them by ear against a real N64.
-   99 patches; 37 symbols remain (4 libultra, 5 hand-written assembly, 0 rodata in assembly, 19 linker, 7 libc,
-   2 other).
-   Milestone 3a is done (2026-12-17, `HISTORY.md`, "Thor port milestone 3a"): gamepad, keyboard and scripted
-   input; the menus from the title to the hangar launch; the lighting, spline and display-list routines in C; a
-   render thread; overlay restores. 100 patches; 35 symbols remain (4 libultra, 3 hand-written assembly, 0 rodata in
-   assembly, 19 linker, 7 libc, 2 other). Next: 3b, the attract demo's mission draws.
-   Milestone 3b is done (2026-12-18, `HISTORY.md`, "Thor port milestone 3b"): the attract demos play through the
-   level cutscene into the mission and draw terrain, sky, models, fog, the radar and the HUD; the recorded input
-   replays the same way each run. 123 patches; 29 symbols remain (2 libultra, 3 hand-written assembly, 0 rodata in
-   assembly, 15 linker, 7 libc, 2 other). The demo golden image waits for the owner's N64 capture. Next: 3c, a
-   mission flown by hand (ask the owner for a hand-flown mission frame and the results screen before its goldens).
-   Milestone 3 is done (2026-12-19, `HISTORY.md`, "Thor port milestone 3"). 3c: level 0 is played by hand from a
-   fresh save through pause, quit, game over, mission complete, the extro and the results screen back to the bridge.
-   The owner flew it on the Thor app (build 678bab4) and found nothing to fix. 3d: every level loads to its first
-   mission frames, and the Naboo Starfighter unlocks. 130 patches; 10 symbols remain (2 libultra, 0 hand-written
-   assembly, 0 rodata in assembly, 0 linker, 6 libc, 2 other). The `mission`, `results` and `demo` golden images
-   wait for the owner's N64 captures.
-   Milestone 4 is done (2026-12-20, `HISTORY.md`, "Thor port milestone 4"): the audio microcode, MusyX, GSM speech
-   and SDL output were all in C by 2b and the cutscene fix; the last gap, 3D sound's float conversions, now behaves as
-   on the N64. The owner heard music, effects and voices on the Thor with no stutter. Milestone 5 is done but for
-   Task 8's tabled owner checks (`port/thor_app.md`, "Task 8 checks still to run"); Task 6 (lid, Home, resume)
-   passed on the Thor.
-   Milestone 6 is done (2026-12-20, `HISTORY.md`, "Thor port milestone 6"): the bottom screen shows the radar,
-   objectives, shields, lives and weapon, and the top screen drops them. The owner checked it on the Thor, including
-   lid close and Home, and re-checked it after the fixes ("worked great"; `port/thor_app.md`, "Milestone 6").
-   Next: to be decided with the owner.
+4. **A native port for the AYN Thor**: moved to its own repository on 2026-12-20; the native port (AYN Thor and desktop) lives in its own repository, [rogue_squadron64_port](https://github.com/KramerJeff/rogue_squadron64_port), which builds on this decompilation.
 
 ## Naming and documentation plan
 

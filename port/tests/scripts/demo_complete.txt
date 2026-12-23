@@ -1,2 +1,0 @@
-wait demo_start
-wait mission_start

@@ -66,6 +66,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Thor port milestone 3b: the demo mission draws](#thor-port-milestone-3b-the-demo-mission-draws-2026-12-18) (2026-12-18)
 - [Thor port milestone 3: level 0 by hand and every level loads](#thor-port-milestone-3-level-0-by-hand-and-every-level-loads-2026-12-19) (2026-12-19)
 - [Thor port milestone 6: both screens](#thor-port-milestone-6-both-screens-2026-12-20) (2026-12-20)
+- [Native port moved to its own repository](#native-port-moved-to-its-own-repository-2026-12-20) (2026-12-20)
 
 ## Port pass from the build-check fork (2026-11-28)
 
@@ -2007,3 +2008,9 @@ Deferred minors, by area:
   does not pause; if the system ignores hiding the bars, a bar could cover the bottom 55 px.
 - Tests: the default placement and its initial availability are never checked; `test_bottom_surface` reads `opened`
   without atomics and has no case for two threads losing the surface together.
+
+## Native port moved to its own repository (2026-12-20)
+
+The port (`port/`, `docs/port/`, `tools/port/` and its specs and plans in `docs/superpowers/`) moved to
+[rogue_squadron64_port](https://github.com/KramerJeff/rogue_squadron64_port), which keeps the full history. The
+port sections above stay as a record; their links to port files point at files now in that repository.
