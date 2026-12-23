@@ -7,8 +7,8 @@ source that compiles, with the original compilers, to a ROM byte-identical to th
 sha1  ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d  rogue_squadron.z64
 ```
 
-**The full build matches today.** Every function not yet written in C is assembled from its original instructions,
-so the ROM comes out identical at every commit, and each function moved from assembly to C has to keep it that way.
+**The full build matches today.** Every function of the game's C files is in C. The ROM comes out identical at every
+commit, and every change to the code has to keep it that way.
 
 This repository contains no game code or assets from the ROM. You need your own legally obtained copy of the game.
 
@@ -21,7 +21,7 @@ This repository contains no game code or assets from the ROM. You need your own 
 - [How the build works](#how-the-build-works)
 - [Repository layout](#repository-layout)
 - [Code architecture of the game](#code-architecture-of-the-game)
-- [Matching a function](#matching-a-function)
+- [Changing code and keeping the match](#changing-code-and-keeping-the-match)
 - [Coordinating work](#coordinating-work)
 - [Documentation index](#documentation-index)
 - [Notes on zlib](#notes-on-zlib)
@@ -31,26 +31,20 @@ This repository contains no game code or assets from the ROM. You need your own 
 
 ## Progress
 
-Counts as of 2026-12-12, from the built objects. Functions are the `FUNC` symbols in each C file's object, without
-the padding `fake_func_*` stubs; "in asm" are those still `INCLUDE_ASM`. "Code bytes" is the `.text` of the C files
-minus the size of the functions still in assembly. To compare with earlier dates, use the asm column: 293 on
-2026-11-28, 111 on 2026-12-01, 47 on 2026-12-03, 4 on 2026-12-04, 3 on 2026-12-06, 2 on 2026-12-07, 0 now.
+Counts from the built objects, without the padding `fake_func_*` stubs. The last function, `mat3x3InverseInto`, matched
+on 2026-12-12 (see [`docs/HISTORY.md`](docs/HISTORY.md)). The code's data and bss moved into C on 2026-12-13.
 
-| Segment | C files | Files fully in C | Functions in C | Functions in asm | Function % | Code bytes % |
-|---|---:|---:|---:|---:|---:|---:|
-| `main` | 70 | 70 | 1,139 | 0 | **100%** | **100%** |
-| `zlib` (inflate only) | 8 | 8 | 27 | 0 | **100%** | **100%** |
-| `mission_overlay` | 69 | 69 | 782 | 0 | **100%** | **100%** |
-| `menu_overlay` | 9 | 9 | 210 | 0 | **100%** | **100%** |
-| `cinematic_overlay` | 1 | 1 | 58 | 0 | **100%** | **100%** |
-| **Total** | **157** | **157** | **2,216** | **0** | **100%** | **100%** |
+| Segment | C files | Functions in C | Functions in asm |
+|---|---:|---:|---:|
+| `main` | 70 | 1,139 | 0 |
+| `zlib` (inflate only) | 8 | 27 | 0 |
+| `mission_overlay` | 69 | 782 | 0 |
+| `menu_overlay` | 9 | 210 | 0 |
+| `cinematic_overlay` | 1 | 58 | 0 |
+| **Total** | **157** | **2,216** | **0** |
 
-`main` has two fewer C files than before 2026-12-04: `main/080E0` and `main/94A80` turned out to be hand-written
-assembly and are now built as splat `hasm` segments, together with the first three functions of `main/level_config`
-(14 functions in all).
-
-No function in the C files is left in assembly. The last one, `mat3x3InverseInto`, matched on 2026-12-12 when
-`main/math_vec_trig` stopped being built with `-ffast-math` (see [`docs/HISTORY.md`](docs/HISTORY.md)).
+The C files still pull in two kinds of generated assembly: 124 `INCLUDE_ASM` lines, all `fake_func_*` alignment
+padding, and 124 `INCLUDE_RODATA` lines for read-only constants.
 
 Not counted above, because they are not game C:
 
@@ -62,10 +56,10 @@ Not counted above, because they are not game C:
   (`main/25480`), part of the MusyX audio engine (`main/8F970`, and its note-rate and volume/pan math in
   `main/94A80`), a block that uses branches to load the program counter (`main/9E3D0`), `__udivdi3` and `floatToInt`
   (`main/080E0`), and three collision and decryption helpers at the start of `main/level_config` (`main/6B8B0_hasm`).
-- **Assets**: the data blob from ROM `0x144340` to the end of the 16 MB ROM, included as a binary.
+- **Assets**: the data blob from ROM `0x144340` to the end of the 16 MB ROM. The build unpacks it to files and packs it
+  back.
 
-For live numbers, run `python3 tools/match_queue.py` (functions left per file) and `python3 tools/depth_queue.py`
-(drafts by score, and mid-sized functions with no draft).
+What is left to do is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ### How the work has gone
 
@@ -108,6 +102,11 @@ For live numbers, run `python3 tools/match_queue.py` (functions left per file) a
   owner-approved tricks built on a union-constructor clobber. `mat3x3InverseInto` took none: the open MusyX source
   has the same routine with a plain `-(a - b)`, which showed that the math file was never built with `-ffast-math`.
   Every function in the C files is now C.
+- **12-14 Dec 2026**: all game data and bss moved into C, the data blob is unpacked and repacked by the build, and
+  `tools/convert_images.py` writes the game's images as PNG.
+- **20 Dec 2026**: the native port moved to
+  [its own repository](https://github.com/KramerJeff/rogue_squadron64_port).
+- **23 Dec 2026**: a **simplification pass** removed duplicate declarations, dead headers and finished tooling.
 
 ---
 
@@ -125,12 +124,13 @@ python3 -m venv ~/venvs/rogue_squadron64
 
 - **splat must be below 0.50.** The project uses 0.41.1. From 0.50, splat's overlay vram-overlap check rejects this
   yaml, because three overlays share one vram region.
-- `tools/m2c_func.py` runs m2c from `~/venvs/rogue_squadron64/bin/m2c`, so install it in that venv.
+- m2c is only needed if a function goes back to assembly. `tools/m2c_func.py` runs it from
+  `~/venvs/rogue_squadron64/bin/m2c`, so install it in that venv.
 - On WSL, create the venv in your Linux home directory. pip fails inside `/mnt/c`.
 - The first `make` downloads the two SN compilers and IDO 5.3 (for libultra, from
   [ido-static-recomp](https://github.com/decompals/ido-static-recomp)) into `tools/compilers/`, and
   [wibo](https://github.com/decompals/wibo), which runs the Windows `cc1n64.exe` on Linux.
-- Optional, for the permuter tools: clone [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) to
+- Optional, only for the permuter tools: clone [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) to
   `~/decomp-permuter`.
 
 ### Setup
@@ -145,7 +145,7 @@ python3 -m venv ~/venvs/rogue_squadron64
    (`git config submodule.ultralib.url https://github.com/decompals/ultralib.git`, and the same for
    `tools/asm-processor`) rather than editing `.gitmodules`.
 2. Copy your ROM to the repository root as **`rogue_squadron.z64`** and check its sha1. **Never commit it.**
-   `.gitignore` does not list it yet, so add it to `.git/info/exclude` and check `git status` before `git add`.
+   `.gitignore` lists it.
 3. Split the ROM:
    ```sh
    ~/venvs/rogue_squadron64/bin/splat split roguesquadron.yaml
@@ -153,15 +153,17 @@ python3 -m venv ~/venvs/rogue_squadron64
    ```
    splat rewrites those two tracked files on every split, so restore them straight afterwards. `asm/` and `assets/`
    are generated and not in git: split again after pulling any change to `roguesquadron.yaml`, `symbol_files/` or
-   `reloc_addrs.txt`.
+   `reloc_addrs.txt`, then delete `build/src` and `build/asm` before building (`make` does not track the `.s` files
+   that C files include).
 4. Build and check:
    ```sh
    make -j$(nproc)
    sha1sum build/tyler.z64        # ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d
    ```
-   The first `make` also unpacks the data blob into `assets/blob/` (`tools/extract_assets.py`) and every build packs
-   it back (`tools/pack_assets.py`). Edit a file under `assets/blob/files/` and `make` rebuilds the ROM with it; the
-   packer moves everything after it and rewrites the manifest. Delete `assets/blob/` to unpack afresh.
+   The first `make` also unpacks the data blob into `assets/blob/` (`tools/extract_assets.py`). `make` packs it back
+   (`tools/pack_assets.py`) whenever a file under it changes. Edit a file under `assets/blob/files/` and `make`
+   rebuilds the ROM with it; the packer moves everything after it and rewrites the manifest. Delete `assets/blob/` to
+   unpack afresh.
    `python3 tools/convert_images.py` then writes the game's textures and images as PNG files to `assets/png/`.
 5. Create the reference objects that the per-function checker compares against. Do this **only straight after the
    hash matched**:
@@ -179,7 +181,7 @@ If the checkout lives on the Windows side and the tools run in WSL:
 - Run git on the Windows side only. Inside WSL, git refuses `/mnt/c` with "dubious ownership".
 - `chmod` and `utime` fail on `/mnt/c`. The Makefile already works around this. `sed -i` prints "preserving
   permissions" warnings but still writes.
-- Keep LF line endings (`core.autocrlf=false`). `tools/permute_drafts.py` does not recognise drafts with CRLF.
+- Keep LF line endings (`core.autocrlf=false`).
 
 ---
 
@@ -220,23 +222,26 @@ expands macros differently from GNU `as`. [`tools/modern-asn64.py`](tools/modern
 and so on) before passing it to `mips-linux-gnu-as`. After changing it, run `python3 tools/test_modern_asn64.py`,
 then the full build and hash check.
 
-**Assembly inside C files.** A C file holds one `INCLUDE_ASM` line for each function still in assembly, in the
-original function order:
+**Dependencies.** `make` tracks headers (`build/src/**/*.d`), so a header edit rebuilds the files that include it. It
+also relinks when `provisional.ld`, `undefined_funcs_auto.txt` or `undefined_syms_auto.txt` changes. It does not track
+the `.s` files that C files include: after a re-split, delete `build/src` and `build/asm`. `make clean` removes the
+objects, libultra's included, but leaves `build/tyler.*` and `build/ref`.
 
-```c
-INCLUDE_ASM("asm/nonmatchings/main/musyx_synth", allocateSynthVoice);
-```
+**Assembly inside C files.** Two macros in [`include/include_asm.h`](include/include_asm.h) `.include` a file that splat
+wrote under `asm/nonmatchings/<segment>/<file>/`:
 
-The macro (in [`include/include_asm.h`](include/include_asm.h)) is an `__asm__` block that `.include`s
-`asm/nonmatchings/main/musyx_synth/allocateSynthVoice.s`, the function's original instructions as split by splat.
-`INCLUDE_RODATA` does the same for read-only data that no C function owns yet. Moving a function to C means
-replacing its `INCLUDE_ASM` line with C in the same place.
+- `INCLUDE_ASM(folder, name)` emits a function's original instructions. Only the `fake_func_*` alignment padding
+  still uses it.
+- `INCLUDE_RODATA(folder, name)` emits a read-only constant. Some are read by C through an `extern`; others are
+  unreferenced or padding.
 
-**Linker script.** The build links with **`provisional.ld`**, which is maintained by hand. `roguesquadron.ld` is
-splat's output: it is regenerated on every split and lacks the hand-added `*_BASEROM_START` / `*_ROM_SIZE` symbols
-that the overlay loader needs.
+**Linker script.** The build links with **`provisional.ld`**, which is maintained by hand. Nothing in the build reads
+`roguesquadron.ld`: it is the file splat writes its own script to. The tracked copy is not fresh splat output (it has
+the hand-added `*_BASEROM_START` / `*_ROM_SIZE` overlay symbols, which a split drops), so restore it after every split.
 
-**Native port.** The native port (AYN Thor and desktop) lives in its own repository, [rogue_squadron64_port](https://github.com/KramerJeff/rogue_squadron64_port), which builds on this decompilation. This repository holds only the matching decompilation.
+**Native port.** The port (AYN Thor and desktop) lives in its own repository,
+[rogue_squadron64_port](https://github.com/KramerJeff/rogue_squadron64_port), which builds on this decompilation. This
+repository holds only the matching decompilation.
 
 ---
 
@@ -246,13 +251,14 @@ that the overlay loader needs.
 |---|---|
 | `src/<segment>/<name>.c` | Game source, one file per original translation unit, named for what it mostly contains. Segments are `main`, `zlib`, `mission_overlay`, `menu_overlay` and `cinematic_overlay`. Until 2026-12-06 most files were named by ROM offset; the "File renames" section of [`docs/HISTORY.md`](docs/HISTORY.md) maps every new name to its offset. |
 | `include/<segment>/<file>.h` | Prototypes and local types for each source file. |
-| `include/*.h` | Game-wide types and globals (`common_types.h`, `common_variables.h`, `player.h`, `hud.h`, `dat.h`, `hob.h`, `levels.h`...). `common.h` only provides `INCLUDE_ASM` / `INCLUDE_RODATA`, so include `PR/ultratypes.h` and others yourself. |
+| `include/*.h` | Game-wide types and globals (`common_types.h`, `common_variables.h`, `player.h`, `hud.h`, `dat.h`, `hob.h`, `levels.h`...). `common.h` provides `INCLUDE_ASM` / `INCLUDE_RODATA`, so include `PR/ultratypes.h` and others yourself. `asm_helpers.h` holds the only three inline-assembly helpers. |
 | `roguesquadron.yaml` | The splat config: every segment and subsegment boundary in the ROM. |
+| `undefined_syms_auto.txt`, `undefined_funcs_auto.txt` | Addresses the linker assigns to names that no object defines. |
 | `symbol_files/*.txt` | Names and addresses of functions and globals, one file per segment, plus `ignored_symbols.txt`. |
 | `reloc_addrs.txt` | Relocation overrides for splat (for example to pair a `%hi`/`%lo` correctly). |
 | `provisional.ld` | The hand-maintained linker script used by the build. |
 | `Makefile` | The build, including the per-file compiler pins. |
-| `tools/` | Build and matching tools (see [Matching a function](#matching-a-function)). |
+| `tools/` | Build, check and asset tools (see [the tool table](#changing-code-and-keeping-the-match)). |
 | `ultralib/` | Submodule: decompiled libultra. The build compiles libultra from its sources, and the game code uses its headers. |
 | `docs/` | File-format and game-system notes, plus the matching-pass procedures. |
 | `asm/`, `assets/` | **Generated** by splat. Not in git. Never edit by hand: fix the yaml or symbol files and split again. Game data and bss are defined in the C files; `asm/data` is built only for the hand-written segments and `main/381C0`. |
@@ -341,71 +347,98 @@ match the PC version that [ReRogue](https://github.com/dpethes/rerogue) describe
 
 ---
 
-## Matching a function
+## Changing code and keeping the match
 
-The tools run in Linux or WSL, and each takes the C file path first:
+Every function is in C, so the daily work is editing C without changing the ROM. The tools run in Linux or WSL.
+
+**Check and build**
 
 | Command | What it does |
 |---|---|
-| `python3 tools/match_queue.py [file.c]` | Files with functions left, or one file's remaining functions, smallest first, with `float` and `jump table` notes |
-| `python3 tools/m2c_func.py <file.c> <func>` | First-draft C from [m2c](https://github.com/matt-kempster/m2c), using the file's own types as context |
 | `python3 tools/check_func.py <file.c> [func ...]` | Compiles the file in a temp dir (never touches `build/`) with the Makefile's compiler and flags for it. Prints `MATCH`, `asm` or `DIFF score=N` per function, a diff for each function named, any `PROBLEM:` lines, then `OBJECT MATCH` or `OBJECT DIFFERS`. `-d` diffs every mismatch; `--cc 272\|281`, `--opt O2\|O3`, `--cflags=...` and `<func> --try-compilers` are for experiments |
-| `bash tools/check_all.sh` | `check_func.py` over every C file |
-| `python3 tools/data_queue.py [--check\|--propose <object>]` | Data, rodata and bss still in splat's assembly with owner and users. `--check` fails on a bad owner range in `tools/data_owners.txt` or a C-defined symbol still assigned in the linker symbol files |
+| `python3 tools/check_func.py --snapshot` | Rewrites `build/ref/` from `build/`. Only straight after the hash matched |
+| `bash tools/check_all.sh [file.c ...]` | `check_func.py` over every C file, 10 at once (`JOBS=N` changes that) |
+| `python3 tools/data_queue.py --check` | Fails on a C-defined symbol that `undefined_syms_auto.txt` or `undefined_funcs_auto.txt` still assigns, and on a stale file in `asm/data`. Run it after a re-split or a change to data, symbols or the linker script |
+| `python3 tools/audit/audit.py all\|warnings\|analyze\|gcc\|decls [file.c ...]` | The code audit's static passes (Clang warnings, the Clang analyzer, GCC `-Wmaybe-uninitialized`, declarations compared across files). Writes to `~/rs64_audit/`; see `docs/code_audit/ISSUES.md` section 10 |
+| `bash tools/audit/host/run_host_sanitizers.sh` | Runs the portable C on the PC under ASan and UBSan ([its README](tools/audit/host/README.md)) |
+
+**Names and assets**
+
+| Command | What it does |
+|---|---|
+| `python3 tools/rename_symbols.py old=new ...` | Renames a global or function in the symbol files, source, headers and docs. How to apply one: [`docs/ROADMAP.md`](docs/ROADMAP.md#how-a-rename-is-applied) |
+| `python3 tools/naming_progress.py [--top N] [--files <file.c ...>]` | Counts the names still generated (`D_*`, `func_*`, `unkXX`, `argN`) |
+| `python3 tools/extract_assets.py`, `tools/pack_assets.py` | Unpack and pack the data blob. `make` runs both |
+| `python3 tools/convert_images.py` | Writes the game's images to `assets/png/` |
+
+**Tests**
+
+| Command | Run it after changing |
+|---|---|
+| `python3 tools/test_modern_asn64.py` | `tools/modern-asn64.py` (then the full build and hash) |
+| `python3 tools/test_check_func_data.py` | `tools/check_func.py` |
+| `python3 tools/test_data_queue.py` | `tools/data_queue.py` |
+| `python3 tools/test_assets.py` | `tools/extract_assets.py` or `tools/pack_assets.py` |
+| `python3 tools/test_convert_images.py` | `tools/convert_images.py` |
+
+**Only if a function goes back to assembly.** These have no input today.
+
+| Command | What it does |
+|---|---|
+| `python3 tools/match_queue.py [file.c]` | Files with functions left, or one file's remaining functions, smallest first |
+| `python3 tools/m2c_func.py <file.c> <func>` | First-draft C from [m2c](https://github.com/matt-kempster/m2c), using the file's own types as context |
 | `python3 tools/depth_queue.py [--drafts\|--by-file]` | Near-miss drafts by score, and functions of 201-800 instructions with no draft |
 | `python3 tools/try_enable_drafts.py <file.c>\|--all` | Switches on every draft that now matches, keeping it only if the file stays `OBJECT MATCH` |
 | `python3 tools/permute_func.py <file.c> <func> --run 900 -j 2 --stop-on-zero` | [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) on one function |
 | `python3 tools/permute_drafts.py [file.c ...] --time 600 --parallel 6` | The permuter over every `NON_MATCHING` draft. Writes nothing into the repo |
 | `python3 tools/permuter_best.py <func> [--diff]` | The best permuter candidate for a function |
-| `python3 tools/audit/audit.py all\|warnings\|analyze\|gcc\|decls [file.c ...]` | The code audit's static passes (Clang warnings, the Clang analyzer, GCC `-Wmaybe-uninitialized`, declarations compared across files). Writes to `~/rs64_audit/`; see `docs/code_audit/ISSUES.md` section 10 |
 | `python3 tools/audit/check_drafts.py` | Compiles every `NON_MATCHING` draft and checks the score in its comment |
 
 The loop:
 
-1. Pick a file (`match_queue.py`). Read `docs/matching/reports/<file>.md` if there is one: it lists what was
-   tried, the local structs, and what is blocked outside the file.
-2. Replace a function's `INCLUDE_ASM` line with C in the same place. `m2c_func.py` gives a starting point.
-3. Run `check_func.py <file.c> <func>` and iterate until it prints `MATCH`.
-4. The file is done when `check_func.py <file.c>` ends in **`OBJECT MATCH`**.
+1. Read `docs/matching/reports/<file>.md` if there is one: it lists what was tried and the local structs.
+2. Edit the C and run `check_func.py <file.c>`. The file is done when it ends in **`OBJECT MATCH`**.
+3. After any change outside `src/` (headers, yaml, symbols, linker script, Makefile), run the full build, the hash
+   check and `check_all.sh`.
 
 Rules:
 
-- **A near-miss that will not match** goes back to `INCLUDE_ASM`, with the draft underneath in exactly this shape.
-  The tools parse it, so use one comment line and no nested `#if`:
-  ```c
-  INCLUDE_ASM("asm/nonmatchings/main/XXXXX", someFunction);
-
-  #if 0
-  // NON_MATCHING: score N - <what still differs>
-  void someFunction(void) { ... }
-  #endif
-  ```
-- **Rodata.** Each file owns its read-only data. Write real literals (`0.5f`, `"fonts/%s"`) and real `switch`
-  statements, and delete the `INCLUDE_RODATA` line for anything the compiler now emits itself. Keep the line, and
-  use `extern`, only when a function still in assembly also uses that symbol. `check_func.py` reports a `.rodata`
-  size problem when this is wrong.
-- **No inline assembly** in C functions. The exceptions are the `sqrtfAsm` and `sqrtfAsmMovable` helpers (a bare
-  `sqrt.s` without the NaN check, volatile or not) and `fabsfAsm`, described in the worker brief. Never define symbols or data in an `__asm__` block to work around a
-  relocation: that is a fix for the symbol files or yaml.
+- **Declarations.** Declare a global or function once, in its owner's header, and include that header instead of
+  repeating the line in a C file. To fix a header, re-check every file that includes it with `check_all.sh`. No shared
+  header is known to be wrong today ([`docs/code_audit/ISSUES.md`](docs/code_audit/ISSUES.md) section 6).
+- **No inline assembly** in C functions. The exceptions are `sqrtfAsm` and `sqrtfAsmMovable` (a bare `sqrt.s` without
+  the NaN check, volatile or not) and `fabsfAsm`. They are defined once, in
+  [`include/asm_helpers.h`](include/asm_helpers.h), and described in the worker brief. Never define symbols or data in
+  an `__asm__` block to work around a relocation: that is a fix for the symbol files or yaml.
 - **Wrong symbols or relocations** (an unpaired `%lo`, a symbol that should be `gPlayers + 4`) are fixed in
   `symbol_files/` or `reloc_addrs.txt` followed by a fresh split. Never edit `asm/` by hand.
-- **Wrong shared header declarations**: fix the header and re-check every file that includes it with
-  `check_all.sh`. Known ones are listed in [`docs/code_audit/ISSUES.md`](docs/code_audit/ISSUES.md) section 6 and in
-  [`docs/matching/HANDOFF.md`](docs/matching/HANDOFF.md).
 - **Original-game bugs are reproduced, with a comment** (owner decision, 2026-12-01). When the target assembly shows
   that the original reads an unset value, skips a check or reads past a table, write C that does the same and say so:
   `// original game bug, kept to match: <what>`. This covers only behaviour you can point to in the target assembly.
   It does not allow reading an unset variable to steer register allocation, and it never allows inline assembly or
   `__asm__` aliases. List each one in `docs/code_audit/ISSUES.md` section 4.
+- **Rodata.** Each file owns its read-only data. Write real literals (`0.5f`, `"fonts/%s"`) and real `switch`
+  statements. If the compiler now emits something itself, delete its `INCLUDE_RODATA` line. `check_func.py` reports a
+  `.rodata` size problem when this is wrong.
 - Do not rename functions or globals in a matching change. Leave `fake_func_*` `INCLUDE_ASM` lines alone: they are
   alignment padding.
-- After any change outside `src/` (headers, yaml, symbols, linker script, Makefile), run the full build and hash
-  check.
+
+If a function has to go back to assembly, restore its `INCLUDE_ASM` line and keep the draft under it in exactly this
+shape. The tools parse it, so use one comment line and no nested `#if`. Any `INCLUDE_RODATA` symbol that the assembly
+references must stay too, with an `extern` for the C that uses it:
+
+```c
+INCLUDE_ASM("asm/nonmatchings/main/XXXXX", someFunction);
+
+#if 0
+// NON_MATCHING: score N - <what still differs>
+void someFunction(void) { ... }
+#endif
+```
 
 Matching tips for these compilers (register allocation, scheduling, inlining, `do { } while (0)`, gcc 2.7.2's
 aliasing rules, rodata padding) are in [`docs/matching/WORKER_BRIEF.md`](docs/matching/WORKER_BRIEF.md). The hand-off
-([`docs/matching/HANDOFF.md`](docs/matching/HANDOFF.md)) also lists what is known not to work, so nobody pays for
-it twice.
+([`docs/matching/HANDOFF.md`](docs/matching/HANDOFF.md)) also lists what is known not to work.
 
 ### Commits
 
@@ -516,7 +549,7 @@ Tools and resources this project depends on:
   text, terrain), written for the PC version. Its `doc/` spec files are close enough to the N64 data to have been
   invaluable.
 - [**splat**](https://github.com/ethteck/splat): splits the ROM into code, data and assets.
-- [**m2c**](https://github.com/matt-kempster/m2c): the MIPS-to-C decompiler that produces first drafts.
+- [**m2c**](https://github.com/matt-kempster/m2c): the MIPS-to-C decompiler that produced first drafts.
 - [**decomp-permuter**](https://github.com/simonlindholm/decomp-permuter): randomly rewrites near-miss C to find
   matching register allocation and scheduling.
 - [**ultralib**](https://github.com/decompals/ultralib): the decompiled libultra. The build compiles libultra from
@@ -531,5 +564,5 @@ Tools and resources this project depends on:
   the game behaves.
 - [**pigz**](https://zlib.net/pigz/): compresses and decompresses raw zlib streams, which is essential for
   extracting assets.
-- [**spng**](https://libspng.org/) and the [PNG specification](https://www.w3.org/TR/png-3/): used by the asset
-  converters to write PNGs.
+- [**spng**](https://libspng.org/): used by the small C utilities in `docs/` that write PNGs. The
+  [PNG specification](https://www.w3.org/TR/png-3/) covers what `tools/convert_images.py` writes itself.

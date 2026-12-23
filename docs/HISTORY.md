@@ -67,6 +67,7 @@ were merged on 2026-12-06 into [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIE
 - [Thor port milestone 3: level 0 by hand and every level loads](#thor-port-milestone-3-level-0-by-hand-and-every-level-loads-2026-12-19) (2026-12-19)
 - [Thor port milestone 6: both screens](#thor-port-milestone-6-both-screens-2026-12-20) (2026-12-20)
 - [Native port moved to its own repository](#native-port-moved-to-its-own-repository-2026-12-20) (2026-12-20)
+- [Simplification pass](#simplification-pass-2026-12-23) (2026-12-23)
 
 ## Port pass from the build-check fork (2026-11-28)
 
@@ -2014,3 +2015,44 @@ Deferred minors, by area:
 The port (`port/`, `docs/port/`, `tools/port/` and its specs and plans in `docs/superpowers/`) moved to
 [rogue_squadron64_port](https://github.com/KramerJeff/rogue_squadron64_port), which keeps the full history. The
 port sections above stay as a record; their links to port files point at files now in that repository.
+
+## Simplification pass (2026-12-23)
+
+Branch `claude/simplify-project`. Nothing here is meant to change a byte of the ROM.
+
+- **Port leftovers removed:** `tools/build_hd_pack.py`, `tools/hd_upscale.py` and their tests. They live in the port
+  repository.
+- **Dead headers removed:** `include/zlib/inflate.h`, `include/zlib/deflate.h`, `include/data_blob.h`. Nothing included
+  them.
+- **Inline-asm helpers:** `include/asm_helpers.h` now holds `fabsfAsm`, `sqrtfAsm` and `sqrtfAsmMovable`. The 57
+  per-file copies are gone.
+- **Declarations:** about 100 redundant local `extern` lines, 155 redundant local prototypes and 130 duplicate include
+  and declaration lines deleted from `src/`. `include/main/player_struct_init.h` gained `gMissionDifficulty`,
+  `D_main_bss_80138058[]` and `gDebugFreeCameraActive`.
+- **Makefile:** tracks headers (`-MMD`, `build/src/**/*.d`), keeps the `.i` and `.s` files, and relinks when
+  `undefined_funcs_auto.txt` or `undefined_syms_auto.txt` changes. The unused `SYMBOL_FILES` is gone.
+- **Tools:** `check_all.sh` runs in parallel (`JOBS=N`, default 10). The data wave's tooling is gone:
+  `tools/data_owners.txt`, the owner ranges in `check_func.py` and its snapshot of the asm data objects, and every
+  mode of `data_queue.py` but `--check`, which keeps two guards: stale symbol-file assignments and stale asm sources.
+- **`.gitignore`** lists the ROM, `roguesquadron.d`, `tools/wibo-x86_64`, `.superpowers/` and `.claude/worktrees/`. Stale
+  entries dropped.
+- **Docs** brought in line with a tree where every function is in C. The roadmap's finished phases and waves were cut,
+  since they are logged above. Its naming counts moved here:
+
+| What | Before wave 0 | After wave 8 | After the data wave | After wave 9 |
+|---|---:|---:|---:|---:|
+| Data symbols still named `D_*` (linker map) | 2,168 | 506 | 379 | 331 |
+| ... of those referenced from `src/` or `include/` | 1,766 | 106 | 297 | 249 |
+| Functions still named `func_*` (referenced from C) | 237 | 6 | 6 | 5 |
+| `unkXX` struct fields (headers) | 616 | 115 | 118 | 109 |
+| `unkXX` struct fields (`.c` files) | 20,207 | 2,940 | 2,788 | 648 |
+| `argN` parameters in `.c` files | 12,034 | 87 | 96 | 82 |
+
+**Lessons.**
+
+- Keep a helper in one header. Copies in each file only hide that there are three of them.
+- Declare a symbol once, in its owner's header. Workers added local copies so as not to touch shared headers, and nobody
+  removed them afterwards.
+- A redundant `extern` is not always dead. Four in `src/mission_overlay/mission_flow.c` (`gMissionEventRequests`,
+  `gMissionModeTimer`, `gMissionModeStep`, `gMissionFlags`) must stay local: deleting them changes code generation. Run
+  `check_func.py` after each deletion.

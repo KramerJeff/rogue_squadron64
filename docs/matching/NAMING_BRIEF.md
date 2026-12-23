@@ -1,6 +1,7 @@
 # Worker brief: naming and documenting a subsystem
 
-For the naming waves of [the roadmap](../ROADMAP.md#naming-and-documentation-plan). The code already matches; the
+For the naming waves of [the roadmap](../ROADMAP.md#naming-and-documentation-plan), finished 2026-12-13; kept for any
+later naming work. The code already matches; the
 goal is code a person can read. Names never change code, so every file must still give `OBJECT MATCH` when you are
 done. Read the roadmap's "Conventions" before you start; they are the rules for every name.
 
@@ -83,8 +84,7 @@ header field names you propose (`StructTag.unkXX = newName | evidence`, with the
   otherwise (`tow_cable.c` is the tow cable); never rename the file.
 - **Fields in a shared header.** Many structs reuse the same `unkXX`; confirm the variable's type before calling a use
   a use of your field. A field read at an offset other than its comment's is worth a note, not a silent rename.
-- **What to leave.** Rodata constants of functions still in assembly (they disappear when the function matches),
-  padding words, globals that are only ever written, and fields whose real fix is a type change (list those).
+- **What to leave.** Rodata constants still pulled in with `INCLUDE_RODATA`, padding words, globals that are only ever written, and fields whose real fix is a type change (list those).
 - **Shell.** Write doc text with the file tools: backticks inside `bash -c "..."` run as commands.
 - **Wave 9.** A data table whose words decode as MIPS instructions (`0x27BD....`, `0x03E00008`) is padding split as
   data: leave it. Name an empty stub only if something other than its callers shows its purpose. File-local layouts
