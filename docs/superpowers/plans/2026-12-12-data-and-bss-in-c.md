@@ -1,5 +1,8 @@
 # Data and bss in C Implementation Plan
 
+> **Done 2026-12-13** (`docs/HISTORY.md`, "Data and bss in C"). Kept as a record. `tools/data_owners.txt` and the list and
+> `--propose` modes of `tools/data_queue.py` were removed on 2026-12-23.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Move every game `.data` and `.bss` object that splat still emits as assembly into the C file that owns it, and keep the ROM byte-identical.

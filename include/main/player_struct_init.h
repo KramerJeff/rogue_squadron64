@@ -10,6 +10,9 @@ extern OSId gMainLoopWorkerId;
 extern s16 gHudHighResVariant;
 extern s16 gHighResTextureVariant;
 extern u32 gFrameCounter;
+extern s32 gMissionDifficulty;
+extern u8  D_main_bss_80138058[];
+extern u8  gDebugFreeCameraActive;
 
 void initPlayerStructs(void);
 

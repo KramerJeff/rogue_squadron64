@@ -30,9 +30,9 @@
 #include "mission_overlay/slot_action_dispatch.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "mission_overlay/scripted_actor_effects.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
 
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct NpcDebrisVec3 {
     f32 v[3];
@@ -148,7 +148,6 @@ struct NpcDebrisSetMsg {
     u8 subKind;     /* 0x18 */
 };
 
-extern s32 gMissionDifficulty;
 f32 sinf(f32);
 
 void initDebrisFieldObject(struct NpcDebrisSlot *npc, s32 unused UNUSED, struct NpcDebrisParent *parent) {

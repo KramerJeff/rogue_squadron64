@@ -110,8 +110,6 @@ s32 initPiDmaWorker(void) {
     return 1;
 }
 
-s32 sendServiceMessage(OSId, OSId, struct ServiceMessage *, s32);
-
 u8 dispatchPendingPiDmaToWorker(s32 unused UNUSED) {
     u8 msg[0x18];
 

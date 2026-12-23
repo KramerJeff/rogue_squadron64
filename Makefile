@@ -55,14 +55,14 @@ O_FILES   := $(ASM_FILES:%.s=build/%.o) $(BIN_FILES:%.bin=build/%.o) build/asset
 BUILD_DIRS := $(C_DIRS:%=build/%) $(ASM_DIRS:%=build/%) $(sort $(patsubst %/,build/%,$(dir $(BIN_FILES)))) \
               $(sort $(patsubst %/,%,$(dir $(ULTRA_O_FILES))))
 
-SYMBOL_FILES := undefined_funcs_auto.txt undefined_syms_auto.txt symbol_files/cinematic_overlay.txt symbol_files/libultra.txt symbol_files/main_overlay.txt symbol_files/menu_overlay.txt symbol_files/mission_overlay.txt symbol_files/zlib.txt
-
 .PHONY: clean
+
+.SECONDARY:
 
 build/tyler.z64: build/tyler.elf
 	$(OBJCOPY) $< $@ -O binary
 
-build/tyler.elf: $(O_FILES) $(LDSCRIPT)
+build/tyler.elf: $(O_FILES) $(LDSCRIPT) undefined_funcs_auto.txt undefined_syms_auto.txt
 	$(LD) -Map=$@.map -EB -T $(LDSCRIPT) -T undefined_funcs_auto.txt -T undefined_syms_auto.txt -G0 -o $@
 
 $(BUILD_DIRS):
@@ -145,7 +145,7 @@ build/src/zlib/%.s: N64CC = $(GCC272SN0001)
 build/src/zlib/%.s: OPTFLAGS = -O3
 
 build/src/%.i: src/%.c | $(BUILD_DIRS)
-	$(CPP) $(INCLUDE_DIRS) $(DEFINES) $(CPPFLAGS) $< -o $@
+	$(CPP) $(INCLUDE_DIRS) $(DEFINES) $(CPPFLAGS) -MMD -MP -MF build/src/$*.d -MT $@ $< -o $@
 
 build/src/%.s: build/src/%.i | $(BUILD_DIRS) $(GCC281SN) $(GCC272SN0001) $(WIBO)
 	$(WIBO) $(N64CC) $(CFLAGS) $< -o $@
@@ -171,6 +171,8 @@ build/assets/the_data_blob.bin: $(BLOB_DIR)/layout.json $(TOOLSDIR)/pack_assets.
 
 build/assets/the_data_blob.o: build/assets/the_data_blob.bin
 	$(LD) -r -b binary -o $@ $<
+
+-include $(C_FILES:%.c=build/%.d)
 
 clean:
 	rm -rf $(BUILD_DIRS)

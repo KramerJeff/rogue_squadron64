@@ -44,8 +44,8 @@
 #include "PR/os.h"
 #include "main/main_game_loop.h"
 #include "main/npc_spawn_groups.h"
-#include "main/dat_file_loading.h"
 #include "main/snd_file_parsing.h"
+#include "asm_helpers.h"
 
 
 u32 getControllerNewButtonsPressed(u8);
@@ -380,7 +380,6 @@ struct ShadowHob;
 void hangarInitializeShipShadowHob(struct ShadowHob *hob, u16 texture, u8 *color);
 void hangarSetSecondaryWeaponDisplay(u8 level, u8 craft);
 void updateHangarBayScene(u8);
-extern OSId gMainLoopWorkerId;
 
 
 static inline char *hangarExtractName(char *s) {
@@ -758,7 +757,6 @@ void hangarInitialize(u8 controller, u8 craft, s32 craftFlags, u8 level) {
 s32 copyPolledControllerPads(void);
 void setNewAndPreviousButtonsPressed(void);
 void hangarUpdateSecWeaponIfChanged(u8, u8, f32);
-void updateHangarBayScene(u8);
 void updateHangarShadows(void);
 void updateHangarBays(void);
 
@@ -826,8 +824,6 @@ s32 runHangarSelectionFrame(u8 level) {
 }
 
 void setByteAcrossEntryList(struct UnkByteList *, u8);
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void updateHangarShadows(void) {
     struct HangarVec3 pos;
@@ -919,13 +915,11 @@ struct HangarMaterial {
     u8 pad00[0x10];
     struct HangarMaterialLink *link;
 };
-void sndSeqVolume(u8, u16, s32, u8);
 s32 requestViFlagsClear(s32);
 s32 requestViFlagsSet(s32);
 void rs_memset(void *, u8, u32);
 void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
 void updateHangarVoiceLines(void);
-s32 tickEasedCameraKeyframeBlend(Vec3f, Vec3f, f32);
 struct UnkCraftVec3Words;
 void beginHangarCameraBlend(struct UnkCraftVec3Words *, struct UnkCraftVec3Words *);
 void placeOnSplineWithOrientation(void *, void *, void *, void *, f32, f32, f32);
@@ -1469,9 +1463,6 @@ void updateHangarBayScene(u8 level) {
     requestViFlagsClear(render);
     requestViFlagsSet(vi);
 }
-
-void placeOnSplineWithOrientation(void *, void *, void *, void *, f32, f32, f32);
-f32 sinf(f32);
 
 static inline void hangarSubVec3(struct HangarVec3 *out, struct HangarVec3 *a, struct HangarVec3 *b) {
     out->v[0] = a->v[0] - b->v[0];

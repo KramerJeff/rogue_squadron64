@@ -15,6 +15,7 @@
 #include "PR/ultratypes.h"
 #include "main/display_list_builder.h"
 #include "main/video_scheduler.h"
+#include "asm_helpers.h"
 
 double fabs(double); /* gcc builtin, expanded inline (no fabs is linked) */
 
@@ -23,10 +24,6 @@ f32 gCachedFovDegrees = 0.0f;
 f32 gCachedFovCotangent = 0.0f;
 Vec3f gUnitDiagonalVec3 = { 0.57735026f, 0.57735026f, 0.57735026f };
 u32 D_main_80037858[2] = { 0xCB460483, 0x4A062814 };
-
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-// The same sqrt.s, not volatile, so the compiler may schedule other instructions across it (approved 2026-12-04).
-static inline f32 sqrtfAsmMovable(f32 x) { f32 r; __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 f32 asinfApprox(f32 y) {
     f32 s2;
@@ -636,7 +633,6 @@ typedef struct {
     Mat4x3 viewMtx; /* used when the caller passes no matrix */
 } ViewCullCamera;
 
-extern u32 gScreenWidth;
 extern f32 gViewAspectScale;
 
 u8 isSphereInViewFrustum(void *camera, void *mat, void *center, f32 radius, f32 *outDepth) {

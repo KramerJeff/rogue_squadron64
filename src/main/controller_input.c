@@ -14,7 +14,6 @@
 #include "main/controller_input.h"
 #include "main/dat_npc_setup.h"
 #include "main/controller_si_polling.h"
-#include "main/controller_input.h"
 
 u32 gPreviousButtonsPressed[4];
 u32 gNewButtonsPressed[4];

@@ -5,6 +5,10 @@ that compiles to byte-identical machine code. An orchestrating session (see [HAN
 source file and either a list of functions in it or the whole file. Nobody else touches your file while you work,
 and you must not touch anyone else's.
 
+**Status (2026-12-23).** Every function is in C and no draft is left. The steps for `INCLUDE_ASM` functions and drafts
+apply only if a function goes back to assembly. The rules, the compiler behaviour and the tricks apply to any edit that
+must keep a file at `OBJECT MATCH`.
+
 It merges the breadth and depth pass briefs (2026-11-28 to 2026-12-06). Read the sections up to "First things to
 try" before you start. The sections after that are compiler behaviour and the tricks that decided matches, by
 topic; search them when a diff is stuck. The per-file reports in [reports/](reports/) have the details behind each
@@ -37,7 +41,8 @@ example named here (best ones for giants: `npc_debris_field`, `npc_ground_troops
 
 ## Tools
 
-All take the C file path first.
+All take the C file path first. `check_func.py` is the one you always need; the others have no input while no function
+is in assembly. The full table is in the [README](../../README.md#changing-code-and-keeping-the-match).
 
 - `python3 tools/match_queue.py <file.c>`: the functions still in assembly in that file, smallest first, with
   instruction counts and `float` / `jump table` notes.
@@ -63,10 +68,12 @@ for argument and return types.
 ## Rules
 
 - Edit ONLY your assigned `.c` file(s) and your report. Do not edit any header, the Makefile, the yaml, linker
-  scripts, symbol files, tools, or any other source file: other workers may be editing other files. If you need a
-  new struct, extern or prototype, declare it locally near the top of your `.c` file. If an existing shared header
-  declaration is wrong for your function, work around it locally (a cast, a local extern in a block, or
-  `#define name name_hdr` around the `#include`) and note it in your report.
+  scripts, symbol files, tools, or any other source file: other workers may be editing other files.
+- Declare nothing twice. A global or function has one declaration, in its owner's header: include that header. If the
+  header lacks it, add one local line and list it under `NEEDS ORCHESTRATOR`; the orchestrator moves it to the header.
+  Report a header line that is wrong the same way. Where the original caller clearly saw another type, cast at the use (a cast function pointer
+  for a call) with a comment. Do not repeat a line the header already has, and do not rename a header's
+  declaration away with `#define`. A struct that only your file uses stays in your file.
 - `include/common.h` only gives you `INCLUDE_ASM`; add `#include "PR/ultratypes.h"` (and other headers) yourself if
   the file has no types yet.
 - Do not rename functions or global symbols. Leave `fake_func_*` INCLUDE_ASM lines alone; they are padding.
@@ -81,7 +88,8 @@ for argument and return types.
 
 ### Inline assembly
 
-The only inline assembly allowed in code is three one-line helpers, under exactly these names and forms:
+The only inline assembly allowed in code is three one-line helpers. They are defined once, in
+`include/asm_helpers.h`; a file that needs one adds `#include "asm_helpers.h"` and never copies the definition:
 
 ```c
 static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
@@ -273,8 +281,7 @@ function, use it as a map only:
 - The fork may have the function under another name (`spawnCutsceneDebrisField` is `dfImpl` there). Search by
   address or by a distinctive callee before deciding there is no lead.
 - When the fork declares a callee through an alias with a different return or parameter type than this tree's
-  header, keep the fork's type as a commented local prototype. Where a header declares the callee, rename the header
-  one away with `#define name name_hdr` around the include. In `cutscene_player` that difference was the whole
+  header, call it through a commented cast function pointer with the fork's type. In `cutscene_player` that difference was the whole
   remaining score. Check the callee prototypes before blaming registers: a float argument passed in an `a` register
   with `mfc1` means the parameter is `f32`, not `s32`. The fork's `placeOnSplineWithOrientation`
   (main/model_projection_helpers) matched on the first compile once its alias became the real callee with the right
@@ -350,9 +357,11 @@ compiler now emits for you. If `check_func.py` then reports `PROBLEM: .rodata: s
 
 ## Data and bss
 
-A data wave moves a file's `.data` and `.bss` from splat's assembly (`asm/data/<seg>/<file>.data.s`, `.bss.s`, or a
-range of a shared blob named in `tools/data_owners.txt`) into its C file. Every function is already C; you only add
-definitions. The pilot was `mission_overlay/tow_cable` (2026-12-12, see its report). You edit only your `.c` file and
+**The data waves finished on 2026-12-13**, and all game data and bss is in C. The numbered steps below are kept as the
+record. The rules that decide the layout still apply whenever you touch a file's globals.
+
+A data wave moved a file's `.data` and `.bss` from splat's assembly (`asm/data/<seg>/<file>.data.s`, `.bss.s`, or a
+range of a shared blob) into its C file. Every function was already C; the worker only added definitions. The pilot was `mission_overlay/tow_cable` (2026-12-12, see its report). You edit only your `.c` file and
 its report. The yaml, `provisional.ld`, `undefined_syms_auto.txt`, headers, symbol files and tools belong to the
 orchestrator: if a header has to change (a struct size, a declaration), say so in your report and stop there.
 
@@ -389,7 +398,8 @@ Rules that decide the layout:
   first time each name is declared in the translation unit, and an `extern` in an included header counts. If a
   header declares your bss globals in another order than the target, put the definitions (or `extern` lines in
   target order) above that `#include`. scripted_actor_effects defines two of its three bss objects before
-  `#include "level_objectives.h"`; mission_flow declares its ten with `extern` before its includes.
+  `#include "level_objectives.h"`; mission_flow declares its own with `extern` before its includes. Such `extern` lines
+  look redundant but must stay.
 - **Gaps are filler globals.** A gap the target leaves with no splat label (a struct of 0x24 spaced 0x30, a pad before
   the next object) is a global `D_<seg>_<addr>` of the gap's size under the address it starts at, zero-filled or with
   its bytes. List every filler you invent in your report (song_slots_cues, player_craft_physics, radar_display).
@@ -482,8 +492,8 @@ Rules that decide the layout:
   to an `s32`-returning function pointer rather than changing the shared prototype (`updateActorTargetSelection`,
   mission_overlay/npc_power_up).
 - **Caller and definition disagree on a parameter type** (the caller passes `-1` unmasked into a `u16` parameter):
-  the original callers saw a different prototype. Use a commented local declaration in your file and report it. Do
-  not change the definition; that broke `npc_cues_emitters`.
+  the original callers saw a different prototype. Call through a commented cast function pointer and report it. Do not
+  change the definition yourself; that broke `npc_cues_emitters`.
 - Check each `rand()` call's sign extension against the target before treating a diff as scheduling: the header
   declares `u16 rand` (it returns `(seed >> 6) & 0x7FFF`), but some callers use it as `s16`
   (`(s16)((s16)rand() % 3)`).
@@ -1274,7 +1284,7 @@ differently from the function pointer it is registered through (an NPC handler a
 (`DebrisMsg *arg = argp;`). This matched in 9 of 11 functions. In two large handlers the extra local changed register
 allocation (DIFF 3 and 21); for those, keep the definition and cast at the registration (`(npc_update)fn`). A missing
 prototype is fixed by including the owning header; where the header's `u8`/`u16` parameters add masking that the
-original implicit call did not have, declare a local `s32 f(s32, s32)`, which is what an implicit call passes.
+original implicit call did not have, call through an `s32 (*)(s32, s32)` cast, which is what an implicit call passes.
 A pointer held in an `s32` (a struct field, a global, a parameter, `*(s32 *)(npc + 0x38)`) can be retyped to the
 pointer it holds without changing code; in tranche 2 (about 60 files) every such retype matched. Mind arithmetic on
 the retyped value: `ctx + 0x10` on an `s32` becomes `(u8 *)ctx + 0x10` on a pointer. When counting clang errors,

@@ -32,11 +32,10 @@
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/hud_targeting.h"
 #include "mission_overlay/craft_animation_slots.h"
-#include "main/npc_cues_emitters.h"
 #include "main/craft_npc_spawning.h"
 #include "mission_overlay/player_xwing.h"
 #include "mission_overlay/input_and_demo_playback.h"
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "asm_helpers.h"
 
 
 typedef struct {
@@ -271,9 +270,6 @@ void playerFalconInitTurrets(struct inner_player_struct *p, FalconState *s) {
     s->aimPitch[0] = zero;
 }
 
-void mat3x3InverseInto(Mat4x3, Mat4x3);
-f32 acosfApprox(f32);
-void rotateMat34Y(Mat4x3, f32);
 
 /* inlined copy of playerFalconStepTurretAngle (defined at the end of the file). The step goes through `step`
    with one shared `angle += step` after the arms: the arms then end in different multiplies, jump2 cannot cross-jump

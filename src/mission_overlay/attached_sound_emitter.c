@@ -14,6 +14,7 @@
 #include "main/streamed_voices_3d_audio.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "game_settings.h"
+#include "asm_helpers.h"
 
 typedef struct {
     u16 fxId;
@@ -67,8 +68,6 @@ Emitter3DDesc attachedSoundEmitterDescs[18] = {
     { 0x32, 0, 90, 0.6f, 12.0f, 1.875f, 3.75f, 0x1000, 0x1000 },
     { 0xE, 0, 120, 0.5f, 1e+01f, 1.875f, 3.75f, 0x1000, 0x1000 },
 };
-
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 s32 attached3DSoundEmitterNpcHandler(struct NpcContext *npc, u16 action, void *spawnp) {
     Emitter3DSpawn *spawn = spawnp;

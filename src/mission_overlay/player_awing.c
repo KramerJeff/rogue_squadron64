@@ -36,7 +36,6 @@
 #include "mission_overlay/player_xwing.h"
 #include "mission_overlay/input_and_demo_playback.h"
 #include "controller_settings.h"
-#include "hob.h"
 #include "main/object_collision.h"
 
 f32 gAwingShotScale[3] = { 1.0f, 1.0f, 2.0f };

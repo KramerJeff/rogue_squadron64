@@ -22,7 +22,6 @@
 #include "controller_settings.h"
 #include "game_settings.h"
 #include "mission_state.h"
-#include "hmp.h"
 #include "levels.h"
 #include "player.h"
 #include "hob.h"
@@ -40,17 +39,16 @@
 #include "main/craft_npc_spawning.h"
 #include "main/random_numbers.h"
 #include "main/explosion_effects.h"
-#include "main/dat_file_loading.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/debris_npcs.h"
 #include "main/speech_playback.h"
 #include "main/effect_objects.h"
-#include "main/random_effect_npcs.h"
 #include "mission_overlay/craft_animation_slots.h"
 #include "main/string_utils.h"
 #include "mission_overlay/song_slots_cues.h"
 #include "main/terrain_sampling.h"
 #include "main/terrain_grid_raster.h"
+#include "asm_helpers.h"
 
 u32 gOnceSpeechClipIds[16];
 u8 gOnceSpeechClipPlayed[16];
@@ -234,8 +232,6 @@ struct UnkPlayerMtx {
 extern Vec3f gLevelCenter;
 void normalizeVec3IfNonZero(Vec3f);
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-
 void steerCraftBackInsideFlightBounds(struct inner_player_struct *craft, f32 dt) {
     Vec3f a;
     struct UnkVec3f b;
@@ -399,7 +395,6 @@ struct PlayerCraftFlagsView {
     u16 craftFlags; /* gPlayers[i].inner.stateFlags.flags */
     u8 pad186[0x11A];
 };
-extern u8 D_main_bss_80138058[];
 
 void startCraftGroundWashSound(struct inner_player_struct *craft) {
     s32 surface;
@@ -990,8 +985,6 @@ skip:
 }
 
 
-void resetHudInstancesAndUnbindNpcs(void);
-void releaseSnowSpeederTowCable(void);
 void startCrashCameraRandomView(struct inner_player_struct *);
 
 void startPlayerCraftDeathSpiral(struct inner_player_struct *craft) {
@@ -1305,9 +1298,6 @@ end:
     return 0;
 }
 
-extern s32 gMissionDifficulty;
-extern u8 gDebugFreeCameraActive;
-extern OSContPad gPolledControllerPads[];
 struct MovingPoint;
 s32 checkDatTriggerZoneCrossings(struct MovingPoint *, f32, u16 *);
 void updateCraftGroundEffectsAndAltitudeLimits(struct inner_player_struct *, f32, f32 *, f32 *, f32 *, u8 *, u8 *);
@@ -1931,7 +1921,6 @@ struct UnkSlotEvent {
     u8 pad19[7];
 };
 
-extern u8 gDebugFreeCameraActive;
 extern u8 D_main_bss_80138926;
 s32 damagePlayerCraft(struct inner_player_struct *, f32);
 
@@ -2155,7 +2144,6 @@ struct PlayerHealthView {
     f32 maxHealth;
 };
 
-extern s32 gMissionDifficulty;
 extern u8 gLowHealthWarningPending;
 
 void regeneratePlayerCraftHealth(struct PlayerHealthView *craft, f32 dt) {

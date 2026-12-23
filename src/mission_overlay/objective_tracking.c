@@ -22,6 +22,7 @@
 #include "main/dat_file_loading.h"
 #include "main/dat_npc_setup.h"
 #include "mission_overlay/npc_actor_helpers.h"
+#include "main/player_struct_init.h"
 
 struct LevelObjectiveScript levelObjectiveHandlers[0x15] = {
     {lv0_initializeObjectTracking,
@@ -162,8 +163,6 @@ struct DatItemHealthQuery {
     s32 health;
 };
 
-extern s32 gMissionDifficulty;
-
 s32 dealDamagetoDatItem(const char *name, s32 damage) {
     u8 *item;
     u8 *rec;
@@ -223,8 +222,6 @@ s32 dealDamagetoDatItem(const char *name, s32 damage) {
 enum Level getCurrentLevel(void) {
     return gCurrentLevel;
 }
-
-extern s32 gMissionDifficulty;
 
 s32 getMissionDifficulty(void) {
     return gMissionDifficulty;
@@ -289,8 +286,6 @@ s32 getObjectiveCount(s32 countIndex) {
         return 0;
     }
 }
-
-extern u8 gTurretFireEnabled[];
 
 s32 exchangeTurretFireEnabled(s32 turretKind, s32 enabled) {
     s32 oldValue;

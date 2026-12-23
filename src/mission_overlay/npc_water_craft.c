@@ -36,6 +36,8 @@
 #include "main/object_collision.h"
 
 #include "npc_common.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
 
 /* The level dat item a water craft is placed from (type 0x3E assault boat, 0x40 waveskimmer). */
 struct CraftTmpl {
@@ -133,7 +135,6 @@ struct CraftOwner {
     struct CraftActor *actor;
 };
 
-extern s32 gMissionDifficulty;
 extern char strAttachPointA[];
 
 struct CraftCueDef {
@@ -617,8 +618,6 @@ typedef struct {
 
 extern CraftColor gWaterCraftExplosionColor;
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-
 void npcWaterCraftHandleDestruction(struct CraftActor *actor) {
     CraftVec3 debrisPos;
     CraftVec3 debrisVel;
@@ -743,7 +742,6 @@ struct CraftSetMsg {
     u8 subKind;                   /* 0x18 */
 };
 
-void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 f32 sinf(f32);
 
 /* Bobs the craft up and down on the water. An inline: its locals form one stack chunk that the wake

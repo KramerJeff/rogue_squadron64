@@ -14,12 +14,10 @@
 #include "main/main_game_loop.h"
 #include "main/npc_spawn_groups.h"
 #include "game_settings.h"
-#include "PR/ultratypes.h"
 #include "main/npc_slots.h"
 #include "main/craft_npc_spawning.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/random_numbers.h"
-#include "main/npc_spawn_groups.h"
 #include "main/math_vec_trig.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "main/mesh_objects.h"
@@ -40,6 +38,9 @@
 #include "mission_overlay/slot_action_dispatch.h"
 #include "main/string_utils.h"
 #include "mission_overlay/npc_at_at.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
+#include "main/main_heap.h"
 
 struct AtAtVec3 {
     f32 x, y, z;
@@ -170,7 +171,6 @@ struct AtAtActorOwner {
     struct AtAtActorView *actor;
 };
 
-extern s32 gMissionDifficulty;
 s32 fireAtAtCannon(struct AtAtActorOwner *owner, s32 gun);
 
 void initActorFromSpawnTemplate(struct AtAtActorOwner *owner) {
@@ -613,8 +613,6 @@ typedef struct {
     u8 c[4];
 } AtAtColor;
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-
 extern AtAtColor atAtExplosionColor;
 extern char strAtAtHeadAttach[];
 extern char strAtAtBodyAttach[];
@@ -744,8 +742,6 @@ struct AtAtDustEmitterTmpl {
     s16 flags;
 };
 
-extern u8 D_main_bss_80138058[];
-
 void spawnAtAtFootstepDustBurst(f32 *pos) {
     struct AtAtDustEmitterTmpl params;
     f32 sx = 1.5f;
@@ -786,7 +782,6 @@ void spawnAtAtFootstepDustBurst(f32 *pos) {
     spawnParticleEmitter(&params);
 }
 
-extern char strAtAtBodyAttach[];
 void spawnAtAtFootstepDustBurst(f32 *);
 
 void spawnAtAtCollapseDust(struct AtAtActor *actor) {
@@ -879,10 +874,6 @@ struct AtAtHeavyMechTmpl {
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_at_at", strAtAtNoItemName);
 
 extern char strAtAtNoItemName[];
-void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
-void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
-void rs_free(void *);
-void zmemcpy(void *, void *, u32);
 void setRandomPartLaunch(f32 *);
 
 /* Footstep sounds of the walk cycle (the same code as playAtStFootstepSounds in npc_at_st.c). */

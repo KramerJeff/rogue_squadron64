@@ -22,22 +22,18 @@
 #include "main/mesh_objects.h"
 #include "main/npc_cues_emitters.h"
 #include "main/random_effect_npcs.h"
-#include "main/scene_slots.h"
 #include "levels.h"
-#include "main/random_effect_npcs.h"
-#include "main/mesh_objects.h"
 #include "main/craft_npc_spawning.h"
-#include "main/npc_spawn_groups.h"
 #include "main/explosion_effects.h"
 #include "main/terrain_sampling.h"
 #include "main/192E0.h"
 #include "main/matrix_frame_math.h"
 #include "player.h"
 
-void rs_free(void *);
-void *rs_malloc(u32, u16);
-
 #include "npc_common.h"
+#include "asm_helpers.h"
+#include "main/main_heap.h"
+#include "main/player_struct_init.h"
 
 extern struct UnkSfxRoot gTrailRenderNodeTemplate;
 extern s32 gActiveTrailCount;
@@ -172,8 +168,6 @@ struct DebrisGroundInfo {
 struct DebrisVisArg {
     struct UnkRenderCtx *renderCtx;
 };
-
-extern u8 D_main_bss_80138058[];
 
 s32 npcDebris1Update(struct NpcContext *self, u16 msg, void *arg) {
     struct Debris1State *s;
@@ -622,8 +616,6 @@ struct MeDrawMsg {
 #define ME_CAMERA ((struct MeCamera *)gSceneViewSlots[0].camera)
 
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-
 /* The npc the trail follows. A macro, not an inline: `ME_TARGET(d) != player` must fold into a compare in each arm. */
 #define ME_TARGET(d) ((d)->key != 0xFFFF ? getNextNpcIndexInChain((d)->key) : (d)->npc)
 
@@ -910,7 +902,6 @@ s32 trailNpcHandler(struct NpcContext *self, u16 msg, void *arg) {
     return 1;
 }
 
-void *rs_malloc(u32, u16);
 extern struct Color4b glowColors[];
 extern f32 glowScales[];
 
@@ -1361,8 +1352,6 @@ struct UnkDebris1Template {
     f32 size;
     u8 pad14[4];
 };
-
-u32 findLargestFreeHeapChunk(void);
 
 void spawnDebris1Npc(void *pos, void *vel, f32 arg2, f32 arg3, f32 arg4) {
     struct UnkDebris1Template tmpl;

@@ -13,12 +13,12 @@ by name (or by section + offset for local data, function + offset for code).
     python3 tools/check_func.py src/main/string_utils.c f --try-compilers   # compiler/flag matrix for f
     python3 tools/check_func.py src/main/string_utils.c --cc 272 --opt O3   # override the Makefile's settings
     python3 tools/check_func.py --snapshot                  # (re)create build/ref from build/
-    (tools/data_owners.txt lines "<asm object> <start> <end> <C file>" make a C file absorb that data/bss range)
 
 Exit status is 0 only when the whole object matches the reference ("OBJECT MATCH"),
 which is what the final ROM comparison needs from this file.
 """
 import argparse
+import bisect
 import difflib
 import hashlib
 import os
@@ -32,8 +32,6 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REF_DIR = os.path.join(ROOT, "build", "ref")
 ROM_SHA1 = "ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d"
-OWNERS_PATH = None
-LD_PATH = None
 
 CPP = ["mips-linux-gnu-cpp", "-I", "./include/", "-I", "./ultralib/include/",
        "-DINCLUDE_ASM_USE_MACRO_INC", "-D_LANGUAGE_C", "-E", "-lang-c"]
@@ -58,6 +56,8 @@ class Elf:
 
     def __init__(self, path):
         self.path = path
+        self._functions = None
+        self._globals = {}
         with open(path, "rb") as fh:
             d = fh.read()
         self.d = d
@@ -115,17 +115,27 @@ class Elf:
 
     def functions(self):
         """Ordered [(name, start, end)] of the top-level symbols in .text."""
-        ti = self.by_name.get(".text")
-        marks = {}
-        for s in self.symbols:
-            if s["shndx"] == ti and s["type"] in (1, 2) and not s["name"].endswith(".NON_MATCHING"):
-                # Prefer a global name when a local alias sits at the same address.
-                if s["value"] not in marks or s["bind"] == 1:
-                    marks[s["value"]] = s["name"]
-        starts = sorted(marks)
-        end = self.size(".text")
-        return [(marks[a], a, starts[i + 1] if i + 1 < len(starts) else end)
-                for i, a in enumerate(starts)]
+        if self._functions is None:
+            ti = self.by_name.get(".text")
+            marks = {}
+            for s in self.symbols:
+                if s["shndx"] == ti and s["type"] in (1, 2) and not s["name"].endswith(".NON_MATCHING"):
+                    # Prefer a global name when a local alias sits at the same address.
+                    if s["value"] not in marks or s["bind"] == 1:
+                        marks[s["value"]] = s["name"]
+            starts = sorted(marks)
+            end = self.size(".text")
+            self._functions = [(marks[a], a, starts[i + 1] if i + 1 < len(starts) else end)
+                               for i, a in enumerate(starts)]
+        return self._functions
+
+    def function_at(self, where):
+        """(name, start) of the function that contains a .text offset, or None."""
+        funcs = self.functions()
+        i = bisect.bisect_right(funcs, where, key=lambda f: f[1]) - 1
+        if i >= 0 and where < funcs[i][2]:
+            return funcs[i][0], funcs[i][1]
+        return None
 
     def asm_stubs(self):
         return {s["name"][:-len(".NON_MATCHING")] for s in self.symbols
@@ -139,12 +149,18 @@ class Elf:
         """
         data = self.data(section)
         relocs = self.relocs.get(section, {})
-        funcs = self.functions()
         words = list(struct.unpack_from(f">{len(data) // 4}I", data))
         # A HI16 takes the low half of its addend from the next LO16 against the same
         # symbol in relocation-table order (the linker's rule), not the next by offset:
         # the compiler may schedule a %hi away from its %lo, with other pairs in between.
         order = self.reloc_order.get(section, [])
+        lo_after = [0] * len(order)
+        latest_lo = {}
+        for i in range(len(order) - 1, -1, -1):
+            off, rtype, symidx = order[i]
+            lo_after[i] = latest_lo.get(symidx, 0)
+            if rtype == R_MIPS_LO16:
+                latest_lo[symidx] = sext16(words[off // 4] & 0xFFFF)
         addend = {}
         for i, (off, rtype, symidx) in enumerate(order):
             w = words[off // 4]
@@ -155,12 +171,7 @@ class Elf:
             elif rtype == R_MIPS_LO16:
                 addend[off] = sext16(w & 0xFFFF)
             elif rtype == R_MIPS_HI16:
-                lo = 0
-                for off2, rtype2, symidx2 in order[i + 1:]:
-                    if rtype2 == R_MIPS_LO16 and symidx2 == symidx:
-                        lo = sext16(words[off2 // 4] & 0xFFFF)
-                        break
-                addend[off] = ((w & 0xFFFF) << 16) + lo
+                addend[off] = ((w & 0xFFFF) << 16) + lo_after[i]
             else:
                 addend[off] = 0
         masked, targets = [], []
@@ -182,10 +193,9 @@ class Elf:
                 sec = self.secname(sym["shndx"])
                 where = (sym["value"] + addend[off]) & 0xFFFFFFFF
                 if sec == ".text":
-                    for name, a, b in funcs:
-                        if a <= where < b:
-                            sec, where = "func:" + name, where - a
-                            break
+                    func = self.function_at(where)
+                    if func:
+                        sec, where = "func:" + func[0], where - func[1]
                 elif sec in (".data", ".bss"):
                     owner = self.global_at(sym["shndx"], where)
                     if owner:
@@ -195,19 +205,25 @@ class Elf:
         return masked, targets
 
     def globals_in(self, shndx):
-        syms = sorted((s["value"], s["name"], s["size"]) for s in self.symbols
-                      if s["bind"] == 1 and s["shndx"] == shndx and s["name"])
-        end = self.sections[shndx]["size"]
-        out = []
-        for i, (value, name, size) in enumerate(syms):
-            limit = syms[i + 1][0] if i + 1 < len(syms) else end
-            out.append((name, value, value + size if size else limit))
-        return out
+        """([(name, start, end)] of a section's global symbols by address, the furthest end reached so far)."""
+        if shndx not in self._globals:
+            syms = sorted((s["value"], s["name"], s["size"]) for s in self.symbols
+                          if s["bind"] == 1 and s["shndx"] == shndx and s["name"])
+            end = self.sections[shndx]["size"]
+            spans, reach = [], []
+            for i, (value, name, size) in enumerate(syms):
+                limit = syms[i + 1][0] if i + 1 < len(syms) else end
+                spans.append((name, value, value + size if size else limit))
+                reach.append(max(spans[-1][2], reach[-1] if reach else 0))
+            self._globals[shndx] = (spans, reach)
+        return self._globals[shndx]
 
     def global_at(self, shndx, where):
-        for name, value, end in self.globals_in(shndx):
-            if value <= where < end:
-                return name, value
+        """(name, start) of the first global whose span contains a section offset, or None."""
+        spans, reach = self.globals_in(shndx)
+        i = bisect.bisect_right(reach, where)
+        if i < len(spans) and spans[i][1] <= where:
+            return spans[i][0], spans[i][1]
         return None
 
 
@@ -283,7 +299,7 @@ def disasm(path):
     return out
 
 
-def compare_function(ref, cand, name, rspan, cspan):
+def compare_function(ref, cand, rspan, cspan):
     rm, rt = ref["text"]
     cm, ct = cand["text"]
     rkeys = [(rm[i], rt[i]) for i in range(rspan[0] // 4, rspan[1] // 4)]
@@ -296,7 +312,7 @@ def compare_function(ref, cand, name, rspan, cspan):
 
 
 def print_diff(ref, cand, name, rspan, cspan, ops, context=2):
-    rdis, cdis = ref["dis"], cand["dis"]
+    rdis, cdis = disassembly(ref), disassembly(cand)
     rt, ct = ref["text"][1], cand["text"][1]
 
     def line(side_dis, side_t, span, i):
@@ -322,132 +338,77 @@ def print_diff(ref, cand, name, rspan, cspan, ops, context=2):
             print(f"{mark} {left:<{width}}| {right}")
 
 
-def load(path, with_dis=True):
+def load(path):
     e = Elf(path)
-    return {"elf": e, "funcs": e.functions(), "text": e.normalized(".text"),
-            "dis": disasm(path) if with_dis else {}}
+    return {"elf": e, "funcs": e.functions(), "text": e.normalized(".text"), "labels": {}, "aliases": set()}
+
+
+def disassembly(side):
+    if "dis" not in side:
+        side["dis"] = disasm(side["elf"].path)
+    return side["dis"]
+
+
+def section_globals(e, sec):
+    """{global name: offset} for one section."""
+    idx = e.by_name.get(sec)
+    return {s["name"]: s["value"] for s in e.symbols
+            if idx is not None and s["bind"] == 1 and s["shndx"] == idx and s["name"]}
 
 
 def section_view(e, sec):
-    """(bytes with relocated words masked, {offset: target}, {global name: offset}) for one section."""
+    """(bytes with relocated words masked, {offset: target}) for one section."""
     size = e.size(sec)
     raw = e.data(sec)
     if not raw:
-        data, relocs = bytes(size), {}
-    else:
-        masked, targets = e.normalized(sec)
-        data = struct.pack(f">{len(masked)}I", *masked) + raw[len(masked) * 4:]
-        relocs = {i * 4: t for i, t in enumerate(targets) if t is not None}
-    idx = e.by_name.get(sec)
-    syms = {s["name"]: s["value"] for s in e.symbols
-            if idx is not None and s["bind"] == 1 and s["shndx"] == idx and s["name"]}
-    return data, relocs, syms
+        return bytes(size), {}
+    masked, targets = e.normalized(sec)
+    data = struct.pack(f">{len(masked)}I", *masked) + raw[len(masked) * 4:]
+    return data, {i * 4: t for i, t in enumerate(targets) if t is not None}
 
 
-def link_order():
-    path = LD_PATH if LD_PATH else os.path.join(ROOT, "provisional.ld")
-    order = {}
-    if os.path.exists(path):
-        with open(path) as fh:
-            lines = fh.readlines()
-        for n, line in enumerate(lines):
-            m = re.search(r"build/(asm/data/\S+\.o)\(", line)
-            if m and m.group(1) not in order:
-                order[m.group(1)] = n
-    return order
-
-
-def read_owner_lines():
-    path = OWNERS_PATH if OWNERS_PATH else os.path.join(ROOT, "tools", "data_owners.txt")
-    out = []
-    if os.path.exists(path):
-        with open(path) as fh:
-            lines = fh.readlines()
-        for line in lines:
-            f = line.split()
-            if len(f) == 4 and not line.lstrip().startswith("#"):
-                out.append((f[0], int(f[1], 0), int(f[2], 0), f[3]))
-    return out
-
-
-def absorbed_pieces(src):
-    """[(section, ref object path, start, end)] of splat data/bss this C file now owns, in link order."""
-    found = []
-    m = re.match(r"src/([^/]+)/([^/]+)\.c$", src)
-    if m:
-        for kind in ("data", "bss"):
-            rel = f"asm/data/{m.group(1)}/{m.group(2)}.{kind}.o"
-            path = os.path.join(REF_DIR, rel)
-            if os.path.exists(path) and not any(o == rel and c == src for o, _s, _e, c in read_owner_lines()):
-                found.append((rel, "." + kind, path, 0, Elf(path).size("." + kind)))
-    for rel, start, end, c in read_owner_lines():
-        if c != src:
-            continue
-        path = os.path.join(REF_DIR, rel)
-        if not os.path.exists(path):
-            continue
-        sec = ".data" if rel.endswith(".data.o") else ".bss"
-        found.append((rel, sec, path, start, end))
-    order = link_order()
-    found = sorted(enumerate(found), key=lambda p: (order.get(p[1][0], 1 << 30), p[1][3], p[0]))
-    return [(sec, path, start, end) for _i, (_rel, sec, path, start, end) in found]
-
-
-def expected_section(ref, src, sec):
-    """The target section for a file: its ref object's own bytes, then each absorbed piece aligned to 16."""
-    data, relocs, syms = section_view(ref["elf"], sec)
-    data, relocs, syms = bytearray(data), dict(relocs), dict(syms)
-    for psec, path, start, end in absorbed_pieces(src):
-        if psec != sec:
-            continue
-        pd, pr, ps = section_view(Elf(path), sec)
-        base = (len(data) + 15) & ~15
-        data.extend(bytes(base - len(data)))
-        data.extend(pd[start:end])
-        for off, t in pr.items():
-            if start <= off < end:
-                if t[1] == sec and start <= t[3] < end:
-                    t = (t[0], t[1], t[2], t[3] - start + base)
-                relocs[off - start + base] = t
-        for name, off in ps.items():
-            if start <= off < end:
-                syms[name] = off - start + base
-    return bytes(data), relocs, syms
-
-
-def own_definitions(ref):
-    """{name: target} for globals the ref C object defines in .rodata or .text, as a candidate would reach them."""
-    e = ref["elf"]
-    out = {}
-    ri = e.by_name.get(".rodata")
-    for s in e.symbols:
-        if s["bind"] == 1 and s["name"] and ri is not None and s["shndx"] == ri:
-            out[s["name"]] = (".rodata", s["value"])
-    for name, _a, _b in ref["funcs"]:
-        out.setdefault(name, ("func:" + name, 0))
-    return out
-
-
-def resolve_own_externs(t, own):
-    if t and t[1] == "ext" and t[2] in own:
-        sec, value = own[t[2]]
-        return (t[0], sec, "", value + t[3])
+def to_candidate_global(t, labels, e):
+    """A target that names a reference data label, renamed to the candidate's global at that address."""
+    if t and t[1] == "ext" and t[2] in labels:
+        idx, off = labels[t[2]]
+        owner = e.global_at(idx, off + t[3])
+        if owner:
+            return (t[0], "ext", owner[0], off + t[3] - owner[1])
     return t
 
 
-def compare_data_section(ref, cand, sec, src=None):
-    if src and not cand["elf"].size(sec):
-        src = None
-    if src:
-        rb, rr, _ = expected_section(ref, src, sec)
-    else:
-        rb, rr, _ = section_view(ref["elf"], sec)
-    cb, cr, _ = section_view(cand["elf"], sec)
-    if ref.get("pieces"):
-        rr = {k: apply_aliases(v, ref["pieces"]) for k, v in rr.items()}
-    if src:
-        own = own_definitions(ref)
-        rr = {k: resolve_own_externs(v, own) for k, v in rr.items()}
+def resolve_data_labels(ref, cand):
+    """Let the candidate cover a reference .data/.bss global with a larger global of another name.
+
+    A candidate that turns two adjacent reference globals into one struct reaches the second as
+    struct+offset, or by its old name left undefined. Both are the same address as in the reference,
+    so every such target is rewritten to the candidate's global before the comparison.
+    """
+    e = cand["elf"]
+    labels = {}
+    for sec in (".data", ".bss"):
+        idx = e.by_name.get(sec)
+        if idx is None or not e.size(sec):
+            continue
+        own = {name for name, _start, _end in e.globals_in(idx)[0]}
+        for name, off in section_globals(ref["elf"], sec).items():
+            labels[name] = (idx, off)
+            if name not in own and e.global_at(idx, off):
+                ref["aliases"].add(name)
+    ref["labels"] = labels
+    if labels:
+        masked, targets = ref["text"]
+        ref["text"] = (masked, [to_candidate_global(t, labels, e) for t in targets])
+        defined = {s["name"] for s in e.symbols if s["shndx"] != 0 and s["name"]}
+        undefined = {n: p for n, p in labels.items() if n not in defined}
+        masked, targets = cand["text"]
+        cand["text"] = (masked, [to_candidate_global(t, undefined, e) for t in targets])
+
+
+def compare_data_section(ref, cand, sec):
+    rb, rr = section_view(ref["elf"], sec)
+    cb, cr = section_view(cand["elf"], sec)
+    rr = {k: to_candidate_global(v, ref["labels"], cand["elf"]) for k, v in rr.items()}
     if len(rb) != len(cb):
         return f"{sec}: size 0x{len(cb):X}, target 0x{len(rb):X}"
     if sec == ".bss" or not rb:
@@ -476,15 +437,11 @@ def read_undefined():
     return out
 
 
-def compare_symbols(ref, cand, src=None):
+def compare_symbols(ref, cand, src):
     """Global symbols other objects may link against must stay where they were."""
     problems = []
-    needed = read_undefined()
-    if src:
-        absorbed = {os.path.relpath(path, REF_DIR).replace(os.sep, "/")
-                    for psec, path, _s, _e in absorbed_pieces(src) if cand["elf"].size(psec)}
-        absorbed.add(src[:-2] + ".o")
-        needed = {n: users for n, users in needed.items() if users is None or users - absorbed}
+    own = {src[:-2] + ".o"}
+    needed = {n for n, users in read_undefined().items() if users is None or users - own}
 
     def table(side):
         e = side["elf"]
@@ -496,20 +453,15 @@ def compare_symbols(ref, cand, src=None):
                 continue
             sec, val = e.secname(s["shndx"]), s["value"]
             if sec == ".text":
-                for name, a, b in side["funcs"]:
-                    if a <= val < b:
-                        sec, val = "func:" + name, val - a
-                        break
+                func = e.function_at(val)
+                if func:
+                    sec, val = "func:" + func[0], val - func[1]
             out[s["name"]] = (sec, val)
         return out
 
     rs, cs = table(ref), table(cand)
-    if src:
-        for sec in [s for s in (".data", ".bss") if cand["elf"].size(s)]:
-            for name, off in expected_section(ref, src, sec)[2].items():
-                rs[name] = (sec, off)
     for name, where in rs.items():
-        if name in ref.get("aliases", {}):
+        if name in ref["aliases"]:
             continue
         if name in cs:
             if cs[name] != where:
@@ -519,72 +471,12 @@ def compare_symbols(ref, cand, src=None):
     return problems
 
 
-def reference_aliases(ref, cand, src):
-    out = {}
-    if not src:
-        return out
-    e = cand["elf"]
-    for sec in (".data", ".bss"):
-        idx = e.by_name.get(sec)
-        if idx is None or not e.size(sec):
-            continue
-        own = e.globals_in(idx)
-        names = {n for n, _v, _e in own}
-        for name, off in expected_section(ref, src, sec)[2].items():
-            if name in names:
-                continue
-            for g, value, end in own:
-                if value <= off < end:
-                    out[name] = (g, off - value)
-                    break
-    return out
-
-
-def piece_targets(ref, cand, src):
-    """{name: (candidate globals of its section, offset)} for every global an absorbed piece defines."""
-    out = {}
-    if not src:
-        return out
-    e = cand["elf"]
-    for sec in (".data", ".bss"):
-        idx = e.by_name.get(sec)
-        if idx is None or not e.size(sec):
-            continue
-        own = e.globals_in(idx)
-        for name, off in expected_section(ref, src, sec)[2].items():
-            out[name] = (own, off)
-    return out
-
-
-def apply_aliases(t, pieces):
-    if t and t[1] == "ext" and t[2] in pieces:
-        own, off = pieces[t[2]]
-        where = off + t[3]
-        for g, value, end in own:
-            if value <= where < end:
-                return (t[0], "ext", g, where - value)
-    return t
-
-
-def resolve_reference_aliases(ref, cand, src):
-    ref["aliases"] = reference_aliases(ref, cand, src)
-    pieces = piece_targets(ref, cand, src)
-    ref["pieces"] = pieces
-    if pieces:
-        masked, targets = ref["text"]
-        ref["text"] = (masked, [apply_aliases(t, pieces) for t in targets])
-        defined = {s["name"] for s in cand["elf"].symbols if s["shndx"] != 0 and s["name"]}
-        undefined_labels = {n: p for n, p in pieces.items() if n not in defined}
-        masked, targets = cand["text"]
-        cand["text"] = (masked, [apply_aliases(t, undefined_labels) for t in targets])
-
-
 def check(src, obj, names, show_all_diffs, quiet=False):
     ref_path = os.path.join(REF_DIR, src[:-2] + ".o")
     if not os.path.exists(ref_path):
         raise SystemExit(f"no reference object {ref_path}; run with --snapshot on a matching build")
     ref, cand = load(ref_path), load(obj)
-    resolve_reference_aliases(ref, cand, src)
+    resolve_data_labels(ref, cand)
     rf = {n: (a, b) for n, a, b in ref["funcs"]}
     cf = {n: (a, b) for n, a, b in cand["funcs"]}
     stubs = cand["elf"].asm_stubs()
@@ -596,7 +488,7 @@ def check(src, obj, names, show_all_diffs, quiet=False):
             rows.append((name, size, "MISSING"))
             ok = False
             continue
-        score, ops = compare_function(ref, cand, name, (a, b), cf[name])
+        score, ops = compare_function(ref, cand, (a, b), cf[name])
         if score == 0:
             rows.append((name, size, "asm" if name in stubs else "MATCH"))
         else:
@@ -612,12 +504,10 @@ def check(src, obj, names, show_all_diffs, quiet=False):
         problems.append("functions not in the target object (should be inline, or misnamed): " + ", ".join(extra))
     if order_r != order_c and not any(r[2] == "MISSING" for r in rows):
         problems.append("function order differs from the target")
-    for sec in (".text", ".rodata", ".data", ".bss"):
-        if sec == ".text":
-            if ref["elf"].size(sec) != cand["elf"].size(sec):
-                problems.append(f".text: size 0x{cand['elf'].size(sec):X}, target 0x{ref['elf'].size(sec):X}")
-            continue
-        p = compare_data_section(ref, cand, sec, src)
+    if ref["elf"].size(".text") != cand["elf"].size(".text"):
+        problems.append(f".text: size 0x{cand['elf'].size('.text'):X}, target 0x{ref['elf'].size('.text'):X}")
+    for sec in (".rodata", ".data", ".bss"):
+        p = compare_data_section(ref, cand, sec)
         if p:
             problems.append(p)
     problems += compare_symbols(ref, cand, src)
@@ -647,8 +537,10 @@ def check(src, obj, names, show_all_diffs, quiet=False):
 
 
 def snapshot():
-    built = os.path.join(ROOT, "build", "tyler.z64")
-    sha = hashlib.sha1(open(built, "rb").read()).hexdigest()
+    build = os.path.join(ROOT, "build")
+    built = os.path.join(build, "tyler.z64")
+    with open(built, "rb") as f:
+        sha = hashlib.sha1(f.read()).hexdigest()
     if sha != ROM_SHA1:
         raise SystemExit(f"build/tyler.z64 does not match the ROM (sha1 {sha}); not snapshotting")
     stale = []
@@ -656,21 +548,19 @@ def snapshot():
     count = 0
     undefined = {}
     for top in ("src", "asm"):
-        for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "build", top)):
+        for dirpath, _dirs, files in os.walk(os.path.join(build, top)):
             for f in files:
                 if not f.endswith(".o"):
                     continue
                 p = os.path.join(dirpath, f)
+                rel = os.path.relpath(p, build).replace(os.sep, "/")
                 newest_obj = max(newest_obj, os.path.getmtime(p))
-                e = Elf(p)
-                rel_obj = os.path.relpath(p, os.path.join(ROOT, "build")).replace(os.sep, "/")
-                for s in e.symbols:
+                for s in Elf(p).symbols:
                     if s["shndx"] == 0 and s["name"]:
-                        undefined.setdefault(s["name"], set()).add(rel_obj)
-                if top == "src":
-                    rel = os.path.relpath(p, os.path.join(ROOT, "build"))
-                    c = os.path.join(ROOT, rel[:-2] + ".c")
-                    if os.path.exists(c) and os.path.getmtime(c) > os.path.getmtime(p):
+                        undefined.setdefault(s["name"], set()).add(rel)
+                c = os.path.join(ROOT, rel[:-2] + ".c")
+                if top == "src" and os.path.exists(c):
+                    if os.path.getmtime(c) > os.path.getmtime(p):
                         stale.append(rel)
                     dest = os.path.join(REF_DIR, rel)
                     os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -680,16 +570,12 @@ def snapshot():
         print("warning: some objects are newer than build/tyler.z64; rebuild before trusting this snapshot")
     if stale:
         print("warning: sources newer than their objects: " + ", ".join(sorted(stale)[:10]))
-    shutil.rmtree(os.path.join(REF_DIR, "asm"), ignore_errors=True)
-    asm_count = 0
-    for rel in link_order():
-        p = os.path.join(ROOT, "build", rel)
-        if os.path.exists(p):
-            dest = os.path.join(REF_DIR, rel)
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            shutil.copyfile(p, dest)
-            asm_count += 1
-    print(f"snapshotted {asm_count} asm data objects into build/ref/asm/data")
+    for dirpath, _dirs, files in os.walk(os.path.join(REF_DIR, "src")):
+        for f in files:
+            rel = os.path.relpath(os.path.join(dirpath, f), REF_DIR)
+            if f.endswith(".o") and not os.path.exists(os.path.join(ROOT, rel[:-2] + ".c")):
+                os.remove(os.path.join(dirpath, f))
+                print(f"removed {rel}: its source file is gone")
     with open(os.path.join(REF_DIR, "undefined_names.txt"), "w") as f:
         f.write("\n".join(" ".join([n] + sorted(undefined[n])) for n in sorted(undefined)))
     print(f"snapshotted {count} reference objects into build/ref")

@@ -470,11 +470,9 @@ struct HudState {
 }; // size = 0xF80
 
 
-extern s16 gHudHighResVariant;
 // gNpcCategoryHeads[11] (the NPC slot pool, see symbol_files). Read as an array element: as a plain scalar the
 // load is scheduled above the preceding texture-id store.
 void *findCockpitModelNode(char *);
-struct MeshInstance *instantiateHobObjectByName(char *);
 struct Radar *initializeRadar(struct meshdef0_inner **outMesh, Mat4x3 **outMtx);
 void renderRadarMinimap(struct Radar *radar);
 void loadSpriteSheetTextureFrames(char *assetName, char *prefix, u16 frameHeight, u16 *out, s32 maxFrames, s32 flags);
@@ -1042,7 +1040,6 @@ struct PauseScreenHud {
 extern u8 gPauseRaisedMissionFlag100;
 extern s32 gSceneViSetFlags;
 extern s32 gSceneViClearFlags;
-extern u8 gDebugFreeCameraActive;
 extern u8 D_main_bss_80138926;
 s32 getSpeechPlaybackElapsedTime(f32 *arg0);
 
@@ -1384,7 +1381,6 @@ void updatePauseMenu(struct PauseScreenHud *s, f32 dt) {
 extern u16 gSubtitleFontId;
 // Defined in main/font_and_player_anim.c; no header declares it yet.
 void layoutFontText(u16, struct ui_element_mk2 *, u16, char *, s16, s16);
-int sprintf(char *, const char *, ...);
 
 void drawPauseMenu(struct PauseRenderCtx *ctx, struct PauseScreenHud *s) {
     char buf[80];

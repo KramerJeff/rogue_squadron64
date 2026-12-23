@@ -337,7 +337,6 @@ void lv2_queueInboundFightersCamera06(void) {
 // boundary, so that extra `\0` pushes it over limit and now there needs to be another
 // 15 bytes of padding that shoves everything out of place
 // So instead we have to pull some shenanigans to make things play nice
-// If matching isn't a concern, see the comment in `lv2_showInboundFightersCamera06`
 const char padded_string_lv_2[12] = {
     "Camera_06\x00\x00\x24"
 };
@@ -346,8 +345,6 @@ void lv2_showInboundFightersCamera06(void) {
     playObjectiveVoiceLine2(0x11DU, 0.0f);
     playObjectiveVoiceLine2(0x1E3U, 0.5f);
     startCutsceneCamera(padded_string_lv_2);
-    // If matching isn't a concern, use this instead of the call above
-    // startCutsceneCamera("Camera_06");
     triggerSoundCueByType(3);
 }
 

@@ -57,6 +57,8 @@ typedef struct {
 } ImpactSlotArgs; /* message 0xA (set homing parameters) to the fired cue; same layout as GuidedSetMsg */
 
 #include "npc_common.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
 
 /* The level dat item a turret is placed from (type 0xD, 0x1E, 0x28, 0x41 or 0x42). */
 struct TurretTmpl {
@@ -130,7 +132,6 @@ struct TurretOwner {
     struct TurretCtx *ctx;
 };
 
-extern s32 gMissionDifficulty;
 extern f32 gTurretShotScale[];
 extern char strTurretAttachA[];
 
@@ -583,10 +584,7 @@ struct TurretTypeMsg {
     u16 type;   /* 0x02 */
 };
 
-extern u8 gTurretFireEnabled[];
-
 /* The worker brief's abs.s helper: the target's abs.s results are not rescheduled. */
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 /* Rotates the forward row by the aim angles for the line-of-sight test, then restores it. A statement
    expression: its locals are freed afterwards (the dying burst reuses their stack slots) while their

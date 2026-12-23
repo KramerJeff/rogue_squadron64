@@ -11,8 +11,8 @@
 #include "mission_overlay/scripted_actor_effects.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/speech_playback.h"
-
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
 
 f32 calculateDatItemDistanceToPlayer(const char *name) {
     f32 d[3];
@@ -142,8 +142,6 @@ struct UnkHealthQuery {
     s16 type;
     s32 health;
 };
-
-extern s32 gMissionDifficulty;
 
 s32 getDatItemHealth(char *name) {
     struct UnkNamedDatItem *item = getLevelDatItemByName((char *)name);

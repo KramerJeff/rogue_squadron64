@@ -12,6 +12,7 @@
 #include "main/player_struct_init.h"
 #include "main/terrain_grid_raster.h"
 #include "main/grid_cell_cache.h"
+#include "asm_helpers.h"
 
 typedef struct {
     u16 texIndex;
@@ -30,8 +31,6 @@ typedef struct {
 extern s32 gWaterLevel;
 
 f32 intersectRayWithHmpTile(f32 x0, f32 y0, f32 z0, f32 dx, f32 dy, f32 dz, HmpTile *tile);
-
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 f32 sampleTerrainHeightAtWorldXz(f32 x, f32 z, void *unused UNUSED, f32 *out) {
     s32 ix;

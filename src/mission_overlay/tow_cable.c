@@ -18,6 +18,7 @@
 #include "main/main_game_loop.h"
 #include "main/npc_spawn_groups.h"
 #include "main/scene_slots.h"
+#include "main/player_struct_init.h"
 
 f32 gTowCableUpAxis[3] = { 0.0f, 1.0f, 0.0f };
 u32 D_mission_overlay_8010967C = 0x0C00A467;
@@ -38,8 +39,6 @@ void computeTowCableEnd(struct TowCableState *state) {
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/tow_cable", strTowCablePath);
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/tow_cable", strTowCableObject);
-
-extern u8 D_main_bss_80138058[];
 
 typedef struct { f32 x, y, z; } CableV3;
 

@@ -17,7 +17,6 @@
 #include "main/random_effect_npcs.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/random_numbers.h"
-#include "main/mesh_objects.h"
 #include "main/heavy_mech_effects.h"
 #include "main/explosion_effects.h"
 #include "main/npc_spawn_groups.h"
@@ -28,7 +27,6 @@
 #include "mission_overlay/object_context_pool.h"
 #include "main/debris_npcs.h"
 #include "main/dat_npc_setup.h"
-#include "main/random_effect_npcs.h"
 #include "main/terrain_sampling.h"
 #include "mission_overlay/slot_action_dispatch.h"
 #include "mission_overlay/scripted_actor_effects.h"
@@ -39,8 +37,10 @@
 #include "main/main_game_loop.h"
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
-#include "main/npc_cues_emitters.h"
 #include "mission_overlay/player_craft_physics.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
+#include "common_variables.h"
 
 typedef struct {
     f32 x, y, z;
@@ -136,8 +136,6 @@ struct WdTurretInitOwner {
     u8 pad0[4];
     struct WdTurretInitCtx *ctx;
 };
-
-extern s32 gMissionDifficulty;
 
 void initWdTurretActor(struct NpcContext *self, void *unused1 UNUSED, struct UnkObjectSpawnData *unused2 UNUSED) {
     struct WdTurretInitOwner *owner = (struct WdTurretInitOwner *)self;
@@ -332,7 +330,6 @@ struct WdGuidedSetMsg {
 
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
-extern s32 gMissionDifficulty;
 
 s32 fireWdTurretGuidedShot(struct WdGuidedShotOwner *self) {
     struct WdGuidedShotCtx *ctx = self->ctx;
@@ -660,7 +657,6 @@ struct WdVortexSpawnCtx {
     u16 partEffect[4];
 };
 
-extern u8 gCinematicActive;
 int sprintf(char *, const char *, ...);
 struct WdNpcSelf;
 s32 npcVortexUpdate(struct WdNpcSelf *, u16, void *);
@@ -1043,8 +1039,6 @@ struct WdEmitterTemplate {
     s16 flags;
 };
 
-extern u8 D_main_bss_80138058[];
-
 void emitGroundDustBurst(f32 *pos) {
     struct WdEmitterTemplate tmpl;
     f32 a;
@@ -1342,9 +1336,6 @@ struct WdVacuumCtx {
     struct WdForceField seg[4];
     f32 vacuumTimer;
 };
-
-f32 fabsf(f32);
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void spawnWorldDevastatorVacuumDebris(struct WdVacuumCtx *wd) {
     struct WdVecFrame tex;
@@ -2381,8 +2372,6 @@ struct WdParentFrame {
     } frame; /* 0x00: pos, fwd, up, vel */
 };
 
-extern f32 gMissionElapsedTime;
-
 struct WdShieldCtx {
     struct WdVecFrame tex;
     struct WdVortexMesh *mesh;
@@ -2733,7 +2722,6 @@ struct WdInitOwner {
     struct WdInitCtx *ctx;
 };
 
-extern s32 gMissionDifficulty;
 f32 cosf(f32);
 
 void initWorldDevastatorActor(struct WdInitOwner *self) {

@@ -29,9 +29,7 @@
 #include "main/texture_loader.h"
 #include "main/npc_slots.h"
 #include "main/asset_subchunk_loading.h"
-#include "main/mesh_objects.h"
 #include "main/matrix_frame_math.h"
-#include "main/npc_cues_emitters.h"
 #include "main/object_collision.h"
 #include "main/craft_npc_spawning.h"
 #include "main/musyx_synth.h"
@@ -39,6 +37,8 @@
 #include "mission_overlay/player_xwing.h"
 #include "mission_overlay/mission_flow.h"
 #include "mission_overlay/hud_targeting.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
 
 static struct hud_struct gTargetingHuds[2];
 
@@ -241,7 +241,6 @@ struct HudInstance {
 }; // size 0x278
 
 struct SndEmitterVoiceView;
-s32 sndEmitterVoiceID(struct SndEmitterVoiceView *);
 
 u16 findNearestTargetableNpcInRange(f32 *pos, u16 current, struct HudVec3 *out, struct HudInstance *hud, u8 *outGroup,
                                     f32 dt) {
@@ -330,7 +329,6 @@ struct HudModelPoint {
 };
 
 struct MeshInstance;
-extern u8 D_main_bss_80138058[];
 
 s32 projectForwardTerrainImpactPoint(struct HudVec3 *out, f32 *mtx, struct MeshInstance *model) {
     struct HudTerrainHit hit;
@@ -787,8 +785,6 @@ struct HudCam {
 u8 isTowCableDetached(void);
 f32 cosf(f32);
 f32 sinf(f32);
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline void setCrosshairRingColor(struct rgba *c, u8 on, u8 bomb, u8 seeker, u8 fade, f32 alpha) {
     if (on) {

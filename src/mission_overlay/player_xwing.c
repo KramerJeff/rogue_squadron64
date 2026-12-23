@@ -331,8 +331,6 @@ void playerXwingFireBlaster(XwState *state, u32 side, f32 *muzzleOut) {
     }
 }
 
-extern union ControllerSettings gControllerBindings[4];
-
 
 void playerXwingFireBlaster(XwState *, u32, f32 *);
 

@@ -15,12 +15,9 @@
 #include "main/scene_slots.h"
 #include "main/mesh_objects.h"
 #include "main/random_effect_npcs.h"
-#include "hob.h"
 #include "npc_common.h"
 #include "main/npc_slots.h"
 #include "main/dat_file_loading.h"
-#include "main/mesh_objects.h"
-#include "main/random_effect_npcs.h"
 #include "main/dat_npc_setup.h"
 #include "main/object_collision.h"
 #include "main/craft_npc_spawning.h"
@@ -31,6 +28,7 @@
 #include "mission_overlay/song_slots_cues.h"
 #include "mission_overlay/slot_action_dispatch.h"
 #include "main/random_numbers.h"
+#include "asm_helpers.h"
 
 typedef struct {
     f32 v[3];
@@ -167,8 +165,6 @@ void npcRadarDishComputeAimMotion(struct RadarDish *npc, f32 dt) {
         npc->yaw = floatModulo(npc->yaw + npc->turnSpeed * (dt * 30.0f), 360.0f);
     }
 }
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct UnkMinimalNpcOwner;
 void initRadarDishObject(struct UnkMinimalNpcOwner *);

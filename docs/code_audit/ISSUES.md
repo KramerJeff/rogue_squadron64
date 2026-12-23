@@ -308,25 +308,20 @@ scalar). Each symbol has one declaration, in the header of the file that defines
   unchanged.
 - `load_hmt_and_hob`: one prototype (`s16 flags`); the hangar's one `0x8000` call goes through a cast (C20).
 
+**Status 2026-12-23 (duplicates removed):** no shared header declaration is known to be wrong. The simplification pass
+deleted about 100 redundant local `extern` lines and 155 redundant local prototypes from `src/`, plus 130 duplicate
+include and declaration lines. Rule from here on: declare a global or function once, in its owner's header, and include
+it. Four `extern` lines in `src/mission_overlay/mission_flow.c` (`gMissionEventRequests`, `gMissionModeTimer`,
+`gMissionModeStep`, `gMissionFlags`) repeat the header on purpose: deleting them changes the generated code. Three
+symbols still have a second declaration of another type in a `.c` file (section 5, "Left from naming wave 9").
+
+What the classes mean:
+
 - **High class:** return type, parameter count or value class differs. Listed in full in
   [`declaration_mismatches.md`](declaration_mismatches.md).
 - **Low class:** pointer type, pointer against 32-bit integer, signedness, narrow width, or an empty `()` list. Also
   listed there.
-- **Globals** declared with different types in different files. Also listed there. Check `gPlayer0FlagWord`
-  (`u16` against `u32`: on this big-endian CPU the `u16` view reads the **upper** half),
-  `D_main_bss_80139574` and `gIonExplosionTextures` (scalar or `u8` array against `u16` array) and
-  `gButtonHoldTime` (`f32` against `s32`) first.
-
-Suggested order:
-
-1. C3 above (`f32` against `s32`).
-2. A caller declares a **narrower or different result** than the definition returns, for example `u8` for `s32`
-   (`validateActorTargetLOS`, `isPendingChildNpcActive`, `computeActorAnchorDeltaAfterLOS`) or `s16` for `u16`
-   (`rand`, `getActorTargetSlot`). Check that the values fit.
-3. A caller declares a result where the definition is `void` (`buildRotationMatrixZ`, `npc_wingman.c:450`; its calls
-   there ignore the result).
-4. Declared `void` but the definition returns a value, and extra or missing parameters.
-5. The low class, one symbol at a time, preferably by moving each prototype into an owning header.
+- **Globals** declared with different types in different files. Also listed there.
 
 ## 7. Portability to current compilers
 
@@ -553,7 +548,7 @@ math helpers, the image downscaler on 319 ROM textures; findings in section 4).
 
 **Not covered**
 
-- Code still in assembly (3 functions) and the hand-written assembly segments.
+- Code that was still in assembly then (3 functions, in C since 2026-12-12) and the hand-written assembly segments.
 - General aliasing, NULL dereferences that cross files, and array bounds with run-time indices beyond what the tools
   reported and the triage read.
 - The analyzer still stops on `asset_dma_manifest.c` and `world_devastator.c` (section 7).
@@ -566,7 +561,7 @@ math helpers, the image downscaler on 319 ROM textures; findings in section 4).
 ```
 python3 tools/audit/audit.py all                    # warnings, analyzer, GCC -Wmaybe-uninitialized, declarations
 python3 tools/audit/audit.py decls --markdown docs/code_audit/declaration_mismatches.md
-python3 tools/audit/check_drafts.py                 # every NON_MATCHING draft compiles; its score is still right
+python3 tools/audit/check_drafts.py                 # only if NON_MATCHING drafts exist (none since 2026-12-12)
 bash tools/audit/host/run_host_sanitizers.sh        # see tools/audit/host/README.md
 ```
 

@@ -5,7 +5,12 @@ and does the work outside `src/` that workers may not do. Workers read only [WOR
 It merges the breadth and depth pass hand-offs (2026-11-28 to 2026-12-06) and the drain-pass brief. What each pass
 and wave did is in [`docs/HISTORY.md`](../HISTORY.md); what is left to do is in [the roadmap](../ROADMAP.md).
 
-Live numbers come from the tools, never from a document:
+**Status (2026-12-23).** Every function is in C, so there is no matching queue. The matching sections (order of work,
+giants, relocation-only drafts, the permuter batch) apply only if a function goes back to assembly. The safety rules,
+verifying, the gate and the declaration and naming waves apply to any large pass over `src/`. The full tool table is
+in the [README](../../README.md#changing-code-and-keeping-the-match).
+
+The queue tools, which report nothing today:
 
 ```
 python3 tools/match_queue.py                  # every file with functions left, by size bucket and compiler
@@ -132,9 +137,10 @@ git commit -m "Match N <what they do> functions in main/XXXXX"
 
 - Grep the check output for `^OBJECT`: a file that fails to compile prints no `OBJECT` line, and its last line may
   be a warning.
-- `grep -n __asm__` the file. Only the `sqrtfAsm` / `sqrtfAsmMovable` / `fabsfAsm` helpers and a trailing rodata
-  padding `.word` block are acceptable. Reject a "match" that works by defining symbols or data in an `__asm__` block
-  to dodge a relocation or rodata problem; those are orchestrator fixes (symbol files, yaml), not C.
+- `grep -n __asm__` the file. Only a trailing rodata padding `.word` block is acceptable; the `sqrtfAsm` /
+  `sqrtfAsmMovable` / `fabsfAsm` helpers come from `include/asm_helpers.h`. Reject a "match" that works by defining
+  symbols or data in an `__asm__` block to dodge a relocation or rodata problem; those are orchestrator fixes (symbol
+  files, yaml), not C.
 - Read the diff of anything that matched after a long struggle. The owner-approved trick classes are in the brief
   ("Dead code and no-op branches"): a no-op branch, integer address arithmetic and a dead store, each with a comment;
   dead code that reads like leftover code marked `// TODO(revisit):`; an always-false NULL check guarding a dead
@@ -171,7 +177,7 @@ Then log the wave in `docs/HISTORY.md` and move its reusable lessons into the br
 
 ## A declaration wave
 
-How the high-class mismatches of ISSUES section 6 were fixed (2026-12-06), for the medium and low classes next.
+How the mismatches of ISSUES section 6 were fixed (2026-12-06/07). All classes are done; use this if new ones appear.
 
 1. The orchestrator writes one prototype per symbol into its owning header (new header if none), retypes a
    definition only where the triage shows the definition is the weak side, makes every defining file include its own
@@ -215,7 +221,7 @@ What closed the last kept copies (2026-12-07):
 
 ## A naming wave
 
-How waves 1-8 of the naming plan (`docs/ROADMAP.md`) were run (2026-12-06/07); the worker side is
+How waves 1-8 of the naming plan were run (2026-12-06/07, finished with wave 9); the worker side is
 [`NAMING_BRIEF.md`](NAMING_BRIEF.md).
 
 1. **Phase 1, read-only, five to ten workers.** One subsystem's files each; each writes an `old = new | evidence`
@@ -239,7 +245,7 @@ How waves 1-8 of the naming plan (`docs/ROADMAP.md`) were run (2026-12-06/07); t
    compiler says "has no member named": the same `unkXX` belongs to many structs, so a text replace is wrong. One
    struct per pass; lines that use two structs' same old name and macro bodies are fixed by hand.
 6. **Gate** (build, hash, `check_all.sh`, `audit.py decls --touching <changed src>`; findings on unchanged lines are
-   old), `naming_progress.py` counts into the roadmap, a `HISTORY.md` bullet, one commit per wave with every rename
+   old), a `HISTORY.md` bullet with the `naming_progress.py` counts, one commit per wave with every rename
    listed in the message. Check `git status` for files the gate rewrote (`reloc_addrs.txt`, `provisional.ld`) before
    committing.
 
@@ -257,7 +263,7 @@ From wave 9 (2026-12-13):
 - Replacing an `undefined_syms_auto.txt` alias with the real name: keep the reader's declared type equal to the
   definition, and never add the `extern` to a header the defining file includes. gcc emits a bss global declared
   before its definition first in the file's `.bss`, which moves it (`gControllerBindings` moved 0x178 bytes; the hash
-  caught it). The `Makefile` does not track headers, so build from clean after a header edit.
+  caught it). `make` tracks headers since 2026-12-23, so a header edit no longer needs a clean build.
 - Run the touched-file `audit.py decls` from a script file: a `$(...)` list inside `bash -c "..."` misquotes and
   runs the C files as shell scripts.
 
@@ -268,7 +274,11 @@ backticks inside `bash -c "..."` runs those words as commands; tell workers to w
 
 ## A data wave
 
-Moving `.data` / `.bss` from splat's assembly into C (`docs/ROADMAP.md`, "What is left", item 3). Workers follow
+**Finished 2026-12-13.** This section is the record of how it was done, kept for its lessons. The lists it was run from
+are gone since 2026-12-23: `tools/data_owners.txt`, and the list and `--propose` modes of `tools/data_queue.py`. Only
+`data_queue.py --check` is left.
+
+Moving `.data` / `.bss` from splat's assembly into C. Workers follow
 "Data and bss" in [WORKER_BRIEF.md](WORKER_BRIEF.md) and end with `check_func.py` at `OBJECT MATCH`. The pilot was
 `mission_overlay/tow_cable` (2026-12-12). Once per wave, with no worker running:
 
@@ -278,9 +288,9 @@ Moving `.data` / `.bss` from splat's assembly into C (`docs/ROADMAP.md`, "What i
 2. **Flip** each converted file: in `roguesquadron.yaml` the segment type `data` becomes `.data` and `bss` becomes
    `.bss`; in `provisional.ld` the line `build/asm/data/<seg>/<file>.data.o(.data);` becomes
    `build/src/<seg>/<file>.o(.data);` (same for `.bss`), or is deleted if the `src` line is already there. For a
-   range of a shared blob, the blob is split first (`data_queue.py --propose`, `tools/data_owners.txt`); main's
-   bss blobs are already mapped, with a worked `--propose` example, the evidence per boundary and each owner's
-   symbols, in [reports/main_bss_split.md](reports/main_bss_split.md). Delete
+   range of a shared blob, the blob is split first at 16-byte lines that no symbol spans. The split of main's bss
+   blobs, with the evidence per boundary and each owner's symbols, is in
+   [reports/main_bss_split.md](reports/main_bss_split.md). Delete
    from `symbol_files/` every field alias listed under `## Aliases` in the workers' reports (a splat label inside a
    struct or array the C now defines, such as `gTowCableAttachId` = `gTowCableState.attachId`), so the symbol
    files name only what the C defines. Grep `reloc_addrs.txt` and the yaml for the name as well. Delete the
@@ -292,9 +302,8 @@ Moving `.data` / `.bss` from splat's assembly into C (`docs/ROADMAP.md`, "What i
    `D_cinematic_overlay_800A5130` in cutscene_player; a `size:` attribute on the kept label did not stop splat).
 3. **Delete the stale assembly**: `asm/data/<seg>/<file>.data.s` / `.bss.s` and `build/asm/data/<seg>/<file>.*.o`.
    splat does not remove them and the `Makefile` still assembles every `.s` under `asm/data` (`--snapshot` copies
-   only objects named in `provisional.ld`, so they do no harm there). `data_queue.py --check` reports each one as
-   `stale asm source`. One that comes back after every split means its yaml line was not flipped: the
-   `level_config` data has been linked from C for a while, but its yaml line is still `data`.
+   only `build/src` objects, so they do no harm there). `data_queue.py --check` reports each one as
+   `stale asm source`. One that comes back after every split means its yaml line was not flipped.
 4. **Re-split**: `~/venvs/rogue_squadron64/bin/splat split roguesquadron.yaml`, then on Windows
    `git checkout -- roguesquadron.ld undefined_syms_auto.txt`.
 5. **Delete stale assignments.** After the restore, delete the line of every converted symbol from
@@ -308,8 +317,7 @@ Moving `.data` / `.bss` from splat's assembly into C (`docs/ROADMAP.md`, "What i
    tools/data_queue.py --check`. The `Makefile` does not track the `asm/nonmatchings` files an object includes, so
    after a re-split a plain `make` can link stale objects (a change to `tools/modern-asn64.py` does rebuild every C
    object). The hash must
-   match and `--check` must exit 0 (16-aligned ranges, no gaps or overlaps, owners exist, no stale assignment, no
-   stale asm source). Also look up each converted symbol in `build/tyler.elf.map`.
+   match and `--check` must exit 0 (no stale assignment, no stale asm source). Also look up each converted symbol in `build/tyler.elf.map`.
 7. **Only after the hash matched**: `python3 tools/check_func.py --snapshot && bash tools/check_all.sh`, expecting
    `0 failing`.
 8. **Commit** each C file with its report (`Move <what> data and bss into C in <segment>/<file>`), then the yaml,
@@ -344,10 +352,10 @@ of `provisional.ld`; the first occurrence places the section and the later line 
 - When a header declares a range out of order and also holds the typedefs the definitions need, split the types into
   a types-only header; moving externs around inside the header does not fix the order.
 - After the flip: delete the blobs' `asm/data/main/*.bss.s` and `build/asm` objects, re-split, restore
-  `roguesquadron.ld` and `undefined_syms_auto.txt`, clean build, hash, then snapshot (it drops the old blob refs).
+  `roguesquadron.ld` and `undefined_syms_auto.txt`, clean build, hash, then snapshot.
   The ad-hoc `include/main/bss_*.h` headers were replaced by the headers they included and deleted.
 
-**Orphans left in assembly** (Task 9, 2026-12-13). `data_queue.py` lists them in `EXCLUDED`, so it shows nothing left.
+**Orphans left in assembly** (Task 9, 2026-12-13).
 
 - `main/A2360.data`, `main/A2380.data`: read only by `asm/main/8F970.s` by `%hi`/`%lo` name.
 - `main/A2390.data` (0x3670, MusyX pitch, ADPCM and volume/pan tables): read only by the hand-written `8F970` and
@@ -404,7 +412,8 @@ Only with no worker running. Batch every reloc and symbol fix of the wave into o
   now matches.
 - **Prototype requests.** Try them, then check every file that includes the header (`bash tools/check_all.sh`).
   When the definition and a caller need different parameter types (`isMeshSphereVisible`,
-  `findNpcHitAlongVelocityExcluding`), leave no header prototype and keep commented local declarations. When
+  `findNpcHitAlongVelocityExcluding`), see "A declaration wave": widen the definition's parameter, or cast the
+  function pointer at the odd call. When
   moving a prototype into a header, find **every** local declaration form
   (`grep -rn -E '^[a-z].*name\(.*\);' src`, since callers declare it with different parameter lists) and add the
   header's `#include` where a caller lacks it. A caller left with no declaration still compiles and matches through
@@ -444,30 +453,31 @@ worker runs. Done twice on 2026-11-29 (logged in `HISTORY.md`). The brief for it
 - **Final report:** per item DONE / SKIPPED (why) / FAILED (what broke); the final hash line; the last line of
   `check_all.sh`; every file changed; every draft that `try_enable_drafts` switched on.
 
-## Header declarations that are wrong
+## Header declarations
 
-Checked against the tree on 2026-12-06. The full, generated list of declarations that disagree with their
-definitions is `docs/code_audit/declaration_mismatches.md` (regenerate with `python3 tools/audit/audit.py decls
---markdown docs/code_audit/declaration_mismatches.md`); `docs/code_audit/ISSUES.md` section 6 and item C20 track
-them. These are worked around in the C with `#define name name_hdr` around the `#include`, or with casts:
+No shared header declaration is known to be wrong (2026-12-23). Section 6 of `docs/code_audit/ISSUES.md` has the history.
+To check again, regenerate the list: `python3 tools/audit/audit.py decls --markdown
+docs/code_audit/declaration_mismatches.md`.
 
-| Declaration | Where worked around | What differs |
+Declare a global or function once, in its owner's header, and include it. Do not copy the line into a C file. Before
+deleting a duplicate `extern`, remember that a file's bss order follows the first declaration of each name: the `extern`
+lines at the top of `mission_overlay/mission_flow.c` must stay.
+
+Some calls keep a cast function pointer because the original files saw a different prototype. Do not "fix" the header
+for these. Examples:
+
+| Function | Where | Why |
 |---|---|---|
-| `findActiveNpcInSlotChain`, `revalidateNpcSlotIterator` (`include/main/npc_slots.h`, return `u16`) | `cinematic_overlay/cutscene_player.c` | `spawnCutsceneDebrisField`'s target masks the index at every use, not after the call: it saw an `s32` return |
-| `hangarInitialize(s32, u8, s32, u8)` (`include/menu_overlay/hangar_scene.h`) | `menu_overlay/hangar_scene.c` | the definition takes a `u8` first parameter |
-| `load_hmt_and_hob` | `menu_overlay/hangar_scene.c` (one call through a cast function pointer) | the header's `s16` turns `0x8000` into `-32768` (DIFF 1), while `mission_flow.c` and `cutscene_player.c` need the `s16`; ISSUES C20 |
-| `updateActorTargetSelection(s32, s32, s32, f32)` (`include/mission_overlay/npc_actor_helpers.h`) | `mission_overlay/npc_actor_helpers.c` | callers pass the object as `s32`; the definition uses its real type. Another caller calls it through an `s32`-returning cast |
-| `printLevelSelectUpgradeText(u8)`, `initLevelArrowsAndMedals(void)` (`include/menu_overlay/bridge_level_select.h`) | `menu_overlay/bridge_level_select.c` | called with one argument more than they declare, through a cast function pointer |
-| `enqueueMeshForDeferredRelease` | `main/display_list_builder.c` | the header now returns `s32` like the definition; the `_hdr` rename around its include is left over and can go |
+| `findActiveNpcInSlotChain`, `revalidateNpcSlotIterator` (return `u16`) | `cinematic_overlay/cutscene_player.c`; the first also in `mission_overlay/npc_actor_helpers.c` | the target uses the result unmasked, so the caller saw an `s32` return |
+| `load_hmt_and_hob` | `menu_overlay/hangar_scene.c`, one call | the header's `s16` turns `0x8000` into `-32768` (DIFF 1), while `mission_flow.c` and `cutscene_player.c` need the `s16`; ISSUES C20 |
+| `printLevelSelectUpgradeText(u8)`, `initLevelArrowsAndMedals(void)` | `menu_overlay/bridge_level_select.c` | called with one argument more than they take |
 
-The other entries of the 2026-11-28 list (`reloadMaterialSlot`, the `MAIN_1D000_H` guard,
-`normalize_vector`, `getGlyphWidthByTextureId`, `load_level_hmp`, `isBombSightActive`,
-`synthVolume`, `initActorTargeting`, `buildMat34FromFrame`, `createTypewriterText`,
-`extractTextBeforeFmtChar`) are fixed in the headers.
+One leftover can probably go (check with `check_func.py`): the `#define updateActorTargetSelection updateActorTargetSelection_hdr` around an include in
+`mission_overlay/npc_actor_helpers.c`. The header now has the definition's types.
 
 ## The permuter batch
 
-The machine must be idle: no workers, because a batch uses all twelve cores.
+Only needed if drafts exist again. The machine must be idle: no workers, because a batch uses all twelve cores.
 
 ```
 python3 tools/permute_drafts.py --list                              # what it will run

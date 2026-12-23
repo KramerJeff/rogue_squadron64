@@ -29,7 +29,6 @@
 #include "mission_overlay/craft_animation_slots.h"
 #include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/player_xwing.h"
-#include "main/npc_cues_emitters.h"
 #include "main/craft_npc_spawning.h"
 
 struct CraftAnimEntry gT16CraftAnimEntries[4] = {
@@ -43,8 +42,6 @@ struct CraftAnimList gT16CraftAnimList = { 4, { 0, 0, 0 }, gT16CraftAnimEntries 
 
 f32 gT16ShotScale[3] = { 1.0f, 1.0f, 1.5f };
 u32 D_mission_overlay_80109A54[3] = { 0x46020032, 0x00000000, 0x4501002A };
-
-s32 countTrailingZeros16(u16);
 
 void playerT16Init(void *stateBuf, s32 player, s32 flags) {
     s32 *state = stateBuf;

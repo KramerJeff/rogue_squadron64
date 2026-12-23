@@ -7,6 +7,7 @@
 #include "rs_math.h"
 #include "main/math_vec_trig.h"
 #include "main/matrix_frame_math.h"
+#include "asm_helpers.h"
 
 void buildMat34FromFrame(Mat4x3 m, Mat4x3 frame, f32 scale) {
     m[0][0] = ((frame[2][1] * frame[1][2]) - (frame[2][2] * frame[1][1])) * scale;
@@ -95,8 +96,6 @@ void orthonormalizeFrame(Mat4x3 frame) {
     normalize_vector(side);
     vec3Cross(frame[2], frame[1], side);
 }
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void orthonormalizeFrameAndSnapToZero(Mat4x3 frame) {
     Vec3f side;

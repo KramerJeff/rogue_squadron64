@@ -28,6 +28,7 @@
 #include "main/mesh_objects.h"
 #include "main/scene_slots.h"
 #include "main/string_utils.h"
+#include "asm_helpers.h"
 
 f32 D_main_8009EBD0[4] = { 1000.0f, 2.0f, 3.0f, 200.0f };
 f32 *D_main_8009EBE0[9] = { D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0, D_main_8009EBD0 };
@@ -142,7 +143,6 @@ struct AnimTexState {
 extern u8 gMenuOverlayActive;
 
 void setupCraftEnvMapAndEngineNodes(s32, struct AnimTexState *, u16);
-void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *, f32 *, f32);
 
 
 void setupCraftEnvMapAndEngineNodes(s32 model, struct AnimTexState *self, u16 unused UNUSED) {
@@ -334,8 +334,6 @@ void updateCraftEnvMapAndEngineFlicker(struct AnimTexState *self, f32 *eye, f32 
 
 
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-
 s32 attachedMeshOverlayNpcHandler(struct NpcContext *self, u16 message, void *payload) {
     f32 eye[3];
     f32 len;
@@ -429,8 +427,6 @@ struct UnkListEntryOwner {
     u8 pad00[0x1C];
     void *engineRestPositions[2]; /* 0x1C: as in struct AnimTexState */
 };
-
-void rs_free(void *);
 
 void freeListEntryPointers(struct UnkListEntryOwner *owner) {
     s32 i;

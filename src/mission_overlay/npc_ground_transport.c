@@ -39,6 +39,7 @@
 #include "mission_overlay/scripted_actor_effects.h"
 
 #include "npc_common.h"
+#include "main/player_struct_init.h"
 
 /* The level dat item a ground transport is placed from (type 0x2B rebel transport, 0x2D cargo, 0x2E combat). */
 struct NpcTmpl {
@@ -137,7 +138,6 @@ struct NpcCueDef {
     f32 val;
 };
 
-extern s32 gMissionDifficulty;
 extern char strTransportAttachPointA[];
 
 struct SndEmitter;
@@ -683,9 +683,7 @@ struct NpcSetMsg {
     u8 subKind;                    /* 0x18 */
 };
 
-void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 f32 sinf(f32);
-void zmemcpy(void *, void *, u32);
 
 /* Bobs the transport up and down. An inline: its locals form one stack chunk that the destruction
    vectors reuse afterwards. */

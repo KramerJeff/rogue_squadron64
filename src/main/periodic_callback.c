@@ -3,6 +3,7 @@
 // OSTimer fires. State: struct PeriodicCallbackState gPeriodicCallbackState.
 #include "common.h"
 #include "PR/os.h"
+#include "main/main_heap.h"
 
 /*
  * This file's state, 0x801128E0 to 0x80112AE0. installPeriodicCallback reaches the timer from the queue's
@@ -19,7 +20,6 @@ struct PeriodicCallbackState {
 }; // size 0x200
 
 struct PeriodicCallbackState gPeriodicCallbackState;
-void *rs_malloc(u32, u16);
 void periodicCallbackWorker(void *unused);
 
 void installPeriodicCallback(void (*cb)(void), s32 ms) {

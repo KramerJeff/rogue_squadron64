@@ -16,7 +16,6 @@ char gUnlockString[0x40];
 u8 gSaveReformatRequested;
 u8 D_main_bss_8013A5B1;
 u8 D_main_bss_8013A5B8[8];
-extern struct SaveDataBody gSaveDataBody;
 #include "main/main_heap.h"
 
 #include "secondary_weapons.h"
@@ -51,6 +50,7 @@ extern struct SaveDataBody gSaveDataBody;
 #include "main/text_files.h"
 #include "main/musyx_synth.h"
 #include "main/speech_playback.h"
+#include "common_variables.h"
 
 struct account_data gAccountDataScratch;
 struct SaveDataBody gSaveDataBody;
@@ -79,16 +79,13 @@ struct IdleCameraArgs {
 }; // size 0x5C
 
 u8 initSaveData(void *, s32 (*)(s32));
-void rs_free(void *);
 void resetGameSettingsAndMissionStats(void);
 void resetSettingsClearSaveAndReload(void);
 s32 loadSaveDataIfNotLoaded(void);
 
 extern u8 gEndingCutsceneActive;
-extern u8 gCinematicActive;
 extern u8 gMenuOverlayActive;
 extern u8 gCutsceneIsExtro;
-extern s32 gDataManifestSlot;
 
 void runIdleFramesAndLoadSaveData(void) {
     struct IdleCameraArgs camera;
@@ -565,8 +562,6 @@ u8 findUnusedAccountId(void) {
     }
     return id;
 }
-
-void resetGameSettingsAndMissionStats(void);
 
 void resetSettingsClearSaveAndReload(void) {
     resetGameSettingsAndMissionStats();

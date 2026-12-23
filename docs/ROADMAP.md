@@ -1,117 +1,43 @@
 # Roadmap
 
-What is left to do, in order. The current numbers come from `tools/match_queue.py` and `tools/depth_queue.py`;
-what was done, and how, is in [`HISTORY.md`](HISTORY.md). How to match a function is in
+What is left to do, in order. What was done, and how, is in [`HISTORY.md`](HISTORY.md). How to match a function is in
 [`matching/WORKER_BRIEF.md`](matching/WORKER_BRIEF.md), how to run workers in
 [`matching/HANDOFF.md`](matching/HANDOFF.md), and the code-quality work list is
 [`code_audit/ISSUES.md`](code_audit/ISSUES.md).
 
-## Where it stands (2026-12-12)
+## Where it stands (2026-12-23)
 
-- **All 2,216 functions in the C files are in C.** The last, `mat3x3InverseInto` (`math_vec_trig.c`), matched on
-  2026-12-12 with no trick, once the file was built without `-ffast-math` (`HISTORY.md`, "mat3x3InverseInto").
-  `macHandleActive` (`musyx_synth.c`, 2026-12-07) and
-  `destroyCutsceneEntryEmitter` (`cutscene_player.c`, 2026-12-12) matched with owner-approved tricks built on a
-  union-constructor clobber (`HISTORY.md`, "macHandleActive" and "destroyCutsceneEntryEmitter").
-- Every C file matches and the ROM hash matches. The README's progress table has the per-segment numbers.
-- Both code audits are done; [`code_audit/ISSUES.md`](code_audit/ISSUES.md) lists what is still open.
-
-## Phases
-
-| Phase | What | Status |
-|---|---|---|
-| 0 | Baseline: fresh split, build, refs, `check_all.sh` | Done 2026-11-29 |
-| 1 | Audit fixes from the first audit | Done 2026-11-29 to 11-30 (1f) |
-| 2 | Breadth: every small function in C or drafted | Done 2026-11-29 (then folded into the depth waves) |
-| 3 | Depth: drafts and 201-800 instruction functions | Done 2026-11-29 to 12-04 (waves 1-20, MusyX wave) |
-| 4 | Second code audit (`tools/audit/`, P8, trick inventory, sanitizers, emulator boot) | Done 2026-12-06 |
-| 5 | Giants (over 800 instructions) | Done 2026-11-30 to 12-06: 50 of 51 match |
-| 6 | Beyond functions | Open (below); data and bss in C done 2026-12-13 |
-
-The phases overlapped (giants were taken from depth wave 4 on). Each wave, its results and lessons are logged in
-[`HISTORY.md`](HISTORY.md).
+- **All 2,216 functions in the C files are in C and match**, and so do the game's data and bss. The ROM hash matches.
+- libultra is built from source. The hand-written assembly in `main` stays assembly
+  ([`hand_written_asm`](hand_written_asm/hand_written_asm.md)).
+- The build unpacks the data blob to files and packs it back. `tools/convert_images.py` writes the images as PNG.
+- Both code audits, the naming waves (0 to 9) and the simplification pass are done.
 
 ## What is left
 
 In rough order of value.
 
 1. **The open items in `ISSUES.md`.**
-   - Section 5: five questions that need an emulator measurement (whether the 192-context NPC pool ever fills,
-     World Devastator children outliving it, the menu format worker's reply race, heap exhaustion in the object
-     pool). Each row says what to measure.
-   - Section 6 (declaration mismatches), C15, C20 and the B11 leftovers are done (2026-12-07): the generated
-     [`code_audit/declaration_mismatches.md`](code_audit/declaration_mismatches.md) is empty. One call keeps a cast
-     function pointer because the original files disagreed (`load_hmt_and_hob`'s `0x8000` in `hangar_scene.c`, C20).
-     Call sites that still pass a differently typed pointer without a cast warn under `-W`; that belongs with section 7.
+   - Section 5: six open questions. Most need an emulator measurement (whether the 192-context NPC pool ever fills,
+     World Devastator children outliving it, the menu format worker's reply race, heap exhaustion in the object pool).
+     Each row says what to measure.
+   - Section 5, "Left from the data and bss wave" and "Left from naming wave 9": small tidy-ups.
    - Section 7 (portability to current compilers): the clang warnings.
-   - The 23 `TODO(revisit)` matching tricks (ISSUES section 11): the two kept with an owner decision and the
-     identical-arms branches.
-2. ~~The last drafts~~: done 2026-12-12. No `INCLUDE_ASM` of a real function is left.
-3. **Phase 6, beyond functions.** Not needed for "every function in C", but needed for a finished project:
-   - Names and documentation: see [the plan below](#naming-and-documentation-plan).
-   - ~~Data and bss in C instead of splat's assembly~~: done 2026-12-13 (`HISTORY.md`, "Data and bss in C"). All
-     game data, rodata and bss in `main`, the three overlays and `zlib` is defined in C and linked from the C
-     objects. Left in splat's assembly on purpose: libultra's (built from `ultralib`), the data of the hand-written
-     blocks (`8F970`'s bss, `main/A2360`, `A2380`, `A2390`) and `main/381C0`, an unreferenced 0x60-byte table whose
-     owner the link order cannot decide (`matching/HANDOFF.md`, "Orphans left in assembly"). A small tidy-up followed
-     (a stricter `data_queue.py --check`, shared declarations, duplicate includes); its leftovers are in
-     `code_audit/ISSUES.md`, "Left from the data and bss wave".
-   - ~~libultra~~: done 2026-12-07. The build compiles libultra 2.0I (`libultra_rom`, IDO 5.3) from `ultralib`
-     sources, all 121 files (`HISTORY.md`, "libultra from source").
-   - ~~The hand-written assembly blocks in `main`~~: documented 2026-12-12 in
-     [`hand_written_asm`](hand_written_asm/hand_written_asm.md). They stay assembly.
-   - ~~Unpacking the data blob~~: done 2026-12-13 (`HISTORY.md`, "Asset extraction" and "Asset and image extraction
-     completed"). The build unpacks the blob into `assets/blob/` (804 files) and packs it back; edited files repack,
-     and `make` tracks expected blob and `zz/` paths via `pack_assets.py --deps`.
-   - ~~Images to PNG~~: done 2026-12-13/14 (`HISTORY.md`, "Image converter" and "Asset and image extraction
-     completed"). `tools/convert_images.py` converts all 1,789 HMT textures (including decrypted `koelsch_HMT`),
-     251 full-header images (plus 54 extra layers), 44 partial-header images (fonts, medals/icons, raw backdrops,
-     `dbg_font`), 1,397 terrain textures from `data/level/tex`, and 61 JFIF backdrops.
-   - Other format converters (HOB/HMT models to glTF, sound to WAV, text), one format at a time, using the format
-     notes in `docs/` (the section 5 investigators' parsers for cutscene, HOB and DAT files, in `~/rs64_work/s5*/` in
-     WSL, are a start).
-   - The zlib version question in the README.
-4. **A native port for the AYN Thor**: moved to its own repository on 2026-12-20; the native port (AYN Thor and desktop) lives in its own repository, [rogue_squadron64_port](https://github.com/KramerJeff/rogue_squadron64_port), which builds on this decompilation.
+   - Section 11: the 23 `TODO(revisit)` matching tricks.
+2. **Other format converters**: HOB/HMT models to glTF, sound to WAV, text. One format at a time, from the format notes
+   in `docs/`. The section 5 parsers for cutscene, HOB and DAT files, in `~/rs64_work/s5*/` in WSL, are a start.
+3. **The zlib version question** in the [README](../README.md#notes-on-zlib).
+
+The native port is not part of this repository. It lives in
+[rogue_squadron64_port](https://github.com/KramerJeff/rogue_squadron64_port).
 
 ## Naming and documentation plan
 
-Written 2026-12-06. The code matches; the goal now is code a person can read. This is phase 6's first item and can
-run beside the ISSUES work, but not at the same time as anything else that edits `src/`.
-
-### Where it stands
-
-Measured with `python3 tools/naming_progress.py` (it counts the `D_*` names in the linker map, so its numbers
-differ from the first estimate written with this plan):
-
-| What | Before wave 0 | After wave 8 | After the data wave | After wave 9 |
-|---|---:|---:|---:|---:|
-| Data symbols still named `D_*` (linker map) | 2,168 | 506 | 379 | 331 |
-| ... of those referenced from `src/` or `include/` | 1,766 | 106 | 297 | 249 |
-| Functions still named `func_*` (referenced from C) | 237 | 6 | 6 | 5 |
-| `unkXX` struct fields (headers) | 616 | 115 | 118 | 109 |
-| `unkXX` struct fields (`.c` files) | 20,207 | 2,940 | 2,788 | 648 |
-| `argN` parameters in `.c` files | 12,034 | 87 | 96 | 82 |
-
-The data wave raised the "referenced" count: its `D_*` definitions moved into C. Wave 9 found almost all of them
-are padding, instruction words split as data, write-only bss, or compiler constants that only `8F970.s` reads.
-
-`naming_progress.py --top 40` lists the most-referenced `D_*` globals left, and `--files <c files>` the `D_*` and
-`func_*` names those files own (the file that defines a function, else the file that uses a global most). Wave 0
-named 29 of the 30 most-referenced globals (`gLevelTerrain`, `gNpcCategoryHeads`, `gDisplayListHead`,
-`gFrameRenderState`, `gMissionDifficulty`...); `D_main_bss_80138058`, a dummy argument nothing reads, stays.
-
-All nine waves were done on 2026-12-06/07, and a tenth (wave 9, leftovers after the data wave) on 2026-12-13
-(`HISTORY.md`, "Naming waves"; how to run one: `matching/HANDOFF.md`, "A naming wave"). What is left is mostly what
-names cannot fix (what wave 9 left is in `code_audit/ISSUES.md`, "Left from naming wave 9"):
-
-- ~~**Not names but code or types**~~: done 2026-12-12 (`HISTORY.md`, "Housekeeping batch"). `account_data.packedMedals`,
-  `CutsceneEntry` (emitter, volume, glow), the `CraftShadow` blocks (`hob.h` structs), `SaveDataBody.unlockBits` (byte 5 is the language).
-  The alias symbols, `SeqInstance.unk110[6]` and `cockpitNpcSlot` had been settled earlier; `GameSettings.languageSelect`
-  at 0x06 was right all along, and `hud_struct.unknown_words208` is an `unkXX` nothing reads.
-- ~~**File names** older than what the files turned out to be~~: done 2026-12-12 (`HISTORY.md`, "Housekeeping
-  batch").
-- **Left on purpose:** rodata constants of functions still in assembly, padding words, write-only globals, the
-  hand-written entry segment's two names, and the `unkXX` that nothing reads.
+The waves are done ([`HISTORY.md`](HISTORY.md#naming-waves-2026-12-06); how to run one:
+[`matching/HANDOFF.md`](matching/HANDOFF.md#a-naming-wave)). The rules below still apply to every new name.
+`python3 tools/naming_progress.py` counts the generated names that are left. Most of them stay on purpose: padding
+words, instruction words split as data, write-only globals, constants that only hand-written assembly reads, the two
+names in the hand-written entry segment, and `unkXX` fields that nothing reads.
 
 ### Conventions
 
@@ -146,37 +72,6 @@ Only the orchestrating session applies renames, one batch at a time, with no wor
 Struct fields, parameters and locals need no symbol file: they are plain C edits, checked with `check_func.py` per
 file (`OBJECT MATCH`; names never change code).
 
-### Who does what
-
-- **Workers propose, the orchestrator applies** ([`matching/NAMING_BRIEF.md`](matching/NAMING_BRIEF.md) is the worker brief). A worker gets one subsystem (a list of files) and works read-only:
-  for each `D_*` global and `func_*` function the subsystem owns, it reads every use and returns a table
-  `old | new | one line of evidence`, plus names for the struct fields of that subsystem's types. The orchestrator
-  reviews the tables (collisions, conventions, weak evidence), applies the globals in one batch per wave, then lets
-  the workers rename fields, parameters and locals in their own files.
-- **Documentation goes with the names.** In the same wave, each worker writes a top-of-file comment for each of its
-  files (what the file does, its main structs and entry points, two to six lines), and corrects the subsystem's note
-  in `docs/` (`npc_stuff`, `hud_stuff`, `menus`...) where the names make it clearer. The README's "Code architecture"
-  section is updated at the end.
-
-### Waves
-
-Each wave is one subsystem (or a group of small ones), sized for five to eight workers.
-
-| Wave | Scope |
-|---|---|
-| 0 | Conventions agreed; `tools/rename_symbols.py`; this plan's numbers re-measured; the 30 most-referenced globals named by the orchestrator (they cross every subsystem) |
-| 1 | Rendering: display lists, frame state, materials, textures, mesh objects, camera and scene slots |
-| 2 | Terrain and level data: HMP grid, DAT files, level config, sky |
-| 3 | NPC system: slots, contexts, update handlers, spawning, cues |
-| 4 | Player crafts and physics, HUD, targeting |
-| 5 | Audio: MusyX synth, song sequencer, voices, speech |
-| 6 | Menus, hangar, save data, controller |
-| 7 | Cinematics, mission flow and objectives |
-| 8 | Leftovers: whatever `D_*`, `func_*` and `unkXX` remain; field names in headers last used as `unkXX` |
-
-A wave is done when its subsystem has no `D_*` or `func_*` name left that the code makes clear, every file has its
-top comment, and the gate passes. Progress is measured with the counts above (a short script in wave 0).
-
 ## The gate
 
 Run at the end of every wave and before every commit that touches more than one source file:
@@ -185,5 +80,6 @@ Run at the end of every wave and before every commit that touches more than one 
 make -j10 && sha1sum build/tyler.z64       # ed42eed1ee2db646ff7ef94ba8c5421d164a4f0d
 python3 tools/check_func.py --snapshot     # only after the hash matched
 bash tools/check_all.sh                    # 0 failing
+python3 tools/data_queue.py --check        # exit 0
 python3 tools/audit/audit.py decls --touching <touched files> --fail-on-high
 ```

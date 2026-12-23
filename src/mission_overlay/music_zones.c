@@ -13,7 +13,6 @@
 #include "main/player_struct_init.h"
 #include "main/dat_file_loading.h"
 #include "main/grid_cell_cache.h"
-#include "PR/ultratypes.h"
 #include "main/npc_slots.h"
 
 #include "mission_overlay/music_zones.h"

@@ -28,6 +28,7 @@
 #include "main/game_settings_save.h"
 #include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/mission_flow.h"
+#include "asm_helpers.h"
 
 union ControllerSettings *controllerSettingPresets[CONTROLLER_SETTING_NUM] = {
     &LukesControllerSettings,
@@ -163,8 +164,6 @@ void initControllerBindings(void) {
 // The funny placement of this is likely an indicator that either the wrong compiler is being used
 // or that string interning order is sensitive to things like function names
 const char demo_format[] = "demo/%s_DEM";
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 // https://decomp.me/scratch/6pt2m
 void updateControllerInputs(f32 dt) {

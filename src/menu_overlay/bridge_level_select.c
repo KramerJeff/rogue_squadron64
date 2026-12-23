@@ -88,7 +88,6 @@ struct xy_offset bridgeShipBlueprintScreenPositions[8][8] = {
 u32 data_pad_115E00 = 0x27C30020;
 
 // Local externs / prototypes for functions decompiled below
-u32 getControllerNewButtonsPressed(u8);
 void playExitSoundAndToggleScreenMeshes(void);
 struct MeshListNode {
     struct MeshListNode *next;
@@ -166,7 +165,6 @@ struct BridgeRenderCtxFull {
     Mat4x3 mtx;                 /* 0x2C */
 }; // size = 0x5C
 
-extern OSId gMainLoopWorkerId;
 char *extractTextBeforeFmtChar(char *);
 
 #define gBridgeRenderCtxFull (*(struct BridgeRenderCtxFull *) bridgeCameraSetup)
@@ -681,8 +679,6 @@ void handleLevelSelectInput(void) {
     rotateMat34Y(mtx, bridgeRotationAngle);
     mat3x3InverseInto(gBridgeRenderCtxFull.mtx, mtx);
 }
-
-f32 sinf(f32);
 
 #define HOB_LIST_PUSH(hob)                                                                    \
     do {                                                                                      \
@@ -1288,8 +1284,6 @@ void tickBriefingVoiceLine(f32 dt) {
         }
     }
 }
-
-s32 requestViFlagsClear(s32);
 
 void playExitSoundAndToggleScreenMeshes(void) {
     sndSeqVolume(0, 400, bridgeMusicHandle, 1);

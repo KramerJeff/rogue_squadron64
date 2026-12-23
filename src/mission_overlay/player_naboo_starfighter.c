@@ -25,8 +25,6 @@
 #include "mission_overlay/hud_targeting.h"
 #include "main/math_vec_trig.h"
 #include "main/192E0.h"
-#include "main/mesh_objects.h"
-#include "main/npc_cues_emitters.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "PR/os.h"
 #include "main/main_game_loop.h"

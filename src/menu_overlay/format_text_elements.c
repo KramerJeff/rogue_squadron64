@@ -482,7 +482,6 @@ void runBackdropDecodeWorker(OSId *workerId) {
 }
 
 void buildGradientTextures(f32 maxAlpha) {
-    // u8 intensity[0x40][8];
     u8 intensity[0x200];
     u8 alphaV[0x40][8];
     u8 alphaH[8][0x40];
@@ -534,7 +533,6 @@ void buildGradientTextures(f32 maxAlpha) {
 
     for (ramp = 0; ramp < 0x40; ramp++) {
         for (across = 0; across < 8; across++) {
-            // intensity[ramp][across] = 0xFF;
             intensity[(ramp*8) + across] = 0xFF; // But why???
             alpha = quadraticEaseInOut(ramp / 64.0f) * 1746.0f;
             if (maxAlpha < alpha) {

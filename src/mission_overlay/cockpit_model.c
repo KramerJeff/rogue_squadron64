@@ -26,6 +26,7 @@
 #include "PR/os.h"
 #include "main/main_game_loop.h"
 #include "main/npc_spawn_groups.h"
+#include "asm_helpers.h"
 
 void *findCockpitModelNode(char *name);
 
@@ -237,13 +238,10 @@ struct CockpitPlayerView {
     u8 pad70[0x5D0 - 0x70];
 };
 
-extern OSContPad gPolledControllerPads[];
 extern u16 gNpcCategoryHeads[];
 extern union ControllerSettings gControllerBindings[4];
 extern f32 gStickNormalized[4][2];
 
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 s32 cockpitModelNpcHandler(struct NpcContext *self, u16 action, void *data) {
     struct CockpitNpc *npc = (struct CockpitNpc *)self->ctx;

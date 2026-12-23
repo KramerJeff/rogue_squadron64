@@ -38,10 +38,9 @@
 #include "mission_overlay/slot_action_dispatch.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "mission_overlay/scripted_actor_effects.h"
-#include "main/mesh_objects.h"
 #include "main/model_animation.h"
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
 
 struct AtPtVec3 {
     f32 x, y, z;
@@ -133,7 +132,6 @@ struct AtPtSlot {
 void initAtPtObject(struct AtPtSlot *owner);
 s32 fireAtPtCannon(struct AtPtSlot *owner, s32 barrel);
 
-extern s32 gMissionDifficulty;
 f32 gAtPtLodDistances[3] = { 6.0f, 12.0f, 12.0f };
 f32 gAtPtForwardAxis[3] = { 0.0f, 0.0f, 1.0f };
 f32 gAtPtShotScale[3] = { 2.0f, 2.0f, 2.0f };
@@ -441,8 +439,6 @@ struct AtPtCamera {
     u8 pad00[0x28];
     Mat4x3 view;                  /* 0x28 */
 };
-
-extern u8 D_main_bss_80138058[];
 
 
 /* Turns the frame by the aim angles for the line-of-sight test, then restores it. */

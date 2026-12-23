@@ -23,7 +23,6 @@
 #include "main/npc_slots.h"
 #include "main/sky.h"
 #include "main/math_vec_trig.h"
-#include "main/mesh_objects.h"
 #include "main/display_list_builder.h"
 #include "main/asset_subchunk_loading.h"
 #include "main/level_config.h"
@@ -34,7 +33,8 @@
 #include "main/terrain_grid_raster.h"
 #include "main/grid_cell_cache.h"
 #include "main/matrix_frame_math.h"
-#include "main/scene_slots.h"
+#include "asm_helpers.h"
+#include "main/main_heap.h"
 
 struct vertex gCloudQuadVertices[] = {
     {0xFF80, 0x0000, 0xFF80, 0x0000},
@@ -120,9 +120,6 @@ struct SkyNpc {
 
 extern u8 gEndingCutsceneActive;
 
-void *rs_malloc(u32, u16);
-void rs_free(void *);
-s32 isCraftAvailableByIdx(s32);
 void loadSkyHorizonHob(struct SkyState *);
 void loadTopCloudsAsset(struct SkyState *);
 f32 getLevelSkyHorizonY(void);
@@ -131,9 +128,6 @@ f32 getLevelSkyPitchDivisor(void);
 void updateCloudLayers(void *, void *, struct SkyState *, f32 *, f32 *);
 struct SkyDrawCtx;
 void addSkyHorizonScreenRects(struct SkyDrawCtx *, struct SkyState *, f32 *);
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct CloudFace {
     u32 flags;                /* 0x00 */

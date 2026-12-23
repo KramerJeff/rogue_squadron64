@@ -30,7 +30,6 @@
 #include "mission_overlay/player_craft_physics.h"
 #include "mission_overlay/hud_targeting.h"
 #include "mission_overlay/craft_animation_slots.h"
-#include "main/npc_cues_emitters.h"
 #include "main/craft_npc_spawning.h"
 
 void playerVwingInit(s32 *, s32, s32);
@@ -132,8 +131,6 @@ struct VwingState {
     VwingVec lockPos;
 };
 
-f32 acosfApprox(f32);
-s32 dispatchCueByCategory(s32, u16, f32 *, f32 *, s32, f32, f32);
 
 extern f32 gStickNormalized[4][2];
 extern union ControllerSettings gControllerBindings[4];
@@ -351,7 +348,6 @@ done:
     *outPos = muzzle.v[0];
 }
 
-extern union ControllerSettings gControllerBindings[4];
 u16 findLockOnTarget(void *, void *, u16, f32, f32, f32);
 
 void playerVwingUpdateWeapons(struct VwingState *st, f32 dt) {
@@ -455,7 +451,6 @@ lock:
 }
 
 
-void playerVwingInit(s32 *, s32, s32);
 void playerVwingUpdateFlight(struct VwingState *, f32);
 void playerVwingUpdateWeapons(struct VwingState *, f32);
 

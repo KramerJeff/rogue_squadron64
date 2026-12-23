@@ -34,7 +34,6 @@ u16 gCraftShadowTextureIds[14];
 #include "main/grid_cell_cache.h"
 #include "main/grid_layer.h"
 #include "main/dat_file_loading.h"
-#include "main/dat_file_loading.h"
 #include "main/math_vec_trig.h"
 #include "main/random_numbers.h"
 #include "main/mesh_objects.h"
@@ -44,7 +43,6 @@ u16 gCraftShadowTextureIds[14];
 #include "main/npc_cues_emitters.h"
 #include "main/random_effect_npcs.h"
 #include "main/matrix_frame_math.h"
-#include "main/random_effect_npcs.h"
 #include "main/dat_npc_setup.h"
 #include "main/debris_npcs.h"
 #include "main/explosion_effects.h"
@@ -59,6 +57,7 @@ u16 gCraftShadowTextureIds[14];
 // Interim BSS externs
 
 #include "npc_common.h"
+#include "asm_helpers.h"
 
 struct SplineWalkerState {
     f32 pos[3];      /* 0x00 */
@@ -195,8 +194,6 @@ struct DebrisInfoMsg {
     s32 health; /* 0x04 */
 };
 
-
-extern u8 D_main_bss_80138058[];
 
 #define ABS(x) ((x) < 0 ? -(x) : (x))
 
@@ -714,10 +711,7 @@ u8 attachDebrisModelVariant(struct NpcContext *self, struct DebrisState *state) 
     linkNpcIntoChain(gNpcCategoryHeads[10], self);
     return 1;
 }
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
-extern s32 gMissionDifficulty;
 extern u32 gMissionMode;
 s32 getCutsceneDestroyedModel(char *, char *, s32, u8);
 

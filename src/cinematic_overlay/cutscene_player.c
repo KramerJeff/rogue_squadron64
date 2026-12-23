@@ -38,13 +38,11 @@
 #include "main/npc_slots.h"
 #include "main/npc_spawn_groups.h"
 #include "main/terrain_grid_raster.h"
-#include "main/grid_cell_cache.h"
 #include "main/audio_listener_snd_load.h"
 #include "main/heavy_mech_effects.h"
 #include "cinematic_overlay/cutscene_player.h"
 #include "textures.h"
 #include "main/random_numbers.h"
-#include "main/mesh_objects.h"
 #include "main/debris_npcs.h"
 #include "main/craft_npc_spawning.h"
 #include "main/musyx_synth.h"
@@ -53,16 +51,12 @@
 #include "main/model_projection_helpers.h"
 #include "main/controller_si_polling.h"
 #include "main/scene_bss_clear.h"
-#include "main/grid_layer.h"
-#include "main/dat_file_loading.h"
 #include "main/voice_subtitles.h"
 struct account_data;
 #include "main/game_settings_save.h"
 #include "common_variables.h"
 #include "main/controller_input.h"
-#include "main/random_effect_npcs.h"
 #include "main/main_game_loop.h"
-#include "main/npc_cues_emitters.h"
 #include "main/explosion_effects.h"
 #include "main/song_sequencer.h"
 #include "main/resource_tracking.h"
@@ -74,6 +68,7 @@ struct account_data;
 #include "main/texture_loader.h"
 #include "main/text_files.h"
 #include "main/asset_dma_manifest.h"
+#include "asm_helpers.h"
 
 struct cutsceneIdMapEntry {
     u16 songId;  /* song id used by the events */
@@ -413,7 +408,6 @@ struct CinematicLoopCtx {
     u8 pad04[0x5C];
 }; // size = 0x60
 
-extern s32 gMissionDifficulty;
 extern u8 gEndingCutsceneActive;
 extern u8 gCutsceneIsExtro;
 
@@ -770,11 +764,9 @@ void sampleCutsceneTrack(struct CinematicTrackKey *keys, f32 *out, f32 t, f32 du
 
 struct CinematicBackdropView;
 
-extern u8 gEndingCutsceneActive;
 extern u16 gTerrainRenderNpcSlot;
 extern f32 D_main_bss_80136FAC;
 extern f32 gFogStartFraction;
-void loadWeaponsHobObjects(void);
 struct CinematicBackdropView *loadBackdropAsset(char *, s32, s32, u8);
 void *getBackdropElement(struct CinematicBackdropView *backdrop);
 void buildCutsceneGradientBuffers(void);
@@ -830,8 +822,6 @@ void setupCutsceneLevel(u32 level, u8 type UNUSED) {
     allocAndInitParticlePool();
     initSpeechSubsystem(0, gGameSettings.speechVolume);
 }
-
-extern u16 gTerrainRenderNpcSlot;
 
 void initCutsceneRenderMsg(s32 *sceneHead, Mat4x3 camera) {
     u8 i;
@@ -1445,7 +1435,6 @@ static const struct rgba cutsceneEffectColor = { 0xFF, 0xFF, 0xFF, 0x80 };
 
 struct KeywordHolder;
 s32 matchKeywordWithPriority(struct KeywordHolder **hob, u8 *keyword, s32 priority);
-void spawnTerrainPointLight(f32 *);
 void spawnCutsceneDebrisField(struct CutsceneEvent *);
 void spawnCutsceneParticleEmitter(u8, u8, f32 *, f32 *);
 void scheduleCutsceneWingMove(u16 entry, f32 angle, f32 startTime, f32 endTime);
@@ -1702,8 +1691,6 @@ struct cuts_file_flags {
     struct cuts_0058_flags events[200]; /* 0x58 */
 };
 
-extern OSId gMainLoopWorkerId;
-
 void initCutsceneAudioChannels(struct cuts_file_constant *cutscene) {
     struct cuts_0058_flags *e;
     u32 id;
@@ -1842,13 +1829,7 @@ struct CinematicViewSetup {
     f32 farZ;    /* 0x28 */
 };
 
-extern s32 gDataManifestSlot;
-s32 loadDataBlockManifest(char *);
-void addOverlayGapToHeap(u8);
 void allocAllInitialNpcSlots(void);
-void loadGameOrFrontTxtFile(char *);
-void initVoiceSubtitleSystem(void);
-void setSubtitleOverlayScreenPos(s16, s16);
 
 void initCutsceneVideo(struct CinematicViewSetup *view, u8 level, u8 type) {
     struct CinematicVideoMode *mode;
@@ -2156,8 +2137,6 @@ void tickCutsceneWingMoves(f32 time) {
     }
 }
 
-void spawnCutsceneParticleEmitter(u8, u8, f32 *, f32 *);
-
 s32 getCutsceneDestroyedModel(char *name, char *out, s32 burstPos, u8 variant) {
     Vec3f vec;
     u8 found = 0;
@@ -2285,9 +2264,6 @@ struct CutsceneDebrisModel {
     char *name; /* 0x00 */
 };
 
-
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 /* This inline keeps the two slot-chain results unmasked in a register (the masking is at each use), so its original
    saw them returning s32 rather than the u16 that npc_slots.h declares. */
@@ -2796,8 +2772,6 @@ struct CutsceneEmitterTemplate {
     u16 flags;  /* 0x7C */
 }; // size = 0x80
 
-void destroyCutsceneEntryEmitter(u8);
-
 void spawnCutsceneParticleEmitter(u8 slot, u8 type, f32 *pos, f32 *dir) {
     Mat4x3 m;
     struct CutsceneEmitterTemplate t;
@@ -3147,7 +3121,6 @@ f32 tickLogoCutscene(u32 frame) {
     return ret;
 }
 
-f32 sinf(f32);
 f32 cosf(f32);
 struct EnvMapMesh;
 void computeEnvMapReflectionUvs(struct EnvMapMesh *, Mat4x3, Vec3f, f32);
@@ -3564,8 +3537,6 @@ void cuts_0058_bubble_sort(struct cuts_file_constant *cutscene) {
 void noopHandler_800AEB30(struct cuts_file_constant *cutscene UNUSED) {
 }
 
-extern s32 gDataManifestSlot;
-
 void freeCutsceneResources(void) {
     freeTxtFile();
     freeManifestSegmentAssets(gDataManifestSlot);
@@ -3743,8 +3714,6 @@ void loadYwingCockpit(u8 level, u8 type) {
         gCutsceneYwingCockpit = m;
     }
 }
-
-f32 sinf(f32);
 
 void placeYwingCockpit(Vec3f cameraPos, Vec4f cameraRot) {
     f32 (*mtx)[3];

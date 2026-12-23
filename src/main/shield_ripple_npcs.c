@@ -22,12 +22,10 @@
 #include "main/scene_slots.h"
 #include "main/npc_cues_emitters.h"
 #include "main/random_effect_npcs.h"
-#include "main/random_effect_npcs.h"
 #include "main/dat_file_loading.h"
 #include "level_objectives.h"
 #include "npc_common.h"
-
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "asm_helpers.h"
 
 void allocateNpcMeshVertexBuffer(u8 *state, u8 *meshInst)
 {
@@ -332,9 +330,6 @@ u8 shieldHitColorRed[4] = { 0xEF, 0x51, 0x52, 0xFF };
 u8 shieldHitColorGreen[4] = { 0x84, 0xE7, 0x18, 0xFF };
 u32 D_main_800A0D8C = 0x00001021;
 void *gShieldPalette;
-
-struct MeshInstance *instantiateHobObjectByName(char *);
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline HaSlot *findFreeRipple(HaMeshState *ms) {
     s32 i;

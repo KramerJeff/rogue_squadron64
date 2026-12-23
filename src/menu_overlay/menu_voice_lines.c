@@ -6,6 +6,7 @@
 #include "PR/ultratypes.h"
 #include "menu_overlay/menu_voice_lines.h"
 #include "main/speech_playback.h"
+#include "main/main_heap.h"
 
 struct VoiceLineSequence {
     f32 gapTime;          /* 0x00 pause after each clip */
@@ -20,9 +21,6 @@ struct VoiceLineSequence {
     u8 pad1F;
     f32 fadeProgress;     /* 0x20 0..1 over one second */
 };
-
-void *rs_malloc(u32, u16);
-void rs_free(void *);
 
 /* The gotos (into the free block, and to a shared return 0) are needed to match the block layout. */
 u8 tickMultiPartVoiceLine(struct VoiceLineSequence *line, f32 dt) {

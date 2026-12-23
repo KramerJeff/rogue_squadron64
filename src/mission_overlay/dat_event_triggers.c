@@ -12,7 +12,6 @@
 #include "main/player_struct_init.h"
 #include "main/dat_file_loading.h"
 #include "main/grid_cell_cache.h"
-#include "main/dat_file_loading.h"
 #include "mission_overlay/radar_display.h"
 
 typedef struct {
@@ -114,8 +113,6 @@ typedef struct DatItem {
 } DatItem;
 
 extern u16 *getPlayerRecordTargetBuffer(s32);
-extern void clearRadarObjectiveMarkers(void);
-extern s32 gMissionDifficulty;
 
 void parseDatEventTriggers(u8 **datItems, s32 count) {
     u8 *names;

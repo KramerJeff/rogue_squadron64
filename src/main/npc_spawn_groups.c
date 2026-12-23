@@ -41,6 +41,7 @@ u8 *gParticleSprites;
 #include "main/asset_subchunk_loading.h"
 #include "PR/os.h"
 #include "main/main_game_loop.h"
+#include "asm_helpers.h"
 
 typedef struct { s16 prev; s16 next; u8 pad[0x68]; } PartCell;
 
@@ -412,7 +413,6 @@ u16 spawnEmitterParticle(u8 *emitter, f32 *velOffset, void *listHead, f32 *baseP
     }
 }
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 #define F(p, o) (*(f32 *)((u8 *)(p) + (o)))
 #define H(p, o) (*(u16 *)((u8 *)(p) + (o)))
 void updateEmitterParticles(u8 *emitter, f32 dt, f32 *drift, void *drawList, void *renderMsg) {

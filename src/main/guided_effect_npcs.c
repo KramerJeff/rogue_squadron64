@@ -20,21 +20,18 @@
 #include "main/mesh_objects.h"
 #include "main/random_effect_npcs.h"
 #include "main/grid_cell_mesh.h"
-#include "main/mesh_objects.h"
 #include "main/terrain_sampling.h"
 #include "main/object_collision.h"
 #include "main/craft_npc_spawning.h"
-#include "main/random_effect_npcs.h"
 #include "main/debris_npcs.h"
 #include "mission_stats.h"
 #include "common_variables.h"
 #include "PR/os.h"
 #include "main/main_game_loop.h"
 #include "main/npc_spawn_groups.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
 
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 typedef AimConeVec3 GuidedVec3;
 
@@ -95,8 +92,6 @@ typedef struct {
 GuidedAudioNode gGuidedSoundNodes[4];
 u8 gGuidedSoundFreeCount;
 u8 gGuidedSoundFreeList[4];
-
-extern u8 D_main_bss_80138058[];
 
 void steerOrientationTowardTarget(GuidedEffect *s, f32 *target, f32 dt) {
     f32 toTarget[3];

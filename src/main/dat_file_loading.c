@@ -12,8 +12,6 @@ struct DatType0Item;
 struct LevelDat;
 extern struct DatType0Item **gConditionalSpawnItems;
 extern s32 gConditionalSpawnCount;
-extern struct LevelDat gLevelDat;
-extern Vec3f gCameraItemReferencePos;
 
 #include "main/dat_file_loading.h"
 #include "main/craft_npc_spawning.h"
@@ -136,11 +134,9 @@ void insertDatItemIntoGrid(void *item, f32 *pos) {
 extern Vec3f gWorldLightColor;
 extern u8 gMenuOverlayActive;
 extern u8 gCutsceneIsExtro;
-extern s32 gMissionDifficulty;
 
 int sprintf(char *, const char *, ...);
 void parseDatEventTriggers(u8 **, s32);                         /* mission_overlay/dat_event_triggers */
-struct MeshInstance *instantiateHobObjectByName(char *name);    /* main/mesh_objects */
 
 struct dat_file_header *loadDatFile(char *levelDir) {
     char path[40];

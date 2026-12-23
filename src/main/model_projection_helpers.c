@@ -6,8 +6,7 @@
 
 #include "main/model_projection_helpers.h"
 #include "main/192E0.h"
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "asm_helpers.h"
 
 typedef struct SplineVec3 {
     f32 x;
@@ -18,7 +17,6 @@ typedef struct SplineVec3 {
 f32 asinfApprox(f32);
 void buildRotationMatrixY(Mat4x3, f32);
 f32 normalize_vector(Vec3f);
-void transformVec3ByMat34(Mat4x3, Vec3f, Vec3f);
 
 void placeOnSplineWithOrientation(void *spline, void *offv, void *outv, void *rotv, f32 rollGain, f32 unused UNUSED,
                                          f32 t) {

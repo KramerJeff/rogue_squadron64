@@ -32,6 +32,8 @@
 #include "main/player_struct_init.h"
 #include "main/terrain_grid_raster.h"
 #include "main/grid_cell_cache.h"
+#include "main/main_heap.h"
+#include "asm_helpers.h"
 
 struct RadarVec3 {
     f32 v[3];
@@ -65,7 +67,6 @@ struct UnkRegisteredObject *gRadarObjectiveMarkers[32];
 s16 gRadarObjectiveMarkerCount;
 extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct RadarFaceView {
     u32 flags;         /* 0x00 */
@@ -188,7 +189,6 @@ void rasterizeRadarTerrainRow(struct Radar *radar, s32 y) {
     }
 }
 
-void *rs_malloc(u32, u16);
 u16 loadAndRelocateAsset(char *, char *, u32);
 void *findCockpitModelNode(char *);
 char *strcpy(char *, const char *);
@@ -721,8 +721,6 @@ struct RadarMat43 {
 };
 
 extern f32 gHudOpacity;
-f32 getCockpitDisplayTimer(void);
-u8 getHudSecondaryWeaponCount(void);
 void updateRadarMapTexCoords(struct Radar *, f32 *, f32, f32, f32);
 void findClosestRadarContactAndSetSweep(struct Radar *, f32 *, f32 *, f32);
 void renderRadarSweep(struct Radar *, f32 *, f32, f32);
