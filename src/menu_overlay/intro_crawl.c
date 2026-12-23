@@ -151,7 +151,6 @@ void releaseIntroCrawlModels(u8 crawlId);
 void placeOnSplineWithOrientation(void *, void *, void *, void *, f32, f32, f32);
 f32 advanceFrameAndGetDeltaTime(void);
 void allocAnimationPhasePool(s32);
-u16 load_full_header_image(char *);
 s32 copyPolledControllerPads(void);
 void setNewAndPreviousButtonsPressed(void);
 u32 getControllerNewButtonsPressed(u8);
@@ -900,8 +899,6 @@ void selectPostCrawlCraft(u8 crawlId) {
         }
     }
 }
-
-void rs_free(void *);
 
 void shutdownIntroCrawl(void) {
     rs_free(gIntroCrawlDat);

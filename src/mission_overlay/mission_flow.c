@@ -15,7 +15,6 @@ extern u8 gPauseRaisedMissionFlag100;
 extern f32 gObjectiveTimers[8];
 extern u8 gDyingPlayerIndex;
 extern u32 gMissionFlags;
-extern u32 gMissionMode;
 
 #include "mission_overlay/player_craft_physics.h"
 #include "common_types.h"
@@ -31,10 +30,6 @@ extern u32 gMissionMode;
 #include "mission_overlay/song_slots_cues.h"
 #include "mission_overlay/mission_flow.h"
 
-// BSS stuff, for when its matchable
-// f32 gMissionModeTimer;
-// s32 gMissionMode;
-
 #include "game_config.h"
 #include "game_settings.h"
 #include "levels.h"
@@ -48,7 +43,6 @@ extern u32 gMissionMode;
 #include "main/craft_npc_spawning.h"
 #include "main/dat_file_loading.h"
 #include "main/math_vec_trig.h"
-#include "main/mesh_objects.h"
 #include "main/matrix_frame_math.h"
 #include "main/display_list_builder.h"
 #include "mission_overlay/object_context_pool.h"
@@ -56,7 +50,6 @@ extern u32 gMissionMode;
 #include "main/speech_playback.h"
 #include "main/effect_objects.h"
 #include "main/terrain_grid_raster.h"
-#include "main/npc_spawn_groups.h"
 #include "main/audio_listener_snd_load.h"
 #include "main/animation_phase_pools.h"
 #include "mission_overlay/hud_and_pause_menu.h"
@@ -65,7 +58,6 @@ extern u32 gMissionMode;
 #include "main/grid_layer.h"
 #include "main/text_files.h"
 #include "main/voice_subtitles.h"
-#include "main/npc_cues_emitters.h"
 #include "main/dat_npc_setup.h"
 #include "hmp.h"
 #include "main/player_struct_init.h"
@@ -92,11 +84,8 @@ struct PlayerViewCameraRow {
 #define PLAYER_VIEW_CAMERAS ((struct PlayerViewCameraRow *)gPlayerViewCameras)
 
 extern u16 gTerrainRenderNpcSlot;
-extern f32 gMissionElapsedTime;
-extern s32 gMissionDifficulty;
 
 extern u8 gMissionPaused;
-extern u8 gDebugFreeCameraActive;
 extern u8 D_main_bss_80138839;
 extern u8 D_main_bss_80138890;
 extern u8 D_main_bss_80138924;
@@ -107,18 +96,10 @@ extern s32 gObjectiveCounts[0x80];
 extern u8 gObjectiveBooleans[0x80];
 void setRngSeed(u32);
 void allocAllInitialNpcSlots(void);
-void loadGameOrFrontTxtFile(char *);
-void initVoiceSubtitleSystem(void);
 void initPlayerMissionStateFromSettings(void);
 void gatherActiveUnlockFlags(void);
-void initPlayerStructs(void);
-void initControllerBindings(void);
-void loadWeaponsHobObjects(void);
 s32 getLevelExpansionMemoryBudget(void);
 void initWaterSprayEffectAndSfx(void);
-void loadLevelTextureCache(s32);
-void setSubtitleOverlayScreenPos(s16, s16);
-void choosePlayerCraftAssets(enum PlayerCraft *);
 
 void initMission(void) {
     u8 unused[0x50] UNUSED;
@@ -248,11 +229,7 @@ extern s32 gUseActiveViewSlot;
 extern struct MissionEventHandler missionEventHandlers[];
 struct meshdef1;
 s32 copyPolledControllerPads(void);
-void tickVoiceSubtitleDisplay(f32);
 void handleCameraViewButtons(void);
-f32 getDemoRecordedTimestep(f32);
-void updateControllerInputs(f32);
-void loadDemoPlayback(s32);
 typedef void (*DtFunc)(f32);
 void tickMissionModePaused(void);
 void tickMissionModeExitFade(f32);
@@ -459,12 +436,7 @@ void runMissionLoop(void) {
     bufferArbiterProducerScanWait();
 }
 
-#include "player.h"
-
-extern u8 gMissionPaused;
-extern u8 gDebugFreeCameraActive;
 extern char gDebugPositionText[];
-extern u8 gPauseRequested;
 int sprintf(char *, const char *, ...);
 
 void tickMissionModePlay(void) {
@@ -487,8 +459,6 @@ void tickMissionModePlay(void) {
     }
 }
 
-#include "game_settings.h"
-#include "levels.h"
 #include "mission_state.h"
 
 extern u8 gSpeechMusicDucked;
@@ -603,7 +573,6 @@ struct PrimaryViewSetupView {
 extern f32 gHudOpacity; // defined f32 in hud_and_pause_menu.c
 u16 getScreenWidth(void);
 u16 getScreenHeight(void);
-void setSubtitleOverlayScreenPos(s16, s16);
 void resetTerrainTextureCacheLists(void);
 void resetTargetingHudStates(void);
 

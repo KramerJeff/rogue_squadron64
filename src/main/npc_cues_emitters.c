@@ -35,15 +35,12 @@ s32 gLightsPalette;
 #include "main/random_effect_npcs.h"
 
 #include "main/asset_subchunk_loading.h"
-#include "main/npc_cues_emitters.h"
 #include "main/npc_slots.h"
 #include "PR/os.h"
 #include "main/math_vec_trig.h"
 #include "main/craft_npc_spawning.h"
-#include "main/mesh_objects.h"
 #include "main/explosion_effects.h"
 #include "main/string_utils.h"
-#include "main/random_effect_npcs.h"
 #include "mission_overlay/song_slots_cues.h"
 #include "main/terrain_sampling.h"
 #include "main/grid_cell_mesh.h"
@@ -59,6 +56,9 @@ s32 gLightsPalette;
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
 #include "main/asset_dma_manifest.h"
+#include "asm_helpers.h"
+#include "main/main_heap.h"
+#include "common_variables.h"
 
 
 u8 weaponLightFrameStarts[16] = {
@@ -207,8 +207,6 @@ void steerHomingCueToTarget(struct CueTracker *cue, f32 dt) {
     }
 }
 
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-
 struct SprayHit {
     u8 pad00[0x18];
     f32 dist;
@@ -272,8 +270,6 @@ struct CueSetMsg {
 
 
 extern f32 gAudioListenerPos[3];
-extern u8 D_main_bss_80138058[];
-void *rs_malloc(u32, u16);
 f32 cosf(f32);
 void spawnTerrainPointLightColored(f32 *pos, u8 firstFrame);
 
@@ -797,8 +793,6 @@ struct SprayProbe {
     struct Vec3s dir;
 };
 
-extern u8 gCinematicActive;
-
 /*
  * Case 1 reads gTieBombSprite and gNpcCategoryHeads[4] through a one-member struct cast. The target orders
  * these loads as if they could alias the stores to the new state block (gcc's MEM_IN_STRUCT rule): they are
@@ -991,8 +985,6 @@ s32 sprayEffectEmitterNpcHandler(struct NpcContext *self, u16 msgId, void *msgDa
     return 1;
 }
 
-extern u8 gCinematicActive;
-extern s32 gMissionDifficulty;
 s32 guidedEffectNpcHandler(struct NpcContext *, u16, void *);
 s32 sprayEffectEmitterNpcHandler(struct NpcContext *, u16, void *);
 s32 weaponCueNpcHandler(struct NpcContext *, u16, void *);
@@ -1118,9 +1110,6 @@ s32 dispatchCueByCategory(s32 kind, u16 owner, f32 *frame, f32 *scale, s32 withL
 INCLUDE_RODATA("asm/nonmatchings/main/npc_cues_emitters", tieBombSpriteName);
 
 extern char tieBombSpriteName[];
-extern s32 gDataManifestSlot;
-extern OSId gMainLoopWorkerId;
-void *rs_malloc(u32, u16);
 void initGuidedSoundFreeList(void);
 void *load_asset(char *);
 
@@ -1211,8 +1200,6 @@ u16 findNpcHitAlongVelocityExcluding(f32 *frame, u16 skip, f32 scale, s32 exclud
     }
     return 0xFFFF;
 }
-
-void rs_free(void *);
 
 void freeEffectAssetBuffers(void) {
     rs_free(gWeaponInfo);

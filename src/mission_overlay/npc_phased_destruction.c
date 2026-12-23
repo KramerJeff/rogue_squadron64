@@ -16,7 +16,6 @@
 #include "main/mesh_objects.h"
 #include "main/random_effect_npcs.h"
 #include "main/random_numbers.h"
-#include "main/mesh_objects.h"
 #include "main/dat_file_loading.h"
 #include "main/math_vec_trig.h"
 #include "main/npc_slots.h"
@@ -26,11 +25,12 @@
 #include "main/debris_npcs.h"
 #include "main/dat_npc_setup.h"
 #include "mission_overlay/npc_phased_destruction.h"
-#include "main/random_effect_npcs.h"
 #include "mission_overlay/slot_action_dispatch.h"
 #include "mission_overlay/dat_event_triggers.h"
 #include "main/object_collision.h"
 #include "factor5_list.h"
+#include "asm_helpers.h"
+#include "main/main_heap.h"
 
 struct PhasedVec { f32 v[3]; };
 /* PlayerFrame with the rows as PhasedVec, so a row copies as a struct */
@@ -67,8 +67,6 @@ struct PhasedCraft {
     s16 outOfRangeTicks;       /* 0xA6 */
 };
 
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void spawnPhasedCraftDeathEffects(struct PhasedCraft *obj) {
     struct PhasedVec points[4];
@@ -239,10 +237,8 @@ typedef struct {
     u8 pad11[7];
     u8 subKind;
 } PhasedScriptMessage;
-void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 struct SndEmitter;
 struct SndFVector;
-void rs_free(void *);
 f32 sinf(f32);
 PhasedCurveParams gPhasedCraftPathParams[5] = {
     { 1.0f, 0.25f, 1.2f, 0.6f, 0.02f, 0.92f, { 0, 0 }, 10 },

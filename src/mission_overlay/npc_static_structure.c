@@ -15,7 +15,6 @@
 #include "main/npc_cues_emitters.h"
 #include "main/random_effect_npcs.h"
 #include "main/craft_npc_spawning.h"
-#include "main/mesh_objects.h"
 #include "npc_common.h"
 #include "main/explosion_effects.h"
 #include "main/debris_npcs.h"
@@ -24,8 +23,6 @@
 #include "mission_overlay/npc_static_structure.h"
 #include "main/matrix_frame_math.h"
 #include "player.h"
-
-void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 
 typedef struct {
     struct MeshInstance *mesh;

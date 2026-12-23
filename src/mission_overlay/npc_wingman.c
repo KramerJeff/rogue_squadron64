@@ -13,7 +13,6 @@
 #include "PR/ultratypes.h"
 #include "main/main_game_loop.h"
 #include "main/npc_spawn_groups.h"
-#include "PR/ultratypes.h"
 #include "main/main_heap.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "mission_overlay/scripted_actor_effects.h"
@@ -25,8 +24,6 @@
 #include "main/random_numbers.h"
 #include "main/streamed_voices_3d_audio.h"
 #include "main/craft_npc_spawning.h"
-#include "main/npc_spawn_groups.h"
-#include "main/mesh_objects.h"
 #include "main/math_vec_trig.h"
 #include "main/explosion_effects.h"
 #include "main/dat_file_loading.h"
@@ -39,13 +36,13 @@
 #include "mission_overlay/npc_wingman.h"
 #include "mission_overlay/attached_sound_emitter.h"
 #include "main/string_utils.h"
-#include "main/random_effect_npcs.h"
 #include "mission_overlay/song_slots_cues.h"
 #include "main/terrain_sampling.h"
 #include "mission_overlay/slot_action_dispatch.h"
 #include "mission_overlay/dat_event_triggers.h"
-
-extern s32 gMissionDifficulty;
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
+#include "common_variables.h"
 
 f32 gWingmanShotScales[8][3] = {
     { 2.0f, 2.0f, 4.0f }, { 1.0f, 1.0f, 2.0f }, { 2.0f, 2.0f, 4.0f }, { 2.0f, 2.0f, 4.0f },
@@ -314,9 +311,6 @@ INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_wingman", strWingmanAttachA
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/npc_wingman", strWingmanAttachC_D);
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-
-extern f32 gMissionElapsedTime;
 
 /* The wingman's speech timers (npc + 0x68). Mode 0: hit by a non-player shot; mode 2: flying; mode 4: downed. */
 typedef struct {
@@ -582,8 +576,6 @@ void npcWingmanSpawnBurstEffects(void *argv) {
     attachEmitterToNpc(id, *((u16 *) ((*((u8 **) (npc + 0x38))) + 0x198)), (struct UnkTargetVec3Words *)offset, zero);
 }
 
-extern u8 D_main_bss_80138058[];
-
 #define WF(o) (*(f32 *)(npc + (o)))
 
 s32 npcWingmanUpdateCrash(u8 *npc, f32 dt) {
@@ -718,7 +710,6 @@ void npcWingmanUpdateWingsAndAudio(u8 *npc, f32 dt) {
     }
 }
 
-extern char strWingmanAttachZb[];
 s32 npcWingmanUpdateCrash(u8 *, f32);
 
 typedef struct {
@@ -754,7 +745,6 @@ typedef struct {
     s16 kind;
 } WmSpawn;
 
-void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 struct NpcContext;
 
 s32 npcWingmanUpdate(struct NpcContext *self, s32 action, void *payload) {
@@ -1501,7 +1491,6 @@ typedef struct {
     s8 outCount;
 } TvObj;
 
-extern u8 gCinematicActive;
 void npcTieVariantResetState(struct NpcContext *, void *, struct UnkObjectSpawnData *);
 
 s32 npcTieVariantUpdate(struct NpcContext *self, s32 action, void *payload) {

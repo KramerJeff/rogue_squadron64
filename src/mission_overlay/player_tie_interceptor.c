@@ -31,11 +31,9 @@
 #include "mission_overlay/input_and_demo_playback.h"
 #include "mission_overlay/hud_targeting.h"
 #include "mission_overlay/craft_animation_slots.h"
-#include "mission_overlay/input_and_demo_playback.h"
 #include "main/craft_npc_spawning.h"
 #include "main/math_vec_trig.h"
 #include "main/192E0.h"
-#include "main/npc_cues_emitters.h"
 #include "main/streamed_voices_3d_audio.h"
 
 f32 gTieInterceptorShotScale[3] = { 2.0f, 2.0f, 4.0f };
@@ -50,8 +48,6 @@ f32 gTieInterceptorCockpitBlasterOffsets[12] = {
 
 u32 D_mission_overlay_801099F4[3] = { 0x46020002, 0xC7C20090, 0x3C01801A };
 
-
-s32 countTrailingZeros16(u16);
 
 void playerTieInterceptorInit(void *argv, s32 playerIndex, s32 flags) {
     s32 *state = argv;
@@ -229,8 +225,6 @@ void playerTieInterceptorFireBlaster(TieFire *state, u32 side) {
     dispatchCueByCategory(2, p->npcSlot, m[0], gTieInterceptorShotScale, 1, 12.5f, p->blasterDamageMultiplier);
     sndAddEmitter(0, (struct SndFVector *)m[0], (struct SndFVector *)p->frame.v.vel, 15.0f, 0.2f, 0, 0xB, 0x6E, 0x3C);
 }
-
-extern union ControllerSettings gControllerBindings[4];
 
 void playerTieInterceptorUpdateWeapons(TieFire *state, f32 dt) {
     struct inner_player_struct *p;

@@ -20,19 +20,18 @@
 #include "main/explosion_effects.h"
 #include "main/math_vec_trig.h"
 #include "main/streamed_voices_3d_audio.h"
-#include "main/mesh_objects.h"
 #include "mission_overlay/object_context_pool.h"
 #include "main/debris_npcs.h"
 #include "main/craft_npc_spawning.h"
 #include "main/dat_npc_setup.h"
 #include "mission_overlay/npc_probe_droid.h"
-#include "main/random_effect_npcs.h"
 #include "main/terrain_sampling.h"
 #include "mission_overlay/dat_event_triggers.h"
 #include "factor5_list.h"
 #include "npc_common.h"
-
-extern s32 gMissionDifficulty;
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
+#include "main/main_heap.h"
 
 typedef struct SndFVector ProbeVec3;
 
@@ -78,8 +77,6 @@ typedef struct {
     ProbeVec3 up;
     ProbeVec3 unused;
 } ProbeFrame;
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 s32 fireProbeDroidShot(void *self);
 
@@ -164,9 +161,6 @@ void initProbeDroidScatterLaunch(Probe *probe) {
     probe->state = 1;
     probe->speedScale = speed;
 }
-
-extern void rs_free(void *);
-extern u8 D_main_bss_80138058[];
 
 #define FREE_CTX(o)        \
     if ((o)->ctx != NULL) { \
@@ -278,9 +272,6 @@ void updateProbeDroidHopState(Probe *probe, f32 dt) {
     }
 }
 
-extern void *rs_malloc(u32, u16);
-
-void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
 struct UnkRenderCtx;
 struct MeshInstance;
 f32 gProbeDroidLodDistances = 5.4f;

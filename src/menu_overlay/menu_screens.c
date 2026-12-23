@@ -58,6 +58,7 @@
 #include "main/main_game_loop.h"
 #include "main/data_9E9D0.h"
 #include "echo_config.h"
+#include "asm_helpers.h"
 
 struct MenuSourceMesh {
     u8 pad0[0xC];
@@ -795,8 +796,6 @@ struct LetterWheel *allocLetterWheel(void);
 struct ScreenWipeHandle *allocScreenWipe(void);
 void applySaveSlotToMissionState(u8);
 void initIdleDemoTimersAndSave(void);
-struct VoiceLineSequence *mallocVoiceLineStruct(u16 *, f32, u8);
-u8 tickMultiPartVoiceLine(struct VoiceLineSequence *, f32);
 
 void runMainMenu(u8 port, u8 flags) {
     char buf[64];
@@ -2132,11 +2131,6 @@ void loadLogoAndPilotHead(void) {
         }
     }
     insertLookupEntry(gMenuUiElementTable, &gMenuLogoShadow, 0x25U);
-    // I wish it was written like this
-    // headIndex = 0;
-    // if (gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_ICHHELD) {
-    //     headIndex = 1;
-    // }
     headIndex = (gGameSettings.cheatCodeFlags[0] >> 7) & 1;
     if (gGameSettings.cheatCodeFlags[0] & CHEAT_MASK_PSYLOCK) {
         headIndex = 2;
@@ -2391,8 +2385,6 @@ void updateSaveCarouselTurn(struct MenuView *view, f32 dt) {
     }
     gSaveCarouselAlpha = alpha;
 }
-
-void showAccountMedalCounts(u8 *);
 
 s32 cycleAccountLabelText(struct MenuView *view) {
     u8 medals[0x18];
@@ -2726,8 +2718,6 @@ void drawRogueLogoModel(struct MenuRenderList *list, f32 fade, f32 animTime) {
         list->head = &gRogueLogoModels[0]->link;
     }
 }
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline void linkSaveSlotLogo(struct MenuModelObject *obj, struct MenuRenderLink *link) {
     obj->link.next = gSaveSlotLogoRenderList;
@@ -4098,7 +4088,6 @@ void drawControllerLabelLines(void **list, u8 *labels, f32 fade) {
 
 // The 0x1504-byte context allocLetterWheel returns.
 
-void resetLetterWheel(struct LetterWheel *, f32, f32);
 void placeLetterWheelGlyph(u8 *, u8, f32);
 
 struct LetterWheel *allocLetterWheel(void) {
@@ -4367,8 +4356,6 @@ u8 updateLetterWheel(void **list, struct LetterWheel *ctx, u8 pad, f32 fade, f32
     ctx->timer += dt;
     return slot;
 }
-
-void updateMenuPerFrame(struct MenuView *, f32, f32, u8, u8);
 
 u16 runEraseAccountConfirm(u8 reset, s32 state, f32 dt, struct MenuView *view, f32 fade, u8 port) {
     f32 t;
@@ -4745,7 +4732,6 @@ void updateNoControllerNotice(u8 small) {
     }
 }
 
-u8 tickMultiPartVoiceLine(struct VoiceLineSequence *, f32);
 void createMissionResultBanner(u8);
 u8 postLevelStatScreen(struct mission_stats *, u8, u8);
 void loadMedalModel(void **);
@@ -6431,7 +6417,6 @@ void runConcertHallScreen(u8 port) {
     shutdownSongAssetLoadWorker();
 }
 
-u16 load_full_header_image(char *);
 void allocAllInitialNpcSlots(void);
 
 void initConcertHallGraphics(void) {
@@ -6772,8 +6757,6 @@ struct ScreenWipeState {
     u8 pad0D[3];
     s32 lastColumn;
 };
-
-void updateScreenWipeMesh(struct ScreenWipeState *);
 
 void startScreenWipe(struct ScreenWipeState *wipe, s32 unused UNUSED, s32 oldImage, s32 newImage) {
     wipe->direction = rand() & 1;

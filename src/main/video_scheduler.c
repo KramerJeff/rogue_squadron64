@@ -169,9 +169,6 @@ extern OSMesg gSpSchedMesgBuf[8];
 extern OSMesg gGfxTaskDoneMesgBuf;
 extern OSMesg gAudioTaskDoneMesgBuf;
 u32 getTimeLow32(void);
-void osSpTaskLoad(OSTask *tp);
-void osSpTaskStartGo(OSTask *tp);
-void osSpTaskYield(void);
 u32 osSpTaskYielded(OSTask *tp);
 void spTaskSchedulerThread(void) {
     RsSpMsg *msg;

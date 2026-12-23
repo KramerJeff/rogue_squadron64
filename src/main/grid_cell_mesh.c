@@ -18,6 +18,7 @@
 #include "main/dat_file_loading.h"
 #include "main/grid_cell_cache.h"
 #include "PR/os.h"
+#include "asm_helpers.h"
 
 /* Same record as struct GridCellNode in main/grid_cell_cache.c. */
 typedef struct GridCell {
@@ -49,8 +50,6 @@ extern u16 gGridNormalBlockStackCount;
 #define GRID_CELLS ((GridCell *)gGridCells)
 
 float sqrtf(float);
-
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 s32 reclaimGridNormalBlocks(void) {
     GridCell *cell;

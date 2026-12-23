@@ -10,8 +10,7 @@
 #include "rs_math.h"
 #include "main/math_vec_trig.h"
 #include "mission_overlay/vector_angle_helpers.h"
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "asm_helpers.h"
 
 INCLUDE_RODATA("asm/nonmatchings/mission_overlay/vector_angle_helpers", D_mission_overlay_800A5130);
 

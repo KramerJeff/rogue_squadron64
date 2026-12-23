@@ -2625,8 +2625,6 @@ inline s32 computeChannelPitchSweepStep(struct UnkSweepVoice *svoice) {
     return 0;
 }
 
-s32 musyxComputeNotePlaybackRate(u8, s32);
-
 s32 mcmdSetKey(struct UnkSweepVoice *svoice, u8 *cstep) {
     u8 note = cstep[2];
 
@@ -3218,8 +3216,6 @@ struct UnkPlaybackVoice {
     u8 padA1[0x1C];
     u8 lastNote;
 };
-
-s32 musyxComputeNotePlaybackRate(u8, s32);
 
 static inline void setMidiPortStateInlineB(u8 channel, u8 set, s32 state) {
     if (set != 0xFF) {
@@ -4018,8 +4014,6 @@ s32 voiceKillSound(s32 vid) {
     return ret;
 }
 
-void beginVoiceFadeRelease(s32);
-
 void synthKillAllVoices(u8 musicOnly) {
     s32 i;
 
@@ -4372,9 +4366,6 @@ s32 reinitMusyXSound(s32 mixFrq, u8 voices, u8 music, u8 sfx, u16 mixerParam, s3
     }
     return result;
 }
-
-void shutdownAudioEngine(void);
-void rs_free(void *);
 
 void sndQuit(void) {
     if (gMusyXActiveFlag != 0) {

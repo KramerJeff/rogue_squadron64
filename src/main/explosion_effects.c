@@ -27,8 +27,6 @@
 #include "main/random_numbers.h"
 #include "main/explosion_effects.h"
 #include "main/craft_npc_spawning.h"
-#include "main/npc_spawn_groups.h"
-#include "main/mesh_objects.h"
 #include "main/heavy_mech_effects.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/debris_npcs.h"
@@ -41,14 +39,14 @@
 #include "main/streamed_voices_3d_audio.h"
 #include "dat.h"
 #include "main/matrix_frame_math.h"
-#include "main/scene_slots.h"
 #include "levels.h"
 #include "main/192E0.h"
 #include "mission_overlay/object_context_pool.h"
-#include "main/dat_file_loading.h"
 #include "main/dat_npc_setup.h"
 #include "mission_overlay/slot_action_dispatch.h"
 #include "npc_common.h"
+#include "asm_helpers.h"
+#include "common_variables.h"
 
 struct UnkColor4 {
     u8 r, g, b, a;
@@ -85,7 +83,6 @@ struct UnkCameraObject {
 };
 
 #define CAM_OBJ ((struct UnkCameraObject *)gSceneViewSlots[0].camera)
-extern u8 D_main_bss_80138058[];
 
 
 struct UnkSprayParticleSlot {
@@ -130,7 +127,6 @@ struct UnkMeshRoot {
 char *strcpy(char *, const char *);
 void *load_asset(char *);
 void full_header_image_offset_convert(struct texture_entry *, u32);
-void rs_free(void *);
 
 /* The strings are named symbols, shared by initWaterSprayParticles and npcWaterSprayUpdate. */
 const char strGnrcStuffWtrspray[] = "gnrc_stuff/wtrspray";
@@ -187,8 +183,6 @@ void initWaterSprayParticles(void) {
     gNextSullustBurstTime = 0.0f;
     gNextCraftWakeTime = 0.0f;
 }
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct UnkSprayMat {
     Mat4x3 m;
@@ -932,10 +926,6 @@ void triggerDistanceScaledExplosion(f32 *origin, f32 scale, f32 arg2 UNUSED, f32
     spawnCameraConeSparkBurst(pos, 0.1f, 0.4f);
 }
 
-extern f32 gMissionElapsedTime;
-extern f32 gWaterWaveAmplitudeWorld;
-s32 npcWaterSprayUpdate(struct NpcContext *, u16, void *);
-
 static inline void spawnWaterSprayInline(f32 *anchor, s16 type, f32 width, f32 endWidth, f32 height, f32 arcHeight, f32 duration) {
     struct UnkWaterSprayTemplate2 tmpl;
 
@@ -1009,8 +999,6 @@ struct UnkLimbObject {
     Mat4x3 mtx;
 };
 
-
-static inline f32 sqrtfAsm(f32 x) { f32 r; __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline f32 len3Inline(f32 x, f32 y, f32 z) {
     return sqrtfAsm(x * x + y * y + z * z);
@@ -1949,7 +1937,6 @@ INCLUDE_RODATA("asm/nonmatchings/main/explosion_effects", gSullustWakeBurstColor
 u8 gWhiteWakeColor[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
 u32 D_main_800A0D74[3] = { 0x3C01800F, 0x00220821, 0x8C2344C0 };
 s32 npcWakeUpdate(struct NpcContext *, u16, void *);
-extern struct UnkColor4 gSullustSplashColor;
 extern struct UnkColor4 gSullustWakeBurstColor;
 
 void spawnGatedDistanceEffectPair(u16 parent, struct UnkTrailSource *source, f32 width, f32 roll, f32 yaw, f32 length,
@@ -2117,8 +2104,6 @@ struct UnkWaterSprayTemplate {
     u16 kind;
 };
 
-s32 npcWaterSprayUpdate(struct NpcContext *, u16, void *);
-
 u16 spawnWaterSprayNpc(u16 parent, f32 *scale) {
     struct UnkWaterSprayTemplate tmpl;
     s32 ret;
@@ -2134,8 +2119,6 @@ u16 spawnWaterSprayNpc(u16 parent, f32 *scale) {
     return ret;
 }
 
-
-extern f32 gWaterWaveAmplitudeWorld;
 
 void spawnWaterSprayDebrisAndBurst(f32 *pos, f32 width, f32 endWidth, f32 height, f32 arcHeight, f32 duration) {
     struct UnkWaterSprayTemplate2 tmpl;
@@ -2299,7 +2282,6 @@ void setRandomPartLaunch(f32 *);
 int sprintf(char *, const char *, ...);
 f32 quadraticEaseInOut(f32);
 extern u8 gCutsceneIsExtro;
-extern u8 gCinematicActive;
 
 /* Rebuilds a joint's matrix from its node: pivot, scale and rotation, then (after the caller's own rotation) the
  * translation. */
@@ -2695,8 +2677,6 @@ struct UnkDebrisBurstOwner {
     u8 debrisDone;
 };
 
-float fabsf(float);
-
 
 void spawnDebrisBurstFromTemplate(struct UnkDebrisBurstOwner *owner, u8 which) {
     f32 *base;
@@ -2759,8 +2739,6 @@ struct UnkSpawnedNpcOwner {
     u8 pad0[4];
     struct UnkSpawnedNpcCtx *ctx;
 };
-
-extern s32 gMissionDifficulty;
 
 void initSpawnedNpcHealthAndDetail(struct UnkSpawnedNpcOwner *owner) {
     struct UnkSpawnedNpcCtx *ctx = owner->ctx;

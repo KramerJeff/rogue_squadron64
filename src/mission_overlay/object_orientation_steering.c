@@ -22,6 +22,8 @@
 #include "main/npc_cues_emitters.h"
 #include "main/random_effect_npcs.h"
 #include "mission_overlay/player_craft_physics.h"
+#include "main/player_struct_init.h"
+#include "asm_helpers.h"
 
 f32 D_mission_overlay_8010B4E0[3] = { 0.0f, 1.0f, 0.0f };
 u16 craftCollisionNpcCategories[2] = { 0x000E, 0xFFFF };
@@ -63,10 +65,6 @@ struct ProbeDamageMsg {
     u16 damage;
     void *hit;
 };
-
-extern u8 D_main_bss_80138058[];
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 static inline u16 findProbeNpcHit(u16 chain, u16 self, struct Struct3f *start, f32 *dir, struct SegmentSphereHit *hit) {
     struct findActiveNpcInSlotChain_arg1 it;

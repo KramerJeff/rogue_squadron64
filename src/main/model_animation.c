@@ -7,6 +7,7 @@
 
 #include "main/model_animation.h"
 #include "main/math_vec_trig.h"
+#include "main/main_heap.h"
 
 struct UnkAnimKeyState {
     s32 keyIndex;
@@ -39,9 +40,6 @@ struct UnkAnimHeader {
     u32 count;
     struct UnkAnimTrack *tracks;
 };
-
-void *rs_malloc(u32, u16);
-void rs_free(void *);
 
 struct UnkModelAnimSlot {
     s32 nodeMatrices;

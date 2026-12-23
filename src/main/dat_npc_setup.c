@@ -37,7 +37,6 @@ u8 gTurretFireEnabled[6];
 #include "mission_overlay/npc_wingman.h"
 #include "mission_overlay/music_zones.h"
 #include "main/controller_input.h"
-#include "main/dat_file_loading.h"
 #include "mission_overlay/npc_probe_droid.h"
 #include "mission_overlay/npc_tank_droid.h"
 #include "mission_overlay/npc_phased_destruction.h"

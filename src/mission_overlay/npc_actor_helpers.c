@@ -25,16 +25,16 @@
 #include "main/npc_cues_emitters.h"
 #include "main/random_effect_npcs.h"
 #include "main/random_numbers.h"
-#include "main/npc_cues_emitters.h"
 #include "main/dat_npc_setup.h"
 #include "main/dat_file_loading.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
 
 struct UnkTargetDatItem {
     u8 pad00[6];
     u16 npcSlot;
 };
 
-extern s32 gMissionDifficulty;
 struct UnkNpcGroupEnt { u8 grp; u8 kind; };
 s32 gTargetPlayerChanceByDifficulty[4] = { 20, 40, 60, 80 };
 s32 gTargetPlayerAltConeChanceByDifficulty[4] = { 0, 20, 40, 60 };
@@ -448,9 +448,6 @@ u8 evaluateTargetTrackingVisibility(struct ActorObject *actor, f32 range, f32 co
 }
 
 
-f32 fabsf(f32);
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 void tickGunFireCycle(struct ActorObject *owner, struct ActorGun *sub, f32 dt, f32 unused UNUSED) {
     if (sub->fireCallback == NULL) {
@@ -495,8 +492,6 @@ void tickGunFireCycle(struct ActorObject *owner, struct ActorGun *sub, f32 dt, f
         sub->barrelIdx = 0;
     }
 }
-
-void zmemcpy(void *, void *, u32);
 
 static inline void *getObjectMeshTransformOrLocalInline(struct ActorObject *obj, u8 *buf) {
     struct NpcContext *ctx = getNpcContextByIndex(findActiveNpcInSlotChain(obj->targeting.targetChain, NULL));
@@ -603,8 +598,6 @@ struct UnkViewHit {
     u8 pad20[8];
 };
 
-extern u8 D_main_bss_80138058[];
-
 static inline s32 findNextViewPointHit(struct UnkViewPointSet *set, u16 idx) {
     struct UnkViewHit hit;
 
@@ -683,13 +676,6 @@ s32 gatherAndSortNearbyNpcViewPoints(f32 *ray, u16 chain, struct UnkViewPointSet
         }
     }
     return set->count;
-}
-
-static inline f32 sqrtfAsm(f32 x) {
-    f32 r;
-
-    __asm__ volatile("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
 }
 
 s32 acquireNpcTargetsInAimCone(struct UnkAimCone *c) {
@@ -1210,8 +1196,6 @@ s32 getObjectDetailLevel(struct ActorObject *obj) {
     return obj->detailLevel;
 }
 
-f32 cosf(f32);
-
 void initActorTargeting(struct ActorObject *obj, f32 coneDeg, f32 range, f32 altConeDeg, f32 altRange) {
     f32 retargetDelay;
 
@@ -1225,8 +1209,6 @@ void initActorTargeting(struct ActorObject *obj, f32 coneDeg, f32 range, f32 alt
     obj->targeting.enabled = 1;
     obj->targeting.retargetTimer = retargetDelay;
 }
-
-void zmemcpy(void *, void *, u32);
 
 void *getObjectMeshTransformOrLocal(struct ActorObject *obj, void *local) {
     u8 *buf = local;

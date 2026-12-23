@@ -18,7 +18,6 @@
 #include "main/random_effect_npcs.h"
 #include "main/random_numbers.h"
 #include "main/npc_slots.h"
-#include "main/mesh_objects.h"
 #include "main/math_vec_trig.h"
 #include "main/dat_file_loading.h"
 #include "main/streamed_voices_3d_audio.h"
@@ -27,14 +26,15 @@
 #include "main/debris_npcs.h"
 #include "main/dat_npc_setup.h"
 #include "mission_overlay/npc_tank_droid.h"
-#include "main/random_effect_npcs.h"
 #include "mission_overlay/song_slots_cues.h"
 #include "mission_overlay/slot_action_dispatch.h"
 #include "mission_overlay/dat_event_triggers.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
+#include "common_variables.h"
 
 void fireTankDroidWeaponA(s32, s32);
 void fireTankDroidWeaponB(s32, s32);
-extern s32 gMissionDifficulty;
 
 typedef union { struct { f32 x, y, z; } s; f32 w[3]; } AimV3;
 typedef union { AimV3 v; f32 w[4]; } AimV4;
@@ -251,10 +251,6 @@ typedef struct {
     f32 offsetX, offsetY, offsetZ;
 } TankDroidBone;
 
-extern u8 gCinematicActive;
-void setFrameFromEulerAngles(f32 (*)[3], f32, f32, f32);
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 /* Matching artifact: these pass-through inlines make each call rebuild the matrix address instead of
    keeping it in a saved register. */

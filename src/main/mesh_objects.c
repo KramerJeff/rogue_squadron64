@@ -25,6 +25,7 @@
 #include "main/dat_file_loading.h"
 #include "main/grid_cell_cache.h"
 #include "main/asset_dma_manifest.h"
+#include "common_variables.h"
 
 // Interim BSS externs
 struct hobObjectListItem hobObjectListItems[0x60];
@@ -109,13 +110,8 @@ struct HobFile {
 };
 
 int sprintf(char *, const char *, ...);
-s32 get_manifest_entry_type(u32, char *);
-s32 get_asset_size_extra(s32, char *);
 void decrypt_ns_hmt(u8 *, s32, u32);
 void processMeshTreeExcludingList(struct meshdef0 *node, struct UnkMeshExcludeEntry *excl);
-extern s32 gDataManifestSlot;
-extern OSId gMainLoopWorkerId;
-extern s16 gHighResTextureVariant;
 
 void load_hmt_and_hob(char *name, Vec3f animColors, s16 flags, u32 matFlags) {
     char path[0x50];
@@ -776,8 +772,6 @@ static inline void rebuildMeshInstanceNodesInline(struct MeshInstance *inst, s32
     count = lod;
     inst->currentLod = count;
 }
-
-extern u8 gCinematicActive;
 
 s32 submitMeshInstanceIfVisible(struct UnkRenderCtx *ctx, struct MeshInstance *inst, Vec3f pos, f32 radius) {
     struct object_entry *e;

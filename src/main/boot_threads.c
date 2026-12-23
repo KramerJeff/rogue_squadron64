@@ -71,7 +71,6 @@ extern s32 submitDmaRequestBatch(struct PiDmaBatchRequest *, s32, OSMesgQueue *)
 extern void installPeriodicCallback(void (*)(void), s32);
 extern s32 sndInit(s32, u8, u8, u8, u16, s32);
 extern void loadDebugAssets(OSId);
-extern void initSiQueue(void);
 extern u8 func_entry_80000400[];
 extern u8 D_B0101000[];
 extern u8 D_80100400[];

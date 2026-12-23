@@ -31,6 +31,8 @@
 #include "main/object_collision.h"
 #include "main/scene_slots.h"
 #include "main/animation_phase_pools.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
 
 s32 gDefaultViewport[1][4] = { { 0xA0, 0x70, 0x50, 0x38 } };
 struct UnkEffectPieceDef gAWingCameraDefs[6] = {
@@ -122,7 +124,6 @@ extern union ControllerSettings gControllerBindings[4];
 extern u32 gMissionEventRequests;
 
 extern s32 gUseActiveViewSlot;
-extern struct CameraObject gPlayerAuxCameras[][4];
 
 void updateCameraPosition(struct CameraObject *, f32);
 void updateCameraOrientation(struct SceneViewSlot *, struct CameraObject *, f32);
@@ -130,9 +131,6 @@ void setupPlayerViewCameras(struct UnkEffectPieceDef *, s32, void *, f32, s32);
 void getCockpitClipPlanes(f32 *, f32 *);
 f32 sinf(f32);
 f32 cosf(f32);
-extern u8 D_main_bss_80138058[];
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 struct {
     u8 pad00[0x24];
@@ -300,7 +298,6 @@ void orbitCameraAroundTarget(struct CameraObject *obj, f32 dt) {
     floatModulo(obj->lookYaw, 180.0f);
 }
 
-extern u8 gDebugFreeCameraActive;
 extern u8 gMissionPaused;
 
 void updateCameraPosition(struct CameraObject *obj, f32 dt) {
@@ -2510,8 +2507,6 @@ struct UnkSceneShakeState {
     u8 pad38[0x20];
 };
 
-extern u32 gMissionMode;
-extern f32 gStickNormalized[4][2];
 extern struct UnkSceneShakeState D_main_bss_80137D08[][2];
 
 struct UnkSceneVec3Words {

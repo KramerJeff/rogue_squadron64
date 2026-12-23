@@ -46,7 +46,6 @@ void lv1_playWheresOurCoverVoice(void) {
 // boundary, so that extra `\0` pushes it over limit and now there needs to be another
 // 15 bytes of padding that shoves everything out of place
 // So instead we have to pull some shenanigans to make things play nice
-// If matching isn't a concern, see the comment in `lv1_announceConvoyStart`
 const char padded_string_lv_1[32] = {
     "MUSICRNG_ConvoyStart\x00\x68\x00\x03\xA8\x48\x00\x00\xB8\x48\x00\x03"
 };
@@ -55,8 +54,6 @@ void lv1_announceConvoyStart(void) {
     playObjectiveVoiceLine2(0x4CU, 0.0f);
     playObjectiveVoiceLine2(0x29CU, 3.0f);
     playStageMusicForNamedDatItem(padded_string_lv_1, 0);
-    // If matching isn't a concern, use this instead of the call above
-    //playStageMusicForNamedDatItem("MUSICRNG_ConvoyStart", 0);
 }
 
 void lv1_playGoodShootingVoice(void) {

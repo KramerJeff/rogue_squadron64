@@ -9,8 +9,6 @@
 #include "main/dat_npc_setup.h"
 #include "main/streamed_voices_3d_audio.h"
 
-#include "PR/ultratypes.h"
-
 #include "common_types.h"
 #include "common_variables.h"
 #include "game_settings.h"
@@ -27,7 +25,6 @@
 #include "main/terrain_sampling.h"
 #include "main/matrix_frame_math.h"
 #include "main/random_effect_npcs.h"
-#include "main/dat_npc_setup.h"
 #include "main/craft_npc_spawning.h"
 #include "hob.h"
 #include "main/scene_slots.h"
@@ -49,6 +46,8 @@ typedef union {
 } AttachMtx;
 
 #include "npc_common.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
 
 struct GtVec3 {
     f32 x, y, z;
@@ -129,7 +128,6 @@ typedef struct {
 Vec3f gGroundTroopForwardAxis = { 0.0f, 0.0f, 1.0f };
 f32 gGroundTroopShotScale[3] = { 0.5f, 0.5f, 0.5f };
 u32 D_mission_overlay_8010B0C8[2] = { 0x3043FFFF, 0x14600012 };
-extern s32 gMissionDifficulty;
 
 /* Spawn record when the troop is a child of another NPC (slot flag 0x20). */
 struct GtParentKind {
@@ -179,10 +177,7 @@ struct GtAnimPair {
     u16 shoot;
 };
 
-extern u8 D_main_bss_80138058[];
 
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 s32 tickGroundTroopFireEffect(void *owner);
 void initGroundTroopObject(void *owner);

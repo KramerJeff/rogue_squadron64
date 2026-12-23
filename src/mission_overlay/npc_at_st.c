@@ -21,10 +21,7 @@
 #include "main/npc_cues_emitters.h"
 #include "main/random_effect_npcs.h"
 #include "main/random_numbers.h"
-#include "main/npc_cues_emitters.h"
-#include "main/mesh_objects.h"
 #include "main/terrain_sampling.h"
-#include "main/scene_slots.h"
 #include "main/heavy_mech_effects.h"
 #include "main/model_animation.h"
 #include "main/math_vec_trig.h"
@@ -33,7 +30,6 @@
 #include "main/streamed_voices_3d_audio.h"
 #include "main/debris_npcs.h"
 #include "mission_overlay/scripted_actor_effects.h"
-#include "main/random_effect_npcs.h"
 #include "PR/os.h"
 #include "main/main_game_loop.h"
 #include "main/npc_spawn_groups.h"
@@ -50,6 +46,9 @@
 #include "main/effect_objects.h"
 
 #include "npc_common.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
+#include "main/main_heap.h"
 
 /* The level dat item an AT-ST is placed from. */
 struct AtStTemplate {
@@ -175,7 +174,6 @@ struct AtStOwner {
     struct AtStActor *actor;
 };
 
-extern s32 gMissionDifficulty;
 void setCameraFollowDistances(s32, f32, f32, void *, f32, f32);
 s32 tickAtStCannonFireEffect(struct AtStOwner *owner, s32 barrel);
 struct SndEmitter;
@@ -277,8 +275,6 @@ struct AtStPlayer {
     s32 health;
 };
 
-extern u8 D_main_bss_80138058[];
-
 void playAtStFootstepSounds(struct AtStActor *ctx, f32 dt, u8 silent) {
     f32 *stepTimes;
     u8 *stepSounds;
@@ -343,12 +339,6 @@ s32 tickAtStCannonFireEffect(struct AtStOwner *owner, s32 barrel) {
     return 0;
 }
 
-
-static inline f32 fabsfAsm(f32 x) {
-    f32 r;
-    __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 #define AV(v) ((f32 *)&(v))
 
@@ -647,10 +637,6 @@ struct AtStSetMsg {
     u8 kind;                     /* 0x18 */
 };
 
-void rs_free(void *);
-void zmemcpy(void *, void *, u32);
-void mat3x4Multiply(Mat4x3, Mat4x3, Mat4x3);
-void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
 void initAtStObject(struct AtStOwner *owner);
 
 /* Turns the frame by the head angles for the line-of-sight test, then restores it. An inline: its locals are
@@ -1084,8 +1070,6 @@ struct AtStPlayerMesh {
     void *lodDistances;
 };
 
-u8 refreshPlayerSecondaryWeaponHud(u8);
-
 void playerAtStInit(s32 player UNUSED, s16 flags) {
     struct inner_player_struct *p = &gPlayers[0].inner;
 
@@ -1244,8 +1228,6 @@ u8 advancePlayerAtStLocomotion(struct AtStPlayer *pl, f32 dt UNUSED) {
     }
     return 0;
 }
-
-void orthonormalizeFrameAndSnapToZero(Mat4x3);
 
 void updatePlayerAtStBehavior(struct AtStPlayer *pl, f32 dt) {
     f32 quat[4];
@@ -1472,10 +1454,7 @@ struct AtStUpdateArgs {
     f32 *unk08;
 };
 
-void *rs_malloc(u32, u16);
 void playerAtStInit(s32, s16);
-void resetTargetingHudStates(void);
-void teardownHudInstancesAndUnbindNpcs(void);
 void updatePlayerAtStBehavior(struct AtStPlayer *, f32);
 
 static inline void setAtStCameraFollow(f32 dt) { setCameraFollowDistances(0, 0.046875f, 0.046875f, (f32 *)gPlayerCraftMatrices, 1.0f, dt); }

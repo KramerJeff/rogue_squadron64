@@ -8,6 +8,8 @@
 
 #include "PR/sptask.h"
 #include "main/video_types.h"
+#include "asm_helpers.h"
+#include "main/main_heap.h"
 
 struct MeshReleaseEntry {
     struct DisplayListBuffer *a;    /* 0x00 */
@@ -187,7 +189,6 @@ s32 gOrderedDrawCount;
 #include "PR/mbi.h"
 #include "PR/ultratypes.h"
 #include "main/display_list_builder.h"
-#include "main/video_scheduler.h"
 #include "main/video_scheduler.h"
 #include "main/texture_loader.h"
 #include "main/render_mode_profiler.h"
@@ -837,7 +838,6 @@ s32 disableScreenColorOverlay(void) {
 }
 
 extern u16 gMeshCommitCount;
-extern u16 gColorImageCmdCount;
 extern u16 gFieldScissorCmdCount;
 
 s32 frameStartReset(void) {
@@ -894,9 +894,6 @@ s32 resetMeshFrameStamp(struct meshdef1 *mesh) {
     ((struct UnkStructPair2C30 *)mesh)->frame = 0;
     return 1;
 }
-
-void waitForPostSwapAck(void);
-void discardFramebufferHeap(void);
 
 s32 waitForPrevFrameDone(void) {
     waitForPostSwapAck();
@@ -1009,9 +1006,6 @@ s32 drawFrameProfilerBars(void) {
     return 1;
 }
 
-extern u16 gColorImageCmdCount;
-extern Gfx *gColorImageCmds[];
-extern u16 gFieldScissorCmdCount;
 extern Gfx *gFieldScissorCmds[];
 
 void patchFrameBufferCommands(u32 framebuffer, u8 bufferIndex) {
@@ -1037,9 +1031,6 @@ void computeFrameDeltaTime(void) {
     gPrevFrameRetraceTime = gLastRetraceTime;
 }
 
-void lockFbArbiter(void);
-void unlockFbArbiter(void);
-void getLastFrameTimes(s32 *, s32 *, s32 *);
 f32 getViModePeriod(void);
 
 // The low word of the u64 osClockRate (big-endian: word 1).
@@ -1106,12 +1097,6 @@ s32 timeSnapshotFiller(struct timeSnapshotFiller_arg0 *out) {
     return 1;
 }
 
-void lockFbArbiter(void);
-void unlockFbArbiter(void);
-void bufferArbiterProducerMark(void);
-void waitOnVideoQueue(void);
-void bufferArbiterMarkSlotReady(void);
-
 void bufferArbiterProducerScanWait(void) {
     volatile u8 *flag = &gFrameRenderState.sched.sched.gfxSent;
     u8 *cnt;
@@ -1151,11 +1136,6 @@ extern s32 gGfxUcodeText;
 extern s32 gGfxUcodeData;
 extern u8 rspbootTextStart[];
 extern u8 rspbootTextEnd[]; // end of rspboot .text (splat labels it from name_end in symbol_files/main_overlay.txt)
-s32 bufferArbiterAllocSlot(u8);
-s32 getInactiveBufferIndex(void);
-void yieldFromSpThread(void);
-void yieldFromGfxFrame(void);
-void setPostSwapPendingFlags(void);
 u8 isPreNmiPending(void);
 extern struct SceneMeshNode *gMeshCommitQueue[];
 
@@ -2726,9 +2706,6 @@ struct OrientedFace {
 };
 f32 sinf(f32);
 
-// sqrt.s without the NaN check, not volatile, so the compiler may schedule other instructions across it (approved 2026-12-04).
-static inline f32 sqrtfAsmMovable(f32 x) { f32 r; __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-
 // Closes the current vertex load and opens a new one when the vertex buffer is full.
 static inline Gfx *flushOrientedFaceVerts(Gfx *gfx) {
     if (0x20 - gVtxLoadCmd.count < 1) {
@@ -3244,8 +3221,6 @@ s32 processMeshdef1ForLod(struct meshdef1 *mesh, f32 (*world)[3], struct SceneRe
     }
     return 1;
 }
-
-extern struct SceneMeshNode *gMeshCommitQueue[];
 
 // Returns s32 with explicit (u8) casts: the draw path returns ok without an andi, every other path masks.
 // The draw block sits inside the first frame test (that is where the target lays it out) and is reached by goto.
@@ -3912,8 +3887,6 @@ void setViewAspectScale(f32 scale) {
     gViewAspectScale = scale;
 }
 
-void *rs_malloc(u32, u16);
-
 // In_struct stores (gcc 2.7.2 MEM_IN_STRUCT), each at its own constant address.
 static inline void setU8S(u8 *p, u8 v) {
     ((struct { u8 v; } *)p)->v = v;
@@ -4070,12 +4043,8 @@ u8 initRenderSubsystem(s16 width, s16 height, s16 top, s16 bottom, s16 bpp, s32 
     return 1;
 }
 
-void clearPendingViChanges(void);
-void clearPostSwapPendingFlags(void);
 u8 initRenderSubsystem(s16, s16, s16, s16, s16, s32, s32, struct DisplayListBuffer *, u32, Gfx **, u8 *, s32,
                                    s32, s32, u32, u8, u16, u16);
-void swapBufferWithViMode(void);
-void loadDebugAssets(OSId);
 extern OSId gBootWorkerId;
 
 // Same body as bufferArbiterProducerScanWait but without the count pointer: inlined into
@@ -4167,9 +4136,6 @@ s32 initVideoBootWrapper(s16 widthArg, s16 heightArg, u16 topArg, u16 bottomArg,
     }
     return 0;
 }
-
-void rs_free(void *);
-void selectAndApplyViMode(void);
 
 s32 freeRenderSubsystemResources(void) {
     destroyTextureLUTs();

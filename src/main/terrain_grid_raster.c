@@ -57,7 +57,6 @@ struct hmp_related_linked_list *gDoublyLinkedNodePool12;
 #include "main/main_heap.h"
 #include "main/display_list_builder.h"
 
-#include "hmp.h"
 #include "levels.h"
 
 #include "main/192E0.h"
@@ -74,10 +73,10 @@ struct hmp_related_linked_list *gDoublyLinkedNodePool12;
 #include "main/grid_cell_cache.h"
 #include "main/scene_slots.h"
 #include "main/grid_cell_mesh.h"
-#include "main/grid_cell_cache.h"
 #include "main/asset_dma_manifest.h"
 #include "main/sky.h"
 #include "main/string_utils.h"
+#include "common_variables.h"
 
 u32 D_main_8009DE90 = 0;
 f32 gTerrainLodDistSq[6] = { 256.0f, 49.0f, 30.25f, 16.0f, 6.25f, 0.0f };
@@ -694,7 +693,6 @@ struct Mat4x3Box {
 
 f32 sinf(f32);
 f32 cosf(f32);
-void recycleGridCellToFreeList(void);
 extern s32 gGridLitColorBufCount;
 extern s32 gGridLitColorBufsLeft;
 
@@ -817,11 +815,7 @@ void markHighLodCellsInGrid(f32 minX, f32 maxX, f32 minZ, f32 maxZ) {
 }
 
 int sprintf(char *, const char *, ...);
-s32 get_asset_size_extra(s32, char *);
-s32 teardownAssetDma(OSId, void *);
 s32 getLevelTimeLimit(void);
-extern s32 gDataManifestSlot;
-extern OSId gMainLoopWorkerId;
 
 /* The lighting block as an array: the global light at 0x0C is light 0. */
 struct LightingView {
@@ -1077,8 +1071,6 @@ u8 isTowCableDetached(void);
 s32 requestViFlagsSet(s32);
 s32 requestViFlagsClear(s32);
 extern u32 gMissionFlags;
-extern u8 gDebugFreeCameraActive;
-extern u8 gCinematicActive;
 extern s32 gSceneViSetFlags;
 extern s32 gSceneViClearFlags;
 
@@ -1202,8 +1194,6 @@ s32 terrainRenderNpcHandler(struct NpcContext *self, u16 msg, void *argp) {
     }
     return 1;
 }
-
-void rs_free(void *);
 
 void computeGridTileEdgeAdjacencyMasks(void) {
     u8 *masks;
@@ -1348,13 +1338,8 @@ void computeGridTileEdgeAdjacencyMasks(void) {
     rs_free(masks);
 }
 
-void allocAndInitGridCellArray(s32);
 void copyLevelClearColor(u8 *);
 u16 load_full_header_image(char *);
-int sprintf(char *, const char *, ...);
-extern u8 gCinematicActive;
-extern s32 gSceneViSetFlags;
-extern s32 gSceneViClearFlags;
 
 void loadLevelAssets(s32 maxCells) {
     char path[0x28];
@@ -1427,10 +1412,6 @@ void updateTerrainViewDistance(u8 *camera) {
     }
     *(f32 *) (camera + 0x28) = 2.0f * ((gTerrainViewDistance - (gTerrainViewDistance * 0.25f)) + 1.0f);
 }
-
-void rs_free(void *);
-void freeTerrainTextureCache(void);
-void freeGridCellBuffers(void);
 
 void teardownLevelTerrain(void) {
     if (hmpFile != NULL) {

@@ -34,6 +34,8 @@
 #include "mission_overlay/scripted_actor_effects.h"
 
 #include "npc_common.h"
+#include "asm_helpers.h"
+#include "main/player_struct_init.h"
 
 struct ShuttleVec3 {
     f32 x, y, z;
@@ -177,8 +179,6 @@ struct ShuttleObject {
     u8 pad000[0x198];
     u16 ownerSlot;                      /* 0x198: owner NPC slot (createAndInitObject copies self->slot) */
 };
-
-extern s32 gMissionDifficulty;
 
 f32 gShuttleShotScaleA[3] = { 0.4f, 0.4f, 0.8f };
 f32 gShuttleShotScaleB[3] = { 1.0f, 1.0f, 1.0f };
@@ -355,8 +355,6 @@ s32 fireShuttleSecondary(struct NpcContext *self) {
 }
 
 
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
-
 void npcShuttleHandleDestruction(ShuttleCtx *ctx, s32 projectileSlot UNUSED, s32 shooterSlot UNUSED, s32 damageType) {
     f32 velocity[4];
     f32 position[3];
@@ -482,8 +480,6 @@ struct ShuttleEvent {
     s32 hitPosVel;
 };
 
-extern u8 gCinematicActive;
-extern u8 D_main_bss_80138058[];
 f32 cosf(f32);
 
 /* Opens or folds the wings: wingPos runs between 0 and 1 at wingRate, wingAngle follows it on a cosine. */

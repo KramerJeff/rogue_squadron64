@@ -44,7 +44,6 @@
 #include "menu_overlay/menu_screens.h"
 
 extern u8 gMenuOverlayActive;
-extern s32 gDataManifestSlot;
 int sprintf(char *, const char *, ...);
 void registerSaveService(u8);
 void stopSaveServiceWorker(void);

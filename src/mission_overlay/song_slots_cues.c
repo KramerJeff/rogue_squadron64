@@ -17,12 +17,12 @@
 #include "mission_overlay/song_slots_cues.h"
 #include "main/random_numbers.h"
 #include "main/song_sequencer.h"
-#include "main/dat_file_loading.h"
 #include "main/snd_file_parsing.h"
 #include "main/musyx_synth.h"
 #include "levels.h"
 #include "main/string_utils.h"
 #include "main/audio_listener_snd_load.h"
+#include "main/main_heap.h"
 
 /* 0x24-byte song descriptor (gMusicCurrentSong, gMusicRequestedSong, gMusicPendingSong, gMusicZoneSong, gMusicLevelSong,
    gMusicQueuedLevelSong, gMusicCueSong, gMusicBaseSong). songIndex: 0 = silence, 1 = the base song, n >= 2 =
@@ -820,9 +820,6 @@ struct SongNode {
     s16 next;
 };
 
-extern s32 gMainLoopWorkerId;
-void *rs_malloc(u32, u16);
-void rs_free(void *);
 
 void preloadSceneReferencedSongs(void) {
     s32 songCount;
@@ -1014,7 +1011,6 @@ extern u8 *gSndSdirData;
 extern u8 *gSndPoolData;
 extern u8 *gSndProjData;
 extern void *gSndSampleAsset;
-extern s32 gMainLoopWorkerId;
 
 s32 initLevelMusicBank(void) {
     resetMusicSubsystemState(1);

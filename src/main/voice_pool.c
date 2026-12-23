@@ -12,6 +12,7 @@
 #include "main/streamed_voices_3d_audio.h"
 #include "main/voice_decode.h"
 #include "main/asset_dma_manifest.h"
+#include "main/main_heap.h"
 
 struct SpeechStream {
     u8 pad0000[0x11A0];
@@ -143,8 +144,6 @@ s32 allocAndConfigureNewVoice(u32 sample, u32 rate, u8 prio, u8 vol, u8 pan, u8 
 
 struct SpeechStreamDecoder;
 s32 sndStreamAllocLength(s32);
-void *rs_malloc(u32, u16);
-void rs_free(void *);
 
 static inline u8 getSpeechSlotState(s32 slot) {
     return gSpeechStreams[slot].slotState;
@@ -428,8 +427,6 @@ s32 updateSpeechStreamCallback(s32 buffer1 UNUSED, s32 samples1, s32 buffer2 UNU
     }
     return 0;
 }
-
-void synchronousDmaTransfer(u8 *, u8 *, s32);
 
 void dmaVoiceSampleAndSignal(u8 *src, u8 *dst, s32 size, OSMesgQueue *queue) {
     synchronousDmaTransfer(src, dst, size);

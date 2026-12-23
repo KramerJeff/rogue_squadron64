@@ -12,9 +12,8 @@
 
 #include "mission_overlay/object_context_pool.h"
 #include "mission_overlay/npc_actor_helpers.h"
+#include "main/main_heap.h"
 
-void *rs_malloc(u32, u16);
-void rs_free(void *);
 
 
 struct PoolBlock {

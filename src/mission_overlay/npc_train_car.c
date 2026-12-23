@@ -16,7 +16,6 @@
 #include "main/dat_file_loading.h"
 #include "main/grid_cell_cache.h"
 
-#include "PR/ultratypes.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/npc_spawn_groups.h"
 #include "main/math_vec_trig.h"
@@ -27,7 +26,6 @@
 #include "main/animation_phase_pools.h"
 #include "main/main_heap.h"
 #include "main/random_numbers.h"
-#include "main/dat_file_loading.h"
 #include "main/random_effect_npcs.h"
 #include "main/dat_npc_setup.h"
 #include "main/speech_playback.h"
@@ -69,6 +67,7 @@ struct AttachState {
 };
 
 #include "npc_common.h"
+#include "asm_helpers.h"
 
 /* A self-relative list in a dat item: `count` links start at (u8 *)&list + offset. */
 struct DatRelList {
@@ -209,7 +208,6 @@ struct AttachCueEvent {
     u8 pad15[0xB];
 };
 
-extern s32 gMissionDifficulty;
 extern char strTrainAttachPointA[];
 extern char strTrainAttachPointB[];
 extern char strTrainAttachPointC[];
@@ -1090,9 +1088,6 @@ void updateTrainCarTurretMatrices(struct AttachActor *actor, f32 dt UNUSED) {
 
 
 
-extern u8 D_main_bss_80138058[];
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
 
 s32 tickTrainCarFall(struct AttachActor *frame, f32 dt) {
     AttVec3 target = { { 0.0f, 1.0f, 0.0f } };
@@ -1264,8 +1259,6 @@ struct CraftSetMsg {
     u8 pad19[3];
 };
 
-void setFrameFromEulerAngles(Mat4x3, f32, f32, f32);
-void zmemcpy(void *, void *, u32);
 f32 sinf(f32);
 
 /* The engine (kind 0) or the rebel engine (kind 3) checks the cars behind it, last first: the dead ones are told

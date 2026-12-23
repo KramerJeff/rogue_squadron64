@@ -18,10 +18,10 @@
 #include "main/math_vec_trig.h"
 #include "main/explosion_effects.h"
 #include "main/debris_npcs.h"
-#include "main/mesh_objects.h"
 #include "main/terrain_sampling.h"
 #include "main/matrix_frame_math.h"
 #include "main/192E0.h"
+#include "main/player_struct_init.h"
 
 typedef struct HmNode {
     struct HmNode *next;
@@ -39,8 +39,6 @@ typedef struct {
     u16 pad;
     f32 pos[3];
 } HmMsg;
-
-extern u8 D_main_bss_80138058[];
 
 // d is the effect state block (npc->ctx); HF reads a float field of it by offset. Layout as the code uses it:
 // 0x00 NPC reference to the owner, 0x04 the detached mesh node, 0x08 frame (position, two axes), 0x2C velocity,

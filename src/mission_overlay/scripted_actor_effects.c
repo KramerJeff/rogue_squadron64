@@ -36,13 +36,12 @@ struct UnkModelAnimation gModelAnimationCache[16];
 #include "main/random_numbers.h"
 #include "mission_overlay/npc_actor_helpers.h"
 #include "main/model_animation.h"
-#include "main/dat_file_loading.h"
 #include "main/string_utils.h"
 #include "main/model_projection_helpers.h"
 #include "main/craft_npc_spawning.h"
 #include "main/matrix_frame_math.h"
-
-static inline f32 fabsfAsm(f32 x) { f32 r; __asm__ volatile("abs.s %0,%1" : "=f"(r) : "f"(x)); return r; }
+#include "main/main_heap.h"
+#include "asm_helpers.h"
 
 struct UnkType1Vec3 {
     s32 v[3];
@@ -237,8 +236,6 @@ struct UnkNpcFrame {
 };
 
 void vec3Cross(Vec3f, Vec3f, Vec3f);
-void orthonormalizeFrame(Mat4x3);
-extern u8 D_main_bss_80138058[];
 
 struct UnkVec4f {
     f32 v[4];
@@ -1736,7 +1733,6 @@ struct UnkProcEffectActor {
     u16 npcSlot;
 };
 
-void buildMat34FromFrame(Mat4x3, Mat4x3, f32);
 void rotateVec3ByMat3x3(Mat4x3, Vec3f, Vec3f);
 
 /* The flags test + fillObstacleGridFromPitchedHit call is repeated in each case on purpose: gcc cross-jumps the
@@ -2769,9 +2765,6 @@ struct UnkType1Frame {
     f32 pushRate;
 };
 
-void buildMat34FromFrame(Mat4x3, Mat4x3, f32);
-void rotateVec3ByMat3x3(Mat4x3, Vec3f, Vec3f);
-f32 sinf(f32);
 
 void syncType1ActorFrameToAnchorIfZeroGate(struct UnkType1Actor *actor, Vec3f push) {
     Mat4x3 m;
@@ -2861,7 +2854,6 @@ void *load_model_animation(char *name) {
     model_animation_offset_convert(*slot);
     return *slot;
 }
-s32 resetModelAnimSlotTable(void);
 
 s32 reset_model_animations(void) {
     s32 i;
@@ -2872,8 +2864,6 @@ s32 reset_model_animations(void) {
     }
     return 1;
 }
-
-void rs_free(void *);
 
 s32 reset_and_free_model_animations(void) {
     s32 i;
