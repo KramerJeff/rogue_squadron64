@@ -35,8 +35,10 @@ import subprocess
 import sys
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-CPP = ["mips-linux-gnu-cpp", "-I", "./include/", "-I", "./ultralib/include/",
-       "-DINCLUDE_ASM_USE_MACRO_INC", "-D_LANGUAGE_C", "-DAVOID_UB", "-E", "-lang-c"]
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import check_func  # noqa: E402
+
+CPP = check_func.CPP + ["-DAVOID_UB"]
 CLANG = ["clang", "--target=mips-linux-gnu", "-x", "cpp-output", "-std=gnu89", "-fno-color-diagnostics"]
 WARN_FLAGS = ["-fsyntax-only", "-Wall", "-Wextra", "-Wconditional-uninitialized",
               "-Warray-bounds-pointer-arithmetic", "-ferror-limit=0"]
